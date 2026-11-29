@@ -17,10 +17,10 @@ import type { Sketch, SketchKind, SketchShape } from '../../sketch.ts';
 import type { Palette } from '../../palette.ts';
 import type { MarkPoint } from '../../plugin-diagrams.ts';
 import { marksBounds, type DrawMark } from '../../drawing-marks.ts';
-import { ownChild, partOf, sketchPreview } from './sketch-preview';
+import { ownChild, partOf, sketchPreview } from './sketch-preview.ts';
 import type { Drawn } from '@thoughtknot/core';
 import { tellChanged } from './focus-marks.ts';
-import { button } from '../button';
+import { button } from '../button.ts';
 import type { Taps } from './taps';
 import type { ViewOptions } from './view-options';
 
@@ -95,10 +95,10 @@ export class SketchTool {
   private live: HTMLElement | null = null;
   private note: HTMLInputElement | null = null;
 
-  constructor(
-    parent: HTMLElement,
-    private readonly card: SketchCard,
-  ) {
+  private readonly card: SketchCard;
+
+  constructor(parent: HTMLElement, card: SketchCard) {
+    this.card = card;
     this.sketch = card.sketching.sketch;
     this.el = parent.createDiv({
       cls: 'thoughtknot-sketch-tools',
@@ -303,10 +303,11 @@ export class SketchTool {
     const how = TOOLS.find(([t]) => t === this.tool)?.[2];
     if (!how) return;
     let text: string | undefined;
+    const [x0, y0] = s.points[0] ?? [];
     if (how.kind === 'Text') {
       text = this.note?.value.trim();
       if (!text) return this.say(word('sketch.note-empty'));
-    } else if (s.points.length < 2) return; // a tap with a pen draws nothing
+    } else if (s.points.every(([x, y]) => x === x0 && y === y0)) return; // a press that never moved draws nothing
     const marks = marksOver(this.card.drawn().svg, this.card.boxes());
     const item = drawnItem(text === undefined ? how : { ...how, text }, s.points, marks);
     if (item) await this.add(item);
