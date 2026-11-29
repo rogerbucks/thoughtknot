@@ -462,6 +462,9 @@ All on 29 Nov 2026, from the adversarial review.
   `never_in_background` and `ai_queries_untrusted`.
 - **The lens is folded away.** Picked the same day. The person sees only the question, the answer and Keep. The lens
   line is folded by default and opens only if they unfold it.
+- **The two readers must agree.** Picked the same day. The notation's rules go in the shared grammar file,
+  `requirements/graph-spec-grammar.json`. A notation agreement file joins `python/graph_spec/tests/agreement/`, with
+  every example here as a case. Neither reader ships the notation until both pass it. About 1 to 2 days more.
 
 ### Still open
 
@@ -1024,6 +1027,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
 - **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
 - **graph spec §5.** A matching entry for the kind tree, and a new section for the layers.
