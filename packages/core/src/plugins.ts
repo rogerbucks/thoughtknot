@@ -20,7 +20,7 @@ import { identityProblem, syncStoreProblem, transportProblem } from './plugin-po
 import type { IdentityBackend, SyncIdentity } from './plugin-points.ts';
 import type { SyncStore, SyncStoreBackend, SyncTransport, TransportBackend } from './plugin-points.ts';
 import { ownSecrets } from './plugin-points.ts';
-import type { RegistryOptions, StoppedPlugin } from './plugin-points.ts';
+import type { HostOffer, RegistryOptions, StoppedPlugin } from './plugin-points.ts';
 export type { HostOffer, RegistryOptions, StoppedPlugin } from './plugin-points.ts';
 import { fetchCalls, heldGraph, stepInputs } from './plugin-sources.ts';
 import type { JoinedGraph, SourceFetching } from './plugin-sources.ts';
@@ -191,6 +191,18 @@ export interface PluginRegistry extends SourceFetching, BoardPluginCalls {
 /** Why something a plug-in adds to a point is refused, given the plug-in's id and who added each name so far. */
 type Problem<T> = (t: T, pluginId: string, taken: Map<string, string>) => string | null;
 
+/** The abilities `named` from the `host`'s offer, frozen, or why one cannot be given. */
+function granted(host: HostOffer, named: HostAbility[], pluginId: string): Partial<HostAbilities> | string {
+  const missing = named.filter((a) => (a === 'settings' ? !host.settingsFor : !host[a]));
+  if (missing.length) return `it asks for host abilities this host does not offer: ${missing.join(', ')}`;
+  const out: Partial<HostAbilities> = {};
+  if (named.includes('notice')) out.notice = host.notice;
+  if (named.includes('settings')) out.settings = host.settingsFor?.(pluginId);
+  if (named.includes('secrets') && host.secrets) out.secrets = ownSecrets(host.secrets, pluginId);
+  if (named.includes('files') && host.files) out.files = gatedFiles(host.files, pluginId);
+  return Object.freeze(out);
+}
+
 /** A registry with no plug-ins installed yet. */
 export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
   const { host = {}, timeLimit = PLUGIN_TIME_LIMIT, now = Date.now } = options;
@@ -215,17 +227,6 @@ export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
   const calls = pluginCalls(now, timeLimit);
   const { guarded, awaited, stopped } = calls;
   const core = Object.freeze(Object.keys(THEME_TOKENS));
-  /** The abilities `named` from the host's offer, frozen, or why one cannot be given. */
-  const granted = (named: HostAbility[], pluginId: string): Partial<HostAbilities> | string => {
-    const missing = named.filter((a) => (a === 'settings' ? !host.settingsFor : !host[a]));
-    if (missing.length) return `it asks for host abilities this host does not offer: ${missing.join(', ')}`;
-    const out: Partial<HostAbilities> = {};
-    if (named.includes('notice')) out.notice = host.notice;
-    if (named.includes('settings')) out.settings = host.settingsFor?.(pluginId);
-    if (named.includes('secrets') && host.secrets) out.secrets = ownSecrets(host.secrets, pluginId);
-    if (named.includes('files') && host.files) out.files = gatedFiles(host.files, pluginId);
-    return Object.freeze(out);
-  };
   return {
     register(plugin) {
       const refuse = (why: string): never => {
@@ -240,7 +241,7 @@ export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
       const abilities = plugin.abilities ?? [];
       const strange = abilities.filter((a) => !(HOST_ABILITIES as readonly string[]).includes(a));
       if (strange.length) refuse(`its manifest names host abilities that do not exist: ${strange.join(', ')}`);
-      const given = abilities.length ? granted(abilities, plugin.id) : null;
+      const given = abilities.length ? granted(host, abilities, plugin.id) : null;
       if (typeof given === 'string') refuse(given);
       // what it adds is kept aside until it has all been accepted, so a refused plug-in leaves nothing behind
       const added: DataExporter[] = [];
