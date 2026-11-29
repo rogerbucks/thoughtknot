@@ -5868,3 +5868,26 @@ img.thoughtknot-picture-hidden,
 .thoughtknot-size-small text {
   font-size: 80%;
 }
+
+/* The AI mark (ES§77, ai_mark_chip): a small calm chip with a sign and words, so it is never told by colour alone. The
+   bar beside the lines it covers is a line, not a colour. */
+.thoughtknot-ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gn-space-1);
+  padding: 0 var(--gn-space-2);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--gn-radius-s);
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+}
+.thoughtknot-ai-chip-detail {
+  opacity: 0.8;
+}
+.thoughtknot-ai-chip.is-edited {
+  border-style: dashed;
+}
+.cm-line.thoughtknot-ai-group {
+  border-inline-start: 2px solid var(--background-modifier-border-hover);
+  padding-inline-start: var(--gn-space-2);
+}
