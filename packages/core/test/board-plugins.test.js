@@ -90,7 +90,8 @@ describe('an item kind a plug-in adds', () => {
     const board = readBoard(TEXT).board;
     assert.deepEqual(itemBox(board.items[0]), { x: 10, y: 20, w: 240, h: 140 });
     const svg = boardSvg(board, PALETTES.light);
-    const poll = /<g data-item="p"[^]*?<\/g>/.exec(svg)?.[0] ?? '';
+    const from = svg.indexOf('<g data-item="p"');
+    const poll = from < 0 ? '' : svg.slice(from, svg.indexOf('</g>', from) + 4); // the item's group, found without a regex
     assert.match(poll, /<rect x="10" y="20" width="240" height="140" rx="8"/);
     assert.ok(poll.includes(`fill="${PALETTES.light.fill('purple')}"`), 'its own hue');
     assert.match(poll, /<title>Poll: Which day\?/);

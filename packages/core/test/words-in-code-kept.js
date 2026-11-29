@@ -50,6 +50,7 @@ export const CORE_KEPT = {
   'packages/core/src/history-contract.ts': '*',
   // why an extension point refuses what a plug-in adds, or its manifest, or its file: told to its developer
   'packages/core/src/plugin-points.ts': '*',
+  'packages/core/src/board-plugin-points.ts': '*',
   'packages/core/src/plugin-versions.ts': '*',
   'packages/core/src/plugin-outside.ts': '*',
   // what the worker that serves a plug-in answers over its port: a fault of the plug-in's code, for its developer
