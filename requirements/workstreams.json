@@ -1494,5 +1494,35 @@
       "line_to_gql_checked",
       "line_to_gql_skill"
     ]
+  },
+  "SN1": {
+    "title": "Semantic layers and the plain notation",
+    "size": "L",
+    "requirements": [
+      "layers_named",
+      "layers_no_definition_loop",
+      "category_from_scheme",
+      "notation_taught_form",
+      "notation_readers_agree",
+      "notation_ai_output",
+      "notation_portable_core",
+      "source_versioned",
+      "data_set_allowed_places",
+      "kind_tree",
+      "model_block",
+      "metric_named",
+      "notation_read_directly",
+      "look_rule_checked",
+      "ai_mark_kept",
+      "lists_block",
+      "question_keeps_lens",
+      "line_wrong_block_offer",
+      "layer_tab_labelled",
+      "link_no_direction",
+      "notation_format_named",
+      "comment_after_space",
+      "notation_limits",
+      "name_identity"
+    ]
   }
 }
