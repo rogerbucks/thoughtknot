@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEYS } from './desktop-build.mjs';
 import { withoutGitHookEnv } from './git-env.mjs';
-import { withLock } from './machine-lock.mjs';
+import { LockWaitTimeout, withLock } from './machine-lock.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ZERO = /^0+$/;
@@ -226,7 +226,15 @@ async function main() {
   for (const stage of plan.stages) {
     const heavy = stage.some(([label]) => label === SUITE_STEP);
     const go = () => runStage(stage);
-    const failed = heavy ? await withLock(lock, go, { say: (line) => console.error(`pre-push: ${line}`) }) : await go();
+    let failed;
+    try {
+      failed = heavy ? await withLock(lock, go, { say: (line) => console.error(`pre-push: ${line}`) }) : await go();
+    } catch (error) {
+      if (!(error instanceof LockWaitTimeout)) throw error;
+      // the checks did not run, so nothing is pushed
+      console.error(`pre-push: ${error.message} Nothing was pushed.`);
+      return 1;
+    }
     if (failed.length) {
       console.error(`pre-push: ${failed.join(', ')} failed, so nothing was pushed. Fix it and push again.`);
       return 1;
