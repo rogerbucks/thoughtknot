@@ -2,7 +2,6 @@
 // (board-svg.ts) in a viewport. It works with the gestures of a drawing: the core's Zoom pans, zooms and pinches it.
 // A mouse or pen drags an item to move it. The keyboard does everything else (board-keys.ts), and each step is said in
 // a live region. The outline under it lists the whole board as text.
-//
 // Every edit goes to the host as a change to the board block. The board is drawn again from what was written, and
 // the view and every item not changed stay put (nodes stay put, never disorient). A host that draws the block afresh
 // after a write gets the same view and focus back, kept by its `key`.
@@ -86,7 +85,6 @@ class BoardView {
     const was = keptOf(host.key);
     this.cursor = was?.cursor ?? NO_CURSOR;
     this.readOnly = !host.write && !host.together;
-    // the board's bars, lists and fields read in the host's direction; its picture keeps the screen's (board_look_and_direction)
     const root = readInHostDirection(el.createDiv({ cls: ['thoughtknot', 'thoughtknot-board'] }));
     const helpId = `thoughtknot-board-help-${(boardsShown += 1)}`;
     this.vp = root.createDiv({
