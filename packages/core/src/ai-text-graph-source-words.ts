@@ -32,7 +32,7 @@ export const AI_TEXT_GRAPH_SOURCE_WORDS = {
     'This note has no such graph yet. Tick what to keep: only that is written, into a new graph block.',
   'ai.text-graph.write': 'Write the ticked ones',
   'ai.text-graph.written': '{count} changes written into graph {graph}.',
-  // a loose line of a graph block turned into GQL (§47, line_to_gql_offer)
+  // a loose line of a graph block turned into GQL (ES§47, line_to_gql_offer)
   'line-gql.offer': 'Convert to GQL',
   'line-gql.offer-ai': 'Convert with AI',
   'line-gql.fix': 'Convert to GQL: {gql}',

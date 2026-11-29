@@ -1,7 +1,7 @@
-// Loose lines to GQL with AI (editor spec §47, line_to_gql_ai). When code cannot convert a loose line, the person may
+// Loose lines to GQL with AI (editor spec ES§47, line_to_gql_ai). When code cannot convert a loose line, the person may
 // send it to an AI. It goes through the one text to graph contract (text_to_graph_one_contract): the line is the text.
 // The graph without the loose line goes with it, so the names already there are reused (text_to_graph_merge).
-// - The send keeps the rules of §19, as text to graph does: off until chosen, within the ceiling, seen, recorded.
+// - The send keeps the rules of ES§19, as text to graph does: off until chosen, within the ceiling, seen, recorded.
 // - The answer is read as text to graph reads it. Its new things and links are then put on the line and read there
 //   by the library (line_to_gql_checked). Nothing is written until the person accepts.
 import type { SendAsk, SendRefused } from './ai.ts';

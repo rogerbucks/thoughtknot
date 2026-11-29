@@ -1,4 +1,4 @@
-// The offer beside a loose line in Obsidian (spec §47, line_to_gql_offer and line_to_gql_ai). In Source mode the
+// The offer beside a loose line in Obsidian (spec ES§47, line_to_gql_offer and line_to_gql_ai). In Source mode the
 // line with the caret, if the library cannot read it, gets a button at its end. Convert to GQL shows the GQL code
 // made of it, and writes it only on Accept. Convert with AI, while AI is on, opens the send dialog on the line. The
 // fake host never reaches the network.

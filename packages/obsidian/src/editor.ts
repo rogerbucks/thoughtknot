@@ -51,7 +51,7 @@ export const addForYou = EditorView.updateListener.of((u) => {
   }, 0);
 });
 
-/** Registers the note editor's extensions: this one, and the offer beside a loose line of a graph block (§47). */
+/** Registers the note editor's extensions: this one, and the offer beside a loose line of a graph block (ES§47). */
 export function registerEditorAdds(plugin: ThoughtKnotPlugin): void {
   plugin.registerEditorExtension(addForYou);
   plugin.registerEditorExtension(lineOffers(plugin));

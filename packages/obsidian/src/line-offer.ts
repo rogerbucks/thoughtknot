@@ -1,9 +1,9 @@
-// The offer beside a loose line, in the note's own editor (editor spec §47, line_to_gql_offer). A loose line is one in
+// The offer beside a loose line, in the note's own editor (editor spec ES§47, line_to_gql_offer). A loose line is one in
 // a graph block that the library cannot read. In Source mode, where the block's lines are shown as typed, the line
 // with the caret gets a small button at its end:
 // - Convert to GQL, when code converts it (line_to_gql_code);
 // - Convert with AI, when code cannot and AI is on (line_to_gql_ai). It opens the send dialog on the line, so the
-//   send keeps the rules of §19.
+//   send keeps the rules of ES§19.
 // Either way the GQL it would become is shown first, and nothing changes until Accept is pressed. In Live Preview the
 // block is a card, and its text field offers the same conversion as a fix of the line's problem (help.ts).
 import { Modal, Notice, Setting, editorInfoField, editorLivePreviewField } from 'obsidian';
@@ -52,8 +52,8 @@ export class LineReview extends Modal {
 }
 
 /**
- * Converts 0-based `line` of the editor's note by code: shows the GQL, and on Accept puts it in place of the line as
- * one step one undo takes back. Nothing is written if the note changed meanwhile.
+ * Converts 0-based `line` of the editor's note by code, and shows the GQL. On Accept it puts it in place of the
+ * line, as one step one undo takes back. Nothing is written if the note changed meanwhile.
  */
 export function convertInEditor(plugin: ThoughtKnotPlugin, view: EditorView, line: number): void {
   const note = view.state.doc.toString();
@@ -127,7 +127,7 @@ function offersOf(
 /** The 1-based line the caret is on. */
 const caretLine = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number;
 
-/** Convert with AI: the send dialog on the line, the AI command's own, so the send keeps the rules of §19. */
+/** Convert with AI: the send dialog on the line, the AI command's own, so the send keeps the rules of ES§19. */
 function askAi(plugin: ThoughtKnotPlugin, view: EditorView, line: number): void {
   const path = view.state.field(editorInfoField, false)?.file?.path;
   if (path) void lineWithAi(plugin, path, view.state.doc.toString(), line);

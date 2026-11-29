@@ -181,8 +181,7 @@ export function diagnostics(
     out.push({
       range,
       severity: p.severity === 'warning' ? SEVERITY.Warning : p.severity === 'hint' ? SEVERITY.Hint : SEVERITY.Error,
-      // the reader's stable code, the same from both libraries (editor spec §42, problem_codes)
-      ...(p.code ? { code: p.code } : {}),
+      ...(p.code ? { code: p.code } : {}), // the reader's stable code, the same in both libraries (ES§42, problem_codes)
       source: 'thoughtknot',
       message: sentence(p.message, !!p.replace && p.message.startsWith(p.replace.written)),
       data: { fix: sentence(p.fix), fixes },

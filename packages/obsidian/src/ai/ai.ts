@@ -172,7 +172,7 @@ export async function proseGraph(plugin: ThoughtKnotPlugin, path: string, prose:
 
 /**
  * Convert with AI, for one loose line of a graph block (line_to_gql_ai). It opens the send dialog on the line of the
- * note at `path`, so the send keeps the rules of §19. The answer is shown as the GQL the line becomes.
+ * note at `path`, so the send keeps the rules of ES§19. The answer is shown as the GQL the line becomes.
  */
 export async function lineWithAi(plugin: ThoughtKnotPlugin, path: string, note: string, line: number): Promise<void> {
   const ready = aiReady(plugin.settings);

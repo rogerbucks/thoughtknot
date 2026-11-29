@@ -192,3 +192,31 @@ test('the loose line problem carries a fix whose title shows the GQL, and applyi
   const none = diagnostics(valid, 'team', 0, GRAPH.join('\n'), 'app://Notes.md');
   assert.ok(none.every((d) => d.data.fixes.every((f) => !f.title.startsWith('Convert to GQL'))));
 });
+
+// A line made to slow a pattern, of each shape, is read in time with its length (js/polynomial-redos, as in
+// test/code-scanning-fixes.test.js). The old patterns took minutes on these lines. The time limit fails one that slows.
+test(
+  'a long line made to slow a pattern is answered in time, and a line over 1000 characters is not read',
+  {
+    timeout: 10_000,
+  },
+  () => {
+    const pad = ' '.repeat(30000);
+    for (const typed of [
+      `b -> a[${pad}x`,
+      `"${pad}x`,
+      `Bob is a${pad}x`,
+      `Bob (${pad}x`,
+      `Eve: a=${pad}x`,
+      `Eve.${pad}x`,
+      `Bob, Carol:${pad}x`,
+      `- ${pad}x`,
+      `| Bob |${pad}x`,
+      `Bob,${pad},`,
+    ]) {
+      const { note, line } = typedIn(typed);
+      assert.ok('refused' in convertLine(note, line));
+    }
+    assert.ok('gql' in convertLine(typedIn('Bob -> Carol').note, typedIn('Bob -> Carol').line));
+  },
+);

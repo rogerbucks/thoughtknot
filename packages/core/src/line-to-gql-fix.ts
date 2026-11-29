@@ -1,6 +1,6 @@
-// A loose line converted in the block editor (editor spec §47, line_to_gql_offer). The block editor, used by the
-// Obsidian card and pane, the web page, the app and VS Code, has the block's text and the note's other blocks, not the
-// note. So the block is fenced into a note of its own, and the line converted there by code as convertLine does. The
+// A loose line converted in the block editor (editor spec ES§47, line_to_gql_offer). The block editor is used by
+// the Obsidian card and pane, the web page, the app and VS Code. It has the block's text and the note's other blocks,
+// not the note. So the block is fenced into a note of its own, and the line converted there by code as convertLine does. The
 // result is a fix of the line's problem, whose title shows the GQL, so the person sees it before pressing.
 import type { CodeAction } from './help.ts';
 import { convertLine } from './line-to-gql.ts';
@@ -38,8 +38,8 @@ function convertBlockLine(
 }
 
 /**
- * The fix that converts a loose line of the block into GQL, by code (§47, line_to_gql_offer): none when the line is
- * not loose or code cannot convert it. Its title shows the GQL it writes, so the person sees it before pressing.
+ * The fix that converts a loose line of the block into GQL, by code (ES§47, line_to_gql_offer). There is none when
+ * the line is not loose, or code cannot convert it. Its title shows the GQL it writes, so the person sees it before pressing.
  */
 export function convertFix(reading: NoteReading, block: number, text: string, line: number, uri: string): CodeAction[] {
   const out = convertBlockLine(reading.texts, block, text, line);

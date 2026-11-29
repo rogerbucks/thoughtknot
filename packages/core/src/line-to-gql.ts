@@ -1,4 +1,4 @@
-// Loose lines to GQL (editor spec §47, line_to_gql_code and line_to_gql_checked). A person may type a line in a graph
+// Loose lines to GQL (editor spec ES§47, line_to_gql_code and line_to_gql_checked). A person may type a line in a graph
 // block in any format. A line the library cannot read is a loose line, and code converts its common shapes into GQL,
 // with no AI and no network:
 // - an arrow (A -> B, A --> B, A -likes-> B, A -->|likes| B, A -- likes --> B, A <- B, mermaid's A[Alice] --> B[Bob]);
@@ -12,11 +12,11 @@ import gs from '@thoughtknot/graph-spec';
 import { gqlBlocks, gqlSpans, graphOfBlock } from './blocks.ts';
 import type { Span } from './blocks.ts';
 import { readNote } from './drawing.ts';
-import { quoted } from './lock.ts';
 import { NameBook } from './name-book.ts';
 import { newProblems } from './proposals-apply.ts';
 import { knownThings } from './text-to-graph.ts';
 import type { KnownThing } from './text-to-graph.ts';
+import { aroundLast, firstMark, trimChars } from './text-cuts.ts';
 import { word } from './words.ts';
 
 /** A line of a graph block the library cannot read: its 0-based line in the note, its words, its graph and indent. */
@@ -38,6 +38,7 @@ const HIDDEN = new Set<string>(gs.SCHEMA_LABELS);
 /** A name as two names are compared: its letters and digits alone, in lower case. */
 const same = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 const lead = (s: string) => /^\s*/.exec(s)?.[0] ?? '';
+const noComma = (s: string) => (s.endsWith(',') ? s.slice(0, -1).trimEnd() : s);
 
 /** The block a 0-based line of the note is inside, between its fences. */
 const spanAt = (note: string, line: number): Span | undefined =>
@@ -56,7 +57,7 @@ export function looseLine(note: string, line: number): LooseLine | null {
   if (!text || text.startsWith('//')) return null;
   const fault = gs.checkSyntax(span.text);
   if (!fault || fault.line !== line - span.open) return null;
-  if (!gs.checkSyntax(`// graph: ${graph}\n${text.replace(/,\s*$/, '')}`)) return null;
+  if (!gs.checkSyntax(`// graph: ${graph}\n${noComma(text)}`)) return null;
   return { line, text, graph, indent: lead(raw) };
 }
 
@@ -84,6 +85,10 @@ interface Has {
 // a name a person types for a thing: letters, digits and a few marks, at most five words (three in a list)
 const NAME = /^[\p{L}\p{N}][\p{L}\p{N} '’.&_-]*$/u;
 const nameOk = (s: string, most = 5) => NAME.test(s) && s.length <= 200 && s.split(/\s+/).length <= most;
+// Each shape below is read by cuts at its marks, as in text-cuts.ts. A pattern could take time growing with the
+// square of the line's length (js/polynomial-redos). A kind or a key is checked by a pattern of one run.
+const KIND = /^[A-Za-z][\w ]*$/;
+const KEY = /^[A-Za-z_]\w*$/;
 const unquote = (s: string) =>
   s
     .trim()
@@ -93,40 +98,41 @@ const unquote = (s: string) =>
 /** Mermaid's node, A[Alice] or A(Alice) or A((Alice)) or A{Alice}: its text. Any other end is its words. */
 function endOf(s: string): string {
   const t = s.trim().replace(/;$/, '');
-  const m = /^\w+\s*[[({]+\s*(.+?)\s*[\])}]+$/.exec(t);
-  return unquote(m ? (m[1] ?? '') : t);
+  const id = /^\w+/.exec(t)?.[0] ?? '';
+  const rest = t.slice(id.length).trim();
+  const node = id && '[({'.includes(rest[0] ?? ' ') && '])}'.includes(rest.at(-1) ?? ' ');
+  return unquote(node ? trimChars(rest, '[({ })]') : t);
 }
 
-const ARROWS: [RegExp, boolean][] = [
-  [/^(.+?)\s*-{1,2}>?\s*\|\s*([^|]+?)\s*\|\s*(.+)$/, false], // A -->|likes| B
-  [/^(.+?)\s+-{1,2}\s+(.+?)\s+-{1,2}>\s*(.+)$/, false], // A -- likes --> B
-  [/^(.+?)\s*-\[\s*:?\s*([^\]]+?)\s*\]->\s*(.+)$/, false], // A -[likes]-> B
-  [/^(.+?)\s+-{1,2}([A-Za-z_][\w ]*?)-{1,2}>\s*(.+)$/, false], // A -likes-> B, A --likes--> B
-  [/^(.+?)\s*(?:-{1,2}>|=>|→|⟶|—>)\s*(.+)$/, false], // A -> B
-  [/^(.+?)\s*(?:<-{1,2}|←)\s*(.+)$/, true], // A <- B
-];
-
-/** An arrow between two things, labelled or not; or null. */
+const HEADS = ['->', '=>', '→', '⟶', '—>'];
+/** An arrow between two things, labelled (`-->|likes|`, `-- likes -->`, `-[likes]->`, `-likes->`) or not; or null. */
 function arrowOf(line: string): Read | null {
-  for (const [re, back] of ARROWS) {
-    const m = re.exec(line);
-    if (!m) continue;
-    const parts = m.slice(1);
-    const [a, b] = [endOf(parts[0] ?? ''), endOf(parts[parts.length - 1] ?? '')];
-    const type = parts.length === 3 ? (parts[1] ?? '').trim() : '';
-    if (!nameOk(a, 8) || !nameOk(b, 8)) return null;
-    const [from, to] = back ? [b, a] : [a, b];
-    return { shape: 'arrow', things: [], links: [[{ text: from }, type, { text: to }]] };
-  }
-  return null;
+  const head = firstMark(line, HEADS);
+  const cut = head ?? firstMark(line, ['<-', '←']);
+  if (!cut) return null;
+  let [a, b, type] = [trimChars(line.slice(0, cut[0]), '- '), trimChars(line.slice(cut[1]), '- '), ''];
+  const pipe = head && b.startsWith('|') ? b.indexOf('|', 1) : -1;
+  const label = head
+    ? (aroundLast(a, '-[') ?? (a.includes(' -') ? [a.slice(0, a.indexOf(' -')), a.slice(a.indexOf(' -'))] : null))
+    : null;
+  if (pipe > 0) [type, b] = [b.slice(1, pipe).trim(), b.slice(pipe + 1)];
+  else if (label) [a, type] = [label[0].trim(), trimChars(label[1], '-[: ]')];
+  [a, b] = [endOf(a), endOf(b)];
+  if (!nameOk(a, 8) || !nameOk(b, 8)) return null;
+  const [from, to] = head ? [a, b] : [b, a];
+  return { shape: 'arrow', things: [], links: [[{ text: from }, type, { text: to }]] };
 }
 
 /** A sentence of a subject, a verb and an object: split by a link type the graph has, by quotes, or three words. */
 function sentenceOf(line: string, has: Has): Read | null {
   const link = (a: string, type: string, b: string): Read | null =>
     nameOk(a, 8) && nameOk(b, 8) ? { shape: 'sentence', things: [], links: [[{ text: a }, type, { text: b }]] } : null;
-  const q = /^["“](.+?)["”]\s+(.+?)\s+["“](.+?)["”]$/u.exec(line);
-  if (q) return link(q[1] ?? '', q[2] ?? '', q[3] ?? '');
+  const close = Math.min(...['"', '”'].map((c) => line.indexOf(c, 1)).filter((i) => i > 0));
+  const open = Math.max(line.lastIndexOf('"', line.length - 2), line.lastIndexOf('“'));
+  if ('"“'.includes(line[0] ?? ' ') && '"”'.includes(line.at(-1) ?? ' ') && open > close + 1) {
+    const verb = line.slice(close + 1, open).trim();
+    if (verb) return link(line.slice(1, close), verb, line.slice(open + 1, -1));
+  }
   const words = line.split(/\s+/);
   for (let i = 1; i < words.length - 1; i++)
     for (let j = words.length - 1; j > i; j--) {
@@ -139,44 +145,58 @@ function sentenceOf(line: string, has: Has): Read | null {
   return null;
 }
 
-const KINDS: RegExp[] = [
-  /^(.+?)\s+(?:is|are)\s+(?:a|an)\s+([A-Za-z][\w ]*)$/i, // A is a Person
-  /^(.+?)\s*:\s*([A-Za-z][\w ]*)$/, // A: Person
-  /^(.+?)\s*\(\s*([A-Za-z][\w ]*)\s*\)$/, // A (Person)
-];
+/** The thing and its kind a line says: A is a Person, A: Person or A (Person); or null. */
+function kindSaid(line: string): [string, string] | null {
+  const words = line.split(/\s+/);
+  const is = words.findIndex((w, i) => i > 0 && /^(?:is|are)$/i.test(w) && /^an?$/i.test(words[i + 1] ?? ''));
+  if (is > 0) return [words.slice(0, is).join(' '), words.slice(is + 2).join(' ')];
+  if (line.endsWith(')')) {
+    const cut = aroundLast(line.slice(0, -1), '(');
+    if (cut) return cut;
+  }
+  return aroundLast(line, ':');
+}
 
 /** A thing and its kind; or null. */
 function kindOf(line: string): Read | null {
-  for (const re of KINDS) {
-    const m = re.exec(line);
-    const [text, kind] = [unquote(m?.[1] ?? ''), (m?.[2] ?? '').trim()];
-    if (m && nameOk(text) && kind.split(/\s+/).length <= 3)
-      return { shape: 'kind', things: [{ text, kind }], links: [] };
-  }
+  const said = kindSaid(line);
+  if (!said) return null;
+  const [text, kind] = [unquote(said[0]), said[1]];
+  if (text && KIND.test(kind) && nameOk(text) && kind.split(/\s+/).length <= 3)
+    return { shape: 'kind', things: [{ text, kind }], links: [] };
   return null;
 }
 
 /** key = value pairs, parted by commas; null unless every part is one. */
 function pairsOf(s: string): [string, string][] | null {
-  const pairs = s.split(',').map((p) => /^\s*([A-Za-z_]\w*)\s*[=:]\s*(.+?)\s*$/.exec(p));
-  return pairs.every((p) => p) ? pairs.map((p) => [p?.[1] ?? '', p?.[2] ?? '']) : null;
+  const pairs = s.split(',').map((p): [string, string] | null => {
+    const at = [p.indexOf('='), p.indexOf(':')].filter((i) => i >= 0).sort((a, b) => a - b)[0] ?? -1;
+    const [key, value] = [p.slice(0, at).trim(), p.slice(at + 1).trim()];
+    return at > 0 && KEY.test(key) && value ? [key, value] : null;
+  });
+  return pairs.every((p) => p) ? (pairs as [string, string][]) : null;
 }
 
 /** Properties of a thing: A.key = value, or A: key = value, k = v; or null. */
 function propertiesOf(line: string): Read | null {
-  const dot = /^(.+?)\.([A-Za-z_]\w*)\s*=\s*(.+)$/.exec(line);
-  const colon = /^(.+?)\s*:\s*([A-Za-z_]\w*\s*=.+)$/.exec(line);
-  const text = unquote((dot ?? colon)?.[1] ?? '');
-  const props = dot ? [[dot[2] ?? '', dot[3] ?? ''] as [string, string]] : colon ? pairsOf(colon[2] ?? '') : null;
+  const eq = line.indexOf('=');
+  const left = line.slice(0, Math.max(eq, 0));
+  const dot = eq > 0 ? aroundLast(left, '.') : null;
+  const colon = line.indexOf(':');
+  const value = line.slice(eq + 1).trim();
+  const byDot = dot && dot[0] && KEY.test(dot[1]) && value && !left.includes(':');
+  const text = unquote(byDot ? dot[0] : colon > 0 ? line.slice(0, colon) : '');
+  const props = byDot ? [[dot[1], value] as [string, string]] : colon > 0 ? pairsOf(line.slice(colon + 1)) : null;
   if (!props || !nameOk(text)) return null;
   return { shape: 'properties', things: [{ text, props }], links: [] };
 }
 
 /** A list of things, with a kind for them all after a colon; or null. */
 function listOf(line: string): Read | null {
-  const kinded = /^(.+,.+?)\s*:\s*([A-Za-z][\w ]*)$/.exec(line);
-  const names = (kinded?.[1] ?? line).split(',').map(unquote);
-  const kind = kinded?.[2]?.trim();
+  const cut = aroundLast(line, ':');
+  const kinded = cut && cut[0].includes(',') && KIND.test(cut[1]) ? cut : null;
+  const names = (kinded?.[0] ?? line).split(',').map(unquote);
+  const kind = kinded?.[1];
   if (names.length < 2 || !names.every((n) => nameOk(n, 3))) return null;
   return { shape: 'list', things: names.map((text) => (kind ? { text, kind } : { text })), links: [] };
 }
@@ -213,9 +233,9 @@ function csvOf(line: string, has: Has): Read | null {
 function readLine(line: string, has: Has): Read | null {
   // a mermaid header names no thing
   if (/^(?:graph|flowchart)\s+(?:TD|TB|BT|LR|RL)\b/i.test(line)) return null;
-  const item = /^(?:[-*+•]|\d+[.)])\s+(.+)$/.exec(line);
-  if (item) {
-    const inner = item[1]?.trim() ?? '';
+  const mark = /^(?:[-*+•]|\d+[.)])\s/.exec(line)?.[0];
+  const inner = mark ? line.slice(mark.length).trim() : '';
+  if (inner) {
     const read = readLine(inner, has);
     if (read) return read;
     return nameOk(inner) ? { shape: 'item', things: [{ text: unquote(inner) }], links: [] } : null;
@@ -260,7 +280,7 @@ function typeNamed(type: string, has: Has): string {
 function valueOf(v: string): string {
   const t = v.trim();
   if (/^-?\d+(\.\d+)?$/.test(t) || t === 'true' || t === 'false') return t;
-  return quoted(unquote(t));
+  return gs.quote(unquote(t));
 }
 
 /** The GQL elements of what a line says, writing each new thing once; or why there are none. */
@@ -279,7 +299,7 @@ function elementsOf(read: Read, has: Has, book: NameBook): string[] | { refused:
     const key = known?.key ?? book.name(s.text, kind || undefined);
     book.set(key, kind);
     keys.set(same(s.text), key);
-    const body = known ? props : [`name: ${quoted(s.text)}`, ...props];
+    const body = known ? props : [`name: ${gs.quote(s.text)}`, ...props];
     things.push(`(${key}${kind ? `:${kind}` : ''}${body.length ? ` {${body.join(', ')}}` : ''})`);
     return key;
   };
@@ -356,7 +376,8 @@ export function convertLine(note: string, line: number): LineConverted {
   const loose = looseLine(note, line);
   if (!loose) return { refused: word('line-gql.not-loose') };
   const { has, book } = hasOf(noteWithoutLine(note, line), loose.graph);
-  const read = readLine(loose.text.replace(/,\s*$/, ''), has);
+  // a line over 1000 characters is not read: no shape is that long, and no pattern is given that much to try
+  const read = loose.text.length > 1000 ? null : readLine(noComma(loose.text), has);
   if (!read) return { refused: word('line-gql.no-shape') };
   const elements = elementsOf(read, has, book);
   if ('refused' in elements) return elements;
