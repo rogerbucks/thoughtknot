@@ -233,7 +233,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <h2>Decisions for the owner</h2>
 <section class="lvl-2">
 <h3>Decided</h3>
-<ul><li><strong>Which option: C.</strong> Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.</li></ul>
+<ul><li><strong>Which option: C.</strong> Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.</li><li><strong>Groups by indent.</strong> Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group, as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in order. The parent line may end in a colon, and a word after the colon is the link type.</li><li><strong>GQL is tried first.</strong> Picked by the owner on 29 Nov 2026, from the review. A line that reads as GQL is GQL, and any other line is the notation, so old notes read the same. Where it must be clear, mark it: <code>gql:</code> before a line, or <code>gql:</code> with the lines under it.</li><li><strong>The key decides; patterns go under.</strong> Picked by the owner on 29 Nov 2026, from the review. A route a lens looks for, a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a bracket, an item with a key is a property even when its value holds an arrow. Items with no key are a group.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Still open</h3>
@@ -291,19 +291,19 @@ a -&gt; {
   (c -&gt; d {sensitivity: 0.6, name: &quot;test stuff&quot;})
 }
 
-a -&gt;
-  b -&gt; c
-  c -&gt; d {sensitivity: 0.6, name: test stuff}</code></pre>
+a:
+  - b -&gt; c
+  - c -&gt; d {sensitivity: 0.6, name: test stuff}</code></pre>
 <p>The last two say the same: a group by braces, then by indent.</p>
 </section>
 <section class="lvl-2">
 <h3>Rules that keep it flexible</h3>
-<ul><li><strong>Name first, then its kind, then its properties.</strong> What describes a thing or a link comes after it, as the owner asked.</li><li><strong>Any separator.</strong> A comma, a semicolon, a new line or a tab each end an item. Two in a row count as one, and a trailing one is fine.</li><li><strong>Any bracket for properties.</strong> Curly, round and square brackets all hold properties when they hold a key and a value. A bracket that holds an arrow is a group instead.</li><li><strong>A colon and an equals sign mean the same</strong> inside properties.</li><li><strong>Quotes only when needed.</strong> A value runs to the next separator or bracket. Quote it only when it holds one.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li><li><strong>Arrows in any style.</strong> Each of <code>-&gt;</code>, <code>--&gt;</code>, <code>=&gt;</code> and <code>→</code> is one way. Each of <code>&lt;-&gt;</code>, <code>&lt;&gt;</code> and <code>↔</code> is two way.</li><li><strong>Groups by braces or by indent,</strong> and either may nest.</li><li><strong>A group links to the first thing of each item.</strong> In the group above, a links to b and to c.</li><li><strong>Nothing is lost.</strong> A line that cannot be read stays as typed. It is marked, with a suggestion in plain words.</li></ul>
+<ul><li><strong>Name first, then its kind, then its properties.</strong> What describes a thing or a link comes after it, as the owner asked.</li><li><strong>Any separator.</strong> A comma, a semicolon, a new line or a tab each end an item. Two in a row count as one, and a trailing one is fine.</li><li><strong>Any bracket for properties.</strong> Curly, round and square brackets all hold properties when they hold a key and a value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a group.</li><li><strong>A colon and an equals sign mean the same</strong> inside properties.</li><li><strong>Quotes only when needed.</strong> A value runs to the next separator or bracket. Quote it only when it holds one.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li><li><strong>Arrows in any style.</strong> Each of <code>-&gt;</code>, <code>--&gt;</code>, <code>=&gt;</code> and <code>→</code> is one way. Each of <code>&lt;-&gt;</code>, <code>&lt;&gt;</code> and <code>↔</code> is two way.</li><li><strong>Groups by braces or by indent,</strong> and either may nest. Lines indented under a line are its group. No arrow is needed, and the line may end in a colon.</li><li><strong>Indent as Markdown counts it.</strong> Bullets (<code>-</code>, <code>*</code>, <code>+</code>) and numbers (<code>1.</code>) may mark the items. Nesting, tabs and blank lines follow the Markdown rules, so both readers count alike.</li><li><strong>Numbers mean order.</strong> Numbered items keep their order. Bullets and plain indent do not.</li><li><strong>A word after the colon is the link type,</strong> as in <code>Alice: works at</code>. With none, each layer has its default link.</li><li><strong>A colon line with nothing under it</strong> gives a kind, as <code>Alice: Person</code> does now.</li><li><strong>A group links to the first thing of each item.</strong> In the group above, a links to b and to c.</li><li><strong>Nothing is lost.</strong> A line that cannot be read stays as typed. It is marked, with a suggestion in plain words.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Brackets, types and names</h3>
 <p>Asked by the owner on 29 Nov 2026. Provisional.</p>
-<ul><li><strong>A bare word in a bracket is looked up.</strong> A known kind gives the thing its kind. A known category gives a category value. An unknown word is offered as a new kind, never added by itself.</li><li><strong>A thing may have several kinds,</strong> as in <code>a {Person, Employee}</code>. The format allows it already.</li><li><strong>A link has one type.</strong> Its type is its verb, and two verbs are two links. More goes in as properties or categories.</li><li><strong>A bracket after a name holds data.</strong> A bracket that starts a line is GQL, as now, so old notes read the same.</li><li><strong>A line runs on by itself</strong> when it ends in an open bracket, an arrow or a comma. A backslash at the end forces it.</li><li><strong>Namespaces stay hidden.</strong> A note names its sources once, as <code>use finance</code>. On a clash, write finance/Account.</li><li><strong>Standard terms keep their colon,</strong> as <code>skos:broader</code>, but only where a kind or link type is matched to one.</li></ul>
+<ul><li><strong>A bare word in a bracket is looked up.</strong> A known kind gives the thing its kind. A known category gives a category value. An unknown word is offered as a new kind, never added by itself.</li><li><strong>A thing may have several kinds,</strong> as in <code>a {Person, Employee}</code>. The format allows it already.</li><li><strong>A link has one type.</strong> Its type is its verb, and two verbs are two links. More goes in as properties or categories.</li><li><strong>A bracket after a name holds data.</strong> A line that reads as GQL is GQL, as now, so old notes read the same. Any other line is the notation. A <code>gql:</code> mark makes it explicit.</li><li><strong>A line runs on by itself</strong> when it ends in an open bracket or a comma. A backslash at the end forces it.</li><li><strong>Namespaces stay hidden.</strong> A note names its sources once, as <code>use finance</code>. On a clash, write finance/Account.</li><li><strong>Standard terms keep their colon,</strong> as <code>skos:broader</code>, but only where a kind or link type is matched to one.</li></ul>
 </section>
 <section class="lvl-1">
 <h3>How the layers make it simple</h3>
@@ -364,15 +364,19 @@ a -&gt; {
   (b -&gt; c),
   (c -&gt; d {sensitivity: 0.6, name: &quot;test stuff&quot;})
 }                                          // a group, by braces
-a -&gt;
-  b -&gt; c
-  c -&gt; d {sensitivity: 0.6}                // the same group, by indent
+a:
+  - b -&gt; c
+  - c -&gt; d {sensitivity: 0.6}              // the same group, by indent
+Alice: works at
+  - Acme
+  - Beta                                   // Alice works at each
 a -&gt; b {likelihood: 3,
         source: survey}                    // runs on: the line ended in a comma
 a -&gt; b : works at \
   {since: 2021}                            // runs on: the line ended in a backslash
 a -&gt; b; b -&gt; c; c -&gt; d                     // several on one line
-(a:Person {age: 42})                       // GQL as now, still read</code></pre>
+(a:Person {age: 42})                       // GQL as now, still read
+gql: (b:Person {age: 30})                  // GQL, marked</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Kinds: the ontology</h3>
@@ -403,11 +407,12 @@ Europe &gt; {United Kingdom, France}
 Asia &gt; Japan
 United Kingdom {also: [UK, Britain]}                    // other names for one entry
 Region -&gt; skos:ConceptScheme : matches                  // matched to SKOS
-Region &gt;
-  Europe &gt;
-    United Kingdom
-    France
-  Asia &gt; Japan                                          // the same tree, by indent</code></pre>
+Region:
+  * Europe
+    * United Kingdom
+    * France
+  * Asia
+    * Japan                                             // the same tree, by indent</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Numbers: the semantic model</h3>
@@ -429,7 +434,9 @@ urgent {Lens, show: Task, where: &quot;priority = 'High'&quot;}   // a filter
 late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
 cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
 in Europe {Lens, show: Task, where: &quot;region within Europe&quot;}  // a part of a list, and what is under it
-chain {Lens, path: a -&gt; b -&gt; c}                         // a path
+chain {Lens, path: a -&gt; b -&gt; c}                         // a path, on one line
+works near: Lens
+  - Person -&gt; Company -&gt; City                           // a path, as taught: indented
 My open work {Lens, show: Task, where: &quot;status = 'open'&quot;}  // a saved lens, by its name
 busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words; an AI writes the lens, shown first</code></pre>
 </section>
@@ -437,9 +444,14 @@ busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words
 <h3>Story: presentation</h3>
 <p>In a Story block.</p>
 <pre><code>Onboarding {Story}
-Onboarding -&gt; {step 1, step 2, step 3} : step           // its steps, in order
+Onboarding:
+  1. step 1
+  2. step 2
+  3. step 3                                             // numbered, so in order
 step 1 {Step, show: [a, b]}
-step 2 {Step, add: c, highlight: a -&gt; c}
+step 2 {Step, add: c, highlight: a -&gt; c}                // on one line
+step 2: highlight
+  - a -&gt; c                                              // as taught: indented
 step 3 {Step, zoom: Team}</code></pre>
 </section>
 <section class="lvl-1">
@@ -450,7 +462,9 @@ overview {Surface, as: graph}
 list {Surface, as: table, show: people}                 // a surface shows a lens
 schedule {Surface, as: timeline, by: start}
 places {Surface, as: map, by: city}
-note 1 {Sketch, arrow: a -&gt; b}                          // a freehand mark</code></pre>
+note 1 {Sketch, arrow: a -&gt; b}                          // a freehand mark, on one line
+note 1: Sketch
+  - a -&gt; b                                              // as taught: indented</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Layout: presentation</h3>

@@ -374,6 +374,15 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 
 - **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The
   TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.
+- **Groups by indent.** Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group,
+  as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in order.
+  The parent line may end in a colon, and a word after the colon is the link type.
+- **GQL is tried first.** Picked by the owner on 29 Nov 2026, from the review. A line that reads as GQL is GQL, and
+  any other line is the notation, so old notes read the same. Where it must be clear, mark it: `gql:` before a line,
+  or `gql:` with the lines under it.
+- **The key decides; patterns go under.** Picked by the owner on 29 Nov 2026, from the review. A route a lens looks
+  for, a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a
+  bracket, an item with a key is a property even when its value holds an arrow. Items with no key are a group.
 
 ### Still open
 
@@ -489,9 +498,9 @@ a -> {
   (c -> d {sensitivity: 0.6, name: "test stuff"})
 }
 
-a ->
-  b -> c
-  c -> d {sensitivity: 0.6, name: test stuff}
+a:
+  - b -> c
+  - c -> d {sensitivity: 0.6, name: test stuff}
 ```
 
 The last two say the same: a group by braces, then by indent.
@@ -503,12 +512,18 @@ The last two say the same: a group by braces, then by indent.
 - **Any separator.** A comma, a semicolon, a new line or a tab each end an item. Two in a row count as one, and a
   trailing one is fine.
 - **Any bracket for properties.** Curly, round and square brackets all hold properties when they hold a key and a
-  value. A bracket that holds an arrow is a group instead.
+  value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a group.
 - **A colon and an equals sign mean the same** inside properties.
 - **Quotes only when needed.** A value runs to the next separator or bracket. Quote it only when it holds one.
 - **Spaces decide the dash.** With spaces round it, `a - b` is a link. With none, `well-being` is one name.
 - **Arrows in any style.** Each of `->`, `-->`, `=>` and `→` is one way. Each of `<->`, `<>` and `↔` is two way.
-- **Groups by braces or by indent,** and either may nest.
+- **Groups by braces or by indent,** and either may nest. Lines indented under a line are its group. No arrow is
+  needed, and the line may end in a colon.
+- **Indent as Markdown counts it.** Bullets (`-`, `*`, `+`) and numbers (`1.`) may mark the items. Nesting, tabs and
+  blank lines follow the Markdown rules, so both readers count alike.
+- **Numbers mean order.** Numbered items keep their order. Bullets and plain indent do not.
+- **A word after the colon is the link type,** as in `Alice: works at`. With none, each layer has its default link.
+- **A colon line with nothing under it** gives a kind, as `Alice: Person` does now.
 - **A group links to the first thing of each item.** In the group above, a links to b and to c.
 - **Nothing is lost.** A line that cannot be read stays as typed. It is marked, with a suggestion in plain words.
 
@@ -520,8 +535,9 @@ Asked by the owner on 29 Nov 2026. Provisional.
   value. An unknown word is offered as a new kind, never added by itself.
 - **A thing may have several kinds,** as in `a {Person, Employee}`. The format allows it already.
 - **A link has one type.** Its type is its verb, and two verbs are two links. More goes in as properties or categories.
-- **A bracket after a name holds data.** A bracket that starts a line is GQL, as now, so old notes read the same.
-- **A line runs on by itself** when it ends in an open bracket, an arrow or a comma. A backslash at the end forces it.
+- **A bracket after a name holds data.** A line that reads as GQL is GQL, as now, so old notes read the same. Any other line is the notation. A `gql:`
+  mark makes it explicit.
+- **A line runs on by itself** when it ends in an open bracket or a comma. A backslash at the end forces it.
 - **Namespaces stay hidden.** A note names its sources once, as `use finance`. On a clash, write finance/Account.
 - **Standard terms keep their colon,** as `skos:broader`, but only where a kind or link type is matched to one.
 
@@ -628,15 +644,19 @@ a -> {
   (b -> c),
   (c -> d {sensitivity: 0.6, name: "test stuff"})
 }                                          // a group, by braces
-a ->
-  b -> c
-  c -> d {sensitivity: 0.6}                // the same group, by indent
+a:
+  - b -> c
+  - c -> d {sensitivity: 0.6}              // the same group, by indent
+Alice: works at
+  - Acme
+  - Beta                                   // Alice works at each
 a -> b {likelihood: 3,
         source: survey}                    // runs on: the line ended in a comma
 a -> b : works at \
   {since: 2021}                            // runs on: the line ended in a backslash
 a -> b; b -> c; c -> d                     // several on one line
 (a:Person {age: 42})                       // GQL as now, still read
+gql: (b:Person {age: 30})                  // GQL, marked
 ```
 
 ### Kinds: the ontology
@@ -673,11 +693,12 @@ Europe > {United Kingdom, France}
 Asia > Japan
 United Kingdom {also: [UK, Britain]}                    // other names for one entry
 Region -> skos:ConceptScheme : matches                  // matched to SKOS
-Region >
-  Europe >
-    United Kingdom
-    France
-  Asia > Japan                                          // the same tree, by indent
+Region:
+  * Europe
+    * United Kingdom
+    * France
+  * Asia
+    * Japan                                             // the same tree, by indent
 ```
 
 ### Numbers: the semantic model
@@ -705,7 +726,9 @@ urgent {Lens, show: Task, where: "priority = 'High'"}   // a filter
 late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
 cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
 in Europe {Lens, show: Task, where: "region within Europe"}  // a part of a list, and what is under it
-chain {Lens, path: a -> b -> c}                         // a path
+chain {Lens, path: a -> b -> c}                         // a path, on one line
+works near: Lens
+  - Person -> Company -> City                           // a path, as taught: indented
 My open work {Lens, show: Task, where: "status = 'open'"}  // a saved lens, by its name
 busiest {Question, words: "who is busiest this month?"} // plain words; an AI writes the lens, shown first
 ```
@@ -716,9 +739,14 @@ In a Story block.
 
 ```
 Onboarding {Story}
-Onboarding -> {step 1, step 2, step 3} : step           // its steps, in order
+Onboarding:
+  1. step 1
+  2. step 2
+  3. step 3                                             // numbered, so in order
 step 1 {Step, show: [a, b]}
-step 2 {Step, add: c, highlight: a -> c}
+step 2 {Step, add: c, highlight: a -> c}                // on one line
+step 2: highlight
+  - a -> c                                              // as taught: indented
 step 3 {Step, zoom: Team}
 ```
 
@@ -732,7 +760,9 @@ overview {Surface, as: graph}
 list {Surface, as: table, show: people}                 // a surface shows a lens
 schedule {Surface, as: timeline, by: start}
 places {Surface, as: map, by: city}
-note 1 {Sketch, arrow: a -> b}                          // a freehand mark
+note 1 {Sketch, arrow: a -> b}                          // a freehand mark, on one line
+note 1: Sketch
+  - a -> b                                              // as taught: indented
 ```
 
 ### Layout: presentation
