@@ -7,6 +7,7 @@
 // Either way the GQL it would become is shown first, and nothing changes until Accept is pressed. In Live Preview the
 // block is a card, and its text field offers the same conversion as a fix of the line's problem (help.ts).
 import { Modal, Notice, Setting, editorInfoField, editorLivePreviewField } from 'obsidian';
+import type { Editor } from 'obsidian';
 import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import { StateField, Transaction } from '@codemirror/state';
@@ -75,6 +76,41 @@ export function convertInEditor(plugin: ThoughtKnotPlugin, view: EditorView, lin
   }).open();
 }
 
+/**
+ * Says `text` through one polite live region on the page, so a screen reader hears it when it comes. The region is
+ * emptied first, so the same sentence said twice is heard twice.
+ */
+function announce(text: string): void {
+  const body = activeDocument.body;
+  const region =
+    body.querySelector<HTMLElement>('.thoughtknot-line-said') ??
+    body.createDiv({ cls: 'thoughtknot-sr thoughtknot-line-said', attr: { role: 'status', 'aria-live': 'polite' } });
+  region.setText('');
+  region.setText(text);
+}
+
+/** Why a line cannot be converted, drawn beside it where the offer would be, and announced. */
+class OfferRefused extends WidgetType {
+  constructor(readonly why: string) {
+    super();
+  }
+
+  override eq(other: OfferRefused): boolean {
+    return other.why === this.why;
+  }
+
+  override toDOM(): HTMLElement {
+    const s = createSpan({ cls: 'thoughtknot-line-refused', text: this.why });
+    s.setAttribute('role', 'status');
+    announce(word('line-gql.announce-refused', { why: this.why }));
+    return s;
+  }
+
+  override ignoreEvent(): boolean {
+    return true;
+  }
+}
+
 /** The button at the end of a loose line. */
 class OfferButton extends WidgetType {
   constructor(
@@ -102,6 +138,8 @@ class OfferButton extends WidgetType {
       e.preventDefault();
       this.act(view, this.line, this.by);
     });
+    // it is said when it appears, so a person who cannot see it is told it is there, and how to reach it
+    announce(word(this.by === 'code' ? 'line-gql.announce-code' : 'line-gql.announce-ai'));
     return b;
   }
 
@@ -119,7 +157,9 @@ function offersOf(
   if (state.field(editorLivePreviewField, false)) return Decoration.none;
   const at = state.doc.lineAt(state.selection.main.head);
   const offer = lineOffer(state.doc.toString(), at.number - 1, aiOn());
-  if (!offer || 'refused' in offer) return Decoration.none;
+  if (!offer) return Decoration.none;
+  if ('refused' in offer)
+    return Decoration.set([Decoration.widget({ widget: new OfferRefused(offer.refused), side: 1 }).range(at.to)]);
   const widget = new OfferButton(offer.by, at.number - 1, act);
   return Decoration.set([Decoration.widget({ widget, side: 1 }).range(at.to)]);
 }
@@ -131,6 +171,30 @@ const caretLine = (s: EditorState) => s.doc.lineAt(s.selection.main.head).number
 function askAi(plugin: ThoughtKnotPlugin, view: EditorView, line: number): void {
   const path = view.state.field(editorInfoField, false)?.file?.path;
   if (path) void lineWithAi(plugin, path, view.state.doc.toString(), line);
+}
+
+/**
+ * The command that opens the offer for the caret's line, so the offer does not depend on a click on a widget inside
+ * the editor (keyboard_reach). It is offered only where the offer is: in Source mode, on a loose line.
+ */
+export function lineOfferCommand(plugin: ThoughtKnotPlugin) {
+  return {
+    id: 'line-offer',
+    name: word('line-gql.command'),
+    hotkeys: [{ modifiers: ['Mod', 'Alt'] as ('Mod' | 'Alt')[], key: 'L' }],
+    editorCheckCallback: (checking: boolean, editor: Editor): boolean => {
+      const view = (editor as Editor & { cm?: EditorView }).cm;
+      if (!view || view.state.field(editorLivePreviewField, false)) return false;
+      const line = caretLine(view.state) - 1;
+      const offer = lineOffer(view.state.doc.toString(), line, aiOnFor(plugin.settings));
+      if (!offer) return false;
+      if (checking) return true;
+      if ('refused' in offer) new Notice(offer.refused);
+      else if (offer.by === 'code') convertInEditor(plugin, view, line);
+      else askAi(plugin, view, line);
+      return true;
+    },
+  };
 }
 
 /**

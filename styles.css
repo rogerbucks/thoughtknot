@@ -5845,3 +5845,11 @@ img.thoughtknot-picture-hidden,
   gap: var(--gn-space-1);
   margin-top: var(--gn-space-1);
 }
+
+/* The reason a loose line cannot be converted, beside the line where the offer would be (ES§77, line_wrong_block_offer).
+   Said in words, never by colour alone. */
+.thoughtknot-line-refused {
+  margin-inline-start: var(--gn-space-2);
+  font-style: italic;
+  color: var(--text-muted);
+}
