@@ -118,6 +118,21 @@ Do not use groups, outlines, chains or several items on one line. Write each ite
 - **A kind starts with a capital.** `Person`, `Company`, `Task`.
 - **A link type is lower-case words.** `works at`, `kind of`, `part of`.
 
+### Sources
+
+Your request lists the sources the graph uses, and the sources on hand. Each source gives names you may use.
+
+```text
+Sources the graph uses: tk, finance@1, foaf = https://xmlns.com/foaf/0.1/
+Sources on hand: iso@1, decision@1
+```
+
+- **Use a name as given.** `Account` from finance@1 needs no prefix, unless two sources define it.
+- **Write a prefix only when it is listed.** `foaf:Person` reads only because foaf is in the list.
+- **A name the graph declares wins.** Do not redeclare a name a source gives. Use it.
+- **You may propose a source on hand.** Write its `use` line in Kinds, as `use iso@1`. A person accepts it first.
+- **Never invent a source or an address.** A source not on hand is refused, and nothing is fetched.
+
 ### Values and quotes
 
 - **Quote a value only when it needs it.** It needs quotes when it holds a comma, a colon, a brace, a bracket, `//` or
@@ -158,6 +173,7 @@ and answer again in full. A second failure is refused, and nothing is changed.
 | `wrong_block`    | a line is in a block that cannot hold it        |
 | `unknown_name`   | a line names something not named anywhere       |
 | `over_limit`     | a line goes past a limit                        |
+| `unknown_source` | a `use` line names a source not on hand         |
 | `adds_problem`   | the answer adds a problem the note did not have |
 
 ## For a model held to a JSON Schema

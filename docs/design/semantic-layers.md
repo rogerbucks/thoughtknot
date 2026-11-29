@@ -927,6 +927,33 @@ formula is `formula`.
 - **Over a limit, the rest still draws.** The item is refused with the reason. Line length stays unlimited. The cases
   go in the shared agreement file, so both readers run them.
 
+### Sources and namespaces
+
+Picked by the owner on 29 Nov 2026. A graph takes names from other sources by `use` lines, under **use_line**.
+
+```
+use finance@1                         // a shared or shipped source, by version
+use foaf = https://xmlns.com/foaf/0.1/  // a prefix for a standard; the address is a name only
+Person matches foaf:Person            // a prefixed name, read only because foaf is named
+```
+
+- **Where it sits.** A `use` line sits in a Kinds or Lists block. It reaches every block of that graph, in every note.
+- **The old schema is a use.** A schema named on a graph line, such as `decision@1`, is read as `use decision@1`. Old
+  notes do not change.
+- **`tk` is always used.** It ships with ThoughtKnot and cannot be redefined.
+- **The graph's own name wins.** A name the graph declares beats the same name in any source.
+- **A clash is a problem.** When two sources define one name, it is shown as a problem naming both. Neither types the
+  name until it is written with a prefix, such as `finance:Person`.
+- **A prefix needs a use.** `name:Word` with no space is a source term only when a `use` line names `name`. Two `use`
+  lines that give one prefix are a problem.
+- **Never fetched.** A source resolves only from the vault, the allowed places and the shipped schemas
+  (**source_versioned**, **data_set_allowed_places**). A `use` chain is at most 8 deep (**notation_limits**).
+- **Picked on screen.** The Kinds tab lists the graph's sources. Adding one offers the shipped and vault sources, and
+  shows the `use` line before it is kept.
+- **AI may propose one.** The card lists the graph's sources and the names each defines. A model may propose a `use`
+  line, only for a source on hand. It is shown and accepted as any AI line, and marked. Any other is refused.
+- **Exports keep prefixes.** OWL and SKOS exports write each prefix as a standard prefix line.
+
 ## Examples by layer
 
 Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and
@@ -1329,6 +1356,13 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   the standard schemas shipped with ThoughtKnot. A web address in `use` is a name only. A version records a content
   fingerprint when first accepted, and a change under the same version is offered as a move (schema_version_moves). A
   bare name keeps the last accepted content and offers to pin it. The test adds "the same version changed".
+- **use_line** (ES§27, must). A `use` line names a source, by version, or a prefix whose address is a name only.
+  - It sits in a Kinds or Lists block and reaches every block of that graph, in every note.
+  - A schema named on a graph line is read as a use of it. `tk` is always used and cannot be redefined.
+  - The graph's own name wins. A name two sources define is a problem naming both until it is prefixed.
+  - A prefix is a source term only when a `use` line names it. Two `use` lines giving one prefix are a problem.
+  - A model may propose a `use` line only for a source on hand, accepted as any AI line. Planned test in
+    packages/graph-spec/test/use-line.test.mjs and its Python twin.
 - **data_set_allowed_places.** A named place must be an allowed one.
   - Any place a note names must resolve only inside the vault, not its config folder. Or it must resolve inside a folder
     or web address the person allowed on this device.
@@ -1419,7 +1453,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 
 | Layer           | Rules                                                                                                                     |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Ontology        | **kind_tree**, **notation_limits**                                                                                        |
+| Ontology        | **kind_tree**, **notation_limits**, **use_line**                                                                                        |
 | Taxonomy        | **lists_block**, **category_from_scheme**                                                                                 |
 | Knowledge graph | **name_identity**, **link_no_direction**, **comment_after_space**                                                         |
 | Semantic model  | **model_block**, **metric_named**                                                                                         |
