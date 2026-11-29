@@ -1522,7 +1522,8 @@
       "notation_format_named",
       "comment_after_space",
       "notation_limits",
-      "name_identity"
+      "name_identity",
+      "use_line"
     ]
   }
 }
