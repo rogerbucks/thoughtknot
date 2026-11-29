@@ -4,6 +4,7 @@
 export { boardBlockIn, boardEditInNote } from './board-edit.ts';
 export type { BoardChange } from './board-edit.ts';
 export { arrangerOf } from './board-arrange.ts';
+export { boardThingsOf } from './board-links.ts';
 export { viewerOf } from './view-types/board-views.ts';
 export { starterBoard, withStarter } from './board-starter.ts';
 export { openingBoard } from './board-first.ts';

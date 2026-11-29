@@ -475,6 +475,8 @@ export const VALUES_LATE = [
   'pictureSize',
   'slidePicturesOf',
   'picturesPdf',
+  // the things a board is checked against, read from its note (board_checked), 25 Nov 2026
+  'boardThingsOf',
   // the layout block, the reviewers and metadata from Reading view (layout_block, ai_two_reviewers,
   // reading_view_metadata), 7 Nov 2026
   'forgetPlace',

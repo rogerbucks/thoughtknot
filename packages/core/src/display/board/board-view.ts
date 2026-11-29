@@ -112,7 +112,7 @@ class BoardView {
     this.layers = this.readOnly ? null : new LayerList(root, this.vp, host.key, this.hooks());
     this.said = root.createDiv({ cls: 'thoughtknot-board-said', attr: { role: 'status', 'aria-live': 'polite' } });
     this.editor = root.createDiv({ cls: 'thoughtknot-board-edit', attr: { hidden: '' } });
-    listProblems(root, source);
+    listProblems(root, source, host.things);
     this.people = host.together ? new BoardPeople(root, this.peopleHooks(host.together)) : null;
     this.list = outlineIn(root);
     this.frame = boardFrame(this.board);

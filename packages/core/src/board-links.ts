@@ -6,9 +6,10 @@
 // - Deleting a thing never deletes its item: the item is marked unlinked. Deleting an item never deletes its things.
 // - Each edit gives the board's text as it was too, so an undo puts both sides back.
 // An item that became several things, a list, names none: its things are linked by what they cite. Host-free and pure.
-import { gqlBlocks } from './blocks.ts';
+import { boardOf, gqlBlocks } from './blocks.ts';
 import { itemGql, readBoard, writeBoard } from './board.ts';
 import type { BoardItem } from './board.ts';
+import { readNote } from './drawing.ts';
 import { valueGql } from './proposals.ts';
 import type { ChangeInput } from './proposals.ts';
 import { writtenIn } from './written-things.ts';
@@ -94,4 +95,24 @@ export function itemDeleted(text: string, id: string): BoardEdit {
     connectors: board.connectors.filter((c) => c.from !== id && c.to !== id),
   };
   return { text: writeBoard(kept), undo: text };
+}
+
+/**
+ * The names of the things of the graph the board `board` is on, read from the note, which a board is checked against
+ * (board_checked). Nothing for a free board, a board the note does not hold, or a graph the note does not hold: then no
+ * link can be said to be gone.
+ */
+export function boardThings(note: string, board: string, shared: string[] = []): Set<string> | undefined {
+  const texts = gqlBlocks(note).map((b) => b.text);
+  const on = texts.map(boardOf).find((b) => b?.name === board)?.on;
+  const graph = on ? readNote(texts, undefined, shared).world[on] : undefined;
+  return graph ? new Set(graph.nodes.keys()) : undefined;
+}
+
+/** What a host gives its board so it is checked against its graph: the things, read from the note as it is now. */
+export function boardThingsOf(
+  note: () => string | Promise<string>,
+  board: string,
+): () => Promise<Set<string> | undefined> {
+  return async () => boardThings(await note(), board);
 }
