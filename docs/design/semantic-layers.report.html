@@ -255,7 +255,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 </section>
 <section class="lvl-2">
 <h3>Decided from the review: AI</h3>
-<ul><li><strong>AI's rules reach every layer.</strong> Picked the same day. <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L868"><code>line_to_gql_ai</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L869"><code>line_to_gql_checked</code></a> cover kinds, lists, numbers, questions and screens: AI is off until chosen, seen before it is sent, and checked before it is offered.</li><li><strong>AI's lines are marked.</strong> A line AI wrote ends with a plain comment, as <code>// by AI, 29 Nov 2026</code>, so the note stays text and anyone can tell whose words are whose.</li><li><strong>The sentence stays until accepted.</strong> A typed sentence is never lost. It is replaced only when the person accepts the notation shown.</li></ul>
+<ul><li><strong>AI's rules reach every layer.</strong> Picked the same day. <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L868"><code>line_to_gql_ai</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L869"><code>line_to_gql_checked</code></a> cover kinds, lists, numbers, questions and screens: AI is off until chosen, seen before it is sent, and checked before it is offered.</li><li><strong>AI's lines are marked.</strong> A line AI wrote ends with a plain comment, as <code>// by AI, 29 Nov 2026</code>, so the note stays text and anyone can tell whose words are whose.</li><li><strong>The sentence stays until accepted.</strong> A typed sentence is never lost. It is replaced only when the person accepts the notation shown.</li><li><strong>A stored Question keeps its lens.</strong> Picked the same day. The accepted lens is kept beside the words and runs every time, with AI off too. The words go to AI again only when the person presses &quot;Ask AI again&quot;, shown first. This keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L513"><code>never_in_background</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L690"><code>ai_queries_untrusted</code></a>.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Still open</h3>
@@ -478,7 +478,9 @@ chain {Lens, path: a -&gt; b -&gt; c}                         // a path, on one 
 works near: Lens
   - Person -&gt; Company -&gt; City                           // a path, as taught: indented
 My open work {Lens, show: Task, where: status is open}  // a saved lens, by its name
-busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words; an AI writes the lens, shown first</code></pre>
+busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words; an AI writes the lens, shown first
+  - show: Person, by: tasks, when: this month          // the accepted lens, by AI, 29 Nov 2026</code></pre>
+<p>A stored Question runs its accepted lens every time, with no AI. &quot;Ask AI again&quot; sends the words only when the person presses it, shown first.</p>
 </section>
 <section class="lvl-1">
 <h3>Story: presentation</h3>

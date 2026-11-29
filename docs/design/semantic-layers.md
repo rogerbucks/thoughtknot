@@ -457,6 +457,9 @@ All on 29 Nov 2026, from the adversarial review.
   text and anyone can tell whose words are whose.
 - **The sentence stays until accepted.** A typed sentence is never lost. It is replaced only when the person accepts
   the notation shown.
+- **A stored Question keeps its lens.** Picked the same day. The accepted lens is kept beside the words and runs every
+  time, with AI off too. The words go to AI again only when the person presses "Ask AI again", shown first. This keeps
+  `never_in_background` and `ai_queries_untrusted`.
 
 ### Still open
 
@@ -859,7 +862,11 @@ works near: Lens
   - Person -> Company -> City                           // a path, as taught: indented
 My open work {Lens, show: Task, where: status is open}  // a saved lens, by its name
 busiest {Question, words: "who is busiest this month?"} // plain words; an AI writes the lens, shown first
+  - show: Person, by: tasks, when: this month          // the accepted lens, by AI, 29 Nov 2026
 ```
+
+A stored Question runs its accepted lens every time, with no AI. "Ask AI again" sends the words only when the person
+presses it, shown first.
 
 ### Story: presentation
 
