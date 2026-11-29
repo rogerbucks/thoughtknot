@@ -100,6 +100,7 @@ export function toNotation(part, num, all = part) {
   }
   const kindLines = [
     '// graph: spec · Kinds · format 1',
+    layerLine('Kinds'),
     ...kinds.map((k) => `${k} {Kind}`),
     ...linkTypes.map((t) => {
       const l = part.links.find((x) => x.type === t);
@@ -116,14 +117,16 @@ export function toNotation(part, num, all = part) {
   ];
   const listLines = [
     '// graph: spec · Lists · format 1',
+    layerLine('Lists'),
     ...Object.entries(lists).map(([name, set]) => `${name}: ${[...set].map((v) => valueText(v)).join(', ')}`),
   ];
   const questionLines = [
     '// graph: spec · Questions · format 1',
+    layerLine('Questions'),
     'planned tests {Lens, show: Test, where: status is planned}',
     `section rules {Lens, show: Requirement, where: section is ${num}}`,
   ];
-  const things = ['// graph: spec · format 1'];
+  const things = ['// graph: spec · format 1', layerLine('Things')];
   const byKind = (kind) => [...part.nodes.values()].filter((n) => n.kind === kind);
   things.push(...byKind('Section').map(thingLine), '');
   for (const req of byKind('Requirement')) {
@@ -138,6 +141,31 @@ export function toNotation(part, num, all = part) {
 }
 
 /** Name identity, as the design defines it: NFC, trimmed, case folded, runs of spaces and underscores as one space. */
+/**
+ * Each block's layer and job. The second line of a block says them in a comment, so a person or a model reading the
+ * block knows what it holds. Readers drop comments, so the line adds nothing to the graph.
+ */
+export const BLOCK_LAYERS = {
+  Things: { layer: 'knowledge graph', job: 'the things and the links between them' },
+  Kinds: { layer: 'ontology', job: 'the kinds of thing, the link types and the properties' },
+  Lists: { layer: 'taxonomy', job: 'lists of values, and entries under entries' },
+  Numbers: { layer: 'semantic model', job: 'measures, metrics, units and dimensions' },
+  Questions: { layer: 'semantic layer', job: 'lenses, which are saved views and filters' },
+  Story: { layer: 'presentation', job: 'steps that walk a person through the graph' },
+  Screen: { layer: 'presentation', job: 'how the graph is shown, as a board, graph or table' },
+  Layout: { layer: 'presentation', job: 'where things sit' },
+  Looks: { layer: 'presentation', job: 'colours, shapes and lines' },
+};
+
+/** The sentence that names a block's layer and its job. */
+export const layerSentence = (block) => {
+  const { layer, job } = BLOCK_LAYERS[block];
+  return `${block} is ${layer === 'presentation' ? 'part of the presentation' : `the ${layer}`}: ${job}.`;
+};
+
+/** The comment that names a block's layer, as the block's second line. */
+export const layerLine = (block) => `// ${layerSentence(block)}`;
+
 export const sameName = (s) =>
   s
     .normalize('NFC')
@@ -223,6 +251,9 @@ The script reads it back and compares it with the spec, thing by thing and link 
 kind, property, value or link is lost. Its reader covers only these forms. It is not one of the two planned readers.
 
 ## What each block does
+
+Each block's second line is a comment that names its layer, so a reader, or a model, knows what it holds. Readers
+drop comments, so it adds nothing to the graph.
 
 - **Kinds** declares the three kinds and the two link types, and says every rule needs both links.
 - **Lists** holds every value a level, a status, a place and a layer take anywhere in the spec.

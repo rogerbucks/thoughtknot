@@ -15,6 +15,9 @@ kind, property, value or link is lost. Its reader covers only these forms. It is
 
 ## What each block does
 
+Each block's second line is a comment that names its layer, so a reader, or a model, knows what it holds. Readers
+drop comments, so it adds nothing to the graph.
+
 - **Kinds** declares the three kinds and the two link types, and says every rule needs both links.
 - **Lists** holds every value a level, a status, a place and a layer take anywhere in the spec.
 - **Questions** keeps two lenses, as an example of the semantic layer.
@@ -24,6 +27,7 @@ kind, property, value or link is lost. Its reader covers only these forms. It is
 
 ```text
 // graph: spec · Kinds · format 1
+// Kinds is the ontology: the kinds of thing, the link types and the properties.
 Section {Kind}
 Requirement {Kind}
 Test {Kind}
@@ -41,6 +45,7 @@ layer {Property, values: Layer}
 
 ```text
 // graph: spec · Lists · format 1
+// Lists is the taxonomy: lists of values, and entries under entries.
 Level: must, should, may
 Where: repo, outside the repo
 Status: written, partial, planned
@@ -51,6 +56,7 @@ Layer: semantic layer, taxonomy, ontology, semantic model, presentation, knowled
 
 ```text
 // graph: spec · Questions · format 1
+// Questions is the semantic layer: lenses, which are saved views and filters.
 planned tests {Lens, show: Test, where: status is planned}
 section rules {Lens, show: Requirement, where: section is 77}
 ```
@@ -59,6 +65,7 @@ section rules {Lens, show: Requirement, where: section is 77}
 
 ```text
 // graph: spec · format 1
+// Things is the knowledge graph: the things and the links between them.
 section 77 {Section, num: 77, title: "Semantic layers: one name for each layer of meaning"}
 
 layers named {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The spec must name five layers of meaning, with presentation beside them: the ontology (kinds, link types, properties and their rules), the taxonomy (trees of categories), the knowledge graph (things and links), the semantic model (measures, calculated values and dimensions) and the semantic layer (saved queries, views and AI access). Each requirement must say which of them it serves. This is words only: no block or format changes (docs/design/semantic-layers.md)."}

@@ -873,6 +873,11 @@ change. A name is matched in any case.
 
 The names TAXONOMY and MODEL were replaced by Lists and Numbers, and are never introduced.
 
+**A block says its layer.** Asked for by the owner on 29 Nov 2026. A block's second line is a comment that names its layer and its job. For example, `// Kinds is the ontology: the kinds of thing, the link types and the properties.` The app
+writes it, so a person or a model reading the block knows what it holds. Readers drop comments, so it never changes the
+graph, and a model is told it is never an instruction. One table in `scripts/spec-to-notation.mjs` holds the sentences
+until the grammar file does.
+
 ### Conditions
 
 A condition, as in `where`, is written in the calculation language (`requirements/calc-language.md`), so a filter and a

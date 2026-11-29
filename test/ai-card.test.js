@@ -5,11 +5,15 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readBack } from '../scripts/spec-to-notation.mjs';
+import { BLOCK_LAYERS, layerLine, readBack } from '../scripts/spec-to-notation.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CARD = readFileSync(join(ROOT, 'docs/design/semantic-layers.ai-card.md'), 'utf8');
 const SCHEMA = JSON.parse(readFileSync(join(ROOT, 'docs/design/semantic-layers.ai-answer.schema.json'), 'utf8'));
+const PROOF = readFileSync(join(ROOT, 'docs/design/semantic-layers.section-77.md'), 'utf8');
+
+/** The block names the schema allows, in order. */
+const blockNames = () => SCHEMA.properties.lines.items.properties.block.oneOf.map((b) => b.const);
 
 /** Every ```json block on the card, parsed, in order. */
 const jsonBlocks = () => [...CARD.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => JSON.parse(m[1]));
@@ -30,7 +34,7 @@ function problems(answer) {
   const pattern = new RegExp(item.line.pattern);
   answer.lines.forEach((l, i) => {
     if (Object.keys(l).some((k) => !(k in item))) out.push(`line ${i}: extra key`);
-    if (!item.block.enum.includes(l.block)) out.push(`line ${i}: unknown block ${l.block}`);
+    if (!blockNames().includes(l.block)) out.push(`line ${i}: unknown block ${l.block}`);
     if (typeof l.line !== 'string' || l.line.length < item.line.minLength || !pattern.test(l.line)) {
       out.push(`line ${i}: not one line of text`);
     }
@@ -45,19 +49,27 @@ test('notation_ai_output > the card holds the JSON Schema exactly as its file do
   assert.deepEqual(blocks[1], SCHEMA);
 });
 
-test('notation_ai_output > the schema names the nine blocks and format 1', () => {
-  assert.deepEqual(SCHEMA.properties.lines.items.properties.block.enum, [
-    'Things',
-    'Kinds',
-    'Lists',
-    'Numbers',
-    'Questions',
-    'Story',
-    'Screen',
-    'Layout',
-    'Looks',
-  ]);
+test('notation_ai_output > the schema names the nine blocks, each with its layer, and format 1', () => {
+  assert.deepEqual(blockNames(), Object.keys(BLOCK_LAYERS));
+  for (const b of SCHEMA.properties.lines.items.properties.block.oneOf) {
+    assert.equal(b.description, layerLine(b.const).slice(3), `${b.const} names its layer`);
+  }
   assert.equal(SCHEMA.properties.format.const, 1);
+});
+
+test('notation_ai_output > the card names the same layer and job for each block as the generator', () => {
+  const table = CARD.slice(CARD.indexOf('### The blocks'), CARD.indexOf('### Reading a note'));
+  const rows = [...table.matchAll(/^\| (\w+) +\| ([a-z ]+?) +\| (.+?) +\|$/gm)].filter((m) => m[1] in BLOCK_LAYERS);
+  assert.deepEqual(Object.fromEntries(rows.map((m) => [m[1], { layer: m[2], job: m[3] }])), BLOCK_LAYERS);
+});
+
+test('notation_ai_output > every block of the proof page says its layer on its second line', () => {
+  const blocks = [...PROOF.matchAll(/```text\n(.*)\n(.*)\n/g)];
+  assert.equal(blocks.length, 4);
+  for (const [, header, second] of blocks) {
+    const name = /· (\w+) · format 1$/.exec(header)?.[1] ?? 'Things';
+    assert.equal(second, layerLine(name));
+  }
 });
 
 test('notation_ai_output > the example answer fits the schema and reads back as notation', () => {
