@@ -8,8 +8,8 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Eleven decisions are still open: five from the
-design, six from a review. Others were decided after an adversarial review. Nothing is built, and no spec rule is changed
+owner first picked option B, staged, then option C, the same day. Nine decisions are still open: five from the
+design, four from a review. Others were decided after an adversarial review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -418,6 +418,23 @@ All on 29 Nov 2026, from the adversarial review.
 - **A list on one line.** Picked the same day. In a Lists block, `Priority: High, Medium, Low` gives its entries, with
   or without square brackets. In a bracket, several values go in square brackets: `{tags: [red, blue]}`. A value list
   is never looked up as kinds. Values from a list are checked against its entries.
+### Decided from the review: kinds and phrases
+
+- **Kinds: first word, a bracket each, and implicit.** Picked the same day. The first word in a bracket is the kind,
+  and each extra bracket adds one. A group header such as `Person:` gives its items a kind. Kinds may be worked out
+  from a link type. They are not written or asked, and only a clash is flagged.
+- **The end bracket is the link's.** Picked the same day. On a link line, the bracket at the end describes the link,
+  and one in the middle the thing before it. A chain's type and end bracket go to each of its links. A bracket inside
+  the arrow, as `a -{likelihood: 3}-> b`, is a second way, also kept.
+- **Values by shape, tabs as spaces.** Picked the same day. A value is a number, yes or no, a date, a time, a link or
+  text, by its shape. A declared type wins. Quotes are needed only round a separator, and a tab is a space.
+- **A colon says what something is.** Picked the same day. Its place says which list the word is checked against. A
+  colon with no spaces names a source, as `finance:Account`, in place of the slash.
+- **Phrases become the notation's marks.** Picked the same day. "is a", "is a kind of", "is part of" and the like are
+  a list of phrases, as conditions are. Each maps to one mark: a kind, a kind of, under, or a link. New phrases are
+  offered a meaning in the same way, and saved once picked.
+- **A starter set of phrases for every layer, in the spec now.** Picked the same day. The spec names them all at once,
+  as in "Starter phrases by layer". The build can still follow the layers.
 - **The link type decides direction.** Picked the same day. A type says it is one way, both ways or neither. When the
   arrow agrees, it is one link. When they clash, as `a <-> b : works at`, it is offered as two links, shown first.
   Links with no direction join the format, in ISO GQL's form once that is checked.
@@ -443,8 +460,6 @@ Until each is decided, this design uses its own proposal, marked provisional.
 - **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
 - **Open: presentation bands.** One band, two, or four: Story, Surface, Layout and Look. Provisional: four.
-- **Open: a bare word in a bracket.** Looked up in the layers, always a kind, or always a tag. Provisional: looked up.
-- **Open: the namespace mark.** A slash, a dot or a colon. Provisional: a slash.
 
 ## The words stage
 
@@ -544,13 +559,27 @@ The last two say the same: a group by braces, then by indent.
 
 - **Name first, then its kind, then its properties.** What describes a thing or a link comes after it, as the owner
   asked.
-- **Any separator.** A comma, a semicolon, a new line or a tab each end an item. Two in a row count as one, and a
-  trailing one is fine.
+- **On a link line, the end bracket is the link's.** In `a -> b {likelihood: 3}`, likelihood is the link's. A bracket in
+  the middle, as in `a {Person} -> b`, is the thing's before it. To describe the last thing, give it its own line.
+- **Or inside the arrow.** Kept by the owner on 29 Nov 2026 as a second way. `a -{likelihood: 3}-> b` and
+  `a -- likes {since: 2021} --> b` put the link's bracket in its arrow. A bracket inside an arrow is always the link's.
+- **Chains and groups share.** In `a -> b -> c : likes {source: survey}`, both links get the type and the property.
+  `{a, b} -> {c, d}` gives every pair: four links.
+- **Any separator.** A comma, a semicolon or a new line each end an item. Two in a row count as one, and a trailing
+  one is fine. A tab is a space, so indent is never lost.
 - **Any bracket for properties.** Curly, round and square brackets all hold properties when they hold a key and a
   value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a group.
 - **A colon and an equals sign mean the same** inside properties.
-- **Quotes only when needed.** A value runs to the next separator or bracket. Quote it only when it holds one.
+- **Quotes only when needed.** A name or value needs quotes only when it holds `,` `;` `:` an arrow, a bracket or
+  `//`. So `Bob Smith -> Acme` needs none, and `"Smith, Bob"` does. Either quote mark works, curly ones too. A quote
+  inside is doubled, as in a spreadsheet.
+- **A value is read by its shape.** `42` and `-3.5` are numbers, `yes` and `true` are yes or no, and `2026-11-29` is
+  a date. `10:30` is a time, and a web address is a link. Anything else is text. Write a thousand as `1000`, since a
+  comma separates. Large whole numbers stay exact.
+- **A declared type wins.** When Kinds says age is a number, `forty` is flagged.
 - **Spaces decide the dash.** With spaces round it, `a - b` is a link. With none, `well-being` is one name.
+### Rules for arrows and groups
+
 - **Arrows in any style and length.** Each of `->`, `-->`, `---->`, `=>`, `===>` and `→` is one way. So is any run
   of dashes, long dashes or `=` that ends in `>`. Each of `<->`, `<--->`, `<>` and `↔` is two way. A run with no `>` or
   `<` is a link with no direction. The owner asked on 29 Nov 2026 for no limit on length.
@@ -568,15 +597,22 @@ The last two say the same: a group by braces, then by indent.
 
 Asked by the owner on 29 Nov 2026. Provisional.
 
-- **A bare word in a bracket is looked up.** A known kind gives the thing its kind. A known category gives a category
-  value. An unknown word is offered as a new kind, never added by itself.
-- **A thing may have several kinds,** as in `a {Person, Employee}`. The format allows it already.
+- **The first word in a bracket is the kind.** In `a {Person, age: 42}`, Person is the kind. Any other item needs a
+  key. A bare list entry later in the bracket is offered with its key, as `priority: High`.
+- **One bracket for each kind.** `a {Person} {Employee, since: 2021}` gives two kinds, each with its own properties.
+- **A group header gives a kind.** Under `Person:` or its plural, each item is a Person.
+- **Kinds may be implicit.** `Alice works at Acme` makes Alice a Person and Acme a Company, when `works at` says so.
+  Nothing is written or asked. Only a clash is flagged, such as Alice already being a Company.
 - **A link has one type.** Its type is its verb, and two verbs are two links. More goes in as properties or categories.
 - **A bracket after a name holds data.** A line that reads as GQL is GQL, as now, so old notes read the same. Any other line is the notation. A `gql:`
   mark makes it explicit.
 - **A line runs on by itself** when it ends in an open bracket or a comma. A backslash at the end forces it.
-- **Namespaces stay hidden.** A note names its sources once, as `use finance`. On a clash, write finance/Account.
-- **Standard terms keep their colon,** as `skos:broader`, but only where a kind or link type is matched to one.
+- **A colon says what something is.** Where it sits says which list the word is checked against. Inside a bracket,
+  after a key, it gives a property. Spaced after a link, it gives the link type. At the end of a line, it opens a
+  group. In a Lists block, it gives entries.
+- **A colon with no spaces names a source.** `finance:Account` and `foaf:Person` read alike. A note names its sources
+  once, as `use finance` or `use foaf = http://xmlns.com/foaf/0.1/`. Names stay plain until two sources clash.
+- **A value may hold a colon.** After a key, `10:30` or a web address is one value.
 
 ### How the layers make it simple
 
@@ -670,9 +706,13 @@ none is built. The words after `//` say what each line means.
 
 ```
 a                                          // a thing
-"Bob Smith"                                // a name with spaces, quoted
+Bob Smith                                  // a name with spaces: no quotes needed
+"Smith, Bob"                               // quoted, since it holds a comma
 a {Person}                                 // a thing of a kind
-a {Person, Employee}                       // a thing of two kinds
+a {Person} {Employee}                      // a thing of two kinds, a bracket each
+Person:
+  - Alice
+  - Bob                                    // each is a Person
 a {Person, age: 42, city = Leeds}          // a kind and properties
 a (age: 42)                                // round brackets work the same
 a [age: 42]                                // and square ones
@@ -863,6 +903,54 @@ show open tasks by region             → open by region {Lens, show: Task, wher
 a left of b                           → a -> b : left of
 Person looks blue                     → Person {colour: blue}
 ```
+
+### Starter phrases by layer
+
+Picked by the owner on 29 Nov 2026 for the spec. Each phrase maps to one mark of the notation. The layer and the
+article decide which: "is a" gives a kind, but "is" in a condition compares. The longest phrase wins, and the phrase
+picks the block.
+
+```
+Things
+Alice is a Person                          → Alice {Person}
+Alice is also known as Ali                 → Alice {also: Ali}
+Alice works at Acme                        → Alice -> Acme : works at
+Alice's age is 42                          → Alice {age: 42}
+Alice and Bob are married                  → Alice <-> Bob : married to
+Leeds is near York                         → Leeds - York : near
+
+Kinds
+A Manager is a kind of Person              → Manager -> Person : kind of
+Every Task has a due date                  → due date {Property, of: Task, required: yes}
+Works at goes from a Person to a Company   → works at {LinkType, from: Person, to: Company}
+A Person is the same as foaf:Person        → Person matches foaf:Person
+
+Lists
+UK is part of Europe                       → Europe: UK   (also "is in", "belongs to")
+Priority is one of High, Medium, Low       → Priority: High, Medium, Low
+UK is also called Britain                  → UK {also: Britain}
+High comes before Medium                   → Priority {List, order: fixed}
+
+Numbers
+Total cost is the sum of cost              → total cost {Measure, sum: cost}
+The number of tasks                        → {Measure, count: Task}
+Cost per month                             → by: month
+Cost is in pounds                          → {unit: GBP}
+
+Questions
+Show tasks where priority is high          → {Lens, show: Task, where: priority is High}
+Tasks by region                            → {Lens, show: Task, by: Region}
+The top 5 busiest people                   → {Lens, show: Person, sort: busy, limit: 5}
+
+Story, Surface, Layout and Looks
+First sign up, then confirm                → 1. sign up  2. confirm
+Highlight Alice                            → {Step, highlight: Alice}
+Show it as a table                         → {Surface, as: table}
+Alice is above Bob                         → Alice -> Bob : above
+Late tasks are red and bold                → late {colour: red, weight: bold}
+```
+
+Three marks are new to the core: sort, limit and a time grain such as "per month".
 
 ## Spec changes it would need
 
