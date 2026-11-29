@@ -8,7 +8,7 @@
 //
 // Host-free and pure. The colours are the palette's, and every word is escaped.
 import { isolated } from './bidi.ts';
-import type { Board, BoardItem, BoardKind } from './board.ts';
+import type { Board, BoardItem, BoardKind, Connector } from './board.ts';
 import { cardLines, cardOf, cardSaid } from './board-card.ts';
 import { pluginKind } from './board-plugins.ts';
 import { clashOf } from './board-clash.ts';
@@ -16,13 +16,13 @@ import { orderOn, seenBoard, shownOn } from './board-layers.ts';
 import { glyphNamed } from './board-glyphs.ts';
 import { DASHES, TEXT_SCALE, formatOf } from './board-format.ts';
 import { inkSvg } from './board-ink.ts';
-import { connectorRun } from './board-route.ts';
+import { connectorRun, inTheWay } from './board-route.ts';
 import { commentsSaid, openThreads } from './board-comments.ts';
 import { tallyOf, tallySaid } from './board-vote.ts';
 import { STYLE } from './layout.ts';
 import type { Palette } from './palette.ts';
 import { STYLE_HUES } from './style-graph.ts';
-import { word } from './words.ts';
+import { currentDirection, word } from './words.ts';
 
 /** A place and size on the board. */
 export interface Box {
@@ -51,6 +51,9 @@ const SIZES: Record<BoardKind, [number, number]> = {
   Glyph: [48, 48],
   View: [400, 300],
 };
+/** The page's colour where the host's own page shows through: its token, never a colour written as itself. */
+export const PAGE = 'var(--background-primary)';
+
 const HUES: Partial<Record<BoardKind, string>> = {
   Sticky: 'yellow',
   Card: 'blue',
@@ -102,14 +105,34 @@ const named = (item: BoardItem, board?: Board) => {
   return text ? word('board.said', { kind: kindSaid(item.kind, item.as), text }) : kindSaid(item.kind, item.as);
 };
 
-/** What is said of an item: its kind, its text, and each item it leads to or comes from, with the connector's label. */
-export function itemSaid(board: Board, item: BoardItem): string {
-  const byId = new Map(board.items.map((i) => [i.id, i]));
-  const joins: string[] = [];
+/** A board's items by id, and the connectors at each item in the order written: found once for all (board_speed). */
+export interface Joins {
+  byId: Map<string, BoardItem>;
+  at: Map<string, Connector[]>;
+}
+
+/** The joins of `board`: so what is said of each of its items is found without going through the whole board again. */
+export function joinsOf(board: Board): Joins {
+  const at = new Map<string, Connector[]>();
+  const add = (id: string, c: Connector) => (at.get(id) ?? at.set(id, []).get(id))?.push(c);
   for (const c of board.connectors) {
+    add(c.from, c);
+    if (c.to !== c.from) add(c.to, c);
+  }
+  return { byId: new Map(board.items.map((i) => [i.id, i])), at };
+}
+
+/**
+ * What is said of an item: its kind, its text, and each item it leads to or comes from, with the connector's label.
+ * Saying it of every item of a board takes the board's `joins`, found once.
+ */
+export function itemSaid(board: Board, item: BoardItem, index: Joins = joinsOf(board)): string {
+  const { byId } = index;
+  const joins: string[] = [];
+  for (const c of index.at.get(item.id) ?? []) {
     const out = c.from === item.id,
       other = byId.get(out ? c.to : c.from);
-    if ((!out && c.to !== item.id) || !other) continue;
+    if (!other) continue;
     const key = out ? 'board.leads-to' : 'board.comes-from';
     const said = named(other, board);
     joins.push(c.label ? word(`${key}-as`, { other: said, label: c.label }) : word(key, { other: said }));
@@ -143,10 +166,11 @@ export function boardOutline(all: Board): OutlineLine[] {
     parent.set(item.id, holders[0]?.id ?? null);
   }
   const lines: OutlineLine[] = [];
+  const joins = joinsOf(board);
   const add = (holder: string | null, depth: number) => {
     for (const item of order)
       if (parent.get(item.id) === holder) {
-        lines.push({ id: item.id, depth, said: itemSaid(board, item) });
+        lines.push({ id: item.id, depth, said: itemSaid(board, item, joins) });
         if (item.kind === 'Frame') add(item.id, depth + 1);
       }
   };
@@ -172,8 +196,10 @@ function linesOf(text: string, width: number, size: number): string[] {
 }
 
 /** One item drawn: its shape in its hue, its text inside it, and what is said of it as its title. */
-function itemSvg(board: Board, item: BoardItem, palette: Palette): string {
+function itemSvg(board: Board, item: BoardItem, palette: Palette, joins: Joins, direction: 'ltr' | 'rtl'): string {
   const box = itemBox(item);
+  // right to left, words start at the item's right edge and its marks swap sides; the item keeps its place
+  const rtl = direction === 'rtl';
   const own = item.style && STYLE_HUES.includes(item.style) ? item.style : undefined;
   const hue = own ?? (item.as ? pluginKind(item.as)?.hue : undefined) ?? HUES[item.kind];
   const fill = item.kind === 'Frame' || !hue ? 'none' : palette.fill(hue);
@@ -203,10 +229,13 @@ function itemSvg(board: Board, item: BoardItem, palette: Palette): string {
         : item.text
           ? linesOf(item.text, box.w - 2 * pad, size).map((t) => ({ text: t, role: 'body' as const }))
           : [];
+  const start = rtl ? box.x + box.w - pad : box.x + pad;
+  const end = rtl ? box.x + pad : box.x + box.w - pad;
+  const anchor = (at: 'start' | 'end') => ((at === 'end') !== rtl ? ' text-anchor="end"' : '');
   const text = rows
     .map(
       (l, i) =>
-        `<tspan x="${num(box.x + pad)}" y="${num(box.y + pad + size * (1 + i * STYLE.line_height))}"${l.role === 'title' ? ' font-weight="bold"' : ''}${l.role === 'row' ? ` fill="${palette.muted}"` : ''}>${isolated(escaped(l.text))}</tspan>`,
+        `<tspan x="${num(start)}" y="${num(box.y + pad + size * (1 + i * STYLE.line_height))}"${l.role === 'title' ? ' font-weight="bold"' : ''}${l.role === 'row' ? ` fill="${palette.muted}"` : ''}>${isolated(escaped(l.text))}</tspan>`,
     )
     .join('');
   const glyph = glyphOf(item);
@@ -214,22 +243,23 @@ function itemSvg(board: Board, item: BoardItem, palette: Palette): string {
     ? `<text x="${num(box.x + box.w / 2)}" y="${num(box.y + box.h / 2)}" font-size="${num(Math.min(box.w, box.h) * 0.7)}" text-anchor="middle" dominant-baseline="central" aria-hidden="true">${glyph.char}</text>`
     : '';
   const words = text
-    ? `<text font-family="${STYLE.font}" font-size="${num(size)}"${look.bold ? ' font-weight="bold"' : ''} fill="${quiet ? palette.muted : palette.text}" aria-hidden="true">${text}</text>`
+    ? `<text font-family="${STYLE.font}" font-size="${num(size)}"${anchor('start')}${look.bold ? ' font-weight="bold"' : ''} fill="${quiet ? palette.muted : palette.text}" aria-hidden="true">${text}</text>`
     : '';
   const open = openThreads(item);
   const talk = open
-    ? `<text x="${num(box.x + pad)}" y="${num(box.y + box.h - pad)}" font-family="${STYLE.font}" font-size="${num(STYLE.kind_font_size)}" fill="${palette.muted}" aria-hidden="true" data-comments="${open}">${isolated(escaped(word('board.comment.badge', { open })))}</text>`
+    ? `<text x="${num(start)}" y="${num(box.y + box.h - pad)}" font-family="${STYLE.font}" font-size="${num(STYLE.kind_font_size)}"${anchor('start')} fill="${palette.muted}" aria-hidden="true" data-comments="${open}">${isolated(escaped(word('board.comment.badge', { open })))}</text>`
     : '';
   const tally = tallyOf(item);
   const votes = tally.total
-    ? `<text x="${num(box.x + box.w - pad)}" y="${num(box.y + box.h - pad)}" font-family="${STYLE.font}" font-size="${num(STYLE.kind_font_size)}" text-anchor="end" fill="${palette.muted}" aria-hidden="true" data-votes="${tally.total}">${isolated(escaped(tally.reactions.map((r) => `${r.reaction} ${r.count}`).join('  ')))}</text>`
+    ? `<text x="${num(end)}" y="${num(box.y + box.h - pad)}" font-family="${STYLE.font}" font-size="${num(STYLE.kind_font_size)}"${anchor('end')} fill="${palette.muted}" aria-hidden="true" data-votes="${tally.total}">${isolated(escaped(tally.reactions.map((r) => `${r.reaction} ${r.count}`).join('  ')))}</text>`
     : '';
+  const flagAt = rtl ? box.x + 4 : box.x + box.w - 18;
   const flag = clashOf(item)
-    ? `<g aria-hidden="true" data-clash="${escaped(clashOf(item) ?? '')}"><path d="M${num(box.x + box.w - 18)} ${num(box.y + 4)}h14l-7 12z" fill="${palette.text}"/><text x="${num(box.x + box.w - 11)}" y="${num(box.y + 14)}" font-size="9" text-anchor="middle" fill="${palette.page ?? '#fff'}">!</text></g>`
+    ? `<g aria-hidden="true" data-clash="${escaped(clashOf(item) ?? '')}"><path d="M${num(flagAt)} ${num(box.y + 4)}h14l-7 12z" fill="${palette.text}"/><text x="${num(flagAt + 7)}" y="${num(box.y + 14)}" font-size="9" text-anchor="middle" fill="${palette.page ?? PAGE}">!</text></g>`
     : '';
   const slot =
     item.kind === 'View' || item.kind === 'Image' ? ` data-${item.kind.toLowerCase()}="${escaped(item.id)}"` : '';
-  return `<g data-item="${escaped(item.id)}"${slot} role="img"><title>${escaped(itemSaid(board, item))}</title>${shape}${mark}${words}${votes}${talk}${flag}</g>`;
+  return `<g data-item="${escaped(item.id)}"${slot} role="img"><title>${escaped(itemSaid(board, item, joins))}</title>${shape}${mark}${words}${votes}${talk}${flag}</g>`;
 }
 
 /** The part of the board drawn: from the origin, or further up and left, to the furthest item. */
@@ -250,7 +280,12 @@ export function boardFrame(board: Board): Box {
  * connectors with an end among them. Lower layers come first, then the order written.
  * A hidden layer's items are not drawn, and the frame stays as it was, so nothing jumps (board_layers).
  */
-export function boardSvg(board: Board, palette: Palette, view?: Box): string {
+export function boardSvg(
+  board: Board,
+  palette: Palette,
+  view?: Box,
+  direction: 'ltr' | 'rtl' = currentDirection(),
+): string {
   const boxes = new Map(board.items.map((i) => [i.id, itemBox(i)]));
   const order = (item: BoardItem) => orderOn(board, item);
   const shown = board.items
@@ -259,20 +294,18 @@ export function boardSvg(board: Board, palette: Palette, view?: Box): string {
     .sort((a, b) => order(a.item) - order(b.item) || (a.item.layer ?? 0) - (b.item.layer ?? 0) || a.at - b.at)
     .map(({ item }) => item);
   const near = new Set(shown.map((i) => i.id));
+  const joins = joinsOf(board);
   // what a connector goes round: every item but a frame, which holds others, and a stroke
-  const inWay = seenBoard(board)
-    .items.filter((i) => i.kind !== 'Frame' && i.kind !== 'Ink')
-    .map((i) => boxes.get(i.id) as Box);
+  const inWay = inTheWay(
+    seenBoard(board)
+      .items.filter((i) => i.kind !== 'Frame' && i.kind !== 'Ink')
+      .map((i) => boxes.get(i.id) as Box),
+  );
   const lines = seenBoard(board).connectors.flatMap((c) => {
     const a = boxes.get(c.from),
       b = boxes.get(c.to);
     if (!a || !b || (!near.has(c.from) && !near.has(c.to))) return [];
-    const run = connectorRun(
-      c,
-      a,
-      b,
-      inWay.filter((o) => o !== a && o !== b),
-    );
+    const run = connectorRun(c, a, b, inWay(a, b));
     const label = c.label
       ? `<text x="${num(run.mid[0])}" y="${num(run.mid[1] - 4)}" font-family="${STYLE.font}" font-size="${num(STYLE.kind_font_size)}" text-anchor="middle" fill="${palette.muted}">${isolated(escaped(c.label))}</text>`
       : '';
@@ -292,6 +325,6 @@ export function boardSvg(board: Board, palette: Palette, view?: Box): string {
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" width="${num(frame.w)}" height="${num(frame.h)}" role="img"${page}>` +
     `${sheet}<title>${escaped(word('board.title', { name: board.name }))}</title>${arrow}` +
-    `${shown.map((i) => itemSvg(board, i, palette)).join('')}${lines.join('')}</svg>`
+    `${shown.map((i) => itemSvg(board, i, palette, joins, direction)).join('')}${lines.join('')}</svg>`
   );
 }

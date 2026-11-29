@@ -1,7 +1,7 @@
 // The note's whiteboards on the browser editor's page (editor spec §45, board_view). It is the page VS Code's tab, the
 // desktop app and the phone app run too. The board in front opens as the display layer's board, to pan, zoom and edit
 // by pointer, touch and keyboard, offline. The list above it switches between the note's boards (board_many). Each edit goes through the page's own version-checked write.
-import { arrangerOf, gqlBlocks, namedFiltersOf, PALETTES, viewerOf, word } from '@thoughtknot/core';
+import { arrangerOf, boardThingsOf, gqlBlocks, namedFiltersOf, PALETTES, viewerOf, word } from '@thoughtknot/core';
 import type { Together } from '@thoughtknot/core';
 import type { Pictures } from '@thoughtknot/core/display/board/board-images';
 import type { BoardAskOf } from '@thoughtknot/core/display/host-parts';
@@ -182,6 +182,7 @@ export function boardSection(
     },
     arrange: starter ? undefined : arrangerOf(() => note.text, name),
     views: viewerOf(() => note.text, own.palette),
+    things: boardThingsOf(() => note.text, name), // board_checked
     // zooming in on a view of a board goes into it, and zooming out comes back (board_nested)
     nest: {
       depth: boardTrail(key).length,

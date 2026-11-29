@@ -145,9 +145,9 @@ export function readItems(
     problems.push({ graph: board.name, block, line: at, severity: 'error', code, message, fix });
   // the line each thing is written on, the first time it is written
   const lineOf = new Map<string, number>();
+  const lineAt = linesOfText(text);
   for (const w of writtenIn(text))
-    if (w.writes && w.variable && !lineOf.has(w.variable.name))
-      lineOf.set(w.variable.name, text.slice(0, w.open).split('\n').length);
+    if (w.writes && w.variable && !lineOf.has(w.variable.name)) lineOf.set(w.variable.name, lineAt(w.open));
   const graph = gs.worldFromStore(read.store)[board.name];
   for (const [id, [labels, props]] of graph?.nodes ?? []) {
     const at = lineOf.get(id) ?? 1;
@@ -230,6 +230,25 @@ export function layerGql(layer: BoardLayer): string {
 
 /** A place read as the nearest whole number; a place not written, or not a number, is 0. */
 const placeOf = (v: Value | undefined): number => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
+
+/**
+ * The line (1-based) of each place in `text`, found by halving among its line breaks. So finding the line of every
+ * thing of a block of 5,000 does not read the block 5,000 times (board_speed).
+ */
+function linesOfText(text: string): (at: number) => number {
+  const breaks: number[] = [];
+  for (let i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) breaks.push(i);
+  return (at) => {
+    let lo = 0,
+      hi = breaks.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((breaks[mid] as number) < at) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo + 1;
+  };
+}
 
 /** The line the nth link of a type is written on (1-based), or 1 when it cannot be found. */
 function linkLine(text: string, type: string, nth: number): number {

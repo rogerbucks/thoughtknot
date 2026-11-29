@@ -1,0 +1,6 @@
+{
+  "file": "test/board-theme.test.js",
+  "test": "the board reads in the host’s direction > left to right, an item’s words start at its left edge",
+  "seen_failing_first": false,
+  "evidence": "The other half of the right-to-left test: left to right was already right, and this holds it unchanged while right to left moves."
+}
