@@ -1038,8 +1038,14 @@ other people's alike.
 - **Standard exports from each layer.** Things go out as GQL, kinds as OWL and SHACL, and lists as SKOS. Numbers go out
   as a metric file. An app that never reads the notation can still use what a note says.
 - **The hosts get thin.** Obsidian, VS Code, the web editor and iOS each add only their screens on top of the core.
+- **The shape of an AI's answer.** Picked the same day. Any model can be asked to answer in the notation, so its
+  answer drops into a note as a graph. Two things are generated from the grammar file, so they never drift:
+  - **A notation card.** One page of rules and an example for each layer, given to any model as its prompt.
+  - **A JSON Schema.** The same shapes, for a model that can be held to an exact output shape.
+- **Every answer is checked.** The readers read it under `line_to_gql_checked`. A failure goes back to the model once,
+  with the reader's reason. What passes is shown first and marked as AI's. About 1 week more, as an estimate.
 - **Public is the owner's call.** The packages stay private until the owner makes them public and cuts a release.
-- **Cost.** About 1 to 2 weeks after SL2a, as an estimate. Risk: low to medium. A service for AI agents can follow,
+- **Cost.** About 2 to 3 weeks after SL2a, with the AI card and schema, as an estimate. Risk: low to medium. A service for AI agents can follow,
   built on the same core.
 
 ## Spec changes it would need
@@ -1075,6 +1081,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
 - **notation_read_directly.** Both readers read the plain notation as typed. GQL is a view, shown on request.
 - **notation_portable_core.** The grammar, the agreement cases and both readers ship with no host code, with standard exports.
+- **notation_ai_output.** A notation card and a JSON Schema are generated from the grammar; each answer is checked, retried once.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
@@ -1099,8 +1106,9 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   to 4 weeks, plus 1 to 2 days for the gate.
 - **SL2b, structure.** After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.
 - **SL3, screens.** C is picked, so this follows wave 21.
-- **SL4, any app.** The core as its own packages, with standard exports. After SL2a. About 1 to 2 weeks.
-- **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8. SL4 adds 1 to 2.
+- **SL4, any app.** The core as its own packages, standard exports, and the AI card and schema. After SL2a. About 2
+  to 3 weeks.
+- **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8. SL4 adds 2 to 3.
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
 
 ## Not done, and assumed
