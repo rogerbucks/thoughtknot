@@ -28,6 +28,7 @@ const LEVEL_H2 = {
   'How the words are used elsewhere': 3,
   'Decisions for the owner': 1,
   'The words stage': 1,
+  'Beside the stack: presentation': 1,
   'Review against the original aims': 1,
   'This bundle': 1,
 };
@@ -38,6 +39,7 @@ const LEVEL_H3 = {
   Recommendation: 1,
   'The plain notation': 1,
   'How the layers make it simple': 1,
+  'Four bands': 1,
 };
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

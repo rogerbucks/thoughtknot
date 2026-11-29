@@ -8,7 +8,7 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner picked option B, staged, the same day. Eleven decisions are still open: six from the design, five from a review. Nothing is built, and no spec rule is changed
+owner picked option B, staged, the same day. Twelve decisions are still open: six from the design, six from a review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -31,8 +31,8 @@ and file named here. This file is its source.
 - **Picked: option B, staged.** The owner chose it on 29 Nov 2026. Words first, about 2 days. Structure for taxonomy
   and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
 - **Six decisions from the design are still open.** Where they matter, this design uses its own proposal, marked provisional.
-- **A review against the original aims** adds a plain notation, where a sentence's shape gives its layer. It adds five
-  more open decisions.
+- **A review against the original aims** adds a plain notation, where a sentence's shape gives its layer. It splits
+  presentation into four bands, and adds six more open decisions.
 
 ## The map
 
@@ -254,6 +254,29 @@ Looks, layout, themes and boards are not one of the five. Industry semantic laye
 - **Boundary.** A look reads a lens; a lens never reads a look.
 - **Boards.** A board is a surface. Its items become knowledge graph things only when decomposed (`board_to_graph`).
 
+### Four bands
+
+Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four
+bands. Each band reads only the band below it, and Look reads the semantic layer's lenses.
+
+- **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths. A
+  person would type `step 1: show a, b`.
+- **Surface.** Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: `board_is_text` and
+  the spec's diagram types. A person would type `show as board`.
+- **Layout.** Where each thing sits. Today: `layout_block`. A person would type `a left of b`.
+- **Look.** Colour, shape, icon and theme, set by rule. Today: `style_is_a_graph`, `theme_graph`, `rule_look_when` and
+  `level_colours`. A person would type `Person looks blue`.
+
+### Why four
+
+- **One question each.** "Make it blue" is a look. "Put it on the left" is a layout. Today both sit in one band.
+- **Nothing reaches up.** A story may change the surface, but a look never moves a thing.
+- **The same split elsewhere.** The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and
+  layout apart.
+- **The screen stays simple.** The Looks filter gains four everyday choices, not four screens.
+- **Not certain.** Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit
+  better in the semantic layer, as a saved walk through lenses.
+
 ## How the layers depend on each other
 
 Each layer names only the layers below it. Nothing points up.
@@ -368,6 +391,7 @@ Until each is decided, this design uses its own proposal, marked provisional.
 - **Open: a link with no direction.** Allowed in the format or not. Provisional: allowed.
 - **Open: a two-way link.** One link marked two way, or two links. Provisional: one link.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
+- **Open: presentation bands.** One band, two, or four: Story, Surface, Layout and Look. Provisional: four.
 
 ## The words stage
 
