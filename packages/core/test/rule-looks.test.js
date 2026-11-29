@@ -106,12 +106,44 @@ describe('rule_look_when', () => {
 });
 
 describe('rule_look_not_colour_alone', () => {
-  test('a rule that sets only a colour is reported with a fix', () => {
-    const { style, problems } = styled(`(red_only:Look {when: 'status == "late"', colour: 'red', means: 'Late'})`);
-    assert.deepEqual(style.looks, []);
+  // look_rule_checked: a colour-only look is warned of, never dropped
+  test('a rule that sets only a colour is a warning that keeps the look, drawn with a default badge, and offers a second sign', () => {
+    const { style, problems, graph } = styled(
+      `(red_only:Look {when: 'status == "late"', colour: 'red', means: 'Late'})`,
+    );
+    assert.equal(style.looks.length, 1, 'the look is kept');
     assert.equal(problems.length, 1);
-    assert.match(problems[0].message, /more than a colour/);
-    assert.match(problems[0].fix, /badge/);
+    assert.equal(problems[0].severity, 'warning', 'a warning, not an error');
+    assert.match(problems[0].message, /only a colour/);
+    for (const sign of ['shape', 'icon', 'line', 'weight', 'badge']) assert.match(problems[0].fix, new RegExp(sign));
+    assert.match(problems[0].insert?.text ?? '', /badge: '/, 'one press adds a badge');
+    // until a second sign is picked it is drawn with the default badge, so it never changes only colour
+    const mark = ruleLooks(style, graph, 'work').things.get('t1');
+    assert.equal(mark?.badge, 'dot');
+    assert.equal(mark?.hue, 'red');
+  });
+
+  test('a look with a second sign gets no warning and no default badge', () => {
+    const { style, problems } = styled(
+      `(red_line:Look {when: 'status == "late"', colour: 'red', line: 'dashed', means: 'Late'})`,
+    );
+    assert.deepEqual(problems, []);
+    assert.equal(style.looks[0].badge, undefined);
+  });
+
+  test('a colour on one thing or on a link type is warned of, and a kind colour is not', () => {
+    const one = styled(`(roof:Look {view: 'plan', thing: 't1', colour: 'red', means: 'Roof'})`);
+    assert.equal(one.problems.length, 1);
+    assert.equal(one.problems[0].severity, 'warning');
+    assert.equal(one.style.looks.length, 1, 'the look is kept');
+    const link = styled(
+      `(needs:Look {view: 'plan', from: 't1', type: 'NEEDS', to: 't2', colour: 'red', means: 'Needs'})`,
+    );
+    assert.equal(link.problems[0]?.severity, 'warning');
+    const kind = styled(`(tasks:Look {view: 'plan', kind: 'Task', colour: 'red', means: 'Tasks'})`);
+    assert.deepEqual(kind.problems, [], 'a kind is always also shown by its name');
+    const both = styled(`(roof:Look {view: 'plan', thing: 't1', colour: 'red', line: 'bold', means: 'Roof'})`);
+    assert.deepEqual(both.problems, [], 'a second sign settles it');
   });
 
   test('a rule says what it means, so the legend can show it', () => {

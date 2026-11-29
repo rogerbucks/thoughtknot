@@ -2,9 +2,9 @@
 // reads it like any look. Its faults are problems on its line, each with its fix.
 import gs from '@thoughtknot/graph-spec';
 import type { Problem } from './note-reading.ts';
-import { BADGES, ICONS, MOST_STEPS, SHAPES, SIZES, WEIGHTS } from './rule-words.ts';
+import { BADGES, DEFAULT_BADGE, ICONS, MOST_STEPS, SHAPES, SIZES, WEIGHTS } from './rule-words.ts';
 import type { RawThing, StyledNames } from './style-checks.ts';
-import { FORMATS, LINES, STYLE_HUES, orList } from './style-graph.ts';
+import { FORMATS, LINES, STYLE_HUES, orList, styleProblem } from './style-graph.ts';
 import type { Look } from './style-graph.ts';
 import { reader } from './style-reader.ts';
 import { word as say } from './words.ts';
@@ -59,10 +59,10 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
   if (off !== undefined && typeof off !== 'boolean')
     r.report(mustBe('off', ['true', 'false']), mustBe('off', ['true', 'false']));
   if (out.length > before) return null;
-  if (!badge && !line && !shape && !icon && !weight) {
-    r.missing(say('styling.rule.second-sign'), say('styling.rule.second-sign.fix'));
-    return null;
-  }
+  // a look that changes only a colour is warned of, never dropped: it is drawn with a default badge until a second sign
+  // is picked (look_rule_checked, rule_look_not_colour_alone), and one press adds the badge
+  const colourOnly = !badge && !line && !shape && !icon && !weight;
+  if (colourOnly && !raw.misspelt) out.push(colourOnlyWarning(raw, names));
   if (!means) {
     r.missing(say('styling.rule.means'), say('styling.rule.means.fix'));
     return null;
@@ -77,7 +77,7 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
     colour !== undefined ? { colour } : {},
     line ? { line } : {},
     format ? { format } : {},
-    badge ? { badge } : {},
+    badge ? { badge } : colourOnly ? { badge: DEFAULT_BADGE, badgeDefault: true } : {},
     shape ? { shape } : {},
     icon ? { icon } : {},
     weight ? { weight } : {},
@@ -86,6 +86,34 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
     off === true ? { off: true } : {},
   );
   return look;
+}
+
+/**
+ * The warning for a look that changes only a colour (look_rule_checked): a warning on its line, not an error, so the
+ * look is kept. Its fix lists the second signs; its edit adds a badge before the colour in one press.
+ */
+export function colourOnlyWarning(raw: RawThing, names: StyledNames, rule = true): Problem {
+  const at = raw.keySpan('colour') ?? raw.keySpan('when') ?? raw.keySpan('lens');
+  // a look that is not a rule has no badge: its default sign is the numbered tag its colour already takes
+  const [said, fix, title, add] = rule
+    ? [
+        say('styling.rule.second-sign'),
+        say('styling.rule.second-sign.fix'),
+        say('styling.rule.second-sign.title'),
+        `badge: '${DEFAULT_BADGE}', `,
+      ]
+    : [
+        say('styling.look.colour-only'),
+        say('styling.look.colour-only.fix'),
+        say('styling.look.colour-only.title'),
+        "line: 'dashed', ",
+      ];
+  return {
+    ...styleProblem(names.graph, raw.at, 'GN809', said, fix),
+    severity: 'warning',
+    fixTitle: title,
+    ...(at ? { insert: { line: at.line, character: at.character, text: add } } : {}),
+  };
 }
 
 /** The steps of a bands rule as written, such as '50, 100': rising numbers, at most one fewer than the colours. */

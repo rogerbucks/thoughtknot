@@ -16,7 +16,7 @@ export {
   signGlyphs,
 } from './rule-looks.ts';
 export type { LookPart, RuleLegendEntry, RuleLooks, RuleMark, RulesShown } from './rule-looks.ts';
-export { ruleProps, ruleRefusal, savedRules, withTriedRules } from './rule-write.ts';
+export { ruleProps, ruleRefusal, ruleWarning, savedRules, withTriedRules } from './rule-write.ts';
 export {
   LINKS_FIELD,
   NUMBER_OPS,
@@ -76,3 +76,12 @@ export { answerForClaude, decisionItems, LABEL_MOST, OPTIONS_LEAST, OPTIONS_MOST
 export { QUESTION_MOST, readAsk, readReason, REASON_MOST, recordDecision } from './decision-recorded.ts';
 export type { DecisionAnswer, DecisionAsk, DecisionOption, DecisionToRecord, Recorded } from './decision-recorded.ts';
 export * from './index-images.ts';
+export {
+  aiMarkText,
+  markChip,
+  marksOfNote,
+  markDate,
+  markEdited,
+  readAiMark,
+  withAiMark,
+  withoutMark,

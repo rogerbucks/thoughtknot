@@ -15,6 +15,9 @@ export type Badge = (typeof BADGES)[number];
  */
 export const SECOND_SIGNS = ['shape', 'icon', 'line', 'weight', 'badge'] as const;
 
+/** The badge a look is drawn with until it picks a second sign, when it would change only a colour (look_rule_checked). */
+export const DEFAULT_BADGE: Badge = 'dot';
+
 /** The shapes a look may give what it matches: a small outline sign beside the name (look_signs_every_painter). */
 export const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const;
 /** One of the shapes. */

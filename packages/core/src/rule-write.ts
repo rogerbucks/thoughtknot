@@ -41,8 +41,8 @@ const mustBe = (key: string, among: readonly string[]) => word('styling.must-be'
 
 /**
  * Why a rule cannot be tried or saved, or null. It has a test or names a lens, not both, and a test that reads. It
- * names a kind or a type, not both. Its badge, line and colour are the style graph's. It gives a badge or a line, so it
- * is never told by colour alone, and says what it means.
+ * names a kind or a type, not both. Its badge, line and colour are the style graph's. It says what it means. One that
+ * changes only a colour is not refused: it is warned of (`ruleWarning`).
  */
 export function ruleRefusal(r: RuleWrite): string | null {
   if (!r.when === !r.lens) return r.when ? word('styling.rule.when-and-lens') : word('editing.style.rule-test');
@@ -55,10 +55,16 @@ export function ruleRefusal(r: RuleWrite): string | null {
   const among = { shape: SHAPES, icon: ICONS, weight: WEIGHTS, size: SIZES } as const;
   for (const k of ['shape', 'icon', 'weight', 'size'] as const)
     if (r[k] && !(among[k] as readonly string[]).includes(r[k])) return mustBe(k, among[k]);
-  if (!r.badge && !r.line && !r.shape && !r.icon && !r.weight) return word('styling.rule.second-sign');
   if (!r.means.trim()) return word('styling.rule.means');
   return null;
 }
+
+/**
+ * The warning a rule that changes only a colour is saved with, or null (look_rule_checked). It is no refusal: the rule
+ * is saved, and drawn with a default badge until a second sign is picked.
+ */
+export const ruleWarning = (r: RuleWrite): string | null =>
+  r.badge || r.line || r.shape || r.icon || r.weight ? null : word('styling.rule.second-sign');
 
 /** The rule's properties in the order the style graph writes them, those not given left out. */
 export function ruleProps(r: RuleWrite): [string, string | boolean | undefined][] {

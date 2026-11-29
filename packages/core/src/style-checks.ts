@@ -44,7 +44,7 @@ import type {
   ViewStyle,
 } from './style-graph.ts';
 import { reader } from './style-reader.ts';
-import { ruleLookOf } from './rule-look-checks.ts';
+import { colourOnlyWarning, ruleLookOf } from './rule-look-checks.ts';
 import { DEFAULT_LAYOUT_OPTIONS, LAYOUT_CHOICES, LAYOUT_OPTION_RANGE, choiceFits } from './layouts/layout-options.ts';
 import { SHOWN_LAYOUT_CHOICES, SHOWN_LAYOUT_KEYS } from './layouts/layout-options.ts';
 import type { LayoutChoice, LayoutShare } from './layouts/layout-options.ts';
@@ -231,6 +231,10 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
     format = r.word('format', FORMATS, mustBe('format', FORMATS));
   if (line) look.line = line;
   if (format) look.format = format;
+  // a colour on one thing or one link type, with no second sign, is warned of and kept; a kind's own colour is not,
+  // for a kind is always also shown by its name (look_rule_checked, colour_never_alone)
+  if (look.colour && !look.line && !look.format && look.kind === undefined && !raw.misspelt)
+    out.push(colourOnlyWarning(raw, names, false));
   return look.colour || look.line || look.format ? look : null;
 }
 

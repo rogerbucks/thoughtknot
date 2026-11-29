@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readNote } from '../src/drawing.ts';
 import { readStyle } from '../src/style.ts';
 import { rulesFor } from '../src/rule-looks.ts';
-import { ruleRefusal, withTriedRules } from '../src/rule-write.ts';
+import { ruleRefusal, ruleWarning, withTriedRules } from '../src/rule-write.ts';
 import { styleEdit } from '../src/style-edit.ts';
 
 const DATA = `// graph: work
@@ -31,7 +31,9 @@ describe('rule_look_try_save', () => {
     assert.equal(ruleRefusal(DONE), null);
     assert.match(ruleRefusal({ means: 'Done', badge: 'check' }), /needs a test/);
     assert.match(ruleRefusal({ ...DONE, lens: 'late_ones' }), /\S/, 'a test and a lens, not both');
-    assert.match(ruleRefusal({ ...DONE, badge: undefined }), /badge or a line/, 'never colour alone');
+    assert.equal(ruleRefusal({ ...DONE, badge: undefined }), null, 'a colour-only rule is saved, with a warning');
+    assert.match(ruleWarning({ ...DONE, badge: undefined }), /only a colour/);
+    assert.equal(ruleWarning(DONE), null);
     assert.match(ruleRefusal({ ...DONE, when: 'status ==' }), /\S/, 'a test that does not read');
     assert.match(ruleRefusal({ ...DONE, badge: 'smile' }), /badge/);
     assert.match(ruleRefusal({ ...DONE, means: ' ' }), /\S/, 'it says what it means');

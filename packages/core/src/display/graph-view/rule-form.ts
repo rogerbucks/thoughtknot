@@ -14,7 +14,17 @@
 //
 // Each rule saved has a bin beside it, to take it out (rule_look_remove). Where the note is edited it is taken out of
 // the style graph, and the card says so with one Undo. In reading view it is only tried as gone, as any change is.
-import { BADGE_GLYPHS, hueColour, ruleRefusal, ruleStarts, sayDraft, testsOf, whenOf, word } from '@thoughtknot/core';
+import {
+  BADGE_GLYPHS,
+  hueColour,
+  ruleRefusal,
+  ruleStarts,
+  ruleWarning,
+  sayDraft,
+  testsOf,
+  whenOf,
+  word,
+} from '@thoughtknot/core';
 import type { WordKey, RuleAsk, RuleChoices, RuleDraft, RuleStart, RuleWrite } from '@thoughtknot/core';
 import { button } from '../button.ts';
 import { readOnlyHere } from './placement.ts';
@@ -291,7 +301,8 @@ export function renderRuleForm(slot: HTMLElement, ask: RuleAsk | undefined): voi
     e.preventDefault();
     const rule = ruleOf(form, view),
       why = ruleRefusal(rule);
-    refused.setText(why ?? '');
+    // a colour-only rule is saved, and the warning stays beside it
+    refused.setText(why ?? ruleWarning(rule) ?? '');
     if (why) return;
     if (readOnlyHere(box)) ask.tryOut(rule);
     else ask.save(rule);

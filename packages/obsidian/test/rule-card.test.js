@@ -178,13 +178,13 @@ describe('rule_look_try_save', () => {
     }
   });
 
-  test('a rule told by colour alone, or with no test, says why and is neither tried nor saved', async () => {
+  test('a rule told by colour alone is saved with a warning, and one with no test says why and is neither tried nor saved', async () => {
     const note = noteOf(DATA, STYLE);
     const env = await load({ files: { [PATH]: note } });
     try {
       const el = await readCard(env, note);
       const form = makeRule(el, { when: 'status == "done"', means: 'Done' });
-      assert.match(form.querySelector('.thoughtknot-rule-refused').textContent, /badge or a line/);
+      assert.match(form.querySelector('.thoughtknot-rule-refused').textContent, /only a colour/);
       form.querySelector('[name="when"]').value = '';
       form.querySelector('[name="badge"]').value = 'check';
       form.dispatch('submit');
