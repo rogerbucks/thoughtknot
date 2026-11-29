@@ -1,14 +1,15 @@
 ---
 bundle: semantic-layers
 bundle_role: source
-status: option B picked, words stage under way
+status: option C picked, words stage under way
 date: 29 Nov 2026
 ---
 
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner picked option B, staged, the same day. Fourteen decisions are still open: six from the design, eight from a review. Nothing is built, and no spec rule is changed
+owner first picked option B, staged, then option C, the same day. Fourteen decisions are still open: six from the
+design, eight from a review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -20,19 +21,21 @@ and file named here. This file is its source.
 
 ## The short answer
 
-- **Split it in two steps.** First the words, now. Then a home in the format for the two layers that have none yet:
-  taxonomy and the semantic model. No new screens: each layer is a view of the same note.
+- **Split it in three steps.** First the words, now. Then a home in the format for the two layers that have none yet:
+  taxonomy and the semantic model. Then a screen for each layer.
 - **Three layers exist already, under other names.** The schema is the ontology. The data blocks are the knowledge
   graph. Lenses, queries and views are the semantic layer.
 - **Two are missing or mixed in.** There is no taxonomy. The semantic model is half built and lives inside the schema
   and the data blocks.
 - **The controller's proposal mostly holds.** Two changes: the kind tree belongs in the ontology, not the taxonomy. And
   looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.
-- **Picked: option B, staged.** The owner chose it on 29 Nov 2026. Words first, about 2 days. Structure for taxonomy
-  and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
+- **Picked: option C.** The owner chose it on 29 Nov 2026, after first picking B, staged. Words first, about 2 days.
+  Structure next, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. All estimates.
+- **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
+  layer adds only a short list of its own words.
 - **Six decisions from the design are still open.** Where they matter, this design uses its own proposal, marked provisional.
-- **A review against the original aims** adds a plain notation, where a sentence's shape gives its layer. It splits
-  presentation into four bands, and adds eight more open decisions.
+- **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
+  eight more open decisions.
 
 ## The map
 
@@ -259,13 +262,12 @@ Looks, layout, themes and boards are not one of the five. Industry semantic laye
 Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four
 bands. Each band reads only the band below it, and Look reads the semantic layer's lenses.
 
-- **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths. A
-  person would type `step 1: show a, b`.
+- **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.
 - **Surface.** Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: `board_is_text` and
-  the spec's diagram types. A person would type `show as board`.
-- **Layout.** Where each thing sits. Today: `layout_block`. A person would type `a left of b`.
+  the spec's diagram types.
+- **Layout.** Where each thing sits. Today: `layout_block`.
 - **Look.** Colour, shape, icon and theme, set by rule. Today: `style_is_a_graph`, `theme_graph`, `rule_look_when` and
-  `level_colours`. A person would type `Person looks blue`.
+  `level_colours`.
 
 ### Why four
 
@@ -273,7 +275,7 @@ bands. Each band reads only the band below it, and Look reads the semantic layer
 - **Nothing reaches up.** A story may change the surface, but a look never moves a thing.
 - **The same split elsewhere.** The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and
   layout apart.
-- **The screen stays simple.** The Looks filter gains four everyday choices, not four screens.
+- **Each band has its words.** Examples of each are in "Examples by layer".
 - **Not certain.** Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit
   better in the semantic layer, as a saved walk through lenses.
 
@@ -358,15 +360,20 @@ the board.
 
 ### Recommendation
 
-**Picked by the owner on 29 Nov 2026: option B, staged.** It was the recommendation (fairly sure). Do A now. Do B's taxonomy and MODEL block before waves 17, 19 and 33. Show each
-layer as a view of the same note, a filter or a lens, not a screen of its own. Revisit C after people use B.
+**Picked by the owner on 29 Nov 2026: option C.** The owner first picked B, staged, the recommendation, then C. The
+order holds: A now, then B's structure before waves 17, 19 and 33, then C's screens.
+
+- **The screens edit one notation.** Each screen shows one layer's block, written as in "One notation for every layer".
+  So no screen holds data the text does not.
+- **The risk stays.** Every host needs each screen, and principle 8 of the ethos warns of more places to get lost. Each
+  screen opens from the same note, and the note stays the way back.
 
 ## Decisions for the owner
 
 ### Decided
 
-- **Which option: B, staged.** Picked by the owner on 29 Nov 2026. Words now (SL1). The TAXONOMY and MODEL blocks come
-  later, before waves 17, 19 and 33.
+- **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The
+  TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.
 
 ### Still open
 
@@ -387,7 +394,7 @@ Until each is decided, this design uses its own proposal, marked provisional.
 
 - **Open: the notation.** Convert once, keep the words beside, or read the plain notation directly. Provisional: read
   it directly.
-- **Open: layer by shape.** A sentence's shape gives its layer, or a block does. Provisional: its shape.
+- **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
 - **Open: a link with no direction.** Allowed in the format or not. Provisional: allowed.
 - **Open: a two-way link.** One link marked two way, or two links. Provisional: one link.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
@@ -397,7 +404,7 @@ Until each is decided, this design uses its own proposal, marked provisional.
 
 ## The words stage
 
-This is SL1, the first step of option B: words only, no format change. It names the layers and says which layer each
+This is SL1, the first step of option C: words only, no format change. It names the layers and says which layer each
 rule serves.
 
 ### Done in this design
@@ -520,22 +527,13 @@ Asked by the owner on 29 Nov 2026. Provisional.
 
 ### How the layers make it simple
 
-The person never picks a layer. The shape of a sentence says which layer it belongs to.
-
-- **Things:** `a -> b {likelihood: 3}`. The knowledge graph.
-- **Kinds:** `Task is a kind of Work`, or `likes goes from Person to Person`. The ontology.
-- **Lists:** `Europe > United Kingdom`, or `Priority is one of High, Medium, Low`. The taxonomy.
-- **Numbers:** `total cost = sum of cost`. The semantic model.
-- **Questions:** `show open tasks by region`. The semantic layer.
-- **Looks:** `Person looks blue`. Presentation.
-
-The screen stays one note. A filter has six everyday names: Things, Kinds, Lists, Numbers, Questions and Looks. Picking
-one dims the rest. The technical names stay in the spec and the tools.
+The person never has to learn a second notation. Every layer is written as the knowledge graph is: things, links and
+brackets. "One notation for every layer" below says how.
 
 ### What it changes in this design
 
-- **Layer by shape, not by block.** This replaces the TAXONOMY and MODEL blocks as the way in. A block may still group
-  lines, but nobody has to use one. Provisional: it revises where layers 2 and 4 live.
+- **Layer by block, in one notation.** Each layer has its block, as the TAXONOMY and MODEL blocks proposed. Inside
+  each, the notation is the same. On a screen the person picks a layer, not a block.
 - **The words stay the store.** Both readers read the plain notation as typed. GQL becomes a view, shown on request.
   This keeps `text_is_the_store`, with the typed text as the store.
 - **Two link forms need the format.** A two-way link could be one link whose type the ontology marks as two way. A link
@@ -553,10 +551,57 @@ one dims the rest. The technical names stay in the spec and the tools.
 All costs are estimates. **Recommendation: option 3, staged** (fairly sure). It is the only one that keeps the person's
 words as the thing they read.
 
+## One notation for every layer
+
+The owner asked on 29 Nov 2026 why the other layers do not use the notation of things. They can, and should. Sentences
+are hard to read the same way twice, so they are not the store.
+
+### Why one notation fits
+
+- **Every layer is a graph already.** The schema is `ElementType` things (`req:5.kind`). A lens is graph data
+  (`lens_is_saved_query`). The style is a graph (`style_is_a_graph`).
+- **So each layer is things, links and brackets.** A kind is a thing. "Kind of" is a link. What a measure adds up is a
+  property in brackets.
+- **One reader, one set of rules.** The arrows, brackets, separators and run-on rules hold in every layer.
+- **Structured, not sentences.** A sentence such as "Task is a kind of Work" is only a way in. It is turned into the
+  notation, by code first and AI second, and shown before it is kept. The notation is what is stored.
+
+### How a line's layer is given
+
+- **By its block.** Each block names its layer on its first line. Things is the default. The others are Kinds, Lists,
+  Numbers, Questions, Story, Surface, Layout and Looks.
+- **Why not by the words alone.** The same name means different things in different layers. `Person {Kind}` declares a
+  kind, and `Person {colour: blue}` gives it a look. The block says which is meant.
+- **On a screen, the block is hidden.** The person picks a layer's screen and types in the notation there. The screen
+  writes that layer's block.
+- **Today's block roles fit.** A graph line already names `SCHEMA`, `STYLE`, `LAYOUT`, `BOARD` and `QUERY` roles
+  (`packages/core/src/blocks.ts`). The new names extend those.
+
+### Each layer's own words
+
+A layer adds only a short list of reserved words: its kinds, its link types and its property names. Anything else is
+the person's own.
+
+- **Things.** No reserved words. Its kinds come from the Kinds block.
+- **Kinds.** Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of,
+  type, values, required.
+- **Lists.** Kind: List. The arrow `>` means broader to narrower. Properties: also, order, matches.
+- **Numbers.** Kinds: Measure, Metric, Dimension, DataSet, Column. Properties: sum, count, average, least, most, where,
+  is, unit, file, key, role.
+- **Questions.** Kinds: Lens, Question. Properties: show, where, by, path, mode, words.
+- **Story.** Kind: Step. Properties: of, show, add, highlight, zoom.
+- **Surface.** Kind: Surface. Properties: as, by.
+- **Layout.** Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds,
+  layout, root, by.
+- **Looks.** Properties: colour, shape, line, weight, size, theme.
+
+A condition, as in `where`, is written in the calculation language (`requirements/calc-language.md`), so a filter and a
+calculated value read alike.
+
 ## Examples by layer
 
-Every example of the plain notation, by layer and by presentation band. All are proposed and none is built. The words
-after `//` say what each line means.
+Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and
+none is built. The words after `//` say what each line means.
 
 ### Things: the knowledge graph
 
@@ -596,116 +641,147 @@ a -> b; b -> c; c -> d                     // several on one line
 
 ### Kinds: the ontology
 
+In a Kinds block.
+
 ```
-Person is a kind                           // a kind
-Task is a kind of Work                     // a kind tree
-Employee is a kind of Person
-works at goes from Person to Company       // a link type and its ends
-works at reads back as employs             // its reading the other way
-married to goes both ways                  // a two-way link type
-knows has no direction                     // a link type with no direction
-Person has age: number                     // a property and its type
-Task has priority from Priority            // values come from a list
-Task must have a due date                  // a rule
-Person matches foaf:Person                 // matched to a standard term
-use finance                                // take kinds from a shared source
-finance/Account                            // a name from it, on a clash
+Person {Kind}                                           // a kind
+Company {Kind}
+Task {Kind}
+Task -> Work : kind of                                  // a kind tree
+Employee -> Person : kind of
+works at {LinkType, from: Person, to: Company}          // a link type and its ends
+works at {back: employs}                                // its reading the other way
+married to {LinkType, from: Person, to: Person, direction: both}  // a two-way link type
+knows {LinkType, direction: none}                       // a link type with no direction
+age {Property, of: Person, type: number}                // a property and its type
+priority {Property, of: Task, values: Priority}         // values come from a list
+due date {Property, of: Task, required: yes}            // a rule
+Person -> foaf:Person : matches                         // matched to a standard term
+finance {use}                                           // take kinds from a shared source
 ```
 
 ### Lists: the taxonomy
 
+In a Lists block.
+
 ```
-Priority is one of High, Medium, Low       // a flat list
-Europe > United Kingdom > England          // a tree, broad to narrow
-Europe > {France, Germany, United Kingdom} // one broad, many narrow
-UK also called United Kingdom, Britain     // other names for one entry
-Region is a list of
-  Europe
+Priority {List, order: fixed}                           // a list in a set order
+Priority > {High, Medium, Low}                          // its entries
+Region {List}
+Region > {Europe, Asia}                                 // a tree, broad to narrow
+Europe > {United Kingdom, France}
+Asia > Japan
+United Kingdom {also: [UK, Britain]}                    // other names for one entry
+Region -> skos:ConceptScheme : matches                  // matched to SKOS
+Region >
+  Europe >
     United Kingdom
     France
-  Asia
-    Japan                                  // a tree by indent
-Region matches skos:ConceptScheme          // matched to SKOS
+  Asia > Japan                                          // the same tree, by indent
 ```
 
 ### Numbers: the semantic model
 
+In a Numbers block.
+
 ```
-total cost = sum of cost                     // a measure
-head count = count of Person                 // a count
-open cost = sum of cost where status is open // a metric with a filter
-cost per head = total cost / head count      // worked out from others
-cost is in pounds                            // a unit
-group by Region                              // a dimension from a list
-group by city                                // a dimension from a property
-sales come from sales.csv, key order id      // a data set and its key
-sales column amount is a measure             // a column's role
+total cost {Measure, sum: cost, unit: pounds}           // a measure and its unit
+head count {Measure, count: Person}                     // a count
+open cost {Metric, measure: total cost, where: "status = 'open'"}  // a metric with a filter
+cost per head {Metric, is: "total cost / head count"}   // worked out from others
+Region {Dimension}                                      // group by a list
+city {Dimension}                                        // group by a property
+sales {DataSet, file: sales.csv, key: order id}         // a data set and its key
+amount {Column, of: sales, role: measure}               // a column's role
 ```
 
 ### Questions: the semantic layer
 
+In a Questions block.
+
 ```
-show Person                                  // things of a kind
-show Task where priority is High             // a filter
-highlight Task where overdue                 // a highlight, not a filter
-show open cost by Region                     // a metric by a dimension
-show Region > Europe                         // a part of a list, and what is under it
-find a -> b -> c                             // a path
-find who works at Acme                       // plain words, read by code
-ask: who is busiest this month?              // plain words to an AI, shown first
-save as My open work                         // a saved lens
+people {Lens, show: Person}                             // things of a kind
+urgent {Lens, show: Task, where: "priority = 'High'"}   // a filter
+late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
+cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
+in Europe {Lens, show: Task, where: "region within Europe"}  // a part of a list, and what is under it
+chain {Lens, path: a -> b -> c}                         // a path
+My open work {Lens, show: Task, where: "status = 'open'"}  // a saved lens, by its name
+busiest {Question, words: "who is busiest this month?"} // plain words; an AI writes the lens, shown first
 ```
 
 ### Story: presentation
 
+In a Story block.
+
 ```
-step 1: show a, b                            // a step
-step 2: add c, highlight a -> c
-step 3: zoom to Team
-path Onboarding: a -> b -> c                 // a named path to walk
+Onboarding {Story}
+Onboarding -> {step 1, step 2, step 3} : step           // its steps, in order
+step 1 {Step, show: [a, b]}
+step 2 {Step, add: c, highlight: a -> c}
+step 3 {Step, zoom: Team}
 ```
 
 ### Surface: presentation
 
+In a Surface block.
+
 ```
-show as graph
-show as board
-show as table
-show as timeline by start
-show as map by city
-sketch arrow from a to b                     // a freehand mark
+main {Surface, as: board}
+overview {Surface, as: graph}
+list {Surface, as: table, show: people}                 // a surface shows a lens
+schedule {Surface, as: timeline, by: start}
+places {Surface, as: map, by: city}
+note 1 {Sketch, arrow: a -> b}                          // a freehand mark
 ```
 
 ### Layout: presentation
 
+In a Layout block.
+
 ```
-a left of b                                  // beside
-a above b                                    // above or below
-a near b                                     // close together
-a far from b                                 // kept apart
-pin a top left                               // fixed to a place
-keep a where it is                           // fixed where it was dragged
-a, b, c in a row                             // a row
-a, b, c in a column                          // a column
-a, b, c in a circle                          // a ring
-group a, b, c as Team                        // a frame round them
-Person on the left, Company on the right     // sides by kind
-layout as tree from a                        // a whole-graph layout
-layout as layers by Region                   // bands by a list
-layout as circle
-layout as force                              // spread by their links
+a -> b : left of                                        // beside
+a -> b : above                                          // above or below
+a -> b : near                                           // close together
+a -> b : far from                                       // kept apart
+a {at: top left, pinned: yes}                           // fixed to a place
+a {x: 120, y: 40}                                       // fixed where it was dragged
+row 1 {Row, holds: [a, b, c]}                           // a row
+column 1 {Column, holds: [a, b, c]}                     // a column
+Team {Frame, holds: [a, b, c]}                          // a frame round them
+Person {side: left}                                     // sides by kind
+Company {side: right}
+graph {layout: tree, root: a}                           // a whole-graph layout
+graph {layout: layers, by: Region}                      // bands by a list
+graph {layout: circle}                                  // a ring
+graph {layout: force}                                   // spread by their links
 ```
 
 ### Look: presentation
 
+In a Looks block.
+
 ```
-Person looks blue                            // a kind's colour
-Task looks like a square                     // a kind's shape
-works at looks dashed                        // a link type's line
-Task where overdue looks red                 // a look by rule
-High looks bold                              // a category's look
-a looks large                                // one thing's size
-use theme Calm                               // a theme
+Person {colour: blue}                                   // a kind's colour
+Task {shape: square}                                    // a kind's shape
+works at {line: dashed}                                 // a link type's line
+late {colour: red}                                      // a look by rule: it names a lens
+High {weight: bold}                                     // a category's look
+a {size: large}                                         // one thing's size
+graph {theme: Calm}                                     // a theme
+```
+
+### Sentences, as a way in
+
+Each of these is typed as words, turned into the notation above and shown before it is kept. None is stored as typed.
+
+```
+Task is a kind of Work                → Task -> Work : kind of
+Priority is one of High, Medium, Low  → Priority > {High, Medium, Low}
+total cost = sum of cost              → total cost {Measure, sum: cost}
+show open tasks by region             → open by region {Lens, show: Task, where: "status = 'open'", by: Region}
+a left of b                           → a -> b : left of
+Person looks blue                     → Person {colour: blue}
 ```
 
 ## Spec changes it would need
@@ -714,7 +790,8 @@ A list only. None is applied. Names in bold are proposed.
 
 ### Questions to record
 
-- **Q-31.** Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option B, staged.
+- **Q-31.** Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option C, after first
+  picking B, staged.
 - **Q-32.** Where the kind tree lives.
 - **Q-33.** Whether presentation is a band of its own.
 - **Q-34.** Where calculated values and DataSet references are declared.

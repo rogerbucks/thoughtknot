@@ -30,12 +30,13 @@ const LEVEL_H2 = {
   'The words stage': 1,
   'Beside the stack: presentation': 1,
   'Examples by layer': 1,
+  'One notation for every layer': 1,
   'Review against the original aims': 1,
   'This bundle': 1,
 };
 // Inside a layer's section. "Today" is what is done, so Working hides it (it shows what is left).
 // A part whose every subsection shows wherever the part does.
-const WHOLE_H2 = new Set(['Examples by layer']);
+const WHOLE_H2 = new Set(['Examples by layer', 'One notation for every layer']);
 const LEVEL_H3 = {
   Definition: 1,
   Today: 3,

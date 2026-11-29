@@ -27,7 +27,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <main>
 <div class="cards"><a class="card" href="#layer-5-the-semantic-layer" style="border-color:#1a7f37;background:#dafbe1"><strong>Semantic layer</strong><span class="badge" style="color:#1a7f37">built</span><span>9 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-4-the-semantic-model" style="border-color:#9a6700;background:#fff8c5"><strong>Semantic model</strong><span class="badge" style="color:#9a6700">partial</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-3-the-knowledge-graph" style="border-color:#1a7f37;background:#dafbe1"><strong>Knowledge graph</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-2-the-taxonomy" style="border-color:#cf222e;background:#ffebe9"><strong>Taxonomy</strong><span class="badge" style="color:#cf222e">missing</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-1-the-ontology" style="border-color:#1a7f37;background:#dafbe1"><strong>Ontology</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>3 gaps</span></a><a class="card" href="#beside-the-stack-presentation" style="border-color:#1a7f37;background:#dafbe1"><strong>Presentation</strong><span class="badge" style="color:#1a7f37">built</span><span>7 rules cited</span><span>0 gaps</span></a></div><p class="counts"><strong>14</strong> decisions open · <strong>23</strong> spec changes listed, none applied</p>
 <h1>Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer</h1>
-<p>A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The owner picked option B, staged, the same day. Fourteen decisions are still open: six from the design, eight from a review. Nothing is built, and no spec rule is changed yet.</p>
+<p>A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The owner first picked option B, staged, then option C, the same day. Fourteen decisions are still open: six from the design, eight from a review. Nothing is built, and no spec rule is changed yet.</p>
 <p>The report, <a href="semantic-layers.report.html">semantic-layers.report.html</a>, is the way to read this. It links every rule and file named here. This file is its source.</p>
 <figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 560" width="900" height="560" role="img" aria-labelledby="stack-title" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"><title id="stack-title">The five semantic layers, bottom to top, and presentation beside them</title><defs><marker id="down" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#57606a"/></marker></defs><rect width="900" height="560" fill="#ffffff"/><text x="70" y="30" font-size="18" font-weight="700" fill="#1f2328">The stack: what each layer holds, and how far ThoughtKnot has it</text><a href="#layer-5-the-semantic-layer"><g><title>Semantic layer: built</title><rect x="70" y="50" width="560" height="74" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/><text x="86" y="74" font-size="16" font-weight="700" fill="#1f2328">5. Semantic layer</text><text x="614" y="74" font-size="12" font-weight="700" text-anchor="end" fill="#1a7f37">BUILT</text><text y="96" font-size="12" fill="#57606a"><tspan x="86" dy="0">Lenses, saved queries, views, filters, AI and MCP access</tspan></text></g></a><a href="#layer-4-the-semantic-model"><g><title>Semantic model: partial</title><rect x="70" y="134" width="560" height="74" rx="8" fill="#fff8c5" stroke="#9a6700" stroke-width="2" stroke-dasharray="6 3"/><text x="86" y="158" font-size="16" font-weight="700" fill="#1f2328">4. Semantic model</text><text x="614" y="158" font-size="12" font-weight="700" text-anchor="end" fill="#9a6700">PARTIAL</text><text y="180" font-size="12" fill="#57606a"><tspan x="86" dy="0">Measures, calculated values, dimensions, data set bindings</tspan></text></g></a><a href="#layer-3-the-knowledge-graph"><g><title>Knowledge graph: built</title><rect x="70" y="218" width="560" height="74" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/><text x="86" y="242" font-size="16" font-weight="700" fill="#1f2328">3. Knowledge graph</text><text x="614" y="242" font-size="12" font-weight="700" text-anchor="end" fill="#1a7f37">BUILT</text><text y="264" font-size="12" fill="#57606a"><tspan x="86" dy="0">Things, links, properties, certainty, provenance</tspan></text></g></a><a href="#layer-2-the-taxonomy"><g><title>Taxonomy: missing</title><rect x="70" y="302" width="560" height="74" rx="8" fill="#ffebe9" stroke="#cf222e" stroke-width="2" stroke-dasharray="2 3"/><text x="86" y="326" font-size="16" font-weight="700" fill="#1f2328">2. Taxonomy</text><text x="614" y="326" font-size="12" font-weight="700" text-anchor="end" fill="#cf222e">MISSING</text><text y="348" font-size="12" fill="#57606a"><tspan x="86" dy="0">Category trees: concepts, broader and narrower</tspan></text></g></a><a href="#layer-1-the-ontology"><g><title>Ontology: built</title><rect x="70" y="386" width="560" height="74" rx="8" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/><text x="86" y="410" font-size="16" font-weight="700" fill="#1f2328">1. Ontology</text><text x="614" y="410" font-size="12" font-weight="700" text-anchor="end" fill="#1a7f37">BUILT</text><text y="432" font-size="12" fill="#57606a"><tspan x="86" dy="0">Kinds, link types, properties, readings, rules</tspan></text></g></a><line x1="36" y1="56" x2="36" y2="454" stroke="#57606a" stroke-width="2" marker-end="url(#down)"/><text x="26" y="255" font-size="12" fill="#57606a" text-anchor="middle" transform="rotate(-90 26 255)">each layer names only the layers below it</text><a href="#beside-the-stack-presentation"><g><title>Presentation: beside the stack</title><rect x="660" y="50" width="210" height="410" rx="8" fill="#f6f8fa" stroke="#6e7781" stroke-width="2" stroke-dasharray="4 4"/><text x="765" y="76" font-size="16" font-weight="700" text-anchor="middle" fill="#1f2328">Presentation</text><text x="765" y="96" font-size="12" text-anchor="middle" fill="#57606a">beside the stack, not in it</text><text x="765" y="130" font-size="12" text-anchor="middle" fill="#1f2328">Looks, layout, themes,</text><text x="765" y="146" font-size="12" text-anchor="middle" fill="#1f2328">boards</text><text x="765" y="440" font-size="12" text-anchor="middle" fill="#57606a">reads every layer;</text><text x="765" y="455" font-size="12" text-anchor="middle" fill="#57606a">nothing reads it</text></g></a><rect x="70" y="484" width="26" height="14" rx="3" fill="#dafbe1" stroke="#1a7f37" stroke-width="2"/><text x="104" y="495" font-size="12" fill="#1f2328">built: exists today</text><rect x="70" y="506" width="26" height="14" rx="3" fill="#fff8c5" stroke="#9a6700" stroke-width="2" stroke-dasharray="6 3"/><text x="104" y="517" font-size="12" fill="#1f2328">partial: half built, or mixed into another layer</text><rect x="70" y="528" width="26" height="14" rx="3" fill="#ffebe9" stroke="#cf222e" stroke-width="2" stroke-dasharray="2 3"/><text x="104" y="539" font-size="12" fill="#1f2328">missing: no home yet</text></svg>
 <figcaption>The five layers, bottom to top, with what each holds and how far ThoughtKnot has it</figcaption></figure>
@@ -35,7 +35,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <figcaption>Each layer mapped to what ThoughtKnot has today and where it lives</figcaption></figure>
 <section class="lvl-1" id="the-short-answer">
 <h2>The short answer</h2>
-<ul><li><strong>Split it in two steps.</strong> First the words, now. Then a home in the format for the two layers that have none yet: taxonomy and the semantic model. No new screens: each layer is a view of the same note.</li><li><strong>Three layers exist already, under other names.</strong> The schema is the ontology. The data blocks are the knowledge graph. Lenses, queries and views are the semantic layer.</li><li><strong>Two are missing or mixed in.</strong> There is no taxonomy. The semantic model is half built and lives inside the schema and the data blocks.</li><li><strong>The controller's proposal mostly holds.</strong> Two changes: the kind tree belongs in the ontology, not the taxonomy. And looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.</li><li><strong>Picked: option B, staged.</strong> The owner chose it on 29 Nov 2026. Words first, about 2 days. Structure for taxonomy and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.</li><li><strong>Six decisions from the design are still open.</strong> Where they matter, this design uses its own proposal, marked provisional.</li><li><strong>A review against the original aims</strong> adds a plain notation, where a sentence's shape gives its layer. It splits presentation into four bands, and adds eight more open decisions.</li></ul>
+<ul><li><strong>Split it in three steps.</strong> First the words, now. Then a home in the format for the two layers that have none yet: taxonomy and the semantic model. Then a screen for each layer.</li><li><strong>Three layers exist already, under other names.</strong> The schema is the ontology. The data blocks are the knowledge graph. Lenses, queries and views are the semantic layer.</li><li><strong>Two are missing or mixed in.</strong> There is no taxonomy. The semantic model is half built and lives inside the schema and the data blocks.</li><li><strong>The controller's proposal mostly holds.</strong> Two changes: the kind tree belongs in the ontology, not the taxonomy. And looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.</li><li><strong>Picked: option C.</strong> The owner chose it on 29 Nov 2026, after first picking B, staged. Words first, about 2 days. Structure next, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. All estimates.</li><li><strong>One notation for every layer.</strong> Each layer is written as things, links and brackets, as the knowledge graph is. A layer adds only a short list of its own words.</li><li><strong>Six decisions from the design are still open.</strong> Where they matter, this design uses its own proposal, marked provisional.</li><li><strong>A review against the original aims</strong> adds a plain notation. It splits presentation into four bands, and adds eight more open decisions.</li></ul>
 </section>
 <section class="lvl-1" id="the-map">
 <h2>The map</h2>
@@ -174,11 +174,11 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <section class="lvl-1">
 <h3>Four bands</h3>
 <p>Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four bands. Each band reads only the band below it, and Look reads the semantic layer's lenses.</p>
-<ul><li><strong>Story.</strong> An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths. A person would type <code>step 1: show a, b</code>.</li><li><strong>Surface.</strong> Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a> and the spec's diagram types. A person would type <code>show as board</code>.</li><li><strong>Layout.</strong> Where each thing sits. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>. A person would type <code>a left of b</code>.</li><li><strong>Look.</strong> Colour, shape, icon and theme, set by rule. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1037"><code>rule_look_when</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1187"><code>level_colours</code></a>. A person would type <code>Person looks blue</code>.</li></ul>
+<ul><li><strong>Story.</strong> An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.</li><li><strong>Surface.</strong> Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a> and the spec's diagram types.</li><li><strong>Layout.</strong> Where each thing sits. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>.</li><li><strong>Look.</strong> Colour, shape, icon and theme, set by rule. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1037"><code>rule_look_when</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1187"><code>level_colours</code></a>.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Why four</h3>
-<ul><li><strong>One question each.</strong> &quot;Make it blue&quot; is a look. &quot;Put it on the left&quot; is a layout. Today both sit in one band.</li><li><strong>Nothing reaches up.</strong> A story may change the surface, but a look never moves a thing.</li><li><strong>The same split elsewhere.</strong> The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and layout apart.</li><li><strong>The screen stays simple.</strong> The Looks filter gains four everyday choices, not four screens.</li><li><strong>Not certain.</strong> Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit better in the semantic layer, as a saved walk through lenses.</li></ul>
+<ul><li><strong>One question each.</strong> &quot;Make it blue&quot; is a look. &quot;Put it on the left&quot; is a layout. Today both sit in one band.</li><li><strong>Nothing reaches up.</strong> A story may change the surface, but a look never moves a thing.</li><li><strong>The same split elsewhere.</strong> The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and layout apart.</li><li><strong>Each band has its words.</strong> Examples of each are in &quot;Examples by layer&quot;.</li><li><strong>Not certain.</strong> Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit better in the semantic layer, as a saved walk through lenses.</li></ul>
 </section>
 </section>
 <section class="lvl-2" id="how-the-layers-depend-on-each-other">
@@ -225,14 +225,15 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 </section>
 <section class="lvl-2">
 <h3>Recommendation</h3>
-<p><strong>Picked by the owner on 29 Nov 2026: option B, staged.</strong> It was the recommendation (fairly sure). Do A now. Do B's taxonomy and MODEL block before waves 17, 19 and 33. Show each layer as a view of the same note, a filter or a lens, not a screen of its own. Revisit C after people use B.</p>
+<p><strong>Picked by the owner on 29 Nov 2026: option C.</strong> The owner first picked B, staged, the recommendation, then C. The order holds: A now, then B's structure before waves 17, 19 and 33, then C's screens.</p>
+<ul><li><strong>The screens edit one notation.</strong> Each screen shows one layer's block, written as in &quot;One notation for every layer&quot;. So no screen holds data the text does not.</li><li><strong>The risk stays.</strong> Every host needs each screen, and principle 8 of the ethos warns of more places to get lost. Each screen opens from the same note, and the note stays the way back.</li></ul>
 </section>
 </section>
 <section class="lvl-1" id="decisions-for-the-owner">
 <h2>Decisions for the owner</h2>
 <section class="lvl-2">
 <h3>Decided</h3>
-<ul><li><strong>Which option: B, staged.</strong> Picked by the owner on 29 Nov 2026. Words now (SL1). The TAXONOMY and MODEL blocks come later, before waves 17, 19 and 33.</li></ul>
+<ul><li><strong>Which option: C.</strong> Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Still open</h3>
@@ -241,12 +242,12 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 </section>
 <section class="lvl-2">
 <h3>Open from the review</h3>
-<ul><li><strong>Open: the notation.</strong> Convert once, keep the words beside, or read the plain notation directly. Provisional: read it directly.</li><li><strong>Open: layer by shape.</strong> A sentence's shape gives its layer, or a block does. Provisional: its shape.</li><li><strong>Open: a link with no direction.</strong> Allowed in the format or not. Provisional: allowed.</li><li><strong>Open: a two-way link.</strong> One link marked two way, or two links. Provisional: one link.</li><li><strong>Open: what a group links to.</strong> The first thing of each item, or every thing in it. Provisional: the first thing.</li><li><strong>Open: presentation bands.</strong> One band, two, or four: Story, Surface, Layout and Look. Provisional: four.</li><li><strong>Open: a bare word in a bracket.</strong> Looked up in the layers, always a kind, or always a tag. Provisional: looked up.</li><li><strong>Open: the namespace mark.</strong> A slash, a dot or a colon. Provisional: a slash.</li></ul>
+<ul><li><strong>Open: the notation.</strong> Convert once, keep the words beside, or read the plain notation directly. Provisional: read it directly.</li><li><strong>Open: how a line's layer is given.</strong> By its block, or by the shape of a sentence. Provisional: by its block.</li><li><strong>Open: a link with no direction.</strong> Allowed in the format or not. Provisional: allowed.</li><li><strong>Open: a two-way link.</strong> One link marked two way, or two links. Provisional: one link.</li><li><strong>Open: what a group links to.</strong> The first thing of each item, or every thing in it. Provisional: the first thing.</li><li><strong>Open: presentation bands.</strong> One band, two, or four: Story, Surface, Layout and Look. Provisional: four.</li><li><strong>Open: a bare word in a bracket.</strong> Looked up in the layers, always a kind, or always a tag. Provisional: looked up.</li><li><strong>Open: the namespace mark.</strong> A slash, a dot or a colon. Provisional: a slash.</li></ul>
 </section>
 </section>
 <section class="lvl-1" id="the-words-stage">
 <h2>The words stage</h2>
-<p>This is SL1, the first step of option B: words only, no format change. It names the layers and says which layer each rule serves.</p>
+<p>This is SL1, the first step of option C: words only, no format change. It names the layers and says which layer each rule serves.</p>
 <section class="lvl-2">
 <h3>Done in this design</h3>
 <ul><li><strong>Glossary sentences, drafted.</strong> One plain sentence for each layer, below.</li><li><strong>Rules by layer.</strong> Every rule this design cites, put in one layer, below.</li><li><strong>Open decisions marked.</strong> Each piece that rests on one is marked provisional.</li></ul>
@@ -306,13 +307,11 @@ a -&gt;
 </section>
 <section class="lvl-1">
 <h3>How the layers make it simple</h3>
-<p>The person never picks a layer. The shape of a sentence says which layer it belongs to.</p>
-<ul><li><strong>Things:</strong> <code>a -&gt; b {likelihood: 3}</code>. The knowledge graph.</li><li><strong>Kinds:</strong> <code>Task is a kind of Work</code>, or <code>likes goes from Person to Person</code>. The ontology.</li><li><strong>Lists:</strong> <code>Europe &gt; United Kingdom</code>, or <code>Priority is one of High, Medium, Low</code>. The taxonomy.</li><li><strong>Numbers:</strong> <code>total cost = sum of cost</code>. The semantic model.</li><li><strong>Questions:</strong> <code>show open tasks by region</code>. The semantic layer.</li><li><strong>Looks:</strong> <code>Person looks blue</code>. Presentation.</li></ul>
-<p>The screen stays one note. A filter has six everyday names: Things, Kinds, Lists, Numbers, Questions and Looks. Picking one dims the rest. The technical names stay in the spec and the tools.</p>
+<p>The person never has to learn a second notation. Every layer is written as the knowledge graph is: things, links and brackets. &quot;One notation for every layer&quot; below says how.</p>
 </section>
 <section class="lvl-2">
 <h3>What it changes in this design</h3>
-<ul><li><strong>Layer by shape, not by block.</strong> This replaces the TAXONOMY and MODEL blocks as the way in. A block may still group lines, but nobody has to use one. Provisional: it revises where layers 2 and 4 live.</li><li><strong>The words stay the store.</strong> Both readers read the plain notation as typed. GQL becomes a view, shown on request. This keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L91"><code>text_is_the_store</code></a>, with the typed text as the store.</li><li><strong>Two link forms need the format.</strong> A two-way link could be one link whose type the ontology marks as two way. A link with no direction has no GQL form today, so it needs a graph spec change.</li></ul>
+<ul><li><strong>Layer by block, in one notation.</strong> Each layer has its block, as the TAXONOMY and MODEL blocks proposed. Inside each, the notation is the same. On a screen the person picks a layer, not a block.</li><li><strong>The words stay the store.</strong> Both readers read the plain notation as typed. GQL becomes a view, shown on request. This keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L91"><code>text_is_the_store</code></a>, with the typed text as the store.</li><li><strong>Two link forms need the format.</strong> A two-way link could be one link whose type the ontology marks as two way. A link with no direction has no GQL form today, so it needs a graph spec change.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Options for the notation</h3>
@@ -320,9 +319,27 @@ a -&gt;
 <p>All costs are estimates. <strong>Recommendation: option 3, staged</strong> (fairly sure). It is the only one that keeps the person's words as the thing they read.</p>
 </section>
 </section>
+<section class="lvl-1" id="one-notation-for-every-layer">
+<h2>One notation for every layer</h2>
+<p>The owner asked on 29 Nov 2026 why the other layers do not use the notation of things. They can, and should. Sentences are hard to read the same way twice, so they are not the store.</p>
+<section class="lvl-1">
+<h3>Why one notation fits</h3>
+<ul><li><strong>Every layer is a graph already.</strong> The schema is <code>ElementType</code> things (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/graph-spec.gql?plain=1#L139"><code>req:5.kind</code></a>). A lens is graph data (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L648"><code>lens_is_saved_query</code></a>). The style is a graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>).</li><li><strong>So each layer is things, links and brackets.</strong> A kind is a thing. &quot;Kind of&quot; is a link. What a measure adds up is a property in brackets.</li><li><strong>One reader, one set of rules.</strong> The arrows, brackets, separators and run-on rules hold in every layer.</li><li><strong>Structured, not sentences.</strong> A sentence such as &quot;Task is a kind of Work&quot; is only a way in. It is turned into the notation, by code first and AI second, and shown before it is kept. The notation is what is stored.</li></ul>
+</section>
+<section class="lvl-1">
+<h3>How a line's layer is given</h3>
+<ul><li><strong>By its block.</strong> Each block names its layer on its first line. Things is the default. The others are Kinds, Lists, Numbers, Questions, Story, Surface, Layout and Looks.</li><li><strong>Why not by the words alone.</strong> The same name means different things in different layers. <code>Person {Kind}</code> declares a kind, and <code>Person {colour: blue}</code> gives it a look. The block says which is meant.</li><li><strong>On a screen, the block is hidden.</strong> The person picks a layer's screen and types in the notation there. The screen writes that layer's block.</li><li><strong>Today's block roles fit.</strong> A graph line already names <code>SCHEMA</code>, <code>STYLE</code>, <code>LAYOUT</code>, <code>BOARD</code> and <code>QUERY</code> roles (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/blocks.ts"><code>packages/core/src/blocks.ts</code></a>). The new names extend those.</li></ul>
+</section>
+<section class="lvl-1">
+<h3>Each layer's own words</h3>
+<p>A layer adds only a short list of reserved words: its kinds, its link types and its property names. Anything else is the person's own.</p>
+<ul><li><strong>Things.</strong> No reserved words. Its kinds come from the Kinds block.</li><li><strong>Kinds.</strong> Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of, type, values, required.</li><li><strong>Lists.</strong> Kind: List. The arrow <code>&gt;</code> means broader to narrower. Properties: also, order, matches.</li><li><strong>Numbers.</strong> Kinds: Measure, Metric, Dimension, DataSet, Column. Properties: sum, count, average, least, most, where, is, unit, file, key, role.</li><li><strong>Questions.</strong> Kinds: Lens, Question. Properties: show, where, by, path, mode, words.</li><li><strong>Story.</strong> Kind: Step. Properties: of, show, add, highlight, zoom.</li><li><strong>Surface.</strong> Kind: Surface. Properties: as, by.</li><li><strong>Layout.</strong> Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds, layout, root, by.</li><li><strong>Looks.</strong> Properties: colour, shape, line, weight, size, theme.</li></ul>
+<p>A condition, as in <code>where</code>, is written in the calculation language (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/calc-language.md"><code>requirements/calc-language.md</code></a>), so a filter and a calculated value read alike.</p>
+</section>
+</section>
 <section class="lvl-1" id="examples-by-layer">
 <h2>Examples by layer</h2>
-<p>Every example of the plain notation, by layer and by presentation band. All are proposed and none is built. The words after <code>//</code> say what each line means.</p>
+<p>Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and none is built. The words after <code>//</code> say what each line means.</p>
 <section class="lvl-1">
 <h3>Things: the knowledge graph</h3>
 <pre><code>a                                          // a thing
@@ -359,101 +376,121 @@ a -&gt; b; b -&gt; c; c -&gt; d                     // several on one line
 </section>
 <section class="lvl-1">
 <h3>Kinds: the ontology</h3>
-<pre><code>Person is a kind                           // a kind
-Task is a kind of Work                     // a kind tree
-Employee is a kind of Person
-works at goes from Person to Company       // a link type and its ends
-works at reads back as employs             // its reading the other way
-married to goes both ways                  // a two-way link type
-knows has no direction                     // a link type with no direction
-Person has age: number                     // a property and its type
-Task has priority from Priority            // values come from a list
-Task must have a due date                  // a rule
-Person matches foaf:Person                 // matched to a standard term
-use finance                                // take kinds from a shared source
-finance/Account                            // a name from it, on a clash</code></pre>
+<p>In a Kinds block.</p>
+<pre><code>Person {Kind}                                           // a kind
+Company {Kind}
+Task {Kind}
+Task -&gt; Work : kind of                                  // a kind tree
+Employee -&gt; Person : kind of
+works at {LinkType, from: Person, to: Company}          // a link type and its ends
+works at {back: employs}                                // its reading the other way
+married to {LinkType, from: Person, to: Person, direction: both}  // a two-way link type
+knows {LinkType, direction: none}                       // a link type with no direction
+age {Property, of: Person, type: number}                // a property and its type
+priority {Property, of: Task, values: Priority}         // values come from a list
+due date {Property, of: Task, required: yes}            // a rule
+Person -&gt; foaf:Person : matches                         // matched to a standard term
+finance {use}                                           // take kinds from a shared source</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Lists: the taxonomy</h3>
-<pre><code>Priority is one of High, Medium, Low       // a flat list
-Europe &gt; United Kingdom &gt; England          // a tree, broad to narrow
-Europe &gt; {France, Germany, United Kingdom} // one broad, many narrow
-UK also called United Kingdom, Britain     // other names for one entry
-Region is a list of
-  Europe
+<p>In a Lists block.</p>
+<pre><code>Priority {List, order: fixed}                           // a list in a set order
+Priority &gt; {High, Medium, Low}                          // its entries
+Region {List}
+Region &gt; {Europe, Asia}                                 // a tree, broad to narrow
+Europe &gt; {United Kingdom, France}
+Asia &gt; Japan
+United Kingdom {also: [UK, Britain]}                    // other names for one entry
+Region -&gt; skos:ConceptScheme : matches                  // matched to SKOS
+Region &gt;
+  Europe &gt;
     United Kingdom
     France
-  Asia
-    Japan                                  // a tree by indent
-Region matches skos:ConceptScheme          // matched to SKOS</code></pre>
+  Asia &gt; Japan                                          // the same tree, by indent</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Numbers: the semantic model</h3>
-<pre><code>total cost = sum of cost                     // a measure
-head count = count of Person                 // a count
-open cost = sum of cost where status is open // a metric with a filter
-cost per head = total cost / head count      // worked out from others
-cost is in pounds                            // a unit
-group by Region                              // a dimension from a list
-group by city                                // a dimension from a property
-sales come from sales.csv, key order id      // a data set and its key
-sales column amount is a measure             // a column's role</code></pre>
+<p>In a Numbers block.</p>
+<pre><code>total cost {Measure, sum: cost, unit: pounds}           // a measure and its unit
+head count {Measure, count: Person}                     // a count
+open cost {Metric, measure: total cost, where: &quot;status = 'open'&quot;}  // a metric with a filter
+cost per head {Metric, is: &quot;total cost / head count&quot;}   // worked out from others
+Region {Dimension}                                      // group by a list
+city {Dimension}                                        // group by a property
+sales {DataSet, file: sales.csv, key: order id}         // a data set and its key
+amount {Column, of: sales, role: measure}               // a column's role</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Questions: the semantic layer</h3>
-<pre><code>show Person                                  // things of a kind
-show Task where priority is High             // a filter
-highlight Task where overdue                 // a highlight, not a filter
-show open cost by Region                     // a metric by a dimension
-show Region &gt; Europe                         // a part of a list, and what is under it
-find a -&gt; b -&gt; c                             // a path
-find who works at Acme                       // plain words, read by code
-ask: who is busiest this month?              // plain words to an AI, shown first
-save as My open work                         // a saved lens</code></pre>
+<p>In a Questions block.</p>
+<pre><code>people {Lens, show: Person}                             // things of a kind
+urgent {Lens, show: Task, where: &quot;priority = 'High'&quot;}   // a filter
+late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
+cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
+in Europe {Lens, show: Task, where: &quot;region within Europe&quot;}  // a part of a list, and what is under it
+chain {Lens, path: a -&gt; b -&gt; c}                         // a path
+My open work {Lens, show: Task, where: &quot;status = 'open'&quot;}  // a saved lens, by its name
+busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words; an AI writes the lens, shown first</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Story: presentation</h3>
-<pre><code>step 1: show a, b                            // a step
-step 2: add c, highlight a -&gt; c
-step 3: zoom to Team
-path Onboarding: a -&gt; b -&gt; c                 // a named path to walk</code></pre>
+<p>In a Story block.</p>
+<pre><code>Onboarding {Story}
+Onboarding -&gt; {step 1, step 2, step 3} : step           // its steps, in order
+step 1 {Step, show: [a, b]}
+step 2 {Step, add: c, highlight: a -&gt; c}
+step 3 {Step, zoom: Team}</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Surface: presentation</h3>
-<pre><code>show as graph
-show as board
-show as table
-show as timeline by start
-show as map by city
-sketch arrow from a to b                     // a freehand mark</code></pre>
+<p>In a Surface block.</p>
+<pre><code>main {Surface, as: board}
+overview {Surface, as: graph}
+list {Surface, as: table, show: people}                 // a surface shows a lens
+schedule {Surface, as: timeline, by: start}
+places {Surface, as: map, by: city}
+note 1 {Sketch, arrow: a -&gt; b}                          // a freehand mark</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Layout: presentation</h3>
-<pre><code>a left of b                                  // beside
-a above b                                    // above or below
-a near b                                     // close together
-a far from b                                 // kept apart
-pin a top left                               // fixed to a place
-keep a where it is                           // fixed where it was dragged
-a, b, c in a row                             // a row
-a, b, c in a column                          // a column
-a, b, c in a circle                          // a ring
-group a, b, c as Team                        // a frame round them
-Person on the left, Company on the right     // sides by kind
-layout as tree from a                        // a whole-graph layout
-layout as layers by Region                   // bands by a list
-layout as circle
-layout as force                              // spread by their links</code></pre>
+<p>In a Layout block.</p>
+<pre><code>a -&gt; b : left of                                        // beside
+a -&gt; b : above                                          // above or below
+a -&gt; b : near                                           // close together
+a -&gt; b : far from                                       // kept apart
+a {at: top left, pinned: yes}                           // fixed to a place
+a {x: 120, y: 40}                                       // fixed where it was dragged
+row 1 {Row, holds: [a, b, c]}                           // a row
+column 1 {Column, holds: [a, b, c]}                     // a column
+Team {Frame, holds: [a, b, c]}                          // a frame round them
+Person {side: left}                                     // sides by kind
+Company {side: right}
+graph {layout: tree, root: a}                           // a whole-graph layout
+graph {layout: layers, by: Region}                      // bands by a list
+graph {layout: circle}                                  // a ring
+graph {layout: force}                                   // spread by their links</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Look: presentation</h3>
-<pre><code>Person looks blue                            // a kind's colour
-Task looks like a square                     // a kind's shape
-works at looks dashed                        // a link type's line
-Task where overdue looks red                 // a look by rule
-High looks bold                              // a category's look
-a looks large                                // one thing's size
-use theme Calm                               // a theme</code></pre>
+<p>In a Looks block.</p>
+<pre><code>Person {colour: blue}                                   // a kind's colour
+Task {shape: square}                                    // a kind's shape
+works at {line: dashed}                                 // a link type's line
+late {colour: red}                                      // a look by rule: it names a lens
+High {weight: bold}                                     // a category's look
+a {size: large}                                         // one thing's size
+graph {theme: Calm}                                     // a theme</code></pre>
+</section>
+<section class="lvl-1">
+<h3>Sentences, as a way in</h3>
+<p>Each of these is typed as words, turned into the notation above and shown before it is kept. None is stored as typed.</p>
+<pre><code>Task is a kind of Work                → Task -&gt; Work : kind of
+Priority is one of High, Medium, Low  → Priority &gt; {High, Medium, Low}
+total cost = sum of cost              → total cost {Measure, sum: cost}
+show open tasks by region             → open by region {Lens, show: Task, where: &quot;status = 'open'&quot;, by: Region}
+a left of b                           → a -&gt; b : left of
+Person looks blue                     → Person {colour: blue}</code></pre>
 </section>
 </section>
 <section class="lvl-2" id="spec-changes-it-would-need">
@@ -461,7 +498,7 @@ use theme Calm                               // a theme</code></pre>
 <p>A list only. None is applied. Names in bold are proposed.</p>
 <section class="lvl-2">
 <h3>Questions to record</h3>
-<ul><li><strong>Q-31.</strong> Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option B, staged.</li><li><strong>Q-32.</strong> Where the kind tree lives.</li><li><strong>Q-33.</strong> Whether presentation is a band of its own.</li><li><strong>Q-34.</strong> Where calculated values and DataSet references are declared.</li><li><strong>Q-35.</strong> Whether the taxonomy aligns with SKOS.</li></ul>
+<ul><li><strong>Q-31.</strong> Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option C, after first picking B, staged.</li><li><strong>Q-32.</strong> Where the kind tree lives.</li><li><strong>Q-33.</strong> Whether presentation is a band of its own.</li><li><strong>Q-34.</strong> Where calculated values and DataSet references are declared.</li><li><strong>Q-35.</strong> Whether the taxonomy aligns with SKOS.</li></ul>
 <p>Q-30 is taken by PR 2451, so these start at Q-31.</p>
 </section>
 <section class="lvl-2">
