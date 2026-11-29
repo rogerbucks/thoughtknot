@@ -29,10 +29,13 @@ const LEVEL_H2 = {
   'Decisions for the owner': 1,
   'The words stage': 1,
   'Beside the stack: presentation': 1,
+  'Examples by layer': 1,
   'Review against the original aims': 1,
   'This bundle': 1,
 };
 // Inside a layer's section. "Today" is what is done, so Working hides it (it shows what is left).
+// A part whose every subsection shows wherever the part does.
+const WHOLE_H2 = new Set(['Examples by layer']);
 const LEVEL_H3 = {
   Definition: 1,
   Today: 3,
@@ -134,6 +137,7 @@ function bodyHtml(md, ctx) {
   const lines = md.split('\n');
   const out = [];
   let h2 = 2,
+    h2Text = '',
     h3 = 0,
     open = 0; // open sections: 0, 1 (in an h2) or 2 (in an h3 too)
   const close = (to) => {
@@ -155,11 +159,12 @@ function bodyHtml(md, ctx) {
       if (depth === 2) {
         close(0);
         h2 = LEVEL_H2[text] ?? (text.startsWith('Layer ') ? 1 : 2);
+        h2Text = text;
         out.push(`<section class="lvl-${h2}" id="${slug(text)}">`);
         open = 1;
       } else if (depth === 3) {
         close(1);
-        h3 = Math.max(h2, LEVEL_H3[text] ?? 2);
+        h3 = WHOLE_H2.has(h2Text) ? h2 : Math.max(h2, LEVEL_H3[text] ?? 2);
         out.push(`<section class="lvl-${h3}">`);
         open = 2;
       }

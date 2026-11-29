@@ -8,7 +8,7 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner picked option B, staged, the same day. Twelve decisions are still open: six from the design, six from a review. Nothing is built, and no spec rule is changed
+owner picked option B, staged, the same day. Fourteen decisions are still open: six from the design, eight from a review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -32,7 +32,7 @@ and file named here. This file is its source.
   and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
 - **Six decisions from the design are still open.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation, where a sentence's shape gives its layer. It splits
-  presentation into four bands, and adds six more open decisions.
+  presentation into four bands, and adds eight more open decisions.
 
 ## The map
 
@@ -392,6 +392,8 @@ Until each is decided, this design uses its own proposal, marked provisional.
 - **Open: a two-way link.** One link marked two way, or two links. Provisional: one link.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
 - **Open: presentation bands.** One band, two, or four: Story, Surface, Layout and Look. Provisional: four.
+- **Open: a bare word in a bracket.** Looked up in the layers, always a kind, or always a tag. Provisional: looked up.
+- **Open: the namespace mark.** A slash, a dot or a colon. Provisional: a slash.
 
 ## The words stage
 
@@ -503,6 +505,19 @@ The last two say the same: a group by braces, then by indent.
 - **A group links to the first thing of each item.** In the group above, a links to b and to c.
 - **Nothing is lost.** A line that cannot be read stays as typed. It is marked, with a suggestion in plain words.
 
+### Brackets, types and names
+
+Asked by the owner on 29 Nov 2026. Provisional.
+
+- **A bare word in a bracket is looked up.** A known kind gives the thing its kind. A known category gives a category
+  value. An unknown word is offered as a new kind, never added by itself.
+- **A thing may have several kinds,** as in `a {Person, Employee}`. The format allows it already.
+- **A link has one type.** Its type is its verb, and two verbs are two links. More goes in as properties or categories.
+- **A bracket after a name holds data.** A bracket that starts a line is GQL, as now, so old notes read the same.
+- **A line runs on by itself** when it ends in an open bracket, an arrow or a comma. A backslash at the end forces it.
+- **Namespaces stay hidden.** A note names its sources once, as `use finance`. On a clash, write finance/Account.
+- **Standard terms keep their colon,** as `skos:broader`, but only where a kind or link type is matched to one.
+
 ### How the layers make it simple
 
 The person never picks a layer. The shape of a sentence says which layer it belongs to.
@@ -537,6 +552,161 @@ one dims the rest. The technical names stay in the spec and the tools.
 
 All costs are estimates. **Recommendation: option 3, staged** (fairly sure). It is the only one that keeps the person's
 words as the thing they read.
+
+## Examples by layer
+
+Every example of the plain notation, by layer and by presentation band. All are proposed and none is built. The words
+after `//` say what each line means.
+
+### Things: the knowledge graph
+
+```
+a                                          // a thing
+"Bob Smith"                                // a name with spaces, quoted
+a {Person}                                 // a thing of a kind
+a {Person, Employee}                       // a thing of two kinds
+a {Person, age: 42, city = Leeds}          // a kind and properties
+a (age: 42)                                // round brackets work the same
+a [age: 42]                                // and square ones
+a {High}                                   // a category value from a list
+a -> b                                     // a link from a to b
+a --> b      a => b      a → b             // the same, other arrows
+a <-> b      a <> b      a ↔ b             // a two-way link
+a - b        a -- b                        // a link with no direction
+a -> b : works at                          // a link with a type
+a -> b {likelihood: 3}                     // a link with a property
+a -> b : works at {since: 2021, Contract}  // a type, a property and a category
+a -> b -> c                                // a chain: a to b, and b to c
+a -> {b, c, d}                             // one to many
+{a, b} -> c                                // many to one
+a -> {
+  (b -> c),
+  (c -> d {sensitivity: 0.6, name: "test stuff"})
+}                                          // a group, by braces
+a ->
+  b -> c
+  c -> d {sensitivity: 0.6}                // the same group, by indent
+a -> b {likelihood: 3,
+        source: survey}                    // runs on: the line ended in a comma
+a -> b : works at \
+  {since: 2021}                            // runs on: the line ended in a backslash
+a -> b; b -> c; c -> d                     // several on one line
+(a:Person {age: 42})                       // GQL as now, still read
+```
+
+### Kinds: the ontology
+
+```
+Person is a kind                           // a kind
+Task is a kind of Work                     // a kind tree
+Employee is a kind of Person
+works at goes from Person to Company       // a link type and its ends
+works at reads back as employs             // its reading the other way
+married to goes both ways                  // a two-way link type
+knows has no direction                     // a link type with no direction
+Person has age: number                     // a property and its type
+Task has priority from Priority            // values come from a list
+Task must have a due date                  // a rule
+Person matches foaf:Person                 // matched to a standard term
+use finance                                // take kinds from a shared source
+finance/Account                            // a name from it, on a clash
+```
+
+### Lists: the taxonomy
+
+```
+Priority is one of High, Medium, Low       // a flat list
+Europe > United Kingdom > England          // a tree, broad to narrow
+Europe > {France, Germany, United Kingdom} // one broad, many narrow
+UK also called United Kingdom, Britain     // other names for one entry
+Region is a list of
+  Europe
+    United Kingdom
+    France
+  Asia
+    Japan                                  // a tree by indent
+Region matches skos:ConceptScheme          // matched to SKOS
+```
+
+### Numbers: the semantic model
+
+```
+total cost = sum of cost                     // a measure
+head count = count of Person                 // a count
+open cost = sum of cost where status is open // a metric with a filter
+cost per head = total cost / head count      // worked out from others
+cost is in pounds                            // a unit
+group by Region                              // a dimension from a list
+group by city                                // a dimension from a property
+sales come from sales.csv, key order id      // a data set and its key
+sales column amount is a measure             // a column's role
+```
+
+### Questions: the semantic layer
+
+```
+show Person                                  // things of a kind
+show Task where priority is High             // a filter
+highlight Task where overdue                 // a highlight, not a filter
+show open cost by Region                     // a metric by a dimension
+show Region > Europe                         // a part of a list, and what is under it
+find a -> b -> c                             // a path
+find who works at Acme                       // plain words, read by code
+ask: who is busiest this month?              // plain words to an AI, shown first
+save as My open work                         // a saved lens
+```
+
+### Story: presentation
+
+```
+step 1: show a, b                            // a step
+step 2: add c, highlight a -> c
+step 3: zoom to Team
+path Onboarding: a -> b -> c                 // a named path to walk
+```
+
+### Surface: presentation
+
+```
+show as graph
+show as board
+show as table
+show as timeline by start
+show as map by city
+sketch arrow from a to b                     // a freehand mark
+```
+
+### Layout: presentation
+
+```
+a left of b                                  // beside
+a above b                                    // above or below
+a near b                                     // close together
+a far from b                                 // kept apart
+pin a top left                               // fixed to a place
+keep a where it is                           // fixed where it was dragged
+a, b, c in a row                             // a row
+a, b, c in a column                          // a column
+a, b, c in a circle                          // a ring
+group a, b, c as Team                        // a frame round them
+Person on the left, Company on the right     // sides by kind
+layout as tree from a                        // a whole-graph layout
+layout as layers by Region                   // bands by a list
+layout as circle
+layout as force                              // spread by their links
+```
+
+### Look: presentation
+
+```
+Person looks blue                            // a kind's colour
+Task looks like a square                     // a kind's shape
+works at looks dashed                        // a link type's line
+Task where overdue looks red                 // a look by rule
+High looks bold                              // a category's look
+a looks large                                // one thing's size
+use theme Calm                               // a theme
+```
 
 ## Spec changes it would need
 
