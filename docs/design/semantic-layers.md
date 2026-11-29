@@ -1031,6 +1031,11 @@ A list only. None is applied. Names in bold are proposed.
 - **Q-34.** Where calculated values and DataSet references are declared.
 - **Q-35.** Whether the taxonomy aligns with SKOS.
 
+- **Q-36.** Whether both readers read the plain notation directly, or convert it once.
+- **Q-37.** How a line's layer is given: by its block, or by the shape of a sentence.
+- **Q-38.** What a group links to: the first thing of each item, or every thing in it.
+- **Q-39.** How many presentation bands: one, two, or four.
+
 Q-30 is taken by PR 2451, so these start at Q-31.
 
 ### Rules to add
@@ -1044,6 +1049,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **look_rule_checked.** A look set by a rule that changes only colour is warned of, with an offer to add a shape or badge.
 - **source_versioned.** A source named by `use` carries a version, kept until a move is accepted; an address is a name.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
+- **notation_read_directly.** Both readers read the plain notation as typed. GQL is a view, shown on request.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
@@ -1053,6 +1059,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 
 - `calc_in_schema`: "a kind's schema" becomes "the semantic model".
 - `line_to_gql_ai` and `line_to_gql_checked`: cover every layer, mark AI's lines, and keep the sentence until accepted.
+- `line_to_gql_offer`: GQL is shown only on request, as a view of the notation, not offered as the stored line.
 - `line_to_gql_code`: drops the shapes that clash, and sends sentences to their own layer.
 - `calc_measures_shared`: names the model as the one home.
 - `data_set_reference`: the reference lives in the model.
@@ -1063,8 +1070,11 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 ### Waves
 
 - **SL1, words.** Doc and spec words only. Wave 14, which is not held. About 2 days.
-- **SL2, structure.** Before wave 17, as a held wave 16a. About 2 to 3 weeks.
+- **SL2a, notation.** Before structure, as a held wave 16a. The grammar, both readers and the agreement gate. About 3
+  to 4 weeks, plus 1 to 2 days for the gate.
+- **SL2b, structure.** After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.
 - **SL3, screens.** Only if C is picked. After wave 21.
+- **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8.
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
 
 ## Not done, and assumed
