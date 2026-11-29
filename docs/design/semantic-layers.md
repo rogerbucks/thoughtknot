@@ -8,8 +8,8 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Four decisions are still open: one from the
-design, three from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
+owner first picked option B, staged, then option C, the same day. Two decisions are still open: one from the
+design, one from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
 draft PR.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -34,7 +34,7 @@ and file named here. This file is its source.
   11 to 16 weeks in all. All estimates.
 - **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
   layer adds only a short list of its own words.
-- **Four decisions are still open: one from the design, three from the review.** Where they matter, this design uses its own proposal, marked provisional.
+- **Two decisions are still open: one from the design, one from the review.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
   eight more open decisions.
 
@@ -400,6 +400,9 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 - **Numbers get a block; data sets stay things (Q-34).** Picked by the owner on 29 Nov 2026. Calculated values and
   quantities move from the schema to the Numbers block, with Metric and Dimension. A DataSet stays a thing in the data
   block, and the Numbers block names it. Old notes still read, and a move is offered, never made by itself.
+- **The notation is read directly, by block (Q-36, Q-37).** Picked by the owner on 29 Nov 2026. Both readers read the
+  plain notation as typed, and GQL is a view shown on request. A line's layer comes from its block. On a screen, the
+  block is a layer's tab.
 
 ### Decided from the review: the notation
 
@@ -500,9 +503,6 @@ Until each is decided, this design uses its own proposal, marked provisional.
 
 ### Open from the review
 
-- **Open: the notation.** Convert once, keep the words beside, or read the plain notation directly. Provisional: read
-  it directly.
-- **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
 
 ## The words stage
@@ -682,7 +682,7 @@ brackets. "One notation for every layer" below says how.
 - **Option 3, both readers read the plain notation (recommended).** Cost: about 3 to 4 weeks. Risk: medium to high,
   mostly reader parity and ambiguous lines. Time: a grammar with examples first, about 3 days, then each reader.
 
-All costs are estimates. **Recommendation: option 3, staged** (fairly sure). It is the only one that keeps the person's
+All costs are estimates. **Picked: option 3, staged** (Q-36, 29 Nov 2026). It is the only one that keeps the person's
 words as the thing they read.
 
 ## One notation for every layer
@@ -1066,8 +1066,10 @@ A list only. None is applied. Names in bold are proposed.
   calculated values in the Numbers block, data sets as things in the data block.
 - **Q-35.** Whether the taxonomy aligns with SKOS.
 
-- **Q-36.** Whether both readers read the plain notation directly, or convert it once.
-- **Q-37.** How a line's layer is given: by its block, or by the shape of a sentence.
+- **Q-36.** Whether both readers read the plain notation directly, or convert it once. Answered by the owner on 29 Nov
+  2026: directly.
+- **Q-37.** How a line's layer is given: by its block, or by the shape of a sentence. Answered by the owner on 29 Nov
+  2026: by its block.
 - **Q-38.** What a group links to: the first thing of each item, or every thing in it.
 - **Q-39.** How many presentation bands: one, two, or four. Answered by the owner on 29 Nov 2026: four.
 
