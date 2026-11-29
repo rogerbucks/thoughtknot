@@ -465,6 +465,10 @@ All on 29 Nov 2026, from the adversarial review.
 - **The two readers must agree.** Picked the same day. The notation's rules go in the shared grammar file,
   `requirements/graph-spec-grammar.json`. A notation agreement file joins `python/graph_spec/tests/agreement/`, with
   every example here as a case. Neither reader ships the notation until both pass it. About 1 to 2 days more.
+- **A data set's `file:` reads only from allowed places.** Picked the same day. The vault is allowed. So are folders
+  and web addresses the person adds by hand in settings, never in a note. Anything else is refused with the reason. That covers `..` out of an allowed place, another absolute path, a link that resolves elsewhere, and an address not on the list.
+- **Web data is still fetched only on request.** An allowed web address keeps `data_set_access`: fetched when asked,
+  with the host's sign-in, no password in a note, and nothing above the note's classification.
 
 ### Still open
 
@@ -848,7 +852,7 @@ open cost {Metric, measure: total cost, where: status is open}  // a metric with
 cost per head {Metric, is: "total cost / head count"}   // worked out from others
 Region {Dimension}                                      // group by a list
 city {Dimension}                                        // group by a property
-sales {DataSet, file: sales.csv, key: order id}         // a data set and its key
+sales {DataSet, file: sales.csv, key: order id}         // a data set and its key, from an allowed place
 amount {Column, of: sales, role: measure}               // a column's role
 ```
 
@@ -1027,6 +1031,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
 - **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
