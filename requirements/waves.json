@@ -214,8 +214,7 @@
         "W31",
         "CN1",
         "CN3",
-        "LE1",
-        "DR1"
+        "LE1"
       ],
       "earlier_plan": {
         "start": "2027-03-01",
@@ -328,7 +327,8 @@
       "estimate": true,
       "workstreams": [
         "B1",
-        "B2"
+        "B2",
+        "DR1"
       ],
       "earlier_plan": {
         "start": "2027-04-12",
