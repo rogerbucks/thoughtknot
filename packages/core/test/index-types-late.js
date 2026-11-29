@@ -531,4 +531,10 @@ export const TYPES_LATE = [
   'LineOffer',
   'LineShape',
   'LooseLine',
+  // a look's signs and the AI mark (ES§77), 30 Nov 2026
+  'AiMark',
+  'Icon',
+  'Shape',
+  'Size',
+  'Weight',
 ];

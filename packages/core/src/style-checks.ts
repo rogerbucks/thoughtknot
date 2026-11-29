@@ -44,7 +44,7 @@ import type {
   ViewStyle,
 } from './style-graph.ts';
 import { reader } from './style-reader.ts';
-import { colourOnlyWarning, ruleLookOf } from './rule-look-checks.ts';
+import { ruleLookOf, ruleOnlySign, warnColourOnly } from './rule-look-checks.ts';
 import { DEFAULT_LAYOUT_OPTIONS, LAYOUT_CHOICES, LAYOUT_OPTION_RANGE, choiceFits } from './layouts/layout-options.ts';
 import { SHOWN_LAYOUT_CHOICES, SHOWN_LAYOUT_KEYS } from './layouts/layout-options.ts';
 import type { LayoutChoice, LayoutShare } from './layouts/layout-options.ts';
@@ -188,11 +188,7 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
   const r = reader(raw, names, out),
     has = (k: string) => raw.props[k] !== undefined;
   if (has('when') || has('lens') || has('bands') || has('steps')) return ruleLookOf(raw, names, out);
-  const sign = (['badge', 'shape', 'icon', 'weight', 'size'] as const).find(has);
-  if (sign) {
-    r.report(say('styling.rule.badge-needs-rule', { sign }), say('styling.rule.badge-needs-rule.fix', { sign }));
-    return null;
-  }
+  if (ruleOnlySign(raw, r)) return null;
   if (has('view') === has('path')) {
     if (has('view')) r.report(say('styling.look.view-and-path'), say('styling.remove-one'));
     else r.missing(say('styling.look.view-or-path'), say('styling.look.view-or-path.fix'));
@@ -231,10 +227,7 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
     format = r.word('format', FORMATS, mustBe('format', FORMATS));
   if (line) look.line = line;
   if (format) look.format = format;
-  // a colour on one thing or one link type, with no second sign, is warned of and kept (look_rule_checked).
-  // A kind's own colour is not, for a kind is always also shown by its name (colour_never_alone)
-  if (look.colour && !look.line && !look.format && look.kind === undefined && !raw.misspelt)
-    out.push(colourOnlyWarning(raw, names, false));
+  warnColourOnly(look, raw, names, out);
   return look.colour || look.line || look.format ? look : null;
 }
 

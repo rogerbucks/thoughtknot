@@ -7,6 +7,7 @@ import type { RawThing, StyledNames } from './style-checks.ts';
 import { FORMATS, LINES, STYLE_HUES, orList, styleProblem } from './style-graph.ts';
 import type { Look } from './style-graph.ts';
 import { reader } from './style-reader.ts';
+import type { ThingReader } from './style-reader.ts';
 import { word as say } from './words.ts';
 
 /** That `key` must be one of `among`. */
@@ -114,6 +115,26 @@ export function colourOnlyWarning(raw: RawThing, names: StyledNames, rule = true
     fixTitle: title,
     ...(at ? { insert: { line: at.line, character: at.character, text: add } } : {}),
   };
+}
+
+/**
+ * Reports a badge, shape, icon, weight or size written on a look that is not a rule: they are for a rule. True when
+ * there was one.
+ */
+export function ruleOnlySign(raw: RawThing, r: ThingReader): boolean {
+  const sign = (['badge', 'shape', 'icon', 'weight', 'size'] as const).find((k) => raw.props[k] !== undefined);
+  if (sign)
+    r.report(say('styling.rule.badge-needs-rule', { sign }), say('styling.rule.badge-needs-rule.fix', { sign }));
+  return sign !== undefined;
+}
+
+/**
+ * Warns of a colour on one thing or one link type that has no second sign, and keeps the look (look_rule_checked).
+ * A kind's own colour is not warned of, for a kind is always also shown by its name (colour_never_alone).
+ */
+export function warnColourOnly(look: Look, raw: RawThing, names: StyledNames, out: Problem[]): void {
+  if (look.colour && !look.line && !look.format && look.kind === undefined && !raw.misspelt)
+    out.push(colourOnlyWarning(raw, names, false));
 }
 
 /** The steps of a bands rule as written, such as '50, 100': rising numbers, at most one fewer than the colours. */

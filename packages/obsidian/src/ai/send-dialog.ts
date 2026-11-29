@@ -362,12 +362,7 @@ export class SendDialog extends Modal {
       n = proposal.changes.length;
     if (levelsAsked(this.suggest)) return saveLevels(this, [this.file, this.note, this.graph], proposal, p.model);
     // a text for a note with no such graph, or a loose line, is reviewed in a dialog of its own: nothing is written yet
-    const set = this.text
-      ? await asChangeSet(this.plugin, this.file, proposal, this.text, this.note, {
-          model: p.model.model,
-          at: result.record.at,
-        })
-      : true;
+    const set = this.text ? await asChangeSet(this.plugin, this.file, proposal, this.text, this.note) : true;
     if (set !== true) return set === false ? this.close() : void ((this.refusal = set), this.drawShown());
     const outcome: { refused: string | null } = { refused: null };
     try {

@@ -104,9 +104,8 @@ export async function asChangeSet(
   p: Proposal,
   text?: TextAsk,
   note = '',
-  by?: { model: string; at: string },
 ): Promise<boolean | string> {
-  if (text?.line !== undefined) return lineAnswer(plugin, file, note, text, p, by) ?? false;
+  if (text?.line !== undefined) return lineAnswer(plugin, file, note, text, p) ?? false;
   if (holdsGraph((await noteText(plugin.app, file.path)) ?? '', p.graph)) return true;
   new TextGraphReview(plugin, file, p).open();
   return false;
@@ -181,11 +180,12 @@ export function lineAnswer(
   note: string,
   ask: TextAsk,
   p: Proposal,
-  by?: { model: string; at: string },
 ): string | null {
   const line = ask.line ?? -1;
   // an accepted line keeps a mark: the model and the day of the send, from the send log (ai_mark_kept)
-  const mark = aiMarkText(by?.model ?? '', by?.at ?? new Date());
+  const sent = plugin.saved.aiSends?.at(-1);
+  const model = plugin.settings.aiModels.find((m) => m.name === sent?.model)?.model ?? '';
+  const mark = aiMarkText(model, sent?.at ?? new Date());
   const shown = lineFromProposal(note, line, p);
   if ('refused' in shown) return shown.refused;
   const made = readAiMark(mark);
