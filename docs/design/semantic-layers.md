@@ -465,6 +465,8 @@ All on 29 Nov 2026, from the adversarial review.
 - **The two readers must agree.** Picked the same day. The notation's rules go in the shared grammar file,
   `requirements/graph-spec-grammar.json`. A notation agreement file joins `python/graph_spec/tests/agreement/`, with
   every example here as a case. Neither reader ships the notation until both pass it. About 1 to 2 days more.
+### Decided from the review: data, sources and looks
+
 - **A data set's `file:` reads only from allowed places.** Picked the same day. The vault is allowed. So are folders
   and web addresses the person adds by hand in settings, never in a note. Anything else is refused with the reason. That covers `..` out of an allowed place, another absolute path, a link that resolves elsewhere, and an address not on the list.
 - **Web data is still fetched only on request.** An allowed web address keeps `data_set_access`: fetched when asked,
@@ -474,6 +476,9 @@ All on 29 Nov 2026, from the adversarial review.
   automatically. A clash of names warns, with both sources shown.
 - **A web address in `use` is a name, not a fetch.** `use foaf = http://xmlns.com/foaf/0.1/` names the source only. It
   is fetched only from an allowed place, and only on request.
+- **A look by rule is more than colour.** Picked the same day. Examples add a shape, an icon, a line or a badge, as
+  `late {colour: red, shape: diamond}`. A colour-only look by rule is warned of, with an offer to add one. This keeps
+  `rule_look_not_colour_alone` and WCAG 1.4.1. A kind's own colour is not warned of.
 
 ### Still open
 
@@ -945,7 +950,7 @@ In a Looks block.
 Person {colour: blue}                                   // a kind's colour
 Task {shape: square}                                    // a kind's shape
 works at {line: dashed}                                 // a link type's line
-late {colour: red}                                      // a look by rule: it names a lens
+late {colour: red, shape: diamond}                      // a look by rule: it names a lens, and is more than colour
 High {weight: bold}                                     // a category's look
 a {size: large}                                         // one thing's size
 the graph {theme: Calm}                                 // a theme
@@ -1036,6 +1041,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
 - **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **look_rule_checked.** A look set by a rule that changes only colour is warned of, with an offer to add a shape or badge.
 - **source_versioned.** A source named by `use` carries a version, kept until a move is accepted; an address is a name.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
