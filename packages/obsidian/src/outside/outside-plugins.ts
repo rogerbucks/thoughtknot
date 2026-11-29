@@ -14,7 +14,7 @@
 import { Notice, TFile } from 'obsidian';
 import type { Plugin } from 'obsidian';
 import { coreDiagrams, offerLayouts, offerOf, outsidePlugin, outsideProblem, pluginRegistry } from '@thoughtknot/core';
-import { READ_LIMITS, word } from '@thoughtknot/core';
+import { READ_LIMITS, useBoardPlugins, word } from '@thoughtknot/core';
 import type {
   DiagramSpace,
   GraphShape,
@@ -209,6 +209,7 @@ export class OutsidePlugins {
     const tokens = registry.themeTokens();
     const unstyle = [document, ...this.popouts].map((doc) => adoptTokens(doc, tokens));
     this.running.set(name, { iso, registry, commands, unstyle });
+    this.handBoard();
   }
 
   /**
@@ -278,5 +279,12 @@ export class OutsidePlugins {
     for (const off of r.unstyle) off();
     for (const id of r.commands) this.owner.removeCommand(id);
     this.running.delete(name);
+    this.handBoard();
+  }
+
+  /** Hands the board the item kinds and templates of every plug-in running (board_item_plugins). */
+  private handBoard(): void {
+    const all = [...this.running.values()].map((r) => r.registry);
+    useBoardPlugins({ kinds: all.flatMap((r) => r.boardKinds()), templates: all.flatMap((r) => r.boardTemplates()) });
   }
 }

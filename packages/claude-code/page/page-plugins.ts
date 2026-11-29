@@ -13,7 +13,7 @@ import { readNote } from '@thoughtknot/core';
 import { isolatedPlugin } from '@thoughtknot/core';
 import type { PluginPort } from '@thoughtknot/core';
 import { pluginRegistry } from '@thoughtknot/core';
-import { offerLayouts, offerOf } from '@thoughtknot/core';
+import { offerLayouts, offerOf, useBoardPlugins } from '@thoughtknot/core';
 import type { PluginRegistry } from '@thoughtknot/core';
 import { readStyle } from '@thoughtknot/core';
 import { diagramFor, shapeOf } from '@thoughtknot/core';
@@ -78,6 +78,11 @@ export async function startPlugins(
   }
   // the layouts of each plug-in running are offered in the View menu (layout_plugins)
   offerLayouts(offerOf(() => registries));
+  // and the board's item kinds and templates of each (board_item_plugins)
+  useBoardPlugins({
+    kinds: registries.flatMap((r) => r.boardKinds()),
+    templates: registries.flatMap((r) => r.boardTemplates()),
+  });
   return { registries, said: told };
 }
 

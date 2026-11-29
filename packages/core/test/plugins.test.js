@@ -29,8 +29,8 @@ const NAMES = {
 };
 
 describe('the plug-in interface', () => {
-  test('it is versioned, and its extension points are the data exports, the theme, storage, commands, panels, graph sources and steps, AI providers, diagram types, layouts, shared record stores, transports and identity systems', () => {
-    assert.equal(PLUGIN_API, '1.2');
+  test('it is versioned, and its extension points are the data exports, the theme, storage, commands, panels, graph sources and steps, AI providers, diagram types, layouts, shared record stores, transports, identity systems, and board item kinds and templates', () => {
+    assert.equal(PLUGIN_API, '1.3');
     assert.deepEqual(EXTENSION_POINTS, [
       'exports',
       'theme',
@@ -45,6 +45,8 @@ describe('the plug-in interface', () => {
       'syncstore',
       'transport',
       'identity',
+      'boardkinds',
+      'boardtemplates',
     ]);
   });
 

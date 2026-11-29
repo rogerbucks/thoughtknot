@@ -1,0 +1,6 @@
+{
+  "file": "test/board-theme.test.js",
+  "test": "the board’s look follows the design tokens > a light and a dark theme each draw the board in their own text colour",
+  "seen_failing_first": false,
+  "evidence": "A guard on what was already right: the fixed light and dark palettes drew the board in their own colours before this change."
+}

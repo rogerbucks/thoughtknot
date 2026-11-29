@@ -8,7 +8,6 @@
 import type { ExtensionPoint, ThoughtKnotPlugin } from './plugins.ts';
 import type { HostAbilities } from './plugin-points.ts';
 import type { NoteStorage } from './note-storage.ts';
-import type { ThemeToken } from './theme-tokens.ts';
 import { pointOf } from './plugin-versions.ts';
 
 /** One thing a plug-in added, as data: its point, its own fields, and the handle its calls go to. */
@@ -44,6 +43,8 @@ export const ISOLATED_POINTS: readonly ExtensionPoint[] = [
   'steps',
   'diagrams',
   'layouts',
+  'boardkinds',
+  'boardtemplates',
 ];
 
 /** The web's ways out: the network, storage that outlives the worker, and more workers. */
@@ -82,6 +83,10 @@ export function lockDown(scope: object): string[] {
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 type Call = (...args: unknown[]) => unknown;
 const NOTE_METHODS = ['list', 'read', 'write', 'remove'] as const;
+/** A point whose additions are data alone, kept on `added` as they are. */
+const asData = (added: Added[], p: ExtensionPoint) => ({
+  add: (t: object) => added.push({ point: p, fields: { ...t }, handle: 0 }),
+});
 
 /** Serves `plugin` on `scope`: registers it at once, then answers each call the host makes. */
 export function servePlugin(scope: PluginScope, plugin: ThoughtKnotPlugin): void {
@@ -121,8 +126,7 @@ export function servePlugin(scope: PluginScope, plugin: ThoughtKnotPlugin): void
   const points: Record<string, unknown> = {};
   const used = plugin.uses.map((u) => pointOf(u).point as ExtensionPoint);
   for (const p of used) {
-    if (p === 'theme')
-      points.theme = { core: [], add: (t: ThemeToken) => added.push({ point: p, fields: { ...t }, handle: 0 }) };
+    if (p === 'theme') points.theme = { core: [], ...asData(added, p) };
     else if (p === 'storage') {
       // a store is opened in the worker on its first call, and each call names the store it is for
       const stores = new Map<number, NoteStorage>();
@@ -144,6 +148,7 @@ export function servePlugin(scope: PluginScope, plugin: ThoughtKnotPlugin): void
     else if (p === 'steps') points.steps = point(p, 'run');
     else if (p === 'diagrams') points.diagrams = point(p, 'draw');
     else if (p === 'layouts') points.layouts = point(p, 'place');
+    else if (p === 'boardkinds' || p === 'boardtemplates') points[p] = asData(added, p);
   }
   if (named.length) points.host = Object.freeze(host);
   const { id, version, api, uses, abilities } = plugin;
