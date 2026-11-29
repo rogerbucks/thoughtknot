@@ -23,7 +23,7 @@ const BOARD = `// graph: ideas · BOARD
 const NOTE = `# Trip\n\n${fence(BOARD)}\n`;
 
 /** The board shown as Obsidian shows the block, with its parts and a way to press keys on it. */
-async function board(note = NOTE) {
+async function board(note = NOTE, n = 0) {
   const env = await load({ files: { [PATH]: note } });
   // offline: anything the board asked of the network would be counted here
   const fetched = [],
@@ -31,7 +31,7 @@ async function board(note = NOTE) {
   globalThis.fetch = (url) => (fetched.push(String(url)), Promise.reject(new Error('offline')));
   const uninstall = env.uninstall;
   env.uninstall = () => ((globalThis.fetch = realFetch), uninstall());
-  const { el } = await show(env, note);
+  const { el } = await show(env, note, n);
   const vp = el.querySelector('.thoughtknot-board .thoughtknot-viewport');
   const press = (key, more = {}) => vp.dispatch('keydown', { key, target: vp, ...more });
   const said = () => el.querySelector('.thoughtknot-board-said').text;
@@ -158,6 +158,35 @@ describe('pan and zoom, as a drawing', () => {
       assert.deepEqual([dragged.x - before.x, dragged.y - before.y], [-40, -20]);
       press('ArrowRight');
       assert.ok(place().x < dragged.x, 'the board moves left, as a drag to the left would take it');
+    } finally {
+      env.uninstall();
+    }
+  });
+
+  test('a pan or a zoom moves the picture and never draws the board again, so a frame costs the same on any board', async () => {
+    const { env, vp, press, place } = await board();
+    try {
+      const picture = vp.querySelector('svg');
+      const before = place();
+      // compared as a yes or no: a failed comparison of two pictures would print the whole page
+      const kept = [];
+      press('+');
+      kept.push(['+', vp.querySelector('svg') === picture]);
+      vp.dispatch('wheel', { clientX: 100, clientY: 100, deltaY: -200, deltaMode: 0, ctrlKey: true });
+      kept.push(['wheel', vp.querySelector('svg') === picture]);
+      vp.dispatch('pointerdown', mouse(1, vp, { clientX: 300, clientY: 300 }));
+      vp.dispatch('pointermove', mouse(1, vp, { clientX: 260, clientY: 280 }));
+      vp.dispatch('pointerup', mouse(1, vp, { clientX: 260, clientY: 280 }));
+      kept.push(['drag', vp.querySelector('svg') === picture]);
+      press('ArrowRight');
+      kept.push(['arrow', vp.querySelector('svg') === picture]);
+      assert.notDeepEqual(place(), before, 'the view moved');
+      assert.deepEqual(kept, [
+        ['+', true],
+        ['wheel', true],
+        ['drag', true],
+        ['arrow', true],
+      ]);
     } finally {
       env.uninstall();
     }
@@ -334,6 +363,22 @@ describe('a board with a line that cannot be read', () => {
       await settled();
       assert.match(said(), /Fix the problems listed under the board first/);
       assert.ok(!/sticky1/.test(noteNow()), 'nothing was written');
+    } finally {
+      env.uninstall();
+    }
+  });
+
+  test('lists an item linked to a thing its graph no longer holds, read from the note, and still draws it', async () => {
+    const trip = `// graph: trip\n(paris:Place {name: 'Paris'})`;
+    const block = `// graph: ideas · BOARD ON trip\n(a:Sticky {x: 10, y: 20, text: 'Rome', graph: 'rome'})`;
+    const note = `# Trip\n\n${fence(trip)}\n\n${fence(block)}\n`;
+    const { env, el } = await board(note, 1);
+    try {
+      await until(() => el.querySelectorAll('.thoughtknot-problems li').length > 0);
+      const listed = el.querySelectorAll('.thoughtknot-problems li').map((li) => li.text);
+      assert.equal(listed.length, 1);
+      assert.match(listed[0], /Line 2: .*rome.*trip/);
+      assert.ok(el.querySelector('svg.thoughtknot-svg [data-item="a"]'), 'the item is still drawn');
     } finally {
       env.uninstall();
     }

@@ -2,7 +2,7 @@
 // straight while nothing is in its way. With an item in its way it bows round it, by the curve router's own rule
 // (direct-bends.ts). It may also be told to run straight, as an elbow from side to side, or curved. Pure and host-free.
 import { ROUTES, TIPS, type Board, type Connector, type Route, type Tips } from './board.ts';
-import { GENTLE, aside } from './direct-bends.ts';
+import { CLEARANCE, GENTLE, aside } from './direct-bends.ts';
 import { curveOf, type Placed } from './direct-curve.ts';
 
 /** A box on the board: its corner and its size. */
@@ -90,6 +90,47 @@ export function connectorRun(c: Connector, a: Box, b: Box, others: readonly Box[
   const [s, c1, c2, e] = curve.cubic(0, 0) as [Spot, Spot, Spot, Spot];
   const at = (p: Spot) => `${num(p[0])} ${num(p[1])}`;
   return { path: `M${at(s)}C${at(c1)} ${at(c2)} ${at(e)}`, mid: curve.at(0.5) };
+}
+
+/** How wide a cell of the index of what may be in a connector's way is, in board units. */
+const CELL = 256;
+
+/**
+ * What may be in the way of a connector, found by where it runs (board_speed). So a board of 5,000 items does not ask
+ * every box about every connector.
+ * - Each box is filed under every cell its reach touches. Its reach is as far as `aside` looks (direct-bends.ts): half
+ *   its width, half its height and the clearance, from its centre.
+ * - A box that `aside` bows round has its centre within that reach of the line between the two centres. So it is filed
+ *   under a cell that the line's box crosses.
+ * - The boxes found come in the order of `boxes`, less the two ends. So the run is the same as if every box was asked.
+ */
+export function inTheWay(boxes: readonly Box[]): (a: Box, b: Box) => Box[] {
+  const cells = new Map<string, number[]>();
+  const cell = (v: number) => Math.floor(v / CELL);
+  boxes.forEach((o, i) => {
+    const r = o.w / 2 + o.h / 2 + CLEARANCE,
+      cx = o.x + o.w / 2,
+      cy = o.y + o.h / 2;
+    for (let gx = cell(cx - r); gx <= cell(cx + r); gx++)
+      for (let gy = cell(cy - r); gy <= cell(cy + r); gy++) {
+        const key = `${gx} ${gy}`;
+        (cells.get(key) ?? cells.set(key, []).get(key))?.push(i);
+      }
+  });
+  return (a, b) => {
+    const ax = a.x + a.w / 2,
+      ay = a.y + a.h / 2,
+      bx = b.x + b.w / 2,
+      by = b.y + b.h / 2;
+    const found = new Set<number>();
+    for (let gx = cell(Math.min(ax, bx)); gx <= cell(Math.max(ax, bx)); gx++)
+      for (let gy = cell(Math.min(ay, by)); gy <= cell(Math.max(ay, by)); gy++)
+        for (const i of cells.get(`${gx} ${gy}`) ?? []) found.add(i);
+    return [...found]
+      .sort((p, q) => p - q)
+      .map((i) => boxes[i] as Box)
+      .filter((o) => o !== a && o !== b);
+  };
 }
 
 /** The connectors a change of route is for: those between the items chosen, or else every one that touches them. */
