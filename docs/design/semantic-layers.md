@@ -1028,6 +1028,20 @@ late {colour: red, weight: bold}                        // "Late tasks are red a
 
 Three marks are new to the core: sort, limit and a time grain such as "per month".
 
+## Taking it into any app
+
+Picked by the owner on 29 Nov 2026: a package of its own, with standard exports. It serves the owner's apps and
+other people's alike.
+
+- **One portable core.** The grammar file, the agreement cases and the two readers ship as their own npm and pip
+  packages. They hold no host code, so any app can embed them and read a note to the same graph.
+- **Standard exports from each layer.** Things go out as GQL, kinds as OWL and SHACL, and lists as SKOS. Numbers go out
+  as a metric file. An app that never reads the notation can still use what a note says.
+- **The hosts get thin.** Obsidian, VS Code, the web editor and iOS each add only their screens on top of the core.
+- **Public is the owner's call.** The packages stay private until the owner makes them public and cuts a release.
+- **Cost.** About 1 to 2 weeks after SL2a, as an estimate. Risk: low to medium. A service for AI agents can follow,
+  built on the same core.
+
 ## Spec changes it would need
 
 A list only. None is applied. Names in bold are proposed.
@@ -1060,6 +1074,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **source_versioned.** A source named by `use` carries a version, kept until a move is accepted; an address is a name.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
 - **notation_read_directly.** Both readers read the plain notation as typed. GQL is a view, shown on request.
+- **notation_portable_core.** The grammar, the agreement cases and both readers ship with no host code, with standard exports.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
@@ -1084,7 +1099,8 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   to 4 weeks, plus 1 to 2 days for the gate.
 - **SL2b, structure.** After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.
 - **SL3, screens.** C is picked, so this follows wave 21.
-- **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8.
+- **SL4, any app.** The core as its own packages, with standard exports. After SL2a. About 1 to 2 weeks.
+- **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8. SL4 adds 1 to 2.
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
 
 ## Not done, and assumed
