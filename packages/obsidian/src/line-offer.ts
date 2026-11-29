@@ -190,7 +190,6 @@ export function lineOfferCommand(plugin: ThoughtKnotPlugin) {
   return {
     id: 'line-offer',
     name: word('line-gql.command'),
-    hotkeys: [{ modifiers: ['Mod', 'Alt'] as ('Mod' | 'Alt')[], key: 'L' }],
     editorCheckCallback: (checking: boolean, editor: Editor): boolean => {
       const view = (editor as Editor & { cm?: EditorView }).cm;
       if (!view || view.state.field(editorLivePreviewField, false)) return false;

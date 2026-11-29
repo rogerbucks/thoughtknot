@@ -140,8 +140,9 @@ describe('styling keeps the locked rules', () => {
       "(l2:Look {view: 'v', thing: 'cafe', colour: 'blue', means: 'end'}),",
       "(l3:Look {view: 'w', thing: 'cafe', colour: 'blue', means: 'end'})",
     );
+    // a colour alone on one thing is also warned of (look_rule_checked); this case is about the clash, an error
     assert.deepEqual(
-      problems.map((p) => [p.line, p.message, p.fix]),
+      problems.filter((p) => p.severity === 'error').map((p) => [p.line, p.message, p.fix]),
       [[3, 'blue already means start in view v (line 2)', 'use another colour, or the same meaning']],
     );
     assert.deepEqual(legendOf(style, { view: 'v' }), [{ colour: 'blue', means: 'start' }]);
@@ -155,7 +156,7 @@ describe('styling keeps the locked rules', () => {
       "(l2:Look {view: 'v', thing: 'cafe', colour: 'blue', means: 'end', format: 'bold'}),",
       "(l3:Look {view: 'v', thing: 'park', colour: 'blue', means: 'end', line: 'dashed'})",
     );
-    assert.equal(problems.length, 2);
+    assert.equal(problems.filter((p) => p.severity === 'error').length, 2);
     assert.deepEqual(lookOf(style, { view: 'v' }, { thing: 'cafe', kind: 'Place' }), { format: 'bold' });
     assert.deepEqual(lookOf(style, { view: 'v' }, { thing: 'park', kind: 'Place' }), { line: 'dashed' });
     assert.deepEqual(legendOf(style, { view: 'v' }), [{ colour: 'blue', means: 'start' }]);

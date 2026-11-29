@@ -174,7 +174,7 @@ test('the offer is reached from the keyboard by a command, and is announced when
   try {
     const command = env.state.commands.find((c) => c.id === 'line-offer');
     assert.ok(command, 'a command opens the offer for the caret line');
-    assert.ok(command.hotkeys?.length, 'it has a default key');
+    assert.equal(command.hotkeys, undefined, 'no default key: a person gives it one, as the store asks');
     // offered only on a loose line in Source mode
     const on = viewOf(editorState(env, note, typed));
     assert.equal(command.editorCheckCallback(true, { cm: on }), true);
