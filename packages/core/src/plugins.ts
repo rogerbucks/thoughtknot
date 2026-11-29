@@ -8,7 +8,7 @@
 // limit is named and its answer dropped; its plug-in is stopped. Then come panels, and graph sources and steps, whose
 // graphs are held as joined graphs (plugin-sources.ts, trust_source_joined). Then AI providers, and diagram types, which
 // give back marks as data that the core draws (plugin-diagrams.ts), and layouts (plugin-layouts.ts). Last come a
-// board's item kinds and templates (board-plugin-points.ts). Each has its own contract suite (plugins-contract.ts).
+// board's item kinds and templates (plugin-board-points.ts). Each has its own contract suite (plugins-contract.ts).
 import type { DataInfo, ExportedData } from './export-data-model.ts';
 import type { NoteStorage } from './note-storage.ts';
 import { backendProblem, commandProblem, exporterProblem, panelProblem } from './plugin-points.ts';
@@ -45,7 +45,7 @@ import { THEME_TOKENS, themeTokenProblem } from './theme-tokens.ts';
 import { POINT_VERSIONS, pointsUsed } from './plugin-versions.ts';
 import type { ThemeToken } from './theme-tokens.ts';
 import { word } from './words.ts';
-import { boardPoints, boardShelves, type BoardPluginCalls, type BoardPoints } from './board-plugin-points.ts';
+import { boardPoints, boardShelves, type BoardPluginCalls, type BoardPoints } from './plugin-board-points.ts';
 
 export { PLUGIN_API, POINT_VERSIONS } from './plugin-versions.ts';
 

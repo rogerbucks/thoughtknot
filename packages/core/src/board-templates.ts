@@ -10,9 +10,6 @@ import { word } from './words.ts';
 /** The templates a board can start from. */
 export const TEMPLATES = ['mindmap', 'affinity', 'matrix', 'flow', 'retro'] as const;
 
-/** One template. */
-export type TemplateId = (typeof TEMPLATES)[number];
-
 /** The name of a template, in words: a plug-in's by the name it gave. */
 export function templateName(id: string): string {
   const own = pluginTemplate(id);

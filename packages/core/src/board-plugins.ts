@@ -53,6 +53,3 @@ export const pluginKindNames = (): string[] => [...kinds.keys()];
 
 /** The template a plug-in added under `id`, or undefined. */
 export const pluginTemplate = (id: string): PluginBoardTemplate | undefined => templates.get(id);
-
-/** The templates the plug-ins added, in the order added. */
-export const pluginTemplates = (): PluginBoardTemplate[] => [...templates.values()];

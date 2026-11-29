@@ -1489,7 +1489,7 @@ The host does what needs a canvas, the file system or a dialog; the core decides
 #### A board's own item kinds and templates
 
 The `boardkinds` and `boardtemplates` points add a board's own item kinds and templates, as data alone
-(board-plugin-points.ts, board_item_plugins):
+(plugin-board-points.ts, board_item_plugins):
 
 - A kind is drawn and edited like the built-in kind it names. It may have its own size and a hue of the style.
 - A template is a board written as text, and its id is its plug-in's own.
