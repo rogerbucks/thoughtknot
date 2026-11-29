@@ -30,10 +30,11 @@ and file named here. This file is its source.
 - **The controller's proposal mostly holds.** Two changes: the kind tree belongs in the ontology, not the taxonomy. And
   looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.
 - **Picked: option C.** The owner chose it on 29 Nov 2026, after first picking B, staged. Words first, about 2 days.
-  Structure next, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. All estimates.
+  The notation next, about 3 to 4 weeks. Structure then, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. About
+  11 to 16 weeks in all. All estimates.
 - **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
   layer adds only a short list of its own words.
-- **Six decisions from the design are still open.** Where they matter, this design uses its own proposal, marked provisional.
+- **Nine decisions are still open: five from the design, four from the review.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
   eight more open decisions.
 
@@ -82,8 +83,8 @@ ThoughtKnot has two things both called a type. The split needs them named apart.
 
 ### Definition
 
-The vocabulary of a graph: its kinds, link types and properties, what each means, and the rules they keep. As OWL and
-RDFS use the word.
+The vocabulary of a graph: its kinds, link types and properties, what each means, and the rules they keep. The word is
+used as OWL and RDFS use it. The rules it keeps are checks, as SHACL calls a constraint, since OWL and RDFS infer.
 
 ### Today
 
@@ -255,7 +256,7 @@ Looks, layout, themes and boards are not one of the five. Industry semantic laye
 - **Today.** The style graph (`style_is_a_graph`), the layout block (`layout_block`), the theme graph (`theme_graph`)
   and the board graph (`board_is_text`). All are kept apart from the data already.
 - **Boundary.** A look reads a lens; a lens never reads a look.
-- **Boards.** A board is a surface. Its items become knowledge graph things only when decomposed (`board_to_graph`).
+- **Boards.** A board is a screen. Its items become knowledge graph things only when decomposed (`board_to_graph`).
 
 ### Four bands
 
@@ -263,16 +264,18 @@ Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four 
 bands. Each band may read any layer and any band, with the same guard against a loop of definitions.
 
 - **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.
-- **Surface.** Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: `board_is_text` and
+- **Screen.** Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: `board_is_text` and
   the spec's diagram types.
 - **Layout.** Where each thing sits. Today: `layout_block`.
 - **Look.** Colour, shape, icon and theme, set by rule. Today: `style_is_a_graph`, `theme_graph`, `rule_look_when` and
   `level_colours`.
+- **Every screen can be reached by keyboard** (`keyboard_reach`) and says which layer it reads. A map keeps
+  `projection_map`.
 
 ### Why four
 
 - **One question each.** "Make it blue" is a look. "Put it on the left" is a layout. Today both sit in one band.
-- **Each band keeps to its job.** A story may change the surface, but a look never moves a thing.
+- **Each band keeps to its job.** A story may change the screen, but a look never moves a thing.
 - **The same split elsewhere.** The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and
   layout apart.
 - **Each band has its words.** Examples of each are in "Examples by layer".
@@ -354,7 +357,7 @@ Name the five layers in the spec and the glossary, and say which existing rule b
 - **Cons.** Taxonomy stays missing. The model stays mixed into the schema. Waves 17, 19 and 33 build on the mix.
 - **Estimates.** Cost: about 2 days. Risk: low. Time: this week.
 
-### Option B: separate structure (recommended, staged)
+### Option B: separate structure (first pick, replaced by C)
 
 Option A, then a home in the format for each layer: SUBKIND_OF in the ontology, a TAXONOMY block, a MODEL block, and a
 reader check against loops of definitions.
@@ -395,7 +398,7 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 All on 29 Nov 2026, from the adversarial review.
 
 - **Groups by indent.** Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group,
-  as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in order.
+  as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in a set order.
   The parent line may end in a colon, and a word after the colon is the link type.
 - **GQL is tried first.** Picked by the owner on 29 Nov 2026, from the review. A line that reads as GQL is GQL, and
   any other line is the notation, so old notes read the same. Where it must be clear, mark it: `gql:` before a line,
@@ -460,6 +463,7 @@ All on 29 Nov 2026, from the adversarial review.
 - **A stored Question keeps its lens.** Picked the same day. The accepted lens is kept beside the words and runs every
   time, with AI off too. The words go to AI again only when the person presses "Ask AI again", shown first. This keeps
   `never_in_background` and `ai_queries_untrusted`.
+- **No AI question is left open.** These three settle how AI is used in every layer, so none is added to the open list.
 - **The lens is folded away.** Picked the same day. The person sees only the question, the answer and Keep. The lens
   line is folded by default and opens only if they unfold it.
 - **The two readers must agree.** Picked the same day. The notation's rules go in the shared grammar file,
@@ -492,7 +496,7 @@ Until each is decided, this design uses its own proposal, marked provisional.
   semantic model's layer, home not moved yet.
 - **Open: where DataSet references live.** The MODEL block, or the data block as now. Provisional: the semantic model's
   layer, home not moved yet.
-- **Open: type nodes.** Confirmed as knowledge graph data, not ontology. Provisional: knowledge graph data.
+- **Open: type nodes.** Whether they are knowledge graph data, not ontology. Provisional: knowledge graph data.
 
 ### Open from the review
 
@@ -500,7 +504,7 @@ Until each is decided, this design uses its own proposal, marked provisional.
   it directly.
 - **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
-- **Open: presentation bands.** One band, two, or four: Story, Surface, Layout and Look. Provisional: four.
+- **Open: presentation bands.** One band, two, or four: Story, Screen, Layout and Look. Provisional: four.
 
 ## The words stage
 
@@ -560,7 +564,7 @@ screen for people who are not technical. This checks the design against both.
 ### What breaks today
 
 - **The simple words are kept only once.** Line to GQL (`line_to_gql_code`) turns a loose line into GQL. The person's
-  own words are then gone, and GQL is what they read from then on.
+  own words are then gone, and GQL is what they read from then on. This design keeps them.
 - **Shapes are missing.** No two-way link, no link without a direction, no chain, no group, and no properties after a
   link.
 - **Brackets clash.** Today `A (Person)` gives a kind, but the owner's `a (x:5)` gives a property. Both can hold: one
@@ -598,6 +602,7 @@ The last two say the same: a group by braces, then by indent.
 
 ### Rules that keep it flexible
 
+- **`//` starts a comment.** It runs to the end of the line and is never read as data. `//` inside quotes is text.
 - **Name first, then its kind, then its properties.** What describes a thing or a link comes after it, as the owner
   asked.
 - **On a link line, the end bracket is the link's.** In `a -> b {likelihood: 3}`, likelihood is the link's. A bracket in
@@ -700,7 +705,9 @@ are hard to read the same way twice, so they are not the store.
 ### How a line's layer is given
 
 - **By its block.** Each block names its layer on its first line. Things is the default. The others are Kinds, Lists,
-  Numbers, Questions, Story, Surface, Layout and Looks.
+  Numbers, Questions, Story, Screen, Layout and Looks.
+- **A line in the wrong block is offered a move.** A sentence that reads as another layer's is shown with a move to
+  that layer's block, never moved by itself.
 - **Why not by the words alone.** The same name means different things in different layers. `Person {Kind}` declares a
   kind, and `Person {colour: blue}` gives it a look. The block says which is meant.
 - **On a screen, the block is hidden.** The person picks a layer's screen and types in the notation there. The screen
@@ -725,7 +732,7 @@ The words are one data file both readers share, and every example is tested agai
   is, unit, file, key, role, measure.
 - **Questions.** Kinds: Lens, Question. Properties: show, where, by, path, mode, words, sort, limit.
 - **Story.** Kinds: Story, Step. Link: step. Properties: of, show, add, highlight, zoom.
-- **Surface.** Kinds: Surface, Sketch. Properties: as, by, show, arrow.
+- **Screen.** Kinds: Screen, Sketch. Properties: as, by, show, arrow.
 - **Layout.** Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds,
   layout, root, by, side.
 - **Looks.** Properties: colour, shape, icon, line, weight, size, theme.
@@ -742,7 +749,7 @@ read, so old notes do not change.
 - **Questions:** old QUERY.
 - **Layout:** old LAYOUT.
 - **Looks:** old STYLE.
-- **Story** and **Surface:** new.
+- **Story** and **Screen:** new.
 
 A condition, as in `where`, is written in the calculation language (`requirements/calc-language.md`), so a filter and a
 calculated value read alike. Today that language holds only numbers. It gains conditions in plain words, with no quotes
@@ -750,12 +757,15 @@ needed, as decided above. Its limits stay, and it is still never run as code.
 
 - **A fixed core.** Every phrase means one of `=`, `≠`, `<`, `≤`, `>`, `≥`, `within`, `contains`, `and`, `or`, `not`.
   Both readers work out only the core, so they agree.
+- **`<>` and `!=` in a condition mean not equal.** A condition never holds a link, so they cannot be read as
+  arrows. "is not" is the taught form.
 - **Phrases are a list.** "is", "at most", "over" and "part of" ship in the shared grammar. A vault may add its own.
 - **A new phrase is offered a meaning.** Code looks for near matches, then the AI in use proposes, when AI is on and
   the person asks. Other meanings are shown, ranked. Nothing is kept until the person picks.
 - **Then it is fixed.** A picked phrase is saved to the list, marked as made by AI. It reads the same way every time.
 - **Guards.** One phrase has one meaning. A property name wins over a phrase. A phrase this vault does not know is
   shown as unknown, never read another way.
+- **A condition that cannot be read shows nothing.** The lens shows no things and gives the reason, never every thing.
 
 ## Examples by layer
 
@@ -793,7 +803,7 @@ a -> {
 }                                          // a group, by braces
 a:
   - b -> c
-  - c -> d {sensitivity: 0.6}              // the same group, by indent
+  - c -> d {sensitivity: 0.6, name: "test stuff"} // the same group, by indent
 Alice: works at
   - Acme
   - Beta                                   // Alice works at each
@@ -897,7 +907,7 @@ Onboarding {Story}
 Onboarding:
   1. step 1
   2. step 2
-  3. step 3                                             // numbered, so in order
+  3. step 3                                             // numbered, so in a set order
 step 1 {Step, show: [a, b]}
 step 2 {Step, add: c, highlight: a -> c}                // on one line
 step 2: highlight
@@ -905,16 +915,16 @@ step 2: highlight
 step 3 {Step, zoom: Team}
 ```
 
-### Surface: presentation
+### Screen: presentation
 
-In a Surface block.
+In a Screen block.
 
 ```
-main {Surface, as: board}
-overview {Surface, as: graph}
-list {Surface, as: table, show: people}                 // a surface shows a lens
-schedule {Surface, as: timeline, by: start}
-places {Surface, as: map, by: city}
+main {Screen, as: board}
+overview {Screen, as: graph}
+list {Screen, as: table, show: people}                 // a screen shows a lens
+schedule {Screen, as: timeline, by: start}
+places {Screen, as: map, by: city}
 note 1 {Sketch, arrow: a -> b}                          // a freehand mark, on one line
 note 1: Sketch
   - a -> b                                              // as taught: indented
@@ -926,7 +936,7 @@ In a Layout block.
 
 ```
 a -> b : left of                                        // beside
-a -> b : above                                          // above or below
+a -> b : above                                          // a placement word: above, below, left of
 a -> b : near                                           // close together
 a -> b : far from                                       // kept apart
 a {at: top left, pinned: yes}                           // fixed to a place
@@ -962,12 +972,12 @@ Each of these is typed as words, turned into the notation above and shown before
 typed until the person accepts the notation. A line AI wrote ends with a comment such as `// by AI, 29 Nov 2026`.
 
 ```
-Task is a kind of Work                → Task -> Work : kind of
-Priority is one of High, Medium, Low  → Priority > {High, Medium, Low}
-total cost = sum of cost              → total cost {Measure, sum: cost}
-show open tasks by region             → open by region {Lens, show: Task, where: status is open, by: Region}
-a left of b                           → a -> b : left of
-Person looks blue                     → Person {colour: blue}
+Task -> Work : kind of                                  // "Task is a kind of Work"
+Priority > {High, Medium, Low}                          // "Priority is one of High, Medium, Low"
+total cost {Measure, sum: cost}                         // "total cost = sum of cost"
+open by region {Lens, show: Task, where: status is open, by: Region}  // "show open tasks by region"
+a -> b : left of                                        // "a left of b"
+Person {colour: blue}                                   // "Person looks blue"
 ```
 
 ### Starter phrases by layer
@@ -978,42 +988,42 @@ picks the block.
 
 ```
 Things
-Alice is a Person                          → Alice {Person}
-Alice is also known as Ali                 → Alice {also: Ali}
-Alice works at Acme                        → Alice -> Acme : works at
-Alice's age is 42                          → Alice {age: 42}
-Alice and Bob are married                  → Alice <-> Bob : married to
-Leeds is near York                         → Leeds - York : near
+Alice {Person}                                          // "Alice is a Person"
+Alice {also: Ali}                                       // "Alice is also known as Ali"
+Alice -> Acme : works at                                // "Alice works at Acme"
+Alice {age: 42}                                         // "Alice's age is 42"
+Alice <-> Bob : married to                              // "Alice and Bob are married"
+Leeds - York : near                                     // "Leeds is near York"
 
 Kinds
-A Manager is a kind of Person              → Manager -> Person : kind of
-Every Task has a due date                  → due date {Property, of: Task, required: yes}
-Works at goes from a Person to a Company   → works at {LinkType, from: Person, to: Company}
-A Person is the same as foaf:Person        → Person matches foaf:Person
+Manager -> Person : kind of                             // "A Manager is a kind of Person"
+due date {Property, of: Task, required: yes}            // "Every Task has a due date"
+works at {LinkType, from: Person, to: Company}          // "Works at goes from a Person to a Company"
+Person matches foaf:Person                              // "A Person is the same as foaf:Person"
 
 Lists
-UK is part of Europe                       → Europe: UK   (also "is in", "belongs to")
-Priority is one of High, Medium, Low       → Priority: High, Medium, Low
-UK is also called Britain                  → UK {also: Britain}
-High comes before Medium                   → Priority {List, order: fixed}
+Europe: UK                                              // "UK is part of Europe"; also 'is in', 'belongs to'
+Priority: High, Medium, Low                             // "Priority is one of High, Medium, Low"
+UK {also: Britain}                                      // "UK is also called Britain"
+Priority {List, order: fixed}                           // "High comes before Medium"
 
 Numbers
-Total cost is the sum of cost              → total cost {Measure, sum: cost}
-The number of tasks                        → {Measure, count: Task}
-Cost per month                             → by: month
-Cost is in pounds                          → {unit: GBP}
+total cost {Measure, sum: cost}                         // "Total cost is the sum of cost"
+{Measure, count: Task}                                  // "The number of tasks"
+by: month                                               // "Cost per month"
+{unit: GBP}                                             // "Cost is in pounds"
 
 Questions
-Show tasks where priority is high          → {Lens, show: Task, where: priority is High}
-Tasks by region                            → {Lens, show: Task, by: Region}
-The top 5 busiest people                   → {Lens, show: Person, sort: busy, limit: 5}
+{Lens, show: Task, where: priority is High}             // "Show tasks where priority is high"
+{Lens, show: Task, by: Region}                          // "Tasks by region"
+{Lens, show: Person, sort: busy, limit: 5}              // "The top 5 busiest people"
 
-Story, Surface, Layout and Looks
-First sign up, then confirm                → 1. sign up  2. confirm
-Highlight Alice                            → {Step, highlight: Alice}
-Show it as a table                         → {Surface, as: table}
-Alice is above Bob                         → Alice -> Bob : above
-Late tasks are red and bold                → late {colour: red, weight: bold}
+Story, Screen, Layout and Looks
+1. sign up  2. confirm                                  // "First sign up, then confirm"
+{Step, highlight: Alice}                                // "Highlight Alice"
+{Screen, as: table}                                    // "Show it as a table"
+Alice -> Bob : above                                    // "Alice is above Bob"
+late {colour: red, weight: bold}                        // "Late tasks are red and bold"
 ```
 
 Three marks are new to the core: sort, limit and a time grain such as "per month".
@@ -1073,7 +1083,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **SL2a, notation.** Before structure, as a held wave 16a. The grammar, both readers and the agreement gate. About 3
   to 4 weeks, plus 1 to 2 days for the gate.
 - **SL2b, structure.** After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.
-- **SL3, screens.** Only if C is picked. After wave 21.
+- **SL3, screens.** C is picked, so this follows wave 21.
 - **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8.
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
 

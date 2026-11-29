@@ -25,7 +25,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <input type="radio" name="view" id="v1" checked><input type="radio" name="view" id="v2"><input type="radio" name="view" id="v3">
 <nav class="views" aria-label="How much to show"><label for="v1">Overview</label><label for="v2">Working</label><label for="v3">Full</label><span class="hint">Overview: where it stands · Working: what is left · Full: the working</span></nav>
 <main>
-<div class="cards"><a class="card" href="#layer-5-the-semantic-layer" style="border-color:#1a7f37;background:#dafbe1"><strong>Semantic layer</strong><span class="badge" style="color:#1a7f37">built</span><span>9 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-4-the-semantic-model" style="border-color:#9a6700;background:#fff8c5"><strong>Semantic model</strong><span class="badge" style="color:#9a6700">partial</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-3-the-knowledge-graph" style="border-color:#1a7f37;background:#dafbe1"><strong>Knowledge graph</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-2-the-taxonomy" style="border-color:#cf222e;background:#ffebe9"><strong>Taxonomy</strong><span class="badge" style="color:#cf222e">missing</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-1-the-ontology" style="border-color:#1a7f37;background:#dafbe1"><strong>Ontology</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>3 gaps</span></a><a class="card" href="#beside-the-stack-presentation" style="border-color:#1a7f37;background:#dafbe1"><strong>Presentation</strong><span class="badge" style="color:#1a7f37">built</span><span>7 rules cited</span><span>0 gaps</span></a></div><p class="counts"><strong>9</strong> decisions open · <strong>38</strong> spec changes listed, none applied</p>
+<div class="cards"><a class="card" href="#layer-5-the-semantic-layer" style="border-color:#1a7f37;background:#dafbe1"><strong>Semantic layer</strong><span class="badge" style="color:#1a7f37">built</span><span>9 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-4-the-semantic-model" style="border-color:#9a6700;background:#fff8c5"><strong>Semantic model</strong><span class="badge" style="color:#9a6700">partial</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-3-the-knowledge-graph" style="border-color:#1a7f37;background:#dafbe1"><strong>Knowledge graph</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>2 gaps</span></a><a class="card" href="#layer-2-the-taxonomy" style="border-color:#cf222e;background:#ffebe9"><strong>Taxonomy</strong><span class="badge" style="color:#cf222e">missing</span><span>6 rules cited</span><span>3 gaps</span></a><a class="card" href="#layer-1-the-ontology" style="border-color:#1a7f37;background:#dafbe1"><strong>Ontology</strong><span class="badge" style="color:#1a7f37">built</span><span>15 rules cited</span><span>3 gaps</span></a><a class="card" href="#beside-the-stack-presentation" style="border-color:#1a7f37;background:#dafbe1"><strong>Presentation</strong><span class="badge" style="color:#1a7f37">built</span><span>9 rules cited</span><span>0 gaps</span></a></div><p class="counts"><strong>9</strong> decisions open · <strong>38</strong> spec changes listed, none applied</p>
 <h1>Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer</h1>
 <p>A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The owner first picked option B, staged, then option C, the same day. Nine decisions are still open: five from the design, four from a review. Others were decided after an adversarial review. Nothing is built, and no spec rule is changed yet.</p>
 <p>The report, <a href="semantic-layers.report.html">semantic-layers.report.html</a>, is the way to read this. It links every rule and file named here. This file is its source.</p>
@@ -35,7 +35,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <figcaption>Each layer mapped to what ThoughtKnot has today and where it lives</figcaption></figure>
 <section class="lvl-1" id="the-short-answer">
 <h2>The short answer</h2>
-<ul><li><strong>Split it in three steps.</strong> First the words, now. Then a home in the format for the two layers that have none yet: taxonomy and the semantic model. Then a screen for each layer.</li><li><strong>Three layers exist already, under other names.</strong> The schema is the ontology. The data blocks are the knowledge graph. Lenses, queries and views are the semantic layer.</li><li><strong>Two are missing or mixed in.</strong> There is no taxonomy. The semantic model is half built and lives inside the schema and the data blocks.</li><li><strong>The controller's proposal mostly holds.</strong> Two changes: the kind tree belongs in the ontology, not the taxonomy. And looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.</li><li><strong>Picked: option C.</strong> The owner chose it on 29 Nov 2026, after first picking B, staged. Words first, about 2 days. Structure next, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. All estimates.</li><li><strong>One notation for every layer.</strong> Each layer is written as things, links and brackets, as the knowledge graph is. A layer adds only a short list of its own words.</li><li><strong>Six decisions from the design are still open.</strong> Where they matter, this design uses its own proposal, marked provisional.</li><li><strong>A review against the original aims</strong> adds a plain notation. It splits presentation into four bands, and adds eight more open decisions.</li></ul>
+<ul><li><strong>Split it in three steps.</strong> First the words, now. Then a home in the format for the two layers that have none yet: taxonomy and the semantic model. Then a screen for each layer.</li><li><strong>Three layers exist already, under other names.</strong> The schema is the ontology. The data blocks are the knowledge graph. Lenses, queries and views are the semantic layer.</li><li><strong>Two are missing or mixed in.</strong> There is no taxonomy. The semantic model is half built and lives inside the schema and the data blocks.</li><li><strong>The controller's proposal mostly holds.</strong> Two changes: the kind tree belongs in the ontology, not the taxonomy. And looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.</li><li><strong>Picked: option C.</strong> The owner chose it on 29 Nov 2026, after first picking B, staged. Words first, about 2 days. The notation next, about 3 to 4 weeks. Structure then, about 2 to 3 weeks. Screens last, about 5 to 8 weeks. About 11 to 16 weeks in all. All estimates.</li><li><strong>One notation for every layer.</strong> Each layer is written as things, links and brackets, as the knowledge graph is. A layer adds only a short list of its own words.</li><li><strong>Nine decisions are still open: five from the design, four from the review.</strong> Where they matter, this design uses its own proposal, marked provisional.</li><li><strong>A review against the original aims</strong> adds a plain notation. It splits presentation into four bands, and adds eight more open decisions.</li></ul>
 </section>
 <section class="lvl-1" id="the-map">
 <h2>The map</h2>
@@ -56,7 +56,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <h2>Layer 1: the ontology</h2>
 <section class="lvl-1">
 <h3>Definition</h3>
-<p>The vocabulary of a graph: its kinds, link types and properties, what each means, and the rules they keep. As OWL and RDFS use the word.</p>
+<p>The vocabulary of a graph: its kinds, link types and properties, what each means, and the rules they keep. The word is used as OWL and RDFS use it. The rules it keeps are checks, as SHACL calls a constraint, since OWL and RDFS infer.</p>
 </section>
 <section class="lvl-3">
 <h3>Today</h3>
@@ -170,15 +170,15 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <section class="lvl-1" id="beside-the-stack-presentation">
 <h2>Beside the stack: presentation</h2>
 <p>Looks, layout, themes and boards are not one of the five. Industry semantic layers hold no colours.</p>
-<ul><li><strong>Today.</strong> The style graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>), the layout block (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>), the theme graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>) and the board graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a>). All are kept apart from the data already.</li><li><strong>Boundary.</strong> A look reads a lens; a lens never reads a look.</li><li><strong>Boards.</strong> A board is a surface. Its items become knowledge graph things only when decomposed (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L819"><code>board_to_graph</code></a>).</li></ul>
+<ul><li><strong>Today.</strong> The style graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>), the layout block (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>), the theme graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>) and the board graph (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a>). All are kept apart from the data already.</li><li><strong>Boundary.</strong> A look reads a lens; a lens never reads a look.</li><li><strong>Boards.</strong> A board is a screen. Its items become knowledge graph things only when decomposed (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L819"><code>board_to_graph</code></a>).</li></ul>
 <section class="lvl-1">
 <h3>Four bands</h3>
 <p>Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four bands. Each band may read any layer and any band, with the same guard against a loop of definitions.</p>
-<ul><li><strong>Story.</strong> An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.</li><li><strong>Surface.</strong> Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a> and the spec's diagram types.</li><li><strong>Layout.</strong> Where each thing sits. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>.</li><li><strong>Look.</strong> Colour, shape, icon and theme, set by rule. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1037"><code>rule_look_when</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1187"><code>level_colours</code></a>.</li></ul>
+<ul><li><strong>Story.</strong> An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.</li><li><strong>Screen.</strong> Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L809"><code>board_is_text</code></a> and the spec's diagram types.</li><li><strong>Layout.</strong> Where each thing sits. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L99"><code>layout_block</code></a>.</li><li><strong>Look.</strong> Colour, shape, icon and theme, set by rule. Today: <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L94"><code>style_is_a_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L684"><code>theme_graph</code></a>, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1037"><code>rule_look_when</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1187"><code>level_colours</code></a>.</li><li><strong>Every screen can be reached by keyboard</strong> (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L295"><code>keyboard_reach</code></a>) and says which layer it reads. A map keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L1181"><code>projection_map</code></a>.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Why four</h3>
-<ul><li><strong>One question each.</strong> &quot;Make it blue&quot; is a look. &quot;Put it on the left&quot; is a layout. Today both sit in one band.</li><li><strong>Each band keeps to its job.</strong> A story may change the surface, but a look never moves a thing.</li><li><strong>The same split elsewhere.</strong> The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and layout apart.</li><li><strong>Each band has its words.</strong> Examples of each are in &quot;Examples by layer&quot;.</li><li><strong>Not certain.</strong> Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit better in the semantic layer, as a saved walk through lenses.</li></ul>
+<ul><li><strong>One question each.</strong> &quot;Make it blue&quot; is a look. &quot;Put it on the left&quot; is a layout. Today both sit in one band.</li><li><strong>Each band keeps to its job.</strong> A story may change the screen, but a look never moves a thing.</li><li><strong>The same split elsewhere.</strong> The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and layout apart.</li><li><strong>Each band has its words.</strong> Examples of each are in &quot;Examples by layer&quot;.</li><li><strong>Not certain.</strong> Look and Layout are already separate blocks, so that split is sure. Story is a guess: it may sit better in the semantic layer, as a saved walk through lenses.</li></ul>
 </section>
 </section>
 <section class="lvl-2" id="how-the-layers-depend-on-each-other">
@@ -215,7 +215,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <ul><li><strong>Pros.</strong> Fast and safe. Shared words for every later design.</li><li><strong>Cons.</strong> Taxonomy stays missing. The model stays mixed into the schema. Waves 17, 19 and 33 build on the mix.</li><li><strong>Estimates.</strong> Cost: about 2 days. Risk: low. Time: this week.</li></ul>
 </section>
 <section class="lvl-2">
-<h3>Option B: separate structure (recommended, staged)</h3>
+<h3>Option B: separate structure (first pick, replaced by C)</h3>
 <p>Option A, then a home in the format for each layer: SUBKIND_OF in the ontology, a TAXONOMY block, a MODEL block, and a reader check against loops of definitions.</p>
 <ul><li><strong>Pros.</strong> Each layer is checked on its own. Taxonomy and metrics exist. Wave 33 lands in its final home.</li><li><strong>Cons.</strong> A format change: both readers, the grammar, problem codes and parity cases. Existing <code>Calculated</code> things need a move, offered as a reviewed change.</li><li><strong>Estimates.</strong> Cost: about 2 to 3 weeks after A. Risk: medium, mostly reader parity. Time: before wave 17.</li></ul>
 </section>
@@ -239,7 +239,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <section class="lvl-2">
 <h3>Decided from the review: the notation</h3>
 <p>All on 29 Nov 2026, from the adversarial review.</p>
-<ul><li><strong>Groups by indent.</strong> Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group, as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in order. The parent line may end in a colon, and a word after the colon is the link type.</li><li><strong>GQL is tried first.</strong> Picked by the owner on 29 Nov 2026, from the review. A line that reads as GQL is GQL, and any other line is the notation, so old notes read the same. Where it must be clear, mark it: <code>gql:</code> before a line, or <code>gql:</code> with the lines under it.</li><li><strong>The key decides; patterns go under.</strong> Picked by the owner on 29 Nov 2026, from the review. A route a lens looks for, a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a bracket, an item with a key is a property even when its value holds an arrow. Items with no key are a group.</li></ul>
+<ul><li><strong>Groups by indent.</strong> Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group, as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in a set order. The parent line may end in a colon, and a word after the colon is the link type.</li><li><strong>GQL is tried first.</strong> Picked by the owner on 29 Nov 2026, from the review. A line that reads as GQL is GQL, and any other line is the notation, so old notes read the same. Where it must be clear, mark it: <code>gql:</code> before a line, or <code>gql:</code> with the lines under it.</li><li><strong>The key decides; patterns go under.</strong> Picked by the owner on 29 Nov 2026, from the review. A route a lens looks for, a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a bracket, an item with a key is a property even when its value holds an arrow. Items with no key are a group.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Decided from the review: structure and words</h3>
@@ -255,7 +255,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 </section>
 <section class="lvl-2">
 <h3>Decided from the review: AI</h3>
-<ul><li><strong>AI's rules reach every layer.</strong> Picked the same day. <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L868"><code>line_to_gql_ai</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L869"><code>line_to_gql_checked</code></a> cover kinds, lists, numbers, questions and screens: AI is off until chosen, seen before it is sent, and checked before it is offered.</li><li><strong>AI's lines are marked.</strong> A line AI wrote ends with a plain comment, as <code>// by AI, 29 Nov 2026</code>, so the note stays text and anyone can tell whose words are whose.</li><li><strong>The sentence stays until accepted.</strong> A typed sentence is never lost. It is replaced only when the person accepts the notation shown.</li><li><strong>A stored Question keeps its lens.</strong> Picked the same day. The accepted lens is kept beside the words and runs every time, with AI off too. The words go to AI again only when the person presses &quot;Ask AI again&quot;, shown first. This keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L513"><code>never_in_background</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L690"><code>ai_queries_untrusted</code></a>.</li><li><strong>The lens is folded away.</strong> Picked the same day. The person sees only the question, the answer and Keep. The lens line is folded by default and opens only if they unfold it.</li><li><strong>The two readers must agree.</strong> Picked the same day. The notation's rules go in the shared grammar file, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/graph-spec-grammar.json"><code>requirements/graph-spec-grammar.json</code></a>. A notation agreement file joins <a href="https://github.com/rogerbucks/thoughtknot/tree/main/python/graph_spec/tests/agreement/"><code>python/graph_spec/tests/agreement/</code></a>, with every example here as a case. Neither reader ships the notation until both pass it. About 1 to 2 days more.</li></ul>
+<ul><li><strong>AI's rules reach every layer.</strong> Picked the same day. <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L868"><code>line_to_gql_ai</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L869"><code>line_to_gql_checked</code></a> cover kinds, lists, numbers, questions and screens: AI is off until chosen, seen before it is sent, and checked before it is offered.</li><li><strong>AI's lines are marked.</strong> A line AI wrote ends with a plain comment, as <code>// by AI, 29 Nov 2026</code>, so the note stays text and anyone can tell whose words are whose.</li><li><strong>The sentence stays until accepted.</strong> A typed sentence is never lost. It is replaced only when the person accepts the notation shown.</li><li><strong>A stored Question keeps its lens.</strong> Picked the same day. The accepted lens is kept beside the words and runs every time, with AI off too. The words go to AI again only when the person presses &quot;Ask AI again&quot;, shown first. This keeps <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L513"><code>never_in_background</code></a> and <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L690"><code>ai_queries_untrusted</code></a>.</li><li><strong>No AI question is left open.</strong> These three settle how AI is used in every layer, so none is added to the open list.</li><li><strong>The lens is folded away.</strong> Picked the same day. The person sees only the question, the answer and Keep. The lens line is folded by default and opens only if they unfold it.</li><li><strong>The two readers must agree.</strong> Picked the same day. The notation's rules go in the shared grammar file, <a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/graph-spec-grammar.json"><code>requirements/graph-spec-grammar.json</code></a>. A notation agreement file joins <a href="https://github.com/rogerbucks/thoughtknot/tree/main/python/graph_spec/tests/agreement/"><code>python/graph_spec/tests/agreement/</code></a>, with every example here as a case. Neither reader ships the notation until both pass it. About 1 to 2 days more.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Decided from the review: data, sources and looks</h3>
@@ -264,11 +264,11 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <section class="lvl-2">
 <h3>Still open</h3>
 <p>Until each is decided, this design uses its own proposal, marked provisional.</p>
-<ul><li><strong>Open: the kind tree.</strong> In the ontology, as recommended, or in the taxonomy, as first proposed. Provisional: the ontology, by SUBKIND_OF.</li><li><strong>Open: presentation.</strong> A sixth band beside the stack, as recommended, or part of the semantic layer. Provisional: a band of its own.</li><li><strong>Open: where calculated values are declared.</strong> Moved to the MODEL block, or left in the schema. Provisional: the semantic model's layer, home not moved yet.</li><li><strong>Open: where DataSet references live.</strong> The MODEL block, or the data block as now. Provisional: the semantic model's layer, home not moved yet.</li><li><strong>Open: type nodes.</strong> Confirmed as knowledge graph data, not ontology. Provisional: knowledge graph data.</li></ul>
+<ul><li><strong>Open: the kind tree.</strong> In the ontology, as recommended, or in the taxonomy, as first proposed. Provisional: the ontology, by SUBKIND_OF.</li><li><strong>Open: presentation.</strong> A sixth band beside the stack, as recommended, or part of the semantic layer. Provisional: a band of its own.</li><li><strong>Open: where calculated values are declared.</strong> Moved to the MODEL block, or left in the schema. Provisional: the semantic model's layer, home not moved yet.</li><li><strong>Open: where DataSet references live.</strong> The MODEL block, or the data block as now. Provisional: the semantic model's layer, home not moved yet.</li><li><strong>Open: type nodes.</strong> Whether they are knowledge graph data, not ontology. Provisional: knowledge graph data.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Open from the review</h3>
-<ul><li><strong>Open: the notation.</strong> Convert once, keep the words beside, or read the plain notation directly. Provisional: read it directly.</li><li><strong>Open: how a line's layer is given.</strong> By its block, or by the shape of a sentence. Provisional: by its block.</li><li><strong>Open: what a group links to.</strong> The first thing of each item, or every thing in it. Provisional: the first thing.</li><li><strong>Open: presentation bands.</strong> One band, two, or four: Story, Surface, Layout and Look. Provisional: four.</li></ul>
+<ul><li><strong>Open: the notation.</strong> Convert once, keep the words beside, or read the plain notation directly. Provisional: read it directly.</li><li><strong>Open: how a line's layer is given.</strong> By its block, or by the shape of a sentence. Provisional: by its block.</li><li><strong>Open: what a group links to.</strong> The first thing of each item, or every thing in it. Provisional: the first thing.</li><li><strong>Open: presentation bands.</strong> One band, two, or four: Story, Screen, Layout and Look. Provisional: four.</li></ul>
 </section>
 </section>
 <section class="lvl-1" id="the-words-stage">
@@ -296,7 +296,7 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <p>The owner asked for this on 29 Nov 2026. Two aims came first: simple words for showing relationships, and a simple screen for people who are not technical. This checks the design against both.</p>
 <section class="lvl-2">
 <h3>What breaks today</h3>
-<ul><li><strong>The simple words are kept only once.</strong> Line to GQL (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L867"><code>line_to_gql_code</code></a>) turns a loose line into GQL. The person's own words are then gone, and GQL is what they read from then on.</li><li><strong>Shapes are missing.</strong> No two-way link, no link without a direction, no chain, no group, and no properties after a link.</li><li><strong>Brackets clash.</strong> Today <code>A (Person)</code> gives a kind, but the owner's <code>a (x:5)</code> gives a property. Both can hold: one word is a kind, and a key with a value is a property.</li><li><strong>This design adds words to learn.</strong> A TAXONOMY block and a MODEL block mean choosing a block for each line. That works against a simple screen.</li></ul>
+<ul><li><strong>The simple words are kept only once.</strong> Line to GQL (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/editor-requirements.md?plain=1#L867"><code>line_to_gql_code</code></a>) turns a loose line into GQL. The person's own words are then gone, and GQL is what they read from then on. This design keeps them.</li><li><strong>Shapes are missing.</strong> No two-way link, no link without a direction, no chain, no group, and no properties after a link.</li><li><strong>Brackets clash.</strong> Today <code>A (Person)</code> gives a kind, but the owner's <code>a (x:5)</code> gives a property. Both can hold: one word is a kind, and a key with a value is a property.</li><li><strong>This design adds words to learn.</strong> A TAXONOMY block and a MODEL block mean choosing a block for each line. That works against a simple screen.</li></ul>
 </section>
 <section class="lvl-1">
 <h3>The plain notation</h3>
@@ -324,7 +324,7 @@ a:
 </section>
 <section class="lvl-2">
 <h3>Rules that keep it flexible</h3>
-<ul><li><strong>Name first, then its kind, then its properties.</strong> What describes a thing or a link comes after it, as the owner asked.</li><li><strong>On a link line, the end bracket is the link's.</strong> In <code>a -&gt; b {likelihood: 3}</code>, likelihood is the link's. A bracket in the middle, as in <code>a {Person} -&gt; b</code>, is the thing's before it. To describe the last thing, give it its own line.</li><li><strong>Or inside the arrow.</strong> Kept by the owner on 29 Nov 2026 as a second way. <code>a -{likelihood: 3}-&gt; b</code> and <code>a -- likes {since: 2021} --&gt; b</code> put the link's bracket in its arrow. A bracket inside an arrow is always the link's.</li><li><strong>Chains and groups share.</strong> In <code>a -&gt; b -&gt; c : likes {source: survey}</code>, both links get the type and the property. <code>{a, b} -&gt; {c, d}</code> gives every pair: four links.</li><li><strong>Any separator.</strong> A comma, a semicolon or a new line each end an item. Two in a row count as one, and a trailing one is fine. A tab is a space, so indent is never lost.</li><li><strong>Any bracket for properties.</strong> Curly, round and square brackets all hold properties when they hold a key and a value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a group.</li><li><strong>A colon and an equals sign mean the same</strong> inside properties.</li><li><strong>Quotes only when needed.</strong> A name or value needs quotes only when it holds <code>,</code> <code>;</code> <code>:</code> an arrow, a bracket or <code>//</code>. So <code>Bob Smith -&gt; Acme</code> needs none, and <code>&quot;Smith, Bob&quot;</code> does. Either quote mark works, curly ones too. A quote inside is doubled, as in a spreadsheet.</li><li><strong>A value is read by its shape.</strong> <code>42</code> and <code>-3.5</code> are numbers, <code>yes</code> and <code>true</code> are yes or no, and <code>2026-11-29</code> is a date. <code>10:30</code> is a time, and a web address is a link. Anything else is text. Write a thousand as <code>1000</code>, since a comma separates. Large whole numbers stay exact.</li><li><strong>A declared type wins.</strong> When Kinds says age is a number, <code>forty</code> is flagged.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li></ul>
+<ul><li>**<code>//</code> starts a comment.** It runs to the end of the line and is never read as data. <code>//</code> inside quotes is text.</li><li><strong>Name first, then its kind, then its properties.</strong> What describes a thing or a link comes after it, as the owner asked.</li><li><strong>On a link line, the end bracket is the link's.</strong> In <code>a -&gt; b {likelihood: 3}</code>, likelihood is the link's. A bracket in the middle, as in <code>a {Person} -&gt; b</code>, is the thing's before it. To describe the last thing, give it its own line.</li><li><strong>Or inside the arrow.</strong> Kept by the owner on 29 Nov 2026 as a second way. <code>a -{likelihood: 3}-&gt; b</code> and <code>a -- likes {since: 2021} --&gt; b</code> put the link's bracket in its arrow. A bracket inside an arrow is always the link's.</li><li><strong>Chains and groups share.</strong> In <code>a -&gt; b -&gt; c : likes {source: survey}</code>, both links get the type and the property. <code>{a, b} -&gt; {c, d}</code> gives every pair: four links.</li><li><strong>Any separator.</strong> A comma, a semicolon or a new line each end an item. Two in a row count as one, and a trailing one is fine. A tab is a space, so indent is never lost.</li><li><strong>Any bracket for properties.</strong> Curly, round and square brackets all hold properties when they hold a key and a value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a group.</li><li><strong>A colon and an equals sign mean the same</strong> inside properties.</li><li><strong>Quotes only when needed.</strong> A name or value needs quotes only when it holds <code>,</code> <code>;</code> <code>:</code> an arrow, a bracket or <code>//</code>. So <code>Bob Smith -&gt; Acme</code> needs none, and <code>&quot;Smith, Bob&quot;</code> does. Either quote mark works, curly ones too. A quote inside is doubled, as in a spreadsheet.</li><li><strong>A value is read by its shape.</strong> <code>42</code> and <code>-3.5</code> are numbers, <code>yes</code> and <code>true</code> are yes or no, and <code>2026-11-29</code> is a date. <code>10:30</code> is a time, and a web address is a link. Anything else is text. Write a thousand as <code>1000</code>, since a comma separates. Large whole numbers stay exact.</li><li><strong>A declared type wins.</strong> When Kinds says age is a number, <code>forty</code> is flagged.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Rules for arrows and groups</h3>
@@ -358,20 +358,20 @@ a:
 </section>
 <section class="lvl-1">
 <h3>How a line's layer is given</h3>
-<ul><li><strong>By its block.</strong> Each block names its layer on its first line. Things is the default. The others are Kinds, Lists, Numbers, Questions, Story, Surface, Layout and Looks.</li><li><strong>Why not by the words alone.</strong> The same name means different things in different layers. <code>Person {Kind}</code> declares a kind, and <code>Person {colour: blue}</code> gives it a look. The block says which is meant.</li><li><strong>On a screen, the block is hidden.</strong> The person picks a layer's screen and types in the notation there. The screen writes that layer's block.</li><li><strong>Today's block roles fit.</strong> A graph line already names <code>SCHEMA</code>, <code>STYLE</code>, <code>LAYOUT</code>, <code>BOARD</code> and <code>QUERY</code> roles (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/blocks.ts"><code>packages/core/src/blocks.ts</code></a>). The new names extend those.</li></ul>
+<ul><li><strong>By its block.</strong> Each block names its layer on its first line. Things is the default. The others are Kinds, Lists, Numbers, Questions, Story, Screen, Layout and Looks.</li><li><strong>A line in the wrong block is offered a move.</strong> A sentence that reads as another layer's is shown with a move to that layer's block, never moved by itself.</li><li><strong>Why not by the words alone.</strong> The same name means different things in different layers. <code>Person {Kind}</code> declares a kind, and <code>Person {colour: blue}</code> gives it a look. The block says which is meant.</li><li><strong>On a screen, the block is hidden.</strong> The person picks a layer's screen and types in the notation there. The screen writes that layer's block.</li><li><strong>Today's block roles fit.</strong> A graph line already names <code>SCHEMA</code>, <code>STYLE</code>, <code>LAYOUT</code>, <code>BOARD</code> and <code>QUERY</code> roles (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/blocks.ts"><code>packages/core/src/blocks.ts</code></a>). The new names extend those.</li></ul>
 </section>
 <section class="lvl-1">
 <h3>Each layer's own words</h3>
 <p>No word is reserved. Each layer's built-in words are a vocabulary that ships with ThoughtKnot, as a source called <code>tk</code> that is always on. The block picks its own vocabulary first, so <code>Lens</code> in a Questions block is the built-in one. Elsewhere it is just a name. If a person defines a word of the same name, the clash is flagged, and <code>tk:Lens</code> says which.</p>
 <p>The words are one data file both readers share, and every example is tested against it.</p>
-<ul><li><strong>Things.</strong> No built-in words. Its kinds come from the Kinds block.</li><li><strong>Kinds.</strong> Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of, type, values, required, use.</li><li><strong>Lists.</strong> Kind: List. The arrow <code>&gt;</code> means under. Properties: also, order, matches.</li><li><strong>Numbers.</strong> Kinds: Measure, Metric, Dimension, DataSet, Column. Properties: sum, count, average, least, most, where, is, unit, file, key, role, measure.</li><li><strong>Questions.</strong> Kinds: Lens, Question. Properties: show, where, by, path, mode, words, sort, limit.</li><li><strong>Story.</strong> Kinds: Story, Step. Link: step. Properties: of, show, add, highlight, zoom.</li><li><strong>Surface.</strong> Kinds: Surface, Sketch. Properties: as, by, show, arrow.</li><li><strong>Layout.</strong> Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds, layout, root, by, side.</li><li><strong>Looks.</strong> Properties: colour, shape, icon, line, weight, size, theme.</li><li><strong>Layout and Looks.</strong> &quot;the graph&quot; is a built-in thing: the whole picture.</li></ul>
+<ul><li><strong>Things.</strong> No built-in words. Its kinds come from the Kinds block.</li><li><strong>Kinds.</strong> Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of, type, values, required, use.</li><li><strong>Lists.</strong> Kind: List. The arrow <code>&gt;</code> means under. Properties: also, order, matches.</li><li><strong>Numbers.</strong> Kinds: Measure, Metric, Dimension, DataSet, Column. Properties: sum, count, average, least, most, where, is, unit, file, key, role, measure.</li><li><strong>Questions.</strong> Kinds: Lens, Question. Properties: show, where, by, path, mode, words, sort, limit.</li><li><strong>Story.</strong> Kinds: Story, Step. Link: step. Properties: of, show, add, highlight, zoom.</li><li><strong>Screen.</strong> Kinds: Screen, Sketch. Properties: as, by, show, arrow.</li><li><strong>Layout.</strong> Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds, layout, root, by, side.</li><li><strong>Looks.</strong> Properties: colour, shape, icon, line, weight, size, theme.</li><li><strong>Layout and Looks.</strong> &quot;the graph&quot; is a built-in thing: the whole picture.</li></ul>
 </section>
 <section class="lvl-1">
 <h3>Block names</h3>
 <p>Each block's first line names it, as <code>// graph: trip · Kinds</code>. Only these names are taught. The old role words still read, so old notes do not change.</p>
-<ul><li><strong>Things:</strong> no name, the default.</li><li><strong>Kinds:</strong> old SCHEMA.</li><li><strong>Lists</strong> and <strong>Numbers:</strong> new. TAXONOMY and MODEL are never introduced.</li><li><strong>Questions:</strong> old QUERY.</li><li><strong>Layout:</strong> old LAYOUT.</li><li><strong>Looks:</strong> old STYLE.</li><li><strong>Story</strong> and <strong>Surface:</strong> new.</li></ul>
+<ul><li><strong>Things:</strong> no name, the default.</li><li><strong>Kinds:</strong> old SCHEMA.</li><li><strong>Lists</strong> and <strong>Numbers:</strong> new. TAXONOMY and MODEL are never introduced.</li><li><strong>Questions:</strong> old QUERY.</li><li><strong>Layout:</strong> old LAYOUT.</li><li><strong>Looks:</strong> old STYLE.</li><li><strong>Story</strong> and <strong>Screen:</strong> new.</li></ul>
 <p>A condition, as in <code>where</code>, is written in the calculation language (<a href="https://github.com/rogerbucks/thoughtknot/blob/main/requirements/calc-language.md"><code>requirements/calc-language.md</code></a>), so a filter and a calculated value read alike. Today that language holds only numbers. It gains conditions in plain words, with no quotes needed, as decided above. Its limits stay, and it is still never run as code.</p>
-<ul><li><strong>A fixed core.</strong> Every phrase means one of <code>=</code>, <code>≠</code>, <code>&lt;</code>, <code>≤</code>, <code>&gt;</code>, <code>≥</code>, <code>within</code>, <code>contains</code>, <code>and</code>, <code>or</code>, <code>not</code>. Both readers work out only the core, so they agree.</li><li><strong>Phrases are a list.</strong> &quot;is&quot;, &quot;at most&quot;, &quot;over&quot; and &quot;part of&quot; ship in the shared grammar. A vault may add its own.</li><li><strong>A new phrase is offered a meaning.</strong> Code looks for near matches, then the AI in use proposes, when AI is on and the person asks. Other meanings are shown, ranked. Nothing is kept until the person picks.</li><li><strong>Then it is fixed.</strong> A picked phrase is saved to the list, marked as made by AI. It reads the same way every time.</li><li><strong>Guards.</strong> One phrase has one meaning. A property name wins over a phrase. A phrase this vault does not know is shown as unknown, never read another way.</li></ul>
+<ul><li><strong>A fixed core.</strong> Every phrase means one of <code>=</code>, <code>≠</code>, <code>&lt;</code>, <code>≤</code>, <code>&gt;</code>, <code>≥</code>, <code>within</code>, <code>contains</code>, <code>and</code>, <code>or</code>, <code>not</code>. Both readers work out only the core, so they agree.</li><li>**<code>&lt;&gt;</code> and <code>!=</code> in a condition mean not equal.** A condition never holds a link, so they cannot be read as arrows. &quot;is not&quot; is the taught form.</li><li><strong>Phrases are a list.</strong> &quot;is&quot;, &quot;at most&quot;, &quot;over&quot; and &quot;part of&quot; ship in the shared grammar. A vault may add its own.</li><li><strong>A new phrase is offered a meaning.</strong> Code looks for near matches, then the AI in use proposes, when AI is on and the person asks. Other meanings are shown, ranked. Nothing is kept until the person picks.</li><li><strong>Then it is fixed.</strong> A picked phrase is saved to the list, marked as made by AI. It reads the same way every time.</li><li><strong>Guards.</strong> One phrase has one meaning. A property name wins over a phrase. A phrase this vault does not know is shown as unknown, never read another way.</li><li><strong>A condition that cannot be read shows nothing.</strong> The lens shows no things and gives the reason, never every thing.</li></ul>
 </section>
 </section>
 <section class="lvl-1" id="examples-by-layer">
@@ -407,7 +407,7 @@ a -&gt; {
 }                                          // a group, by braces
 a:
   - b -&gt; c
-  - c -&gt; d {sensitivity: 0.6}              // the same group, by indent
+  - c -&gt; d {sensitivity: 0.6, name: &quot;test stuff&quot;} // the same group, by indent
 Alice: works at
   - Acme
   - Beta                                   // Alice works at each
@@ -493,7 +493,7 @@ busiest {Question, words: &quot;who is busiest this month?&quot;} // plain words
 Onboarding:
   1. step 1
   2. step 2
-  3. step 3                                             // numbered, so in order
+  3. step 3                                             // numbered, so in a set order
 step 1 {Step, show: [a, b]}
 step 2 {Step, add: c, highlight: a -&gt; c}                // on one line
 step 2: highlight
@@ -501,13 +501,13 @@ step 2: highlight
 step 3 {Step, zoom: Team}</code></pre>
 </section>
 <section class="lvl-1">
-<h3>Surface: presentation</h3>
-<p>In a Surface block.</p>
-<pre><code>main {Surface, as: board}
-overview {Surface, as: graph}
-list {Surface, as: table, show: people}                 // a surface shows a lens
-schedule {Surface, as: timeline, by: start}
-places {Surface, as: map, by: city}
+<h3>Screen: presentation</h3>
+<p>In a Screen block.</p>
+<pre><code>main {Screen, as: board}
+overview {Screen, as: graph}
+list {Screen, as: table, show: people}                 // a screen shows a lens
+schedule {Screen, as: timeline, by: start}
+places {Screen, as: map, by: city}
 note 1 {Sketch, arrow: a -&gt; b}                          // a freehand mark, on one line
 note 1: Sketch
   - a -&gt; b                                              // as taught: indented</code></pre>
@@ -516,7 +516,7 @@ note 1: Sketch
 <h3>Layout: presentation</h3>
 <p>In a Layout block.</p>
 <pre><code>a -&gt; b : left of                                        // beside
-a -&gt; b : above                                          // above or below
+a -&gt; b : above                                          // a placement word: above, below, left of
 a -&gt; b : near                                           // close together
 a -&gt; b : far from                                       // kept apart
 a {at: top left, pinned: yes}                           // fixed to a place
@@ -545,53 +545,53 @@ the graph {theme: Calm}                                 // a theme</code></pre>
 <section class="lvl-1">
 <h3>Sentences, as a way in</h3>
 <p>Each of these is typed as words, turned into the notation above and shown before it is kept. The sentence stays as typed until the person accepts the notation. A line AI wrote ends with a comment such as <code>// by AI, 29 Nov 2026</code>.</p>
-<pre><code>Task is a kind of Work                → Task -&gt; Work : kind of
-Priority is one of High, Medium, Low  → Priority &gt; {High, Medium, Low}
-total cost = sum of cost              → total cost {Measure, sum: cost}
-show open tasks by region             → open by region {Lens, show: Task, where: status is open, by: Region}
-a left of b                           → a -&gt; b : left of
-Person looks blue                     → Person {colour: blue}</code></pre>
+<pre><code>Task -&gt; Work : kind of                                  // &quot;Task is a kind of Work&quot;
+Priority &gt; {High, Medium, Low}                          // &quot;Priority is one of High, Medium, Low&quot;
+total cost {Measure, sum: cost}                         // &quot;total cost = sum of cost&quot;
+open by region {Lens, show: Task, where: status is open, by: Region}  // &quot;show open tasks by region&quot;
+a -&gt; b : left of                                        // &quot;a left of b&quot;
+Person {colour: blue}                                   // &quot;Person looks blue&quot;</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Starter phrases by layer</h3>
 <p>Picked by the owner on 29 Nov 2026 for the spec. Each phrase maps to one mark of the notation. The layer and the article decide which: &quot;is a&quot; gives a kind, but &quot;is&quot; in a condition compares. The longest phrase wins, and the phrase picks the block.</p>
 <pre><code>Things
-Alice is a Person                          → Alice {Person}
-Alice is also known as Ali                 → Alice {also: Ali}
-Alice works at Acme                        → Alice -&gt; Acme : works at
-Alice's age is 42                          → Alice {age: 42}
-Alice and Bob are married                  → Alice &lt;-&gt; Bob : married to
-Leeds is near York                         → Leeds - York : near
+Alice {Person}                                          // &quot;Alice is a Person&quot;
+Alice {also: Ali}                                       // &quot;Alice is also known as Ali&quot;
+Alice -&gt; Acme : works at                                // &quot;Alice works at Acme&quot;
+Alice {age: 42}                                         // &quot;Alice's age is 42&quot;
+Alice &lt;-&gt; Bob : married to                              // &quot;Alice and Bob are married&quot;
+Leeds - York : near                                     // &quot;Leeds is near York&quot;
 
 Kinds
-A Manager is a kind of Person              → Manager -&gt; Person : kind of
-Every Task has a due date                  → due date {Property, of: Task, required: yes}
-Works at goes from a Person to a Company   → works at {LinkType, from: Person, to: Company}
-A Person is the same as foaf:Person        → Person matches foaf:Person
+Manager -&gt; Person : kind of                             // &quot;A Manager is a kind of Person&quot;
+due date {Property, of: Task, required: yes}            // &quot;Every Task has a due date&quot;
+works at {LinkType, from: Person, to: Company}          // &quot;Works at goes from a Person to a Company&quot;
+Person matches foaf:Person                              // &quot;A Person is the same as foaf:Person&quot;
 
 Lists
-UK is part of Europe                       → Europe: UK   (also &quot;is in&quot;, &quot;belongs to&quot;)
-Priority is one of High, Medium, Low       → Priority: High, Medium, Low
-UK is also called Britain                  → UK {also: Britain}
-High comes before Medium                   → Priority {List, order: fixed}
+Europe: UK                                              // &quot;UK is part of Europe&quot;; also 'is in', 'belongs to'
+Priority: High, Medium, Low                             // &quot;Priority is one of High, Medium, Low&quot;
+UK {also: Britain}                                      // &quot;UK is also called Britain&quot;
+Priority {List, order: fixed}                           // &quot;High comes before Medium&quot;
 
 Numbers
-Total cost is the sum of cost              → total cost {Measure, sum: cost}
-The number of tasks                        → {Measure, count: Task}
-Cost per month                             → by: month
-Cost is in pounds                          → {unit: GBP}
+total cost {Measure, sum: cost}                         // &quot;Total cost is the sum of cost&quot;
+{Measure, count: Task}                                  // &quot;The number of tasks&quot;
+by: month                                               // &quot;Cost per month&quot;
+{unit: GBP}                                             // &quot;Cost is in pounds&quot;
 
 Questions
-Show tasks where priority is high          → {Lens, show: Task, where: priority is High}
-Tasks by region                            → {Lens, show: Task, by: Region}
-The top 5 busiest people                   → {Lens, show: Person, sort: busy, limit: 5}
+{Lens, show: Task, where: priority is High}             // &quot;Show tasks where priority is high&quot;
+{Lens, show: Task, by: Region}                          // &quot;Tasks by region&quot;
+{Lens, show: Person, sort: busy, limit: 5}              // &quot;The top 5 busiest people&quot;
 
-Story, Surface, Layout and Looks
-First sign up, then confirm                → 1. sign up  2. confirm
-Highlight Alice                            → {Step, highlight: Alice}
-Show it as a table                         → {Surface, as: table}
-Alice is above Bob                         → Alice -&gt; Bob : above
-Late tasks are red and bold                → late {colour: red, weight: bold}</code></pre>
+Story, Screen, Layout and Looks
+1. sign up  2. confirm                                  // &quot;First sign up, then confirm&quot;
+{Step, highlight: Alice}                                // &quot;Highlight Alice&quot;
+{Screen, as: table}                                    // &quot;Show it as a table&quot;
+Alice -&gt; Bob : above                                    // &quot;Alice is above Bob&quot;
+late {colour: red, weight: bold}                        // &quot;Late tasks are red and bold&quot;</code></pre>
 <p>Three marks are new to the core: sort, limit and a time grain such as &quot;per month&quot;.</p>
 </section>
 </section>
@@ -614,7 +614,7 @@ Late tasks are red and bold                → late {colour: red, weight: bold}<
 </section>
 <section class="lvl-2">
 <h3>Waves</h3>
-<ul><li><strong>SL1, words.</strong> Doc and spec words only. Wave 14, which is not held. About 2 days.</li><li><strong>SL2a, notation.</strong> Before structure, as a held wave 16a. The grammar, both readers and the agreement gate. About 3 to 4 weeks, plus 1 to 2 days for the gate.</li><li><strong>SL2b, structure.</strong> After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.</li><li><strong>SL3, screens.</strong> Only if C is picked. After wave 21.</li><li><strong>Total for option C.</strong> About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8.</li><li><strong>Note.</strong> A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.</li></ul>
+<ul><li><strong>SL1, words.</strong> Doc and spec words only. Wave 14, which is not held. About 2 days.</li><li><strong>SL2a, notation.</strong> Before structure, as a held wave 16a. The grammar, both readers and the agreement gate. About 3 to 4 weeks, plus 1 to 2 days for the gate.</li><li><strong>SL2b, structure.</strong> After the notation, as a held wave 16b, before wave 17. About 2 to 3 weeks.</li><li><strong>SL3, screens.</strong> C is picked, so this follows wave 21.</li><li><strong>Total for option C.</strong> About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8.</li><li><strong>Note.</strong> A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.</li></ul>
 </section>
 </section>
 <section class="lvl-2" id="not-done-and-assumed">
