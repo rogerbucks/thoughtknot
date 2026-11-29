@@ -28,10 +28,17 @@ const LEVEL_H2 = {
   'How the words are used elsewhere': 3,
   'Decisions for the owner': 1,
   'The words stage': 1,
+  'Review against the original aims': 1,
   'This bundle': 1,
 };
 // Inside a layer's section. "Today" is what is done, so Working hides it (it shows what is left).
-const LEVEL_H3 = { Definition: 1, Today: 3, Recommendation: 1 };
+const LEVEL_H3 = {
+  Definition: 1,
+  Today: 3,
+  Recommendation: 1,
+  'The plain notation': 1,
+  'How the layers make it simple': 1,
+};
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const slug = (s) =>
@@ -167,6 +174,13 @@ function bodyHtml(md, ctx) {
       );
       continue;
     }
+    if (line.startsWith('```')) {
+      // A fenced example is shown as it is typed: nothing in it is a link or a name to check.
+      const code = [];
+      while (++i < lines.length && !lines[i].startsWith('```')) code.push(lines[i]);
+      out.push(`<pre><code>${esc(code.join('\n'))}</code></pre>`);
+      continue;
+    }
     if (line.trim().startsWith('|')) {
       const rows = [];
       while (i < lines.length && lines[i].trim().startsWith('|')) rows.push(cells(lines[i++]));
@@ -245,6 +259,7 @@ function css(style) {
 @media (prefers-color-scheme:dark){:root{--ink:#e6edf3;--muted:#9da7b3;--paper:#0d1117;--rule:#30363d;--link:#58a6ff}}
 *{box-sizing:border-box}body{margin:0;font:16px/1.55 ${style.font};color:var(--ink);background:var(--paper)}
 main{max-width:960px;margin:0 auto;padding:0 20px 60px}a{color:var(--link)}code{font:0.88em ${style.mono}}
+pre{background:color-mix(in srgb,var(--ink) 6%,transparent);border:1px solid var(--rule);border-radius:6px;padding:10px 14px;overflow-x:auto}
 .banner{background:${style.banner.fill};color:#3b2300;border-bottom:2px solid ${style.banner.edge};padding:8px 20px;font-size:14px}
 .views{position:sticky;top:0;background:var(--paper);border-bottom:1px solid var(--rule);padding:10px 20px;display:flex;gap:8px;z-index:2}
 body>input[type=radio]{position:absolute;opacity:0;width:1px;height:1px}.views label{padding:4px 12px;border:1px solid var(--rule);border-radius:16px;cursor:pointer}

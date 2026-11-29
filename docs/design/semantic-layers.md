@@ -8,7 +8,7 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner picked option B, staged, the same day. Six decisions are still open. Nothing is built, and no spec rule is changed
+owner picked option B, staged, the same day. Eleven decisions are still open: six from the design, five from a review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -30,7 +30,9 @@ and file named here. This file is its source.
   looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.
 - **Picked: option B, staged.** The owner chose it on 29 Nov 2026. Words first, about 2 days. Structure for taxonomy
   and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
-- **Six decisions are still open.** Where they matter, this design uses its own proposal, marked provisional.
+- **Six decisions from the design are still open.** Where they matter, this design uses its own proposal, marked provisional.
+- **A review against the original aims** adds a plain notation, where a sentence's shape gives its layer. It adds five
+  more open decisions.
 
 ## The map
 
@@ -358,6 +360,15 @@ Until each is decided, this design uses its own proposal, marked provisional.
 - **Open: type nodes.** Confirmed as knowledge graph data, not ontology. Provisional: knowledge graph data.
 - **Open: SKOS.** Whether the taxonomy aligns with SKOS by name. Provisional: it does, by `req:5.aligns-with`.
 
+### Open from the review
+
+- **Open: the notation.** Convert once, keep the words beside, or read the plain notation directly. Provisional: read
+  it directly.
+- **Open: layer by shape.** A sentence's shape gives its layer, or a block does. Provisional: its shape.
+- **Open: a link with no direction.** Allowed in the format or not. Provisional: allowed.
+- **Open: a two-way link.** One link marked two way, or two links. Provisional: one link.
+- **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
+
 ## The words stage
 
 This is SL1, the first step of option B: words only, no format change. It names the layers and says which layer each
@@ -407,6 +418,101 @@ rule serves.
 - **The glossary file.** A term in `requirements/graph-spec-glossary.json` must be used by a graph spec rule
   (`test/graph-spec-glossary.test.js`). No rule uses the five words yet, so the terms wait for one.
 - **Not started.** The TAXONOMY and MODEL blocks, and SUBKIND_OF. They come before waves 17, 19 and 33.
+
+## Review against the original aims
+
+The owner asked for this on 29 Nov 2026. Two aims came first: simple words for showing relationships, and a simple
+screen for people who are not technical. This checks the design against both.
+
+### What breaks today
+
+- **The simple words are kept only once.** Line to GQL (`line_to_gql_code`) turns a loose line into GQL. The person's
+  own words are then gone, and GQL is what they read from then on.
+- **Shapes are missing.** No two-way link, no link without a direction, no chain, no group, and no properties after a
+  link.
+- **Brackets clash.** Today `A (Person)` gives a kind, but the owner's `a (x:5)` gives a property. Both can hold: one
+  word is a kind, and a key with a value is a property.
+- **This design adds words to learn.** A TAXONOMY block and a MODEL block mean choosing a block for each line. That
+  works against a simple screen.
+
+### The plain notation
+
+Proposed, nothing built. Each line means the same as the GQL it stands for.
+
+```
+a -> b                          a link from a to b
+a <-> b      a <> b             a two-way link
+a - b        a -- b             a link with no direction
+a {x = 5}    a (x: 5)           a thing with x set to 5
+a : Person {x: 5}               a thing of a kind, with a property
+a -> b {likelihood: 3}          a link with a property
+a -> b : likes {likelihood: 3}  a link of a type, with a property
+a -> b -> c                     a chain: a to b, and b to c
+a -> {b, c, d}                  one to many
+{a, b} -> c                     many to one
+
+a -> {
+  (b -> c),
+  (c -> d {sensitivity: 0.6, name: "test stuff"})
+}
+
+a ->
+  b -> c
+  c -> d {sensitivity: 0.6, name: test stuff}
+```
+
+The last two say the same: a group by braces, then by indent.
+
+### Rules that keep it flexible
+
+- **Name first, then its kind, then its properties.** What describes a thing or a link comes after it, as the owner
+  asked.
+- **Any separator.** A comma, a semicolon, a new line or a tab each end an item. Two in a row count as one, and a
+  trailing one is fine.
+- **Any bracket for properties.** Curly, round and square brackets all hold properties when they hold a key and a
+  value. A bracket that holds an arrow is a group instead.
+- **A colon and an equals sign mean the same** inside properties.
+- **Quotes only when needed.** A value runs to the next separator or bracket. Quote it only when it holds one.
+- **Spaces decide the dash.** With spaces round it, `a - b` is a link. With none, `well-being` is one name.
+- **Arrows in any style.** Each of `->`, `-->`, `=>` and `→` is one way. Each of `<->`, `<>` and `↔` is two way.
+- **Groups by braces or by indent,** and either may nest.
+- **A group links to the first thing of each item.** In the group above, a links to b and to c.
+- **Nothing is lost.** A line that cannot be read stays as typed. It is marked, with a suggestion in plain words.
+
+### How the layers make it simple
+
+The person never picks a layer. The shape of a sentence says which layer it belongs to.
+
+- **Things:** `a -> b {likelihood: 3}`. The knowledge graph.
+- **Kinds:** `Task is a kind of Work`, or `likes goes from Person to Person`. The ontology.
+- **Lists:** `Europe > United Kingdom`, or `Priority is one of High, Medium, Low`. The taxonomy.
+- **Numbers:** `total cost = sum of cost`. The semantic model.
+- **Questions:** `show open tasks by region`. The semantic layer.
+- **Looks:** `Person looks blue`. Presentation.
+
+The screen stays one note. A filter has six everyday names: Things, Kinds, Lists, Numbers, Questions and Looks. Picking
+one dims the rest. The technical names stay in the spec and the tools.
+
+### What it changes in this design
+
+- **Layer by shape, not by block.** This replaces the TAXONOMY and MODEL blocks as the way in. A block may still group
+  lines, but nobody has to use one. Provisional: it revises where layers 2 and 4 live.
+- **The words stay the store.** Both readers read the plain notation as typed. GQL becomes a view, shown on request.
+  This keeps `text_is_the_store`, with the typed text as the store.
+- **Two link forms need the format.** A two-way link could be one link whose type the ontology marks as two way. A link
+  with no direction has no GQL form today, so it needs a graph spec change.
+
+### Options for the notation
+
+- **Option 1, convert once, as now.** Cost: none. Risk: low. The first aim stays broken, because people read GQL after
+  the first edit.
+- **Option 2, convert and keep the words beside the GQL.** Cost: about 1 week. Risk: medium. Two copies of each line
+  can drift apart, against the one store.
+- **Option 3, both readers read the plain notation (recommended).** Cost: about 3 to 4 weeks. Risk: medium to high,
+  mostly reader parity and ambiguous lines. Time: a grammar with examples first, about 3 days, then each reader.
+
+All costs are estimates. **Recommendation: option 3, staged** (fairly sure). It is the only one that keeps the person's
+words as the thing they read.
 
 ## Spec changes it would need
 
