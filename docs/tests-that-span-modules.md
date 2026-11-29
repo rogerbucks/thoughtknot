@@ -934,6 +934,13 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/run-ceiling.test.js` — every run of the npm test commands, in CI too, is stopped with one line at a memory or
   time ceiling. That happens before a runaway test can exhaust the machine. A run within both passes through unchanged.
 
+## The whole suite on a laptop
+
+- `test/suite-run.test.js` — the whole suite in one run: the very files `node --test` runs, slowest first, as many at
+  once as the memory budget allows. A failing test fails the run.
+- `test/machine-lock.test.js` — one whole suite at a time on this machine, from any worktree. A lock left behind by a
+  run that was killed is taken over.
+
 ## The requirements, slices and slice board
 
 - `test/requirements.test.js` — the requirements graph, the one source: started requirements proved, tests where they say.
