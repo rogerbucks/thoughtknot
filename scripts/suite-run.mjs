@@ -2,6 +2,8 @@
 // The whole JavaScript suite in one run, slowest files first, within a memory budget (Roger, 30 Nov 2026). It runs
 // every file `node --test` would choose, by Node's own pattern, each in a process of its own, as `node --test` does.
 // Only the order and how many run at once change, never which files run or what they check.
+// One difference a test could see: each file runs in a `run()` of its own. So NODE_TEST_WORKER_ID is 1 in every
+// file, where `node --test` numbers them. No test reads it (30 Nov 2026).
 //
 // Why: the pre-push hook ran the suite in six parts, one after another, three files at a time. Each part waited on its
 // own slowest file, and one part sat for about 40 minutes on a busy Mac. Run whole, Node starts a file per core less
@@ -187,4 +189,8 @@ async function main(argv) {
   return outcome.ok && outcome.ended === files.length ? 0 : 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = await main(process.argv.slice(2));
+// node:test may already have set a failing exit code, from an error it caught in this process: it is never cleared
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const status = await main(process.argv.slice(2));
+  process.exitCode = Math.max(Number(process.exitCode ?? 0), status);
+}

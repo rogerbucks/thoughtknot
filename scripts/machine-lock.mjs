@@ -54,6 +54,8 @@ export function tryLock(dir, me = { pid: process.pid, since: Date.now(), where: 
     // a lock just made has no owner.json yet: give its maker the moment it needs
     if (!held && Date.now() - modified(dir) < 5000) return false;
     if (!abandoned(held, Date.now(), isAlive)) return false;
+    // another run may have taken it over since: only the lock that was read is removed
+    if (JSON.stringify(owner(dir)) !== JSON.stringify(held)) return false;
     rmSync(dir, { recursive: true, force: true });
     return tryLock(dir, me, isAlive);
   }
