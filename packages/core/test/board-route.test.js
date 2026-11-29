@@ -4,7 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBoard, writeBoard } from '../src/board.ts';
 import { boardEdit } from '../src/board-edit.ts';
-import { connectorRun, connectorsOf, sharedRoute } from '../src/board-route.ts';
+import { connectorRun, connectorsOf, inTheWay, sharedRoute } from '../src/board-route.ts';
 import { boardSvg, itemBox } from '../src/board-svg.ts';
 
 const PALETTE = { text: '#111', edge: '#222', muted: '#333', fill: (h) => `fill-${h}`, blend: (h) => `ink-${h}` };
@@ -104,5 +104,43 @@ describe('how a connector of a board runs', () => {
     assert.deepEqual(sharedRoute(connectorsOf(board, ['a'])), {}, 'they differ in both');
     assert.deepEqual(sharedRoute(readBoard(TEXT).board.connectors), { route: null, tips: 'end' });
     assert.match(boardEdit(TEXT, { kind: 'routes', links: [{ from: 'b', to: 'c' }], set: {} }).refused, /./);
+  });
+});
+
+// A board of thousands of items asks of only the boxes near a connector (board_speed). The run is the same as if every
+// box were asked, whatever the boxes and wherever the two ends.
+describe('what may be in a connector’s way', () => {
+  test('gives the run that asking every box gives, for boxes of every size, near and far', () => {
+    let seed = 7;
+    const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const boxes = Array.from({ length: 400 }, () => ({
+      x: Math.round(next() * 4000) - 500,
+      y: Math.round(next() * 3000) - 500,
+      w: Math.round(20 + next() * (next() < 0.05 ? 1500 : 200)),
+      h: Math.round(20 + next() * (next() < 0.05 ? 900 : 120)),
+    }));
+    const way = inTheWay(boxes);
+    let bowed = 0;
+    for (let k = 0; k < 600; k++) {
+      const a = boxes[Math.floor(next() * boxes.length)],
+        b = boxes[Math.floor(next() * boxes.length)];
+      if (a === b) continue;
+      const all = boxes.filter((o) => o !== a && o !== b);
+      const run = connectorRun({ from: 'a', to: 'b' }, a, b, way(a, b));
+      assert.deepEqual(run, connectorRun({ from: 'a', to: 'b' }, a, b, all));
+      if (run.path) bowed++;
+    }
+    assert.ok(bowed > 50, `some connectors bow round a box in their way (${bowed})`);
+  });
+
+  test('gives the boxes in the order given, never the two ends', () => {
+    const boxes = [
+      { x: 0, y: 0, w: 40, h: 40 },
+      { x: 300, y: 0, w: 40, h: 40 },
+      { x: 150, y: 0, w: 40, h: 40 },
+      { x: 100, y: 5, w: 40, h: 40 },
+      { x: 150, y: 2000, w: 40, h: 40 },
+    ];
+    assert.deepEqual(inTheWay(boxes)(boxes[0], boxes[1]), [boxes[2], boxes[3]]);
   });
 });

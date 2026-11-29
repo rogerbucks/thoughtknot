@@ -163,6 +163,35 @@ describe('pan and zoom, as a drawing', () => {
     }
   });
 
+  test('a pan or a zoom moves the picture and never draws the board again, so a frame costs the same on any board', async () => {
+    const { env, vp, press, place } = await board();
+    try {
+      const picture = vp.querySelector('svg');
+      const before = place();
+      // compared as a yes or no: a failed comparison of two pictures would print the whole page
+      const kept = [];
+      press('+');
+      kept.push(['+', vp.querySelector('svg') === picture]);
+      vp.dispatch('wheel', { clientX: 100, clientY: 100, deltaY: -200, deltaMode: 0, ctrlKey: true });
+      kept.push(['wheel', vp.querySelector('svg') === picture]);
+      vp.dispatch('pointerdown', mouse(1, vp, { clientX: 300, clientY: 300 }));
+      vp.dispatch('pointermove', mouse(1, vp, { clientX: 260, clientY: 280 }));
+      vp.dispatch('pointerup', mouse(1, vp, { clientX: 260, clientY: 280 }));
+      kept.push(['drag', vp.querySelector('svg') === picture]);
+      press('ArrowRight');
+      kept.push(['arrow', vp.querySelector('svg') === picture]);
+      assert.notDeepEqual(place(), before, 'the view moved');
+      assert.deepEqual(kept, [
+        ['+', true],
+        ['wheel', true],
+        ['drag', true],
+        ['arrow', true],
+      ]);
+    } finally {
+      env.uninstall();
+    }
+  });
+
   test('two fingers pinch to zoom, and a double tap zooms in', async () => {
     const { env, vp, place } = await board();
     try {
