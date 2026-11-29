@@ -428,6 +428,8 @@ All on 29 Nov 2026, from the adversarial review.
   the arrow, as `a -{likelihood: 3}-> b`, is a second way, also kept.
 - **Values by shape, tabs as spaces.** Picked the same day. A value is a number, yes or no, a date, a time, a link or
   text, by its shape. A declared type wins. Quotes are needed only round a separator, and a tab is a space.
+- **No reserved words.** Picked the same day. Built-in words are a vocabulary, `tk`, always on. The block picks its
+  vocabulary first, and a clash with a person's own word is flagged. Only the plain block names are taught.
 - **A colon says what something is.** Picked the same day. Its place says which list the word is checked against. A
   colon with no spaces names a source, as `finance:Account`, in place of the slash.
 - **Phrases become the notation's marks.** Picked the same day. "is a", "is a kind of", "is part of" and the like are
@@ -438,6 +440,14 @@ All on 29 Nov 2026, from the adversarial review.
 - **The link type decides direction.** Picked the same day. A type says it is one way, both ways or neither. When the
   arrow agrees, it is one link. When they clash, as `a <-> b : works at`, it is offered as two links, shown first.
   Links with no direction join the format, in ISO GQL's form once that is checked.
+
+### Decided from the review: learning it
+
+- **Teach one form, accept them all.** Picked the same day. Examples, help and screens use one form for each job:
+  `a -> b`, `a <-> b`, `a - b`, `a {Person, age: 42}`, an outline under `Alice: works at`, and
+  `Priority: High, Medium, Low`. Every other form still reads and is never refused.
+- **Text is kept as typed.** A note is never rewritten on save. "Tidy to the taught form" is an action a person picks,
+  never automatic, and it shows the change first.
 
 ### Still open
 
@@ -668,21 +678,39 @@ are hard to read the same way twice, so they are not the store.
 
 ### Each layer's own words
 
-A layer adds only a short list of reserved words: its kinds, its link types and its property names. Anything else is
-the person's own.
+No word is reserved. Each layer's built-in words are a vocabulary that ships with ThoughtKnot, as a source called
+`tk` that is always on. The block picks its own vocabulary first, so `Lens` in a Questions block is the built-in one.
+Elsewhere it is just a name. If a person defines a word of the same name, the clash is flagged, and `tk:Lens` says
+which.
 
-- **Things.** No reserved words. Its kinds come from the Kinds block.
+The words are one data file both readers share, and every example is tested against it.
+
+- **Things.** No built-in words. Its kinds come from the Kinds block.
 - **Kinds.** Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of,
-  type, values, required.
-- **Lists.** Kind: List. The arrow `>` means broader to narrower. Properties: also, order, matches.
+  type, values, required, use.
+- **Lists.** Kind: List. The arrow `>` means under. Properties: also, order, matches.
 - **Numbers.** Kinds: Measure, Metric, Dimension, DataSet, Column. Properties: sum, count, average, least, most, where,
-  is, unit, file, key, role.
-- **Questions.** Kinds: Lens, Question. Properties: show, where, by, path, mode, words.
-- **Story.** Kind: Step. Properties: of, show, add, highlight, zoom.
-- **Surface.** Kind: Surface. Properties: as, by.
+  is, unit, file, key, role, measure.
+- **Questions.** Kinds: Lens, Question. Properties: show, where, by, path, mode, words, sort, limit.
+- **Story.** Kinds: Story, Step. Link: step. Properties: of, show, add, highlight, zoom.
+- **Surface.** Kinds: Surface, Sketch. Properties: as, by, show, arrow.
 - **Layout.** Kinds: Frame, Row, Column. Links: left of, above, near, far from. Properties: at, pinned, x, y, holds,
-  layout, root, by.
-- **Looks.** Properties: colour, shape, line, weight, size, theme.
+  layout, root, by, side.
+- **Looks.** Properties: colour, shape, icon, line, weight, size, theme.
+- **Layout and Looks.** "the graph" is a built-in thing: the whole picture.
+
+### Block names
+
+Each block's first line names it, as `// graph: trip · Kinds`. Only these names are taught. The old role words still
+read, so old notes do not change.
+
+- **Things:** no name, the default.
+- **Kinds:** old SCHEMA.
+- **Lists** and **Numbers:** new. TAXONOMY and MODEL are never introduced.
+- **Questions:** old QUERY.
+- **Layout:** old LAYOUT.
+- **Looks:** old STYLE.
+- **Story** and **Surface:** new.
 
 A condition, as in `where`, is written in the calculation language (`requirements/calc-language.md`), so a filter and a
 calculated value read alike. Today that language holds only numbers. It gains conditions in plain words, with no quotes
@@ -871,10 +899,10 @@ column 1 {Column, holds: [a, b, c]}                     // a column
 Team {Frame, holds: [a, b, c]}                          // a frame round them
 Person {side: left}                                     // sides by kind
 Company {side: right}
-graph {layout: tree, root: a}                           // a whole-graph layout
-graph {layout: layers, by: Region}                      // bands by a list
-graph {layout: circle}                                  // a ring
-graph {layout: force}                                   // spread by their links
+the graph {layout: tree, root: a}                       // a whole-graph layout
+the graph {layout: layers, by: Region}                  // bands by a list
+the graph {layout: circle}                              // a ring
+the graph {layout: force}                               // spread by their links
 ```
 
 ### Look: presentation
@@ -888,7 +916,7 @@ works at {line: dashed}                                 // a link type's line
 late {colour: red}                                      // a look by rule: it names a lens
 High {weight: bold}                                     // a category's look
 a {size: large}                                         // one thing's size
-graph {theme: Calm}                                     // a theme
+the graph {theme: Calm}                                 // a theme
 ```
 
 ### Sentences, as a way in
@@ -975,6 +1003,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
 - **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
 - **metric_named.** A metric is a named total, defined once, that a lens, a board, a filter and an AI ask for by name.
 - **graph spec §5.** A matching entry for the kind tree, and a new section for the layers.
 
