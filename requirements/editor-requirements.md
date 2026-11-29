@@ -86,6 +86,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (section_74:Section {num: '74', title: 'Ethos rules from the neurodivergence report'}),
 (section_75:Section {num: '75', title: 'Ask the graph: filters and highlights from plain words'}),
 (section_76:Section {num: '76', title: 'The whiteboard first: build a graph from nothing'}),
+(section_77:Section {num: '77', title: 'Semantic layers: one name for each layer of meaning'}),
 // ── Requirements ──
 (works_offline_everywhere:Requirement {section: '1', slice: 1, level: 'must', rule: 'The editor must work in Obsidian on desktop and on mobile, offline.'}),
 (text_is_the_store:Requirement {section: '2', slice: 1, level: 'must', rule: 'The text of the graph block is the only store of the graph.'}),
@@ -1330,6 +1331,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (board_first_ai:Requirement {section: '76', slice: 10, level: 'must', rule: 'Text typed, pasted or selected on a whiteboard must be sendable to an AI to become a graph (text_to_graph), under the rules of ES§19 (text_to_graph_in_editor): the answer is drawn on the board as a proposal of cards and connectors linked to their things (board_graph_linked), written to the board and the graph block only when accepted, and an answer that fails changes nothing and says why (text_to_graph_checked) (Roger, 22 Nov 2026).'}),
 (board_first_import:Requirement {section: '76', slice: 10, level: 'must', rule: 'A person must be able to start a graph on a whiteboard by importing: a JSON Canvas, Excalidraw drawing or deck (board_exchange), another note\'s graph as live cards (graph_on_board), or plain text through text to graph; each import lands in a frame of its own on clear space and is one undo (Roger, 22 Nov 2026).'}),
 (board_first_default:Requirement {section: '76', slice: 10, level: 'should', rule: 'The whiteboard should be the default view in settings, and a person should be able to make the graph their default instead; a note\'s own choice, put the graph first again (board_main_screen), wins over the setting (Roger, 22 Nov 2026).'}),
+(layers_named:Requirement {section: '77', slice: 10, level: 'must', rule: 'The spec must name five layers of meaning, with presentation beside them: the ontology (kinds, link types, properties and their rules), the taxonomy (trees of categories), the knowledge graph (things and links), the semantic model (measures, calculated values and dimensions) and the semantic layer (saved queries, views and AI access). Each requirement must say which of them it serves. This is words only: no block or format changes (docs/design/semantic-layers.md).'}),
 // ── Tests ──
 (test_layout_parity:Test {proves: 'the core layout source matches graph_svg.py for every vault graph', where: 'outside the repo', status: 'written'}),
 (test_python_nudges:Test {proves: 'graph_svg.py honours every nudge of the style graph exactly as the core does, so a nudged graph lays out byte for byte the same in Python and in the plugin', file: 'python/graph_spec/tests/test_graph_svg_nudges.py', where: 'repo', status: 'written'}),
@@ -2311,6 +2313,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (test_board_first_ai:Test {proves: 'board text sent to an AI comes back as proposed cards and connectors linked to their things, written only when accepted, while AI off, content above the ceiling and a failed answer each change nothing and say why, and every send is recorded', file: 'packages/core/test/board-first-ai.test.js', where: 'repo', status: 'written'}),
 (test_board_first_import:Test {proves: 'each kind of import lands in its own frame where nothing is, the graph of another note comes as live cards, and one undo takes the whole import away', file: 'packages/core/test/board-first-import.test.js', where: 'repo', status: 'written'}),
 (test_board_first_default:Test {proves: 'the setting starts on the whiteboard, the graph can be made the default, and a note that put the graph first opens on the graph whatever the setting', file: 'packages/core/test/board-first-default.test.js', where: 'repo', status: 'written'}),
+(test_layers_named:Test {proves: 'the spec names the five layers and presentation, each with one plain sentence, and every requirement names one of them as the layer it serves', file: 'test/layers-named.test.js', where: 'repo', status: 'planned'}),
 // ── Open questions ──
 (q_01_ai_interface:Question {num: 'Q-01', slice: 8, text: 'How does the graph mesh connect to external AI tools: through MCP, an API, or file export?', answer: 'Through MCP: a local MCP server built from the library release, with an MCP App for drawing graphs and taking decisions in Claude (mcp_app); an API or file export may follow.', answered: '2026-10-19'}),
 (q_02_distribution:Question {num: 'Q-02', slice: 9, text: 'How is the open-source library distributed and versioned?', answer: 'GitHub releases only, with semantic version tags, and never npm (lib_github_release).', answered: '2026-10-16'}),
@@ -2342,6 +2345,11 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (q_28_ask_and_board_first:Question {num: 'Q-28', slice: 10, text: 'Can a person filter or highlight by asking an AI, refine, lock and merge those queries, and start every new note on the whiteboard?', answer: 'Yes, as the next work. A question in plain words becomes a filter or a highlight, kept beside the words; it can be refined, locked so it stays put, merged with others and saved, named and removed, under the AI rules, and a query that fails never hides the graph. A new or empty note opens on the whiteboard, where the person builds the graph by typing, by text to graph with AI and by importing.', answered: '2026-11-22'}),
 (q_29_ai_on_iphone:Question {num: 'Q-29', slice: 10, text: 'May the iPhone app ask an AI, as the Obsidian plug-in does, under the same AI rules?', answer: 'Yes. AI is set up in the More view, a key stays in that phone\'s Keychain, and nothing is sent until Send is tapped on a sheet that shows it. The record of sends stays on the phone only. A model the person runs may be reached over Tailscale. Where the phone has its own on-device model, it is offered first, marked private.', answered: '2026-11-23'}),
 (q_30_loose_lines:Question {num: 'Q-30', slice: 10, text: 'Entering the graph is too complex. Can I type any format and get an option to convert the line into valid GQL statements?', answer: 'Yes. A line in a graph block that is not valid GQL gets an offer beside it to convert it. Code converts the common shapes first, with no AI; when it cannot, Convert with AI sends the line under the AI rules, with the note graph so names are reused. Every result is read by the graph format library before it is shown, and nothing changes until it is accepted.', answered: '2026-11-24'}),
+(q_31_semantic_split:Question {num: 'Q-31', slice: 10, text: 'Which split of the semantic layers: words only, separate structure, or separate screens (docs/design/semantic-layers.md)?'}),
+(q_32_kind_tree:Question {num: 'Q-32', slice: 10, text: 'Where does the kind tree live: in the ontology, by a SUBKIND_OF link between kinds, or in the taxonomy?'}),
+(q_33_presentation_band:Question {num: 'Q-33', slice: 10, text: 'Is presentation (looks, layout, themes and boards) a band of its own beside the five layers, or part of the semantic layer?'}),
+(q_34_model_home:Question {num: 'Q-34', slice: 10, text: 'Where are calculated values and DataSet references declared: in a MODEL block of their own, or where they are now, in the schema and the data block?'}),
+(q_35_taxonomy_skos:Question {num: 'Q-35', slice: 10, text: 'Does the taxonomy align with SKOS by name, its concepts and broader links matching skos:Concept and skos:broader?'}),
 // ── Links ──
 (wiki_generated)-[:PART_OF]->(section_41),
 (wiki_generated)-[:PROVED_BY]->(test_wiki_generated),
@@ -4206,6 +4214,8 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (board_first_import)-[:PROVED_BY]->(test_board_first_import),
 (board_first_default)-[:PART_OF]->(section_76),
 (board_first_default)-[:PROVED_BY]->(test_board_first_default),
+(layers_named)-[:PART_OF]->(section_77),
+(layers_named)-[:PROVED_BY]->(test_layers_named),
 (format_html_sandboxed)-[:PROVED_BY]->(test_format_html_sandboxed),
 (q_13_unrecovered_decisions)-[:BLOCKS]->(sibling_drafts),
 (q_13_unrecovered_decisions)-[:BLOCKS]->(corporate_filtered_views),
