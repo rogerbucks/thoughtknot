@@ -527,6 +527,13 @@ after a module nor listed here, and on a listed file that is missing.
   `text-align: start`), so the interface mirrors in a right-to-left language. The only rules on a physical side are
   those placed at a point measured on the screen, each listed with why. Each view's root reads in the host's direction
   (`readInHostDirection`), and the drawing keeps the screen's (editor spec §42, rtl_mirrors).
+### The board's look and direction
+
+- `test/board-theme.test.js` — the board follows the tokens, both themes, forced colours and reading direction, as
+  every other view does (editor spec §45, board_look_and_direction).
+  - In the host's own colours each colour of the board's picture is a host token. A fixed theme uses its own colours.
+  - In forced colours each item, connector and arrow takes the system's colours, the chosen item its highlight.
+  - Right to left, an item's words start at its right edge, and its marks swap sides. Items keep their places.
 
 ## Languages, tokens and text size
 

@@ -1,7 +1,6 @@
 // A board opened in a host (editor spec §45, board_view and board_keyboard). It is drawn as one picture (board-svg.ts)
 // in a viewport, with a drawing's gestures: the core's Zoom pans, zooms and pinches it. A mouse or pen drags an item.
 // The keyboard does the rest (board-keys.ts), each step said in a live region. The outline lists the board as text.
-//
 // Every edit goes to the host as a change to the board block. The board is drawn again from what was written. The view
 // and each item not changed stay put (never disorient). A host that draws afresh gets its view and focus back by `key`.
 import { word, Zoom, type Drawn, type View } from '@thoughtknot/core';
@@ -31,6 +30,7 @@ import { BoardInk } from './board-ink.ts';
 import { FormatBar } from './board-format-bar.ts';
 import { bindDrop } from './board-images.ts';
 import type { BoardHost } from './board-host.ts';
+import { readInHostDirection } from '../host.ts';
 import { born, current, keep, keptOf, placeFrom, saying } from './board-kept.ts';
 import { listProblems } from './board-problems.ts';
 import { recorded, undoKey } from './board-undo.ts';
@@ -83,7 +83,7 @@ class BoardView {
     const was = keptOf(host.key);
     this.cursor = was?.cursor ?? NO_CURSOR;
     this.readOnly = !host.write && !host.together;
-    const root = el.createDiv({ cls: ['thoughtknot', 'thoughtknot-board'] });
+    const root = readInHostDirection(el.createDiv({ cls: ['thoughtknot', 'thoughtknot-board'] }));
     const helpId = `thoughtknot-board-help-${(boardsShown += 1)}`;
     this.vp = root.createDiv({
       cls: 'thoughtknot-viewport',

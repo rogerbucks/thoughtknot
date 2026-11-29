@@ -6,7 +6,7 @@ import type { Board } from './board.ts';
 import type { BoardChange } from './board-edit.ts';
 import { marks, others, SHAPES } from './board-presence.ts';
 import type { Mark, Peer } from './board-presence.ts';
-import { itemBox } from './board-svg.ts';
+import { itemBox, PAGE } from './board-svg.ts';
 import { isolated } from './bidi.ts';
 import { STYLE } from './layout.ts';
 import type { Palette } from './palette.ts';
@@ -103,7 +103,7 @@ function markAt(m: Mark, x: number, y: number, colour: string, palette: Palette)
   const r = 7;
   return (
     `<path d="${shapeAt(m.shape, x, y, r)}" fill="${colour}" stroke="${palette.text}" stroke-width="1"/>` +
-    `<text x="${num(x)}" y="${num(y)}" font-family="${STYLE.font}" font-size="9" text-anchor="middle" dominant-baseline="central" fill="${palette.page ?? '#fff'}">${isolated(escaped(m.initial))}</text>`
+    `<text x="${num(x)}" y="${num(y)}" font-family="${STYLE.font}" font-size="9" text-anchor="middle" dominant-baseline="central" fill="${palette.page ?? PAGE}">${isolated(escaped(m.initial))}</text>`
   );
 }
 

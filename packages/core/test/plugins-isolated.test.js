@@ -247,7 +247,10 @@ describe('a plug-in run apart from the host (TRUST-14)', () => {
   });
 
   test('a point that needs the page or an answer at once cannot be used apart yet, and says so', async () => {
-    assert.deepEqual([...ISOLATED_POINTS], ['theme', 'storage', 'commands', 'sources', 'steps', 'diagrams', 'layouts']);
+    assert.deepEqual(
+      [...ISOLATED_POINTS],
+      ['theme', 'storage', 'commands', 'sources', 'steps', 'diagrams', 'layouts', 'boardkinds', 'boardtemplates'],
+    );
     for (const point of ['exports', 'ai', 'panels']) {
       const { port } = inThread({ ...manifest([point]), register: () => {} });
       await assert.rejects(
