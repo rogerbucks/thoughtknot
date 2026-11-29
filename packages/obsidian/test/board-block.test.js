@@ -23,7 +23,7 @@ const BOARD = `// graph: ideas · BOARD
 const NOTE = `# Trip\n\n${fence(BOARD)}\n`;
 
 /** The board shown as Obsidian shows the block, with its parts and a way to press keys on it. */
-async function board(note = NOTE) {
+async function board(note = NOTE, n = 0) {
   const env = await load({ files: { [PATH]: note } });
   // offline: anything the board asked of the network would be counted here
   const fetched = [],
@@ -31,7 +31,7 @@ async function board(note = NOTE) {
   globalThis.fetch = (url) => (fetched.push(String(url)), Promise.reject(new Error('offline')));
   const uninstall = env.uninstall;
   env.uninstall = () => ((globalThis.fetch = realFetch), uninstall());
-  const { el } = await show(env, note);
+  const { el } = await show(env, note, n);
   const vp = el.querySelector('.thoughtknot-board .thoughtknot-viewport');
   const press = (key, more = {}) => vp.dispatch('keydown', { key, target: vp, ...more });
   const said = () => el.querySelector('.thoughtknot-board-said').text;
@@ -363,6 +363,22 @@ describe('a board with a line that cannot be read', () => {
       await settled();
       assert.match(said(), /Fix the problems listed under the board first/);
       assert.ok(!/sticky1/.test(noteNow()), 'nothing was written');
+    } finally {
+      env.uninstall();
+    }
+  });
+
+  test('lists an item linked to a thing its graph no longer holds, read from the note, and still draws it', async () => {
+    const trip = `// graph: trip\n(paris:Place {name: 'Paris'})`;
+    const block = `// graph: ideas · BOARD ON trip\n(a:Sticky {x: 10, y: 20, text: 'Rome', graph: 'rome'})`;
+    const note = `# Trip\n\n${fence(trip)}\n\n${fence(block)}\n`;
+    const { env, el } = await board(note, 1);
+    try {
+      await until(() => el.querySelectorAll('.thoughtknot-problems li').length > 0);
+      const listed = el.querySelectorAll('.thoughtknot-problems li').map((li) => li.text);
+      assert.equal(listed.length, 1);
+      assert.match(listed[0], /Line 2: .*rome.*trip/);
+      assert.ok(el.querySelector('svg.thoughtknot-svg [data-item="a"]'), 'the item is still drawn');
     } finally {
       env.uninstall();
     }

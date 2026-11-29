@@ -4,6 +4,9 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBoard } from '../src/board.ts';
+import { boardThings, boardThingsOf } from '../src/board-links.ts';
+import { boardSvg } from '../src/board-svg.ts';
+import { PALETTES } from '../src/palette.ts';
 
 const codes = (problems) => problems.map((p) => [p.code, p.line]);
 
@@ -80,5 +83,45 @@ describe('checking a board', () => {
     assert.equal(p.block, 0);
     assert.equal(p.severity, 'error');
     assert.ok(p.fix);
+  });
+});
+
+// The things a board is checked against are read from its note: the things of the graph it is on.
+const TRIP = `// graph: trip\n(paris:Place {name: 'Paris'}),\n(lyon:Place {name: 'Lyon'})`;
+const BROKEN = `// graph: ideas · BOARD ON trip
+(a:Sticky {x: 1, y: 2, text: 'Paris', graph: 'paris'}),
+(b:Sticky {x: 200, y: 2, text: 'Rome', graph: 'rome'}),
+(c:Blob {x: 400, y: 2})`;
+const noteOf = (...blocks) => blocks.map((b) => '```gql\n' + b + '\n```').join('\n\n');
+
+describe('the things of the graph a board is on', () => {
+  test('are read from the note, so a link to a thing that is gone can be found', () => {
+    assert.deepEqual([...boardThings(noteOf(TRIP, BROKEN), 'ideas')].sort(), ['lyon', 'paris']);
+  });
+
+  test('are not known for a free board, nor for a graph the note does not hold, so no link is wrongly called gone', () => {
+    assert.equal(boardThings(noteOf(`// graph: wall · BOARD\n(a:Sticky {x: 0, y: 0})`), 'wall'), undefined);
+    assert.equal(boardThings(noteOf(BROKEN), 'ideas'), undefined);
+    assert.equal(boardThings(noteOf(TRIP), 'ideas'), undefined, 'no such board');
+  });
+
+  test('are given to a host as it reads its note, as the arranger is', async () => {
+    const things = boardThingsOf(async () => noteOf(TRIP, BROKEN), 'ideas');
+    assert.deepEqual([...(await things())].sort(), ['lyon', 'paris']);
+  });
+});
+
+describe('a broken board is still drawn', () => {
+  test('an unknown kind and a link to a thing that is gone are both listed with fixes, and every readable item is drawn', () => {
+    const { board, problems } = readBoard(BROKEN, boardThings(noteOf(TRIP, BROKEN), 'ideas'));
+    assert.deepEqual(codes(problems), [
+      ['GN903', 3],
+      ['GN901', 4],
+    ]);
+    assert.ok(problems.every((p) => p.fix));
+    const svg = boardSvg(board, PALETTES.light);
+    assert.match(svg, /data-item="a"/);
+    assert.match(svg, /data-item="b"/, 'the item whose thing is gone is still drawn');
+    assert.doesNotMatch(svg, /data-item="c"/, 'the item of an unknown kind is left out, and listed');
   });
 });

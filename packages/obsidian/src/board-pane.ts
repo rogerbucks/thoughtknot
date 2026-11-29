@@ -6,7 +6,17 @@
 // in this vault on this device.
 import { ItemView, TFile } from 'obsidian';
 import type { ViewStateResult, WorkspaceLeaf } from 'obsidian';
-import { arrangerOf, gqlBlocks, openingBoard, opensOn, PALETTES, viewerOf, withStarter, word } from '@thoughtknot/core';
+import {
+  arrangerOf,
+  boardThingsOf,
+  gqlBlocks,
+  openingBoard,
+  opensOn,
+  PALETTES,
+  viewerOf,
+  withStarter,
+  word,
+} from '@thoughtknot/core';
 import {
   boardFromGraph,
   draftFor,
@@ -192,6 +202,7 @@ export class BoardPane extends ItemView {
         return out;
       },
       arrange: board.starter ? undefined : arrangerOf(async () => (await noteText(app, path)) ?? '', board.name),
+      things: boardThingsOf(async () => (await noteText(app, path)) ?? '', board.name), // board_checked
       views: viewerOf(async () => (await noteText(app, path)) ?? '', PALETTES.obsidian),
       queries: boardQueriesFor(this.plugin, path, () => false), // AI queries (ES§75)
       // zooming in on a view of a board goes into it, and zooming out comes back (board_nested)
