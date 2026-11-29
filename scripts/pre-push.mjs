@@ -15,7 +15,8 @@
 // Usage: git runs it, with the refs being pushed on stdin.
 //        node scripts/pre-push.mjs --list [<path>…]   only print the plan, for these paths or the change since main.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { KEYS } from './desktop-build.mjs';
@@ -160,8 +161,21 @@ function reachesEverything(base) {
   return out.status !== 0 || /^whole suite:/m.test(out.stdout);
 }
 
-/** Where the lock is kept: git's common folder, which every worktree of the repository shares, never committed. */
+/**
+ * Where this push's records are kept: git's common folder, which every worktree of the repository shares, and which is
+ * never committed.
+ */
 const commonDir = () => resolve(ROOT, git('rev-parse', '--git-common-dir'));
+
+/**
+ * The key of a run of `steps` on this checkout, or null when the checkout has changes not committed. It names the
+ * committed tree, every step's command, Node's version and the system, so any change to one is a run of its own.
+ */
+export function passKey({ tree, dirty, steps, node = process.version, platform = process.platform }) {
+  if (dirty || !tree) return null;
+  const what = JSON.stringify({ tree, steps: steps.map(([, ...cmd]) => cmd), node, platform });
+  return createHash('sha256').update(what).digest('hex');
+}
 
 /** Runs one step, its output kept back and given out whole when it ends, so steps run at once do not mix. */
 function runStep([label, cmd, ...rest], { buffered }) {
@@ -222,6 +236,18 @@ async function main() {
     for (const w of plan.warnings) console.log(`warning: ${w}`);
     return 0;
   }
+  // the same steps already passed on this very tree, here: nothing in it, nor in them, has changed since
+  const key = passKey({
+    tree: git('rev-parse', 'HEAD^{tree}'),
+    dirty: git('status', '--porcelain', '--untracked-files=normal') !== '',
+    steps: plan.steps,
+  });
+  const passed = key && join(commonDir(), 'thoughtknot-pre-push', 'passed', key);
+  if (passed && process.env.THOUGHTKNOT_PRE_PUSH_AGAIN !== '1' && existsSync(passed)) {
+    console.error(`pre-push: every check already passed on this tree (${key.slice(0, 12)}), so it is not run again.`);
+    for (const w of plan.warnings) console.error(`pre-push: WARNING: ${w}`);
+    return 0;
+  }
   const lock = join(commonDir(), 'thoughtknot-locks', 'whole-suite');
   for (const stage of plan.stages) {
     const heavy = stage.some(([label]) => label === SUITE_STEP);
@@ -233,6 +259,10 @@ async function main() {
     }
   }
   for (const w of plan.warnings) console.error(`pre-push: WARNING: ${w}`);
+  if (passed) {
+    mkdirSync(dirname(passed), { recursive: true });
+    writeFileSync(passed, `${new Date().toISOString()}\n`);
+  }
   console.error('pre-push: every check passed');
   return 0;
 }
