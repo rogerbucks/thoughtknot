@@ -2380,6 +2380,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (q_37_line_layer:Question {num: 'Q-37', slice: 10, text: 'How is a line\'s layer given: by the block it sits in, or by the shape of the sentence?', answer: 'By its block. Each block names its layer on its first line, and Things is the default. On a screen, the block is a layer tab.', answered: '2026-11-29'}),
 (q_38_group_links:Question {num: 'Q-38', slice: 10, text: 'What does a group link to: the first thing of each item, or every thing in it?', answer: 'The first thing of each item. The header heads each line, as an outline does, and no link is added that was not written.', answered: '2026-11-29'}),
 (q_39_presentation_bands:Question {num: 'Q-39', slice: 10, text: 'How many bands does presentation have: one, two, or four (Story, Screen, Layout and Look)?', answer: 'Four: Story (paths and steps), Screen (which picture is shown), Layout (where each thing sits) and Looks (colour, shape, icon and theme).', answered: '2026-11-29'}),
+(q_40_type_nodes:Question {num: 'Q-40', slice: 10, text: 'Are type nodes, the things in the data that instances link to by INSTANCE_OF, knowledge graph data or ontology?', answer: 'Knowledge graph data. A type node carries values that its instances inherit (type_instance_split, instance_inherits_type); only kinds define shape.', answered: '2026-11-29'}),
 // ── Links ──
 (wiki_generated)-[:PART_OF]->(section_41),
 (wiki_generated)-[:PROVED_BY]->(test_wiki_generated),
