@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/plugins-limits.test.js",
+  "test": "a plug-in’s manifest and limits > another version of the interface is refused, saying why, and nothing is installed",
+  "seen_failing_first": false,
+  "evidence": "The interface moved to 1.3 in the commit before, with the board points. This test only reads the new version, so it passes on that commit's code."
+}
