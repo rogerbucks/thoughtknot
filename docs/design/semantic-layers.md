@@ -449,6 +449,15 @@ All on 29 Nov 2026, from the adversarial review.
 - **Text is kept as typed.** A note is never rewritten on save. "Tidy to the taught form" is an action a person picks,
   never automatic, and it shows the change first.
 
+### Decided from the review: AI
+
+- **AI's rules reach every layer.** Picked the same day. `line_to_gql_ai` and `line_to_gql_checked` cover kinds, lists,
+  numbers, questions and screens: AI is off until chosen, seen before it is sent, and checked before it is offered.
+- **AI's lines are marked.** A line AI wrote ends with a plain comment, as `// by AI, 29 Nov 2026`, so the note stays
+  text and anyone can tell whose words are whose.
+- **The sentence stays until accepted.** A typed sentence is never lost. It is replaced only when the person accepts
+  the notation shown.
+
 ### Still open
 
 Until each is decided, this design uses its own proposal, marked provisional.
@@ -663,7 +672,8 @@ are hard to read the same way twice, so they are not the store.
   property in brackets.
 - **One reader, one set of rules.** The arrows, brackets, separators and run-on rules hold in every layer.
 - **Structured, not sentences.** A sentence such as "Task is a kind of Work" is only a way in. It is turned into the
-  notation, by code first and AI second, and shown before it is kept. The notation is what is stored.
+  notation, by code first and AI second, and shown before it is kept. The notation is what is stored. AI's lines
+  follow the same rules in every layer, and are marked as AI's.
 
 ### How a line's layer is given
 
@@ -921,7 +931,8 @@ the graph {theme: Calm}                                 // a theme
 
 ### Sentences, as a way in
 
-Each of these is typed as words, turned into the notation above and shown before it is kept. None is stored as typed.
+Each of these is typed as words, turned into the notation above and shown before it is kept. The sentence stays as
+typed until the person accepts the notation. A line AI wrote ends with a comment such as `// by AI, 29 Nov 2026`.
 
 ```
 Task is a kind of Work                → Task -> Work : kind of
@@ -1010,6 +1021,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 ### Rules to change
 
 - `calc_in_schema`: "a kind's schema" becomes "the semantic model".
+- `line_to_gql_ai` and `line_to_gql_checked`: cover every layer, mark AI's lines, and keep the sentence until accepted.
 - `line_to_gql_code`: drops the shapes that clash, and sends sentences to their own layer.
 - `calc_measures_shared`: names the model as the one home.
 - `data_set_reference`: the reference lives in the model.
