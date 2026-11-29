@@ -8,8 +8,8 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Fourteen decisions are still open: six from the
-design, eight from a review. Nothing is built, and no spec rule is changed
+owner first picked option B, staged, then option C, the same day. Eleven decisions are still open: five from the
+design, six from a review. Others were decided after an adversarial review. Nothing is built, and no spec rule is changed
 yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -119,7 +119,7 @@ schema. The kind tree would be one new link, **SUBKIND_OF**, between two `Elemen
 
 ### Definition
 
-Controlled lists of categories, each a tree of concepts joined by broader and narrower. As SKOS uses the word.
+Controlled lists of categories, each a hierarchy of concepts joined by broader and narrower. An entry may have two parents. As SKOS uses the word.
 
 ### Today
 
@@ -141,7 +141,7 @@ Controlled lists of categories, each a tree of concepts joined by broader and na
 - **A concept is not a kind.** It never types a thing. A thing names a concept as a property value.
 - **A concept is not a thing.** Knowledge about the United Kingdom goes in the knowledge graph. The taxonomy holds only
   the name, its place in the tree and its synonyms.
-- **No cycles.** Broader never loops back.
+- **No cycles.** Broader never loops back. This is ThoughtKnot's own rule, stricter than SKOS.
 - **Found levels stay views.** A person may save a found level as a taxonomy, by a reviewed change. It is never written
   by itself.
 
@@ -260,7 +260,7 @@ Looks, layout, themes and boards are not one of the five. Industry semantic laye
 ### Four bands
 
 Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four
-bands. Each band reads only the band below it, and Look reads the semantic layer's lenses.
+bands. Each band may read any layer and any band, with the same guard against a loop of definitions.
 
 - **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.
 - **Surface.** Which picture is shown: a graph, a board, a table, a timeline or a sketch. Today: `board_is_text` and
@@ -272,7 +272,7 @@ bands. Each band reads only the band below it, and Look reads the semantic layer
 ### Why four
 
 - **One question each.** "Make it blue" is a look. "Put it on the left" is a layout. Today both sit in one band.
-- **Nothing reaches up.** A story may change the surface, but a look never moves a thing.
+- **Each band keeps to its job.** A story may change the surface, but a look never moves a thing.
 - **The same split elsewhere.** The grammar of graphics behind Vega-Lite and ggplot2 keeps marks, looks, position and
   layout apart.
 - **Each band has its words.** Examples of each are in "Examples by layer".
@@ -281,16 +281,23 @@ bands. Each band reads only the band below it, and Look reads the semantic layer
 
 ## How the layers depend on each other
 
-Each layer names only the layers below it. Nothing points up.
+Picked by the owner on 29 Nov 2026: any layer may name any other. The order below is the usual direction, the order
+taught and drawn, not a wall.
 
-- **Ontology** depends on nothing.
-- **Taxonomy** depends on the ontology only for the property that names a scheme.
+- **Ontology** names a list where a property's values come from.
+- **Taxonomy** needs nothing else. A list of words has no kinds.
 - **Knowledge graph** uses kinds from the ontology and values from the taxonomy.
 - **Semantic model** totals properties of the knowledge graph and data sets, and groups by taxonomy concepts.
 - **Semantic layer** asks for metrics, kinds and concepts by name.
 - **Presentation** reads any layer, and nothing reads it.
 
-A check would refuse an upward reference, as `layers_checked` does for the code's own layers.
+The guards:
+
+- **A loop in the data is fine.** Links, paths and an entry under two parents are what a graph is for.
+- **A loop of definitions is refused.** If a measure needs a lens that needs the measure, neither can be worked out.
+  The loop is shown, as the calculation language does now.
+- **Broader never loops.** A list entry cannot sit under itself. That is ThoughtKnot's own rule, stricter than SKOS.
+- **Limits.** Depth and size reuse the calculation language's limits, so a shared note cannot run away.
 
 ## Effect on work in flight
 
@@ -312,9 +319,18 @@ A check would refuse an upward reference, as `layers_checked` does for the code'
 
 ### Line to GQL (PR 2451)
 
-- **Little effect.** It writes knowledge graph statements only, and reuses the graph's kinds and link types.
-- **One question.** A line such as "Europe > United Kingdom", or "Task is a kind of Work", is taxonomy or ontology.
-  It should not land in a data block. Today it is not one of its shapes, so nothing breaks.
+- **A large effect.** Under the plain notation, both readers read the typed line. Most of the converter's job goes,
+  and what is left is the way in for sentences.
+- **Two sentences are misread today.** "Task is a kind of Work" becomes a thing of kind `KindOfWork`. "Person looks
+  blue" becomes a LOOKS link. Each should go to its own layer: Kinds and Looks.
+- **Some old shapes clash with the notation.** The owner picked, on 29 Nov 2026, to drop those, with a tidy of old
+  notes. Which shapes go is provisional:
+  - **Dropped:** Mermaid's `A[Alice]`, which clashes with the bracket. It becomes a name.
+  - **Kept:** `A -- likes --> B` and `A -likes-> B`, kept by the owner on 29 Nov 2026. A labelled arrow opens with
+    `--` or a dash that touches the word, and closes with `->` or `-->`. A lone dash with spaces round it is still
+    the link with no direction.
+  - **Kept too:** `A <- B`, the long dashes a Mac types for `--`, and `- A`, which is now a bullet.
+  - **The tidy.** Offered once a note, shown before it is applied, and undone as any edit is. Never by itself.
 - **`RELATES_TO`.** The link type an unlabelled arrow gets is an ontology choice. In a locked graph it is warned of as
   GN716 unless declared.
 
@@ -341,7 +357,7 @@ Name the five layers in the spec and the glossary, and say which existing rule b
 ### Option B: separate structure (recommended, staged)
 
 Option A, then a home in the format for each layer: SUBKIND_OF in the ontology, a TAXONOMY block, a MODEL block, and a
-reader check that no layer points up.
+reader check against loops of definitions.
 
 - **Pros.** Each layer is checked on its own. Taxonomy and metrics exist. Wave 33 lands in its final home.
 - **Cons.** A format change: both readers, the grammar, problem codes and parity cases. Existing `Calculated` things
@@ -374,6 +390,10 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 
 - **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The
   TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.
+### Decided from the review: the notation
+
+All on 29 Nov 2026, from the adversarial review.
+
 - **Groups by indent.** Picked by the owner on 29 Nov 2026, from the review. Lines indented under a line are a group,
   as an outline. Bullets and numbers may mark the items, nested as Markdown nests them. Numbered items are in order.
   The parent line may end in a colon, and a word after the colon is the link type.
@@ -383,6 +403,24 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 - **The key decides; patterns go under.** Picked by the owner on 29 Nov 2026, from the review. A route a lens looks
   for, a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a
   bracket, an item with a key is a property even when its value holds an arrow. Items with no key are a group.
+### Decided from the review: structure and words
+
+- **Any layer may name any other, with guards.** Picked by the owner on 29 Nov 2026, from the review. A measure may
+  use a lens, and a lens a measure. A loop in the data is always fine. A loop of definitions is refused with the loop
+  shown. The layer order stays the order taught and drawn.
+- **Conditions in plain words.** Picked by the owner on 29 Nov 2026, from the review. The calculation language gains
+  conditions over a small fixed core: `=`, `≠`, `<`, `≤`, `>`, `≥`, `within`, `contains`, `and`, `or`, `not`. Phrases
+  such as "at most" are a list of words mapped to the core. A new phrase is offered a meaning, as set out in "Each
+  layer's own words".
+- **Lists in the SKOS shape.** Picked by the owner on 29 Nov 2026, from the review. A list's name is the list, never an
+  entry. "Under" is stored narrower to broader, as `skos:broader` is. An entry may sit under two parents. `matches`
+  means an exact match unless closeness is written.
+- **A list on one line.** Picked the same day. In a Lists block, `Priority: High, Medium, Low` gives its entries, with
+  or without square brackets. In a bracket, several values go in square brackets: `{tags: [red, blue]}`. A value list
+  is never looked up as kinds. Values from a list are checked against its entries.
+- **The link type decides direction.** Picked the same day. A type says it is one way, both ways or neither. When the
+  arrow agrees, it is one link. When they clash, as `a <-> b : works at`, it is offered as two links, shown first.
+  Links with no direction join the format, in ISO GQL's form once that is checked.
 
 ### Still open
 
@@ -397,15 +435,12 @@ Until each is decided, this design uses its own proposal, marked provisional.
 - **Open: where DataSet references live.** The MODEL block, or the data block as now. Provisional: the semantic model's
   layer, home not moved yet.
 - **Open: type nodes.** Confirmed as knowledge graph data, not ontology. Provisional: knowledge graph data.
-- **Open: SKOS.** Whether the taxonomy aligns with SKOS by name. Provisional: it does, by `req:5.aligns-with`.
 
 ### Open from the review
 
 - **Open: the notation.** Convert once, keep the words beside, or read the plain notation directly. Provisional: read
   it directly.
 - **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
-- **Open: a link with no direction.** Allowed in the format or not. Provisional: allowed.
-- **Open: a two-way link.** One link marked two way, or two links. Provisional: one link.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
 - **Open: presentation bands.** One band, two, or four: Story, Surface, Layout and Look. Provisional: four.
 - **Open: a bare word in a bracket.** Looked up in the layers, always a kind, or always a tag. Provisional: looked up.
@@ -425,7 +460,7 @@ rule serves.
 ### Glossary sentences
 
 - **Ontology.** The kinds, link types and properties a graph may use, what each means, and the rules they keep.
-- **Taxonomy.** A controlled list of categories, each a tree of concepts joined by broader and narrower.
+- **Taxonomy.** A controlled list of categories, each a hierarchy of concepts joined by broader and narrower.
 - **Knowledge graph.** The things a graph is about, the links between them and their properties, as the data blocks
   hold them.
 - **Semantic model.** The numbers defined once over a graph and its data sets: measures, calculated values and the
@@ -516,7 +551,9 @@ The last two say the same: a group by braces, then by indent.
 - **A colon and an equals sign mean the same** inside properties.
 - **Quotes only when needed.** A value runs to the next separator or bracket. Quote it only when it holds one.
 - **Spaces decide the dash.** With spaces round it, `a - b` is a link. With none, `well-being` is one name.
-- **Arrows in any style.** Each of `->`, `-->`, `=>` and `→` is one way. Each of `<->`, `<>` and `↔` is two way.
+- **Arrows in any style and length.** Each of `->`, `-->`, `---->`, `=>`, `===>` and `→` is one way. So is any run
+  of dashes, long dashes or `=` that ends in `>`. Each of `<->`, `<--->`, `<>` and `↔` is two way. A run with no `>` or
+  `<` is a link with no direction. The owner asked on 29 Nov 2026 for no limit on length.
 - **Groups by braces or by indent,** and either may nest. Lines indented under a line are its group. No arrow is
   needed, and the line may end in a colon.
 - **Indent as Markdown counts it.** Bullets (`-`, `*`, `+`) and numbers (`1.`) may mark the items. Nesting, tabs and
@@ -552,8 +589,8 @@ brackets. "One notation for every layer" below says how.
   each, the notation is the same. On a screen the person picks a layer, not a block.
 - **The words stay the store.** Both readers read the plain notation as typed. GQL becomes a view, shown on request.
   This keeps `text_is_the_store`, with the typed text as the store.
-- **Two link forms need the format.** A two-way link could be one link whose type the ontology marks as two way. A link
-  with no direction has no GQL form today, so it needs a graph spec change.
+- **Two link forms need the format.** A two-way link is one link whose type the ontology marks as both ways. A link
+  with no direction has no form in this project's GQL today, so it needs a graph spec change.
 
 ### Options for the notation
 
@@ -612,7 +649,17 @@ the person's own.
 - **Looks.** Properties: colour, shape, line, weight, size, theme.
 
 A condition, as in `where`, is written in the calculation language (`requirements/calc-language.md`), so a filter and a
-calculated value read alike.
+calculated value read alike. Today that language holds only numbers. It gains conditions in plain words, with no quotes
+needed, as decided above. Its limits stay, and it is still never run as code.
+
+- **A fixed core.** Every phrase means one of `=`, `≠`, `<`, `≤`, `>`, `≥`, `within`, `contains`, `and`, `or`, `not`.
+  Both readers work out only the core, so they agree.
+- **Phrases are a list.** "is", "at most", "over" and "part of" ship in the shared grammar. A vault may add its own.
+- **A new phrase is offered a meaning.** Code looks for near matches, then the AI in use proposes, when AI is on and
+  the person asks. Other meanings are shown, ranked. Nothing is kept until the person picks.
+- **Then it is fixed.** A picked phrase is saved to the list, marked as made by AI. It reads the same way every time.
+- **Guards.** One phrase has one meaning. A property name wins over a phrase. A phrase this vault does not know is
+  shown as unknown, never read another way.
 
 ## Examples by layer
 
@@ -686,13 +733,16 @@ In a Lists block.
 
 ```
 Priority {List, order: fixed}                           // a list in a set order
-Priority > {High, Medium, Low}                          // its entries
+Priority: High, Medium, Low                             // its entries, on one line
+Priority: [High, Medium, Low]                           // the same, with brackets
 Region {List}
 Region > {Europe, Asia}                                 // a tree, broad to narrow
 Europe > {United Kingdom, France}
 Asia > Japan
+Asia: Japan, Turkey
+Europe: Turkey                                          // one entry under two parents
 United Kingdom {also: [UK, Britain]}                    // other names for one entry
-Region -> skos:ConceptScheme : matches                  // matched to SKOS
+Region matches iso:regions                              // an exact match to a standard list
 Region:
   * Europe
     * United Kingdom
@@ -708,7 +758,7 @@ In a Numbers block.
 ```
 total cost {Measure, sum: cost, unit: pounds}           // a measure and its unit
 head count {Measure, count: Person}                     // a count
-open cost {Metric, measure: total cost, where: "status = 'open'"}  // a metric with a filter
+open cost {Metric, measure: total cost, where: status is open}  // a metric with a filter
 cost per head {Metric, is: "total cost / head count"}   // worked out from others
 Region {Dimension}                                      // group by a list
 city {Dimension}                                        // group by a property
@@ -722,14 +772,14 @@ In a Questions block.
 
 ```
 people {Lens, show: Person}                             // things of a kind
-urgent {Lens, show: Task, where: "priority = 'High'"}   // a filter
+urgent {Lens, show: Task, where: priority is High}   // a filter
 late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
 cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
-in Europe {Lens, show: Task, where: "region within Europe"}  // a part of a list, and what is under it
+in Europe {Lens, show: Task, where: region within Europe}  // a part of a list, and what is under it
 chain {Lens, path: a -> b -> c}                         // a path, on one line
 works near: Lens
   - Person -> Company -> City                           // a path, as taught: indented
-My open work {Lens, show: Task, where: "status = 'open'"}  // a saved lens, by its name
+My open work {Lens, show: Task, where: status is open}  // a saved lens, by its name
 busiest {Question, words: "who is busiest this month?"} // plain words; an AI writes the lens, shown first
 ```
 
@@ -809,7 +859,7 @@ Each of these is typed as words, turned into the notation above and shown before
 Task is a kind of Work                → Task -> Work : kind of
 Priority is one of High, Medium, Low  → Priority > {High, Medium, Low}
 total cost = sum of cost              → total cost {Measure, sum: cost}
-show open tasks by region             → open by region {Lens, show: Task, where: "status = 'open'", by: Region}
+show open tasks by region             → open by region {Lens, show: Task, where: status is open, by: Region}
 a left of b                           → a -> b : left of
 Person looks blue                     → Person {colour: blue}
 ```
@@ -832,7 +882,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 ### Rules to add
 
 - **layers_named.** The spec names the five layers and presentation, and says which layer each rule serves.
-- **layers_refer_down.** A statement names only its own layer or those below; an upward one is a problem with a fix.
+- **layers_no_definition_loop.** A layer may name any other. A loop of definitions is a problem that shows the loop.
 - **kind_tree.** A kind may be a narrower kind of another by SUBKIND_OF, inheriting what it declares, with no loops.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
@@ -843,6 +893,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 ### Rules to change
 
 - `calc_in_schema`: "a kind's schema" becomes "the semantic model".
+- `line_to_gql_code`: drops the shapes that clash, and sends sentences to their own layer.
 - `calc_measures_shared`: names the model as the one home.
 - `data_set_reference`: the reference lives in the model.
 - `ai_suggest_values`: a category is a concept from a scheme.
