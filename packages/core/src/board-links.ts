@@ -99,8 +99,8 @@ export function itemDeleted(text: string, id: string): BoardEdit {
 
 /**
  * The names of the things of the graph the board `board` is on, read from the note, which a board is checked against
- * (board_checked). Nothing for a free board, a board the note does not hold, or a graph the note does not hold: then no
- * link can be said to be gone.
+ * (board_checked). It is nothing for a free board, or when the note does not hold the board or its graph. Then no link
+ * can be said to be gone.
  */
 export function boardThings(note: string, board: string, shared: string[] = []): Set<string> | undefined {
   const texts = gqlBlocks(note).map((b) => b.text);
