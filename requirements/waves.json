@@ -572,16 +572,25 @@
       ]
     },
     {
-      "title": "Roger’s held changes, after all waves",
+      "title": "Wave 38 · Held: semantic layers and the plain notation",
       "start": "2027-02-13",
-      "end": "2027-02-20",
+      "end": "2027-02-26",
+      "estimate": true,
+      "workstreams": [
+        "SN1"
+      ]
+    },
+    {
+      "title": "Roger’s held changes, after all waves",
+      "start": "2027-02-27",
+      "end": "2027-03-06",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
-        "start": "2027-01-30",
-        "end": "2027-02-06",
-        "replaced": "2026-11-08",
-        "why": "Wave 37 added: ethos rules from the neurodivergence report (Roger, 8 Nov 2026)"
+        "start": "2027-02-13",
+        "end": "2027-02-20",
+        "replaced": "2026-11-29",
+        "why": "Wave 38 added: semantic layers and the plain notation (owner, 29 Nov 2026)"
       }
     }
   ]
