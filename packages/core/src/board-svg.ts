@@ -10,6 +10,7 @@
 import { isolated } from './bidi.ts';
 import type { Board, BoardItem, BoardKind, Connector } from './board.ts';
 import { cardLines, cardOf, cardSaid } from './board-card.ts';
+import { pluginKind } from './board-plugins.ts';
 import { clashOf } from './board-clash.ts';
 import { orderOn, seenBoard, shownOn } from './board-layers.ts';
 import { glyphNamed } from './board-glyphs.ts';
@@ -69,7 +70,8 @@ const num = (x: number) => String(Math.round(x * 100) / 100);
 
 /** An item's box: its own size where written, else its kind's. */
 export function itemBox(item: BoardItem): Box {
-  const [w, h] = SIZES[item.kind];
+  const own = item.as ? pluginKind(item.as)?.size : undefined;
+  const [w, h] = own ? [own.w, own.h] : SIZES[item.kind];
   return { x: item.x, y: item.y, w: item.w ?? w, h: item.h ?? h };
 }
 
@@ -79,8 +81,9 @@ const meets = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.
 /** Whether box `a` lies wholly inside box `b`. */
 const inside = (a: Box, b: Box) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
 
-/** The kind of an item, in words. */
-const kindSaid = (kind: BoardKind) => word(`board.kind.${kind.toLowerCase() as Lowercase<BoardKind>}`);
+/** The kind of an item, in words: a plug-in's kind by the name it gave. */
+const kindSaid = (kind: BoardKind, as?: string) =>
+  (as && pluginKind(as)?.said) || word(`board.kind.${kind.toLowerCase() as Lowercase<BoardKind>}`);
 
 /** An item named in words: its kind and text, or its kind alone. */
 const glyphOf = (item: BoardItem) =>
@@ -99,7 +102,7 @@ const named = (item: BoardItem, board?: Board) => {
   if (item.kind === 'View' && board)
     return word('board.said', { kind: kindSaid(item.kind), text: viewSaid(board, item) });
   const text = item.kind === 'Card' ? cardSaid(cardOf(item)) : (glyphOf(item)?.said ?? item.text);
-  return text ? word('board.said', { kind: kindSaid(item.kind), text }) : kindSaid(item.kind);
+  return text ? word('board.said', { kind: kindSaid(item.kind, item.as), text }) : kindSaid(item.kind, item.as);
 };
 
 /** A board's items by id, and the connectors at each item in the order written: found once for all (board_speed). */
@@ -198,7 +201,7 @@ function itemSvg(board: Board, item: BoardItem, palette: Palette, joins: Joins, 
   // right to left, words start at the item's right edge and its marks swap sides; the item keeps its place
   const rtl = direction === 'rtl';
   const own = item.style && STYLE_HUES.includes(item.style) ? item.style : undefined;
-  const hue = own ?? HUES[item.kind];
+  const hue = own ?? (item.as ? pluginKind(item.as)?.hue : undefined) ?? HUES[item.kind];
   const fill = item.kind === 'Frame' || !hue ? 'none' : palette.fill(hue);
   const stroke = hue ? palette.blend(hue, STYLE.line_mix) : palette.edge;
   const look = formatOf(item);

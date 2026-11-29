@@ -8,7 +8,7 @@
 import type { ExtensionPoint, ThoughtKnotPlugin } from './plugins.ts';
 
 /** The version of the plug-in interface as a whole, as major.minor. */
-export const PLUGIN_API = '1.2';
+export const PLUGIN_API = '1.3';
 
 /** The version of each extension point, as major.minor. */
 export const POINT_VERSIONS: Readonly<Record<ExtensionPoint, string>> = Object.freeze({
@@ -25,6 +25,8 @@ export const POINT_VERSIONS: Readonly<Record<ExtensionPoint, string>> = Object.f
   syncstore: '1.0',
   transport: '1.0',
   identity: '1.0',
+  boardkinds: '1.0',
+  boardtemplates: '1.0',
 });
 
 const VERSION = /^(\d+)(?:\.(\d+))?$/;

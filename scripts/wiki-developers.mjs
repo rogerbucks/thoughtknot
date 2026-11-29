@@ -39,6 +39,9 @@ export const POINT_ABOUT = {
     'A way between devices, such as a relay or a local socket. It carries sealed messages whole and in order, and passes the transport contract.',
   identity:
     'A system that says who a person is, such as a company directory. It sees only a device’s public key, can only narrow what an invitation gives, and passes the identity contract.',
+  boardkinds:
+    'An item kind of the whiteboard, such as a poll, drawn and edited like a built-in kind it names, in its own size and a hue of the style.',
+  boardtemplates: 'A whiteboard template, named under its id: a board written as text that starts a new board.',
 };
 
 /** Where a requirement stands, as a mark and words: in the latest release, on main only, being built, or planned. */

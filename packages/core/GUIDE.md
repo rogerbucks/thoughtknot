@@ -1486,6 +1486,16 @@ The host does what needs a canvas, the file system or a dialog; the core decides
     `stopped()` lists it. A host may set its own limit and clock (`RegistryOptions`). The time is read after the call
     returns, so a call that never returns is not stopped here. A plug-in run apart is (TRUST-14, below).
 
+#### A board's own item kinds and templates
+
+The `boardkinds` and `boardtemplates` points add a board's own item kinds and templates, as data alone
+(plugin-board-points.ts, board_item_plugins):
+
+- A kind is drawn and edited like the built-in kind it names. It may have its own size and a hue of the style.
+- A template is a board written as text, and its id is its plug-in's own.
+- The registry lists them by `boardKinds()` and `boardTemplates()`. The host hands them to the board with
+  `useBoardPlugins` (board-plugins.ts).
+
 #### Versions of the interface and its points
 
 `plugin-versions.ts` holds `PLUGIN_API` and `POINT_VERSIONS`, each major.minor (plugin_point_versions, API-10):
