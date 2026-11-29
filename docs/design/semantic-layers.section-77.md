@@ -152,27 +152,27 @@ test record follows rule {Requirement, section: 77, slice: 10, level: must, laye
 test record follows rule -> section 77 : part of
 test record follows rule -> test test record follows rule : proved by
 
-block names table {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A graph line must name its block by one of the nine taught names, in any case, after a middle dot or a bar; each old role word must still read as the block the table gives it, and any other word must be shown as one problem naming the nearest block name, never read as data. It waits on open decisions D-03, D-17 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+block names table {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A graph line must name its block by one of the nine taught names, in any case, after a middle dot or a bar; each old role word must still read as the block the table gives it, and any other word must be shown as one problem naming the nearest block name, never read as data. It follows the readings adopted for D-03, D-17 of the semantic-layers review: D-03, a block that holds notation is format 2, and a block with no format stays format 1, the GQL form; D-17, BOARD and SKETCH read as Screen, excerpt and CHANGE SET stay as they are, and any-case matching holds for the nine new names only. (docs/design/semantic-layers.md)."}
 block names table -> section 77 : part of
 block names table -> test block names table : proved by
 
-gql or notation line {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The grammar file must hold the one rule that tells a GQL line from a notation line, with an agreement case for each line that could be read both ways. It waits on open decisions D-07 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+gql or notation line {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The grammar file must hold the one rule that tells a GQL line from a notation line, with an agreement case for each line that could be read both ways. It follows the readings adopted for D-07 of the semantic-layers review: D-07, one rule in the grammar file: a line is GQL when it opens with INSERT, MATCH or SET, or with a bracket then a name then a colon or a closing bracket, or sits under gql, and every other line is notation. (docs/design/semantic-layers.md)."}
 gql or notation line -> section 77 : part of
 gql or notation line -> test gql or notation line : proved by
 
-unread line stays {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing. It waits on open decisions D-13 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+unread line stays {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing. It follows the readings adopted for D-13 of the semantic-layers review: D-13, an unread line is a problem below an error, the rest of its block is read, an engine is given only the lines read, and a peer's edit is never refused for it. (docs/design/semantic-layers.md)."}
 unread line stays -> section 77 : part of
 unread line stays -> test unread line stays : proved by
 
-list values held {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A property must be able to hold a list of values, written in square brackets, and to be called type; the grammar file must say how each is stored, and a block in the old format must hash as before. It waits on open decisions D-15 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+list values held {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A property must be able to hold a list of values, written in square brackets, and to be called type; the grammar file must say how each is stored, and a block in the old format must hash as before. It follows the readings adopted for D-15 of the semantic-layers review: D-15, the projection gains a list form under the format bump, and the reader stores a Kinds type under another name. (docs/design/semantic-layers.md)."}
 list values held -> section 77 : part of
 list values held -> test list values held : proved by
 
-block says layer {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A block the app creates must open with the taught first line, naming its block and format, then a comment that names its layer and its job, written from one shared table. It waits on open decisions D-03, D-20 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+block says layer {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A block the app creates must open with the taught first line, naming its block and format, then a comment that names its layer and its job, written from one shared table. It follows the readings adopted for D-03, D-20 of the semantic-layers review: D-03, a block that holds notation is format 2, and a block with no format stays format 1, the GQL form; D-20, the layer line is written in the person's language and never matched by a reader. (docs/design/semantic-layers.md)."}
 block says layer -> section 77 : part of
 block says layer -> test block says layer : proved by
 
-gate settings per device {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The settings that gate an outside host, its ceilings, its classifications and the plug-ins it runs, must be read from a place kept on this device that no note, vault or model can write or choose. It waits on open decisions D-22 of the semantic-layers review, and is held until they are answered. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
+gate settings per device {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The settings that gate an outside host, its ceilings, its classifications and the plug-ins it runs, must be read from a place kept on this device that no note, vault or model can write or choose. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
 gate settings per device -> section 77 : part of
 gate settings per device -> test gate settings per device : proved by
 
@@ -180,7 +180,7 @@ host opens no hidden note {Requirement, section: 77, slice: 10, level: must, lay
 host opens no hidden note -> section 77 : part of
 host opens no hidden note -> test host opens no hidden note : proved by
 
-outside write needs press {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A host that cannot prove a person's own press must write a model's change only as a waiting proposal, and must offer the person-only tools only to a client that shows the person's page. It waits on open decisions D-22 of the semantic-layers review, and is held until they are answered. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
+outside write needs press {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A host that cannot prove a person's own press must write a model's change only as a waiting proposal, and must offer the person-only tools only to a client that shows the person's page. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
 outside write needs press -> section 77 : part of
 outside write needs press -> test outside write needs press : proved by
 
@@ -200,11 +200,11 @@ outside graph limited {Requirement, section: 77, slice: 10, level: must, layer: 
 outside graph limited -> section 77 : part of
 outside graph limited -> test outside graph limited : proved by
 
-allowed places setting {Requirement, section: 77, slice: 10, level: must, layer: semantic model, rule: "Each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path. It waits on open decisions D-22 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+allowed places setting {Requirement, section: 77, slice: 10, level: must, layer: semantic model, rule: "Each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. (docs/design/semantic-layers.md)."}
 allowed places setting -> section 77 : part of
 allowed places setting -> test allowed places setting : proved by
 
-kinds declare properties {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A Kinds block must be able to declare a property with its owner, its type, its list and whether it is required, and a link type with its two ends and its direction, and to say which standard term a kind matches. It waits on open decisions D-15, D-16 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+kinds declare properties {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A Kinds block must be able to declare a property with its owner, its type, its list and whether it is required, and a link type with its two ends and its direction, and to say which standard term a kind matches. It follows the readings adopted for D-15, D-16 of the semantic-layers review: D-15, the projection gains a list form under the format bump, and the reader stores a Kinds type under another name; D-16, each old word still reads and only the new word is taught, and when both are written the new one wins and the clash is shown. (docs/design/semantic-layers.md)."}
 kinds declare properties -> section 77 : part of
 kinds declare properties -> test kinds declare properties : proved by
 
@@ -212,7 +212,7 @@ link type direction {Requirement, section: 77, slice: 10, level: must, layer: on
 link type direction -> section 77 : part of
 link type direction -> test link type direction : proved by
 
-list entry identity {Requirement, section: 77, slice: 10, level: must, layer: taxonomy, rule: "An entry must be identified within its list, so the same word in two lists is two entries, and the grammar file must say how a list's top entries, order and other names are stored. It waits on open decisions D-30 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+list entry identity {Requirement, section: 77, slice: 10, level: must, layer: taxonomy, rule: "An entry must be identified within its list, so the same word in two lists is two entries, and the grammar file must say how a list's top entries, order and other names are stored. It follows the readings adopted for D-30 of the semantic-layers review: D-30, an entry is identified within its list, a top entry is skos:hasTopConcept, order fixed is listed as dropped, and a note gives or is given a base address for export. (docs/design/semantic-layers.md)."}
 list entry identity -> section 77 : part of
 list entry identity -> test list entry identity : proved by
 
@@ -228,7 +228,7 @@ lens questions words {Requirement, section: 77, slice: 10, level: must, layer: s
 lens questions words -> section 77 : part of
 lens questions words -> test lens questions words : proved by
 
-story screen blocks {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "A Story block must hold stories as numbered steps and a Screen block the screens; a kept walk must be written there with the AI mark on its first line, the old tour, board and sketch blocks must still read, and replacing a story must show what is lost first. It waits on open decisions D-17, D-18 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+story screen blocks {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "A Story block must hold stories as numbered steps and a Screen block the screens; a kept walk must be written there with the AI mark on its first line, the old tour, board and sketch blocks must still read, and replacing a story must show what is lost first. It follows the readings adopted for D-17, D-18 of the semantic-layers review: D-17, BOARD and SKETCH read as Screen, excerpt and CHANGE SET stay as they are, and any-case matching holds for the nine new names only; D-18, Story is presentation. (docs/design/semantic-layers.md)."}
 story screen blocks -> section 77 : part of
 story screen blocks -> test story screen blocks : proved by
 
@@ -244,23 +244,23 @@ ask catalogue {Requirement, section: 77, slice: 10, level: should, layer: semant
 ask catalogue -> section 77 : part of
 ask catalogue -> test ask catalogue : proved by
 
-one fingerprint {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A use source, a shared Lists or Numbers file and a data set version should share one content fingerprint and one answer to ""changed since"". It waits on open decisions D-23 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+one fingerprint {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A use source, a shared Lists or Numbers file and a data set version should share one content fingerprint and one answer to ""changed since"". It follows the readings adopted for D-23 of the semantic-layers review: D-23, a source's accepted fingerprint is kept on the device, and the note carries the version only. (docs/design/semantic-layers.md)."}
 one fingerprint -> section 77 : part of
 one fingerprint -> test one fingerprint : proved by
 
-builtin word clashes {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "A name in the code or a shipped schema that is now a built-in word should be renamed, or recorded as a plain kind outside its block. It waits on open decisions D-28 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+builtin word clashes {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "A name in the code or a shipped schema that is now a built-in word should be renamed, or recorded as a plain kind outside its block. It follows the readings adopted for D-28 of the semantic-layers review: D-28, decision@1 keeps its Question as a plain kind outside a Questions block, and the two code names are renamed. (docs/design/semantic-layers.md)."}
 builtin word clashes -> section 77 : part of
 builtin word clashes -> test builtin word clashes : proved by
 
-ai paths one shape {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Every path a model proposes through, the editor's ask, the propose tool, the MCP server, the Cowork script and a plug-in provider, must take the one answer shape and run the one set of checks. (provisional: this rests on notation-first answers (draft PR 2500), and may change with it.) It waits on open decisions D-04, D-06, D-31 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+ai paths one shape {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Every path a model proposes through, the editor's ask, the propose tool, the MCP server, the Cowork script and a plug-in provider, must take the one answer shape and run the one set of checks. (provisional: this rests on notation-first answers (draft PR 2500), and may change with it.) It follows the readings adopted for D-04, D-06, D-31 of the semantic-layers review: D-04, PR 2500 is merged, so the rule says what the design on main says; D-06, notation lines for what is added, and the JSON form with optional quote, certainty, reason, remove and question beside the line for edits and for text to graph; D-31, line_to_gql_skill says the same rewritten line. (docs/design/semantic-layers.md)."}
 ai paths one shape -> section 77 : part of
 ai paths one shape -> test ai paths one shape : proved by
 
-ai edit answer shape {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The answer shape must be able to say that a thing or a link is removed or changed, how sure the model is, what each line rests on and the words it came from, and to ask one question back. (provisional: this rests on notation-first answers (draft PR 2500), and may change with it.) It waits on open decisions D-06 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+ai edit answer shape {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The answer shape must be able to say that a thing or a link is removed or changed, how sure the model is, what each line rests on and the words it came from, and to ask one question back. (provisional: this rests on notation-first answers (draft PR 2500), and may change with it.) It follows the readings adopted for D-06 of the semantic-layers review: D-06, notation lines for what is added, and the JSON form with optional quote, certainty, reason, remove and question beside the line for edits and for text to graph. (docs/design/semantic-layers.md)."}
 ai edit answer shape -> section 77 : part of
 ai edit answer shape -> test ai edit answer shape : proved by
 
-ai answer card rules {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "An answer must be refused, with one fixed code, when it gives a block header twice, goes past the answer limit, writes the AI mark or any comment but the headers; the limits must come from the grammar file. It waits on open decisions D-24 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+ai answer card rules {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "An answer must be refused, with one fixed code, when it gives a block header twice, goes past the answer limit, writes the AI mark or any comment but the headers; the limits must come from the grammar file. It follows the readings adopted for D-24 of the semantic-layers review: D-24, the grammar file holds the reader's limit, a host may set a lower one for review and answers it with over_limit, and a host may cap an AI line. (docs/design/semantic-layers.md)."}
 ai answer card rules -> section 77 : part of
 ai answer card rules -> test ai answer card rules : proved by
 
@@ -268,7 +268,7 @@ ai reads notation {Requirement, section: 77, slice: 10, level: must, layer: sema
 ai reads notation -> section 77 : part of
 ai reads notation -> test ai reads notation : proved by
 
-card from every host {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each outside host must give a model the generated card, the format version and the sources on hand, built from the grammar file and never copied by hand. (provisional: this the list of sources rests on use_line (draft PR 2500), and may change with it.) It waits on open decisions D-19 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+card from every host {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each outside host must give a model the generated card, the format version and the sources on hand, built from the grammar file and never copied by hand. (provisional: this the list of sources rests on use_line (draft PR 2500), and may change with it.) It follows the readings adopted for D-19 of the semantic-layers review: D-19, one table of taught forms in the grammar file, and the card's is that table less the group forms. (docs/design/semantic-layers.md)."}
 card from every host -> section 77 : part of
 card from every host -> test card from every host : proved by
 
@@ -276,11 +276,11 @@ provider takes schema retry {Requirement, section: 77, slice: 10, level: must, l
 provider takes schema retry -> section 77 : part of
 provider takes schema retry -> test provider takes schema retry : proved by
 
-ai mark model id {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each host must give the core the id of the model that answered, and where it cannot the mark must say so in one fixed form. It waits on open decisions D-12 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+ai mark model id {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each host must give the core the id of the model that answered, and where it cannot the mark must say so in one fixed form. It follows the readings adopted for D-12 of the semantic-layers review: D-12, the mark is written alone and the old properties still read, a host passes the model id, and where it cannot the mark says unknown model. (docs/design/semantic-layers.md)."}
 ai mark model id -> section 77 : part of
 ai mark model id -> test ai mark model id : proved by
 
-proposal by block {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each proposed change must name its block and may be a notation line; the review must group changes by layer, kinds before the things that use them, and a change's id must stay the same however it is written. It waits on open decisions D-06 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+proposal by block {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Each proposed change must name its block and may be a notation line; the review must group changes by layer, kinds before the things that use them, and a change's id must stay the same however it is written. It follows the readings adopted for D-06 of the semantic-layers review: D-06, notation lines for what is added, and the JSON form with optional quote, certainty, reason, remove and question beside the line for edits and for text to graph. (docs/design/semantic-layers.md)."}
 proposal by block -> section 77 : part of
 proposal by block -> test proposal by block : proved by
 
@@ -296,11 +296,11 @@ ai refusal in words {Requirement, section: 77, slice: 10, level: must, layer: se
 ai refusal in words -> section 77 : part of
 ai refusal in words -> test ai refusal in words : proved by
 
-mcp ask and propose {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The local MCP server should let an outside model run a named lens or metric and propose a change in the one answer shape, as a waiting proposal. It waits on open decisions D-06, D-22 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+mcp ask and propose {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The local MCP server should let an outside model run a named lens or metric and propose a change in the one answer shape, as a waiting proposal. It follows the readings adopted for D-06, D-22 of the semantic-layers review: D-06, notation lines for what is added, and the JSON form with optional quote, certainty, reason, remove and question beside the line for edits and for text to graph; D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. (docs/design/semantic-layers.md)."}
 mcp ask and propose -> section 77 : part of
 mcp ask and propose -> test mcp ask and propose : proved by
 
-parcel keeps typed lines {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A boundary parcel must redact line by line and keep every other line as typed, in every block, find AI work by the mark as well as the old properties, and list any mark or source it drops. It waits on open decisions D-11, D-12 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+parcel keeps typed lines {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A boundary parcel must redact line by line and keep every other line as typed, in every block, find AI work by the mark as well as the old properties, and list any mark or source it drops. It follows the readings adopted for D-11, D-12 of the semantic-layers review: D-11, readers drop every comment but the two reserved mark forms, which they return as provenance outside the graph and the canonical hash; D-12, the mark is written alone and the old properties still read, a host passes the model id, and where it cannot the mark says unknown model. (docs/design/semantic-layers.md)."}
 parcel keeps typed lines -> section 77 : part of
 parcel keeps typed lines -> test parcel keeps typed lines : proved by
 
@@ -312,19 +312,19 @@ repo pull reads layers {Requirement, section: 77, slice: 10, level: must, layer:
 repo pull reads layers -> section 77 : part of
 repo pull reads layers -> test repo pull reads layers : proved by
 
-export name address {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A note must give, or be given, the base address its own kinds and entries are written under in an OWL, SHACL or SKOS export. It waits on open decisions D-30 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+export name address {Requirement, section: 77, slice: 10, level: must, layer: ontology, rule: "A note must give, or be given, the base address its own kinds and entries are written under in an OWL, SHACL or SKOS export. It follows the readings adopted for D-30 of the semantic-layers review: D-30, an entry is identified within its list, a top entry is skos:hasTopConcept, order fixed is listed as dropped, and a note gives or is given a base address for export. (docs/design/semantic-layers.md)."}
 export name address -> section 77 : part of
 export name address -> test export name address : proved by
 
-view says layer {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "Every card, pane, tool answer and shared page must say, in words, which graph and which layer it reads, and the presentation blocks of one graph must be shown as one group. It waits on open decisions D-21 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+view says layer {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "Every card, pane, tool answer and shared page must say, in words, which graph and which layer it reads, and the presentation blocks of one graph must be shown as one group. It follows the readings adopted for D-21 of the semantic-layers review: D-21, tabs are named by block, Layers stays for the board, and the sync stack's parts are tiers. (docs/design/semantic-layers.md)."}
 view says layer -> section 77 : part of
 view says layer -> test view says layer : proved by
 
-layer word one meaning {Requirement, section: 77, slice: 10, level: should, layer: presentation, rule: "One word on screen should mean one thing: the choice for the five layers, a board's layers and a view's parts should be recorded in the glossary before tabs ship. It waits on open decisions D-21 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+layer word one meaning {Requirement, section: 77, slice: 10, level: should, layer: presentation, rule: "One word on screen should mean one thing: the choice for the five layers, a board's layers and a view's parts should be recorded in the glossary before tabs ship. It follows the readings adopted for D-21 of the semantic-layers review: D-21, tabs are named by block, Layers stays for the board, and the sync stack's parts are tiers. (docs/design/semantic-layers.md)."}
 layer word one meaning -> section 77 : part of
 layer word one meaning -> test layer word one meaning : proved by
 
-layer tabs calm {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The tabs must open on Things, keep one fixed order, show a layer only when its block exists, remember the last tab for each note, give a way back to the note, and every host must show each tab the core lists. It waits on open decisions D-34 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+layer tabs calm {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The tabs must open on Things, keep one fixed order, show a layer only when its block exists, remember the last tab for each note, give a way back to the note, and every host must show each tab the core lists. It follows the readings adopted for D-34 of the semantic-layers review: D-34, a phone picks the layer from a menu in the bar, and Drawing and Text stay the only tabs. (docs/design/semantic-layers.md)."}
 layer tabs calm -> section 77 : part of
 layer tabs calm -> test layer tabs calm : proved by
 
@@ -364,7 +364,7 @@ unread line plain words {Requirement, section: 77, slice: 10, level: must, layer
 unread line plain words -> section 77 : part of
 unread line plain words -> test unread line plain words : proved by
 
-ai mark chip {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The AI mark must be drawn as a small chip with a sign and words, never by colour alone, with a bracket over the lines a first-line mark covers. It waits on open decisions D-11 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+ai mark chip {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The AI mark must be drawn as a small chip with a sign and words, never by colour alone, with a bracket over the lines a first-line mark covers. It follows the readings adopted for D-11 of the semantic-layers review: D-11, readers drop every comment but the two reserved mark forms, which they return as provenance outside the graph and the canonical hash. (docs/design/semantic-layers.md)."}
 ai mark chip -> section 77 : part of
 ai mark chip -> test ai mark chip : proved by
 
@@ -372,11 +372,11 @@ condition builder words {Requirement, section: 77, slice: 10, level: must, layer
 condition builder words -> section 77 : part of
 condition builder words -> test condition builder words : proved by
 
-screen layout rail {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The diagram rail must be split into what picture is shown and how a graph is laid out, each choice writing its taught line to the Screen or Layout block, with every item kept in a fixed place. It waits on open decisions D-29 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+screen layout rail {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The diagram rail must be split into what picture is shown and how a graph is laid out, each choice writing its taught line to the Screen or Layout block, with every item kept in a fixed place. It follows the readings adopted for D-29 of the semantic-layers review: D-29, screens are graph, table, timeline and board, and layouts of a graph are network, tree, flow, radial and lanes. (docs/design/semantic-layers.md)."}
 screen layout rail -> section 77 : part of
 screen layout rail -> test screen layout rail : proved by
 
-style block split {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "Each thing an old style block holds must still read there and be offered a move to its own block, a saved filter or query to Questions, a diagram type to Screen, a placement to Layout and a look to Looks, shown first and never made by itself. It waits on open decisions D-17, D-29 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+style block split {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "Each thing an old style block holds must still read there and be offered a move to its own block, a saved filter or query to Questions, a diagram type to Screen, a placement to Layout and a look to Looks, shown first and never made by itself. It follows the readings adopted for D-17, D-29 of the semantic-layers review: D-17, BOARD and SKETCH read as Screen, excerpt and CHANGE SET stay as they are, and any-case matching holds for the nine new names only; D-29, screens are graph, table, timeline and board, and layouts of a graph are network, tree, flow, radial and lanes. (docs/design/semantic-layers.md)."}
 style block split -> section 77 : part of
 style block split -> test style block split : proved by
 
@@ -384,19 +384,19 @@ name merge shown {Requirement, section: 77, slice: 10, level: must, layer: knowl
 name merge shown -> section 77 : part of
 name merge shown -> test name merge shown : proved by
 
-old words still read {Requirement, section: 77, slice: 10, level: must, layer: semantic model, rule: "A word the design renames, is to formula, place to file, query to the Questions words, must still read in an old note; only the new word is taught, and when both are written the new one wins and the clash is shown. It waits on open decisions D-16 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+old words still read {Requirement, section: 77, slice: 10, level: must, layer: semantic model, rule: "A word the design renames, is to formula, place to file, query to the Questions words, must still read in an old note; only the new word is taught, and when both are written the new one wins and the clash is shown. It follows the readings adopted for D-16 of the semantic-layers review: D-16, each old word still reads and only the new word is taught, and when both are written the new one wins and the clash is shown. (docs/design/semantic-layers.md)."}
 old words still read -> section 77 : part of
 old words still read -> test old words still read : proved by
 
-old note tidy once {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A note that holds a shape the notation dropped, such as Mermaid's A[Alice], must show one problem that names the Tidy command, and the tidy must show its change first and be undone as any edit is. It waits on open decisions D-10 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+old note tidy once {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A note that holds a shape the notation dropped, such as Mermaid's A[Alice], must show one problem that names the Tidy command, and the tidy must show its change first and be undone as any edit is. It follows the readings adopted for D-10 of the semantic-layers review: D-10, a tidy is never offered by itself, and a note with dropped shapes shows one problem that names the Tidy command. (docs/design/semantic-layers.md)."}
 old note tidy once -> section 77 : part of
 old note tidy once -> test old note tidy once : proved by
 
-typing aids gql only {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The comma and the colon the editor adds as a person types should be added only on a line read as GQL, never on a notation line. It waits on open decisions D-35 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+typing aids gql only {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The comma and the colon the editor adds as a person types should be added only on a line read as GQL, never on a notation line. It follows the readings adopted for D-35 of the semantic-layers review: D-35, the typing aids stay, on lines read as GQL only. (docs/design/semantic-layers.md)."}
 typing aids gql only -> section 77 : part of
 typing aids gql only -> test typing aids gql only : proved by
 
-fence name second {Requirement, section: 77, slice: 10, level: may, layer: semantic layer, rule: "A graph block could be read under a second fence name beside gql, or the design should say that the name stays. It waits on open decisions D-33 of the semantic-layers review, and is held until they are answered. (docs/design/semantic-layers.md)."}
+fence name second {Requirement, section: 77, slice: 10, level: may, layer: semantic layer, rule: "A graph block could be read under a second fence name beside gql, or the design should say that the name stays. It follows the readings adopted for D-33 of the semantic-layers review: D-33, the fence keeps the name gql, and the design says so. (docs/design/semantic-layers.md)."}
 fence name second -> section 77 : part of
 fence name second -> test fence name second : proved by
 
