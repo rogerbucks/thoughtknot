@@ -1343,6 +1343,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (kind_tree:Requirement {section: '77', slice: 10, level: 'must', rule: 'A kind may be a narrower kind of another by a SUBKIND_OF link between the two kinds, and must inherit the properties and link rules the broader kind declares. A loop of SUBKIND_OF links must be shown as a problem naming the loop (docs/design/semantic-layers.md).'}),
 (model_block:Requirement {section: '77', slice: 10, level: 'must', rule: 'A Numbers block must hold calculated values, quantities, column mappings, metrics and dimensions, and name each data set it uses; a DataSet must stay a thing in the data block (data_set_reference). A declaration still in a schema must still read, and a move to the Numbers block must be offered, never made by itself. (docs/design/semantic-layers.md).'}),
 (metric_named:Requirement {section: '77', slice: 10, level: 'must', rule: 'A metric must be a named total, defined once in the Numbers block, that a lens, a board, a filter and an AI ask for by name, and every one of them must get the same value. (docs/design/semantic-layers.md).'}),
+(notation_read_directly:Requirement {section: '77', slice: 10, level: 'must', rule: 'Both readers must read the plain notation as typed, in every layer, and a line must take its layer from the block it sits in. GQL must be a view of the notation, shown on request, never the stored line (docs/design/semantic-layers.md).'}),
 (look_rule_checked:Requirement {section: '56', slice: 10, level: 'must', rule: 'A look set by a rule that changes only colour must be warned of, with an offer to add a shape, an icon, a line or a badge (rule_look_not_colour_alone); the look of a kind itself is not warned of. (docs/design/semantic-layers.md).'}),
 // ── Tests ──
 (test_layout_parity:Test {proves: 'the core layout source matches graph_svg.py for every vault graph', where: 'outside the repo', status: 'written'}),
@@ -2337,6 +2338,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (test_kind_tree:Test {proves: 'a narrower kind inherits the properties and link rules of its broader kind, and a loop of SUBKIND_OF links is a problem naming the loop', file: 'test/kind-tree.test.js', where: 'repo', status: 'planned'}),
 (test_model_block:Test {proves: 'a Numbers block declares measures, metrics and dimensions over a named DataSet, and a schema declaration still reads and is offered a move', file: 'test/model-block.test.js', where: 'repo', status: 'planned'}),
 (test_metric_named:Test {proves: 'a metric named by a lens, a board and a filter gives the same value to each', file: 'test/metric-named.test.js', where: 'repo', status: 'planned'}),
+(test_notation_read_directly:Test {proves: 'a note in the plain notation reads to the same graph in both readers with no stored GQL, and the same line reads by the layer of its block', file: 'test/notation-read-directly.test.js', where: 'repo', status: 'planned'}),
 (test_look_rule_checked:Test {proves: 'a colour-only look by rule is warned of with the offer, and a kind colour is not', file: 'test/look-rule-checked.test.js', where: 'repo', status: 'planned'}),
 // ── Open questions ──
 (q_01_ai_interface:Question {num: 'Q-01', slice: 8, text: 'How does the graph mesh connect to external AI tools: through MCP, an API, or file export?', answer: 'Through MCP: a local MCP server built from the library release, with an MCP App for drawing graphs and taking decisions in Claude (mcp_app); an API or file export may follow.', answered: '2026-10-19'}),
@@ -2374,8 +2376,8 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (q_33_presentation_band:Question {num: 'Q-33', slice: 10, text: 'Is presentation (looks, layout, themes and boards) a band of its own beside the five layers, or part of the semantic layer?', answer: 'A band of its own beside the five layers. A look never changes meaning.', answered: '2026-11-29'}),
 (q_34_model_home:Question {num: 'Q-34', slice: 10, text: 'Where are calculated values and DataSet references declared: in a MODEL block of their own, or where they are now, in the schema and the data block?', answer: 'Split. Calculated values and quantities move to a Numbers block, with metrics and dimensions. A DataSet stays a thing in the data block, and the Numbers block names it. Old notes still read, and a move is offered, never made by itself.', answered: '2026-11-29'}),
 (q_35_taxonomy_skos:Question {num: 'Q-35', slice: 10, text: 'Does the taxonomy align with SKOS by name, its concepts and broader links matching skos:Concept and skos:broader?', answer: 'Yes. Lists take the SKOS shape: entries, broader links, schemes and top entries, with no loops, which is stricter than SKOS.', answered: '2026-11-29'}),
-(q_36_notation_read:Question {num: 'Q-36', slice: 10, text: 'Do both readers read the plain notation directly as typed, with GQL only a view, or is each line converted once to GQL?'}),
-(q_37_line_layer:Question {num: 'Q-37', slice: 10, text: 'How is a line\'s layer given: by the block it sits in, or by the shape of the sentence?'}),
+(q_36_notation_read:Question {num: 'Q-36', slice: 10, text: 'Do both readers read the plain notation directly as typed, with GQL only a view, or is each line converted once to GQL?', answer: 'Directly. Both readers read the plain notation as typed, and GQL is a view shown on request.', answered: '2026-11-29'}),
+(q_37_line_layer:Question {num: 'Q-37', slice: 10, text: 'How is a line\'s layer given: by the block it sits in, or by the shape of the sentence?', answer: 'By its block. Each block names its layer on its first line, and Things is the default. On a screen, the block is a layer tab.', answered: '2026-11-29'}),
 (q_38_group_links:Question {num: 'Q-38', slice: 10, text: 'What does a group link to: the first thing of each item, or every thing in it?'}),
 (q_39_presentation_bands:Question {num: 'Q-39', slice: 10, text: 'How many bands does presentation have: one, two, or four (Story, Screen, Layout and Look)?', answer: 'Four: Story (paths and steps), Screen (which picture is shown), Layout (where each thing sits) and Looks (colour, shape, icon and theme).', answered: '2026-11-29'}),
 // ── Links ──
@@ -4266,6 +4268,8 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (model_block)-[:PROVED_BY]->(test_model_block),
 (metric_named)-[:PART_OF]->(section_77),
 (metric_named)-[:PROVED_BY]->(test_metric_named),
+(notation_read_directly)-[:PART_OF]->(section_77),
+(notation_read_directly)-[:PROVED_BY]->(test_notation_read_directly),
 (look_rule_checked)-[:PART_OF]->(section_56),
 (look_rule_checked)-[:PROVED_BY]->(test_look_rule_checked),
 (format_html_sandboxed)-[:PROVED_BY]->(test_format_html_sandboxed),
