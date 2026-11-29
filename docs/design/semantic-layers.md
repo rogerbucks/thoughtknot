@@ -469,6 +469,11 @@ All on 29 Nov 2026, from the adversarial review.
   and web addresses the person adds by hand in settings, never in a note. Anything else is refused with the reason. That covers `..` out of an allowed place, another absolute path, a link that resolves elsewhere, and an address not on the list.
 - **Web data is still fetched only on request.** An allowed web address keeps `data_set_access`: fetched when asked,
   with the host's sign-in, no password in a note, and nothing above the note's classification.
+- **Sources carry a version, as schemas do.** Picked the same day. `use finance@1` stays on version 1 until a move is
+  offered and accepted (`schema_version_moves`). A bare `use finance` reads the newest and offers to pin it, never
+  automatically. A clash of names warns, with both sources shown.
+- **A web address in `use` is a name, not a fetch.** `use foaf = http://xmlns.com/foaf/0.1/` names the source only. It
+  is fetched only from an allowed place, and only on request.
 
 ### Still open
 
@@ -642,7 +647,7 @@ Asked by the owner on 29 Nov 2026. Provisional.
   after a key, it gives a property. Spaced after a link, it gives the link type. At the end of a line, it opens a
   group. In a Lists block, it gives entries.
 - **A colon with no spaces names a source.** `finance:Account` and `foaf:Person` read alike. A note names its sources
-  once, as `use finance` or `use foaf = http://xmlns.com/foaf/0.1/`. Names stay plain until two sources clash.
+  once, as `use finance@1` or `use foaf = http://xmlns.com/foaf/0.1/`. Names stay plain until two sources clash.
 - **A value may hold a colon.** After a key, `10:30` or a web address is one value.
 
 ### How the layers make it simple
@@ -1031,6 +1036,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
 - **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **source_versioned.** A source named by `use` carries a version, kept until a move is accepted; an address is a name.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
 - **notation_readers_agree.** Both readers read every notation case to the same graph before either ships it.
 - **notation_taught_form.** Help and examples use one form per job, every form reads, and a tidy is only on request.
