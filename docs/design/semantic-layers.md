@@ -8,9 +8,9 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Nine decisions are still open: five from the
-design, four from a review. Others were decided after an adversarial review. Nothing is built, and no spec rule is changed
-yet.
+owner first picked option B, staged, then option C, the same day. Eight decisions are still open: four from the
+design, four from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
+draft PR.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
 and file named here. This file is its source.
@@ -34,7 +34,7 @@ and file named here. This file is its source.
   11 to 16 weeks in all. All estimates.
 - **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
   layer adds only a short list of its own words.
-- **Nine decisions are still open: five from the design, four from the review.** Where they matter, this design uses its own proposal, marked provisional.
+- **Eight decisions are still open: four from the design, four from the review.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
   eight more open decisions.
 
@@ -393,6 +393,9 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
 
 - **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The
   TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.
+- **The kind tree is in the ontology (Q-32).** Picked by the owner on 29 Nov 2026. A kind is a narrower kind of another
+  by SUBKIND_OF, in the Kinds block, and inherits what it declares, as `rdfs:subClassOf` does. Lists hold categories.
+
 ### Decided from the review: the notation
 
 All on 29 Nov 2026, from the adversarial review.
@@ -488,8 +491,6 @@ All on 29 Nov 2026, from the adversarial review.
 
 Until each is decided, this design uses its own proposal, marked provisional.
 
-- **Open: the kind tree.** In the ontology, as recommended, or in the taxonomy, as first proposed. Provisional: the
-  ontology, by SUBKIND_OF.
 - **Open: presentation.** A sixth band beside the stack, as recommended, or part of the semantic layer. Provisional: a
   band of its own.
 - **Open: where calculated values are declared.** Moved to the MODEL block, or left in the schema. Provisional: the
@@ -1056,7 +1057,7 @@ A list only. None is applied. Names in bold are proposed.
 
 - **Q-31.** Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option C, after first
   picking B, staged.
-- **Q-32.** Where the kind tree lives.
+- **Q-32.** Where the kind tree lives. Answered by the owner on 29 Nov 2026: the ontology, by SUBKIND_OF.
 - **Q-33.** Whether presentation is a band of its own.
 - **Q-34.** Where calculated values and DataSet references are declared.
 - **Q-35.** Whether the taxonomy aligns with SKOS.
