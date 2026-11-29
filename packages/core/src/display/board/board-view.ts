@@ -33,6 +33,7 @@ import { BoardInk } from './board-ink.ts';
 import { FormatBar } from './board-format-bar.ts';
 import { bindDrop } from './board-images.ts';
 import type { BoardHost } from './board-host.ts';
+import { readInHostDirection } from '../host.ts';
 import { born, current, keep, keptOf, placeFrom, saying } from './board-kept.ts';
 import { listProblems } from './board-problems.ts';
 import { recorded, undoKey } from './board-undo.ts';
@@ -85,7 +86,8 @@ class BoardView {
     const was = keptOf(host.key);
     this.cursor = was?.cursor ?? NO_CURSOR;
     this.readOnly = !host.write && !host.together;
-    const root = el.createDiv({ cls: ['thoughtknot', 'thoughtknot-board'] });
+    // the board's bars, lists and fields read in the host's direction; its picture keeps the screen's (board_look_and_direction)
+    const root = readInHostDirection(el.createDiv({ cls: ['thoughtknot', 'thoughtknot-board'] }));
     const helpId = `thoughtknot-board-help-${(boardsShown += 1)}`;
     this.vp = root.createDiv({
       cls: 'thoughtknot-viewport',
