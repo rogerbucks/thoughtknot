@@ -140,7 +140,7 @@ export function isolatedPlugin(port: PluginPort, options: IsolatedOptions): Prom
           const run = (...args: unknown[]) => call(handle, args);
           const own = { ...fields } as Record<string, unknown>;
           const add = to.add as (t: unknown) => void;
-          if (point === 'theme') add(own);
+          if (point === 'theme' || point === 'boardkinds' || point === 'boardtemplates') add(own);
           else if (point === 'storage') {
             const open = (): NoteStorage => {
               const store = ++stores;

@@ -5,6 +5,7 @@
 import gs from '@thoughtknot/graph-spec';
 import type { Value } from '@thoughtknot/graph-spec';
 import { boardOf } from './blocks.ts';
+import { pluginKind, pluginKindNames } from './board-plugins.ts';
 import { quoted } from './lock.ts';
 import type { Problem } from './note-reading.ts';
 import { readBlocks, REREAD_BUDGET } from './partial-read.ts';
@@ -23,6 +24,8 @@ export type BoardKind = (typeof BOARD_KINDS)[number];
 export interface BoardItem {
   id: string;
   kind: BoardKind;
+  /** The kind a plug-in added, as the board writes it, where it is one: `kind` is then the built-in it is like. */
+  as?: string;
   x: number;
   y: number;
   w?: number;
@@ -104,11 +107,11 @@ export function readBoard(text: string, things?: Set<string>, block = 0): { boar
   return readItems(
     text,
     boardOf(text),
-    KINDS,
+    new Set([...KINDS, ...pluginKindNames()]),
     (kind, id) => ({
       code: 'GN901',
       message: word('board.kind-unknown', { kind, id }),
-      fix: word('board.kind-unknown.fix', { kinds: BOARD_KINDS.join(', ') }),
+      fix: word('board.kind-unknown.fix', { kinds: [...BOARD_KINDS, ...pluginKindNames()].join(', ') }),
     }),
     things,
     block,
@@ -160,7 +163,15 @@ export function readItems(
     }
     const whole = (v: Value | undefined) => typeof v === 'number' && Number.isInteger(v);
     if (!whole(props.x) || !whole(props.y)) problem(at, 'GN902', word('board.place', { id }), word('board.place.fix'));
-    const item: BoardItem = { id, kind: kind as BoardKind, x: placeOf(props.x), y: placeOf(props.y), more: {} };
+    const own = layered ? pluginKind(kind) : undefined; // a plug-in's kind, read as the built-in it is like
+    const item: BoardItem = {
+      id,
+      kind: (own?.like ?? kind) as BoardKind,
+      x: placeOf(props.x),
+      y: placeOf(props.y),
+      more: {},
+    };
+    if (own) item.as = own.name;
     for (const key of NUMBERS.slice(2)) if (typeof props[key] === 'number') item[key] = Math.round(props[key]);
     for (const key of TEXTS) if (typeof props[key] === 'string') item[key] = props[key];
     if (typeof props.locked === 'boolean') item.locked = props.locked;
@@ -262,7 +273,7 @@ export function itemGql(item: BoardItem): string {
   for (const key of TEXTS) if (item[key] !== undefined) props.push(`${key}: ${quoted(item[key])}`);
   if (item.locked !== undefined) props.push(`locked: ${item.locked}`);
   for (const [key, v] of Object.entries(item.more)) props.push(`${key}: ${valueGql(v)}`);
-  return `(${item.id}:${item.kind} {${props.join(', ')}})`;
+  return `(${item.id}:${item.as ?? item.kind} {${props.join(', ')}})`;
 }
 
 /**

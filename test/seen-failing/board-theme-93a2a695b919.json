@@ -1,0 +1,6 @@
+{
+  "file": "test/board-theme.test.js",
+  "test": "the board’s look follows the design tokens > each board rule of the sheet names its colours by token or by the system’s colour alone",
+  "seen_failing_first": false,
+  "evidence": "A guard on what was already right: the board's rules named their colours by token before this change, and this holds them to it."
+}

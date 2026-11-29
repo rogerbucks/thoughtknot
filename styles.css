@@ -190,6 +190,26 @@
   .thoughtknot-svg :is(g.is-selected, g.node:focus-visible) > :is(path, polygon, ellipse) {
     stroke: Highlight !important;
   }
+  /* a board's items, connectors and arrows, the chosen or focused item in the highlight (board_look_and_direction) */
+  .thoughtknot-svg [data-item] > rect:not([fill='none']) {
+    fill: Canvas !important;
+  }
+  .thoughtknot-svg [data-item] > rect {
+    stroke: CanvasText !important;
+  }
+  .thoughtknot-svg [data-item] > path {
+    stroke: CanvasText !important;
+  }
+  .thoughtknot-svg [data-connector] > :is(line, path) {
+    stroke: CanvasText !important;
+  }
+  .thoughtknot-svg marker path {
+    fill: CanvasText !important;
+  }
+  .thoughtknot-board g.is-chosen > rect,
+  .thoughtknot-board g.is-focused > rect {
+    stroke: Highlight !important;
+  }
   /* the editor's field is see-through text over its coloured picture: forced, its text would show twice */
   .thoughtknot-editor textarea.thoughtknot-text {
     forced-color-adjust: none;

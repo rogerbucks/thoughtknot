@@ -12,4 +12,6 @@ export const VALUES_LATER = [
   'lineWithGql',
   'looseLine',
   'noteWithoutLine',
+  // board item kinds and templates a plug-in adds, handed to the board by the host (ES§45, board_item_plugins), 29 Nov 2026
+  'useBoardPlugins',
 ];
