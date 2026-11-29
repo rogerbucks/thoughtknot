@@ -8,8 +8,8 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Eight decisions are still open: four from the
-design, four from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
+owner first picked option B, staged, then option C, the same day. Six decisions are still open: three from the
+design, three from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
 draft PR.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
@@ -34,7 +34,7 @@ and file named here. This file is its source.
   11 to 16 weeks in all. All estimates.
 - **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
   layer adds only a short list of its own words.
-- **Eight decisions are still open: four from the design, four from the review.** Where they matter, this design uses its own proposal, marked provisional.
+- **Six decisions are still open: three from the design, three from the review.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
   eight more open decisions.
 
@@ -260,7 +260,7 @@ Looks, layout, themes and boards are not one of the five. Industry semantic laye
 
 ### Four bands
 
-Proposed in the review on 29 Nov 2026, and provisional. Presentation holds four different jobs, so it splits into four
+Proposed in the review on 29 Nov 2026, and picked by the owner the same day. Presentation holds four different jobs, so it splits into four
 bands. Each band may read any layer and any band, with the same guard against a loop of definitions.
 
 - **Story.** An ordered walk through a graph: paths and steps. Today it is the spec's section on views and paths.
@@ -395,6 +395,8 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
   TAXONOMY and MODEL blocks next, before waves 17, 19 and 33. A screen for each layer last.
 - **The kind tree is in the ontology (Q-32).** Picked by the owner on 29 Nov 2026. A kind is a narrower kind of another
   by SUBKIND_OF, in the Kinds block, and inherits what it declares, as `rdfs:subClassOf` does. Lists hold categories.
+- **Presentation is a band of its own, in four parts (Q-33, Q-39).** Picked by the owner on 29 Nov 2026. Story,
+  Screen, Layout and Looks sit beside the five layers. A look never changes meaning.
 
 ### Decided from the review: the notation
 
@@ -491,8 +493,6 @@ All on 29 Nov 2026, from the adversarial review.
 
 Until each is decided, this design uses its own proposal, marked provisional.
 
-- **Open: presentation.** A sixth band beside the stack, as recommended, or part of the semantic layer. Provisional: a
-  band of its own.
 - **Open: where calculated values are declared.** Moved to the MODEL block, or left in the schema. Provisional: the
   semantic model's layer, home not moved yet.
 - **Open: where DataSet references live.** The MODEL block, or the data block as now. Provisional: the semantic model's
@@ -505,7 +505,6 @@ Until each is decided, this design uses its own proposal, marked provisional.
   it directly.
 - **Open: how a line's layer is given.** By its block, or by the shape of a sentence. Provisional: by its block.
 - **Open: what a group links to.** The first thing of each item, or every thing in it. Provisional: the first thing.
-- **Open: presentation bands.** One band, two, or four: Story, Screen, Layout and Look. Provisional: four.
 
 ## The words stage
 
@@ -527,7 +526,7 @@ rule serves.
 - **Semantic model.** The numbers defined once over a graph and its data sets: measures, calculated values and the
   dimensions to group them by.
 - **Semantic layer.** The saved queries, views and governed access through which people, tools and AI ask a graph.
-- **Presentation (provisional, on presentation).** How a graph is shown: looks, layout, themes and boards, kept apart
+- **Presentation.** How a graph is shown: looks, layout, themes and boards, kept apart
   from what it says.
 
 ### Rules by layer
@@ -546,7 +545,7 @@ rule serves.
 - **Semantic layer.** `lens_is_saved_query`, `lens_library`, `views_in_the_note`, `discover_ask_plain`,
   `discover_group_by`, `ai_query_highlight`, `ai_query_stale`, `ai_systems_query`, `ai_suggest_values`,
   `ai_never_draws`, `type_suggestion_bundle`, `level_layout`, `own_levels`, `req:15.exclusive`.
-- **Presentation (provisional, on presentation).** `style_is_a_graph`, `layout_block`, `theme_graph`, `board_is_text`,
+- **Presentation.** `style_is_a_graph`, `layout_block`, `theme_graph`, `board_is_text`,
   `board_to_graph`, `rule_look_when`, `level_colours`.
 
 ### Waiting
@@ -1058,14 +1057,14 @@ A list only. None is applied. Names in bold are proposed.
 - **Q-31.** Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option C, after first
   picking B, staged.
 - **Q-32.** Where the kind tree lives. Answered by the owner on 29 Nov 2026: the ontology, by SUBKIND_OF.
-- **Q-33.** Whether presentation is a band of its own.
+- **Q-33.** Whether presentation is a band of its own. Answered by the owner on 29 Nov 2026: yes, beside the stack.
 - **Q-34.** Where calculated values and DataSet references are declared.
 - **Q-35.** Whether the taxonomy aligns with SKOS.
 
 - **Q-36.** Whether both readers read the plain notation directly, or convert it once.
 - **Q-37.** How a line's layer is given: by its block, or by the shape of a sentence.
 - **Q-38.** What a group links to: the first thing of each item, or every thing in it.
-- **Q-39.** How many presentation bands: one, two, or four.
+- **Q-39.** How many presentation bands: one, two, or four. Answered by the owner on 29 Nov 2026: four.
 
 Q-30 is taken by PR 2451, so these start at Q-31.
 
