@@ -9,6 +9,7 @@ import { EditorView } from '@codemirror/view';
 import { Transaction } from '@codemirror/state';
 import { colonInNote, commaInNote } from '@thoughtknot/core';
 import type ThoughtKnotPlugin from './main';
+import { aiMarkKeeper } from './ai-mark-keeper';
 import { lineOfferCommand, lineOffers } from './line-offer';
 
 /** The note editor's extension that adds the comma and the colon for you as you type. */
@@ -56,4 +57,5 @@ export function registerEditorAdds(plugin: ThoughtKnotPlugin): void {
   plugin.registerEditorExtension(addForYou);
   plugin.registerEditorExtension(lineOffers(plugin));
   plugin.addCommand(lineOfferCommand(plugin));
+  plugin.registerEditorExtension(aiMarkKeeper);
 }

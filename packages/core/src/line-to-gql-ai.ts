@@ -5,6 +5,7 @@
 // - The answer is read as text to graph reads it. Its new things and links are then put on the line and read there
 //   by the library (line_to_gql_checked). Nothing is written until the person accepts.
 import type { SendAsk, SendRefused } from './ai.ts';
+import { withAiMark } from './ai-mark.ts';
 import { aiReady } from './ai-choice.ts';
 import { convertLine, lineWithGql, looseLine, noteWithoutLine } from './line-to-gql.ts';
 import type { LineConverted } from './line-to-gql.ts';
@@ -46,8 +47,13 @@ export function lineToGqlAsk(
   return textToGraphAsk({ ...base, note }, loose.graph, loose.text, asked.trim() || word('line-gql.question'));
 }
 
-/** The AI's proposal for the loose line at 0-based `line`, put on the line and checked there; or why not. */
-export function lineFromProposal(note: string, line: number, proposal: Proposal): LineConverted {
+/**
+ * The AI's proposal for the loose line at 0-based `line`, put on the line and checked there; or why not. With a `mark`
+ * (ai-mark.ts) the note it gives keeps it on the first line of what the AI made; the GQL shown is as it was
+ * (ai_mark_kept). Without one, as before.
+ */
+export function lineFromProposal(note: string, line: number, proposal: Proposal, mark?: string): LineConverted {
   const elements = proposal.changes.flatMap((c) => (c.op === 'add' ? [c.gql] : []));
-  return lineWithGql(note, line, elements);
+  const out = lineWithGql(note, line, elements);
+  return mark && 'note' in out ? { ...out, note: withAiMark(out.note, line, mark) } : out;
 }

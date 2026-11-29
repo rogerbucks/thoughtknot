@@ -7,11 +7,13 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import type { TFile } from 'obsidian';
 import {
+  aiMarkText,
   gqlSpans,
   holdsGraph,
   lineFromProposal,
   lineToGqlAsk,
   noteWithTextGraphApplied,
+  readAiMark,
   readNote,
   textToGraphAsk,
   tickedOnly,
@@ -102,8 +104,9 @@ export async function asChangeSet(
   p: Proposal,
   text?: TextAsk,
   note = '',
+  by?: { model: string; at: string },
 ): Promise<boolean | string> {
-  if (text?.line !== undefined) return lineAnswer(plugin, file, note, text, p) ?? false;
+  if (text?.line !== undefined) return lineAnswer(plugin, file, note, text, p, by) ?? false;
   if (holdsGraph((await noteText(plugin.app, file.path)) ?? '', p.graph)) return true;
   new TextGraphReview(plugin, file, p).open();
   return false;
@@ -178,19 +181,29 @@ export function lineAnswer(
   note: string,
   ask: TextAsk,
   p: Proposal,
+  by?: { model: string; at: string },
 ): string | null {
   const line = ask.line ?? -1;
+  // an accepted line keeps a mark: the model and the day of the send, from the send log (ai_mark_kept)
+  const mark = aiMarkText(by?.model ?? '', by?.at ?? new Date());
   const shown = lineFromProposal(note, line, p);
   if ('refused' in shown) return shown.refused;
-  new LineReview(plugin, ask.words, shown.gql, async () => {
-    let why: string | null = null;
-    await changeVaultNote(plugin.app, file.path, (now) => {
-      const again = lineFromProposal(now, line, p);
-      if ('gql' in again && again.gql === shown.gql) return again.note;
-      why = word('line-gql.changed');
-      return now;
-    });
-    if (why) new Notice(why);
-  }).open();
+  const made = readAiMark(mark);
+  new LineReview(
+    plugin,
+    ask.words,
+    shown.gql,
+    async () => {
+      let why: string | null = null;
+      await changeVaultNote(plugin.app, file.path, (now) => {
+        const again = lineFromProposal(now, line, p, mark);
+        if ('gql' in again && again.gql === shown.gql) return again.note;
+        why = word('line-gql.changed');
+        return now;
+      });
+      if (why) new Notice(why);
+    },
+    made ? { model: made.model, date: made.date } : undefined,
+  ).open();
   return null;
 }

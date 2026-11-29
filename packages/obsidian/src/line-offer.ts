@@ -12,7 +12,7 @@ import { Decoration, EditorView, WidgetType } from '@codemirror/view';
 import type { DecorationSet } from '@codemirror/view';
 import { StateField, Transaction } from '@codemirror/state';
 import type { EditorState } from '@codemirror/state';
-import { aiOnFor, convertLine, lineOffer, word } from '@thoughtknot/core';
+import { aiOnFor, convertLine, lineOffer, markChip, word } from '@thoughtknot/core';
 import type ThoughtKnotPlugin from './main';
 import { lineWithAi } from './ai/ai';
 
@@ -23,6 +23,8 @@ export class LineReview extends Modal {
     private readonly typed: string,
     private readonly gql: string,
     private readonly accept: () => void | Promise<void>,
+    /** Set when an AI made the line: the review says so, before Accept (ai_mark_kept). */
+    private readonly byAi?: { model: string; date: string },
   ) {
     super(plugin.app);
   }
@@ -30,6 +32,13 @@ export class LineReview extends Modal {
   override onOpen(): void {
     this.setTitle(word('line-gql.review'));
     const el = this.contentEl;
+    if (this.byAi) {
+      const chip = markChip({ kind: 'ai', ...this.byAi });
+      const said = el.createDiv({ cls: 'thoughtknot-ai-chip is-ai', attr: { role: 'note' } });
+      said.createSpan({ cls: 'thoughtknot-ai-chip-sign', text: chip.sign, attr: { 'aria-hidden': 'true' } });
+      said.createSpan({ cls: 'thoughtknot-ai-chip-words', text: chip.words });
+      el.createEl('p', { text: word('line-gql.review-by-ai', this.byAi) });
+    }
     el.createEl('p', { text: word('line-gql.review-was') });
     el.createEl('pre', { cls: 'thoughtknot-line-typed', text: this.typed });
     el.createEl('p', { text: word('line-gql.review-becomes') });

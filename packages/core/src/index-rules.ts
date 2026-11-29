@@ -85,3 +85,5 @@ export {
   readAiMark,
   withAiMark,
   withoutMark,
+} from './ai-mark.ts';
+export type { AiMark } from './ai-mark.ts';
