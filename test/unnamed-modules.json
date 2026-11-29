@@ -31,7 +31,6 @@
   "packages/core/src/display/graph-view/regroup.ts",
   "packages/core/src/display/graph-view/selection.ts",
   "packages/core/src/display/graph-view/sheet-resizer.ts",
-  "packages/core/src/display/graph-view/sketch-tool.ts",
   "packages/core/src/display/graph-view/space-gpu-painter.ts",
   "packages/core/src/display/graph-view/space-painter.ts",
   "packages/core/src/display/graph-view/space-switch.ts",
