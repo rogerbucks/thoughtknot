@@ -1,14 +1,15 @@
 ---
 bundle: semantic-layers
 bundle_role: source
-status: draft for review
+status: option B picked, words stage under way
 date: 29 Nov 2026
 ---
 
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
-A design for review. Nothing here is built, and no spec rule is changed yet. The owner, rogerbucks, asked on 29 Nov 2026 for these five
-to be split, and for a design first.
+A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
+owner picked option B, staged, the same day. Six decisions are still open. Nothing is built, and no spec rule is changed
+yet.
 
 The report, [semantic-layers.report.html](semantic-layers.report.html), is the way to read this. It links every rule
 and file named here. This file is its source.
@@ -27,8 +28,9 @@ and file named here. This file is its source.
   and the data blocks.
 - **The controller's proposal mostly holds.** Two changes: the kind tree belongs in the ontology, not the taxonomy. And
   looks, layout, themes and boards are a sixth band, presentation, beside the semantic layer, not inside it.
-- **Recommendation: option B, staged** (fairly sure). Words first, about 2 days. Structure for taxonomy and the model
-  next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
+- **Picked: option B, staged.** The owner chose it on 29 Nov 2026. Words first, about 2 days. Structure for taxonomy
+  and the model next, before waves 17, 19 and 33 are built, about 2 to 3 weeks. All estimates.
+- **Six decisions are still open.** Where they matter, this design uses its own proposal, marked provisional.
 
 ## The map
 
@@ -331,18 +333,80 @@ the board.
 
 ### Recommendation
 
-**Option B, staged** (fairly sure). Do A now. Do B's taxonomy and MODEL block before waves 17, 19 and 33. Show each
+**Picked by the owner on 29 Nov 2026: option B, staged.** It was the recommendation (fairly sure). Do A now. Do B's taxonomy and MODEL block before waves 17, 19 and 33. Show each
 layer as a view of the same note, a filter or a lens, not a screen of its own. Revisit C after people use B.
 
 ## Decisions for the owner
 
-- **Which option:** A, B staged, or C.
-- **The kind tree:** in the ontology, as recommended, or in the taxonomy, as first proposed.
-- **Presentation:** a sixth band beside the stack, as recommended, or part of the semantic layer.
-- **Where calculated values are declared:** moved to the MODEL block, or left in the schema.
-- **Where DataSet references live:** the MODEL block, or the data block as now.
-- **Type nodes:** confirmed as knowledge graph data, not ontology.
-- **SKOS:** whether the taxonomy aligns with SKOS by name.
+### Decided
+
+- **Which option: B, staged.** Picked by the owner on 29 Nov 2026. Words now (SL1). The TAXONOMY and MODEL blocks come
+  later, before waves 17, 19 and 33.
+
+### Still open
+
+Until each is decided, this design uses its own proposal, marked provisional.
+
+- **Open: the kind tree.** In the ontology, as recommended, or in the taxonomy, as first proposed. Provisional: the
+  ontology, by SUBKIND_OF.
+- **Open: presentation.** A sixth band beside the stack, as recommended, or part of the semantic layer. Provisional: a
+  band of its own.
+- **Open: where calculated values are declared.** Moved to the MODEL block, or left in the schema. Provisional: the
+  semantic model's layer, home not moved yet.
+- **Open: where DataSet references live.** The MODEL block, or the data block as now. Provisional: the semantic model's
+  layer, home not moved yet.
+- **Open: type nodes.** Confirmed as knowledge graph data, not ontology. Provisional: knowledge graph data.
+- **Open: SKOS.** Whether the taxonomy aligns with SKOS by name. Provisional: it does, by `req:5.aligns-with`.
+
+## The words stage
+
+This is SL1, the first step of option B: words only, no format change. It names the layers and says which layer each
+rule serves.
+
+### Done in this design
+
+- **Glossary sentences, drafted.** One plain sentence for each layer, below.
+- **Rules by layer.** Every rule this design cites, put in one layer, below.
+- **Open decisions marked.** Each piece that rests on one is marked provisional.
+
+### Glossary sentences
+
+- **Ontology.** The kinds, link types and properties a graph may use, what each means, and the rules they keep.
+- **Taxonomy.** A controlled list of categories, each a tree of concepts joined by broader and narrower.
+- **Knowledge graph.** The things a graph is about, the links between them and their properties, as the data blocks
+  hold them.
+- **Semantic model.** The numbers defined once over a graph and its data sets: measures, calculated values and the
+  dimensions to group them by.
+- **Semantic layer.** The saved queries, views and governed access through which people, tools and AI ask a graph.
+- **Presentation (provisional, on presentation).** How a graph is shown: looks, layout, themes and boards, kept apart
+  from what it says.
+
+### Rules by layer
+
+- **Ontology.** `req:5.graphmeta`, `req:5.kind`, `req:5.name`, `req:5.reading`, `req:5.reverse-name`,
+  `req:5.aligns-with`, `req:5.dublin-core`, `req:5.draft`, `req:5.marker`, `standard_schemas`,
+  `schema_version_moves`, `schema_named_found`, `axioms_listed`.
+- **Taxonomy.** None yet. The groupings that look like one are views, in the semantic layer.
+- **Knowledge graph.** `text_is_the_store`, `edits_are_text`, `mesh_one_format`, `mesh_index_rebuilds`,
+  `same_as_across_graphs`, `context_named`, `context_no_leak`, `certainty_drawn`, `req:8.two-times`,
+  `connector_derived_kept_apart`.
+- **Knowledge graph (provisional, on type nodes).** `type_instance_split`, `instance_inherits_type`.
+- **Semantic model.** `calc_engines_agree`, `calc_by_tools`, `req:11.cache-proved`.
+- **Semantic model (provisional, on calculated values and DataSet references).** `calc_in_schema`,
+  `calc_measures_shared`, `data_set_reference`.
+- **Semantic layer.** `lens_is_saved_query`, `lens_library`, `views_in_the_note`, `discover_ask_plain`,
+  `discover_group_by`, `ai_query_highlight`, `ai_query_stale`, `ai_systems_query`, `ai_suggest_values`,
+  `ai_never_draws`, `type_suggestion_bundle`, `level_layout`, `own_levels`, `req:15.exclusive`.
+- **Presentation (provisional, on presentation).** `style_is_a_graph`, `layout_block`, `theme_graph`, `board_is_text`,
+  `board_to_graph`, `rule_look_when`, `level_colours`.
+
+### Waiting
+
+- **The spec words.** The Questions and the layers_named rule go in `requirements/editor-requirements.md`. This work
+  does not edit that file by hand, so the route is asked of the controller.
+- **The glossary file.** A term in `requirements/graph-spec-glossary.json` must be used by a graph spec rule
+  (`test/graph-spec-glossary.test.js`). No rule uses the five words yet, so the terms wait for one.
+- **Not started.** The TAXONOMY and MODEL blocks, and SUBKIND_OF. They come before waves 17, 19 and 33.
 
 ## Spec changes it would need
 
@@ -350,7 +414,7 @@ A list only. None is applied. Names in bold are proposed.
 
 ### Questions to record
 
-- **Q-31.** Which split: words, structure or screens.
+- **Q-31.** Which split: words, structure or screens. Answered by the owner on 29 Nov 2026: option B, staged.
 - **Q-32.** Where the kind tree lives.
 - **Q-33.** Whether presentation is a band of its own.
 - **Q-34.** Where calculated values and DataSet references are declared.
@@ -387,7 +451,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 
 ## Not done, and assumed
 
-- **Nothing built.** No code, spec or wave is changed by this design.
+- **Nothing built.** No code, spec or wave is changed by this design. The words stage so far is in this file only.
 - **Home of design docs.** Other designs live in `wiki/`. This one is in `docs/design/` as asked. It can move.
 - **Estimates are estimates.** They come from the sizes in `requirements/workstreams.json`, not a measurement.
 - **Hogan's definition** is paraphrased from the paper's own summary.

@@ -27,6 +27,7 @@ const LEVEL_H2 = {
   'The map': 1,
   'How the words are used elsewhere': 3,
   'Decisions for the owner': 1,
+  'The words stage': 1,
   'This bundle': 1,
 };
 // Inside a layer's section. "Today" is what is done, so Working hides it (it shows what is left).
@@ -227,13 +228,13 @@ function cardsHtml(md, rows, style) {
       `<span>${rules} rules cited</span><span>${gapCount} gaps</span></a>`
     );
   };
-  const count = (section) => {
+  const count = (section, bullet = /^- /gm) => {
     const m = new RegExp(`\\n## ${section}\\n([\\s\\S]*?)(\\n## |$)`).exec(md);
-    return m ? (m[1].match(/^- /gm) ?? []).length : 0;
+    return m ? (m[1].match(bullet) ?? []).length : 0;
   };
   return (
     `<div class="cards">${rows.map(card).join('')}</div>` +
-    `<p class="counts"><strong>${count('Decisions for the owner')}</strong> decisions waiting · ` +
+    `<p class="counts"><strong>${count('Decisions for the owner', /^- \*\*Open/gm)}</strong> decisions open · ` +
     `<strong>${count('Spec changes it would need')}</strong> spec changes listed, none applied</p>`
   );
 }
