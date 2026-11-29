@@ -157,6 +157,34 @@ export const BLOCK_LAYERS = {
   Looks: { layer: 'presentation', job: 'colours, shapes and lines' },
 };
 
+/** A block header: `// graph: <name> · <Block> · format 1`, or with no block name for Things. */
+const HEADER = /^\/\/ graph: [^·|]+?(?: [·|] (\w+))? [·|] format (\d+)$/;
+
+/**
+ * Reads a model's plain notation answer into the lines of the JSON form, each `{block, line}`. One fence round the
+ * whole answer is taken away. Header and layer lines are not kept, and blank lines are dropped.
+ */
+export function readAnswer(text) {
+  let rows = text.replace(/\r\n?/g, '\n').trim().split('\n');
+  if (rows.length > 1 && /^```\w*$/.test(rows[0]) && rows.at(-1) === '```') rows = rows.slice(1, -1);
+  const names = Object.keys(BLOCK_LAYERS);
+  const lines = [];
+  const problems = [];
+  let block = null;
+  for (const row of rows) {
+    const head = HEADER.exec(row);
+    if (head) {
+      const name = head[1] ? names.find((n) => n.toLowerCase() === head[1].toLowerCase()) : 'Things';
+      if (!name) problems.push(`not_notation: unknown block ${head[1]}`);
+      else if (head[2] !== '1') problems.push(`not_notation: format ${head[2]}`);
+      block = name ?? null;
+    } else if (!row.trim() || (block && row === layerLine(block))) continue;
+    else if (!block) problems.push('no_block_header');
+    else lines.push({ block, line: row });
+  }
+  return { lines, problems: [...new Set(problems)] };
+}
+
 /** The sentence that names a block's layer and its job. */
 export const layerSentence = (block) => {
   const { layer, job } = BLOCK_LAYERS[block];

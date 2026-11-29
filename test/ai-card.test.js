@@ -1,11 +1,11 @@
 // The notation card a model is given is docs/design/semantic-layers.ai-card.md. It holds its JSON Schema exactly.
-// Its example answer fits that schema and reads back as notation.
+// Its example answers, in plain notation and in JSON, read to the same lines.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BLOCK_LAYERS, layerLine, readBack } from '../scripts/spec-to-notation.mjs';
+import { BLOCK_LAYERS, layerLine, readAnswer, readBack } from '../scripts/spec-to-notation.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CARD = readFileSync(join(ROOT, 'docs/design/semantic-layers.ai-card.md'), 'utf8');
@@ -94,4 +94,34 @@ test('notation_ai_output > an answer with prose, a line break, an unknown block 
   );
   assert.notDeepEqual(problems({ format: 2, lines: ok.lines }), []);
   assert.notDeepEqual(problems({ format: 1, lines: [] }), []);
+});
+
+/** The plain notation example answer on the card. */
+const notationExample = () => /### The answer\n[\s\S]*?```text\n([\s\S]*?)\n```/.exec(CARD)[1];
+
+test('notation_ai_output > the plain notation answer reads to the same lines as the JSON answer', () => {
+  const { lines, problems: found } = readAnswer(notationExample());
+  assert.deepEqual(found, []);
+  assert.deepEqual(lines, jsonBlocks()[0].lines);
+});
+
+test('notation_ai_output > a plain answer may sit in one fence and carry layer lines, and keeps no headers', () => {
+  const answer = ['```text', '// graph: answer · Kinds · format 1', layerLine('Kinds'), 'Person {Kind}', '```'].join(
+    '\n',
+  );
+  assert.deepEqual(readAnswer(answer), { lines: [{ block: 'Kinds', line: 'Person {Kind}' }], problems: [] });
+  assert.deepEqual(readAnswer('// graph: answer | looks | format 1\nPerson {colour: blue}').lines, [
+    { block: 'Looks', line: 'Person {colour: blue}' },
+  ]);
+});
+
+test('notation_ai_output > a plain answer with prose first, an unknown block or a newer format is refused', () => {
+  assert.deepEqual(readAnswer('Here is your graph:\n// graph: answer · format 1\na -> b').problems, [
+    'no_block_header',
+  ]);
+  assert.deepEqual(readAnswer('// graph: answer · Graph · format 1\na -> b').problems, [
+    'not_notation: unknown block Graph',
+    'no_block_header',
+  ]);
+  assert.deepEqual(readAnswer('// graph: answer · format 2\na -> b').problems, ['not_notation: format 2']);
 });

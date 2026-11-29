@@ -1246,16 +1246,18 @@ other people's alike.
 - **The hosts get thin.** Obsidian, VS Code, the web editor and iOS each add only their layer tabs on top of the core.
 ### The AI's answer
 
-- **The shape of an AI's answer.** Picked the same day. A model that follows a written card, or one held to a JSON
-  Schema, can be asked to answer in the notation. Its answer then drops into a note as a graph. Two things are
-  generated from the grammar file, so they never drift:
+- **The shape of an AI's answer.** Picked the same day. A model is asked to answer in the notation. Its answer then
+  drops into a note as a graph. Two things are generated from the grammar file, so they never drift:
   - **A notation card.** One page of rules and an example for each layer, given to a model as its prompt.
   - **A JSON Schema.** An object with a list of lines, each `{block, line}`, with the line given as notation text.
+- **Notation first, JSON as a fallback.** Picked by the owner on 29 Nov 2026, as JSON from a model breaks easily. A
+  model answers in plain notation, each block under its header line, as a note is. Only a model held to a JSON Schema
+  answers in JSON, as the service then keeps the JSON well formed. One fence round a plain answer is taken away.
 - **The draft card.** [semantic-layers.ai-card.md](semantic-layers.ai-card.md) is the card as a model would get it,
   with its schema in [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json). It is written by
   hand until the generator is built, and a test holds the two together.
-- **One answer shape.** The card and the schema are the one answer shape of `text_to_graph_one_contract`. Taking the
-  strings is the whole step from JSON to notation, so there is no second reader.
+- **One answer shape.** Both forms are the notation lines, the one answer shape of `text_to_graph_one_contract`. A
+  plain answer is read as a note is, and taking the strings is the whole step from JSON. There is no second reader.
 - **Every answer is checked.** The readers read it under `line_to_gql_checked`. A failed answer may be retried once,
   inside the one confirmed send, before it is refused with the reason. What passes is shown first and marked as AI's.
 - **Public is the owner's call.** The packages stay private until the owner makes them public and cuts a release.
@@ -1355,12 +1357,15 @@ Q-30 is taken by PR 2451, so these start at Q-31.
     JSON. Questions, Story, Screen, Layout and Looks stay in the note format.
   - Each export lists what it keeps and drops in `graph-spec-formats.json` (export_lossless).
   - Each has a matching import that reads back to the same canonical form (spec_canonical_form).
+### Rules to add: the AI's answer
+
 - **notation_ai_output.** A model's answer must be in the notation and checked.
-  - A notation card and a JSON Schema are generated from the grammar. The card is for a model that follows a written
-    card, and the schema for one held to a JSON Schema.
-  - The schema describes an object with a list of lines, each `{block, line}` as notation text. Taking the strings is
-    the whole step from JSON to notation.
-  - The card and schema are the one answer shape of `text_to_graph_one_contract`.
+  - A notation card and a JSON Schema are generated from the grammar.
+  - A model answers in the notation itself, as plain text, with each block under its header line, as a note is. No
+    JSON is needed. One fence round the whole answer is taken away.
+  - A model held to a JSON Schema may instead answer with an object holding a list of lines, each `{block, line}` as
+    notation text. Taking the strings is the whole step from JSON to notation.
+  - Both are the one answer shape of `text_to_graph_one_contract`: the notation lines.
   - Each answer is checked. It may be retried once, as part of the one confirmed send, inside its ceiling and recorded
     in the send log.
   - The retry carries only a fixed reason code and the model's own failed answer, never note text.

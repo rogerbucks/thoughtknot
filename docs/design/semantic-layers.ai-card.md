@@ -6,8 +6,9 @@ bundle_role: draft
 # The notation card: what a model is given
 
 This is the card a model is given when it is asked to answer in the plain notation of
-[semantic-layers.md](semantic-layers.md). Everything from "The card" down is the prompt, sent as it stands. A model held
-to a JSON Schema is also given [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json).
+[semantic-layers.md](semantic-layers.md). The prompt runs from "The card" down to "For a model held to a JSON
+Schema", sent as it stands. A model held to a JSON Schema is also given
+[semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json).
 
 **It is a hand-written draft.** The design says the card and the schema are generated from the grammar file,
 `requirements/graph-spec-grammar.json`, under **notation_ai_output**. Until that generator is built, this page is the
@@ -23,31 +24,31 @@ answer fits it.
 
 ## The card
 
-You write graphs in the ThoughtKnot plain notation, format 1. Answer only in the notation. Write no prose, no
-explanation and no code fence. Each answer is read by two readers before a person sees it.
+You write graphs in the ThoughtKnot plain notation, format 1. Answer only in the notation, as plain text. Write no
+prose and no explanation. Each answer is read by two readers before a person sees it.
 
 ### The answer
 
-Answer with one JSON object and nothing else. It holds the format, 1, and a list of lines. Each line names its block
-and gives one line of notation text.
+Answer with notation lines and nothing else. Start each block with its header line, as a note does. Put each line
+under the header of its block.
 
-```json
-{
-  "format": 1,
-  "lines": [
-    { "block": "Kinds", "line": "Person {Kind}" },
-    { "block": "Kinds", "line": "Company {Kind}" },
-    { "block": "Kinds", "line": "works at {LinkType, from: Person, to: Company}" },
-    { "block": "Things", "line": "Alice {Person, city: Leeds}" },
-    { "block": "Things", "line": "Acme {Company}" },
-    { "block": "Things", "line": "Alice -> Acme : works at" }
-  ]
-}
+```text
+// graph: answer · Kinds · format 1
+Person {Kind}
+Company {Kind}
+works at {LinkType, from: Person, to: Company}
+// graph: answer · format 1
+Alice {Person, city: Leeds}
+Acme {Company}
+Alice -> Acme : works at
 ```
 
-- **One line per item.** A line never holds a line break.
-- **Lines keep their order.** The app writes them in the order given, each under its block.
+- **A header names the block.** `// graph: answer · Kinds · format 1` opens Kinds. Things has no block name:
+  `// graph: answer · format 1`.
+- **Each block once.** Write each block's header once, and its lines under it.
+- **One line per item.** The app keeps your lines in the order given.
 - **Use only the blocks you need.** Most answers need Things alone.
+- **No code fence is needed.** If you add one round the whole answer, it is taken away.
 
 ### The blocks
 
@@ -65,7 +66,7 @@ Each block is one layer. Put each line in the block of its layer.
 | Layout    | presentation    | where things sit                                   |
 | Looks     | presentation    | colours, shapes and lines                          |
 
-Do not write a block's first two lines. The app writes them.
+Leave out a block's layer line. The app adds it under each header.
 
 ### Reading a note you are given
 
@@ -133,12 +134,12 @@ A condition, after `where`, is plain words. Use `is`, `is not`, `at most`, `at l
 
 ### Comments and the AI mark
 
-- **Write no comments.** A comment starts with `//` after a space, and the readers drop it.
+- **Write no comments but the headers.** A comment starts with `//` after a space, and the readers drop it.
 - **Do not write the AI mark.** The app adds `// by AI: <model>, <date>` to your lines when a person accepts them.
 
 ### What is refused
 
-- **Prose, a code fence or a second JSON object.** Answer with the one object only.
+- **Prose, or any line before the first header.** Answer with notation lines only.
 - **A line in the wrong block.** For example, a kind in Things.
 - **A link to a thing, kind or list that is not named anywhere.** Name it in the same answer, or use one the person
   gave you.
@@ -151,18 +152,37 @@ and answer again in full. A second failure is refused, and nothing is changed.
 
 | Code             | Meaning                                         |
 | ---------------- | ----------------------------------------------- |
-| `not_json`       | the answer was not one JSON object              |
-| `not_schema`     | the object did not fit the schema               |
+| `no_block_header` | the answer does not start with a block header  |
+| `not_schema`     | a JSON answer did not fit the schema            |
 | `not_notation`   | a line could not be read as notation            |
 | `wrong_block`    | a line is in a block that cannot hold it        |
 | `unknown_name`   | a line names something not named anywhere       |
 | `over_limit`     | a line goes past a limit                        |
 | `adds_problem`   | the answer adds a problem the note did not have |
 
-## The JSON Schema
+## For a model held to a JSON Schema
 
-The same schema as [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json), for a model held to
-one.
+Some model services can hold an answer to a JSON Schema, so the JSON is always well formed. Give such a model
+[semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json), and the card above. Its answer is the
+same lines, each with its block. The example answer above, held to the schema, is this.
+
+```json
+{
+  "format": 1,
+  "lines": [
+    { "block": "Kinds", "line": "Person {Kind}" },
+    { "block": "Kinds", "line": "Company {Kind}" },
+    { "block": "Kinds", "line": "works at {LinkType, from: Person, to: Company}" },
+    { "block": "Things", "line": "Alice {Person, city: Leeds}" },
+    { "block": "Things", "line": "Acme {Company}" },
+    { "block": "Things", "line": "Alice -> Acme : works at" }
+  ]
+}
+```
+
+Use plain notation for any other model. The JSON form is a fallback, never the default.
+
+### The JSON Schema
 
 ```json
 {

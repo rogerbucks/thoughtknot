@@ -664,6 +664,10 @@ after a module nor listed here, and on a listed file that is missing.
   version and a changelog line. The line holds its decision and the owner's approval (spec §51, spec_versioned; GS2).
 - `test/release-notes.test.js` — release notes name the Graph Spec version and the conformance count. The library
   archive holds the spec, its version and its cases (spec §51, spec_version_released; GS2).
+- `test/spec-to-notation.test.js` — the whole editor spec is written in the plain notation and read back, section by
+  section, with nothing lost. The ES§77 proof page is up to date (notation_read_directly).
+- `test/ai-card.test.js` — the notation card a model is given holds its JSON Schema exactly. It names each block's
+  layer as the generator does. Its plain and JSON example answers read to the same lines (notation_ai_output).
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old
   ones sit on a record that only shrinks. Section 2 is marked withdrawn, and a cited rule id names a rule
   (spec_sections_named; GS2).
