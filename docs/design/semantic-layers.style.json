@@ -1,0 +1,24 @@
+{
+  "bundle": "semantic-layers",
+  "bundle_role": "sidecar",
+  "about": "How the semantic-layers report and its diagrams look. Data stays in semantic-layers.md; scripts/design-report.mjs reads both.",
+  "font": "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+  "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+  "ink": "#1f2328",
+  "muted": "#57606a",
+  "paper": "#ffffff",
+  "rule": "#d0d7de",
+  "link": "#0757b8",
+  "states": {
+    "built": { "fill": "#dafbe1", "edge": "#1a7f37", "label": "built: exists today", "dash": "" },
+    "partial": {
+      "fill": "#fff8c5",
+      "edge": "#9a6700",
+      "label": "partial: half built, or mixed into another layer",
+      "dash": "6 3"
+    },
+    "missing": { "fill": "#ffebe9", "edge": "#cf222e", "label": "missing: no home yet", "dash": "2 3" }
+  },
+  "beside": { "fill": "#f6f8fa", "edge": "#6e7781", "dash": "4 4" },
+  "banner": { "fill": "#fff8c5", "edge": "#9a6700" }
+}
