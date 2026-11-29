@@ -4,6 +4,7 @@
 // - The files running at once never pass the budget or the slots; one bigger than the budget runs alone.
 // - A failing test fails the run and is reported; a run that passes says so in one line.
 // - The weights it records keep each file's peak and leave out the small, quick files.
+// - CI's parts are split by measured time, and every file is in exactly one part, on the real suite too.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -18,6 +19,8 @@ import {
   pick,
   pooled,
   recorded,
+  shardArg,
+  shardOf,
   suiteFiles,
   watched,
 } from '../scripts/suite-run.mjs';
@@ -191,5 +194,76 @@ describe('the whole suite in one run', () => {
       Object.values(weights).some((w) => w.mb >= 1000),
       'the heavy files are known',
     );
+  });
+});
+
+describe('the suite split over CI’s machines', () => {
+  /** Every part of `files` in `parts` parts, by `weights`. */
+  const split = (files, weights, parts) =>
+    Array.from({ length: parts }, (_, i) => shardOf(files, weights, i + 1, parts));
+  /** True when each file is in exactly one of `all`, and nothing else is. */
+  const once = (all, files) => assert.deepEqual(all.flat().sort(), [...new Set(files)].sort());
+
+  test('puts every file of the real suite in exactly one part, for any number of parts', () => {
+    const weights = JSON.parse(readFileSync(path('scripts/suite-weights.json'), 'utf8'));
+    const files = suiteFiles();
+    for (const parts of [1, 2, 3, 6, 7, 8]) once(split(files, weights, parts), files);
+  });
+
+  test('balances the parts by measured time, slowest first, a file not weighed included', () => {
+    const files = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const weights = { a: { s: 10 }, b: { s: 6 }, c: { s: 5 }, d: { s: 4 }, gone: { s: 99 } };
+    const all = split(files, weights, 2);
+    assert.deepEqual(all, [
+      ['a', 'd'],
+      ['b', 'c', 'e', 'f'],
+    ]);
+    once(all, files);
+    // more parts than files: the last parts are empty, and no file is in two
+    once(split(['a', 'b'], weights, 5), ['a', 'b']);
+    once(split(['a', 'a', 'b'], weights, 2), ['a', 'b']);
+    assert.deepEqual(split(['x', 'y', 'z'], {}, 1), [['x', 'y', 'z']]);
+  });
+
+  test('reads a part as N/M, and nothing else', () => {
+    assert.deepEqual(shardArg('2/7'), { n: 2, parts: 7 });
+    for (const bad of ['0/7', '8/7', '2', '2/0', '/7', 'a/b', '2/7/1', undefined])
+      assert.equal(shardArg(bad), null, bad);
+  });
+
+  test('runs its part of the files it is given, and keeps the full report', () => {
+    const pass = "import { test } from 'node:test';\ntest('fine', () => {});\n";
+    const names = ['test/a.test.js', 'test/b.test.js', 'test/c.test.js', 'test/d.test.js'];
+    const folder = scratch({
+      'package.json': '{"type":"module"}',
+      ...Object.fromEntries(names.map((n) => [n, `${noting(n)}${pass}`])),
+    });
+    const given = names.slice(0, 3);
+    for (const part of ['1/2', '2/2']) {
+      const r = spawnSync(
+        process.execPath,
+        [
+          path('scripts/suite-run.mjs'),
+          '--root',
+          folder,
+          '--shard',
+          part,
+          '--report',
+          join(folder, `${part[0]}.txt`),
+          ...given,
+        ],
+        { cwd: folder, encoding: 'utf8', env: CLEAN_ENV, timeout: 60000 },
+      );
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /^ok \d tests?\n$/);
+      assert.match(readFileSync(join(folder, `${part[0]}.txt`), 'utf8'), /✔ fine/);
+    }
+    const ran = readFileSync(join(folder, 'ran.log'), 'utf8').split('\n').filter(Boolean).sort();
+    assert.deepEqual(ran, given, 'each file given ran once, in one part, and no other file');
+    const bad = spawnSync(process.execPath, [path('scripts/suite-run.mjs'), '--root', folder, '--shard', '3/2'], {
+      encoding: 'utf8',
+      env: CLEAN_ENV,
+    });
+    assert.equal(bad.status, 2);
   });
 });

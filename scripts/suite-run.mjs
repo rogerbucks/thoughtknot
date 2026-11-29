@@ -16,17 +16,25 @@
 // scripts/suite-weights.json. A file not in it is taken to need GUESS_MB, and starts after the measured ones. A file
 // bigger than the whole budget runs alone.
 //
+// CI splits the suite over several machines (ci.yml). `--shard N/M` gives machine N its part. The parts are made
+// from the same measured times, so each part takes about as long as the others. `--test-shard` split by count
+// instead. Every machine works the parts out from the same files and weights, so each file is in exactly one part.
+//
 // Usage:
 //   node scripts/run-ceiling.mjs node scripts/suite-run.mjs            the whole suite, quietly.
 //   node scripts/suite-run.mjs --list                                  only print the order, with each file's weights.
 //   node scripts/suite-run.mjs --slots 4 --budget 4096                 fewer files at once, or less memory.
 //   node scripts/run-ceiling.mjs node scripts/suite-run.mjs --record   run it, and write each file's time down.
 //   node scripts/suite-run.mjs --root <dir>                            the suite of another folder, for its tests.
+//   node scripts/suite-run.mjs --shard 2/7 --report test-report.txt    part 2 of 7, with Node's full report kept too.
+//   node scripts/suite-run.mjs test/a.test.js test/b.test.js           only these files, as `node --test` takes them.
 //
 // Writes: nothing, but with --record scripts/suite-weights.json.
-import { globSync, readFileSync, writeFileSync } from 'node:fs';
+import { createWriteStream, globSync, readFileSync, writeFileSync } from 'node:fs';
+import { finished } from 'node:stream/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { run } from 'node:test';
+import { spec } from 'node:test/reporters';
 import { fileURLToPath } from 'node:url';
 import quietReporter from './quiet-reporter.mjs';
 
@@ -57,6 +65,9 @@ export const GUESS_MB = 400;
 const KEEP_SECONDS = 1;
 const KEEP_MB = 600;
 
+/** What a file with no measured time is taken to take, in seconds: it is quicker than KEEP_SECONDS. */
+const GUESS_SECONDS = 0.5;
+
 /** A file's measured peak, in MB, or GUESS_MB. */
 export const peakOf = (weights, file) => weights[file]?.mb ?? GUESS_MB;
 
@@ -67,6 +78,28 @@ export const peakOf = (weights, file) => weights[file]?.mb ?? GUESS_MB;
 export function order(files, weights = {}) {
   const time = (f) => weights[f]?.s ?? -1;
   return [...files].sort((a, b) => time(b) - time(a) || (a < b ? -1 : a > b ? 1 : 0));
+}
+
+/**
+ * Part `n` of `parts` of `files`, split by measured time. Each file, slowest first, goes to the part with the least
+ * time so far; on a tie, the first such part. Every file is in exactly one part, whatever the weights.
+ */
+export function shardOf(files, weights, n, parts) {
+  const sums = new Array(parts).fill(0);
+  const mine = [];
+  for (const file of order([...new Set(files)], weights)) {
+    const at = sums.indexOf(Math.min(...sums));
+    sums[at] += weights[file]?.s ?? GUESS_SECONDS;
+    if (at === n - 1) mine.push(file);
+  }
+  return mine;
+}
+
+/** `N/M` read as { n, parts }, or null when it is not a part of a whole: 1 <= N <= M. */
+export function shardArg(text) {
+  const m = /^([1-9]\d*)\/([1-9]\d*)$/.exec(text ?? '');
+  if (!m || Number(m[1]) > Number(m[2])) return null;
+  return { n: Number(m[1]), parts: Number(m[2]) };
 }
 
 /**
@@ -162,6 +195,25 @@ const option = (argv, flag, fallback) => {
   return Number.isInteger(value) && value > 0 ? value : NaN;
 };
 
+/** The options that take a value; any other word in `argv` that is not an option is a test file. */
+const TAKES_VALUE = new Set(['--slots', '--budget', '--root', '--shard', '--report']);
+const fileArgs = (argv) => argv.filter((a, i) => !a.startsWith('--') && !TAKES_VALUE.has(argv[i - 1]));
+
+/** Passes on every event, writing it to `file` through Node's spec reporter as well. */
+async function* reported(source, file) {
+  const report = new spec();
+  const done = finished(report.pipe(createWriteStream(file)));
+  try {
+    for await (const event of source) {
+      report.write(event);
+      yield event;
+    }
+  } finally {
+    report.end();
+    await done;
+  }
+}
+
 async function main(argv) {
   const slots = option(argv, '--slots', SLOTS);
   const budget = option(argv, '--budget', BUDGET_MB);
@@ -172,7 +224,17 @@ async function main(argv) {
   const given = argv.indexOf('--root');
   const root = given === -1 ? ROOT : resolve(argv[given + 1]);
   const weights = readWeights(root);
-  const files = suiteFiles(root);
+  const shardAt = argv.indexOf('--shard');
+  const shard = shardAt === -1 ? { n: 1, parts: 1 } : shardArg(argv[shardAt + 1]);
+  if (!shard) {
+    process.stderr.write('suite-run: --shard takes N/M, a part N of M parts, 1 <= N <= M\n');
+    return 2;
+  }
+  const named = fileArgs(argv);
+  const all = named.length ? named : suiteFiles(root);
+  const files = shardOf(all, weights, shard.n, shard.parts);
+  if (shard.parts > 1)
+    process.stderr.write(`suite-run: part ${shard.n} of ${shard.parts}, ${files.length} of ${all.length} files\n`);
   if (argv.includes('--list')) {
     for (const f of order(files, weights))
       process.stdout.write(`${f} ${weights[f]?.s ?? '?'} s ${peakOf(weights, f)} MB\n`);
@@ -181,7 +243,9 @@ async function main(argv) {
   // each test's own limit, as package.json gives `node --test`; the run as a whole is under scripts/run-ceiling.mjs
   const start = (file) => run({ files: [file], concurrency: 1, timeout: 300000, cwd: root });
   const outcome = { ended: 0, ok: true, seconds: {} };
-  const events = watched(pooled(files, weights, start, { slots, budget }), outcome, root);
+  const at = argv.indexOf('--report');
+  let events = watched(pooled(files, weights, start, { slots, budget }), outcome, root);
+  if (at !== -1) events = reported(events, resolve(argv[at + 1]));
   for await (const text of quietReporter(events)) process.stdout.write(text);
   if (argv.includes('--record'))
     writeFileSync(weightsOf(root), `${JSON.stringify(recorded(weights, outcome.seconds), null, 1)}\n`);
