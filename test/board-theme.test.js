@@ -93,7 +93,13 @@ describe('the board reads in the host’s direction', () => {
   });
 
   const box = itemBox(BOARD.items[1]);
-  const card = (svg) => /<g data-item="b"[^]*?<\/g>/.exec(svg)?.[0] ?? '';
+  /** The drawing of item `id`: from its group to the next item's, found without a regex (a lazy one runs slowly). */
+  const itemIn = (svg, id) => {
+    const from = svg.indexOf(`<g data-item="${id}"`);
+    const next = svg.indexOf('<g data-item="', from + 1);
+    return from < 0 ? '' : svg.slice(from, next < 0 ? undefined : next);
+  };
+  const card = (svg) => itemIn(svg, 'b');
 
   test('left to right, an item’s words start at its left edge', () => {
     const b = card(boardSvg(BOARD, PALETTES.light, undefined, 'ltr'));
@@ -110,9 +116,7 @@ describe('the board reads in the host’s direction', () => {
   });
 
   test('right to left, an item’s votes sit at its left foot and its clash flag at its left top', () => {
-    const a = /<g data-item="a"[^]*?<\/g><\/g>|<g data-item="a"[^]*?<\/g>/.exec(
-      boardSvg(BOARD, PALETTES.light, undefined, 'rtl'),
-    )?.[0];
+    const a = itemIn(boardSvg(BOARD, PALETTES.light, undefined, 'rtl'), 'a');
     const at = itemBox(BOARD.items[0]);
     assert.match(a, new RegExp(`<text x="${at.x + 8}" y="[^"]+"[^>]*data-votes`), 'votes on the left');
     assert.match(a, new RegExp(`data-clash="b"><path d="M${at.x + 4} ${at.y + 4}h14`), 'flag on the left');
