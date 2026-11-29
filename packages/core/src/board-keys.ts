@@ -47,6 +47,10 @@ export interface BoardStep {
   said?: string;
 }
 
+/** The pan of a step that only pans, with the keyboard where it was: the picture moves and nothing is drawn again. */
+export const onlyPan = (step: BoardStep, was: BoardCursor): [number, number] | undefined =>
+  step.cursor === was && !step.change && !step.edit && !step.said ? step.pan : undefined;
+
 /** How far an arrow moves or sizes an item, in board units, and with Shift; and how far it pans, in pixels. */
 export const STEP = 10,
   BIG_STEP = 50,

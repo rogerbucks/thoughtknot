@@ -13,6 +13,7 @@
 // INTENT_LINK_TYPES, INTENT_MARKS, UNSTATED and the intent functions (§58, intents) came on 3 Nov 2026.
 // queryCache, queryFitless and savedQueryRemove, savedQueryRenamed, savedQueryWritten (ai_query_saved, ai_query_cache,
 // ai_query_fuzzy) came on 23 Nov 2026.
+import { VALUES_LATER } from './index-values-later.js';
 export const VALUES_LATE = [
   // Claude presents and decides (§49), 5 Nov 2026
   'CAPTION_MOST',
@@ -475,6 +476,8 @@ export const VALUES_LATE = [
   'pictureSize',
   'slidePicturesOf',
   'picturesPdf',
+  // the things a board is checked against, read from its note (board_checked), 25 Nov 2026
+  'boardThingsOf',
   // the layout block, the reviewers and metadata from Reading view (layout_block, ai_two_reviewers,
   // reading_view_metadata), 7 Nov 2026
   'forgetPlace',
@@ -589,4 +592,5 @@ export const VALUES_LATE = [
   'pptxBlock',
   'pptxBoard',
   'pptxSlides',
+  ...VALUES_LATER,
 ];

@@ -1,17 +1,15 @@
-// A board opened in a host (editor spec §45, board_view and board_keyboard). The board is drawn as one picture
-// (board-svg.ts) in a viewport. It works with the gestures of a drawing: the core's Zoom pans, zooms and pinches it.
-// A mouse or pen drags an item to move it. The keyboard does everything else (board-keys.ts), and each step is said in
-// a live region. The outline under it lists the whole board as text.
+// A board opened in a host (editor spec §45, board_view and board_keyboard). It is drawn as one picture (board-svg.ts)
+// in a viewport, with a drawing's gestures: the core's Zoom pans, zooms and pinches it. A mouse or pen drags an item.
+// The keyboard does the rest (board-keys.ts), each step said in a live region. The outline lists the board as text.
 //
-// Every edit goes to the host as a change to the board block. The board is drawn again from what was written, and
-// the view and every item not changed stay put (nodes stay put, never disorient). A host that draws the block afresh
-// after a write gets the same view and focus back, kept by its `key`.
+// Every edit goes to the host as a change to the board block. The board is drawn again from what was written. The view
+// and each item not changed stay put (never disorient). A host that draws afresh gets its view and focus back by `key`.
 import { word, Zoom, type Drawn, type View } from '@thoughtknot/core';
 
 import { boardOf, readBoard, type Board, type BoardItem } from '../../board.ts';
 import { boardEditInNote, type BoardChange } from '../../board-edit.ts';
 import { groupNotes, isGroupKey } from './board-group.ts';
-import { boardKey, NO_CURSOR, type BoardCursor } from '../../board-keys.ts';
+import { boardKey, NO_CURSOR, onlyPan, type BoardCursor } from '../../board-keys.ts';
 import { boardFrame, boardOutline, boardSvg, itemBox, type Box } from '../../board-svg.ts';
 import { BoardPeople } from './board-people.ts';
 import { openCapture, openEditor, type FieldsHost } from './board-fields.ts';
@@ -112,7 +110,7 @@ class BoardView {
     this.layers = this.readOnly ? null : new LayerList(root, this.vp, host.key, this.hooks());
     this.said = root.createDiv({ cls: 'thoughtknot-board-said', attr: { role: 'status', 'aria-live': 'polite' } });
     this.editor = root.createDiv({ cls: 'thoughtknot-board-edit', attr: { hidden: '' } });
-    listProblems(root, source);
+    listProblems(root, source, host.things);
     this.people = host.together ? new BoardPeople(root, this.peopleHooks(host.together)) : null;
     this.list = outlineIn(root);
     this.frame = boardFrame(this.board);
@@ -302,6 +300,8 @@ class BoardView {
       return;
     }
     e.preventDefault();
+    const pan = onlyPan(step, this.cursor); // an arrow with nothing in focus pans and draws nothing (board_speed)
+    if (pan) return void this.zoom.panBy(...pan);
     this.cursor = step.cursor;
     this.say(step.said);
     if (step.pan) this.zoom.panBy(...step.pan);

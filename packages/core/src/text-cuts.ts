@@ -23,6 +23,22 @@ export function cutAtFirst(text: string, ...marks: string[]): string {
   return text.slice(0, end);
 }
 
+/** Where the first of `marks` in the text starts and ends, or null when none is there. */
+export function firstMark(text: string, marks: string[]): [number, number] | null {
+  let best: [number, number] | null = null;
+  for (const mark of marks) {
+    const at = text.indexOf(mark);
+    if (at >= 0 && (!best || at < best[0])) best = [at, at + mark.length];
+  }
+  return best;
+}
+
+/** The text before and after the last `mark`, each trimmed, or null when there is none. */
+export function aroundLast(text: string, mark: string): [string, string] | null {
+  const at = text.lastIndexOf(mark);
+  return at < 0 ? null : [text.slice(0, at).trim(), text.slice(at + mark.length).trim()];
+}
+
 /** The text without any of `chars` at its start or its end. */
 export function trimChars(text: string, chars: string): string {
   let start = 0;

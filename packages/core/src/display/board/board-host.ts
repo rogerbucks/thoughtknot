@@ -29,6 +29,8 @@ export interface BoardHost extends Nested {
   images?: Pictures;
   /** What the ways to begin on an empty board open (board_first_ways_in): text to graph and import. */
   begin?: BeginHost;
+  /** The things of the graph the board is on, read from the note, so a link to one that is gone is listed (board_checked). */
+  things?: () => Promise<Set<string> | undefined>;
   /** The graph a board on one asks about, with an AI where there is one; with it the board offers its Filter (ES§75). */
   queries?: BoardQueryHost;
 }
