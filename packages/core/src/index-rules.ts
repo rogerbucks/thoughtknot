@@ -1,7 +1,7 @@
 // The names the core's entry exports for rules and looks (editor spec §56), intents (§58), AI suggestions (§59) and text to graph
 // (§47). Kept apart from index.ts so each file stays short. Tables of data are in index-tables.ts, exported from here.
-export { BADGES, BAND_HUES, isRule } from './rule-words.ts';
-export type { Badge, RuleParts } from './rule-words.ts';
+export { BADGES, BAND_HUES, ICONS, SECOND_SIGNS, SHAPES, SIZES, WEIGHTS, isRule } from './rule-words.ts';
+export type { Badge, Icon, RuleParts, Shape, Size, Weight } from './rule-words.ts';
 export {
   BADGE_GLYPHS,
   LOOK_PARTS,
@@ -13,6 +13,7 @@ export {
   ruleThings,
   rulesFor,
   rulesIn,
+  signGlyphs,
 } from './rule-looks.ts';
 export type { LookPart, RuleLegendEntry, RuleLooks, RuleMark, RulesShown } from './rule-looks.ts';
 export { ruleProps, ruleRefusal, savedRules, withTriedRules } from './rule-write.ts';

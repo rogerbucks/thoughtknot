@@ -2,7 +2,7 @@
 // reads it like any look. Its faults are problems on its line, each with its fix.
 import gs from '@thoughtknot/graph-spec';
 import type { Problem } from './note-reading.ts';
-import { BADGES, MOST_STEPS } from './rule-words.ts';
+import { BADGES, ICONS, MOST_STEPS, SHAPES, SIZES, WEIGHTS } from './rule-words.ts';
 import type { RawThing, StyledNames } from './style-checks.ts';
 import { FORMATS, LINES, STYLE_HUES, orList } from './style-graph.ts';
 import type { Look } from './style-graph.ts';
@@ -15,7 +15,7 @@ const mustBe = (key: string, among: readonly string[]) => say('styling.must-be',
 /**
  * A rule's look, checked (§56). It has a `when` that reads, or names a lens of the graph, not both. It holds in at most
  * one view or path. It may name a kind, or a relationship type for links. It must say what it means, for the legend.
- * It must give more than a colour: a badge or a line (rule_look_not_colour_alone).
+ * It must give more than a colour: a badge, a line, a shape, an icon or a weight (rule_look_not_colour_alone).
  */
 export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null {
   const r = reader(raw, names, out),
@@ -49,13 +49,17 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
   const line = r.word('line', LINES, mustBe('line', LINES)),
     format = r.word('format', FORMATS, mustBe('format', FORMATS)),
     badge = r.word('badge', BADGES, mustBe('badge', BADGES));
+  const shape = r.word('shape', SHAPES, mustBe('shape', SHAPES)),
+    icon = r.word('icon', ICONS, mustBe('icon', ICONS)),
+    weight = r.word('weight', WEIGHTS, mustBe('weight', WEIGHTS)),
+    size = r.word('size', SIZES, mustBe('size', SIZES));
   const means = r.text('means'),
     off = raw.props['off'];
   // turned off is true or false, never a word (rule_look_off)
   if (off !== undefined && typeof off !== 'boolean')
     r.report(mustBe('off', ['true', 'false']), mustBe('off', ['true', 'false']));
   if (out.length > before) return null;
-  if (!badge && !line) {
+  if (!badge && !line && !shape && !icon && !weight) {
     r.missing(say('styling.rule.second-sign'), say('styling.rule.second-sign.fix'));
     return null;
   }
@@ -74,6 +78,10 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
     line ? { line } : {},
     format ? { format } : {},
     badge ? { badge } : {},
+    shape ? { shape } : {},
+    icon ? { icon } : {},
+    weight ? { weight } : {},
+    size ? { size } : {},
     { means },
     off === true ? { off: true } : {},
   );

@@ -188,8 +188,9 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
   const r = reader(raw, names, out),
     has = (k: string) => raw.props[k] !== undefined;
   if (has('when') || has('lens') || has('bands') || has('steps')) return ruleLookOf(raw, names, out);
-  if (has('badge')) {
-    r.report(say('styling.rule.badge-needs-rule'), say('styling.rule.badge-needs-rule.fix'));
+  const sign = (['badge', 'shape', 'icon', 'weight', 'size'] as const).find(has);
+  if (sign) {
+    r.report(say('styling.rule.badge-needs-rule', { sign }), say('styling.rule.badge-needs-rule.fix', { sign }));
     return null;
   }
   if (has('view') === has('path')) {

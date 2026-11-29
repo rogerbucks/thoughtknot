@@ -5853,3 +5853,18 @@ img.thoughtknot-picture-hidden,
   font-style: italic;
   color: var(--text-muted);
 }
+
+/* A rule's weight and size (ES§77, look_signs_every_painter). Told by the line's thickness and the name's size, so a
+   look is never colour alone. */
+.thoughtknot-weight-heavy :is(path, polygon, ellipse, rect) {
+  stroke-width: 3px;
+}
+.thoughtknot-weight-light :is(path, polygon, ellipse, rect) {
+  stroke-width: 0.5px;
+}
+.thoughtknot-size-large text {
+  font-size: 120%;
+}
+.thoughtknot-size-small text {
+  font-size: 80%;
+}

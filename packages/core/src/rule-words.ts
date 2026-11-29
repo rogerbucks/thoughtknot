@@ -2,12 +2,42 @@
 // finds its own things, and gives each its look. Its badge is a second sign, so a look is never colour alone.
 
 /** The keys a rule adds to a Look. */
-export const RULE_KEYS = ['when', 'lens', 'badge', 'bands', 'steps', 'off'] as const;
+export const RULE_KEYS = ['when', 'lens', 'badge', 'shape', 'icon', 'weight', 'size', 'bands', 'steps', 'off'] as const;
 
 /** The badges a rule's look may put on what it matches: a small sign beside a name (rule_look_not_colour_alone). */
 export const BADGES = ['clock', 'flag', 'star', 'warning', 'check', 'cross', 'question', 'dot', 'up', 'down'] as const;
 /** One of the badges. */
 export type Badge = (typeof BADGES)[number];
+
+/**
+ * The second signs a look may add to a colour, as the notation's grammar lists them (look_rule_checked): a shape, an
+ * icon, a line, a weight or a badge. Each is told without colour.
+ */
+export const SECOND_SIGNS = ['shape', 'icon', 'line', 'weight', 'badge'] as const;
+
+/** The shapes a look may give what it matches: a small outline sign beside the name (look_signs_every_painter). */
+export const SHAPES = ['circle', 'square', 'diamond', 'triangle'] as const;
+/** One of the shapes. */
+export type Shape = (typeof SHAPES)[number];
+/** How each shape is drawn: a glyph, the same in every painter, since a painter reads it as part of the name. */
+export const SHAPE_GLYPHS: Readonly<Record<Shape, string>> = { circle: '○', square: '□', diamond: '◇', triangle: '△' };
+
+/** The icons a look may give what it matches: a small picture beside the name. */
+export const ICONS = ['heart', 'sun', 'note', 'home', 'pencil'] as const;
+/** One of the icons. */
+export type Icon = (typeof ICONS)[number];
+/** How each icon is drawn: a glyph, as the shapes are. */
+export const ICON_GLYPHS: Readonly<Record<Icon, string>> = { heart: '♥', sun: '☼', note: '♪', home: '⌂', pencil: '✎' };
+
+/** How heavy a look draws what it matches. */
+export const WEIGHTS = ['light', 'heavy'] as const;
+/** One of the weights. */
+export type Weight = (typeof WEIGHTS)[number];
+
+/** How big a look draws what it matches. */
+export const SIZES = ['small', 'large'] as const;
+/** One of the sizes. */
+export type Size = (typeof SIZES)[number];
 
 /** What a rule adds to a look. */
 export interface RuleParts {
@@ -19,6 +49,13 @@ export interface RuleParts {
   type?: string;
   /** The rule's second sign beside its colour (rule_look_not_colour_alone). */
   badge?: Badge;
+  /** More second signs a look may carry (look_signs_every_painter). */
+  shape?: Shape;
+  icon?: Icon;
+  weight?: Weight;
+  size?: Size;
+  /** Set when the badge is not one the look wrote but the default given because it changes only a colour. */
+  badgeDefault?: boolean;
   /** A bands rule (rule_look_bands): the number property shaded in steps. */
   bands?: string;
   /** Where each step after the first starts, in rising order. */
