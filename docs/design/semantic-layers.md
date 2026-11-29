@@ -399,6 +399,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 | `docs/design/semantic-layers.md`                      | Source: the only file edited by hand       |
 | `docs/design/semantic-layers.style.json`              | Sidecar: colours and fonts                 |
 | `scripts/design-report.mjs`                           | Generator: `node scripts/design-report.mjs docs/design/semantic-layers.md` |
+| `scripts/design-report-svg.mjs` | Generator: draws the two diagrams |
 | `docs/design/semantic-layers.stack.svg`               | Derived: the stack                         |
 | `docs/design/semantic-layers.map.svg`                 | Derived: the map                           |
 | `docs/design/semantic-layers.report.html`             | Derived: the report, three views           |
