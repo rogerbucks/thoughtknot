@@ -1286,7 +1286,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   - Two inherited declarations that clash must be shown as a problem naming both. The kind's own declaration wins.
   - A loop of SUBKIND_OF links must be shown as a problem naming the loop. Its kinds inherit nothing through it.
   - The test covers several parents, a clash, a loop, and `show: Person` finding an Employee.
-- **lists_block** (§77, must). A Lists block must hold lists. A list is a name with entries joined by broader links in
+- **lists_block** (ES§77, must). A Lists block must hold lists. A list is a name with entries joined by broader links in
   the SKOS shape. An entry may sit under two parents. A loop of broader links must be shown as a problem naming the
   loop. A SKOS file with a loop must be read with that problem, never refused. Test **test_lists_block**, in
   test/lists-block.test.js. It replaces an earlier draft rule.
@@ -1360,38 +1360,38 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   the AI caller.
 ### Rules to add: AI, tabs and the format
 
-- **ai_mark_kept** (§77, must). AI's mark is a reserved trailing comment, in the one form `// by AI: <model>, <d Mon
+- **ai_mark_kept** (ES§77, must). AI's mark is a reserved trailing comment, in the one form `// by AI: <model>, <d Mon
   yyyy>`. Both readers keep it as provenance. Tidy and copy keep it, and a hand edit changes it to `// edited, from AI:
   <model>, <date>`. A many-line answer carries it on its first line. Exports carry it as a note, or list it as dropped.
   Test **test_ai_mark_kept**, in test/ai-mark-kept.test.js.
-- **question_keeps_lens** (§77, must). A stored Question keeps its accepted lens and runs with AI off. Its words are
+- **question_keeps_lens** (ES§77, must). A stored Question keeps its accepted lens and runs with AI off. Its words are
   sent only on "Ask AI again", shown first. The lens in plain words and the count of things it finds are shown before
   the answer. The lens folds only after Keep. A hand edit to the words or the lens marks the Question stale and changes
   its mark to edited. Planned test in test/question-keeps-lens.test.js.
-- **line_wrong_block_offer** (§77, must). A line using another block's built-in words, or a sentence reading as another
+- **line_wrong_block_offer** (ES§77, must). A line using another block's built-in words, or a sentence reading as another
   layer's, is offered a move to that block. The offer creates the block if needed and never moves anything by itself.
   It is reachable by keyboard (keyboard_reach) and announced (problems_announced). Planned test in
   test/line-wrong-block-offer.test.js.
-- **layer_tab_labelled** (§77, must). Each layer's tab names its layer and its block, and is reachable by keyboard
+- **layer_tab_labelled** (ES§77, must). Each layer's tab names its layer and its block, and is reachable by keyboard
   (keyboard_reach). A tab appears only when its block exists or the person adds it. The presentation tabs are grouped.
   Planned test in test/layer-tab-labelled.test.js.
 ### Rules to add: links, comments and limits
 
-- **link_no_direction** (§77, must). A link with no direction, written `a - b`, is stored as one link with no
+- **link_no_direction** (ES§77, must). A link with no direction, written `a - b`, is stored as one link with no
   direction. Every export lists it as kept or dropped. Until this rule is built, `a - b` is not a taught form. Planned
   test in test/link-no-direction.test.js.
-- **comment_after_space** (§77, must). `//` starts a comment only at the start of a line or after a space. It is never
+- **comment_after_space** (ES§77, must). `//` starts a comment only at the start of a line or after a space. It is never
   a comment inside a quoted value or straight after a colon, so web addresses and `ni:///` hashes are safe. A GQL line
   may end with such a comment. Planned test in test/comment-after-space.test.js.
-- **notation_format_named** (§27, must). A block in the plain notation must name its format version on its first line
+- **notation_format_named** (ES§27, must). A block in the plain notation must name its format version on its first line
   (format_version_named). `tk`, the phrase list, the notation card and the JSON Schema must carry the same version. An
   older reader must show a newer format plainly, never as broken lines. Planned test in
   test/notation-format-named.test.js.
-- **notation_limits** (§77, must). A SUBKIND_OF chain is at most 32 deep. Group nesting is at most 16, list depth at
+- **notation_limits** (ES§77, must). A SUBKIND_OF chain is at most 32 deep. Group nesting is at most 16, list depth at
   most 32 and a `use` chain at most 8. Each metric is worked out once per draw. Over a limit, the item is refused with the
   reason and the rest still draws. These are first values, tuned in SL2a. The cases go in the shared agreement file.
   Planned test in test/notation-limits.test.js.
-- **name_identity** (§77, must). Two names are the same thing when they match after Unicode NFC, trimming, folding
+- **name_identity** (ES§77, must). Two names are the same thing when they match after Unicode NFC, trimming, folding
   case, and treating runs of spaces and underscores as one space. Planned test in test/name-identity.test.js.
 - **graph spec §5.** A matching entry for the kind tree, and a new section for the layers.
 
