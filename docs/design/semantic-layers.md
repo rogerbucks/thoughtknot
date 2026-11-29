@@ -460,6 +460,8 @@ All on 29 Nov 2026, from the adversarial review.
 - **A stored Question keeps its lens.** Picked the same day. The accepted lens is kept beside the words and runs every
   time, with AI off too. The words go to AI again only when the person presses "Ask AI again", shown first. This keeps
   `never_in_background` and `ai_queries_untrusted`.
+- **The lens is folded away.** Picked the same day. The person sees only the question, the answer and Keep. The lens
+  line is folded by default and opens only if they unfold it.
 
 ### Still open
 
@@ -865,7 +867,8 @@ busiest {Question, words: "who is busiest this month?"} // plain words; an AI wr
   - show: Person, by: tasks, when: this month          // the accepted lens, by AI, 29 Nov 2026
 ```
 
-A stored Question runs its accepted lens every time, with no AI. "Ask AI again" sends the words only when the person
+The person types the question, sees the answer and presses Keep. The lens line is folded away by default and is
+never written by hand. A stored Question runs its accepted lens every time, with no AI. "Ask AI again" sends the words only when the person
 presses it, shown first.
 
 ### Story: presentation
