@@ -44,6 +44,8 @@ export const ISOLATED_POINTS: readonly ExtensionPoint[] = [
   'steps',
   'diagrams',
   'layouts',
+  'boardkinds',
+  'boardtemplates',
 ];
 
 /** The web's ways out: the network, storage that outlives the worker, and more workers. */
@@ -144,6 +146,8 @@ export function servePlugin(scope: PluginScope, plugin: ThoughtKnotPlugin): void
     else if (p === 'steps') points.steps = point(p, 'run');
     else if (p === 'diagrams') points.diagrams = point(p, 'draw');
     else if (p === 'layouts') points.layouts = point(p, 'place');
+    else if (p === 'boardkinds' || p === 'boardtemplates')
+      points[p] = { add: (t: object) => added.push({ point: p, fields: { ...t }, handle: 0 }) };
   }
   if (named.length) points.host = Object.freeze(host);
   const { id, version, api, uses, abilities } = plugin;

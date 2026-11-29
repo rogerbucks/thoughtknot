@@ -7,8 +7,8 @@
 // The third is note storage (§41, storage_contract), and the fourth the commands a person runs. A call over the time
 // limit is named and its answer dropped; its plug-in is stopped. Then come panels, and graph sources and steps, whose
 // graphs are held as joined graphs (plugin-sources.ts, trust_source_joined). Then AI providers, and diagram types, which
-// give back marks as data that the core draws (plugin-diagrams.ts), and layouts (plugin-layouts.ts). Each has its own
-// contract suite (plugins-contract.ts).
+// give back marks as data that the core draws (plugin-diagrams.ts), and layouts (plugin-layouts.ts). Last come a
+// board's item kinds and templates (board-plugin-points.ts). Each has its own contract suite (plugins-contract.ts).
 import type { DataInfo, ExportedData } from './export-data-model.ts';
 import type { NoteStorage } from './note-storage.ts';
 import { backendProblem, commandProblem, exporterProblem, panelProblem } from './plugin-points.ts';
@@ -45,6 +45,7 @@ import { THEME_TOKENS, themeTokenProblem } from './theme-tokens.ts';
 import { POINT_VERSIONS, pointsUsed } from './plugin-versions.ts';
 import type { ThemeToken } from './theme-tokens.ts';
 import { word } from './words.ts';
+import { boardPoints, boardShelves, type BoardPluginCalls, type BoardPoints } from './board-plugin-points.ts';
 
 export { PLUGIN_API, POINT_VERSIONS } from './plugin-versions.ts';
 
@@ -63,13 +64,15 @@ export const EXTENSION_POINTS = [
   'syncstore',
   'transport',
   'identity',
+  'boardkinds',
+  'boardtemplates',
 ] as const;
 
 /** One of the extension points. */
 export type ExtensionPoint = (typeof EXTENSION_POINTS)[number];
 
 /** What a plug-in is given to add to: only the points its manifest names. */
-export interface ExtensionPoints {
+export interface ExtensionPoints extends BoardPoints {
   exports?: { add: (exporter: DataExporter) => void };
   /** The theme: the core's tokens, which a plug-in's styles may name, and a way to add colours of its own. */
   theme?: { core: readonly string[]; add: (token: ThemeToken) => void };
@@ -116,7 +119,7 @@ const SEMVER = /^\d+\.\d+\.\d+$/;
 export const PLUGIN_TIME_LIMIT = 2000;
 
 /** The plug-ins installed and what each added; one for each host, made by `pluginRegistry`. */
-export interface PluginRegistry extends SourceFetching {
+export interface PluginRegistry extends SourceFetching, BoardPluginCalls {
   /** Installs `plugin`; throws, saying why, when its manifest or what it adds is refused, and then installs none of it. */
   register: (plugin: ThoughtKnotPlugin) => void;
   /** The ids of the plug-ins installed, in the order they were. */
@@ -208,6 +211,7 @@ export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
   const syncStoreShelf = shelf<SyncStoreBackend>('name');
   const transportShelf = shelf<TransportBackend>('name');
   const identityShelf = shelf<IdentityBackend>('name');
+  const board = boardShelves();
   const calls = pluginCalls(now, timeLimit);
   const { guarded, awaited, stopped } = calls;
   const core = Object.freeze(Object.keys(THEME_TOKENS));
@@ -303,6 +307,7 @@ export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
       if (uses('ai')) points.ai = onShelf(addedProviders, providers, (c, _, t) => providerProblem(c, t));
       if (uses('diagrams')) points.diagrams = onShelf(addedDiagrams, diagrams, diagramProblem);
       if (uses('layouts')) points.layouts = onShelf(addedLayouts, layouts, layoutProblem);
+      Object.assign(points, boardPoints(uses, onShelf, board));
       if (given && typeof given !== 'string') points.host = given;
       try {
         plugin.register(Object.freeze(points));
@@ -375,6 +380,7 @@ export function pluginRegistry(options: RegistryOptions = {}): PluginRegistry {
       const l = layouts.items.find((x) => x.id === id);
       return l && { l, plugin: layouts.owner.get(id) ?? '' };
     }, awaited),
+    ...board.calls,
     stopped: () => [...stopped].map(([plugin, why]) => ({ plugin, why })),
   };
 }

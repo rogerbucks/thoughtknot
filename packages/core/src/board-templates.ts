@@ -1,8 +1,10 @@
 // Board templates (editor spec §45, board_templates). A mind map, an affinity map, a two by two matrix, a flow and a
 // retrospective each start a board. Each is itself a note with a board block in it. So it opens, edits and saves like
-// any board. The person's own copy is plain text. Pure and host-free.
+// any board. The person's own copy is plain text. A plug-in may add templates of its own (board-plugins.ts), each a
+// board written as text. Pure and host-free.
 import type { Board, BoardItem, BoardKind } from './board.ts';
-import { writeBoard } from './board.ts';
+import { readBoard, writeBoard } from './board.ts';
+import { pluginTemplate } from './board-plugins.ts';
 import { word } from './words.ts';
 
 /** The templates a board can start from. */
@@ -11,8 +13,10 @@ export const TEMPLATES = ['mindmap', 'affinity', 'matrix', 'flow', 'retro'] as c
 /** One template. */
 export type TemplateId = (typeof TEMPLATES)[number];
 
-/** The name of a template, in words. */
-export function templateName(id: TemplateId): string {
+/** The name of a template, in words: a plug-in's by the name it gave. */
+export function templateName(id: string): string {
+  const own = pluginTemplate(id);
+  if (own) return own.name;
   switch (id) {
     case 'mindmap':
       return word('board.tpl.mindmap');
@@ -25,6 +29,7 @@ export function templateName(id: TemplateId): string {
     case 'retro':
       return word('board.tpl.retro');
   }
+  return id;
 }
 
 /** A board of items placed on a grid, joined as given. */
@@ -54,7 +59,9 @@ function columns(name: string, titles: string[], note: string): Board {
 }
 
 /** The board a template starts, named `name`. */
-export function templateBoard(id: TemplateId, name: string = id): Board {
+export function templateBoard(id: string, name: string = id): Board {
+  const own = pluginTemplate(id);
+  if (own) return { ...readBoard(own.board).board, name };
   switch (id) {
     case 'mindmap': {
       const branch = word('board.tpl.branch');
@@ -114,9 +121,10 @@ export function templateBoard(id: TemplateId, name: string = id): Board {
         word('board.tpl.idea'),
       );
   }
+  return made(name, [], []);
 }
 
 /** A new note for a template: its name as the heading, then the board block, in the note's own text. */
-export function templateNote(id: TemplateId, name: string = id): string {
+export function templateNote(id: string, name: string = id): string {
   return `# ${templateName(id)}\n\n\`\`\`gql\n${writeBoard(templateBoard(id, name))}\n\`\`\`\n`;
 }

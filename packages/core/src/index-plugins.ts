@@ -58,3 +58,4 @@ export { layoutSvg } from './graphviz-svg.ts';
 export { syncStoreBackendContract } from './plugins-contract-sync.ts';
 export { transportBackendContract } from './plugins-contract-transport.ts';
 export { identityBackendContract, identitySeat } from './plugins-contract-identity.ts';
+export { useBoardPlugins } from './board-plugins.ts';
