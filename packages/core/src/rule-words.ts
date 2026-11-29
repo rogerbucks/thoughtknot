@@ -10,8 +10,8 @@ export const BADGES = ['clock', 'flag', 'star', 'warning', 'check', 'cross', 'qu
 export type Badge = (typeof BADGES)[number];
 
 /**
- * The second signs a look may add to a colour, as the notation's grammar lists them (look_rule_checked): a shape, an
- * icon, a line, a weight or a badge. Each is told without colour.
+ * The second signs a look may add to a colour (look_rule_checked): a shape, an icon, a line, a weight or a badge.
+ * Each is told without colour.
  */
 export const SECOND_SIGNS = ['shape', 'icon', 'line', 'weight', 'badge'] as const;
 

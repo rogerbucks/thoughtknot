@@ -34,8 +34,8 @@ export const BADGE_GLYPHS: Readonly<Record<Badge, string>> = {
 
 /**
  * The glyphs a mark or a legend row draws beside a name: its badge, or a bands rule's tag, then its shape and its icon.
- * It is the one place they are put together, and the name a 3D or canvas painter reads carries them (svg-marks.ts), so
- * every painter shows the same signs (look_signs_every_painter).
+ * It is the one place they are put together. The name a 3D or canvas painter reads carries them (svg-marks.ts), so every
+ * painter shows the same signs (look_signs_every_painter).
  */
 export const signGlyphs = (m: { badge?: Badge; tag?: string; shape?: Shape; icon?: Icon }): string =>
   [m.badge ? BADGE_GLYPHS[m.badge] : m.tag, m.shape ? SHAPE_GLYPHS[m.shape] : '', m.icon ? ICON_GLYPHS[m.icon] : '']

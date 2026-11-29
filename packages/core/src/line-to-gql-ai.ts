@@ -49,8 +49,7 @@ export function lineToGqlAsk(
 
 /**
  * The AI's proposal for the loose line at 0-based `line`, put on the line and checked there; or why not. With a `mark`
- * (ai-mark.ts) the note it gives keeps it on the first line of what the AI made; the GQL shown is as it was
- * (ai_mark_kept). Without one, as before.
+ * (ai-mark.ts) the note keeps it on the first line of what the AI made. The GQL shown is as it was (ai_mark_kept).
  */
 export function lineFromProposal(note: string, line: number, proposal: Proposal, mark?: string): LineConverted {
   const elements = proposal.changes.flatMap((c) => (c.op === 'add' ? [c.gql] : []));

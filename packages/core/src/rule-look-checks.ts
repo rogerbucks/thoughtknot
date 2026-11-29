@@ -59,8 +59,8 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
   if (off !== undefined && typeof off !== 'boolean')
     r.report(mustBe('off', ['true', 'false']), mustBe('off', ['true', 'false']));
   if (out.length > before) return null;
-  // a look that changes only a colour is warned of, never dropped: it is drawn with a default badge until a second sign
-  // is picked (look_rule_checked, rule_look_not_colour_alone), and one press adds the badge
+  // a look that changes only a colour is warned of, never dropped (look_rule_checked).
+  // It is drawn with a default badge until a second sign is picked, and one press adds the badge
   const colourOnly = !badge && !line && !shape && !icon && !weight;
   if (colourOnly && !raw.misspelt) out.push(colourOnlyWarning(raw, names));
   if (!means) {
@@ -89,8 +89,8 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
 }
 
 /**
- * The warning for a look that changes only a colour (look_rule_checked): a warning on its line, not an error, so the
- * look is kept. Its fix lists the second signs; its edit adds a badge before the colour in one press.
+ * The warning for a look that changes only a colour (look_rule_checked). It is a warning, not an error, so the look is
+ * kept. Its fix lists the second signs, and its edit adds a badge before the colour in one press.
  */
 export function colourOnlyWarning(raw: RawThing, names: StyledNames, rule = true): Problem {
   const at = raw.keySpan('colour') ?? raw.keySpan('when') ?? raw.keySpan('lens');

@@ -3,8 +3,8 @@
 // changes to `// edited, from AI: <model>, <date>`. The send log is the record; the mark is a courtesy for readers.
 // - It is a comment, so it is never graph data.
 // - A many-line answer carries it on its first line, and it covers the group: the run of lines under it.
-// - It is written at the end of the line when the library still reads the block with it there, and on a line of its own
-//   above when it does not. The library takes a comment only on a line of its own today (comment_after_space).
+// - It goes at the end of the line when the library still reads the block with it there.
+//   Otherwise it goes on a line of its own above. Today the library takes a comment only on its own line.
 // Host-free and pure: it works on the note's text.
 import gs from '@thoughtknot/graph-spec';
 import { gqlSpans } from './blocks.ts';
@@ -81,9 +81,9 @@ const reads = (note: string, line: number): boolean => {
 };
 
 /**
- * The note with the mark `text` on 0-based `line`, the first line of what an AI made. It goes at the end of the line if
- * the library still reads the block, else on a line of its own above, at the line's indent. A line that has a mark
- * already is left as it is.
+ * The note with the mark `text` on 0-based `line`, the first line of what an AI made. It goes at the end of the line
+ * if the library still reads the block. If not, it goes on a line of its own above, at the line's indent. A line that
+ * has a mark already is left as it is.
  */
 export function withAiMark(note: string, line: number, text: string): string {
   const lines = note.split('\n');
@@ -97,7 +97,10 @@ export function withAiMark(note: string, line: number, text: string): string {
   return [...lines.slice(0, line), `${indent}${text}`, ...lines.slice(line)].join('\n');
 }
 
-/** Each mark of the note, with the 0-based lines it covers: its own line and, for a mark on a line to itself, those under it. */
+/**
+ * Each mark of the note, with the 0-based lines it covers. A mark at the end of a line covers that line and those
+ * under it. A mark on a line of its own covers those under it.
+ */
 export function marksOfNote(note: string): { line: number; mark: AiMark; covers: number[] }[] {
   const lines = note.split('\n');
   const found: { line: number; mark: AiMark; covers: number[] }[] = [];

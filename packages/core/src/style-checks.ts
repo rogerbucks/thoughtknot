@@ -231,8 +231,8 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
     format = r.word('format', FORMATS, mustBe('format', FORMATS));
   if (line) look.line = line;
   if (format) look.format = format;
-  // a colour on one thing or one link type, with no second sign, is warned of and kept; a kind's own colour is not,
-  // for a kind is always also shown by its name (look_rule_checked, colour_never_alone)
+  // a colour on one thing or one link type, with no second sign, is warned of and kept (look_rule_checked).
+  // A kind's own colour is not, for a kind is always also shown by its name (colour_never_alone)
   if (look.colour && !look.line && !look.format && look.kind === undefined && !raw.misspelt)
     out.push(colourOnlyWarning(raw, names, false));
   return look.colour || look.line || look.format ? look : null;

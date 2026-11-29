@@ -183,8 +183,8 @@ function askAi(plugin: ThoughtKnotPlugin, view: EditorView, line: number): void 
 }
 
 /**
- * The command that opens the offer for the caret's line, so the offer does not depend on a click on a widget inside
- * the editor (keyboard_reach). It is offered only where the offer is: in Source mode, on a loose line.
+ * The command that opens the offer for the caret's line, so the offer needs no click on a widget in the editor
+ * (keyboard_reach). It is offered only where the offer is: in Source mode, on a loose line.
  */
 export function lineOfferCommand(plugin: ThoughtKnotPlugin) {
   return {
