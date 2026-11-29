@@ -780,6 +780,13 @@ brackets. "One notation for every layer" below says how.
 - **Two link forms need the format.** A two-way link is one link whose type the ontology marks as both ways. A link
   with no direction has no form in this project's GQL today, so it needs a graph spec change.
 
+### Proof: the spec in the notation
+
+The whole editor spec can be held in the notation with nothing lost. `scripts/spec-to-notation.mjs` writes each
+section out and reads it back, and a test runs it on every section. ES§77 is written out in full in
+[semantic-layers.section-77.md](semantic-layers.section-77.md). Its reader covers only the forms it writes. It is not
+one of the two planned readers.
+
 ### Options for the notation
 
 - **Option 1, convert once, as now.** Cost: none. Risk: low. The first aim stays broken, because people read GQL after
@@ -1239,6 +1246,9 @@ other people's alike.
   generated from the grammar file, so they never drift:
   - **A notation card.** One page of rules and an example for each layer, given to a model as its prompt.
   - **A JSON Schema.** An object with a list of lines, each `{block, line}`, with the line given as notation text.
+- **The draft card.** [semantic-layers.ai-card.md](semantic-layers.ai-card.md) is the card as a model would get it,
+  with its schema in [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json). It is written by
+  hand until the generator is built, and a test holds the two together.
 - **One answer shape.** The card and the schema are the one answer shape of `text_to_graph_one_contract`. Taking the
   strings is the whole step from JSON to notation, so there is no second reader.
 - **Every answer is checked.** The readers read it under `line_to_gql_checked`. A failed answer may be retried once,
@@ -1458,3 +1468,6 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 | `docs/design/semantic-layers.stack.svg`               | Derived: the stack                         |
 | `docs/design/semantic-layers.map.svg`                 | Derived: the map                           |
 | `docs/design/semantic-layers.report.html`             | Derived: the report, three views           |
+| `docs/design/semantic-layers.section-77.md` | Derived: ES§77 in the notation, by `scripts/spec-to-notation.mjs --section 77` |
+| `docs/design/semantic-layers.ai-card.md` | Draft: the notation card a model is given |
+| `docs/design/semantic-layers.ai-answer.schema.json` | Draft: the JSON Schema of the model's answer |

@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ThoughtKnot plain notation answer, format 1",
+  "description": "A model's answer in the plain notation of docs/design/semantic-layers.md. Each line is one line of notation text, in the block it belongs to. Taking the strings in order is the whole step from JSON to notation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "lines"],
+  "properties": {
+    "format": {
+      "description": "The notation format version this answer is written in.",
+      "const": 1
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["block", "line"],
+        "properties": {
+          "block": {
+            "description": "The block the line belongs to.",
+            "enum": ["Things", "Kinds", "Lists", "Numbers", "Questions", "Story", "Screen", "Layout", "Looks"]
+          },
+          "line": {
+            "description": "One line of notation text, with no line break and no AI mark.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*$"
+          }
+        }
+      }
+    }
+  }
+}

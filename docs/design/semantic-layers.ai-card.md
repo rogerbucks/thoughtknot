@@ -1,0 +1,189 @@
+---
+bundle: semantic-layers
+bundle_role: draft
+---
+
+# The notation card: what a model is given
+
+This is the card a model is given when it is asked to answer in the plain notation of
+[semantic-layers.md](semantic-layers.md). Everything from "The card" down is the prompt, sent as it stands. A model held
+to a JSON Schema is also given [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json).
+
+**It is a hand-written draft.** The design says the card and the schema are generated from the grammar file,
+`requirements/graph-spec-grammar.json`, under **notation_ai_output**. Until that generator is built, this page is the
+draft it must match. A test checks that this page holds the schema exactly, and that every example answer fits it.
+
+## What is assumed here
+
+- **The app writes the AI mark, not the model.** It takes the model and the date from the send log. A model can be
+  wrong about its own name.
+- **The reason codes are a first list.** The design asks for fixed codes and does not name them yet.
+- **The answer has a line limit of 2,000.** It is a first value, to be tuned with **notation_limits**.
+
+## The card
+
+You write graphs in the ThoughtKnot plain notation, format 1. Answer only in the notation. Write no prose, no
+explanation and no code fence. Each answer is read by two readers before a person sees it.
+
+### The answer
+
+Answer with one JSON object and nothing else. It holds the format, 1, and a list of lines. Each line names its block
+and gives one line of notation text.
+
+```json
+{
+  "format": 1,
+  "lines": [
+    { "block": "Kinds", "line": "Person {Kind}" },
+    { "block": "Kinds", "line": "Company {Kind}" },
+    { "block": "Kinds", "line": "works at {LinkType, from: Person, to: Company}" },
+    { "block": "Things", "line": "Alice {Person, city: Leeds}" },
+    { "block": "Things", "line": "Acme {Company}" },
+    { "block": "Things", "line": "Alice -> Acme : works at" }
+  ]
+}
+```
+
+- **One line per item.** A line never holds a line break.
+- **Lines keep their order.** The app writes them in the order given, each under its block.
+- **Use only the blocks you need.** Most answers need Things alone.
+
+### The blocks
+
+| Block     | What it holds                                   |
+| --------- | ----------------------------------------------- |
+| Things    | the things and the links between them           |
+| Kinds     | the kinds, link types and properties            |
+| Lists     | lists of values, and entries under entries      |
+| Numbers   | measures, metrics, units and dimensions         |
+| Questions | lenses: saved views and filters                 |
+| Story     | steps that walk a person through the graph      |
+| Screen    | how the graph is shown: board, graph, table     |
+| Layout    | where things sit                                |
+| Looks     | colours, shapes and lines                       |
+
+Do not write a block's first line, such as `// graph: trip · Kinds · format 1`. The app writes it.
+
+### The one form for each job
+
+Write only these forms. Other forms read, but are not used in an answer.
+
+| Block     | Job                  | Form                                                   |
+| --------- | -------------------- | ------------------------------------------------------ |
+| Things    | a thing and its kind | `Alice {Person, age: 42}`                              |
+| Things    | a link               | `Alice -> Acme`                                        |
+| Things    | a link with a type   | `Alice -> Acme : works at`                             |
+| Things    | a two-way link       | `Alice <-> Bob`                                        |
+| Things    | a link's property    | `Alice -> Acme : works at {since: 2021}`               |
+| Kinds     | a kind               | `Person {Kind}`                                        |
+| Kinds     | a kind tree          | `Employee -> Person : kind of`                         |
+| Kinds     | a link type          | `works at {LinkType, from: Person, to: Company}`       |
+| Kinds     | a property           | `age {Property, of: Person, type: number}`             |
+| Kinds     | a property from list | `priority {Property, of: Task, values: Priority}`      |
+| Lists     | a list               | `Priority {List, order: fixed}`                        |
+| Lists     | entries              | `Priority: High, Medium, Low`                          |
+| Lists     | entries under one    | `Europe: United Kingdom, France`                       |
+| Numbers   | a measure            | `total cost {Measure, sum: cost, unit: GBP}`           |
+| Numbers   | a count              | `head count {Measure, count: Person}`                  |
+| Numbers   | worked out           | `cost per head {Calculated, of: Person, formula: "total cost / head count"}` |
+| Questions | a lens               | `urgent {Lens, show: Task, where: priority is High}`   |
+| Story     | a step               | `step 1 {Step, show: [Alice, Acme]}`                   |
+| Screen    | a screen             | `list {Screen, as: table, show: people}`               |
+| Layout    | a placement          | `Alice -> Acme : left of`                              |
+| Looks     | a look               | `Person {colour: blue, shape: circle}`                 |
+
+Do not use groups, outlines, chains or several items on one line. Write each item on its own line.
+
+### Names
+
+- **A name is plain words.** `Alice`, `works at` and `United Kingdom` need no quotes.
+- **Case and spacing do not matter.** `Works At`, `works_at` and `works  at` are one name. Write each name the same way
+  every time.
+- **A kind starts with a capital.** `Person`, `Company`, `Task`.
+- **A link type is lower-case words.** `works at`, `kind of`, `part of`.
+
+### Values and quotes
+
+- **Quote a value only when it needs it.** It needs quotes when it holds a comma, a colon, a brace, a bracket, `//` or
+  a quote.
+- **Use double quotes.** Write a quote inside a value twice: `note: "she said ""yes"""`.
+- **A number is a number.** `age: 42` is a number; `code: "42"` is text.
+- **Yes and no are words.** `pinned: yes`.
+- **A list of values goes in square brackets.** `show: [Alice, Acme]`.
+
+### Conditions
+
+A condition, after `where`, is plain words. Use `is`, `is not`, `at most`, `at least`, `over`, `within`, `contains`,
+`and`, `or` and `not`. For example: `where: status is open and cost at most 100`.
+
+### Comments and the AI mark
+
+- **Write no comments.** A comment starts with `//` after a space, and the readers drop it.
+- **Do not write the AI mark.** The app adds `// by AI: <model>, <date>` to your lines when a person accepts them.
+
+### What is refused
+
+- **Prose, a code fence or a second JSON object.** Answer with the one object only.
+- **A line in the wrong block.** For example, a kind in Things.
+- **A link to a thing, kind or list that is not named anywhere.** Name it in the same answer, or use one the person
+  gave you.
+- **Anything past a limit.** Kind trees at most 32 deep, list depth at most 32.
+
+### If your answer is refused
+
+You may be asked once more. That message holds only a reason code and your own answer. Fix only what the code names,
+and answer again in full. A second failure is refused, and nothing is changed.
+
+| Code             | Meaning                                         |
+| ---------------- | ----------------------------------------------- |
+| `not_json`       | the answer was not one JSON object              |
+| `not_schema`     | the object did not fit the schema               |
+| `not_notation`   | a line could not be read as notation            |
+| `wrong_block`    | a line is in a block that cannot hold it        |
+| `unknown_name`   | a line names something not named anywhere       |
+| `over_limit`     | a line goes past a limit                        |
+| `adds_problem`   | the answer adds a problem the note did not have |
+
+## The JSON Schema
+
+The same schema as [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json), for a model held to
+one.
+
+```json
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ThoughtKnot plain notation answer, format 1",
+  "description": "A model's answer in the plain notation of docs/design/semantic-layers.md. Each line is one line of notation text, in the block it belongs to. Taking the strings in order is the whole step from JSON to notation.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "lines"],
+  "properties": {
+    "format": {
+      "description": "The notation format version this answer is written in.",
+      "const": 1
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 2000,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["block", "line"],
+        "properties": {
+          "block": {
+            "description": "The block the line belongs to.",
+            "enum": ["Things", "Kinds", "Lists", "Numbers", "Questions", "Story", "Screen", "Layout", "Looks"]
+          },
+          "line": {
+            "description": "One line of notation text, with no line break and no AI mark.",
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]*$"
+          }
+        }
+      }
+    }
+  }
+}
+```
