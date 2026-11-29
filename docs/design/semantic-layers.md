@@ -8,7 +8,7 @@ date: 29 Nov 2026
 # Semantic layers design: ontology, taxonomy, knowledge graph, semantic model, semantic layer
 
 A design for review. The owner, rogerbucks, asked on 29 Nov 2026 for these five to be split, and for a design first. The
-owner first picked option B, staged, then option C, the same day. Six decisions are still open: three from the
+owner first picked option B, staged, then option C, the same day. Four decisions are still open: one from the
 design, three from a review. Others were decided after an adversarial review. Nothing is built. The spec words are in a
 draft PR.
 
@@ -34,7 +34,7 @@ and file named here. This file is its source.
   11 to 16 weeks in all. All estimates.
 - **One notation for every layer.** Each layer is written as things, links and brackets, as the knowledge graph is. A
   layer adds only a short list of its own words.
-- **Six decisions are still open: three from the design, three from the review.** Where they matter, this design uses its own proposal, marked provisional.
+- **Four decisions are still open: one from the design, three from the review.** Where they matter, this design uses its own proposal, marked provisional.
 - **A review against the original aims** adds a plain notation. It splits presentation into four bands, and adds
   eight more open decisions.
 
@@ -215,8 +215,8 @@ by. As dbt's MetricFlow and Cube's data model use the idea.
 
 ### Where it lives
 
-A new block role, **MODEL**, beside the data block, or a shared file. It holds `Calculated`, `Quantity`, `DataSet`,
-the mapping, and two new things: **Metric** (a named total with its filter) and **Dimension** (a property or a
+The Numbers block, beside the data block, or a shared file. Picked for Q-34. It holds `Calculated`, `Quantity`, the
+mapping, and two new things: **Metric** (a named total with its filter) and **Dimension** (a property or a
 taxonomy to group by).
 
 ## Layer 5: the semantic layer
@@ -314,8 +314,8 @@ The guards:
 
 ### Wave 33: data tables and cubes (E1, CN2, DF1)
 
-- **The biggest effect.** `DataSet` things and mappings move from the data block to the MODEL block. Connector-made
-  things stay in the knowledge graph.
+- **A smaller effect, by Q-34.** `DataSet` things stay in the data block. Mappings, measures and metrics move to the
+  Numbers block, which names each data set. Connector-made things stay in the knowledge graph.
 - **Cubes gain drill-down.** A dimension may name a taxonomy, so totals roll up.
 - **No reversal.** The picked design (`wiki/Data-tables-design.md`, B and C, 6 Nov 2026) holds. Only its home changes.
 - **Timing.** Decide the MODEL block before E1 is built further, or its references move twice.
@@ -397,6 +397,9 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's scre
   by SUBKIND_OF, in the Kinds block, and inherits what it declares, as `rdfs:subClassOf` does. Lists hold categories.
 - **Presentation is a band of its own, in four parts (Q-33, Q-39).** Picked by the owner on 29 Nov 2026. Story,
   Screen, Layout and Looks sit beside the five layers. A look never changes meaning.
+- **Numbers get a block; data sets stay things (Q-34).** Picked by the owner on 29 Nov 2026. Calculated values and
+  quantities move from the schema to the Numbers block, with Metric and Dimension. A DataSet stays a thing in the data
+  block, and the Numbers block names it. Old notes still read, and a move is offered, never made by itself.
 
 ### Decided from the review: the notation
 
@@ -493,10 +496,6 @@ All on 29 Nov 2026, from the adversarial review.
 
 Until each is decided, this design uses its own proposal, marked provisional.
 
-- **Open: where calculated values are declared.** Moved to the MODEL block, or left in the schema. Provisional: the
-  semantic model's layer, home not moved yet.
-- **Open: where DataSet references live.** The MODEL block, or the data block as now. Provisional: the semantic model's
-  layer, home not moved yet.
 - **Open: type nodes.** Whether they are knowledge graph data, not ontology. Provisional: knowledge graph data.
 
 ### Open from the review
@@ -540,7 +539,7 @@ rule serves.
   `connector_derived_kept_apart`.
 - **Knowledge graph (provisional, on type nodes).** `type_instance_split`, `instance_inherits_type`.
 - **Semantic model.** `calc_engines_agree`, `calc_by_tools`, `req:11.cache-proved`.
-- **Semantic model (provisional, on calculated values and DataSet references).** `calc_in_schema`,
+- **Semantic model.** `calc_in_schema`,
   `calc_measures_shared`, `data_set_reference`.
 - **Semantic layer.** `lens_is_saved_query`, `lens_library`, `views_in_the_note`, `discover_ask_plain`,
   `discover_group_by`, `ai_query_highlight`, `ai_query_stale`, `ai_systems_query`, `ai_suggest_values`,
@@ -872,8 +871,13 @@ open cost {Metric, measure: total cost, where: status is open}  // a metric with
 cost per head {Metric, is: "total cost / head count"}   // worked out from others
 Region {Dimension}                                      // group by a list
 city {Dimension}                                        // group by a property
+amount {Column, of: sales, role: measure}               // a column's role: sales is named, not declared, here
+```
+
+The data set itself stays a thing, in a Things block:
+
+```
 sales {DataSet, file: sales.csv, key: order id}         // a data set and its key, from an allowed place
-amount {Column, of: sales, role: measure}               // a column's role
 ```
 
 ### Questions: the semantic layer
@@ -1058,7 +1062,8 @@ A list only. None is applied. Names in bold are proposed.
   picking B, staged.
 - **Q-32.** Where the kind tree lives. Answered by the owner on 29 Nov 2026: the ontology, by SUBKIND_OF.
 - **Q-33.** Whether presentation is a band of its own. Answered by the owner on 29 Nov 2026: yes, beside the stack.
-- **Q-34.** Where calculated values and DataSet references are declared.
+- **Q-34.** Where calculated values and DataSet references are declared. Answered by the owner on 29 Nov 2026:
+  calculated values in the Numbers block, data sets as things in the data block.
 - **Q-35.** Whether the taxonomy aligns with SKOS.
 
 - **Q-36.** Whether both readers read the plain notation directly, or convert it once.
@@ -1075,7 +1080,8 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **kind_tree.** A kind may be a narrower kind of another by SUBKIND_OF, inheriting what it declares, with no loops.
 - **taxonomy_block.** A TAXONOMY block holds Concept things joined by BROADER, with no loops, shared like a schema.
 - **category_from_scheme.** A property may name a scheme; a value outside it is warned of, with the nearest concept.
-- **model_block.** A MODEL block holds calculated values, quantities, data sets, mappings, metrics and dimensions.
+- **model_block.** A Numbers block holds calculated values, quantities, mappings, metrics and dimensions, and names data
+  sets.
 - **look_rule_checked.** A look set by a rule that changes only colour is warned of, with an offer to add a shape or badge.
 - **source_versioned.** A source named by `use` carries a version, kept until a move is accepted; an address is a name.
 - **data_set_allowed_places.** A `file:` resolves only inside the vault or a folder or web address allowed in settings.
@@ -1094,7 +1100,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - `line_to_gql_offer`: GQL is shown only on request, as a view of the notation, not offered as the stored line.
 - `line_to_gql_code`: drops the shapes that clash, and sends sentences to their own layer.
 - `calc_measures_shared`: names the model as the one home.
-- `data_set_reference`: the reference lives in the model.
+- `data_set_reference`: the DataSet stays a thing in the data block, and the Numbers block names it.
 - `ai_suggest_values`: a category is a concept from a scheme.
 - `board_to_graph`: the kind list comes from the ontology.
 - `discover_group_by`: adds grouping by taxonomy level.
