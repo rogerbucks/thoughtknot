@@ -26,7 +26,10 @@ export function parseGuide(md) {
     const line = lines[i];
     const mark = /^<!-- notation:([a-z-]+) -->$/.exec(line);
     if (mark) marker = mark[1];
-    else if (/^<!--.*-->$/.test(line) || !line.trim()) continue;
+    else if (line.startsWith('<!--')) {
+      // an HTML comment, on one line or over several: skipped to the line that ends it, by text and not by a pattern
+      while (!lines[i].includes('-->') && i < lines.length - 1) i++;
+    } else if (!line.trim()) continue;
     else if (line.startsWith('```')) {
       const info = line.slice(3).trim();
       const text = [];

@@ -109,6 +109,17 @@ describe('a slip the guide shows gives the problem it names, and a coming form i
   });
 });
 
+describe('the guide is read as written', () => {
+  test('an HTML comment is skipped whether it holds one line or several, and what follows is kept', () => {
+    const md =
+      '# T\n\n<!-- one line -->\n\n<!--\nover\nseveral lines\n-->\nAfter.\n\n<!-- a <b>tag</b> inside -->\n\nLast.';
+    assert.deepEqual(
+      parseGuide(md).map((p) => p.text),
+      ['T', 'After.', 'Last.'],
+    );
+  });
+});
+
 describe('the guide says what the grammar says', () => {
   const flat = (text) => text.replace(/\s+/g, ' ');
   const design = flat(read('docs/design/semantic-layers.md'));
