@@ -14,4 +14,20 @@ export const VALUES_LATER = [
   'noteWithoutLine',
   // board item kinds and templates a plug-in adds, handed to the board by the host (ES§45, board_item_plugins), 29 Nov 2026
   'useBoardPlugins',
+  // a look's signs, the warning for a colour alone, and the mark a line keeps once an AI made it (ES§77), 30 Nov 2026
+  'ICONS',
+  'SECOND_SIGNS',
+  'SHAPES',
+  'SIZES',
+  'WEIGHTS',
+  'aiMarkText',
+  'markChip',
+  'markDate',
+  'markEdited',
+  'marksOfNote',
+  'readAiMark',
+  'ruleWarning',
+  'signGlyphs',
+  'withAiMark',
+  'withoutMark',
 ];

@@ -79,12 +79,20 @@ export const STYLE_SOURCE_WORDS = {
   'styling.rule.target.fix': 'take out thing, from and to, and keep kind or type',
   'styling.rule.when-unread': 'this when cannot be read: {why}',
   'styling.rule.when-unread.fix': `write comparisons joined by and, or and not, such as when: 'status == "late"'`,
-  'styling.rule.second-sign': 'a rule changes more than a colour: add a badge or a line, so it is seen without colour',
-  'styling.rule.second-sign.fix': "add badge: 'flag' or line: 'dashed'",
+  'styling.rule.second-sign':
+    'this look changes only a colour. It is drawn with a dot badge until you add a second sign, so it is seen without colour',
+  'styling.rule.second-sign.fix':
+    "add one more sign: a shape, an icon, a line, a weight or a badge, such as badge: 'flag' or line: 'dashed'",
+  'styling.rule.second-sign.title': 'Add a dot badge',
+  'styling.look.colour-only':
+    'this look changes only a colour. It is drawn with a numbered tag until you add a second sign, so it is seen without colour',
+  'styling.look.colour-only.fix':
+    "add one more sign: a line, a weight or a shape, such as line: 'dashed'. A colour for a whole kind needs none",
+  'styling.look.colour-only.title': 'Add a dashed line',
   'styling.rule.means': 'a rule says what it means, so the legend can show it',
   'styling.rule.means.fix': "add means: '<what this rule shows>'",
-  'styling.rule.badge-needs-rule': 'a badge is for a rule: a look with a when or a lens',
-  'styling.rule.badge-needs-rule.fix': "add when: '<test>' or take out the badge",
+  'styling.rule.badge-needs-rule': 'a {sign} is for a rule: a look with a when or a lens',
+  'styling.rule.badge-needs-rule.fix': "add when: '<test>' or take out the {sign}",
   'styling.rule.clash': '{first} and {second} both set the {part} of {thing}; {first} is used, as it is written first',
   'styling.rule.clash.fix': 'set the {part} in only one of them, or keep them apart by kind',
   'styling.bands.alone': 'a bands rule picks its own colours and tags: take out {keys}',
@@ -97,6 +105,10 @@ export const STYLE_SOURCE_WORDS = {
   'styling.part.line': 'line',
   'styling.part.format': 'format',
   'styling.part.badge': 'badge',
+  'styling.part.shape': 'shape',
+  'styling.part.icon': 'icon',
+  'styling.part.weight': 'weight',
+  'styling.part.size': 'size',
   // a view's fade or hide, and a view saved as shown (style-checks.ts)
   'styling.view-style.view': 'a ViewStyle names its view',
   'styling.view-style.outside': 'a ViewStyle says fade or hide',

@@ -9,7 +9,8 @@
 // - The app builds run only for a change to what they build; a release tag builds every system.
 // - A newer push cancels a pull request's older run; a run on main or the nightly is never cancelled.
 // - The build status runs for a pull request's checks alone, and skips a CI run that was cancelled.
-// - The hook can be skipped in an emergency, and on a change that reaches everything it runs the whole suite gently.
+// - The hook can be skipped in an emergency, and on a change that reaches everything it runs the whole suite once.
+// - The lint and each project of the type check run at once, after the build; the type check is package.json's own.
 // - Its steps get none of git's hook variables, such as GIT_DIR, nor the signing keys.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -17,7 +18,16 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SUITE_MEMORY_MB, SUITE_SHARDS, desktopPaths, matches, prePushPlan, stepEnv } from '../scripts/pre-push.mjs';
+import {
+  SUITE_MEMORY_MB,
+  SUITE_MINUTES,
+  SUITE_STEP,
+  desktopPaths,
+  matches,
+  prePushPlan,
+  stepEnv,
+  typecheckSteps,
+} from '../scripts/pre-push.mjs';
 import { ROOT, jobs, read } from './repository/repo.js';
 
 const plan = (files, platform = 'darwin', cargo = true) =>
@@ -25,21 +35,40 @@ const plan = (files, platform = 'darwin', cargo = true) =>
 
 describe('the pre-push hook', () => {
   test('always runs the build, the lint, the type check and the tests the change reaches, from where it left main', () => {
-    const { steps } = prePushPlan({ files: ['README.md'], platform: 'linux', cargo: false, base: 'abc123' });
+    const { steps, stages } = prePushPlan({ files: ['README.md'], platform: 'linux', cargo: false, base: 'abc123' });
+    const checks = typecheckSteps().map(([, ...cmd]) => cmd.join(' '));
     assert.deepEqual(
       steps.map(([, ...cmd]) => cmd.join(' ')),
-      ['npm run build', 'npm run lint', 'npm run typecheck', 'npm run test:changed -- --base abc123'],
+      ['npm run build', 'npm run lint', ...checks, 'npm run test:changed -- --base abc123'],
+    );
+    // the build first; the lint and the type check do not depend on each other, so run at once; then the tests
+    assert.deepEqual(
+      stages.map((stage) => stage.map(([label]) => label)),
+      [['build'], ['lint', ...typecheckSteps().map(([label]) => label)], ['tests the change reaches']],
     );
   });
 
-  test('a change that reaches everything runs the whole suite in CI’s six parts, one after another', () => {
+  test('runs each tsc of package.json’s type check, no more and no fewer, and refuses one it cannot read', () => {
+    const script = JSON.parse(read('package.json')).scripts.typecheck;
+    const steps = typecheckSteps(script);
+    assert.deepEqual(
+      steps.map(([, , , ...args]) => `tsc ${args.join(' ')}`),
+      script.split(' && '),
+    );
+    assert.ok(steps.every(([, node, tsc]) => node === 'node' && tsc === 'node_modules/typescript/bin/tsc'));
+    assert.ok(steps.length >= 10, 'every project');
+    assert.throws(() => typecheckSteps('tsc -p a --noEmit && vue-tsc -p b'), /cannot read the typecheck script/);
+  });
+
+  test('a change that reaches everything runs the whole suite once, under CI’s memory ceiling', () => {
     const { steps } = prePushPlan({ files: ['package.json'], platform: 'linux', cargo: false, base: 'b', whole: true });
-    const parts = steps.filter(([label]) => label.startsWith('the whole suite'));
-    assert.equal(parts.length, SUITE_SHARDS);
-    assert.equal(parts[0].slice(1).join(' '), 'npm run test:ai -- --test-concurrency=3 --test-shard=1/6');
+    const suite = steps.filter(([label]) => label === SUITE_STEP);
+    assert.equal(suite.length, 1);
+    assert.equal(suite[0].slice(1).join(' '), 'node scripts/run-ceiling.mjs node scripts/suite-run.mjs');
     assert.ok(!steps.some(([l]) => l === 'tests the change reaches'));
     assert.equal(SUITE_MEMORY_MB, '8192', 'the ceiling CI gives each of its machines');
-    assert.equal(stepEnv(parts[0][0], {}).THOUGHTKNOT_TEST_MEMORY_MB, SUITE_MEMORY_MB, 'each part gets that ceiling');
+    assert.equal(stepEnv(SUITE_STEP, {}).THOUGHTKNOT_TEST_MEMORY_MB, SUITE_MEMORY_MB);
+    assert.equal(stepEnv(SUITE_STEP, {}).THOUGHTKNOT_TEST_MINUTES, SUITE_MINUTES);
     const py = prePushPlan({
       files: ['python/graph_spec/x.py'],
       platform: 'linux',
@@ -105,8 +134,8 @@ describe('the pre-push hook', () => {
     };
     const env = stepEnv('tests the change reaches', { ...hook, APPLE_CERTIFICATE: 'c', GIT_EDITOR: 'vi' });
     assert.deepEqual(env, { HOME: 'h', GIT_EDITOR: 'vi' });
-    assert.equal(stepEnv('the whole suite, part 1 of 6', hook).THOUGHTKNOT_TEST_MEMORY_MB, SUITE_MEMORY_MB);
-    assert.ok(!('GIT_DIR' in stepEnv('the whole suite, part 1 of 6', hook)));
+    assert.equal(stepEnv(SUITE_STEP, hook).THOUGHTKNOT_TEST_MEMORY_MB, SUITE_MEMORY_MB);
+    assert.ok(!('GIT_DIR' in stepEnv(SUITE_STEP, hook)));
   });
 
   test('is the hook git runs', () => {

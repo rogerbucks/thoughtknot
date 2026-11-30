@@ -5845,3 +5845,49 @@ img.thoughtknot-picture-hidden,
   gap: var(--gn-space-1);
   margin-top: var(--gn-space-1);
 }
+
+/* The reason a loose line cannot be converted, beside the line where the offer would be (ES§77, line_wrong_block_offer).
+   Said in words, never by colour alone. */
+.thoughtknot-line-refused {
+  margin-inline-start: var(--gn-space-2);
+  font-style: italic;
+  color: var(--gn-text-muted);
+}
+
+/* A rule's weight and size (ES§77, look_signs_every_painter). Told by the line's thickness and the name's size, so a
+   look is never colour alone. */
+.thoughtknot-weight-heavy :is(path, polygon, ellipse, rect) {
+  stroke-width: 3px;
+}
+.thoughtknot-weight-light :is(path, polygon, ellipse, rect) {
+  stroke-width: 0.5px;
+}
+.thoughtknot-size-large text {
+  font-size: 120%;
+}
+.thoughtknot-size-small text {
+  font-size: 80%;
+}
+
+/* The AI mark (ES§77, ai_mark_chip): a small calm chip with a sign and words, so it is never told by colour alone. The
+   bar beside the lines it covers is a line, not a colour. */
+.thoughtknot-ai-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--gn-space-1);
+  padding: 0 var(--gn-space-2);
+  border: 1px solid var(--gn-border);
+  border-radius: var(--gn-radius-s);
+  color: var(--gn-text-muted);
+  font-size: var(--gn-font-size-xs);
+}
+.thoughtknot-ai-chip-detail {
+  opacity: 0.8;
+}
+.thoughtknot-ai-chip.is-edited {
+  border-style: dashed;
+}
+.cm-line.thoughtknot-ai-group {
+  border-inline-start: 2px solid var(--gn-border-hover);
+  padding-inline-start: var(--gn-space-2);
+}

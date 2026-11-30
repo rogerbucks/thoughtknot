@@ -12,7 +12,8 @@ import type { Graph } from '@thoughtknot/graph-spec';
 import type { GraphDrawing, Problem } from './note-reading.ts';
 import { bandHues, isRule } from './rule-words.ts';
 import { lookTag } from './look-tags.ts';
-import type { Badge } from './rule-words.ts';
+import { ICON_GLYPHS, SHAPE_GLYPHS } from './rule-words.ts';
+import type { Badge, Icon, Shape, Size, Weight } from './rule-words.ts';
 import { styleProblem } from './style-graph.ts';
 import type { LineStyle, Look, StyleGraph, StyleScope, TextFormat } from './style-graph.ts';
 import { word } from './words.ts';
@@ -31,8 +32,18 @@ export const BADGE_GLYPHS: Readonly<Record<Badge, string>> = {
   down: '▼',
 };
 
+/**
+ * The glyphs a mark or a legend row draws beside a name: its badge, or a bands rule's tag, then its shape and its icon.
+ * It is the one place they are put together. The name a 3D or canvas painter reads carries them (svg-marks.ts), so every
+ * painter shows the same signs (look_signs_every_painter).
+ */
+export const signGlyphs = (m: { badge?: Badge; tag?: string; shape?: Shape; icon?: Icon }): string =>
+  [m.badge ? BADGE_GLYPHS[m.badge] : m.tag, m.shape ? SHAPE_GLYPHS[m.shape] : '', m.icon ? ICON_GLYPHS[m.icon] : '']
+    .filter(Boolean)
+    .join('');
+
 /** The parts of a mark a rule's look may set. Two rules that set one part of one thing clash (rule_look_order). */
-export const LOOK_PARTS = ['colour', 'line', 'format', 'badge'] as const;
+export const LOOK_PARTS = ['colour', 'line', 'format', 'badge', 'shape', 'icon', 'weight', 'size'] as const;
 /** One part a rule's look may set. */
 export type LookPart = (typeof LOOK_PARTS)[number];
 
@@ -45,6 +56,10 @@ export interface RuleMark {
   line?: LineStyle;
   format?: TextFormat;
   badge?: Badge;
+  shape?: Shape;
+  icon?: Icon;
+  weight?: Weight;
+  size?: Size;
   /** A bands rule's numbered tag for the step it falls in, such as ②, in place of a badge. */
   tag?: string;
   /** What each of those rules means, in the order written, so a screen reader says it. */
@@ -68,6 +83,10 @@ export interface RuleLegendEntry {
   line?: LineStyle;
   format?: TextFormat;
   badge?: Badge;
+  shape?: Shape;
+  icon?: Icon;
+  weight?: Weight;
+  size?: Size;
   tag?: string;
   means: string;
 }
@@ -222,6 +241,10 @@ export function ruleLegend(style: Pick<StyleGraph, 'looks'>, scope: StyleScope =
       ...(l.line !== undefined ? { line: l.line } : {}),
       ...(l.format !== undefined ? { format: l.format } : {}),
       ...(l.badge !== undefined ? { badge: l.badge } : {}),
+      ...(l.shape !== undefined ? { shape: l.shape } : {}),
+      ...(l.icon !== undefined ? { icon: l.icon } : {}),
+      ...(l.weight !== undefined ? { weight: l.weight } : {}),
+      ...(l.size !== undefined ? { size: l.size } : {}),
       means: l.means ?? '',
     })),
   );

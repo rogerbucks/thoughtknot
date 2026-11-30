@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/rule-looks.test.js",
+  "test": "rule_look_not_colour_alone > a look with a second sign gets no warning and no default badge",
+  "seen_failing_first": false,
+  "evidence": "Pins what already held: a look that has a second sign was never warned of and gets no default badge. It guards the new warning against firing on it."
+}

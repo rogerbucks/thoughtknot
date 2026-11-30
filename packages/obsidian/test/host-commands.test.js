@@ -29,6 +29,7 @@ describe('Obsidian’s commands', () => {
         'full-screen',
         'import-from-database',
         'insert-example',
+        'line-offer', // an editor command: offered only on a loose line, so it takes the editor (line-offer.ts)
         'open-board',
         'pictures-off',
         'pictures-on',

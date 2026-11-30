@@ -47,7 +47,8 @@ const DEVICE_QUOTES = 'test/device-check-quotes.test.js';
  * - requirements.test.js reads requirements/ and its check;
  * - cheap-checks.test.js reads AGENTS.md, CLAUDE.md, .ignore and its own three tools;
  * - agents-guide.test.js reads AGENTS.md, its handbook, CLAUDE.md and .ignore;
- * - run-ceiling.test.js reads AGENTS.md and changed-tests.mjs as well as its own runner, and runs quality-suite.mjs.
+ * - run-ceiling.test.js reads AGENTS.md and changed-tests.mjs as well as its own runner, and runs quality-suite.mjs;
+ * - suite-run.test.js reads the measured weights of the suite's files.
  */
 const READERS = [
   [/^(AGENTS\.md|scripts\/changed-tests\.mjs)$/, [CHEAP, GUIDE, CEILING, 'test/community-files.test.js']],
@@ -64,6 +65,7 @@ const READERS = [
   [/^scripts\/check-requirements-flips\.mjs$/, ['test/check-requirements-flips.test.js']],
   [/^(scripts\/check-classification\.mjs)$/, ['test/classification.test.js']],
   [/^scripts\/quality-secrets\.mjs$/, ['test/quality-metrics.test.js']],
+  [/^scripts\/suite-weights\.json$/, ['test/suite-run.test.js']],
   [/^scripts\/quality-suite\.mjs$/, ['test/quality-metrics.test.js', CEILING]],
   [
     /^(scripts\/quality-(check|spec)\.mjs|quality\/(baseline|accepted)\.json)$/,
