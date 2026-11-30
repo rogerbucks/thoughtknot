@@ -226,18 +226,7 @@ function readLine(line, st, level, parent) {
     }
     const u = USE.exec(line.text);
     if (u) {
-      if (st.block !== 'Kinds' && st.block !== 'Lists') throw new Unread(line.n, 'GN564');
-      const rest = trim(u[1]);
-      const mv = USE_VERSION.exec(rest),
-        ma = USE_ADDRESS.exec(rest);
-      /** @type {Omit<NUse, 'line'>} */
-      let use;
-      if (mv) use = { name: mv[1], version: mv[2], address: null };
-      else if (ma) use = { name: ma[1], version: null, address: ma[2] };
-      else if (USE_NAME.test(rest)) use = { name: rest, version: null, address: null };
-      else throw new Unread(line.n, 'GN554');
-      if (line.children.length) throw new Unread(line.children[0].n, 'GN560');
-      st.apply([{ op: 'use', use }], line.n);
+      readUse(u[1], line, st);
       return [];
     }
     /** @type {Op[]} */
@@ -259,38 +248,7 @@ function readLine(line, st, level, parent) {
         lastRole = r.role;
       }
     }
-    if (parent) {
-      for (const h of heads) {
-        if (parent.from !== undefined)
-          ops.push({
-            op: 'link',
-            link: {
-              from: parent.from,
-              type: parent.type ?? null,
-              to: h,
-              direction: 'one',
-              props: Object.create(null),
-              order: line.order,
-            },
-          });
-        if (parent.desc) {
-          const d = parent.desc;
-          ops.push({ op: 'thing', name: h, kinds: d.kind === null ? [] : [d.kind], props: { ...d.props } });
-        }
-        if (parent.under !== undefined)
-          ops.push({
-            op: 'link',
-            link: {
-              from: h,
-              type: UNDER,
-              to: parent.under,
-              direction: 'one',
-              props: Object.create(null),
-              order: line.order,
-            },
-          });
-      }
-    }
+    if (parent) fromParent(parent, heads, line, ops);
     // the lines under this one: text for a key with no value or a route, else items under a header or a list entry
     const kids = line.children;
     /** @type {{ from?: string, type?: string | null, desc?: Desc, under?: string } | null} */
@@ -340,6 +298,48 @@ function readLine(line, st, level, parent) {
     if (!(e instanceof Unread)) throw e;
     st.problems.push({ line: e.line, code: e.code });
     return null;
+  }
+}
+
+/**
+ * A use line, from the text after the word use. It is read only in Kinds or Lists, and takes no lines under it.
+ * @param {string} text @param {Line} line @param {ReaderState} st
+ */
+function readUse(text, line, st) {
+  if (st.block !== 'Kinds' && st.block !== 'Lists') throw new Unread(line.n, 'GN564');
+  const rest = trim(text);
+  const mv = USE_VERSION.exec(rest),
+    ma = USE_ADDRESS.exec(rest);
+  /** @type {Omit<NUse, 'line'>} */
+  let use;
+  if (mv) use = { name: mv[1], version: mv[2], address: null };
+  else if (ma) use = { name: ma[1], version: null, address: ma[2] };
+  else if (USE_NAME.test(rest)) use = { name: rest, version: null, address: null };
+  else throw new Unread(line.n, 'GN554');
+  if (line.children.length) throw new Unread(line.children[0].n, 'GN560');
+  st.apply([{ op: 'use', use }], line.n);
+}
+
+/**
+ * What a header above gives each first thing of a line under it: a link from it, its bracket, or an entry under it.
+ * @param {{ from?: string, type?: string | null, desc?: Desc, under?: string }} parent @param {string[]} heads
+ * @param {Line} line @param {Op[]} ops
+ */
+function fromParent(parent, heads, line, ops) {
+  const none = () => Object.create(null);
+  for (const h of heads) {
+    if (parent.from !== undefined) {
+      const link = { from: parent.from, type: parent.type ?? null, to: h, direction: 'one', props: none() };
+      ops.push({ op: 'link', link: { ...link, order: line.order } });
+    }
+    if (parent.desc) {
+      const d = parent.desc;
+      ops.push({ op: 'thing', name: h, kinds: d.kind === null ? [] : [d.kind], props: { ...d.props } });
+    }
+    if (parent.under !== undefined) {
+      const link = { from: h, type: UNDER, to: parent.under, direction: 'one', props: none() };
+      ops.push({ op: 'link', link: { ...link, order: line.order } });
+    }
   }
 }
 
