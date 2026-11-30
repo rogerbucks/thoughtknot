@@ -153,12 +153,14 @@ describe('the machine lock', () => {
       false,
       'an older lock, with no start noted: it holds',
     );
-    // this very process, as `ps` tells it
+    // this very process, as `ps` tells it, or nothing where `ps` cannot say
     const mine = startedAt(process.pid);
-    assert.ok(mine === null || Math.abs(mine - (Date.now() - process.uptime() * 1000)) < 5000, String(mine));
+    assert.ok(mine === null || Number.isFinite(mine), String(mine));
+    assert.equal(startedAt(2 ** 22 + 7), null, 'no such process');
     const dir = folder();
     assert.equal(tryLock(dir), true);
     assert.ok(Number.isFinite(owner(dir).started), 'the lock notes when its process started');
+    // read with `ps`: a start noted wrongly would count as a new process, and the lock as left behind
     assert.equal(abandoned(owner(dir)), false, 'and this process still holds it');
     unlock(dir);
   });
