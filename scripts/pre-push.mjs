@@ -38,8 +38,11 @@ export const SUITE_STEP = 'the whole suite';
  * over 8 GB is a leak to chase, not a ceiling to raise.
  */
 export const SUITE_MEMORY_MB = '8192';
-/** Its time ceiling, in minutes: the six parts had 20 each, one after another. */
-export const SUITE_MINUTES = '60';
+/**
+ * Its time ceiling, in minutes: the six parts had 20 each, one after another. Raised from 60 to 90 for the sprint
+ * ending 2 Dec 2026, by the owner's word (1 Dec 2026); it goes back to 60 after.
+ */
+export const SUITE_MINUTES = '90';
 /**
  * How many checks run at once in a stage whose checks do not depend on each other. That is the lint and each project
  * of the type check. The lint takes about 2.3 GB, a type check about 0.7 GB.
