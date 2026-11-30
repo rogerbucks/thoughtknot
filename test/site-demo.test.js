@@ -24,6 +24,7 @@ const made = () =>
     template: read('site/index.html'),
     privacy: read('site/privacy.html'),
     demo: read('site/demo.html'),
+    notation: read('site/notation.html'),
     catalogue: readJSON('site/words.json'),
     version: '0.6.0',
     sha: 'abc1234',

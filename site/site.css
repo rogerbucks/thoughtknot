@@ -9,6 +9,12 @@
   --accent-text: #ffffff;
   --line: #d9d5ea;
   --focus: #4b32c3;
+  --l-kinds: #6b3fbf;
+  --l-lists: #0b6b61;
+  --l-things: #2149b8;
+  --l-numbers: #8a5200;
+  --l-questions: #b0305c;
+  --l-pres: #4f5a6e;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -21,6 +27,12 @@
     --accent-text: #15141b;
     --line: #3a3747;
     --focus: #b5a7ff;
+    --l-kinds: #b9a4ff;
+    --l-lists: #5ad6c6;
+    --l-things: #8aa9ff;
+    --l-numbers: #f2b052;
+    --l-questions: #f58db1;
+    --l-pres: #aab4c6;
   }
 }
 
@@ -258,4 +270,110 @@ td {
 
 th {
   background-color: var(--surface);
+}
+
+/* The notation page (scripts/notation-page.mjs): examples, a drawn stack of layers, and tables that scroll by themselves.
+   Each layer's colour always comes with its name, and no colour stands alone. */
+.notation-page .said {
+  max-inline-size: 60rem;
+  padding-inline-start: 1.25rem;
+}
+
+.notation-page p {
+  max-inline-size: 65ch;
+}
+
+.notation-page code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.notation-page :not(pre) > code {
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background-color: var(--surface);
+}
+
+.example {
+  margin: 0.75rem 0;
+  border: 1px solid var(--line);
+  border-inline-start: 8px solid var(--c);
+  border-radius: 8px;
+  background-color: var(--surface);
+}
+
+.example figcaption {
+  padding: 0.4rem 1rem 0;
+  color: var(--c);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.example pre,
+.notation-page pre {
+  margin: 0;
+  padding: 0.5rem 1rem 0.75rem;
+  overflow-x: auto;
+  line-height: 1.55;
+}
+
+.example .c {
+  color: var(--muted);
+}
+
+.tbl {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.tbl table {
+  min-inline-size: 34rem;
+  margin: 0;
+}
+
+.figure {
+  max-inline-size: 36rem;
+  margin-block: 1rem;
+}
+
+.stack {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  font-size: 13px;
+}
+
+.stack .box,
+.stack .band,
+.stack .beside {
+  fill: var(--surface);
+  stroke: var(--line);
+}
+
+.stack .beside {
+  stroke: var(--c);
+  stroke-dasharray: 5 4;
+}
+
+.stack .bar {
+  fill: var(--c);
+}
+
+.stack .num {
+  fill: var(--c);
+  font-size: 22px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.stack .name {
+  fill: var(--text);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.stack .what {
+  fill: var(--muted);
+  font-size: 12.5px;
 }
