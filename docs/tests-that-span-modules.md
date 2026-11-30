@@ -676,6 +676,10 @@ after a module nor listed here, and on a listed file that is missing.
   other form still reads to the same graph (notation_taught_form).
 - `test/comment-after-space.test.js` — `//` starts a comment only at a line's start or after a space, in the GQL and
   notation readers and in drawing. Straight after code it is GN103, whose fix adds the space (comment_after_space).
+- `test/notation-format-named.test.js` — the grammar, `tk`, the phrase list, the card, its schema and both readers
+  carry one format. An older reader shows a newer block as one problem (notation_format_named).
+- `test/block-names-table.test.js` — a graph line names its block by a taught name in any case, or an old word. Any
+  other word is GN552, naming the nearest block (block_names_table).
 ## The graph spec: its sections and proofs
 
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old
