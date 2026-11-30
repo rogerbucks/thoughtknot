@@ -10,9 +10,9 @@ export const READER_SOURCE_WORDS = {
   'reader.no-graph-name.fix': "start it with '// graph: <name>'",
   'reader.name-not-one-word': "the graph name '{name}' is not one word",
   'reader.name-not-one-word.fix': 'use letters, digits and underscores only, such as reader_choice, not reader-choice',
-  'reader.comment-not-alone':
-    'a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes',
-  'reader.comment-not-alone.fix': 'put the comment on its own line',
+  'reader.comment-touches-code':
+    'a comment after code needs a space before it: // also occurs inside values, such as ni:/// hashes',
+  'reader.comment-touches-code.fix': 'add a space before //',
   'reader.cannot-read': "cannot read '{text}'",
   'reader.cannot-read.fix': 'a data block holds only things, links and plain values',
   'reader.unknown-escape': "'{escape}' is not an escape GQL names",
@@ -128,7 +128,7 @@ export const READER_SOURCE_WORDS = {
 export const READER_KEYS = {
   GN101: 'reader.no-graph-name',
   GN102: 'reader.name-not-one-word',
-  GN103: 'reader.comment-not-alone',
+  GN103: 'reader.comment-touches-code',
   GN104: 'reader.cannot-read',
   GN105: 'reader.unknown-escape',
   GN106: 'reader.newer-format',

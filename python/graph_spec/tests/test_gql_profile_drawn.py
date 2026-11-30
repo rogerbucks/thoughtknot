@@ -168,35 +168,75 @@ class ADanglingComma(unittest.TestCase):
 
 
 RULE = (
-    "a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes"
+    "a comment after code needs a space before it: // also occurs inside values,"
+    " such as ni:/// hashes"
 )
 
 
 class ACommentAfterCode(unittest.TestCase):
-    """Spec §3: a comment is a whole line; checking refuses one after code, drawing leaves it out
-    with a problem that names the rule and whose fix puts it on its own line."""
+    """Spec §3 and editor spec §77, comment_after_space: a line may end with a comment after a
+    space. One straight after code is refused by checking, and drawing leaves it out with a
+    problem that names the rule and whose fix adds the space. test/comment-after-space.test.js
+    holds the JavaScript readers to the same."""
 
-    BLOCK = (
+    SPACED = (
         "// graph: g\n(a:T {name: 'A'}), // the first\n(b:T {name: 'B // not a comment'}),\n"
         "(a)-[:R]->(b)"
     )
+    TOUCHING = SPACED.replace("), // the", "),// the")
 
-    def test_the_code_before_it_is_drawn_with_one_warning_naming_the_rule(self):
-        store, problems = gp.read_for_drawing([self.BLOCK])
+    def test_a_comment_after_a_space_is_read_and_drawn_with_no_warning(self):
+        store, problems = gp.read_for_drawing([self.SPACED])
+        self.assertEqual(
+            drawn(store, "g"), ([("a", "A"), ("b", "B // not a comment")], [("a", "R", "b")])
+        )
+        self.assertEqual(problems, [])
+        gp.Store().apply(self.SPACED)
+
+    def test_the_code_before_one_straight_after_code_is_drawn_with_one_warning(self):
+        store, problems = gp.read_for_drawing([self.TOUCHING])
         self.assertEqual(
             drawn(store, "g"), ([("a", "A"), ("b", "B // not a comment")], [("a", "R", "b")])
         )
         self.assertEqual(
             [(p["severity"], p["line"], p["message"], p["fix"]) for p in problems],
-            [("warning", 2, RULE, "put the comment on its own line")],
+            [("warning", 2, RULE, "add a space before //")],
         )
         self.assertEqual(problems[0]["character"], len("(a:T {name: 'A'}),"))
 
-    def test_checking_refuses_it_naming_the_rule(self):
+    def test_checking_refuses_one_straight_after_code_naming_the_rule(self):
         with self.assertRaises(gp.ProfileError) as e:
-            gp.Store().apply(self.BLOCK)
+            gp.Store().apply(self.TOUCHING)
         self.assertEqual((e.exception.line, e.exception.message), (2, RULE))
-        self.assertEqual(e.exception.fix, "put the comment on its own line")
+        self.assertEqual((e.exception.fix, e.exception.code), ("add a space before //", "GN103"))
+
+    def test_a_missing_comma_goes_before_the_comment(self):
+        block = "// graph: g\n(a:T) // the first\n(b:T)"
+        store = gp.Store()
+        store.apply(block)
+        self.assertEqual(store.corrected(block), "// graph: g\n(a:T), // the first\n(b:T)")
+
+    def test_the_engine_is_given_the_comment_as_one_it_reads_on_the_same_line(self):
+        from graphspec.engine.queries import strip as for_engine
+        from graphspec.reader.lexer import comment_at
+
+        self.assertEqual(comment_at("(a:T {u: 'x // y'}) // z"), len("(a:T {u: 'x // y'}) "))
+        self.assertEqual(comment_at("(a:T)// z"), -1)
+        self.assertEqual(
+            for_engine("// graph: g\n(a:T {u: 'http://x'}) // the */ first").split("\n")[-1],
+            "(a:T {id: 'a', u: 'http://x'}) /* the * / first */",
+        )
+
+    def test_the_notation_reader_keeps_the_same_rule(self):
+        from graphspec.reader.notation import read_notation
+
+        def codes(line):
+            read = read_notation(f"// graph: g · format 2\n{line}")
+            return [p["code"] for p in read["problems"]]
+
+        self.assertEqual(codes("Alice is a Person // a friend"), [])
+        self.assertEqual(codes("Alice with site: https://example.org"), [])
+        self.assertEqual(codes("Alice is a Person// a friend"), ["GN103"])
 
 
 class AnEmojiBeforeWhatIsLeftOut(unittest.TestCase):

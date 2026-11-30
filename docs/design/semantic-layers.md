@@ -47,7 +47,7 @@ The diagrams above are drawn from this table. The state is `built`, `partial` or
 | Semantic model  | Measures, calculated values, dimensions, data set bindings    | `calc_in_schema`, `calc_measures_shared`, `data_set_reference`, `packages/core/src/measures.ts` | Inside the schema, DataSet things in data blocks, mapping files                       | partial |
 | Knowledge graph | Things, links, properties, certainty, provenance              | `text_is_the_store`, `type_instance_split`, `same_as_across_graphs`, `context_named`         | Data blocks, the mesh index (derived)                                                   | built   |
 | Taxonomy        | Lists: entries, broader and narrower                          | None authored. Views only: `level_layout`, `own_levels`                                      | Nowhere                                                                                 | missing |
-| Ontology        | Kinds, link types, properties, readings, rules                | `req:5.graphmeta`, `req:5.kind`, `standard_schemas`, `packages/core/src/schema-checks.ts`    | The data block, a SCHEMA block, the vault schema, the library's standard schemas         | built   |
+| Ontology        | Kinds, link types, properties, readings, checks               | `req:5.graphmeta`, `req:5.kind`, `standard_schemas`, `packages/core/src/schema-checks.ts`    | The data block, a SCHEMA block, the vault schema, the library's standard schemas         | built   |
 | Presentation    | Looks, layout, themes, boards                                 | `style_is_a_graph`, `layout_block`, `theme_graph`, `board_is_text`                           | STYLE, LAYOUT, BOARD and SKETCH blocks                                                  | built   |
 
 ## How the words are used elsewhere
@@ -58,7 +58,9 @@ Checked on 29 Nov 2026. The spec uses none of the five terms today.
   2012). It names classes, properties, individuals and their rules, with a formal meaning. RDF Schema 1.1 (25 Feb 2014)
   gives the core: `rdfs:Class`, `rdfs:subClassOf`, and the domain and range of a property.
 - **Taxonomy.** The W3C's SKOS Reference (18 Aug 2009) models a concept scheme: concepts joined by `skos:broader` and
-  `skos:narrower`. It says SKOS is not a formal knowledge representation language. Its concepts are not classes.
+  `skos:narrower`. SKOS does not define the word "taxonomy". Here the word is used as common practice and ISO 25964
+  (thesauri) use it, for a controlled vocabulary of entries. SKOS says it is not a formal knowledge representation
+  language, and SKOS does not treat concepts as classes.
 - **Knowledge graph.** No W3C document defines it. The usual source is Hogan and others, "Knowledge Graphs" (2021).
   It describes a graph of data whose nodes are things of interest, and whose edges are the relations between them.
 - **Semantic model.** In dbt's semantic layer, MetricFlow defines semantic models: entities, dimensions and measures
@@ -66,44 +68,198 @@ Checked on 29 Nov 2026. The spec uses none of the five terms today.
   dimensions and joins.
 - **Semantic layer.** dbt and Cube both use it for the layer between the data and its users. It gives every tool, and
   AI agents, the same governed metrics. Cube adds views over cubes, and access rules.
+- **The split here is ThoughtKnot's own.** In this design the **semantic model** is the definitions, and the
+  **semantic layer** is how people, tools and AI ask and are served. The vendors do not draw that line. dbt's Semantic
+  Layer includes its semantic models and metrics, and Power BI and Fabric semantic models can hold data. So read a
+  vendor's word by what it holds, not by its name.
 
 ### The writer's words and the standards' words
 
-The paragraphs above use the standards' own words. Everywhere else, this design uses the writer's word.
+The paragraphs above use the standards' own words. Everywhere else, this design uses the writer's word. The columns
+after the first give each standard's nearest word, as that standard defines it. Nearest is not the same in every
+respect, and a dash means the standard has no such thing. A column may be added for another standard or tool without
+changing the rows.
 
-| The writer's word | The standard's word |
-| ----------------- | ------------------- |
-| list              | `skos:ConceptScheme` |
-| entry             | `skos:Concept`       |
-| under             | `skos:broader`       |
-| kind              | `owl:Class`          |
-| Lists block       | the taxonomy layer   |
-| Numbers block     | the semantic model   |
+| The writer's word       | RDF, RDFS, OWL and SKOS word                                                        | GQL word (ISO/IEC 39075)                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| thing                   | individual (OWL 2), resource (RDF)                                                  | node                                                                                    |
+| kind                    | `owl:Class`                                                                         | node type in a graph type. On a node, a label, and a node may carry several             |
+| link type               | `owl:ObjectProperty`                                                                | edge type, and the edge label                                                           |
+| property                | `owl:DatatypeProperty`, or an `owl:ObjectProperty` when its values come from a list | property, declared as a property type (a name and a value type) on a node or edge type  |
+| list                    | `skos:ConceptScheme`                                                                | -                                                                                       |
+| entry                   | `skos:Concept`                                                                      | -                                                                                       |
+| under                   | `skos:broader`                                                                      | -                                                                                       |
+| statement               | triple                                                                              | -                                                                                       |
+| a link's own properties | statements about statements: RDF 1.2 triple terms                                   | edge properties                                                                         |
+| Lists block             | the taxonomy layer                                                                  | -                                                                                       |
+| Numbers block           | the semantic model                                                                  | -                                                                                       |
 
-## Two kinds of type, kept apart
+- **Cited as the standards define them.** `owl:Class` and `owl:ObjectProperty` are from OWL 2, `skos:*` from the SKOS
+  Reference, and "triple" from RDF 1.1 Concepts. RDF 1.2's triple terms are worded as that work defines them, and may
+  still change. The GQL words are those of ISO/IEC 39075, from memory and not checked against the text.
+- **A kind is a label in the data and a type in the graph type.** GQL puts labels on nodes and describes them by a node
+  type. The notation's "kind" is both, so a node with several labels has several kinds.
+- **Under reads one way.** `skos:broader` goes from the narrower entry to the broader one, as "under" is stored. Use
+  broader and under for lists only. For kinds use "kind of", "wider kind" and "narrower kind".
 
-ThoughtKnot has two things both called a type. The split needs them named apart.
+### If you come from another tool
+
+This is for readers who know Fabric, Databricks, Microsoft Graph, Palantir Foundry, Neo4j, Snowflake, Apache Ossie,
+Wikidata or Tana. Words only. Checked on 30 Nov 2026 from the pages named.
+
+- **In preview.** Fabric IQ ontology, Graph in Fabric, semantic views and Databricks Genie Ontology are in preview and
+  are changing.
+- **Apache Ossie.** It was Open Semantic Interchange. It is incubating, and its spec is draft 0.3.0.dev0.
+- **Neo4j graph types.** They are in Cypher 25, Enterprise, and generally available from 2026.06.
+- **Read each line as of that date.**
+
+#### False friends: the same word, a different thing
+
+- **Schema in Databricks.** It is the middle level of `catalog.schema.table`. It is a container with no kinds or rules
+  (https://docs.databricks.com/aws/en/data-governance/unity-catalog/).
+- **Schema in Microsoft Graph connectors.** It is a flat list of properties
+  (https://learn.microsoft.com/en-us/graph/connecting-external-content-manage-schema).
+- **Schema in Neo4j.** A "graph type" is a set of open constraints (https://neo4j.com/docs/cypher-manual/25/schema/graph-types/).
+  None of these is the ontology.
+- **Semantic model in Fabric and Power BI.** It is an engine-backed item, renamed from "dataset". It has import,
+  DirectQuery or Direct Lake storage (https://learn.microsoft.com/en-us/fabric/data-warehouse/semantic-models).
+  ThoughtKnot's holds definitions only.
+- **The nearest to our semantic model in Fabric.** It is a semantic view (preview): YAML definitions with no data
+  (https://learn.microsoft.com/en-us/fabric/fundamentals/semantic-views-overview). Fabric's semantic views build on Ossie.
+- **The nearest in Databricks.** It is a metric view: YAML with a source, joins, dimensions and measures
+  (https://docs.databricks.com/aws/en/metric-views/).
+- **Semantic model in Snowflake and Ossie.** One model holds datasets, relationships and metrics
+  (https://docs.snowflake.com/en/user-guide/views-semantic/overview,
+  https://github.com/apache/ossie/blob/main/core-spec/spec.md). Ours is only the numbers part.
+- **Semantic layer.** Fabric has no item of that name. Databricks avoids the phrase and says "Unity Catalog semantics".
+  Microsoft Graph's "semantic index" is a vector search index. Here it is how people, tools and AI ask.
+#### False friends, continued: ontology, views and measures
+
+- **Ontology in Fabric IQ.** It holds entity types, properties, relationships and inheritance. It adds metrics and data
+  bindings to OneLake, with RDF and OWL import and export (https://learn.microsoft.com/en-us/fabric/iq/ontology/overview).
+- **Ontology in Databricks.** A Genie Ontology is partly learned from usage, not authored.
+- **Ontology in Palantir Foundry.** It is one "operational layer" covering our ontology, semantic model and semantic
+  layer. It writes back through action types and functions (https://www.palantir.com/docs/foundry/ontology/overview/).
+- **Ontology here.** It is authored. It holds no metrics, bindings or write-back. Metrics and bindings are layer 4.
+- **View.** A Fabric semantic view is model definitions. A Databricks view is stored SQL. Ours is a named query block.
+- **Measure and metric.** Databricks makes the metric view the whole object, with measures inside it. Ossie and
+  Snowflake have metrics and no measures: a Snowflake metric aggregates facts.
+- **Measure and metric here.** A **measure** is one aggregation over a column, such as the sum of cost. A **metric** is a
+  named total built from a measure with its filter, such as open cost. A vendor's one "metric" is a measure here, or a
+  metric if it carries a filter. Layer 4 says "measures" for the definitions as a group, and "Metric" for the named,
+  filtered total.
+- **Knowledge graph in Fabric.** Its Graph is a labelled property graph derived from OneLake tables. It is read with GQL,
+  with directed single-label edges and no INSERT.
+- **Knowledge graph in Microsoft Graph.** It is an API gateway over Microsoft 365, not a knowledge graph. Here the data
+  blocks are the store.
+- **Data set.** A Microsoft Graph Data Connect dataset is a bulk export table. Databricks has tables (Delta, versioned)
+  and no "data set". Here a `DataSet` is a thing that names a file and version.
+- **Label.** Microsoft Graph has three: connector semantic labels such as title, url and createdBy, Purview sensitivity
+  labels, and retention labels. None is a GQL label.
+#### False friends, continued: facts, kinds and links
+
+- **Property.** A Wikidata property is an entity with its own P-id, labels and datatype. Ours is a name and a value,
+  which Wikidata calls a statement (https://www.mediawiki.org/wiki/Wikibase/DataModel).
+- **Statement.** A Wikidata statement is a claim plus qualifiers, references and a rank. Ours is one link or one value.
+- **Certainty.** Wikidata's ranks (preferred, normal, deprecated) say which claim to use. They are not confidence.
+- **Kind in Tana.** A supertag is a template of fields with no checks (https://outliner.tana.inc/learn/features/supertags).
+- **Kind in Neo4j.** A label is a tag with no declaration, and a node may carry many
+  (https://neo4j.com/docs/getting-started/appendix/graphdb-concepts/). A kind here is a checked schema entry.
+- **List.** Tana options are a flat pick-list. Snowflake tags are governance labels. Neither is a Lists hierarchy.
+- **View in Tana.** Tana views are display modes (table, cards, calendar). Here those are presentation.
+- **Reference.** A Tana reference is a live mirror of a node, not a typed link, and Tana links have no verb.
+- **Two-way and no-direction links.** Neo4j stores every relationship with one direction. It ignores direction only when
+  it queries. Here a link type may be one way, both ways or neither, and is stored so.
+- **Check and constraint.** A Neo4j constraint refuses a write. A check here warns.
+- **Kind tree.** Foundry interfaces (shape-based, with multiple inheritance), Tana's "extends" (which copies the
+  template) and Wikidata's P279 (subclass of) are each near it. None is quite `rdfs:subClassOf`.
+
+#### Near matches
+
+- **Thing** is near a node, an object or an item.
+- **Kind** is near a Fabric entity type.
+- **Link type** is near a relationship, a relationship type, a navigation property, a join or a Wikidata item-valued
+  property.
+- **Property** is near a property or a column.
+- **A link's own properties** are near Wikidata qualifiers.
+- **A source** is near a Wikidata reference.
+- **Name and `also`** are near a Wikidata label and alias, in each language.
+- **Value type** is near a Foundry value type or a Tana field type.
+- **Dimension** is a dimension in all of them.
+- **Kind tree** is near Fabric's inheritance.
+
+### One word for one meaning
+
+Where this file used one word for two things, it now keeps one word for each. A word in code, such as `type:` or
+`shape:`, is a notation word and does not change here.
+
+- **Type.** A **kind** is an ontology entry. A **type node** is a thing that instances link to by `INSTANCE_OF`. A
+  **link type** is a kind of link. A **value type** is what a property holds, such as number: `type: number` names one.
+  Bare "type" is not used.
+- **Property name.** A property's name is its "property name". A data set's `key:` is its key column.
+- **List.** A **list** is a Lists block list. The array in a bracket, as `{tags: [red, blue]}`, is "a set of values".
+- **Library and made by.** A `use` line names a **library**. "Source" is kept for the bundle's source file, for the
+  `dct:source` property, and for a data property called `source:`. Who wrote a line is "made by": code, AI or person.
+- **Shape.** A **SHACL shape** is always written in full. The `shape:` property is a look. Any other "shape" is a "form".
+- **Rule and check.** A **rule** is a requirement of the spec, with an id. A **check** is what a graph must meet, and is
+  exported as SHACL. In SHACL Advanced Features, `sh:rule` means inference, which is not a check.
+- **Vocabulary and built-in words.** The ontology's **vocabulary** is its kinds, link types and properties. The
+  **built-in words** are the set called `tk`.
+- **Matches.** The notation keeps one keyword, `matches`. Its meaning follows what it is put on. A kind is **like**
+  another (`rdfs:seeAlso`). An entry **matches** another (`skos:exactMatch`). A list is **drawn from** another
+  (`dct:source`). "The same as" is kept for `owl:equivalentClass`, which the export does not write.
+- **Measure and metric.** A **measure** is one aggregation over a column. A **metric** is a named total, with its filter.
+
+### Where ThoughtKnot's words clash with GQL
+
+`requirements/graph-spec-glossary.json` uses two words that GQL (ISO/IEC 39075) uses for something else. Neither is
+renamed here, because code and tests use them.
+
+- **Schema.** The glossary says "schema" for the list of kinds of node and edge a graph may hold. GQL calls that a
+  **graph type**, and uses "schema" for a container of catalog objects.
+- **Path.** The glossary says "path" for a node whose ordered steps lead to facts. A GQL **path** is a run of nodes and
+  edges matched in a graph.
+- **Follow-up.** Rename them, or say "graph type" and "walk" beside them, in a later pull request that can change the
+  code and tests together. The glossary file has no field per term for notes or aligned words, so it is unchanged.
+
+## A kind and a type node, kept apart
+
+ThoughtKnot has two different things that are easy to call by one word, "type". The split needs them named apart.
 
 - **A kind** is a schema entry: an `ElementType` with `kind: 'node'` (`req:5.kind`). It is ontology. `Person` is a kind.
 - **A type node** is a thing in the data, such as a reader model, that instances link to by `INSTANCE_OF`
   (`type_instance_split`, `instance_inherits_type`). It is knowledge graph data. Its code is
   `packages/graph-spec/src/mesh/types-instances.js`.
-- **Why it matters.** A type node may be an instance of a broader type node. That chain looks like a taxonomy, but it
+- **Why it matters.** A type node may be an instance of another type node above it. That chain looks like a taxonomy, but it
   carries property values, not categories. It stays in the knowledge graph.
 
 ## Layer 1: the ontology
 
 ### Definition
 
-The vocabulary of a graph: its kinds, link types and properties, what each means, and the rules they keep. The word is
-used as OWL and RDFS use it. The rules it keeps are checks, as SHACL calls a constraint, since OWL and RDFS infer.
+The ontology is the **vocabulary** of a graph plus its **checks**. The vocabulary is its kinds, link types and
+properties, and what each means. It is exported as RDFS and OWL, which read it with an open world.
+
+- **Open world.** A statement that is missing is not false. OWL and RDFS infer.
+
+The checks are the conditions a graph must meet. They are exported as
+SHACL shapes, which read it with a closed world: a missing required value is a fault. The word "ontology" is used as
+OWL and RDFS use it for the vocabulary, and ThoughtKnot adds the checks.
+
+- **Three are checks, not OWL axioms.** `required`, `values:` and `from` and `to` are checks. OWL does not use a domain,
+  a range or a cardinality to reject data. It infers from them.
+- **`of:` is a SHACL property on the kind's shape.** It never exports as `rdfs:domain`, since a domain would infer that
+  anything with the property is of the kind.
+- **Kinds are disjoint unless the kind tree joins them.** A thing of two kinds that nothing joins is a clash. That is
+  what makes "Alice already being a Company" a clash. It is a ThoughtKnot check: OWL treats kinds as possibly
+  overlapping unless it is told they are disjoint.
 
 ### Today
 
 - **The schema is data in the graph.** One `GraphMeta` per graph names its schema (`req:5.graphmeta`). Each
   `ElementType` names a kind, link type or property (`req:5.kind`, `req:5.name`), with readings for links
   (`req:5.reading`, `req:5.reverse-name`).
-- **Standards are already named.** An `ElementType` names the standard term it matches (`req:5.aligns-with`), Dublin
+- **Standards are already named.** An `ElementType` names the standard term it aligns with (`req:5.aligns-with`), Dublin
   Core where it fits (`req:5.dublin-core`).
 - **Shared and standard schemas.** `standard_schemas` ships `decision@1` (`packages/core/src/standard-schemas.ts`). A
   graph line names one; `schema_version_moves` and `schema_named_found` handle versions.
@@ -113,9 +269,10 @@ used as OWL and RDFS use it. The rules it keeps are checks, as SHACL calls a con
 ### Gaps
 
 - **No kind tree.** One kind cannot be a narrower kind of another, as `rdfs:subClassOf` allows. So "every Task is a
-  Work item" cannot be said.
+  Work item" cannot be said. As RDFS 1.1 defines it, `rdfs:subClassOf` means membership only: a thing of the narrower
+  kind is also of the wider kind.
 - **No property range.** A property cannot say its values come from a list, such as a taxonomy.
-- **Calculated values sit here** (`calc_in_schema`). They are model, not vocabulary. See layer 4.
+- **Calculated values sit here** (`calc_in_schema`). They are model, not part of the ontology's vocabulary. See layer 4.
 
 ### Boundaries
 
@@ -132,7 +289,9 @@ schema. The kind tree would be one new link, **SUBKIND_OF**, between two `Elemen
 
 ### Definition
 
-Controlled lists, each a hierarchy of entries joined by broader and narrower. An entry may have two parents. As SKOS uses the word.
+Controlled lists of entries. An entry is joined to the entry above it by broader and narrower, and may have two parents.
+A list may be flat, as Priority is. The lists are exported as SKOS concept schemes. SKOS does not define "taxonomy", so
+the word is used as common practice and ISO 25964 use it.
 
 ### Today
 
@@ -174,7 +333,7 @@ The things a graph is about and the links between them, with their properties. A
 
 - **The text is the store.** The data block is the only store (`text_is_the_store`, `edits_are_text`).
 - **The mesh joins notes.** One format for data, queries and structure (`mesh_one_format`). A rebuildable index
-  (`mesh_index_rebuilds`). Names are ids, and `SAME_AS` joins graphs (`same_as_across_graphs`).
+  (`mesh_index_rebuilds`). A name is an id, and `SAME_AS` joins graphs (`same_as_across_graphs`). See "Identity".
 - **Contexts fence it.** A context is a named boundary (`context_named`), and nothing leaks across (`context_no_leak`).
 - **Each statement carries trust.** Certainty (`certainty_drawn`) and two kinds of time (`req:8.two-times`).
 
@@ -190,6 +349,22 @@ The things a graph is about and the links between them, with their properties. A
 - **No looks and no places.** Those are presentation (`style_is_a_graph`, `layout_block`).
 - **No AI value until a person applies it** (`ai_suggest_values`, `ai_never_draws`).
 
+### Identity
+
+- **The name gives the thing's `id`.** Inside a graph, a thing's name is its id (`same_as_across_graphs`). Two names are
+  the same id when they match under `name_identity`: Unicode NFC, trimming, folding case, and one space for any run of
+  spaces and underscores.
+- **RDF compares more strictly.** RDF 1.1 Concepts compares IRIs exactly, so `ex:Turkey` and `ex:turkey` are two
+  resources. ThoughtKnot would call them one id. An import that holds both is not merged in silence. It is shown as a
+  problem naming both, and a person decides: rename one, or join them with `SAME_AS`.
+- **A GQL `a` is a variable, not identity.** In `(a:Person)`, GQL's `a` names the node only within that statement.
+- **`SAME_AS` is a link a person writes** between two things, in one graph or two, to say they are one thing. The mesh
+  then joins them, and it is an equivalence (`axioms_listed`).
+- **`SAME_AS` is not `owl:sameAs`** unless full identity is meant. `owl:sameAs` says two names stand for one
+  individual, so a reasoner treats every statement about one as true of the other. Choose it on export only where the
+  person means that.
+- **`also` is another name for one thing.** It exports as `skos:altLabel`.
+
 ### Where it lives
 
 As now: the data blocks, and things made from data sets by connectors, kept apart as derived
@@ -200,7 +375,9 @@ As now: the data blocks, and things made from data sets by connectors, kept apar
 ### Definition
 
 The numbers defined once over the graph and its data sets: measures, calculated values and the dimensions to group them
-by. As dbt's MetricFlow and Cube's data model use the idea.
+by. As dbt's MetricFlow and Cube's data model use the idea. A **measure** is one aggregation over a column, as MetricFlow
+uses the word. A **metric** is a named total built from a measure and its filter. "Measures" in a list of layer 4's
+parts covers both.
 
 ### Today
 
@@ -338,8 +515,8 @@ The guards:
   and what is left is the way in for sentences.
 - **Two sentences are misread today.** "Task is a kind of Work" becomes a thing of kind `KindOfWork`. "Person looks
   blue" becomes a LOOKS link. Each should go to its own layer: Kinds and Looks.
-- **Some old shapes clash with the notation.** The owner picked, on 29 Nov 2026, to drop those, with a tidy of old
-  notes. The shapes that go:
+- **Some old forms clash with the notation.** The owner picked, on 29 Nov 2026, to drop those, with a tidy of old
+  notes. The forms that go:
   - **Dropped:** Mermaid's `A[Alice]`, which clashes with the bracket. It becomes a name.
   - **Kept:** `A -- likes --> B` and `A -likes-> B`, kept by the owner on 29 Nov 2026. A labelled arrow opens with
     `--` or a dash that touches the word, and closes with `->` or `-->`. A lone dash with spaces round it is still
@@ -406,7 +583,11 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's tabs
 - **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The Lists and
   Numbers blocks next, before waves 17, 19 and 33. A tab for each layer last.
 - **The kind tree is in the ontology (Q-32).** Picked by the owner on 29 Nov 2026. A kind is a narrower kind of another
-  by SUBKIND_OF, in the Kinds block, and inherits what it declares, as `rdfs:subClassOf` does. Lists hold categories.
+  by SUBKIND_OF, in the Kinds block. As RDFS 1.1 defines `rdfs:subClassOf`, that means membership only. A thing of a
+  narrower kind is also of each wider kind, and must meet all their rules. Nothing is inherited and then overridden.
+  A clash between two checks is a problem naming both. Lists hold categories.
+  - **Worded again on 30 Nov 2026,** with the owner's approval. Meeting the wider kinds' checks is a ThoughtKnot
+    check, exported as SHACL shapes.
 - **Presentation is a band of its own, in four parts (Q-33, Q-39).** Picked by the owner on 29 Nov 2026. Story,
   Screen, Layout and Looks sit beside the five layers. A look never changes meaning.
 - **Numbers get a block; data sets stay things (Q-34).** Picked by the owner on 29 Nov 2026. Calculated values and
@@ -418,7 +599,7 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's tabs
 - **A group links to the first thing of each item (Q-38).** Picked by the owner on 29 Nov 2026. The header heads each
   line, as an outline does, and adds no link that was not written.
 - **Type nodes are knowledge graph data (Q-40).** Picked by the owner on 29 Nov 2026. A type node carries values that
-  its instances inherit. Only kinds define shape.
+  its instances inherit. Only kinds define the form of a thing.
 
 ### Decided from the review: the notation
 
@@ -431,13 +612,13 @@ All on 29 Nov 2026, from the adversarial review.
 - **GQL is a view, never a replacement.** Picked by the owner on 29 Nov 2026, from the review. A line takes its layer
   from its block. A notation line is never replaced by GQL. A GQL line already in a note still reads as GQL, so old notes
   read the same. `gql:` before a line, or before the lines under it, makes it explicit.
-- **The key decides; patterns go under.** Picked by the owner on 29 Nov 2026, from the review. A route a lens looks for,
+- **The property name decides; patterns go under.** Picked by the owner on 29 Nov 2026, from the review. A route a lens looks for,
   a step highlights or a sketch draws is taught as indented lines, and its block gives the meaning. Inside a bracket, an
-  item with a key is a property even when its value holds an arrow. Items with no key are a group.
-- **A key with no value takes the lines under it.** As in `{highlight:}` with an indented route below.
+  item with a property name is a property even when its value holds an arrow. Items with no property name are a group.
+- **A property name with no value takes the lines under it.** As in `{highlight:}` with an indented route below.
 - **A comment starts only at a line start or after a space.** `//` is never a comment inside a quoted value or straight
   after a colon, so `https://` and `ni:///` are safe. A GQL line may end with such a comment.
-- **A trailing comma ends a list.** Only a line ending in an arrow or `{` runs on, or a line ending in a backslash.
+- **A trailing comma ends a set of items.** Only a line ending in an arrow or `{` runs on, or a line ending in a backslash.
 
 ### Decided from the review: structure and words
 
@@ -448,15 +629,15 @@ All on 29 Nov 2026, from the adversarial review.
   conditions over a small fixed core: `=`, `≠`, `<`, `≤`, `>`, `≥`, `within`, `contains`, `and`, `or`, `not`. Phrases
   such as "at most" are a list of words mapped to the core. Each core mark has a typed form, in the condition table. A
   new phrase is offered a meaning, as set out in "Each layer's own words".
-- **Lists in the SKOS shape (Q-35).** Picked by the owner on 29 Nov 2026, from the review. A list's name is the list,
+- **Lists as SKOS models them (Q-35).** Picked by the owner on 29 Nov 2026, from the review. A list's name is the list,
   never an entry. "Under" is stored narrower to broader, as `skos:broader` is. An entry may sit under two parents.
-  `matches` means an exact match unless closeness is written.
+  On an entry, `matches` means an exact match unless closeness is written. See "One word for one meaning".
 - **A loop of broader links is a problem, not a refusal.** It is shown naming the loop, and a file with a loop is read
   with that problem.
 - **A list on one line.** Picked the same day. In a Lists block, `Priority: High, Medium, Low` gives its entries, with
   or without square brackets. The same form puts entries under an entry, as `Asia: Japan, Turkey`.
 - **Values are checked against the list.** In a bracket, several values go in square brackets: `{tags: [red, blue]}`. A
-  value list is never looked up as kinds. A value outside its list is warned of.
+  set of values is never looked up as kinds. A value outside its list is warned of.
 - **The nearest entry is a spelling distance.** At most 2 edits or a third of the length. Up to three entries are
   offered, in list order, and none if nothing is that close.
 - **Limits.** A SUBKIND_OF chain is at most 32 deep, group nesting 16, list depth 32 and a `use` chain 8. Each metric is
@@ -471,20 +652,20 @@ All on 29 Nov 2026, from the adversarial review.
 - **The end bracket is the link's.** Picked the same day. On a link line, the bracket at the end describes the link,
   and one in the middle the thing before it. A chain's type and end bracket go to each of its links. A bracket inside
   the arrow, as `a -{likelihood: 3}-> b`, is a second way, also kept.
-- **Values by shape, tabs as spaces.** Picked the same day. A value is a number, yes or no, a date, a time, a link or
-  text, by its shape. A declared type wins. Quotes are needed only round a separator, and a tab is a space.
-- **No reserved words.** Picked the same day. Built-in words are a vocabulary, `tk`, always on. The block picks its
-  vocabulary first, and a clash with a person's own word is flagged. Only the plain block names are taught.
-- **A colon says what something is.** Picked the same day. After a key in a bracket, it gives a property. Spaced after a
+- **Values by form, tabs as spaces.** Picked the same day. A value is a number, yes or no, a date, a time, a link or
+  text, by its form. A declared value type wins. Quotes are needed only round a separator, and a tab is a space.
+- **No reserved words.** Picked the same day. The built-in words are a library, `tk`, always on. The block picks its
+  own built-in words first, and a clash with a person's own word is flagged. Only the plain block names are taught.
+- **A colon says what something is.** Picked the same day. After a property name in a bracket, it gives a property. Spaced after a
   link, it gives the link type. At the head of a group, it gives the link type. In a Lists block, it gives entries.
-- **A source prefix needs `use`.** `name:Word` with no space is a source only when `use` names that source. Otherwise it
+- **A library prefix needs `use`.** `name:Word` with no space is a library only when `use` names that library. Otherwise it
   is a problem that offers `name: Word`. Tidy is an action a person picks, and is never offered by itself.
 ### Decided from the review: phrases and names
 
 - **Phrases become the notation's marks.** Picked the same day. "is a", "is a kind of", "is part of" and the like are
   a list of phrases, as conditions are. Each maps to one mark: a kind, a kind of, under, or a link. New phrases are
   offered a meaning in the same way, and saved once picked.
-- **A saved phrase shows its source and its reach.** It is marked as code, AI or person. The lines it would change are
+- **A saved phrase shows who made it and its reach.** It is marked by who made it: code, AI or person. The lines it would change are
   shown before it is saved.
 - **A starter set of phrases for every layer, in the spec now.** Picked the same day. The spec names them all at once,
   as in "Starter phrases by layer". The build can still follow the layers.
@@ -495,7 +676,7 @@ All on 29 Nov 2026, from the adversarial review.
   folding case, and treating runs of spaces and underscores as one space. The rule is in the grammar.
 - **Phrases travel with the note.** Vault phrases live in a file the note names by `use`. A note read without them
   shows those lines unread, with the reason. Sentence forms such as `Alice works at Acme` read only with a phrase from
-  `tk` or a named source. `iso` must be named by `use`.
+  `tk` or a named library. `iso` must be named by `use`.
 
 ### Decided from the review: learning it
 
@@ -542,7 +723,7 @@ All on 29 Nov 2026, from the adversarial review.
 
 - **A data set's `file:` reads only from allowed places.** Picked the same day. The vault is allowed, but not its
   config folder. So are folders and web addresses the person allowed on this device. This covers a data set file, a
-  shared Lists or Numbers file, a `use` source, an icon and a theme.
+  shared Lists or Numbers file, a `use` library, an icon and a theme.
 - **The allow-list is per device.** It is kept outside the vault, never synced and never shipped with a vault.
 - **One core check guards the path.** It takes the host's fully resolved real path and compares it segment by segment
   after Unicode normalising. Every host and the Python reader use it, and the path is resolved and read in one step.
@@ -550,15 +731,15 @@ All on 29 Nov 2026, from the adversarial review.
   path from outside the vault.
 - **Web data is still fetched only on request.** An allowed web address keeps `data_set_access`. It is https only and fetched
   when asked. It uses the host's sign-in, holds no password in a note, and stays within the note's classification.
-- **A `use` source is never fetched.** Sources resolve only from the vault, the allowed folders, and the standard
+- **A `use` library is never fetched.** Libraries resolve only from the vault, the allowed folders, and the standard
   schemas shipped with ThoughtKnot. A web address in `use` is a name only.
-- **Sources carry a version and a fingerprint.** `use finance@1` stays on version 1 until a move is offered and
+- **Libraries carry a version and a fingerprint.** `use finance@1` stays on version 1 until a move is offered and
   accepted (`schema_version_moves`). A version records a content fingerprint when first accepted. A change under the
   same version is offered as a move.
 - **A bare `use finance` keeps the last accepted content** and offers to pin it, never automatically. A clash of names
-  warns, with both sources shown.
-- **A used source supplies kinds, lists, numbers and phrases only.** Never looks, questions or data set places. A `tk`
-  phrase cannot be redefined. Text from a source is untrusted when sent to AI.
+  warns, with both libraries shown.
+- **A used library supplies kinds, lists, numbers and phrases only.** Never looks, questions or data set places. A `tk`
+  phrase cannot be redefined. Text from a library is untrusted when sent to AI.
 - **A look by rule is more than colour.** Picked the same day. Examples add a shape, an icon, a line, a weight or a
   badge. A colour-only look on anything but a kind is warned of, and drawn with a badge until a second sign is picked.
   This keeps `rule_look_not_colour_alone` and WCAG 1.4.1. A kind's own colour is not warned of, as its name also shows
@@ -570,22 +751,22 @@ All on 29 Nov 2026, one line each. The owner approved fixing every finding.
 
 - **X1.** GQL is a view. A notation line is never replaced by GQL, and the offer rewrites into the notation's form.
 - **X2.** The AI mark has one exact form, kept by both readers, tidy and copy. The send log is the record.
-- **X3.** The Lists block holds lists in the SKOS shape. The old block names go, and a word table maps the words.
+- **X3.** The Lists block holds lists as SKOS models them. The old block names go, and a word table maps the words.
 - **X4.** The lens example is two ordinary taught lines in the Questions words.
 - **X5.** AI's rules and four missing rules reach the spec: a kept lens, a wrong-block offer, tab labels, a link with no direction.
 - **X6.** A stored Question shows its lens in plain words and a count before the answer, and folds only after Keep.
 - **X7.** The one retry is part of the one confirmed send, and carries no note text.
 - **X8.** One colon rule: a group header is followed by a link type, and a bracket header gives each item its bracket.
 - **X9.** Numbers gains Calculated, Quantity and `of`, and `is` becomes `formula`. Things gains DataSet, file, key and also.
-- **X10.** A kind may have several broader kinds, with clashes and loops shown as problems.
+- **X10.** A kind may have several wider kinds, with clashes and loops shown as problems.
 - **X11 and X27.** A colour-only look is drawn with a badge until a second sign is picked. A kind's colour is exempt.
 - **X12.** A comment starts only at a line start or after a space. Grammar case GN103 is relaxed.
-- **X13.** The AI answer is a list of `{block, line}` notation texts. It is one shape for the card and the schema.
+- **X13.** The AI answer is a list of `{block, line}` notation texts. It is one form for the card and the schema.
 ### Decided from review 2: the second half
 
 - **X14.** A block names its format version on its first line, and a header table sets the names.
 - **X15.** Allowed places are checked by one core check on the real path, from a per-device allow-list.
-- **X16.** A `use` source is never fetched, and a version is bound to a content fingerprint.
+- **X16.** A `use` library is never fetched, and a version is bound to a content fingerprint.
 - **X17 and X18.** Exports, imports and packaging follow `lib_github_release`, never a registry.
 - **X19.** Each agreement case carries its expected graph, and a test fails on any example without a case.
 - **X20.** One taught form for each job, from a table, with every other example marked "also read".
@@ -595,7 +776,7 @@ All on 29 Nov 2026, one line each. The owner approved fixing every finding.
 - **X24.** Names match after normalising. Vault phrases travel with the note, and `iso` must be named.
 - **X25.** The AI caller is tested for **metric_named**, and a proposal that changes a metric lists what names it.
 - **X26.** The nearest entry is a spelling distance of at most 2 edits or a third of the length.
-- **Minors and nits.** Stale text, the condition token table, source prefixes, default links, AI reach and layer tags.
+- **Minors and nits.** Stale text, the condition token table, library prefixes, default links, AI reach and layer tags.
 
 ### Still open
 
@@ -614,13 +795,27 @@ rule serves.
 
 ### Glossary sentences
 
-- **Ontology.** The kinds, link types and properties a graph may use, what each means, and the rules they keep.
-- **Taxonomy.** A controlled list, each a hierarchy of entries joined by broader and narrower.
+- **Ontology.** The vocabulary of a graph, plus the checks it keeps. The vocabulary is its kinds, link types and
+  properties, exported as RDFS and OWL (open world). The checks are exported as SHACL shapes (closed world).
+- **Taxonomy.** A controlled list of entries, flat or as a tree, where a tree joins an entry to the broader entry above
+  it. Used as common practice and ISO 25964 use the word.
 - **Knowledge graph.** The things a graph is about, the links between them and their properties, as the data blocks
-  hold them.
+  hold them: the store, in text.
+- **Thing.** One individual in the graph, such as Alice or Acme. Its name is its id.
+- **Entry.** One item of a list, such as High in Priority. It is never a kind and never a thing.
+- **Statement.** One fact the graph holds: a link between two things, or a property value on one.
+- **Label.** In GQL, a name tag on a node or edge, and a node may carry several. Here a kind is that label.
+- **Pattern.** The form of links and things a lens looks for. The spec calls it a route.
+- **Broader.** For a list, the entry above another in the tree. `skos:broader` goes from narrower to broader. Kinds use
+  "wider" instead.
+- **Provenance.** Where a statement came from: who made it, when, and whether a person accepted it.
+- **Dimension.** A property or list a measure is grouped by, as region is for a total of cost.
+- **Governed.** Defined once, in a shared place, and checked, so every tool and AI that asks gets the same answer.
+- **Value type.** What sort of value a property holds, such as number, date or text. `type: number` names a value type.
 - **Semantic model.** The numbers defined once over a graph and its data sets: measures, calculated values and the
-  dimensions to group them by.
-- **Semantic layer.** The saved queries, views and governed access through which people, tools and AI ask a graph.
+  dimensions to group them by. The definitions only, never the data.
+- **Semantic layer.** The saved queries, views and governed access through which people, tools and AI ask a graph, and
+  are served. This split from the model is ThoughtKnot's own.
 - **Presentation.** How a graph is shown: looks, layout, themes and boards, kept apart
   from what it says.
 
@@ -658,10 +853,10 @@ screen for people who are not technical. This checks the design against both.
 
 - **The simple words are kept only once.** Line to GQL (`line_to_gql_code`) turns a loose line into GQL. The person's
   own words are then gone, and GQL is what they read from then on. This design keeps them.
-- **Shapes are missing.** No two-way link, no link without a direction, no chain, no group, and no properties after a
+- **Forms are missing.** No two-way link, no link without a direction, no chain, no group, and no properties after a
   link.
 - **Brackets clash.** Today `A (Person)` gives a kind, but the owner's `a (x:5)` gives a property. Both can hold: one
-  word is a kind, and a key with a value is a property.
+  word is a kind, and a property name with a value is a property.
 - **This design adds words to learn.** A Lists block and a Numbers block mean choosing a block for each line. That
   works against a simple screen.
 
@@ -707,21 +902,21 @@ The last two say the same: a group by braces, then by indent. The indent form wr
 - **Chains and groups share.** In `a -> b -> c : likes {source: survey}`, both links get the type and the property.
   `{a, b} -> {c, d}` gives every pair: four links.
 - **Any separator.** A comma, a semicolon or a new line each end an item. Two in a row count as one. A trailing comma
-  ends a list. A tab is a space, so indent is never lost.
-- **Any bracket for properties.** Curly, round and square brackets all hold properties when they hold a key and a
-  value. An item with a key is a property, even when its value holds an arrow. A bracket of items with no key is a
+  ends a set of items. A tab is a space, so indent is never lost.
+- **Any bracket for properties.** Curly, round and square brackets all hold properties when they hold a property name and a
+  value. An item with a property name is a property, even when its value holds an arrow. A bracket of items with no property name is a
   group.
-- **A colon and an equals sign mean the same** inside properties. The first key mark in a property wins.
+- **A colon and an equals sign mean the same** inside properties. The first `:` or `=` in a property wins.
 ### Rules for values and quotes
 
 - **Quotes only when needed.** A name or value needs quotes only when it holds a mark: `,` `;` `:` an arrow, a
   bracket or `//`. The words `is a`, `is an` and `with` between spaces need them too. So `Bob Smith -> Acme` needs none, and
   `"Smith, Bob"` and `"Coffee with milk"` do. Either quote mark works, curly ones too. A quote
   inside is doubled, as in a spreadsheet.
-- **A value is read by its shape.** `42` and `-3.5` are numbers, `yes` and `true` are yes or no, and `2026-11-29` is
+- **A value is read by its form.** `42` and `-3.5` are numbers, `yes` and `true` are yes or no, and `2026-11-29` is
   a date. `10:30` is a time, and a web address is a link. Anything else is text. Write a thousand as `1000`, since a
   comma separates. Large whole numbers stay exact.
-- **A declared type wins.** When Kinds says age is a number, `forty` is flagged.
+- **A declared value type wins.** When Kinds says age is a number, `forty` is flagged.
 - **Spaces decide the dash.** With spaces round it, `a - b` is a link. With none, `well-being` is one name.
 
 ### Rules for arrows and groups
@@ -750,7 +945,7 @@ Asked by the owner on 30 Nov 2026, and taught.
 - **A kind and properties in words.** `Bob is a Person` and `Bob is an Employee` give a kind, and
   `Bob is a Person and an Employee` gives two. `with` starts the properties, as `Bob is a Person with age: 42` or
   `Bob with age: 42, city: Leeds`. A link takes them too, as `Alice -> Acme : works at with since: 2021`. The items
-  are a bracket's: the first key mark wins, `:` and `=` alike.
+  are a bracket's: the first `:` or `=` wins.
 - **The words count only whole.** They count in any case of the letters a to z, with spaces round them, outside
   quotes and values. So in `where: priority is High`, `is` still compares. In Kinds, `A is a kind of B` is the
   kind-of link. A kind holding a colon, an arrow or a bracket needs quotes, as `Bob is a "Person: Employee"`.
@@ -760,7 +955,7 @@ Asked by the owner on 30 Nov 2026, and taught.
 Asked by the owner on 29 Nov 2026.
 
 - **The first word in a bracket is the kind.** Also read. In `a {Person, age: 42}`, Person is the kind. Any other item needs a
-  key. A bare list entry later in the bracket is offered with its key, as `priority: High`.
+  property name. A bare list entry later in the bracket is offered with its property name, as `priority: High`.
 - **One bracket for each kind.** `a {Person} {Employee, since: 2021}` gives two kinds, each with its own properties.
 - **A bracket header gives a kind.** Under `{Person}:`, each item is a Person.
 - **Kinds may be implicit.** `Alice works at Acme` makes Alice a Person and Acme a Company, when `works at` says so.
@@ -768,15 +963,15 @@ Asked by the owner on 29 Nov 2026.
 - **A link has one type.** Its type is its verb, and two verbs are two links. More goes in as properties or lists.
 - **A bracket after a name holds data.** A line is read as the notation, in its block. A GQL line already in a note
   still reads as GQL, so old notes read the same. A `gql:` mark makes it explicit.
-- **A line runs on in two cases.** It ends in an arrow or `{`, or it ends in a backslash. A trailing comma ends a list
+- **A line runs on in two cases.** It ends in an arrow or `{`, or it ends in a backslash. A trailing comma ends a set of items
   and never runs a line on.
-- **A colon says what something is.** Where it sits says what it reads. After a key inside a bracket, it gives a
+- **A colon says what something is.** Where it sits says what it reads. After a property name inside a bracket, it gives a
   property. Spaced after a link, it gives the link type. At the head of a group, it gives the link type. In a Lists
   block, it gives entries.
-- **A colon with no spaces names a source** only when `use` names it. `finance:Account` and `foaf:Person` read alike. A
-  note names its sources once, as `use finance@1` or `use foaf = https://xmlns.com/foaf/0.1/`. Otherwise it is a
+- **A colon with no spaces names a library** only when `use` names it. `finance:Account` and `foaf:Person` read alike. A
+  note names its libraries once, as `use finance@1` or `use foaf = https://xmlns.com/foaf/0.1/`. Otherwise it is a
   problem that offers `name: Word`.
-- **A value may hold a colon.** After a key, `10:30` or a web address is one value.
+- **A value may hold a colon.** After a property name, `10:30` or a web address is one value.
 - **Default links.** Things uses RELATES_TO for an unlabelled arrow. The other blocks have none.
 
 ### How the layers make it simple
@@ -844,14 +1039,14 @@ are hard to read the same way twice, so they are not the store.
 
 ### Each layer's own words
 
-No word is reserved. Each layer's built-in words are a vocabulary that ships with ThoughtKnot, as a source called
-`tk` that is always on. The block picks its own vocabulary first, so `Lens` in a Questions block is the built-in one.
+No word is reserved. Each layer's built-in words ship with ThoughtKnot, as a library called
+`tk` that is always on. The block picks its own built-in words first, so `Lens` in a Questions block is the built-in one.
 Elsewhere it is just a name. If a person defines a word of the same name, the clash is flagged, and `tk:Lens` says
 which.
 
 The words are one data file both readers share, and every example is tested against it.
 
-- **Things.** Kind: DataSet. Properties: file, key, also. Its other kinds come from the Kinds block.
+- **Things.** Kind: DataSet. Properties: file, key (the data set's key column), also. Its other kinds come from the Kinds block.
 - **Kinds.** Kinds: Kind, LinkType, Property. Links: kind of, matches. Properties: from, to, back, direction, of,
   type, values, required, use.
 - **Lists.** Kind: List. Properties: also, order, matches. The colon gives entries.
@@ -864,7 +1059,7 @@ The words are one data file both readers share, and every example is tested agai
   layout, root, by, side.
 - **Looks.** Properties: colour, shape, icon, line, weight, size, badge, theme.
 - **Layout and Looks.** "the graph" is a built-in thing: the whole picture.
-- **Sort.** `sort: most tasks` and `sort: least tasks` rank by a count. The word is part of the Questions vocabulary.
+- **Sort.** `sort: most tasks` and `sort: least tasks` rank by a count. The word is part of the Questions built-in words.
 
 ### Block names
 
@@ -905,7 +1100,7 @@ needed, as decided above. Its limits stay, and it is still never run as code.
   add its own, in a file the note names by `use`.
 - **A new phrase is offered a meaning.** Code looks for near matches, then the AI in use proposes, when AI is on and
   the person asks. Other meanings are shown, ranked. Nothing is kept until the person picks.
-- **Then it is fixed.** A picked phrase is saved to the list, marked by its source: code, AI or person. The lines it
+- **Then it is fixed.** A picked phrase is saved to the list, marked by who made it: code, AI or person. The lines it
   would change are shown before it is saved. It reads the same way every time.
 - **Guards.** One phrase has one meaning. A property name wins over a phrase. A phrase this vault does not know is
   shown as unknown, never read another way. A phrase from `tk` cannot be redefined.
@@ -933,7 +1128,7 @@ formula is `formula`.
   and treating runs of spaces and underscores as one space.
 - **Phrases travel with the note.** Vault phrases live in a file the note names by `use`. A note read without them
   shows those lines unread, with the reason.
-- **Sentence forms need a phrase.** `Alice works at Acme` reads only with a phrase from `tk` or a named source. `iso`
+- **Sentence forms need a phrase.** `Alice works at Acme` reads only with a phrase from `tk` or a named library. `iso`
   must be named by `use`.
 - **Limits stop a runaway note.** A SUBKIND_OF chain is at most 32 deep. Group nesting is at most 16, list depth 32 and
   a `use` chain 8. Each metric is worked out once per draw.
@@ -942,11 +1137,13 @@ formula is `formula`.
 
 ### Sources and namespaces
 
-Picked by the owner on 29 Nov 2026. A graph takes names from other sources by `use` lines, under **use_line**.
+This heading names a case in the readers' agreement file, so it keeps the word "source". A `use` line names a library.
+
+Picked by the owner on 29 Nov 2026. A graph takes names from other libraries by `use` lines, under **use_line**.
 
 ```
 Kinds
-use finance@1                         // a shared or shipped source, by version
+use finance@1                         // a shared or shipped library, by version
 use foaf = https://xmlns.com/foaf/0.1/  // a prefix for a standard; the address is a name only
 Person matches foaf:Person            // a prefixed name, read only because foaf is named
 ```
@@ -955,17 +1152,17 @@ Person matches foaf:Person            // a prefixed name, read only because foaf
 - **The old schema is a use.** A schema named on a graph line, such as `decision@1`, is read as `use decision@1`. Old
   notes do not change.
 - **`tk` is always used.** It ships with ThoughtKnot and cannot be redefined.
-- **The graph's own name wins.** A name the graph declares beats the same name in any source.
-- **A clash is a problem.** When two sources define one name, it is shown as a problem naming both. Neither types the
+- **The graph's own name wins.** A name the graph declares beats the same name in any library.
+- **A clash is a problem.** When two libraries define one name, it is shown as a problem naming both. Neither types the
   name until it is written with a prefix, such as `finance:Person`.
-- **A prefix needs a use.** `name:Word` with no space is a source term only when a `use` line names `name`. Two `use`
+- **A prefix needs a use.** `name:Word` with no space is a library term only when a `use` line names `name`. Two `use`
   lines that give one prefix are a problem.
-- **Never fetched.** A source resolves only from the vault, the allowed places and the shipped schemas
+- **Never fetched.** A library resolves only from the vault, the allowed places and the shipped schemas
   (**source_versioned**, **data_set_allowed_places**). A `use` chain is at most 8 deep (**notation_limits**).
-- **Picked on screen.** The Kinds tab lists the graph's sources. Adding one offers the shipped and vault sources, and
+- **Picked on screen.** The Kinds tab lists the graph's libraries. Adding one offers the shipped and vault libraries, and
   shows the `use` line before it is kept.
-- **AI may propose one.** The card lists the graph's sources and the names each defines. A model may propose a `use`
-  line, only for a source on hand. It is shown and accepted as any AI line, and marked. Any other is refused.
+- **AI may propose one.** The card lists the graph's libraries and the names each defines. A model may propose a `use`
+  line, only for a library on hand. It is shown and accepted as any AI line, and marked. Any other is refused.
 - **Exports keep prefixes.** OWL and SKOS exports write each prefix as a standard prefix line.
 
 ## Examples by layer
@@ -1062,8 +1259,8 @@ gql: (b:Person {age: 30})                  // also read: GQL, marked
 In a Kinds block.
 
 ```
-use finance@1                                           // take kinds from a shared source, by version
-use foaf = https://xmlns.com/foaf/0.1/                  // names a source only; it is never fetched
+use finance@1                                           // take kinds from a shared library, by version
+use foaf = https://xmlns.com/foaf/0.1/                  // names a library only; it is never fetched
 Person is a Kind                                        // a kind
 Company is a Kind
 Task is a Kind
@@ -1073,10 +1270,10 @@ works at is a LinkType with from: Person, to: Company   // a link type and its e
 works at with back: employs                             // its reading the other way
 married to is a LinkType with from: Person, to: Person, direction: both  // a two-way link type
 knows is a LinkType with direction: none                // a link type with no direction
-age is a Property with of: Person, type: number         // a property and its type
+age is a Property with of: Person, type: number         // a property and its value type
 priority is a Property with of: Task, values: Priority  // values come from a list
-due date is a Property with of: Task, required: yes     // a rule
-Person matches foaf:Person                              // matched to a standard term
+due date is a Property with of: Task, required: yes     // a check
+Person matches foaf:Person                              // like a standard term: see also
 ```
 
 ### Lists: the taxonomy
@@ -1093,8 +1290,8 @@ Europe: United Kingdom, France                          // entries under Europe
 Asia: Japan, Turkey
 Europe: Turkey                                          // one entry under two parents
 United Kingdom with also: [UK, Britain]                 // other names for one entry
-use iso@1                                               // names the source
-Region matches iso:regions                              // an exact match to a standard list
+use iso@1                                               // names the library
+Region matches iso:regions                              // the list is drawn from a standard list
 Region:
   * Europe
     * United Kingdom
@@ -1157,7 +1354,7 @@ step 2 is a Step with add: c, highlight: a -> c         // on one line
 step 3 is a Step with zoom: Team
 step 4 is a Step with add: d
 step 4 with highlight:
-  - a -> d                                              // as taught: indented under a key with no value
+  - a -> d                                              // as taught: indented under a property name with no value
 ```
 
 ### Screen: presentation
@@ -1258,7 +1455,7 @@ Kinds
 Manager -> Person : kind of                             // "A Manager is a kind of Person"
 due date is a Property with of: Task, required: yes     // "Every Task has a due date"
 works at is a LinkType with from: Person, to: Company   // "Works at goes from a Person to a Company"
-Person matches foaf:Person                              // "A Person is the same as foaf:Person"
+Person matches foaf:Person                              // "A Person is like foaf:Person", see also
 
 Lists
 Europe: UK                                              // "UK is part of Europe"; also 'is in', 'belongs to'
@@ -1305,16 +1502,20 @@ other people's alike.
   `lib_github_release` says, and is never published to a registry. Any app can embed it and read a note to the same
   graph.
 - **Standard exports from each layer.** Things go out as GQL, kinds as OWL and SHACL, and lists as SKOS. Numbers go out
-  as a ThoughtKnot metric file, in JSON, with no standard. Questions, Story, Screen, Layout and Looks stay in the note
+  as a ThoughtKnot metric file, in JSON. The nearest standard is the W3C RDF Data Cube vocabulary. A measure here is a
+  column plus an aggregation, as MetricFlow uses the word, and `qb:MeasureProperty` is not that. So none is matched.
+  Questions, Story, Screen, Layout and Looks stay in the note
   format.
 - **Each export says what it keeps and drops.** The list is in `graph-spec-formats.json` (`export_lossless`). Each has
   a matching import, and what it keeps reads back to the same canonical form (`spec_canonical_form`).
-- **The `matches` export.** A kind's match exports as `rdfs:seeAlso`, with no inference. An entry's match exports as
-  `skos:exactMatch`. A list's match records its source, as `dct:source`.
+- **The `matches` export.** One keyword, three meanings, by what it is put on. A kind is "like" a standard kind: it
+  exports as `rdfs:seeAlso`, with no inference, and not as `owl:equivalentClass`. An entry "matches" an entry of a
+  standard list: it exports as `skos:exactMatch`. A list is "drawn from" a standard list: the export records it as
+  `dct:source`. Separate keywords are follow-up work.
 - **The hosts get thin.** Obsidian, VS Code, the web editor and iOS each add only their layer tabs on top of the core.
 ### The AI's answer
 
-- **The shape of an AI's answer.** Picked the same day. A model is asked to answer in the notation. Its answer then
+- **The form of an AI's answer.** Picked the same day. A model is asked to answer in the notation. Its answer then
   drops into a note as a graph. Two things are generated from the grammar file, so they never drift:
   - **A notation card.** One page of rules and an example for each layer, given to a model as its prompt.
   - **A JSON Schema.** An object with a list of lines, each `{block, line}`, with the line given as notation text.
@@ -1324,7 +1525,7 @@ other people's alike.
 - **The draft card.** [semantic-layers.ai-card.md](semantic-layers.ai-card.md) is the card as a model would get it,
   with its schema in [semantic-layers.ai-answer.schema.json](semantic-layers.ai-answer.schema.json). It is written by
   hand until the generator is built, and a test holds the two together.
-- **One answer shape.** Both forms are the notation lines, the one answer shape of `text_to_graph_one_contract`. A
+- **One answer form.** Both forms are the notation lines, the one answer form of `text_to_graph_one_contract`. A
   plain answer is read as a note is, and taking the strings is the whole step from JSON. There is no second reader.
 - **Every answer is checked.** The readers read it under `line_to_gql_checked`. A failed answer may be retried once,
   inside the one confirmed send, before it is refused with the reason. What passes is shown first and marked as AI's.
@@ -1346,11 +1547,11 @@ checks refuse the extra property, it is left out and the draft PR says so.
 - **Q-33.** Whether presentation is a band of its own. Answered by the owner on 29 Nov 2026: yes, beside the stack.
 - **Q-34.** Where calculated values and DataSet references are declared. Answered by the owner on 29 Nov 2026:
   calculated values in the Numbers block, data sets as things in the data block.
-- **Q-35.** Whether the taxonomy aligns with SKOS. Answered by the owner on 29 Nov 2026: the SKOS shape for lists, with
+- **Q-35.** Whether the taxonomy aligns with SKOS. Answered by the owner on 29 Nov 2026: SKOS's model for lists, with
   a loop of broader links shown as a problem.
 - **Q-36.** Whether both readers read the plain notation directly, or convert it once. Answered by the owner on 29 Nov
   2026: directly.
-- **Q-37.** How a line's layer is given: by its block, or by the shape of a sentence. Answered by the owner on 29 Nov
+- **Q-37.** How a line's layer is given: by its block, or by the form of a sentence. Answered by the owner on 29 Nov
   2026: by its block.
 - **Q-38.** What a group links to: the first thing of each item, or every thing in it. Answered by the owner on 29 Nov
   2026: the first thing.
@@ -1364,15 +1565,18 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 
 - **layers_named.** The spec names the five layers and presentation, and says which layer each rule serves.
 - **layers_no_definition_loop.** A layer may name any other. A loop of definitions is a problem that shows the loop.
-- **kind_tree.** Kinds may have more than one broader kind.
-  - A kind may have one or more broader kinds by SUBKIND_OF links between kinds.
-  - A thing of a narrower kind counts as each broader kind wherever a kind is asked for. It inherits the properties and
-    link rules they declare.
-  - Two inherited declarations that clash must be shown as a problem naming both. The kind's own declaration wins.
+- **kind_tree.** Kinds may have more than one wider kind.
+  - A kind may have one or more wider kinds by SUBKIND_OF links between kinds. As RDFS 1.1 defines `rdfs:subClassOf`,
+    this means membership only.
+  - A thing of a narrower kind is also of each wider kind wherever a kind is asked for.
+  - It must meet the property and link checks of all of them, as well as its own. Nothing is inherited and overridden.
+  - Meeting the wider kinds' checks is a ThoughtKnot check, exported as SHACL shapes. RDFS and OWL do not do it.
+  - Two checks that clash must be shown as a problem naming both. Neither wins, and the kind's own does not.
+  - The spec's own `kind_tree` text, and Q-32, still carry the older wording. Aligning them is follow-up work.
   - A loop of SUBKIND_OF links must be shown as a problem naming the loop. Its kinds inherit nothing through it.
   - The test covers several parents, a clash, a loop, and `show: Person` finding an Employee.
-- **lists_block** (ES§77, must). A Lists block must hold lists. A list is a name with entries joined by broader links in
-  the SKOS shape. An entry may sit under two parents. A loop of broader links must be shown as a problem naming the
+- **lists_block** (ES§77, must). A Lists block must hold lists. A list is a name with entries joined by broader links as
+  SKOS models them. An entry may sit under two parents. A loop of broader links must be shown as a problem naming the
   loop. A SKOS file with a loop must be read with that problem, never refused. Test **test_lists_block**, in
   test/lists-block.test.js. It replaces an earlier draft rule.
 - **category_from_scheme.** A property may name a list. A value outside it is warned of, with the nearest entries.
@@ -1388,26 +1592,26 @@ Q-30 is taken by PR 2451, so these start at Q-31.
     sign.
   - Until one is picked, the look must be drawn with a badge, so it never changes only colour
     (rule_look_not_colour_alone).
-  - The second signs are one list in the grammar file: shape, icon, line, weight and badge.
+  - The second signs are one set in the grammar file: shape, icon, line, weight and badge.
   - A kind's own colour is not warned of, because a kind is always also shown by its name (colour_never_alone).
   - The test covers a rule, a list entry, a link type and a single thing, plus the default badge.
-### Rules to add: data and sources
+### Rules to add: data and libraries
 
-- **source_versioned.** A `use` source is never fetched. Sources resolve only from the vault, the allowed folders, and
+- **source_versioned.** A `use` library is never fetched. Libraries resolve only from the vault, the allowed folders, and
   the standard schemas shipped with ThoughtKnot. A web address in `use` is a name only. A version records a content
   fingerprint when first accepted, and a change under the same version is offered as a move (schema_version_moves). A
   bare name keeps the last accepted content and offers to pin it. The test adds "the same version changed".
-- **use_line** (ES§27, must). A `use` line names a source, by version, or a prefix whose address is a name only.
+- **use_line** (ES§27, must). A `use` line names a library, by version, or a prefix whose address is a name only.
   - It sits in a Kinds or Lists block and reaches every block of that graph, in every note.
   - A schema named on a graph line is read as a use of it. `tk` is always used and cannot be redefined.
-  - The graph's own name wins. A name two sources define is a problem naming both until it is prefixed.
-  - A prefix is a source term only when a `use` line names it. Two `use` lines giving one prefix are a problem.
-  - A model may propose a `use` line only for a source on hand, accepted as any AI line. Planned test in
+  - The graph's own name wins. A name two libraries define is a problem naming both until it is prefixed.
+  - A prefix is a library term only when a `use` line names it. Two `use` lines giving one prefix are a problem.
+  - A model may propose a `use` line only for a library on hand, accepted as any AI line. Planned test in
     packages/graph-spec/test/use-line.test.mjs and its Python twin.
 - **data_set_allowed_places.** A named place must be an allowed one.
   - Any place a note names must resolve only inside the vault, not its config folder. Or it must resolve inside a folder
     or web address the person allowed on this device.
-  - That covers a data set file, a shared Lists or Numbers file, a `use` source, an icon and a theme.
+  - That covers a data set file, a shared Lists or Numbers file, a `use` library, an icon and a theme.
   - The allow-list is kept per device, outside the vault. It is never synced or shipped with a vault.
   - One core check takes the host's fully resolved real path and compares it segment by segment after Unicode
     normalising. Every host and the Python reader must use it. The path is resolved and read in one step.
@@ -1429,7 +1633,9 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   - It is released as `lib_github_release` says, installable with npm and pip from the GitHub release, never published
     to a registry.
   - The exports are Things to GQL, Kinds to OWL and SHACL, Lists to SKOS, and Numbers to a ThoughtKnot metric file in
-    JSON. Questions, Story, Screen, Layout and Looks stay in the note format.
+    JSON.
+  - No standard matches a measure here (see "Taking it into any app").
+  - Questions, Story, Screen, Layout and Looks stay in the note format.
   - Each export lists what it keeps and drops in `graph-spec-formats.json` (export_lossless).
   - Each has a matching import that reads back to the same canonical form (spec_canonical_form).
 ### Rules to add: the AI's answer
@@ -1440,7 +1646,7 @@ Q-30 is taken by PR 2451, so these start at Q-31.
     JSON is needed. One fence round the whole answer is taken away.
   - A model held to a JSON Schema may instead answer with an object holding a list of lines, each `{block, line}` as
     notation text. Taking the strings is the whole step from JSON to notation.
-  - Both are the one answer shape of `text_to_graph_one_contract`: the notation lines.
+  - Both are the one answer form of `text_to_graph_one_contract`: the notation lines.
   - Each answer is checked. It may be retried once, as part of the one confirmed send, inside its ceiling and recorded
     in the send log.
   - The retry carries only a fixed reason code and the model's own failed answer, never note text.
@@ -1508,8 +1714,8 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - `line_to_gql_offer`: a line neither reader can
   read gets an offer to rewrite it in the taught form of the plain notation for its block. GQL is only one form the
   offer may show on request.
-- `line_to_gql_code`: the common shapes are rewritten into the taught notation form, not into GQL statements. It also
-  drops the shapes that clash, and sends sentences to their own layer.
+- `line_to_gql_code`: the common forms are rewritten into the taught notation form, not into GQL statements. It also
+  drops the forms that clash, and sends sentences to their own layer.
 - `line_to_gql_ai` and `line_to_gql_checked`: cover every block (Things, Kinds, Lists, Numbers, Questions, Story,
   Screen, Layout, Looks). An accepted line carries the AI mark (ai_mark_kept), and the typed sentence stays until
   accepted. A failed answer may be retried once, as **notation_ai_output** says, before it is refused with the reason.
@@ -1534,6 +1740,33 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8. SL4
   adds 2 to 3.
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
+
+## Terms checked against the standards
+
+Checked on 30 Nov 2026. The wording is fixed in this file. These are later work, not fixed here, one line each.
+
+- **Double counting.** An entry with two parents counts twice in a roll-up. Each measure needs an additivity rule.
+- **AI provenance as PROV-O.** The agent, who accepted it and the activity, in place of one trailing comment.
+- **Language tags for names.** A name and its `also` names in each language, as a Wikidata label and alias are.
+- **RDF export of things.** Turtle and JSON-LD, with IRIs made from ids.
+- **Value types.** How `10:30` and `yes` map to datatypes in RDF and in GQL.
+- **Repeated links.** Whether two links of one type between the same two things are one or two.
+- **Two-way and no-direction links.** GQL has undirected edges, and OWL has `owl:SymmetricProperty`.
+- **Kinds that share a wider kind.** Whether two narrower kinds of one kind may overlap, since kinds are disjoint unless
+  the kind tree joins them.
+- **One keyword, three meanings.** `matches` as separate keywords for a kind, an entry and a list.
+- **The spec's own wording.** `kind_tree` and Q-32 still say "inherits" and "broader kinds", and `schema` and `path` in
+  the glossary clash with GQL.
+- **Data bindings.** A kind or property tied to a source column.
+- **Permissions on imported items.** ACLs in Microsoft Graph, grants in Unity Catalog.
+- **Sync state for imports.** Graph delta tokens, and the 410 resync.
+- **Trust marks.** Certification, deprecation and governed tags in Databricks.
+- **Join cardinality** for cubes.
+- **Storage mode.** A copy of the data, or read in place.
+- **"No value" and "unknown value"**, as Wikidata has them.
+- **Synonyms, verified queries and AI instructions** on the model, as Snowflake and Ossie have them.
+- **Action types** for write-back, as Foundry has them.
+- **An export of the Numbers block to Ossie.** It needs joins and a dataset source, and the Ossie spec is a draft.
 
 ## Not done, and assumed
 

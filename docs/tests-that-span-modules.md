@@ -674,6 +674,10 @@ after a module nor listed here, and on a listed file that is missing.
   in the design, to its recorded reading. A line takes its layer from its block (notation_read_directly).
 - `test/notation-taught-form.test.js` — one form is taught for each job, in words for a kind and properties. Every
   other form still reads to the same graph (notation_taught_form).
+- `test/comment-after-space.test.js` — `//` starts a comment only at a line's start or after a space, in the GQL and
+  notation readers and in drawing. Straight after code it is GN103, whose fix adds the space (comment_after_space).
+## The graph spec: its sections and proofs
+
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old
   ones sit on a record that only shrinks. Section 2 is marked withdrawn, and a cited rule id names a rule
   (spec_sections_named; GS2).

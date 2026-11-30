@@ -4,7 +4,7 @@
 // - It is a comment, so it is never graph data.
 // - A many-line answer carries it on its first line, and it covers the group: the run of lines under it.
 // - It goes at the end of the line when the library still reads the block with it there.
-//   Otherwise it goes on a line of its own above. Today the library takes a comment only on its own line.
+//   Otherwise it goes on a line of its own above. The library reads a comment after a space (comment_after_space).
 // Host-free and pure: it works on the note's text.
 import gs from '@thoughtknot/graph-spec';
 import { gqlSpans } from './blocks.ts';

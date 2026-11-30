@@ -394,7 +394,7 @@
       "id": "refused-block",
       "name": "a block the reader refuses is refused alike, at the same line",
       "proves": ["req:27.two-readers"],
-      "block": "// graph: g\n//@ k: v\n(a:T) // after code",
+      "block": "// graph: g\n//@ k: v\n(a:T)// straight after code",
       "refused": 3
     },
     {
@@ -551,10 +551,21 @@
       "shared": []
     },
     {
-      "id": "note-after-code-refused",
-      "name": "three slashes after code on its line are no note: the line is refused, as any comment after code is",
+      "id": "note-after-code-is-a-comment",
+      "name": "three slashes after code and a space are no note: they are an ordinary comment at the line's end",
       "proves": ["note_comment", "note_both_readers"],
       "block": "// graph: g\n(a:T) /// not on a line of its own",
+      "owned": [],
+      "unowned": [],
+      "malformed": [],
+      "notes": [],
+      "shared": []
+    },
+    {
+      "id": "note-after-code-refused",
+      "name": "three slashes straight after code are no note: the line is refused, as any comment straight after code is",
+      "proves": ["note_comment", "note_both_readers"],
+      "block": "// graph: g\n(a:T)/// not on a line of its own",
       "refused": 2
     },
     {

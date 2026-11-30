@@ -1,0 +1,6 @@
+{
+  "file": "test/comment-after-space.test.js",
+  "test": "a line of the plain notation > a // straight after other code is GN103",
+  "seen_failing_first": false,
+  "evidence": "The plain notation reader of #2506 already followed comment_after_space, as the grammar file states it. The test holds that reader to the same rule the GQL readers now follow."
+}

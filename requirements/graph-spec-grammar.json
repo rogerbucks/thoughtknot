@@ -389,8 +389,8 @@
       "code": "GN102"
     },
     {
-      "name": "a comment after code",
-      "text": "// graph: g\n(a:T) // note",
+      "name": "a comment straight after code, with no space before it",
+      "text": "// graph: g\n(a:T)// note",
       "code": "GN103"
     },
     {

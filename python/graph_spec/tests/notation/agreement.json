@@ -5928,7 +5928,7 @@
       "from": "design",
       "lines": [
         "// graph: example · Kinds · format 2",
-        "use finance@1                         // a shared or shipped source, by version",
+        "use finance@1                         // a shared or shipped library, by version",
         "use foaf = https://xmlns.com/foaf/0.1/  // a prefix for a standard; the address is a name only",
         "Person matches foaf:Person            // a prefixed name, read only because foaf is named"
       ],
@@ -6525,8 +6525,8 @@
       "from": "design",
       "lines": [
         "// graph: example · Kinds · format 2",
-        "use finance@1                                           // take kinds from a shared source, by version",
-        "use foaf = https://xmlns.com/foaf/0.1/                  // names a source only; it is never fetched",
+        "use finance@1                                           // take kinds from a shared library, by version",
+        "use foaf = https://xmlns.com/foaf/0.1/                  // names a library only; it is never fetched",
         "Person is a Kind                                        // a kind",
         "Company is a Kind",
         "Task is a Kind",
@@ -6536,10 +6536,10 @@
         "works at with back: employs                             // its reading the other way",
         "married to is a LinkType with from: Person, to: Person, direction: both  // a two-way link type",
         "knows is a LinkType with direction: none                // a link type with no direction",
-        "age is a Property with of: Person, type: number         // a property and its type",
+        "age is a Property with of: Person, type: number         // a property and its value type",
         "priority is a Property with of: Task, values: Priority  // values come from a list",
-        "due date is a Property with of: Task, required: yes     // a rule",
-        "Person matches foaf:Person                              // matched to a standard term"
+        "due date is a Property with of: Task, required: yes     // a check",
+        "Person matches foaf:Person                              // like a standard term: see also"
       ],
       "reading": {
         "graph": "example",
@@ -6755,8 +6755,8 @@
         "Asia: Japan, Turkey",
         "Europe: Turkey                                          // one entry under two parents",
         "United Kingdom with also: [UK, Britain]                 // other names for one entry",
-        "use iso@1                                               // names the source",
-        "Region matches iso:regions                              // an exact match to a standard list",
+        "use iso@1                                               // names the library",
+        "Region matches iso:regions                              // the list is drawn from a standard list",
         "Region:",
         "  * Europe",
         "    * United Kingdom",
@@ -7406,7 +7406,7 @@
         "step 3 is a Step with zoom: Team",
         "step 4 is a Step with add: d",
         "step 4 with highlight:",
-        "  - a -> d                                              // as taught: indented under a key with no value"
+        "  - a -> d                                              // as taught: indented under a property name with no value"
       ],
       "reading": {
         "graph": "example",
@@ -8350,7 +8350,7 @@
         "Manager -> Person : kind of                             // \"A Manager is a kind of Person\"",
         "due date is a Property with of: Task, required: yes     // \"Every Task has a due date\"",
         "works at is a LinkType with from: Person, to: Company   // \"Works at goes from a Person to a Company\"",
-        "Person matches foaf:Person                              // \"A Person is the same as foaf:Person\""
+        "Person matches foaf:Person                              // \"A Person is like foaf:Person\", see also"
       ],
       "reading": {
         "graph": "example",

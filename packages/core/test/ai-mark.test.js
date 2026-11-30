@@ -46,11 +46,10 @@ describe('ai_mark_kept', () => {
     assert.ok(reads(marked), 'the library reads the block with the mark');
     const lines = marked.split('\n');
     assert.equal(lines.filter((l) => l.includes('by AI')).length, 1, 'one mark for the group, not one for each line');
-    // the library takes a comment only on a line of its own today, so it is put above, at the line's indent
-    assert.equal(lines[line], MARK);
-    assert.equal(lines[line + 1], "(bob:Employee {name: 'Bob'}),");
+    // the library reads a comment after a space at a line's end (comment_after_space), so the mark goes there
+    assert.equal(lines[line], `(bob:Employee {name: 'Bob'}), ${MARK}`);
+    assert.equal(lines.length, note.split('\n').length, 'no line is added');
     // a line that has a mark is left alone
-    assert.equal(withAiMark(marked, line + 1, MARK), marked);
     assert.equal(withAiMark(marked, line, MARK), marked);
   });
 
@@ -104,6 +103,10 @@ describe('ai_mark_kept', () => {
     assert.equal(marked.gql, plain.gql, 'what the review shows is the GQL, as before');
     assert.equal(marked.note.split('\n').filter((l) => l.includes('by AI')).length, 1);
     assert.ok(reads(marked.note));
-    assert.equal(marked.note.split('\n')[line], MARK, 'on the first line of the answer');
+    assert.equal(
+      marked.note.split('\n')[line],
+      `(bob:Employee {name: 'Bob'}), ${MARK}`,
+      'at the end of the first line of the answer',
+    );
   });
 });
