@@ -44,7 +44,7 @@ function folder(note, answer = ANSWER) {
 }
 
 // text_to_graph_skill
-test('the skill proposes the same block the library gives for shared cases, and writes only after approval', () => {
+test('the skill proposes the same block the library gives, and writes it only as a waiting proposal after approval', () => {
   for (const note of [NOTE, WITH_GRAPH]) {
     const f = folder(note);
     try {
@@ -64,11 +64,22 @@ test('the skill proposes the same block the library gives for shared cases, and 
       assert.equal(f.run('--answer', f.files.answer, '--approve', sha256('another')).written, false);
       assert.equal(readFileSync(f.files.note, 'utf8'), note);
       const done = f.run('--answer', f.files.answer, '--approve', proposed.approve);
-      assert.equal(done.written, true);
       const after = readFileSync(f.files.note, 'utf8');
-      assert.equal(after, library);
-      const g = readNote(gqlBlocks(after).map((b) => b.text)).world[graph];
-      assert.ok(g.has('alice', 'Employee'));
+      if (note === NOTE) {
+        // a new graph is reviewed thing by thing in ThoughtKnot: the script has no review the person alone presses in
+        assert.equal(done.written, false);
+        assert.match(done.said, /no graph notes yet/);
+        assert.equal(after, note, 'nothing is written');
+      } else {
+        // written as a waiting proposal beside the graph, never into it (outside_write_needs_press)
+        assert.equal(done.written, true);
+        assert.notEqual(after, library, 'the graph is not written into');
+        assert.equal(gqlBlocks(after)[0].text, gqlBlocks(note)[0].text, 'the graph is as it was');
+        const set = gqlBlocks(after).at(-1).text;
+        assert.match(set.split('\n')[0], /CHANGE SET .* by Cowork$/);
+        assert.match(set, /\(alice:Employee/);
+        assert.equal(readNote([gqlBlocks(after)[0].text]).world[graph].has('alice', 'Employee'), false);
+      }
       if (note === WITH_GRAPH) {
         assert.deepEqual(
           proposed.matched.map((m) => [m.name, m.thing]),

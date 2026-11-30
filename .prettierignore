@@ -30,3 +30,5 @@ packages/claude-code/mod/.claude-plugin/types/
 packages/core/test/fixtures/parts-store-contract.json
 # design reports, written by scripts/design-report.mjs from the Markdown beside them
 docs/design/*.report.html
+# the notation starter page, written by scripts/notation-page.mjs from wiki/Notation-starter.md
+site/notation.html

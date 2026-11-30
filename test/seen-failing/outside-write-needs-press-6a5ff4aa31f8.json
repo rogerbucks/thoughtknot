@@ -1,0 +1,6 @@
+{
+  "file": "test/outside-write-needs-press.test.js",
+  "test": "the MCP server offers the person-only tools only to a client that shows the page (H-26) > a client that shows the page is offered all five, and its page may answer",
+  "seen_failing_first": false,
+  "evidence": "The control case: a client that shows the page was offered all five before. The change takes them from every other client, which its own tests show."
+}

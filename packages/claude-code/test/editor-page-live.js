@@ -27,7 +27,7 @@ export const NOTE_PATH = 'Reader.md';
  * type, field, ... }`. `file()` is the note's text on disk now. `write(text)` is another program changing it. It is told
  * to the page as the watcher would tell it. `type(text)` is the person typing `text` into the field, as the page hears it.
  * With `exports`, the server also writes exports, as the shipped one does, into the folder its settings name. With
- * `plugins`, it serves the plug-ins turned on in the vault's Obsidian settings, as the shipped one does.
+ * `plugins`, the device's list of plug-ins turned on (each `[name, sha]`), it serves those, as the shipped one does.
  */
 export async function livePage(
   note,
@@ -62,8 +62,11 @@ export async function livePage(
   const exported = exporter ? withExport(exporter, store.api) : store.api;
   // the vault's view preset is the one setting the page writes, as the shipped server allows (vault-preset-api.ts)
   const api = withVaultPreset(new VaultPresetApi(store.vault), exported);
-  // with `plugins`, the server serves the plug-ins turned on in the vault, as the shipped one does (page-plugins.ts)
-  const served = plugins ? await pagePlugins(vault, readFileSync(join(dir, PLUGIN_START), 'utf8')) : null;
+  // `plugins` is the device's list of those turned on, each `[name, sha]`. The server serves them as the shipped one
+  // does (page-plugins.ts), never by a list the vault holds
+  const served = plugins
+    ? await pagePlugins(vault, readFileSync(join(dir, PLUGIN_START), 'utf8'), Array.isArray(plugins) ? plugins : [])
+    : null;
   const server = await startEditorServer({
     page: new Map([...(await loadPageAssets(dir)), ...(served?.files ?? [])]),
     api: served ? withPlugins(served.list, withSettings(settings, api)) : withSettings(settings, api),

@@ -13,6 +13,8 @@ import gs from '@thoughtknot/graph-spec';
 import type { Graph, Value } from '@thoughtknot/graph-spec';
 import { makeProposal, type ChangeInput, type Proposal, type Proposer } from './proposals.ts';
 import { applyBoundary, type CorporateSetting } from './export-boundary.ts';
+import { additionDeclaresAuthor } from './author-ban.ts';
+import { word } from './words.ts';
 
 /** Why a thing is a gap in an export, as a code a host turns into words. */
 export type GapKind = 'contested' | 'doubtful' | 'redacted' | 'missing-in-code' | 'extra-in-code' | 'differs-in-code';
@@ -149,10 +151,17 @@ export function checkGenerated(record: ExportRecord, generated: Generated): Expo
   return deepFreeze({ ...record, gaps });
 }
 
-/** What comes back from the code side: a run log, or changes it would make to the graph. */
+/**
+ * Who proposes the changes the code side sends back: a graph step, named by the core. Code made from an export says
+ * nothing about who it is that is taken in. So it is never marked as a person's, or as any name it sends
+ * (proposer_set_by_core).
+ */
+export const CODE_PROPOSER: Readonly<Proposer> = Object.freeze({ name: 'exported_code', kind: 'step' });
+
+/** What comes back from the code side: a run log, or changes it would make to the graph. A `by` it sends is not read. */
 export type FromCode =
   | { kind: 'run-log'; at: string; lines: readonly string[] }
-  | { kind: 'changes'; id: string; by: Proposer; at: string; changes: ChangeInput[] };
+  | { kind: 'changes'; id: string; at: string; changes: ChangeInput[] };
 
 /** What the graph takes of it: a log, kept as imported; or a proposal of low certainty, reviewed like any join. */
 export type Returned =
@@ -163,10 +172,14 @@ export type Returned =
 /** Takes back what the code side sends. It is never written: a log is a log, and changes wait in review. */
 export function fromCode(record: ExportRecord, input: FromCode): Returned {
   if (input.kind === 'run-log') return { kind: 'run-log', export: record.id, at: input.at, lines: [...input.lines] };
+  // only the editor declares who made something (author_ban_one_check)
+  if (input.changes.some((c) => c.op === 'add' && additionDeclaresAuthor(c.gql)))
+    return { kind: 'refused', reason: word('proposing.refused.author') };
   const made = makeProposal({
     id: input.id,
     graph: record.graph,
-    by: input.by,
+    // set here, from the core's own record, never from what the code sent
+    by: { ...CODE_PROPOSER },
     at: input.at,
     read: [record.id],
     basis: record.snapshot.slice(0, 16),

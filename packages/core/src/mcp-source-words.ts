@@ -9,4 +9,9 @@ export const MCP_SOURCE_WORDS = {
   'mcp.asked': 'The question is in front of the person. Their answer comes back in the conversation.',
   'mcp.no-tool': 'This server has no tool {name}.',
   'mcp.not-the-page': 'Refused: only the page, with the key it was given, answers a question or keeps a presentation.',
+  'mcp.hidden':
+    'Not read: {note} is in a hidden folder, such as the vault’s config folder or its .trash, which this server never opens.',
+  'mcp.needs-page':
+    'Refused: {name} needs the person’s own page to press in, and this client did not say it shows one. Only the person answers a question or keeps a presentation.',
+  'mcp.failed': 'The server could not answer that call.',
 } as const;

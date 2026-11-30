@@ -45,6 +45,9 @@ import {
   viewOf,
   word,
   pressFromPerson,
+  dataFolderFrom,
+  OUTSIDE_KEY,
+  noteData,
 } from './graph.js';
 
 const PANE = 'graph';
@@ -177,8 +180,10 @@ let launcher: EditorLauncher | null = null;
 /** The mod's data folder (settings and drafts): `CLAUDE_PLUGIN_DATA`, else the plugins data folder under the config. */
 async function dataFolderOf($: EngineInterface): Promise<{ data: string; home?: string }> {
   const home = await $.env.get('HOME');
-  // an empty CLAUDE_PLUGIN_DATA is unset
-  const data = (await $.env.get('CLAUDE_PLUGIN_DATA')) || `${home ?? ''}/.claude/plugins/data/thoughtknot`;
+  // an empty CLAUDE_PLUGIN_DATA is unset; the MCP process finds the same folder the same way (device-settings.ts)
+  const data =
+    dataFolderFrom((await $.env.get('CLAUDE_PLUGIN_DATA')) || undefined, home || undefined) ??
+    '/.claude/plugins/data/thoughtknot';
   return home ? { data, home } : { data };
 }
 
@@ -237,7 +242,12 @@ async function launcherOf($: EngineInterface): Promise<EditorLauncher> {
     read: (path) => $.fs.read(path),
     // the user's settings, saved as settings.json in the plugin data folder; none, or one that cannot be read, is the
     // defaults, which are the strictest: Claude's ceiling the lowest, a note with no classification the highest
-    settings: () => settingsAt($, data),
+    settings: async () => {
+      const saved = await savedAt($, data);
+      // the plug-ins turned on on this device go too, as saved: only this file turns one on (gate_settings_per_device)
+      const outside = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[OUTSIDE_KEY] : undefined;
+      return { ...settingsFrom(saved), ...(outside === undefined ? {} : { outside }) };
+    },
     after: (ms, fn) => $.clock.after(ms, fn),
     cwd: await $.session.cwd(),
     server: ['node', `${$.plugin.root}/bin/editor-server.mjs`],
@@ -269,8 +279,9 @@ async function viewAt($: EngineInterface, path: string): Promise<GraphView> {
   let note: string;
   try {
     note = await $.fs.read(path);
-  } catch (err) {
-    const why = word('cc.could-not-read', { path, why: err instanceof Error ? err.message : String(err) });
+  } catch {
+    // a reason from the catalogue: the error's own words can hold the file's real path (tool_result_is_data)
+    const why = word('cc.could-not-read', { path, why: word('cc.read-failed') });
     return { title: path, alt: why, lines: [why] };
   }
   const run = (argv: readonly string[], stdin: string, timeoutMs: number) => $.process.run(argv, { stdin, timeoutMs });
@@ -290,7 +301,8 @@ async function drawNote($: EngineInterface, path: string): Promise<string> {
   const shown = await viewAt($, path);
   await update($, view, () => shown);
   await $.ui.open({ id: PANE, title: word('cc.pane-title', { title: shown.title }) });
-  return shown.why ? word('cc.shown-as-text', { alt: shown.alt, why: shown.why }) : shown.alt;
+  // what the drawing says comes from the note: Claude is handed it as data, never as an instruction
+  return shown.why ? word('cc.shown-as-text', { alt: noteData(shown.alt), why: shown.why }) : noteData(shown.alt);
 }
 
 /** What show, present and decide need of this host: the same gate as /graph, the note read, the layout, the palette. */

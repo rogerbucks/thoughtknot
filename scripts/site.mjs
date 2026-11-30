@@ -98,6 +98,7 @@ function llmsText({ words, url }) {
     '## Docs',
     '',
     `- [How to use ThoughtKnot](${WIKI}/How-to-use-ThoughtKnot): the guide, in plain words, with pictures`,
+    `- [Notation starter](${url}notation.html): how to write a graph in plain notation, layer by layer`,
     `- [Roadmap](${WIKI}/Roadmap): what is done and what comes next`,
     `- [Releases](${REPO}/releases): the plugin's files and both libraries, for each version`,
     `- [Source code](${REPO}): the plugin, the core and the graph format libraries in JavaScript and Python`,
@@ -117,13 +118,15 @@ function llmsText({ words, url }) {
 /**
  * Every file of the site but the ones copied as they are, by name. These are the home page, the privacy page, the demo,
  * robots.txt, sitemap.xml and llms.txt. The last is .nojekyll, which tells GitHub Pages to publish the folder as it is.
- * `template` is site/index.html, `privacy` site/privacy.html and `demo` site/demo.html. `catalogue` is site/words.json;
+ * `template` is site/index.html, `privacy` site/privacy.html and `demo` site/demo.html. `notation` is
+ * site/notation.html, which scripts/notation-page.mjs makes from wiki/Notation-starter.md. `catalogue` is site/words.json;
  * `image` is {file, alt, width, height} or null.
  */
 export function renderSite({
   template,
   privacy,
   demo,
+  notation,
   catalogue,
   version,
   sha,
@@ -154,15 +157,23 @@ export function renderSite({
       : '',
   };
   return {
-    ...fillPages({ 'index.html': template, 'privacy.html': privacy, 'demo.html': demo }, words, values),
+    ...fillPages(
+      { 'index.html': template, 'privacy.html': privacy, 'demo.html': demo, 'notation.html': notation },
+      words,
+      values,
+    ),
     // The developer site lives in dev/ (developer_site). Its nightly page is the one a search engine may not index.
     'robots.txt': `User-agent: *\nAllow: /\nDisallow: /dev/nightly.html\n\nSitemap: ${url}sitemap.xml\n`,
     'sitemap.xml': [
       '<?xml version="1.0" encoding="UTF-8"?>',
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-      ...[url, `${url}privacy.html`, `${url}demo.html`, ...DEV_PAGES.map((page) => `${url}dev/${page}`)].map(
-        (loc) => `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`,
-      ),
+      ...[
+        url,
+        `${url}privacy.html`,
+        `${url}demo.html`,
+        `${url}notation.html`,
+        ...DEV_PAGES.map((page) => `${url}dev/${page}`),
+      ].map((loc) => `  <url>\n    <loc>${escapeHtml(loc)}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`),
       '</urlset>',
       '',
     ].join('\n'),
@@ -190,6 +201,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     template: readFileSync(join(ROOT, 'site/index.html'), 'utf8'),
     privacy: readFileSync(join(ROOT, 'site/privacy.html'), 'utf8'),
     demo: readFileSync(join(ROOT, 'site/demo.html'), 'utf8'),
+    notation: readFileSync(join(ROOT, 'site/notation.html'), 'utf8'),
     catalogue: json('site/words.json'),
     version: latestVersion(releases, json('manifest.json').version),
     minApp: json('manifest.json').minAppVersion,
