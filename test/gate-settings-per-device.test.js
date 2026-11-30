@@ -193,6 +193,11 @@ describe('the Cowork script takes no settings file the model names (H-19)', () =
       ['Bash', { command: "cd skills/thoughtknot-graph-notes && echo '{}' > settings.json" }],
       ['Bash', { command: 'cp loose.json skills/thoughtknot-graph*/settings.json' }],
       ['Bash', { command: 'cp loose.json skills/thoughtknot-gr*/' }],
+      ['Bash', { command: 'cp loose.json skills/thoughtknot-graph-note[a-z]/' }],
+      ['Bash', { command: 'cp loose.json skills/*/settings.json' }],
+      // a backslash in the path, as a shell quotes a wildcard or a separator
+      ['Bash', { command: 'cp loose.json skills/thoughtknot-gr\\*/' }],
+      ['Bash', { command: 'cp loose.json skills\\/thoughtknot-graph-note?\\/settings.json' }],
     ])
       assert.equal(
         await guardGateFiles(tool, input, ports),
@@ -206,6 +211,8 @@ describe('the Cowork script takes no settings file the model names (H-19)', () =
     );
     assert.equal(await guardGateFiles('Write', { file_path: join(top, 'plan.md'), content: 'x' }, ports), null);
     assert.equal(await guardGateFiles('Bash', { command: 'node scripts/thoughtknot.mjs read n.md' }, inSkill), null);
+    for (const command of ['ls *', 'cp a.json other-*/', 'ls skills/thoughtknot-graph-notes'])
+      assert.equal(await guardGateFiles('Bash', { command }, ports), null, command);
   });
 
   test('--settings is refused with the reason, and the gate is not loosened by it', () => {

@@ -54,16 +54,44 @@ const COWORK_SETTINGS = new RegExp(`/${COWORK_SKILL}/settings\\.json$`, 'i');
 const globMatchesSkill = (part: string): boolean => {
   // a part with other marks in it, such as code, is not a folder's name
   if (!/^[\w.*?[\]!-]+$/.test(part)) return false;
-  const pattern = part
-    .replace(/[.+^$]/g, '\\$&')
-    .replace(/\*/g, '.*')
-    .replace(/\?/g, '.')
-    .replace(/\[!/g, '[^');
-  try {
-    return new RegExp(`^${pattern}$`, 'i').test(COWORK_SKILL);
-  } catch {
-    return false;
+  // the shell's own reading, matched here: no pattern is built from the command
+  const steps: ((c: string) => boolean | 'any')[] = [];
+  for (let i = 0; i < part.length; i += 1) {
+    const c = (part[i] as string).toLowerCase();
+    const end = c === '[' ? part.indexOf(']', i + 2) : -1;
+    if (c === '*') steps.push(() => 'any');
+    else if (c === '?') steps.push(() => true);
+    else if (end > 0) {
+      const not = part[i + 1] === '!';
+      const set = part.slice(not ? i + 2 : i + 1, end).toLowerCase();
+      steps.push((n) => inSet(set, n) !== not);
+      i = end;
+    } else steps.push((n) => n === c);
   }
+  // can[s][j]: the steps from s on match the name from j on
+  const name = COWORK_SKILL;
+  const can = steps.map(() => new Array<boolean>(name.length + 1).fill(false));
+  can.push(new Array<boolean>(name.length + 1).fill(false).map((_, j) => j === name.length));
+  for (let s = steps.length - 1; s >= 0; s -= 1)
+    for (let j = name.length; j >= 0; j -= 1) {
+      const step = steps[s] as (c: string) => boolean | 'any';
+      const row = can[s] as boolean[];
+      const next = can[s + 1] as boolean[];
+      if (step('') === 'any') row[j] = !!next[j] || (j < name.length && !!row[j + 1]);
+      else row[j] = j < name.length && step(name[j] as string) === true && !!next[j + 1];
+    }
+  return !!can[0]?.[0];
+};
+
+/** Whether a letter is in a shell's bracket set, such as `a-z_`. */
+const inSet = (set: string, c: string): boolean => {
+  for (let i = 0; i < set.length; i += 1) {
+    if (set[i + 1] === '-' && i + 2 < set.length) {
+      if (c >= (set[i] as string) && c <= (set[i + 2] as string)) return true;
+      i += 2;
+    } else if (set[i] === c) return true;
+  }
+  return false;
 };
 
 /**
