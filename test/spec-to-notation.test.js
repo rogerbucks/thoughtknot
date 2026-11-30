@@ -6,17 +6,8 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  build,
-  buildAll,
-  fencedBlocks,
-  proveAll,
-  readBack,
-  readSpec,
-  sameName,
-  valueText,
-  wordsName,
-} from '../scripts/spec-to-notation.mjs';
+import { build, readBack, readSpec, sameName, valueText, wordsName } from '../scripts/spec-to-notation.mjs';
+import { buildAll, fencedBlocks, proveAll } from '../scripts/spec-to-notation-all.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC = readFileSync(join(ROOT, 'requirements/editor-requirements.md'), 'utf8');
