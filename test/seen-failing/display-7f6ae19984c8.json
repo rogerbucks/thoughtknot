@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/display.test.js",
+  "test": "styling keeps the locked rules > one colour may mean one thing in a view: a second meaning for it is a problem",
+  "seen_failing_first": false,
+  "evidence": "The case is about the colour clash, an error that already held. It now counts errors only, since a colour alone on one thing is also a warning, added in an earlier commit of this pull request."
+}
