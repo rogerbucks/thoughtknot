@@ -14,8 +14,8 @@ Never work these out yourself, and never say what the notation allows: ask the s
 1. Put the note where the script can read it: a file in your working folder. Keep its Microsoft 365 sensitivity label.
 2. Run a command. Every command first checks the note against its classification and the AI ceiling. When it says the
    note is refused, tell the user why in its words and stop. Do not read the note by any other route.
-3. When it asks for a yes, put the question to the user and wait. Only their yes counts. On a yes, run the command again
-   with `--confirm <digest>` from the question.
+3. A note that needs the user's own yes is refused here too, as only they can give it. Tell them to open it in
+   ThoughtKnot.
 4. The ceiling does not replace the sensitivity label. The label still applies to the note and to the files made from it.
 
 ## Commands
@@ -28,17 +28,20 @@ All answers are JSON on standard output. `<note>` is the note's file.
   show in the conversation. When it cannot draw it says why and gives the graph as text. Show that text. A different
   file already there is kept: ask the user, and only on their yes run `draw` again with `--replace`.
 - `node scripts/thoughtknot.mjs propose <note> --edit '<json>'`: what an edit would change. It writes nothing.
-- `node scripts/thoughtknot.mjs apply <note> --edit '<json>' --approve <digest>`: writes the edit.
+- `node scripts/thoughtknot.mjs apply <note> --edit '<json>' --approve <digest>`: writes the edit as a waiting
+  proposal beside the graph. The graph changes only when the user accepts it in ThoughtKnot.
 
-Add `--settings <file>` when the user keeps a settings file for ThoughtKnot (their classifications and ceilings).
-Add `--graph <name>` to draw a graph other than the first.
+The user's settings (their classifications and ceilings) are `settings.json` beside this file, set by them. No
+command names a settings file. Add `--graph <name>` to draw a graph other than the first.
 
 ## Editing
 
 An edit is a proposal. Run `propose`, show the user the `was` and `now` text and the line it is on, and ask whether to
 apply it. Only on their yes run `apply` with the `approve` digest `propose` gave. If the note changed since, `apply`
-refuses; propose again. Never write to the note in any other way. The edits and what each needs are in
-`reference/commands.md`.
+refuses; propose again.
+
+`apply` writes a waiting proposal, which the user accepts or rejects on the card in ThoughtKnot. Never write to the
+note in any other way. The edits and what each needs are in `reference/commands.md`.
 
 ## A graph from text
 
@@ -52,7 +55,8 @@ the script gives you how, and checks what you make. Never write the graph yourse
 3. Write your JSON answer to a file. Run the same command with `--answer <file>` added. It writes nothing.
 4. Show the user each of `changes` with its reason, the `matched` things already in the graph, and `now`. Ask
    whether to write it. If it says `refused`, tell the user why in its words.
-5. Only on their yes, run it again with `--approve <digest>` from the answer.
+5. Only on their yes, run it again with `--approve <digest>` from the answer. It writes a waiting proposal. A note
+   with no such graph yet is refused: the user opens it in ThoughtKnot to keep each new thing.
 
 ## When it goes wrong
 

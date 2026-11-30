@@ -29,6 +29,7 @@ export const PROPOSAL_SOURCE_WORDS = {
     'say which state of the graph it was made against: sixteen hexadecimal digits (basisOf gives them)',
   'proposing.refused.day': 'say when it was proposed as a day, YYYY-MM-DD, with the time if known',
   'proposing.refused.no-change': 'a proposal holds at least one change',
+  'proposing.refused.author': 'a change declares who made something, or a plan or attribution: only the editor does',
   'proposing.refused.twice': 'two changes are the same change: a change is proposed once',
   // where a proposal came from, as its change set says (proposals.ts)
   'proposing.said-by.model': 'The change set says it was proposed by {name}, a model.',
