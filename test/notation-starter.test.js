@@ -1,3 +1,4 @@
+// proves: landing_page, user_guide_wiki, notation_taught_form
 // The notation starter guide (wiki/Notation-starter.md) stays true to the notation, and its page on the website is made
 // from it, never edited:
 // - Every example in the guide reads through the project's notation reader with no problem. When the grammar changes
