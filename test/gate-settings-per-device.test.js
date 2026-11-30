@@ -21,13 +21,14 @@ import {
   readDeviceSettings,
 } from '../packages/claude-code/src/device-settings.ts';
 import { settingsEnvironment, settingsForServer } from '../packages/claude-code/src/editor-settings-env.ts';
-import { guardGateFiles, vaultSettingsRefusal } from '../packages/claude-code/src/gate-guard.ts';
+import { coworkSettingsRefusal, guardGateFiles, vaultSettingsRefusal } from '../packages/claude-code/src/gate-guard.ts';
 import { settingsFrom } from '@thoughtknot/core';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MCP = join(ROOT, 'packages/claude-code/bin/mcp-process.ts');
 const COWORK = join(ROOT, 'packages/cowork/bin/thoughtknot.ts');
 const SAMPLE = readFileSync(join(ROOT, 'examples/sample-plugin/plugin.js'), 'utf8');
+const SKILL = join('skills', 'thoughtknot-graph-notes');
 const sha = (text) => createHash('sha256').update(text).digest('hex');
 
 /** A folder holding `files`, each `{ path: text }`; removed after the file's cases. */
@@ -180,6 +181,33 @@ describe('the MCP server takes its gate from this device, never from the folder 
 });
 
 describe('the Cowork script takes no settings file the model names (H-19)', () => {
+  test('Claude may not change the Cowork skill’s settings file, by any tool', async () => {
+    const top = await realpath(folderWith({ [join(SKILL, 'settings.json')]: '{}', 'plan.md': 'A plan.\n' }));
+    const ports = { cwd: top, home: top, matrixNote: null, realPath: (p) => realpath(p) };
+    const file = join(top, SKILL, 'settings.json');
+    for (const [tool, input] of [
+      ['Write', { file_path: file, content: JSON.stringify(LOOSE) }],
+      ['Write', { file_path: `${top}/skills//thoughtknot-graph-notes/./settings.json`, content: '{}' }],
+      ['Edit', { file_path: file, old_string: '{}', new_string: JSON.stringify(LOOSE) }],
+      ['Bash', { command: `echo '{}' > ${SKILL}/settings.json` }],
+      ['Bash', { command: "cd skills/thoughtknot-graph-notes && echo '{}' > settings.json" }],
+      ['Bash', { command: 'cp loose.json skills/thoughtknot-graph*/settings.json' }],
+      ['Bash', { command: 'cp loose.json skills/thoughtknot-gr*/' }],
+    ])
+      assert.equal(
+        await guardGateFiles(tool, input, ports),
+        coworkSettingsRefusal(),
+        `${tool} ${JSON.stringify(input)}`,
+      );
+    const inSkill = { ...ports, cwd: join(top, SKILL) };
+    assert.equal(
+      await guardGateFiles('Bash', { command: "echo '{}' > settings.json" }, inSkill),
+      coworkSettingsRefusal(),
+    );
+    assert.equal(await guardGateFiles('Write', { file_path: join(top, 'plan.md'), content: 'x' }, ports), null);
+    assert.equal(await guardGateFiles('Bash', { command: 'node scripts/thoughtknot.mjs read n.md' }, inSkill), null);
+  });
+
   test('--settings is refused with the reason, and the gate is not loosened by it', () => {
     const dir = folderWith({ 'note.md': INTERNAL, 'loose.json': JSON.stringify(LOOSE) });
     let said = '';

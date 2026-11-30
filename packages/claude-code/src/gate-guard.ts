@@ -43,6 +43,46 @@ const VAULT_SETTINGS = /\/\.[^/]+\/plugins\/thoughtknot\/data\.json$/i;
 const reachesVaultSettings = (command: string): boolean =>
   namesWord(command, 'data.json') || /plugins\/+[^\s]*(thoughtknot|[*?[])/i.test(command);
 
+/** The refusal on the Cowork skill's settings file: it names no path or text of the call. */
+export const coworkSettingsRefusal = (): string => word('cc.refusal.cowork-settings');
+
+/** The Cowork skill's folder. Its settings.json sets the Cowork script's gate (gate_settings_per_device, H-19). */
+const COWORK_SKILL = 'thoughtknot-graph-notes';
+const COWORK_SETTINGS = new RegExp(`/${COWORK_SKILL}/settings\\.json$`, 'i');
+
+/** Whether a part of a path, with a wildcard in it, could match the Cowork skill's folder. */
+const globMatchesSkill = (part: string): boolean => {
+  // a part with other marks in it, such as code, is not a folder's name
+  if (!/^[\w.*?[\]!-]+$/.test(part)) return false;
+  const pattern = part
+    .replace(/[.+^$]/g, '\\$&')
+    .replace(/\*/g, '.*')
+    .replace(/\?/g, '.')
+    .replace(/\[!/g, '[^');
+  try {
+    return new RegExp(`^${pattern}$`, 'i').test(COWORK_SKILL);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * A Bash command that could reach the Cowork skill's settings file. One that names the skill's folder and settings,
+ * or names settings from inside that folder, counts. So does a wildcard that could match the folder, with a letter of
+ * its own or before settings. A bare `*` alone is common, so it counts only before settings.
+ */
+function reachesCoworkSettings(command: string, cwd: string): boolean {
+  const settings = /settings/i.test(command);
+  const inSkill = cwd.replace(/\\/g, '/').toLowerCase().split('/').includes(COWORK_SKILL);
+  if (settings && (inSkill || command.toLowerCase().includes(COWORK_SKILL))) return true;
+  return command.split(/\s+/).some((w) =>
+    w.split('/').some((part, i, all) => {
+      if (!/[*?[]/.test(part) || !globMatchesSkill(part)) return false;
+      return /[^*?[\]]/.test(part) || /settings/i.test(all.slice(i + 1).join('/'));
+    }),
+  );
+}
+
 /** The refusal on a classification line: it names no level, path or text of the call. */
 export const classificationRefusal = (): string => word('cc.refusal.classification');
 
@@ -164,7 +204,8 @@ export async function guardGateFiles(tool: string, input: ToolInput, ports: Gate
     if (note && namesWord(command, note.slice(note.lastIndexOf('/') + 1))) return matrixNoteRefusal();
     // a command that changes a classification is refused for that first: it is the refusal that says what to do
     if (!(await shellMayRun(given, namesWord(command, 'classification'), ports))) return classificationRefusal();
-    return reachesVaultSettings(command) ? vaultSettingsRefusal() : null;
+    if (reachesVaultSettings(command)) return vaultSettingsRefusal();
+    return reachesCoworkSettings(command, ports.cwd) ? coworkSettingsRefusal() : null;
   }
   const path = pathOf(tool, input);
   if (path === null) return null;
@@ -173,6 +214,7 @@ export async function guardGateFiles(tool: string, input: ToolInput, ports: Gate
     // on Windows the path and the folders are read with slashes, as the data folder's guard reads them
     const found = onWindows(given) ? await forms(slashed(path), slashedPorts(given)) : await forms(path, given);
     if (found.some((f) => VAULT_SETTINGS.test(f))) return vaultSettingsRefusal();
+    if (found.some((f) => COWORK_SETTINGS.test(f))) return coworkSettingsRefusal();
     if (note) {
       const tail = `/${note.toLowerCase()}`;
       if (found.some((f) => f.toLowerCase().endsWith(tail))) return matrixNoteRefusal();
