@@ -318,16 +318,16 @@ h2{border-bottom:1px solid var(--rule);padding-bottom:4px;margin-top:36px}
 <section class="lvl-1">
 <h3>The plain notation</h3>
 <p>Proposed, nothing built. Each line means the same as the GQL it stands for.</p>
-<pre><code>a -&gt; b                          a link from a to b
-a &lt;-&gt; b      a &lt;&gt; b             a two-way link
-a - b                           a link with no direction
-a {x = 5}    a (x: 5)           a thing with x set to 5
-a : Person {x: 5}               a thing of a kind, with a property
-a -&gt; b {likelihood: 3}          a link with a property
-a -&gt; b : likes {likelihood: 3}  a link of a type, with a property
-a -&gt; b -&gt; c                     a chain: a to b, and b to c
-a -&gt; {b, c, d}                  one to many
-{b, c} -&gt; d                     many to one
+<pre><code>a -&gt; b                          // a link from a to b
+a &lt;-&gt; b      a &lt;&gt; b             // a two-way link
+a - b                           // a link with no direction
+a {x = 5}    a (x: 5)           // a thing with x set to 5
+a : Person {x: 5}               // a thing of a kind, with a property
+a -&gt; b {likelihood: 3}          // a link with a property
+a -&gt; b : likes {likelihood: 3}  // a link of a type, with a property
+a -&gt; b -&gt; c                     // a chain: a to b, and b to c
+a -&gt; {b, c, d}                  // one to many
+{b, c} -&gt; d                     // many to one
 
 a -&gt; {
   (b -&gt; c),
@@ -345,16 +345,21 @@ a: RELATES_TO
 </section>
 <section class="lvl-2">
 <h3>Rules for values and quotes</h3>
-<ul><li><strong>Quotes only when needed.</strong> A name or value needs quotes only when it holds <code>,</code> <code>;</code> <code>:</code> an arrow, a bracket or <code>//</code>. So <code>Bob Smith -&gt; Acme</code> needs none, and <code>&quot;Smith, Bob&quot;</code> does. Either quote mark works, curly ones too. A quote inside is doubled, as in a spreadsheet.</li><li><strong>A value is read by its shape.</strong> <code>42</code> and <code>-3.5</code> are numbers, <code>yes</code> and <code>true</code> are yes or no, and <code>2026-11-29</code> is a date. <code>10:30</code> is a time, and a web address is a link. Anything else is text. Write a thousand as <code>1000</code>, since a comma separates. Large whole numbers stay exact.</li><li><strong>A declared type wins.</strong> When Kinds says age is a number, <code>forty</code> is flagged.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li></ul>
+<ul><li><strong>Quotes only when needed.</strong> A name or value needs quotes only when it holds a mark: <code>,</code> <code>;</code> <code>:</code> an arrow, a bracket or <code>//</code>. The words <code>is a</code>, <code>is an</code> and <code>with</code> between spaces need them too. So <code>Bob Smith -&gt; Acme</code> needs none, and <code>&quot;Smith, Bob&quot;</code> and <code>&quot;Coffee with milk&quot;</code> do. Either quote mark works, curly ones too. A quote inside is doubled, as in a spreadsheet.</li><li><strong>A value is read by its shape.</strong> <code>42</code> and <code>-3.5</code> are numbers, <code>yes</code> and <code>true</code> are yes or no, and <code>2026-11-29</code> is a date. <code>10:30</code> is a time, and a web address is a link. Anything else is text. Write a thousand as <code>1000</code>, since a comma separates. Large whole numbers stay exact.</li><li><strong>A declared type wins.</strong> When Kinds says age is a number, <code>forty</code> is flagged.</li><li><strong>Spaces decide the dash.</strong> With spaces round it, <code>a - b</code> is a link. With none, <code>well-being</code> is one name.</li></ul>
 </section>
 <section class="lvl-2">
 <h3>Rules for arrows and groups</h3>
 <ul><li><strong>Arrows in any style and length.</strong> Each of <code>-&gt;</code>, <code>--&gt;</code>, <code>----&gt;</code>, <code>=&gt;</code>, <code>===&gt;</code> and <code>→</code> is one way. So is any run of dashes, long dashes or <code>=</code> that ends in <code>&gt;</code>. Each of <code>&lt;-&gt;</code>, <code>&lt;---&gt;</code>, <code>&lt;&gt;</code> and <code>↔</code> is two way. The owner asked on 29 Nov 2026 for no limit on length.</li><li>**A link with no direction is <code>a - b</code>.** One dash, with a space each side. <code>--</code> always opens a label.</li><li><strong>A labelled arrow is read before a chain.</strong> So <code>a -- likes --&gt; b</code> is one link, never two arrows.</li><li><strong>Groups by braces or by indent,</strong> and either may nest. Lines indented under a line are its group. No arrow is needed.</li><li><strong>Indent as Markdown counts it.</strong> Bullets (<code>-</code>, <code>*</code>, <code>+</code>) and numbers (<code>1.</code>) may mark the items. Nesting, tabs and blank lines follow the Markdown rules, so both readers count alike.</li><li><strong>Numbers mean order.</strong> Numbered items keep their order. Bullets and plain indent do not.</li><li><strong>A group header colon is followed by a link type,</strong> as in <code>Alice: works at</code>. A header with none is a problem that offers one. A header in a bracket, as <code>{Person}:</code>, gives each item that bracket.</li><li><strong>A colon line with nothing under it</strong> gives a kind, as <code>Alice: Person</code> does now. It is also read, not taught.</li><li><strong>A group links to the first thing of each item.</strong> The first thing is the leftmost thing written in the item. In the group above, a links to b and to c. <code>{b, c} -&gt; d</code> gives both b and c. <code>b &lt;- c</code> gives b.</li><li><strong>A line that cannot be read stays as typed.</strong> It is marked, with a suggestion in plain words.</li></ul>
 </section>
 <section class="lvl-2">
+<h3>A kind and properties in words</h3>
+<p>Asked by the owner on 30 Nov 2026, and taught.</p>
+<ul><li><strong>A kind and properties in words.</strong> <code>Bob is a Person</code> and <code>Bob is an Employee</code> give a kind, and <code>Bob is a Person and an Employee</code> gives two. <code>with</code> starts the properties, as <code>Bob is a Person with age: 42</code> or <code>Bob with age: 42, city: Leeds</code>. A link takes them too, as <code>Alice -&gt; Acme : works at with since: 2021</code>. The items are a bracket's: the first key mark wins, <code>:</code> and <code>=</code> alike.</li><li><strong>The words count only whole.</strong> They count in any case of the letters a to z, with spaces round them, outside quotes and values. So in <code>where: priority is High</code>, <code>is</code> still compares. In Kinds, <code>A is a kind of B</code> is the kind-of link. A kind holding a colon, an arrow or a bracket needs quotes, as <code>Bob is a &quot;Person: Employee&quot;</code>.</li></ul>
+</section>
+<section class="lvl-2">
 <h3>Brackets, types and names</h3>
 <p>Asked by the owner on 29 Nov 2026.</p>
-<ul><li><strong>The first word in a bracket is the kind.</strong> In <code>a {Person, age: 42}</code>, Person is the kind. Any other item needs a key. A bare list entry later in the bracket is offered with its key, as <code>priority: High</code>.</li><li><strong>One bracket for each kind.</strong> <code>a {Person} {Employee, since: 2021}</code> gives two kinds, each with its own properties.</li><li><strong>A bracket header gives a kind.</strong> Under <code>{Person}:</code>, each item is a Person.</li><li><strong>Kinds may be implicit.</strong> <code>Alice works at Acme</code> makes Alice a Person and Acme a Company, when <code>works at</code> says so. Nothing is written or asked. Only a clash is flagged, such as Alice already being a Company.</li><li><strong>A link has one type.</strong> Its type is its verb, and two verbs are two links. More goes in as properties or lists.</li><li><strong>A bracket after a name holds data.</strong> A line is read as the notation, in its block. A GQL line already in a note still reads as GQL, so old notes read the same. A <code>gql:</code> mark makes it explicit.</li><li><strong>A line runs on in two cases.</strong> It ends in an arrow or <code>{</code>, or it ends in a backslash. A trailing comma ends a list and never runs a line on.</li><li><strong>A colon says what something is.</strong> Where it sits says what it reads. After a key inside a bracket, it gives a property. Spaced after a link, it gives the link type. At the head of a group, it gives the link type. In a Lists block, it gives entries.</li><li><strong>A colon with no spaces names a source</strong> only when <code>use</code> names it. <code>finance:Account</code> and <code>foaf:Person</code> read alike. A note names its sources once, as <code>use finance@1</code> or <code>use foaf = https://xmlns.com/foaf/0.1/</code>. Otherwise it is a problem that offers <code>name: Word</code>.</li><li><strong>A value may hold a colon.</strong> After a key, <code>10:30</code> or a web address is one value.</li><li><strong>Default links.</strong> Things uses RELATES_TO for an unlabelled arrow. The other blocks have none.</li></ul>
+<ul><li><strong>The first word in a bracket is the kind.</strong> Also read. In <code>a {Person, age: 42}</code>, Person is the kind. Any other item needs a key. A bare list entry later in the bracket is offered with its key, as <code>priority: High</code>.</li><li><strong>One bracket for each kind.</strong> <code>a {Person} {Employee, since: 2021}</code> gives two kinds, each with its own properties.</li><li><strong>A bracket header gives a kind.</strong> Under <code>{Person}:</code>, each item is a Person.</li><li><strong>Kinds may be implicit.</strong> <code>Alice works at Acme</code> makes Alice a Person and Acme a Company, when <code>works at</code> says so. Nothing is written or asked. Only a clash is flagged, such as Alice already being a Company.</li><li><strong>A link has one type.</strong> Its type is its verb, and two verbs are two links. More goes in as properties or lists.</li><li><strong>A bracket after a name holds data.</strong> A line is read as the notation, in its block. A GQL line already in a note still reads as GQL, so old notes read the same. A <code>gql:</code> mark makes it explicit.</li><li><strong>A line runs on in two cases.</strong> It ends in an arrow or <code>{</code>, or it ends in a backslash. A trailing comma ends a list and never runs a line on.</li><li><strong>A colon says what something is.</strong> Where it sits says what it reads. After a key inside a bracket, it gives a property. Spaced after a link, it gives the link type. At the head of a group, it gives the link type. In a Lists block, it gives entries.</li><li><strong>A colon with no spaces names a source</strong> only when <code>use</code> names it. <code>finance:Account</code> and <code>foaf:Person</code> read alike. A note names its sources once, as <code>use finance@1</code> or <code>use foaf = https://xmlns.com/foaf/0.1/</code>. Otherwise it is a problem that offers <code>name: Word</code>.</li><li><strong>A value may hold a colon.</strong> After a key, <code>10:30</code> or a web address is one value.</li><li><strong>Default links.</strong> Things uses RELATES_TO for an unlabelled arrow. The other blocks have none.</li></ul>
 </section>
 <section class="lvl-1">
 <h3>How the layers make it simple</h3>
@@ -413,7 +418,8 @@ a: RELATES_TO
 <section class="lvl-1">
 <h3>Sources and namespaces</h3>
 <p>Picked by the owner on 29 Nov 2026. A graph takes names from other sources by <code>use</code> lines, under <strong>use_line</strong>.</p>
-<pre><code>use finance@1                         // a shared or shipped source, by version
+<pre><code>Kinds
+use finance@1                         // a shared or shipped source, by version
 use foaf = https://xmlns.com/foaf/0.1/  // a prefix for a standard; the address is a name only
 Person matches foaf:Person            // a prefixed name, read only because foaf is named</code></pre>
 <ul><li><strong>Where it sits.</strong> A <code>use</code> line sits in a Kinds or Lists block. It reaches every block of that graph, in every note.</li><li><strong>The old schema is a use.</strong> A schema named on a graph line, such as <code>decision@1</code>, is read as <code>use decision@1</code>. Old notes do not change.</li><li>**<code>tk</code> is always used.** It ships with ThoughtKnot and cannot be redefined.</li><li><strong>The graph's own name wins.</strong> A name the graph declares beats the same name in any source.</li><li><strong>A clash is a problem.</strong> When two sources define one name, it is shown as a problem naming both. Neither types the name until it is written with a prefix, such as <code>finance:Person</code>.</li><li><strong>A prefix needs a use.</strong> <code>name:Word</code> with no space is a source term only when a <code>use</code> line names <code>name</code>. Two <code>use</code> lines that give one prefix are a problem.</li><li><strong>Never fetched.</strong> A source resolves only from the vault, the allowed places and the shipped schemas (<strong>source_versioned</strong>, <strong>data_set_allowed_places</strong>). A <code>use</code> chain is at most 8 deep (<strong>notation_limits</strong>).</li><li><strong>Picked on screen.</strong> The Kinds tab lists the graph's sources. Adding one offers the shipped and vault sources, and shows the <code>use</code> line before it is kept.</li><li><strong>AI may propose one.</strong> The card lists the graph's sources and the names each defines. A model may propose a <code>use</code> line, only for a source on hand. It is shown and accepted as any AI line, and marked. Any other is refused.</li><li><strong>Exports keep prefixes.</strong> OWL and SKOS exports write each prefix as a standard prefix line.</li></ul>
@@ -421,26 +427,31 @@ Person matches foaf:Person            // a prefixed name, read only because foaf
 </section>
 <section class="lvl-1" id="examples-by-layer">
 <h2>Examples by layer</h2>
-<p>Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and none is built. The words after <code>//</code> say what each line means.</p>
+<p>Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and none is built. The words after <code>//</code> say what each line means. In an example that spans layers, a line with only a block's name starts that block's lines. Each example is a case in the readers' agreement file (<strong>notation_readers_agree</strong>).</p>
 <section class="lvl-1">
 <h3>The taught form of each job</h3>
 <p>Help, examples and tabs teach exactly one form for each job. Every other form still reads, and is marked &quot;also read&quot; in the examples below. The help teaches this table, and a test enumerates it.</p>
-<table><thead><tr><th>Layer</th><th>Job</th><th>Taught form</th></tr></thead><tbody><tr><td>Things</td><td>a link</td><td><code>a -&gt; b</code></td></tr><tr><td>Things</td><td>a two-way link</td><td><code>a &lt;-&gt; b</code></td></tr><tr><td>Things</td><td>no direction</td><td><code>a - b</code>, once <strong>link_no_direction</strong> is built</td></tr><tr><td>Things</td><td>a thing and its kind</td><td><code>a {Person, age: 42}</code></td></tr><tr><td>Things</td><td>a group</td><td>an outline under <code>Alice: works at</code></td></tr><tr><td>Kinds</td><td>a kind</td><td><code>Person {Kind}</code></td></tr><tr><td>Kinds</td><td>a kind tree</td><td><code>Task -&gt; Work : kind of</code></td></tr><tr><td>Kinds</td><td>a standard match</td><td><code>Person matches foaf:Person</code></td></tr><tr><td>Lists</td><td>entries</td><td><code>Priority: High, Medium, Low</code></td></tr><tr><td>Lists</td><td>entries under one</td><td><code>Asia: Japan, Turkey</code></td></tr><tr><td>Numbers</td><td>a measure</td><td><code>total cost {Measure, sum: cost, unit: GBP}</code></td></tr><tr><td>Questions</td><td>a lens</td><td><code>urgent {Lens, show: Task, where: priority is High}</code></td></tr><tr><td>Questions</td><td>a route</td><td>indented lines under <code>works near {Lens, show: Person}</code></td></tr><tr><td>Story</td><td>steps</td><td>numbered lines under <code>Onboarding: step</code></td></tr><tr><td>Screen</td><td>a screen</td><td><code>list {Screen, as: table, show: people}</code></td></tr><tr><td>Layout</td><td>a placement</td><td><code>a -&gt; b : left of</code></td></tr><tr><td>Looks</td><td>a look</td><td><code>late {colour: red, shape: diamond}</code></td></tr></tbody></table>
+<table><thead><tr><th>Layer</th><th>Job</th><th>Taught form</th></tr></thead><tbody><tr><td>Things</td><td>a link</td><td><code>a -&gt; b</code></td></tr><tr><td>Things</td><td>a two-way link</td><td><code>a &lt;-&gt; b</code></td></tr><tr><td>Things</td><td>no direction</td><td><code>a - b</code>, once <strong>link_no_direction</strong> is built</td></tr><tr><td>Things</td><td>a thing and its kind</td><td><code>a is a Person with age: 42</code></td></tr><tr><td>Things</td><td>a group</td><td>an outline under <code>Alice: works at</code></td></tr><tr><td>Kinds</td><td>a kind</td><td><code>Person is a Kind</code></td></tr><tr><td>Kinds</td><td>a kind tree</td><td><code>Task -&gt; Work : kind of</code></td></tr><tr><td>Kinds</td><td>a standard match</td><td><code>Person matches foaf:Person</code></td></tr><tr><td>Lists</td><td>entries</td><td><code>Priority: High, Medium, Low</code></td></tr><tr><td>Lists</td><td>entries under one</td><td><code>Asia: Japan, Turkey</code></td></tr><tr><td>Numbers</td><td>a measure</td><td><code>total cost is a Measure with sum: cost, unit: GBP</code></td></tr><tr><td>Questions</td><td>a lens</td><td><code>urgent is a Lens with show: Task, where: priority is High</code></td></tr><tr><td>Questions</td><td>a route</td><td>indented lines under <code>works near is a Lens with show: Person</code></td></tr><tr><td>Story</td><td>steps</td><td>numbered lines under <code>Onboarding: step</code></td></tr><tr><td>Screen</td><td>a screen</td><td><code>list is a Screen with as: table, show: people</code></td></tr><tr><td>Layout</td><td>a placement</td><td><code>a -&gt; b : left of</code></td></tr><tr><td>Looks</td><td>a look</td><td><code>late with colour: red, shape: diamond</code></td></tr></tbody></table>
+<p>Asked by the owner on 30 Nov 2026: <code>is a</code>, <code>is an</code> and <code>with</code> are the taught forms for a kind and properties. The bracket forms, as <code>a {Person, age: 42}</code>, are also read.</p>
 </section>
 <section class="lvl-1">
 <h3>Things: the knowledge graph</h3>
 <pre><code>a                                          // a thing
 Bob Smith                                  // a name with spaces: no quotes needed
 &quot;Smith, Bob&quot;                               // quoted, since it holds a comma
-a {Person}                                 // a thing of a kind
-a {Person} {Employee}                      // a thing of two kinds, a bracket each
+&quot;Coffee with milk&quot;                         // quoted, since it holds with
+a is a Person                              // a thing of a kind
+a {Person}                                 // also read: the kind in a bracket
+a is a Person and an Employee              // a thing of two kinds
+a {Person} {Employee}                      // also read: a bracket each
 {Person}:
   - Alice
   - Bob                                    // each is a Person
-a {Person, age: 42, city = Leeds}          // a kind and properties
+a is a Person with age: 42, city = Leeds   // a kind and properties
+a {Person, age: 42, city = Leeds}          // also read: the kind and properties in a bracket
 a (age: 42)                                // also read: round brackets
 a [age: 42]                                // also read: square brackets
-a {priority: High}                         // a property whose value is a list entry
+a with priority: High                      // a property whose value is a list entry
 a -&gt; b                                     // a link from a to b
 a --&gt; b      a =&gt; b      a → b             // also read: other arrows
 a &lt;-&gt; b                                    // a two-way link
@@ -449,6 +460,7 @@ a - b                                      // a link with no direction
 a -&gt; b : works at                          // a link with a type
 a -&gt; b {likelihood: 3}                     // a link with a property
 a -&gt; b : works at {since: 2021, contract: yes}  // a type and two properties
+a -&gt; b : works at with since: 2021         // a link's properties, in words
 a -&gt; b -&gt; c                                // a chain: a to b, and b to c
 a -&gt; {b, c, d}                             // one to many
 {b, c} -&gt; d                                // many to one
@@ -469,8 +481,8 @@ a -&gt; b {
 a -&gt; b : works at \
   {since: 2021}                            // runs on: the line ended in a backslash
 a -&gt; b; b -&gt; c; c -&gt; d                     // several on one line
-sales {DataSet, file: sales.csv, key: order id}  // a data set, from an allowed place
-Alice {also: Ali}                          // another name for one thing
+sales is a DataSet with file: sales.csv, key: order id  // a data set, from an allowed place
+Alice with also: Ali                       // another name for one thing
 (a:Person {age: 42})                       // also read: GQL as now
 gql: (b:Person {age: 30})                  // also read: GQL, marked</code></pre>
 </section>
@@ -479,32 +491,32 @@ gql: (b:Person {age: 30})                  // also read: GQL, marked</code></pre
 <p>In a Kinds block.</p>
 <pre><code>use finance@1                                           // take kinds from a shared source, by version
 use foaf = https://xmlns.com/foaf/0.1/                  // names a source only; it is never fetched
-Person {Kind}                                           // a kind
-Company {Kind}
-Task {Kind}
+Person is a Kind                                        // a kind
+Company is a Kind
+Task is a Kind
 Task -&gt; Work : kind of                                  // a kind tree
 Employee -&gt; Person : kind of
-works at {LinkType, from: Person, to: Company}          // a link type and its ends
-works at {back: employs}                                // its reading the other way
-married to {LinkType, from: Person, to: Person, direction: both}  // a two-way link type
-knows {LinkType, direction: none}                       // a link type with no direction
-age {Property, of: Person, type: number}                // a property and its type
-priority {Property, of: Task, values: Priority}         // values come from a list
-due date {Property, of: Task, required: yes}            // a rule
+works at is a LinkType with from: Person, to: Company   // a link type and its ends
+works at with back: employs                             // its reading the other way
+married to is a LinkType with from: Person, to: Person, direction: both  // a two-way link type
+knows is a LinkType with direction: none                // a link type with no direction
+age is a Property with of: Person, type: number         // a property and its type
+priority is a Property with of: Task, values: Priority  // values come from a list
+due date is a Property with of: Task, required: yes     // a rule
 Person matches foaf:Person                              // matched to a standard term</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Lists: the taxonomy</h3>
 <p>In a Lists block.</p>
-<pre><code>Priority {List, order: fixed}                           // a list in a set order
+<pre><code>Priority is a List with order: fixed                    // a list in a set order
 Priority: High, Medium, Low                             // its entries, on one line
 Priority: [High, Medium, Low]                           // also read: the same, with brackets
-Region {List}
+Region is a List
 Region: Europe, Asia                                    // the entries at the top
 Europe: United Kingdom, France                          // entries under Europe
 Asia: Japan, Turkey
 Europe: Turkey                                          // one entry under two parents
-United Kingdom {also: [UK, Britain]}                    // other names for one entry
+United Kingdom with also: [UK, Britain]                 // other names for one entry
 use iso@1                                               // names the source
 Region matches iso:regions                              // an exact match to a standard list
 Region:
@@ -517,57 +529,57 @@ Region:
 <section class="lvl-1">
 <h3>Numbers: the semantic model</h3>
 <p>In a Numbers block.</p>
-<pre><code>total cost {Measure, sum: cost, unit: GBP}              // a measure and its unit
-head count {Measure, count: Person}                     // a count
-open cost {Metric, measure: total cost, where: status is open}  // a metric with a filter
-cost per head {Calculated, of: Person, formula: &quot;total cost / head count&quot;}  // worked out from others
-weight {Quantity, of: Parcel, unit: kg}                 // a number with a unit
-Region {Dimension}                                      // group by a list
-city {Dimension}                                        // group by a property
-amount {Column, of: sales, role: measure}               // a column's role: sales is a thing in the Things block</code></pre>
+<pre><code>total cost is a Measure with sum: cost, unit: GBP       // a measure and its unit
+head count is a Measure with count: Person              // a count
+open cost is a Metric with measure: total cost, where: status is open  // a metric with a filter
+cost per head is a Calculated with of: Person, formula: &quot;total cost / head count&quot;  // worked out from others
+weight is a Quantity with of: Parcel, unit: kg          // a number with a unit
+Region is a Dimension                                   // group by a list
+city is a Dimension                                     // group by a property
+amount is a Column with of: sales, role: measure        // a column's role: sales is a thing in the Things block</code></pre>
 <p>The data set itself stays a thing, in a Things block. See <code>sales</code> in the Things examples above.</p>
 </section>
 <section class="lvl-1">
 <h3>Questions: the semantic layer</h3>
 <p>In a Questions block.</p>
-<pre><code>people {Lens, show: Person}                             // things of a kind
-urgent {Lens, show: Task, where: priority is High}      // a filter
-late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
-cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
-in Europe {Lens, show: Task, where: region within Europe}  // a part of a list, and what is under it
+<pre><code>people is a Lens with show: Person                      // things of a kind
+urgent is a Lens with show: Task, where: priority is High  // a filter
+late is a Lens with show: Task, where: overdue, mode: highlight  // a highlight, not a filter
+cost by region is a Lens with show: open cost, by: Region  // a metric by a dimension
+in Europe is a Lens with show: Task, where: region within Europe  // a part of a list, and what is under it
 chain {Lens, path: a -&gt; b -&gt; c}                         // also read: a path, on one line
-works near {Lens, show: Person}
+works near is a Lens with show: Person
   - Person -&gt; Company -&gt; City                           // a path, as taught: indented
-My open work {Lens, show: Task, where: status is open}  // a saved lens, by its name
-busiest {Question, words: &quot;Who is busiest this month?&quot;, lens: busiest lens}   // by AI: claude-opus-5-5, 29 Nov 2026
-busiest lens {Lens, show: Person, sort: most tasks, where: due is this month}</code></pre>
+My open work is a Lens with show: Task, where: status is open  // a saved lens, by its name
+busiest is a Question with words: &quot;Who is busiest this month?&quot;, lens: busiest lens  // by AI: claude-opus-5-5, 29 Nov 2026
+busiest lens is a Lens with show: Person, sort: most tasks, where: due is this month</code></pre>
 <p>The person types the question and sees the lens in plain words, with a count of the things it finds. Then comes the answer, and the person presses Keep. The lens line folds away only after Keep. A stored Question runs its accepted lens every time, with no AI. &quot;Ask AI again&quot; sends the words only when the person presses it, shown first.</p>
 </section>
 <section class="lvl-1">
 <h3>Story: presentation</h3>
 <p>In a Story block.</p>
-<pre><code>Onboarding {Story}
+<pre><code>Onboarding is a Story
 Onboarding: step
   1. step 1
   2. step 2
   3. step 3                                             // numbered, so in a set order
-step 1 {Step, show: [a, b]}
-step 2 {Step, add: c, highlight: a -&gt; c}                // on one line
-step 3 {Step, zoom: Team}
-step 4 {Step, add: d}
-step 4 {highlight:}
+step 1 is a Step with show: [a, b]
+step 2 is a Step with add: c, highlight: a -&gt; c         // on one line
+step 3 is a Step with zoom: Team
+step 4 is a Step with add: d
+step 4 with highlight:
   - a -&gt; d                                              // as taught: indented under a key with no value</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Screen: presentation</h3>
 <p>In a Screen block.</p>
-<pre><code>main {Screen, as: board}
-overview {Screen, as: graph}
-list {Screen, as: table, show: people}                 // a screen shows a lens
-schedule {Screen, as: timeline, by: start}
-places {Screen, as: map, by: city}
+<pre><code>main is a Screen with as: board
+overview is a Screen with as: graph
+list is a Screen with as: table, show: people          // a screen shows a lens
+schedule is a Screen with as: timeline, by: start
+places is a Screen with as: map, by: city
 note 1 {Sketch, arrow: a -&gt; b}                          // also read: a freehand mark, on one line
-note 2 {Sketch}
+note 2 is a Sketch
   - a -&gt; b                                              // as taught: indented</code></pre>
 </section>
 <section class="lvl-1">
@@ -577,66 +589,77 @@ note 2 {Sketch}
 a -&gt; b : above                                          // a placement word: above, below, left of
 a -&gt; b : near                                           // close together
 a -&gt; b : far from                                       // kept apart
-a {at: top left, pinned: yes}                           // fixed to a place
-a {x: 120, y: 40}                                       // fixed where it was dragged
-row 1 {Row, holds: [a, b, c]}                           // a row
-column 1 {Column, holds: [a, b, c]}                     // a column
-Team {Frame, holds: [a, b, c]}                          // a frame round them
-Person {side: left}                                     // sides by kind
-Company {side: right}
-the graph {layout: tree, root: a}                       // a whole-graph layout
-the graph {layout: layers, by: Region}                  // bands by a list
-the graph {layout: circle}                              // a ring
-the graph {layout: force}                               // spread by their links</code></pre>
+a with at: top left, pinned: yes                        // fixed to a place
+a with x: 120, y: 40                                    // fixed where it was dragged
+row 1 is a Row with holds: [a, b, c]                    // a row
+column 1 is a Column with holds: [a, b, c]              // a column
+Team is a Frame with holds: [a, b, c]                   // a frame round them
+Person with side: left                                  // sides by kind
+Company with side: right
+the graph with layout: tree, root: a                    // a whole-graph layout
+the graph with layout: layers, by: Region               // bands by a list
+the graph with layout: circle                           // a ring
+the graph with layout: force                            // spread by their links</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Looks: presentation</h3>
 <p>In a Looks block.</p>
-<pre><code>Person {colour: blue}                                   // a kind's colour: its name also shows it
-Task {shape: square}                                    // a kind's shape
-works at {line: dashed}                                 // a link type's line
-late {colour: red, shape: diamond}                      // a look by rule: it names a lens, and is more than colour
-overdue {colour: red, badge: clock}                     // a badge as the second sign
-overdue {colour: red}                                   // colour only: drawn with a badge until a second sign is picked
-High {weight: bold}                                     // a list entry's look
-a {size: large}                                         // one thing's size
-the graph {theme: Calm}                                 // a theme</code></pre>
+<pre><code>Person with colour: blue                                // a kind's colour: its name also shows it
+Task with shape: square                                 // a kind's shape
+works at with line: dashed                              // a link type's line
+late with colour: red, shape: diamond                   // a look by rule: it names a lens, and is more than colour
+overdue with colour: red, badge: clock                  // a badge as the second sign
+overdue with colour: red                                // colour only: drawn with a badge until a second sign is picked
+High with weight: bold                                  // a list entry's look
+a with size: large                                      // one thing's size
+the graph with theme: Calm                              // a theme</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Sentences, as a way in</h3>
 <p>Each of these is typed as words, turned into the notation above and shown before it is kept. The sentence stays as typed until the person accepts the notation. A line AI wrote ends with the mark, such as <code>// by AI: claude-opus-5-5, 29 Nov 2026</code>.</p>
-<pre><code>Task -&gt; Work : kind of                                  // &quot;Task is a kind of Work&quot;
+<pre><code>Kinds
+Task -&gt; Work : kind of                                  // &quot;Task is a kind of Work&quot;
+
+Lists
 Priority: High, Medium, Low                             // &quot;Priority is one of High, Medium, Low&quot;
-total cost {Measure, sum: cost}                         // &quot;total cost = sum of cost&quot;
-open by region {Lens, show: Task, where: status is open, by: Region}  // &quot;show open tasks by region&quot;
+
+Numbers
+total cost is a Measure with sum: cost                  // &quot;total cost = sum of cost&quot;
+
+Questions
+open by region is a Lens with show: Task, where: status is open, by: Region  // &quot;show open tasks by region&quot;
+
+Layout
 a -&gt; b : left of                                        // &quot;a left of b&quot;
-Person {colour: blue}                                   // &quot;Person looks blue&quot;</code></pre>
+
+Looks
+Person with colour: blue                                // &quot;Person looks blue&quot;</code></pre>
 </section>
 <section class="lvl-1">
 <h3>Starter phrases by layer</h3>
 <p>Picked by the owner on 29 Nov 2026 for the spec. Each phrase maps to one mark of the notation. The layer and the article decide which: &quot;is a&quot; gives a kind, but &quot;is&quot; in a condition compares. The longest phrase wins, and the phrase picks the block.</p>
 <pre><code>Things
-Alice {Person}                                          // &quot;Alice is a Person&quot;
-Alice {also: Ali}                                       // &quot;Alice is also known as Ali&quot;
+Alice is a Person                                       // the core notation itself: no phrase is needed
+Alice with also: Ali                                    // &quot;Alice is also known as Ali&quot;
 Alice -&gt; Acme : works at                                // &quot;Alice works at Acme&quot;
-Alice {age: 42}                                         // &quot;Alice's age is 42&quot;
+Alice with age: 42                                      // &quot;Alice's age is 42&quot;
 Alice &lt;-&gt; Bob : married to                              // &quot;Alice and Bob are married&quot;
 Leeds - York : near                                     // &quot;Leeds is near York&quot;
 
 Kinds
 Manager -&gt; Person : kind of                             // &quot;A Manager is a kind of Person&quot;
-due date {Property, of: Task, required: yes}            // &quot;Every Task has a due date&quot;
-works at {LinkType, from: Person, to: Company}          // &quot;Works at goes from a Person to a Company&quot;
+due date is a Property with of: Task, required: yes     // &quot;Every Task has a due date&quot;
+works at is a LinkType with from: Person, to: Company   // &quot;Works at goes from a Person to a Company&quot;
 Person matches foaf:Person                              // &quot;A Person is the same as foaf:Person&quot;
 
 Lists
 Europe: UK                                              // &quot;UK is part of Europe&quot;; also 'is in', 'belongs to'
 Priority: High, Medium, Low                             // &quot;Priority is one of High, Medium, Low&quot;
-UK {also: Britain}                                      // &quot;UK is also called Britain&quot;
-Priority {List, order: fixed}                           // &quot;High comes before Medium&quot;
+UK with also: Britain                                   // &quot;UK is also called Britain&quot;
+Priority is a List with order: fixed                    // &quot;High comes before Medium&quot;
 
 Numbers
-total cost {Measure, sum: cost}                         // &quot;Total cost is the sum of cost&quot;
+total cost is a Measure with sum: cost                  // &quot;Total cost is the sum of cost&quot;
 {Measure, count: Task}                                  // &quot;The number of tasks&quot;
 by: month                                               // &quot;Cost per month&quot;
 {unit: GBP}                                             // &quot;Cost is in pounds&quot;
@@ -646,13 +669,19 @@ Questions
 {Lens, show: Task, by: Region}                          // &quot;Tasks by region&quot;
 {Lens, show: Person, sort: most tasks, limit: 5}        // &quot;The top 5 busiest people&quot;
 
-Story, Screen, Layout and Looks
+Story
 1. sign up                                              // &quot;First sign up&quot;
 2. confirm                                              // &quot;Then confirm&quot;
 {Step, highlight: Alice}                                // &quot;Highlight Alice&quot;
+
+Screen
 {Screen, as: table}                                     // &quot;Show it as a table&quot;
+
+Layout
 Alice -&gt; Bob : above                                    // &quot;Alice is above Bob&quot;
-late {colour: red, weight: bold}                        // &quot;Late tasks are red and bold&quot;</code></pre>
+
+Looks
+late with colour: red, weight: bold                     // &quot;Late tasks are red and bold&quot;</code></pre>
 <p>Three marks are new to the core: sort, limit and a time grain such as &quot;per month&quot;.</p>
 </section>
 </section>

@@ -217,9 +217,15 @@ export function readBack(blocks) {
       links.push({ from: sameName(link[1]), type: link[3].toUpperCase().replace(/ /g, '_'), to: sameName(link[2]) });
       continue;
     }
+    // the bracket form this script writes, or the taught form, Alice is a Person with city: Leeds
     const thing = /^(.+?) \{(\w+)(.*)\}$/.exec(line);
-    if (!thing) throw new Error(`spec-to-notation: cannot read back: ${line}`);
-    nodes.set(sameName(thing[1]), { kind: thing[2], props: readItems(thing[3], textProps) });
+    if (thing) {
+      nodes.set(sameName(thing[1]), { kind: thing[2], props: readItems(thing[3], textProps) });
+      continue;
+    }
+    const words = /^([^{"]+?) is an? (\w+)(?: with (.*))?$/.exec(line);
+    if (!words) throw new Error(`spec-to-notation: cannot read back: ${line}`);
+    nodes.set(sameName(words[1]), { kind: words[2], props: readItems(words[3] ? `, ${words[3]}` : '', textProps) });
   }
   return { nodes, links };
 }

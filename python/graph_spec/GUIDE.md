@@ -56,6 +56,9 @@ archive's layout on every pull request, so it always works with the library as s
     (`name_suggestions`).
   - `name_gaps` — the names suggested for things written without one, which drawing reads them under.
     `tests/name_cases.json` holds them and the core to one table.
+  - `notation` — the plain notation's reader (editor spec §77), with its parts `notation_text`, `notation_item`,
+    `notation_state`, `notation_words` and `notation_lines`. They match the JavaScript reader's files, and
+    `tests/notation/agreement.json` holds both readers to the same readings.
 
 ### Style
 
