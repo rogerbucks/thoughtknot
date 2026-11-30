@@ -67,7 +67,7 @@ A way to write **graphs as plain-text blocks inside any document** — a Word pr
   - A block that names no format is read as format 1. A reader reads its own major format and any older one, whatever the minor.
   - **A reader refuses a newer major plainly, with GN106**, saying both formats. It never guesses, and the note's text is kept as written.
   - A schema moves from `decision@1` to `decision@2` the same way: a graph keeps the version it names until its graph line is changed.
-- **Comments are whole lines starting `//`.** A comment must not follow code on the same line, because `//` also occurs inside identifiers such as `ni:///` hashes.
+- **Comments start with `//`, on a line of their own or after code with a space or tab before the `//`.** A `//` inside a quoted value or straight after a colon is never a comment, because `//` also occurs in identifiers such as `ni:///` hashes. A `//` straight after code with no space is a problem (GN103).
 - **Property names must avoid words reserved by the standard or by the pinned dialect.**
 - **A document must name the engine dialect its blocks were tested against**, and list any place the dialect departs from the standard.
 - **The document profile — what a data block may hold.** Added 5 Oct 2026 — [[2026-10-05 Knowledge graphs are checked by portable readers of a GQL document profile.decision]]. So that any system can store, show and check a graph without a database, a data block is one of two shapes after its graph line:
