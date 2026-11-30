@@ -44,7 +44,7 @@ import type {
   ViewStyle,
 } from './style-graph.ts';
 import { reader } from './style-reader.ts';
-import { ruleLookOf } from './rule-look-checks.ts';
+import { ruleLookOf, ruleOnlySign, warnColourOnly } from './rule-look-checks.ts';
 import { DEFAULT_LAYOUT_OPTIONS, LAYOUT_CHOICES, LAYOUT_OPTION_RANGE, choiceFits } from './layouts/layout-options.ts';
 import { SHOWN_LAYOUT_CHOICES, SHOWN_LAYOUT_KEYS } from './layouts/layout-options.ts';
 import type { LayoutChoice, LayoutShare } from './layouts/layout-options.ts';
@@ -188,10 +188,7 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
   const r = reader(raw, names, out),
     has = (k: string) => raw.props[k] !== undefined;
   if (has('when') || has('lens') || has('bands') || has('steps')) return ruleLookOf(raw, names, out);
-  if (has('badge')) {
-    r.report(say('styling.rule.badge-needs-rule'), say('styling.rule.badge-needs-rule.fix'));
-    return null;
-  }
+  if (ruleOnlySign(raw, r)) return null;
   if (has('view') === has('path')) {
     if (has('view')) r.report(say('styling.look.view-and-path'), say('styling.remove-one'));
     else r.missing(say('styling.look.view-or-path'), say('styling.look.view-or-path.fix'));
@@ -230,6 +227,7 @@ function lookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null 
     format = r.word('format', FORMATS, mustBe('format', FORMATS));
   if (line) look.line = line;
   if (format) look.format = format;
+  warnColourOnly(look, raw, names, out);
   return look.colour || look.line || look.format ? look : null;
 }
 

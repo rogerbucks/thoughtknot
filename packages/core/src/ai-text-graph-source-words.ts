@@ -48,5 +48,16 @@ export const AI_TEXT_GRAPH_SOURCE_WORDS = {
   'line-gql.review-becomes': 'It becomes:',
   'line-gql.accept': 'Accept',
   'line-gql.changed': 'The line was changed meanwhile, so nothing was written. Convert it again.',
+  'line-gql.command': 'Offer to convert the line the caret is on',
+  'line-gql.announce-code':
+    'This line is not GQL yet. An offer to convert it is at the end of the line. The command "Offer to convert the line the caret is on" opens it from the keyboard.',
+  'line-gql.announce-ai':
+    'This line is not GQL yet. An offer to convert it with AI is at the end of the line. The command "Offer to convert the line the caret is on" opens it from the keyboard.',
+  'line-gql.announce-refused': 'This line cannot be converted. {why}',
+  // the mark a line keeps once an AI made it (ES§77, ai_mark_kept, ai_mark_chip)
+  'ai-mark.chip': 'Made by AI',
+  'ai-mark.chip-edited': 'Edited, from AI',
+  'ai-mark.chip-detail': '{model}, {date}',
+  'line-gql.review-by-ai': 'Made by AI: {model}, {date}. If you accept it, the line keeps a note saying so.',
   'line-gql.question': 'Convert this one line of a graph block into the things, kinds and links it names.',
 } as const;
