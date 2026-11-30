@@ -5851,7 +5851,7 @@ img.thoughtknot-picture-hidden,
 .thoughtknot-line-refused {
   margin-inline-start: var(--gn-space-2);
   font-style: italic;
-  color: var(--text-muted);
+  color: var(--gn-text-muted);
 }
 
 /* A rule's weight and size (ES§77, look_signs_every_painter). Told by the line's thickness and the name's size, so a
@@ -5876,10 +5876,10 @@ img.thoughtknot-picture-hidden,
   align-items: center;
   gap: var(--gn-space-1);
   padding: 0 var(--gn-space-2);
-  border: 1px solid var(--background-modifier-border);
+  border: 1px solid var(--gn-border);
   border-radius: var(--gn-radius-s);
-  color: var(--text-muted);
-  font-size: var(--font-ui-smaller);
+  color: var(--gn-text-muted);
+  font-size: var(--gn-font-size-xs);
 }
 .thoughtknot-ai-chip-detail {
   opacity: 0.8;
@@ -5888,6 +5888,6 @@ img.thoughtknot-picture-hidden,
   border-style: dashed;
 }
 .cm-line.thoughtknot-ai-group {
-  border-inline-start: 2px solid var(--background-modifier-border-hover);
+  border-inline-start: 2px solid var(--gn-border-hover);
   padding-inline-start: var(--gn-space-2);
 }
