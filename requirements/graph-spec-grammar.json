@@ -418,5 +418,967 @@
       "text": "// graph: g · QUERY\nMATCH (a:T)",
       "code": "GN303"
     }
-  ]
+  ],
+  "notation": {
+    "about": "The plain notation (editor spec §77, notation_readers_agree): the one source both readers follow, packages/graph-spec/src/reader/notation.js and python/graph_spec/src/graphspec/reader/notation.py. A block in the notation names format 2 on its first line; a block with no format, or format 1, is GQL as above (decision D-03). Each rule here is said once, in words a program and a person can both follow. The agreement cases are python/graph_spec/tests/notation/agreement.json: both readers read every case to its recorded reading.",
+    "format": 2,
+    "header": {
+      "form": "// graph: NAME, then any of, each after · or |: a block name, format N, spec N.M, for GRAPH",
+      "separators": [
+        "·",
+        "|"
+      ],
+      "name": "letters, digits and underscores, not starting with a digit (GN102 otherwise)",
+      "block_name": "matched in any case; a block with no block name is Things",
+      "unknown": "any other word after a separator is one problem, GN552, naming the nearest block name; it is never read as data",
+      "words_kept": "excerpt, CHANGE SET, SCHEMA NAME, schema NAME and FROM … keep the meaning the GQL header gives them; only a block name, format, spec and for are read here"
+    },
+    "blocks": [
+      {
+        "name": "Things",
+        "layer": "knowledge graph",
+        "job": "the things and the links between them",
+        "names_graph": false,
+        "old": []
+      },
+      {
+        "name": "Kinds",
+        "layer": "ontology",
+        "job": "the kinds of thing, the link types and the properties",
+        "names_graph": false,
+        "old": [
+          "SCHEMA"
+        ]
+      },
+      {
+        "name": "Lists",
+        "layer": "taxonomy",
+        "job": "lists of values, and entries under entries",
+        "names_graph": false,
+        "old": []
+      },
+      {
+        "name": "Numbers",
+        "layer": "semantic model",
+        "job": "measures, metrics, units and dimensions",
+        "names_graph": false,
+        "old": []
+      },
+      {
+        "name": "Questions",
+        "layer": "semantic layer",
+        "job": "lenses, which are saved views and filters",
+        "names_graph": false,
+        "old": [
+          "QUERY"
+        ]
+      },
+      {
+        "name": "Story",
+        "layer": "presentation",
+        "job": "steps that walk a person through the graph",
+        "names_graph": false,
+        "old": []
+      },
+      {
+        "name": "Screen",
+        "layer": "presentation",
+        "job": "how the graph is shown, as a board, graph or table",
+        "names_graph": false,
+        "old": [
+          "BOARD",
+          "SKETCH"
+        ]
+      },
+      {
+        "name": "Layout",
+        "layer": "presentation",
+        "job": "where things sit",
+        "names_graph": true,
+        "old": [
+          "LAYOUT"
+        ]
+      },
+      {
+        "name": "Looks",
+        "layer": "presentation",
+        "job": "colours, shapes and lines",
+        "names_graph": true,
+        "old": [
+          "STYLE"
+        ]
+      }
+    ],
+    "old_words": {
+      "rule": "An old role word reads as the block the table gives it. It is matched in its own case only, as the GQL header matches it, so 'schema decision@1' still names a schema and is no Kinds block (decision D-17).",
+      "retired": {
+        "TAXONOMY": "Lists",
+        "MODEL": "Numbers"
+      }
+    },
+    "layer_line": {
+      "rule": "A block the app makes opens with its header line, then a comment that names its layer and its job, written from the blocks table. Readers drop it as any comment, and never match its words (decision D-20).",
+      "form": "// BLOCK is the LAYER: JOB. For a block of the presentation: // BLOCK is part of the presentation: JOB."
+    },
+    "comment": {
+      "rule": "// starts a comment only at the start of a line or after a space, and runs to the line's end. It is never a comment inside a quoted value or straight after a colon, so https:// and ni:/// are safe. A GQL line may end with such a comment.",
+      "touching": "A // straight after other code is GN103, whose fix is to add a space before it. The comment is never moved to a line of its own, which would part a line from its AI mark."
+    },
+    "ai_mark": {
+      "rule": "A line AI wrote ends with the mark, a comment in one exact form. It is provenance on its line, never graph data (ai_mark_kept). A many-line answer carries it on its first line, and it covers the group.",
+      "forms": [
+        "// by AI: MODEL, D Month YYYY",
+        "// edited, from AI: MODEL, D Month YYYY"
+      ],
+      "months": [
+        "January",
+        "February",
+        "March",
+        "April",
+        "May",
+        "June",
+        "July",
+        "August",
+        "September",
+        "October",
+        "November",
+        "December"
+      ],
+      "example": "// by AI: claude-opus-5-5, 29 Nov 2026",
+      "month_written": "the month's full English name or its first three letters, whatever the person's language"
+    },
+    "gql_line": {
+      "rule": "A line is GQL when, after its indent, it opens with INSERT, MATCH or SET in capitals as a word, or with ( then a name in letters, digits and underscores then : or ), or with the mark gql: — or when it sits under a line that is gql: alone. Every other line is notation (decision D-07). A GQL line holds no lines: a line indented under it is read as if it were not.",
+      "keywords": [
+        "INSERT",
+        "MATCH",
+        "SET"
+      ],
+      "mark": "gql:",
+      "read": "A GQL line is read on its own by the GQL reader, as the data shortcut reads it, with one comma at its end allowed. INSERT alone is read as nothing. A MATCH or a SET in a notation block is GN563: they are read in a GQL block only.",
+      "cases": [
+        {
+          "line": "(a:Person {age: 42})",
+          "is": "gql"
+        },
+        {
+          "line": "(a)-[:KNOWS]->(b),",
+          "is": "gql"
+        },
+        {
+          "line": "gql: (b:Person {age: 30})",
+          "is": "gql"
+        },
+        {
+          "line": "INSERT (a:T)",
+          "is": "gql"
+        },
+        {
+          "line": "(b -> c),",
+          "is": "notation"
+        },
+        {
+          "line": "a (Person)",
+          "is": "notation"
+        },
+        {
+          "line": "a (age: 42)",
+          "is": "notation"
+        },
+        {
+          "line": "Bob: Person",
+          "is": "notation"
+        },
+        {
+          "line": "insertion -> b",
+          "is": "notation"
+        },
+        {
+          "line": "insert (a:T)",
+          "is": "notation"
+        }
+      ]
+    },
+    "lines": {
+      "run_on": "A line runs on into the next when a bracket it opened is still open, when it ends in an arrow, or when it ends in a backslash (the backslash is dropped). A trailing comma ends a list and never runs a line on.",
+      "unclosed": "A bracket still open at a line no deeper than the line it opened on, which does not start by closing it, is GN555: the line that opened it is unread, and reading goes on from the line that stopped it.",
+      "separators": "A comma or a semicolon ends an item; inside a bracket a new line does too. Two in a row count as one.",
+      "indent": "A line's indent is the column of its first character, a tab counting to the next multiple of 4, as Markdown counts it. A line indented under one is in its group.",
+      "markers": "An item may start with a bullet, - * or + then a space, or a number of at most 9 digits then . or ) then a space. Numbered items keep their number as their order; a longer number is no marker, and stays in the item's text; bullets and plain indent give none.",
+      "blank": "Blank lines and comment lines are skipped and end no group."
+    },
+    "arrows": {
+      "one_way": "Any run of -, – (en dash), — (em dash) or = that ends in >, or →. So ->, -->, ---->, =>, ===> and → are each one way, of any length.",
+      "both_ways": "< then any run of those, then >, or ↔. So <->, <--->, <> and ↔.",
+      "backwards": "< then a run of -, – , — or = not ended by >, or ←: one way from the right to the left. b <- c is c to b.",
+      "no_direction": "One - with a space on each side: a - b. With none, as in well-being, the dash is part of the name.",
+      "label": "-- then a space, – or — then a space (the long dashes a Mac types for --), or a dash with a space before it and a word straight after it, opens a label, read up to the next one-way arrow: a -- likes --> b, a — likes —> b and a -likes-> b are each one link of type likes, never two arrows. A bracket in the label is the link's.",
+      "in_arrow": "- then a bracket then a one-way arrow puts the link's bracket in its arrow: a -{likelihood: 3}-> b."
+    },
+    "items": {
+      "chain": "Things joined by arrows. Each arrow is a link between the things either side. a -> b -> c is a to b, and b to c.",
+      "end_bracket": "On a line with links, the brackets after the last thing, before or after its type, are the links'. A bracket in the middle, as a {Person} -> b, is the thing's before it. On a line with no link, the brackets are the thing's.",
+      "type": "A colon with a space after it, after the last thing, gives the type of each link that has no label. On a line with no link it gives the thing a kind: Alice: Person. Only a line's last item takes the lines under it, so Alice: Person, Bob gives Alice a kind.",
+      "group": "A bracket where a thing would be holds items, by braces, round or square brackets alike. Each item is read as a line is. The group stands for the first thing of each item: its leftmost thing. {a, b} -> {c, d} gives every pair: four links. A group on its own takes no kind, type or properties: {a, b} {Person}, {a, b}: Person and {a, b} is a Person are GN554.",
+      "bracket_header": "A bracket then a colon and nothing more, as {Person}:, gives each item under it that bracket.",
+      "group_header": "A name, a colon and a link type, with items indented under it, links the name to the first thing of each item: Alice: works at. A header with no type is GN559, except in Lists, where the colon gives entries.",
+      "routes": "In Questions, Story and Screen, lines indented under a line that is no header are its route: the property named in routes, holding each line as text. A key with no value, as {highlight:}, takes the lines under it in any block. Elsewhere lines under such a line are GN560.",
+      "default_type": "An arrow with no type is RELATES_TO in Things. The other blocks have no default: the type is null.",
+      "use": "A line that starts with the word use then a space names a source: use NAME@VERSION, use NAME = ADDRESS or use NAME. It sits in a Kinds or Lists block (GN564 elsewhere). An address is a name only, never fetched.",
+      "sentence": "In Kinds, a line A kind of B or A matches B, with no arrow, colon or bracket, is a link of that tk type from A to B. In Lists, A matches B is. So Person matches foaf:Person."
+    },
+    "words": {
+      "about": "A thing's kind and properties may be given in words. Asked by the owner on 30 Nov 2026: is a, is an and with are the taught forms, and the bracket forms are also read.",
+      "marks": "is a, is an, and a, and an, and with are marks only as whole words with a space or more on each side, in any case of the letters a to z (so ı and ſ are no i or s), outside quotes and brackets. So Ed IS A Person reads, and a name that holds them, as \"Coffee with milk\", needs quotes.",
+      "kind": "The first is a or is an after the name gives its kind: Bob is a Person. Each and a or and an after it adds one: Bob is a Person and an Employee. It is the bracket form Bob {Person} {Employee}.",
+      "with": "The first with after the name, or after its kind, starts its properties, to the end of the item. They are the items of a bracket: Bob is a Person with age: 42, city = Leeds is Bob {Person} {age: 42, city: Leeds}. The first key mark wins, : and = alike. Each item has a key; one with none is GN557. On a line with a link, they are the link's: Alice -> Acme : works at with since: 2021.",
+      "commas": "A comma after with stays in the properties, and only the last item before is a takes the kind and the properties: Fay, Gus is a Person with x: 1, y: 2 is two items, Fay with nothing, and Gus, a Person with x and y.",
+      "kind_of": "In Kinds, A is a kind of B is the link A kind of B, as the longest phrase wins: never a kind named kind of B.",
+      "conditions": "In a property value, as where: priority is High, is still compares, and is a is never a kind mark.",
+      "cases": [
+        {
+          "line": "Bob is a Person",
+          "is": "Bob {Person}"
+        },
+        {
+          "line": "Bob is an Employee",
+          "is": "Bob {Employee}"
+        },
+        {
+          "line": "Bob is a Person and an Employee",
+          "is": "Bob {Person} {Employee}"
+        },
+        {
+          "line": "Bob is a Person with age: 42",
+          "is": "Bob {Person} {age: 42}"
+        },
+        {
+          "line": "Bob with age: 42, city: Leeds",
+          "is": "Bob {age: 42, city: Leeds}"
+        },
+        {
+          "line": "Alice -> Acme : works at with since: 2021",
+          "is": "Alice -> Acme : works at {since: 2021}"
+        },
+        {
+          "line": "\"Coffee with milk\"",
+          "is": "\"Coffee with milk\""
+        }
+      ]
+    },
+    "routes": {
+      "Questions": "path",
+      "Story": "highlight",
+      "Screen": "arrow"
+    },
+    "lists": {
+      "entries": "In Lists, NAME: then entries, with commas between and square brackets or none, puts each entry under NAME. Lines indented under a line in Lists are entries under that line's first thing.",
+      "link": "An entry under another is a link from the narrower to the broader, of type under, as skos:broader is stored.",
+      "type": "under"
+    },
+    "brackets": {
+      "kind": "In a bracket after a thing, the first item with no key is the thing's kind. Each further bracket adds one kind. Any later item with no key is GN557, which offers it with a key.",
+      "property": "An item with a key is a property, even when its value holds an arrow. The key mark is the first colon with a space after it, or the first =. A colon with no space on either side is part of a word.",
+      "empty_key": "A key with no value takes the lines indented under the line, each as text."
+    },
+    "names": {
+      "written": "A name is the text between marks, trimmed, each tab and each run of spaces read as one space. It needs no quotes unless it holds , ; : an arrow, a bracket, // or one of the words is a, is an or with between spaces.",
+      "quotes": "A quote opens where a name or a value begins: at the line's start, after a space, or after one of , ; { } ( ) [ ] : = >. The marks are \" and ' and the curly “ ” and ‘ ’, each closed by its own pair. A closing mark written twice is one mark of the text, as in a spreadsheet.",
+      "identity": "Two names are one thing when they match after Unicode NFC, then lower case (Unicode's default mapping: toLowerCase in JavaScript, str.lower in Python), then each run of spaces and underscores read as one space, then trimming. So open_risk is open risk, and never openrisk (name_identity).",
+      "first_written": "A thing keeps the name it was first written with.",
+      "prefix": "A word NAME:WORD, a colon with no space either side, is a term from source NAME. It is read only when a use line in the block names NAME, or NAME is tk; otherwise it is GN558, which offers NAME: WORD."
+    },
+    "values": [
+      {
+        "type": "text",
+        "shape": "quoted, or anything not below",
+        "example": "Leeds"
+      },
+      {
+        "type": "number",
+        "shape": "digits, a - allowed before, a point and digits allowed after; kept as written, so a large whole number stays exact",
+        "example": "-3.5"
+      },
+      {
+        "type": "boolean",
+        "shape": "yes, no, true or false, in any case of the letters a to z",
+        "example": "yes"
+      },
+      {
+        "type": "date",
+        "shape": "YYYY-MM-DD, a real day (GN562 otherwise)",
+        "example": "2026-11-29"
+      },
+      {
+        "type": "time",
+        "shape": "H:MM or HH:MM, :SS allowed, a real time (GN562 otherwise)",
+        "example": "10:30"
+      },
+      {
+        "type": "link",
+        "shape": "http:// or https:// then no space",
+        "example": "https://xmlns.com/foaf/0.1/"
+      },
+      {
+        "type": "list",
+        "shape": "square brackets round values with commas between; never looked up as kinds",
+        "example": "[red, blue]"
+      }
+    ],
+    "reading": {
+      "about": "What a reader gives for one block: the same JSON from both, which the agreement cases hold. A thing or a link keeps the line it was first written on.",
+      "shape": "{graph, block, format, things: [{name, kinds, props, line}], links: [{from, type, to, direction, props, order, line}], uses: [{name, version, address, line}], problems: [{line, code}]}",
+      "value": "each value as [type, value]: the value is the text for text, number, date, time and link, true or false for boolean, and a list of values for list. A GQL line's values are the GQL reader's, so it may also give datetime, and a number such as 1e3",
+      "direction": [
+        "one",
+        "both",
+        "none"
+      ],
+      "merge": "A thing written again gains the kinds it did not have, and each property written again takes the later value.",
+      "unread": "A line with a problem it cannot be read past is unread: it adds nothing, its problem is given with its line, the lines under it go with it, and every other line is still read (decision D-13)."
+    },
+    "limits": {
+      "about": "First values, tuned in SL2a (notation_limits). Over a limit the item is refused with its line named, and the rest still reads (decision D-14). Line length stays unlimited. These are apart from the GQL reader's nesting of paths, LIMITS.nesting.",
+      "group_nesting": {
+        "limit": 16,
+        "code": "GN565",
+        "counts": "groups inside groups, by brackets and by indent alike, and a list value inside a list value"
+      },
+      "list_depth": {
+        "limit": 32,
+        "code": "GN566",
+        "counts": "the links of type under in one chain, in a Lists block"
+      },
+      "subkind_chain": {
+        "limit": 32,
+        "code": "GN567",
+        "counts": "the links of type kind of (or SUBKIND_OF) in one chain, in a Kinds block"
+      },
+      "use_chain": {
+        "limit": 8,
+        "code": "GN568",
+        "counts": "sources reached through use lines, one from another; checked where sources resolve (use_line)"
+      },
+      "metric": "each metric is worked out once per draw (checked where metrics are drawn, metric_named)"
+    },
+    "taught": {
+      "about": "One form taught for each job (notation_taught_form, decision D-19). Every other form still reads. The card's table is this one less the rows marked answer: false. Asked by the owner on 30 Nov 2026: a kind and properties are taught in words, is a and with; the bracket forms are also read.",
+      "rows": [
+        {
+          "block": "Things",
+          "job": "a link",
+          "form": "a -> b",
+          "answer": true
+        },
+        {
+          "block": "Things",
+          "job": "a two-way link",
+          "form": "a <-> b",
+          "answer": true
+        },
+        {
+          "block": "Things",
+          "job": "no direction",
+          "form": "a - b",
+          "answer": true
+        },
+        {
+          "block": "Things",
+          "job": "a thing and its kind",
+          "form": "a is a Person with age: 42",
+          "answer": true
+        },
+        {
+          "block": "Things",
+          "job": "a group",
+          "form": "Alice: works at\n  - Acme\n  - Beta",
+          "answer": false
+        },
+        {
+          "block": "Kinds",
+          "job": "a kind",
+          "form": "Person is a Kind",
+          "answer": true
+        },
+        {
+          "block": "Kinds",
+          "job": "a kind tree",
+          "form": "Task -> Work : kind of",
+          "answer": true
+        },
+        {
+          "block": "Kinds",
+          "job": "a standard match",
+          "form": "use foaf = https://xmlns.com/foaf/0.1/\nPerson matches foaf:Person",
+          "answer": true
+        },
+        {
+          "block": "Lists",
+          "job": "entries",
+          "form": "Priority: High, Medium, Low",
+          "answer": true
+        },
+        {
+          "block": "Lists",
+          "job": "entries under one",
+          "form": "Asia: Japan, Turkey",
+          "answer": true
+        },
+        {
+          "block": "Numbers",
+          "job": "a measure",
+          "form": "total cost is a Measure with sum: cost, unit: GBP",
+          "answer": true
+        },
+        {
+          "block": "Questions",
+          "job": "a lens",
+          "form": "urgent is a Lens with show: Task, where: priority is High",
+          "answer": true
+        },
+        {
+          "block": "Questions",
+          "job": "a route",
+          "form": "works near is a Lens with show: Person\n  - Person -> Company -> City",
+          "answer": false
+        },
+        {
+          "block": "Story",
+          "job": "steps",
+          "form": "Onboarding: step\n  1. step 1\n  2. step 2",
+          "answer": false
+        },
+        {
+          "block": "Screen",
+          "job": "a screen",
+          "form": "list is a Screen with as: table, show: people",
+          "answer": true
+        },
+        {
+          "block": "Layout",
+          "job": "a placement",
+          "form": "a -> b : left of",
+          "answer": true
+        },
+        {
+          "block": "Looks",
+          "job": "a look",
+          "form": "late with colour: red, shape: diamond",
+          "answer": true
+        }
+      ]
+    },
+    "tk": {
+      "about": "The built-in words of each block: a vocabulary called tk that is always used. No word is reserved: the block picks its own vocabulary first, and a person's own word of the same name is flagged, tk:WORD saying which. They carry the notation's format.",
+      "format": 2,
+      "Things": {
+        "kinds": [
+          "DataSet"
+        ],
+        "links": [],
+        "properties": [
+          "file",
+          "key",
+          "also"
+        ]
+      },
+      "Kinds": {
+        "kinds": [
+          "Kind",
+          "LinkType",
+          "Property"
+        ],
+        "links": [
+          "kind of",
+          "matches"
+        ],
+        "properties": [
+          "from",
+          "to",
+          "back",
+          "direction",
+          "of",
+          "type",
+          "values",
+          "required",
+          "use"
+        ]
+      },
+      "Lists": {
+        "kinds": [
+          "List"
+        ],
+        "links": [
+          "under"
+        ],
+        "properties": [
+          "also",
+          "order",
+          "matches"
+        ]
+      },
+      "Numbers": {
+        "kinds": [
+          "Measure",
+          "Metric",
+          "Dimension",
+          "Calculated",
+          "Quantity",
+          "Column"
+        ],
+        "links": [],
+        "properties": [
+          "sum",
+          "count",
+          "average",
+          "least",
+          "most",
+          "where",
+          "formula",
+          "unit",
+          "role",
+          "measure",
+          "of"
+        ]
+      },
+      "Questions": {
+        "kinds": [
+          "Lens",
+          "Question"
+        ],
+        "links": [],
+        "properties": [
+          "show",
+          "where",
+          "by",
+          "path",
+          "mode",
+          "words",
+          "lens",
+          "sort",
+          "limit"
+        ]
+      },
+      "Story": {
+        "kinds": [
+          "Story",
+          "Step"
+        ],
+        "links": [
+          "step"
+        ],
+        "properties": [
+          "of",
+          "show",
+          "add",
+          "highlight",
+          "zoom"
+        ]
+      },
+      "Screen": {
+        "kinds": [
+          "Screen",
+          "Sketch"
+        ],
+        "links": [],
+        "properties": [
+          "as",
+          "by",
+          "show",
+          "arrow"
+        ]
+      },
+      "Layout": {
+        "kinds": [
+          "Frame",
+          "Row",
+          "Column"
+        ],
+        "links": [
+          "left of",
+          "above",
+          "below",
+          "near",
+          "far from"
+        ],
+        "properties": [
+          "at",
+          "pinned",
+          "x",
+          "y",
+          "holds",
+          "layout",
+          "root",
+          "by",
+          "side"
+        ]
+      },
+      "Looks": {
+        "kinds": [],
+        "links": [],
+        "properties": [
+          "colour",
+          "shape",
+          "icon",
+          "line",
+          "weight",
+          "size",
+          "badge",
+          "theme"
+        ]
+      },
+      "built_in_things": {
+        "Layout": [
+          "the graph"
+        ],
+        "Looks": [
+          "the graph"
+        ]
+      }
+    },
+    "conditions": {
+      "about": "A condition, as in where, is written in the calculation language. Every phrase means one mark of a fixed core, and the longest phrase wins. is is only the condition word. A condition that cannot be read shows nothing, with the reason.",
+      "core": [
+        "=",
+        "≠",
+        "<",
+        "≤",
+        ">",
+        "≥",
+        "within",
+        "contains",
+        "and",
+        "or",
+        "not"
+      ],
+      "typed": [
+        {
+          "typed": "=",
+          "core": "="
+        },
+        {
+          "typed": "<>",
+          "core": "≠"
+        },
+        {
+          "typed": "!=",
+          "core": "≠"
+        },
+        {
+          "typed": "<",
+          "core": "<"
+        },
+        {
+          "typed": "<=",
+          "core": "≤"
+        },
+        {
+          "typed": ">",
+          "core": ">"
+        },
+        {
+          "typed": ">=",
+          "core": "≥"
+        },
+        {
+          "typed": "at most",
+          "core": "≤"
+        },
+        {
+          "typed": "at least",
+          "core": "≥"
+        },
+        {
+          "typed": "is",
+          "core": "="
+        },
+        {
+          "typed": "is not",
+          "core": "≠"
+        },
+        {
+          "typed": "over",
+          "core": ">"
+        },
+        {
+          "typed": "part of",
+          "core": "within"
+        }
+      ]
+    },
+    "phrases": {
+      "about": "The starter phrases, each mapped to one mark of the notation in one block. The longest phrase wins, and the phrase picks the block. A tk phrase cannot be redefined; a vault's own live in a file the note names by use.",
+      "starter": [
+        {
+          "block": "Things",
+          "phrase": "is a",
+          "mark": "kind, in the core notation: no phrase is needed",
+          "example": "Alice is a Person"
+        },
+        {
+          "block": "Things",
+          "phrase": "is also known as",
+          "mark": "also",
+          "example": "Alice with also: Ali"
+        },
+        {
+          "block": "Things",
+          "phrase": "works at",
+          "mark": "link",
+          "example": "Alice -> Acme : works at"
+        },
+        {
+          "block": "Things",
+          "phrase": "'s … is",
+          "mark": "property",
+          "example": "Alice with age: 42"
+        },
+        {
+          "block": "Things",
+          "phrase": "and … are married",
+          "mark": "two-way link",
+          "example": "Alice <-> Bob : married to"
+        },
+        {
+          "block": "Things",
+          "phrase": "is near",
+          "mark": "link with no direction",
+          "example": "Leeds - York : near"
+        },
+        {
+          "block": "Kinds",
+          "phrase": "is a kind of",
+          "mark": "kind of",
+          "example": "Manager -> Person : kind of"
+        },
+        {
+          "block": "Kinds",
+          "phrase": "every … has a",
+          "mark": "required property",
+          "example": "due date is a Property with of: Task, required: yes"
+        },
+        {
+          "block": "Kinds",
+          "phrase": "goes from … to",
+          "mark": "link type ends",
+          "example": "works at is a LinkType with from: Person, to: Company"
+        },
+        {
+          "block": "Kinds",
+          "phrase": "is the same as",
+          "mark": "matches",
+          "example": "Person matches foaf:Person"
+        },
+        {
+          "block": "Lists",
+          "phrase": "is part of",
+          "mark": "under",
+          "example": "Europe: UK"
+        },
+        {
+          "block": "Lists",
+          "phrase": "is in",
+          "mark": "under",
+          "example": "Europe: UK"
+        },
+        {
+          "block": "Lists",
+          "phrase": "belongs to",
+          "mark": "under",
+          "example": "Europe: UK"
+        },
+        {
+          "block": "Lists",
+          "phrase": "is one of",
+          "mark": "entries",
+          "example": "Priority: High, Medium, Low"
+        },
+        {
+          "block": "Lists",
+          "phrase": "is also called",
+          "mark": "also",
+          "example": "UK with also: Britain"
+        },
+        {
+          "block": "Lists",
+          "phrase": "comes before",
+          "mark": "order",
+          "example": "Priority is a List with order: fixed"
+        },
+        {
+          "block": "Numbers",
+          "phrase": "is the sum of",
+          "mark": "sum",
+          "example": "total cost is a Measure with sum: cost"
+        },
+        {
+          "block": "Numbers",
+          "phrase": "the number of",
+          "mark": "count",
+          "example": "{Measure, count: Task}"
+        },
+        {
+          "block": "Numbers",
+          "phrase": "per",
+          "mark": "by",
+          "example": "by: month"
+        },
+        {
+          "block": "Numbers",
+          "phrase": "is in",
+          "mark": "unit",
+          "example": "{unit: GBP}"
+        },
+        {
+          "block": "Questions",
+          "phrase": "show … where",
+          "mark": "where",
+          "example": "{Lens, show: Task, where: priority is High}"
+        },
+        {
+          "block": "Questions",
+          "phrase": "by",
+          "mark": "by",
+          "example": "{Lens, show: Task, by: Region}"
+        },
+        {
+          "block": "Questions",
+          "phrase": "the top … busiest",
+          "mark": "sort and limit",
+          "example": "{Lens, show: Person, sort: most tasks, limit: 5}"
+        },
+        {
+          "block": "Story",
+          "phrase": "first",
+          "mark": "order",
+          "example": "1. sign up"
+        },
+        {
+          "block": "Story",
+          "phrase": "then",
+          "mark": "order",
+          "example": "2. confirm"
+        },
+        {
+          "block": "Story",
+          "phrase": "highlight",
+          "mark": "highlight",
+          "example": "{Step, highlight: Alice}"
+        },
+        {
+          "block": "Screen",
+          "phrase": "show it as",
+          "mark": "as",
+          "example": "{Screen, as: table}"
+        },
+        {
+          "block": "Layout",
+          "phrase": "is above",
+          "mark": "above",
+          "example": "Alice -> Bob : above"
+        },
+        {
+          "block": "Looks",
+          "phrase": "are … and",
+          "mark": "look",
+          "example": "late with colour: red, weight: bold"
+        }
+      ]
+    },
+    "problems": {
+      "about": "The notation's own problems, from GN551, a run neither the GQL table nor the drawing table (packages/core/src/drawing-problem-codes.json) uses. A code is never reused. level error: the line is unread; level warning: the line is read and the problem shown below it. GN101, GN102, GN103, GN106 and GN107 keep the meaning of the GQL table (packages/graph-spec/src/reader/problem-codes.json), and a GQL line's own refusal keeps its GQL code.",
+      "codes": [
+        {
+          "code": "GN551",
+          "level": "warning",
+          "says": "a block in the notation names its format: add · format 2 to its first line"
+        },
+        {
+          "code": "GN552",
+          "level": "error",
+          "says": "the graph line names no block called WORD: the nearest block name is offered"
+        },
+        {
+          "code": "GN553",
+          "level": "error",
+          "says": "the graph line names two blocks: keep one"
+        },
+        {
+          "code": "GN554",
+          "level": "error",
+          "says": "the line cannot be read here: the place it stops is named"
+        },
+        {
+          "code": "GN555",
+          "level": "error",
+          "says": "a bracket opened on this line is never closed"
+        },
+        {
+          "code": "GN556",
+          "level": "error",
+          "says": "a bracket is closed that was never opened"
+        },
+        {
+          "code": "GN557",
+          "level": "error",
+          "says": "an item after the kind needs a key: KEY: VALUE"
+        },
+        {
+          "code": "GN558",
+          "level": "error",
+          "says": "NAME: is no source a use line names: write NAME: WORD, or add use NAME"
+        },
+        {
+          "code": "GN559",
+          "level": "error",
+          "says": "a group header needs a link type after its colon"
+        },
+        {
+          "code": "GN560",
+          "level": "error",
+          "says": "lines are indented under a line that takes none"
+        },
+        {
+          "code": "GN561",
+          "level": "error",
+          "says": "a quote is never closed"
+        },
+        {
+          "code": "GN562",
+          "level": "error",
+          "says": "a value has the shape of a date or a time but is no real one"
+        },
+        {
+          "code": "GN563",
+          "level": "error",
+          "says": "a MATCH or a SET is read only in a GQL block"
+        },
+        {
+          "code": "GN564",
+          "level": "error",
+          "says": "a use line sits outside a Kinds or Lists block: move it to one"
+        },
+        {
+          "code": "GN565",
+          "level": "error",
+          "says": "groups nest more than 16 deep"
+        },
+        {
+          "code": "GN566",
+          "level": "error",
+          "says": "a list runs more than 32 entries deep"
+        },
+        {
+          "code": "GN567",
+          "level": "error",
+          "says": "a kind of chain runs more than 32 deep"
+        },
+        {
+          "code": "GN568",
+          "level": "error",
+          "says": "use lines reach more than 8 sources deep"
+        }
+      ]
+    }
+  }
 }

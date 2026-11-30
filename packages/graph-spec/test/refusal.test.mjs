@@ -38,9 +38,13 @@ const codesUsed = () =>
 
 describe('every refusal has its code', () => {
   test('every throw is a reader problem, a Refusal by its code, or a LayoutError by its code', () => {
+    // the plain notation's reader throws an unread line, with its code, only to catch it: readNotation never throws
+    const unread = (file, thrown) =>
+      file.startsWith(join('reader', 'notation') + '/') && /^(new Unread\(|this\.fail\()/.test(thrown);
     const bare = throws().filter(
-      ({ thrown }) =>
-        !/^(new (ProfileError|IdNotTextError)\(|refused\(\s*'|refusal\(|new LayoutError\(\s*')/.test(thrown),
+      ({ file, thrown }) =>
+        !/^(new (ProfileError|IdNotTextError)\(|refused\(\s*'|refusal\(|new LayoutError\(\s*')/.test(thrown) &&
+        !unread(file, thrown),
     );
     assert.deepEqual(
       bare.map(({ file, thrown }) => `${file}: ${thrown}`),

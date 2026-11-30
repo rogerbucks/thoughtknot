@@ -34,12 +34,12 @@ under the header of its block.
 
 ```text
 // graph: answer · Kinds · format 1
-Person {Kind}
-Company {Kind}
-works at {LinkType, from: Person, to: Company}
+Person is a Kind
+Company is a Kind
+works at is a LinkType with from: Person, to: Company
 // graph: answer · format 1
-Alice {Person, city: Leeds}
-Acme {Company}
+Alice is a Person with city: Leeds
+Acme is a Company
 Alice -> Acme : works at
 ```
 
@@ -86,33 +86,35 @@ Write only these forms. Other forms read, but are not used in an answer.
 
 | Block     | Job                  | Form                                                   |
 | --------- | -------------------- | ------------------------------------------------------ |
-| Things    | a thing and its kind | `Alice {Person, age: 42}`                              |
+| Things    | a thing and its kind | `Alice is a Person with age: 42`                       |
 | Things    | a link               | `Alice -> Acme`                                        |
 | Things    | a link with a type   | `Alice -> Acme : works at`                             |
 | Things    | a two-way link       | `Alice <-> Bob`                                        |
-| Things    | a link's property    | `Alice -> Acme : works at {since: 2021}`               |
-| Kinds     | a kind               | `Person {Kind}`                                        |
+| Things    | a link's property    | `Alice -> Acme : works at with since: 2021`            |
+| Kinds     | a kind               | `Person is a Kind`                                     |
 | Kinds     | a kind tree          | `Employee -> Person : kind of`                         |
-| Kinds     | a link type          | `works at {LinkType, from: Person, to: Company}`       |
-| Kinds     | a property           | `age {Property, of: Person, type: number}`             |
-| Kinds     | a property from list | `priority {Property, of: Task, values: Priority}`      |
-| Lists     | a list               | `Priority {List, order: fixed}`                        |
+| Kinds     | a link type          | `works at is a LinkType with from: Person, to: Company` |
+| Kinds     | a property           | `age is a Property with of: Person, type: number`      |
+| Kinds     | a property from list | `priority is a Property with of: Task, values: Priority` |
+| Lists     | a list               | `Priority is a List with order: fixed`                 |
 | Lists     | entries              | `Priority: High, Medium, Low`                          |
 | Lists     | entries under one    | `Europe: United Kingdom, France`                       |
-| Numbers   | a measure            | `total cost {Measure, sum: cost, unit: GBP}`           |
-| Numbers   | a count              | `head count {Measure, count: Person}`                  |
-| Numbers   | worked out           | `cost per head {Calculated, of: Person, formula: "total cost / head count"}` |
-| Questions | a lens               | `urgent {Lens, show: Task, where: priority is High}`   |
-| Story     | a step               | `step 1 {Step, show: [Alice, Acme]}`                   |
-| Screen    | a screen             | `list {Screen, as: table, show: people}`               |
+| Numbers   | a measure            | `total cost is a Measure with sum: cost, unit: GBP`    |
+| Numbers   | a count              | `head count is a Measure with count: Person`           |
+| Numbers   | worked out           | `cost per head is a Calculated with of: Person, formula: "total cost / head count"` |
+| Questions | a lens               | `urgent is a Lens with show: Task, where: priority is High` |
+| Story     | a step               | `step 1 is a Step with show: [Alice, Acme]`            |
+| Screen    | a screen             | `list is a Screen with as: table, show: people`        |
 | Layout    | a placement          | `Alice -> Acme : left of`                              |
-| Looks     | a look               | `Person {colour: blue, shape: circle}`                 |
+| Looks     | a look               | `Person with colour: blue, shape: circle`              |
 
 Do not use groups, outlines, chains or several items on one line. Write each item on its own line.
 
 ### Names
 
 - **A name is plain words.** `Alice`, `works at` and `United Kingdom` need no quotes.
+- **A kind and properties are written in words.** `is a` or `is an` gives the kind, and `with` starts the
+  properties. A name that holds `is a`, `is an` or `with` between spaces is quoted, as `"Coffee with milk"`.
 - **Case and spacing do not matter.** `Works At`, `works_at` and `works  at` are one name. Write each name the same way
   every time.
 - **A kind starts with a capital.** `Person`, `Company`, `Task`.
@@ -186,11 +188,11 @@ same lines, each with its block. The example answer above, held to the schema, i
 {
   "format": 1,
   "lines": [
-    { "block": "Kinds", "line": "Person {Kind}" },
-    { "block": "Kinds", "line": "Company {Kind}" },
-    { "block": "Kinds", "line": "works at {LinkType, from: Person, to: Company}" },
-    { "block": "Things", "line": "Alice {Person, city: Leeds}" },
-    { "block": "Things", "line": "Acme {Company}" },
+    { "block": "Kinds", "line": "Person is a Kind" },
+    { "block": "Kinds", "line": "Company is a Kind" },
+    { "block": "Kinds", "line": "works at is a LinkType with from: Person, to: Company" },
+    { "block": "Things", "line": "Alice is a Person with city: Leeds" },
+    { "block": "Things", "line": "Acme is a Company" },
     { "block": "Things", "line": "Alice -> Acme : works at" }
   ]
 }
