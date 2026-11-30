@@ -86,10 +86,12 @@ test('a block missing a comma between two complete patterns on separate lines re
 test('every missing comma is reported, a comment or blank lines between them notwithstanding', () => {
   const block = '// graph: g\n(a:T)\n\n// the second\n(b:T)\n// before the link\n(a)-[:R]->(b)';
   assert.deepEqual(js(block).commas, [2, 5]);
-  assert.ok(
-    'refused' in js('// graph: g\n(a:T)   // a comment after code\n(b:T)'),
-    'a comment after code is outside the profile, as before',
+  assert.deepEqual(
+    js('// graph: g\n(a:T)   // a comment after code\n(b:T)').commas,
+    [2],
+    'a comment after code and a space ends its line (comment_after_space)',
   );
+  assert.ok('refused' in js('// graph: g\n(a:T)// straight after code\n(b:T)'), 'one straight after code is refused');
 });
 
 test('patterns on one line with no comma are still refused: only a line break stands for the comma', () => {

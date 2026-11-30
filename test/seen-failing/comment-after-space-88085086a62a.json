@@ -1,0 +1,6 @@
+{
+  "file": "test/comment-after-space.test.js",
+  "test": "a GQL line > a // inside a quoted value is text, not a comment",
+  "seen_failing_first": false,
+  "evidence": "Pins what already held: a // inside a quoted value was always text. It guards the new trailing comment against cutting a value."
+}

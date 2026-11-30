@@ -21,7 +21,11 @@ const readerFiles = () =>
     'site/index.html',
     'site/words.json',
     ...walk('wiki').filter((f) => f.endsWith('.md')),
-    ...walk('docs').filter((f) => f.endsWith('.md') && !f.endsWith('.local.md')),
+    // the editor spec written out as notation is the spec's own words, which requirements/ has and this test skips
+    ...walk('docs').filter(
+      (f) =>
+        f.endsWith('.md') && !f.endsWith('.local.md') && !f.startsWith('docs/design/editor-requirements.notation/'),
+    ),
     ...walk('packages').filter((f) => /\/GUIDE\.md$/.test(f)),
   ].filter((f) => !f.includes('node_modules'));
 

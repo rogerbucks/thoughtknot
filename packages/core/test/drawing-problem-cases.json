@@ -8,8 +8,8 @@
       "readers": ["core", "py"]
     },
     {
-      "name": "a comment after code on its line",
-      "blocks": ["// graph: g\nINSERT (a:Thing {text: 'A'}) // the first"],
+      "name": "a comment straight after code on its line",
+      "blocks": ["// graph: g\nINSERT (a:Thing {text: 'A'})// the first"],
       "codes": ["GN103"],
       "readers": ["core", "py"]
     },

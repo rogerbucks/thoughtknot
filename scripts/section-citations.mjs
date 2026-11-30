@@ -22,7 +22,7 @@ const NAMED = /(?:\b(?:GS|ES)|\b[Gg]raph spec(?:'s)?|\b[Ee]ditor spec(?:'s)?)\s*
 const TEXT = /\.(md|ya?ml|js|mjs|cjs|ts|py|json|gql)$/;
 // Not ours to rewrite: the owner's conformance suite, fixtures, generated files and the record itself.
 const SKIP =
-  /^(python\/graph_spec\/conformance\/|packages\/core\/test\/fixtures\/|test\/(tests-first|seen-failing)\/|public-api\.json$|package-lock\.json$|quality\/bare-section-citations\.json$)/;
+  /^(python\/graph_spec\/conformance\/|packages\/core\/test\/fixtures\/|test\/(tests-first|seen-failing)\/|docs\/design\/editor-requirements\.notation\/|public-api\.json$|package-lock\.json$|quality\/bare-section-citations\.json$)/;
 
 /** The repository's text files, as repo-relative paths. */
 export const textFiles = (root = ROOT) =>

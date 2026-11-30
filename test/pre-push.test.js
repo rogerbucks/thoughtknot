@@ -11,6 +11,7 @@
 // - The build status runs for a pull request's checks alone, and skips a CI run that was cancelled.
 // - The hook can be skipped in an emergency, and on a change that reaches everything it runs the whole suite once.
 // - The lint and each project of the type check run at once, after the build; the type check is package.json's own.
+// - A tree whose checks all passed here is not checked again, and any change to it, or to them, is.
 // - Its steps get none of git's hook variables, such as GIT_DIR, nor the signing keys.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,6 +25,7 @@ import {
   SUITE_STEP,
   desktopPaths,
   matches,
+  passKey,
   prePushPlan,
   stepEnv,
   typecheckSteps,
@@ -77,6 +79,22 @@ describe('the pre-push hook', () => {
       whole: true,
     });
     assert.equal(py.steps.at(-1)[0], 'Python tests');
+  });
+
+  test('keys a passed tree by the tree, every check, Node and the system, and never a checkout with changes', () => {
+    const steps = [['build', 'npm', 'run', 'build']];
+    const key = passKey({ tree: 't1', dirty: false, steps, node: 'v26', platform: 'darwin' });
+    assert.match(key, /^[0-9a-f]{64}$/);
+    assert.equal(passKey({ tree: 't1', dirty: false, steps, node: 'v26', platform: 'darwin' }), key);
+    for (const other of [
+      { tree: 't2', dirty: false, steps, node: 'v26', platform: 'darwin' },
+      { tree: 't1', dirty: false, steps: [['build', 'npm', 'run', 'lint']], node: 'v26', platform: 'darwin' },
+      { tree: 't1', dirty: false, steps, node: 'v27', platform: 'darwin' },
+      { tree: 't1', dirty: false, steps, node: 'v26', platform: 'linux' },
+    ])
+      assert.notEqual(passKey(other), key, JSON.stringify(other));
+    assert.equal(passKey({ tree: 't1', dirty: true, steps }), null, 'a checkout with changes is checked every time');
+    assert.match(read('scripts/pre-push.mjs'), /THOUGHTKNOT_PRE_PUSH_AGAIN/, 'and a way to check again on purpose');
   });
 
   test('is skipped in an emergency with THOUGHTKNOT_SKIP_PRE_PUSH=1, and says so', () => {
