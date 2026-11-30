@@ -2,19 +2,24 @@
 // The whole JavaScript suite in one run, slowest files first, within a memory budget (Roger, 30 Nov 2026). It runs
 // every file `node --test` would choose, by Node's own pattern, each in a process of its own, as `node --test` does.
 // Only the order and how many run at once change, never which files run or what they check.
-// One difference a test could see: each file runs in a `run()` of its own. So NODE_TEST_WORKER_ID is 1 in every
-// file, where `node --test` numbers them. No test reads it (30 Nov 2026).
+// Each file runs in a `node --test` of its own, with the timeout package.json gives `npm test`. So a file runs as it
+// would alone, and its exit code is its result. One difference a test could see: NODE_TEST_WORKER_ID is 1 in every
+// file, where one `node --test` of the whole suite numbers them. No test reads it (30 Nov 2026).
 //
 // Why: the pre-push hook ran the suite in six parts, one after another, three files at a time. Each part waited on its
 // own slowest file, and one part sat for about 40 minutes on a busy Mac. Run whole, Node starts a file per core less
 // one. Then the memory-heavy files met, and the run went over its 8 GB ceiling (30 Nov 2026). `--test-shard` splits by
 // count, so one part can draw six browser files at once. CI's part 2 of 7 reached 8288 MB that way (29 Nov 2026).
 //
-// So each file is started by itself, through node:test's own `run()`, as soon as a slot is free. It must also fit in
+// So each file is started by itself as soon as a slot is free. It must also fit in
 // the memory budget: its measured peak, added to those of the files running, stays within BUDGET_MB. The slowest start
 // first, so the run does not end waiting on one long file started last. The times and peaks are measured ones, kept in
 // scripts/suite-weights.json. A file not in it is taken to need GUESS_MB, and starts after the measured ones. A file
 // bigger than the whole budget runs alone.
+//
+// node:test's own `run()`, several at once in this process, never ended on CI's Node 24 (30 Nov 2026). The run then
+// stopped with code 13, the event loop empty, and no test failed. A process per file always ends: its exit is seen.
+// A file whose process ends without its report, killed or crashed, fails the run and is named.
 //
 // CI splits the suite over several machines (ci.yml). `--shard N/M` gives machine N its part. The parts are made
 // from the same measured times, so each part takes about as long as the others. `--test-shard` split by count
@@ -30,17 +35,17 @@
 //   node scripts/suite-run.mjs test/a.test.js test/b.test.js           only these files, as `node --test` takes them.
 //
 // Writes: nothing, but with --record scripts/suite-weights.json.
-import { createWriteStream, globSync, readFileSync, writeFileSync } from 'node:fs';
-import { finished } from 'node:stream/promises';
-import { dirname, join, relative, resolve } from 'node:path';
-import { run } from 'node:test';
-import { spec } from 'node:test/reporters';
-import { fileURLToPath } from 'node:url';
-import quietReporter from './quiet-reporter.mjs';
+import { spawn } from 'node:child_process';
+import { appendFileSync, globSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** Where the measured times and peaks are kept, under the folder whose suite runs. */
 const weightsOf = (root) => join(root, 'scripts/suite-weights.json');
+/** The quiet reporter each file's run prints through, by URL, so it is found from any folder. */
+const QUIET = pathToFileURL(join(ROOT, 'scripts/quiet-reporter.mjs')).href;
 
 /**
  * The files `node --test` runs when it is given none: Node's own default pattern (kDefaultPattern in its test runner,
@@ -151,21 +156,74 @@ export async function* pooled(files, weights, start, limits = {}) {
   }
 }
 
+/** The last line of a quiet report: `ok N tests`, perhaps with skipped and todo, or `FAIL F of N tests`. */
+const LAST_LINE = /^(?:ok (\d+) tests(?:, (\d+) skipped)?(?:, (\d+) todo)?|FAIL (\d+) of (\d+) tests)$/;
+
 /**
- * The run's outcome from its events, kept in `outcome` as they pass. `ended` counts the runs that reported their end,
- * by a summary with no file. `ok` is false once one did not succeed. `seconds` holds each file's time.
+ * What one file's run said: its tests, failed, skipped and todo, from the quiet report's last line, and the text before
+ * it. `ended` is false when that line is missing: the run stopped before it could report.
  */
-export async function* watched(source, outcome, cwd = ROOT) {
-  for await (const event of source) {
-    const { type, data } = event;
-    if (type === 'test:summary' && data.file === undefined) {
-      outcome.ended++;
-      if (!data.success) outcome.ok = false;
-    } else if (type === 'test:complete' && data.nesting === 0 && data.file && data.name === relative(cwd, data.file)) {
-      outcome.seconds[data.name] = (data.details?.duration_ms ?? 0) / 1000;
-    }
-    yield event;
+export function heard(stdout) {
+  const lines = stdout.replace(/\n$/, '').split('\n');
+  const m = LAST_LINE.exec(lines.at(-1) ?? '');
+  if (!m) return { ended: false, tests: 0, failed: 0, skipped: 0, todo: 0, text: stdout };
+  const n = (x) => Number(x ?? 0);
+  const text = lines.slice(0, -1).join('\n');
+  if (m[4]) return { ended: true, tests: n(m[5]), failed: n(m[4]), skipped: 0, todo: 0, text };
+  return { ended: true, tests: n(m[1]), failed: 0, skipped: n(m[2]), todo: n(m[3]), text };
+}
+
+/**
+ * Adds one file's result, `{ file, code, signal, stdout, seconds }`, to `outcome`, and gives the text to print for it.
+ * A file passes only when its run exits 0 and reports its end. Anything else fails the run, and is named.
+ */
+export function tally(outcome, { file, code, signal, stdout, seconds }) {
+  const said = heard(stdout);
+  outcome.files++;
+  outcome.tests += said.tests;
+  outcome.failed += said.failed;
+  outcome.skipped += said.skipped;
+  outcome.todo += said.todo;
+  outcome.seconds[file] = seconds;
+  const how = signal ? `was stopped by ${signal}` : `exited with code ${code}`;
+  let out = said.failed ? `${said.text}\n` : '';
+  if (!said.ended || (code !== 0 && !said.failed)) {
+    // a run that died without its report, or failed with no failing test, is one failure of its own
+    outcome.failed++;
+    out += `${file}  the file's run ${how} without reporting a failing test${said.ended ? '' : ', or its end'}\n`;
+    if (!said.ended && stdout.trim()) out += `${stdout.trim().split('\n').slice(-20).join('\n')}\n`;
   }
+  if (code !== 0 || !said.ended) outcome.ok = false;
+  return out;
+}
+
+/** The last line of the whole run, as the quiet reporter writes it for one run. */
+export function lastLine({ tests, failed, skipped, todo }) {
+  const extras = `${skipped ? `, ${skipped} skipped` : ''}${todo ? `, ${todo} todo` : ''}`;
+  return failed ? `FAIL ${failed} of ${tests} tests\n` : `ok ${tests} tests${extras}\n`;
+}
+
+/**
+ * Runs `file` from `root` in a `node --test` of its own, printing through the quiet reporter. Node's spec report is
+ * kept in `report` when one is given. Gives one result when the process has ended, however it ends.
+ */
+export async function* runFile(file, root, report) {
+  const { NODE_TEST_CONTEXT: _context, ...env } = process.env;
+  const args = ['--test', '--test-timeout=300000', `--test-reporter=${QUIET}`, '--test-reporter-destination=stdout'];
+  if (report) args.push('--test-reporter=spec', `--test-reporter-destination=${report}`);
+  const began = Date.now();
+  const child = spawn(process.execPath, [...args, file], { cwd: root, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  let stdout = '';
+  child.stdout.setEncoding('utf8');
+  child.stdout.on('data', (text) => (stdout += text));
+  const { code, signal } = await new Promise((resolve) => {
+    child.once('error', (error) => {
+      stdout += `\n${error.message}`;
+      resolve({ code: 1, signal: null });
+    });
+    child.once('close', (code, signal) => resolve({ code, signal }));
+  });
+  yield { file, code, signal, stdout, report, seconds: (Date.now() - began) / 1000 };
 }
 
 /** The weights with the times of this run, `seconds`, rounded; peaks kept. Small, quick files are left out. */
@@ -199,21 +257,6 @@ const option = (argv, flag, fallback) => {
 const TAKES_VALUE = new Set(['--slots', '--budget', '--root', '--shard', '--report']);
 const fileArgs = (argv) => argv.filter((a, i) => !a.startsWith('--') && !TAKES_VALUE.has(argv[i - 1]));
 
-/** Passes on every event, writing it to `file` through Node's spec reporter as well. */
-async function* reported(source, file) {
-  const report = new spec();
-  const done = finished(report.pipe(createWriteStream(file)));
-  try {
-    for await (const event of source) {
-      report.write(event);
-      yield event;
-    }
-  } finally {
-    report.end();
-    await done;
-  }
-}
-
 async function main(argv) {
   const slots = option(argv, '--slots', SLOTS);
   const budget = option(argv, '--budget', BUDGET_MB);
@@ -240,20 +283,49 @@ async function main(argv) {
       process.stdout.write(`${f} ${weights[f]?.s ?? '?'} s ${peakOf(weights, f)} MB\n`);
     return 0;
   }
-  // each test's own limit, as package.json gives `node --test`; the run as a whole is under scripts/run-ceiling.mjs
-  const start = (file) => run({ files: [file], concurrency: 1, timeout: 300000, cwd: root });
-  const outcome = { ended: 0, ok: true, seconds: {} };
   const at = argv.indexOf('--report');
-  let events = watched(pooled(files, weights, start, { slots, budget }), outcome, root);
-  if (at !== -1) events = reported(events, resolve(argv[at + 1]));
-  for await (const text of quietReporter(events)) process.stdout.write(text);
+  const report = at === -1 ? null : resolve(argv[at + 1]);
+  // each file's spec report is written apart, then added to the whole one when that file ends
+  const parts = report ? mkdtempSync(join(tmpdir(), 'suite-run-')) : null;
+  if (report) writeFileSync(report, '');
+  let made = 0;
+  const start = (file) => runFile(file, root, parts && join(parts, `${made++}.txt`));
+  const outcome = { files: 0, tests: 0, failed: 0, skipped: 0, todo: 0, ok: true, seconds: {} };
+  // a run that ends with files never started or never ended fails, and says which, instead of stopping unexplained
+  const left = new Set(files);
+  const stopped = () => {
+    process.stdout.write(`suite-run: the run stopped with ${left.size} files not ended: ${[...left].join(', ')}\n`);
+    process.exit(1);
+  };
+  process.once('beforeExit', stopped);
+  try {
+    for await (const result of pooled(files, weights, start, { slots, budget })) {
+      left.delete(result.file);
+      process.stdout.write(tally(outcome, result));
+      if (result.report) moveSpec(result.report, report);
+    }
+  } finally {
+    process.removeListener('beforeExit', stopped);
+    if (parts) rmSync(parts, { recursive: true, force: true });
+  }
+  process.stdout.write(lastLine(outcome));
   if (argv.includes('--record'))
     writeFileSync(weightsOf(root), `${JSON.stringify(recorded(weights, outcome.seconds), null, 1)}\n`);
-  // every file ran and reported its end, and none failed
-  return outcome.ok && outcome.ended === files.length ? 0 : 1;
+  // every file ran and ended, and none failed
+  return outcome.ok && !outcome.failed && outcome.files === files.length ? 0 : 1;
 }
 
-// node:test may already have set a failing exit code, from an error it caught in this process: it is never cleared
+/** Adds one finished file's spec report, `from`, to the end of the whole one, `to`: none when its run died first. */
+function moveSpec(from, to) {
+  try {
+    appendFileSync(to, readFileSync(from));
+    rmSync(from);
+  } catch {
+    appendFileSync(to, `(no report from ${from})\n`);
+  }
+}
+
+// an exit code already set to fail, by an error this process caught, is never cleared
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const status = await main(process.argv.slice(2));
   process.exitCode = Math.max(Number(process.exitCode ?? 0), status);

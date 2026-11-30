@@ -943,8 +943,8 @@ after a module nor listed here, and on a listed file that is missing.
 ## The whole suite on a laptop
 
 - `test/suite-run.test.js` — the whole suite in one run: the very files `node --test` runs, slowest first, as many at
-  once as the memory budget allows. A failing test fails the run. CI's parts are split by measured time, and every
-  file is in exactly one part.
+  once as the memory budget allows. A failing test fails the run, and so does a file whose process dies without
+  its report. CI's parts are split by measured time, and every file is in exactly one part.
 - `test/machine-lock.test.js` — one whole suite at a time on this machine, from any worktree. A lock left behind by a
   run that was killed is taken over, as is one whose process number now belongs to another process. A run waits only
   so long, then stops and names the holder.
