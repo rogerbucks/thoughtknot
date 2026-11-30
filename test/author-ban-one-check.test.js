@@ -2,15 +2,15 @@
 // it (editor spec §77, author_ban_one_check; H-03). Names are compared after folding: case, and any mark between
 // letters, such as `Soft_Ware_Agent`. Each part of a name with a source prefix is judged, such as `tk:Person`. The
 // paths are an AI answer's changes, a text graph's answer and an edit through the Cowork script. So are the changes
-// that code made from an export sends back.
-// Not built yet: the kind tree (a kind declared under Person), and name identity's full folding. Both wait on their
-// own requirements and on use_line (PR 2500), so this test is partial.
+// that code made from an export sends back. Look-alike letters are folded too: another script's, fullwidth and marked.
+// Not built yet: the kind tree (a kind declared under Person). It waits on its own requirement and on use_line
+// (PR 2500), so this test is partial.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { declaresAuthor, declaresProvenance } from '../packages/core/src/author-ban.ts';
+import { additionDeclaresAuthor, declaresAuthor, declaresProvenance } from '../packages/core/src/author-ban.ts';
 import { changesIn } from '../packages/core/src/ai-request.ts';
 import { textGraphIn } from '../packages/core/src/text-to-graph.ts';
 import { apply, propose } from '../packages/cowork/src/cowork.ts';
@@ -42,6 +42,46 @@ describe('the one check folds a name before it judges it (author_ban_one_check)'
   test('a provenance link type, however it is written, is refused; an ordinary one is not', () => {
     for (const t of [...PROVENANCE, 'prov:had_plan']) assert.equal(declaresProvenance(t), true, t);
     for (const t of ['KNOWS', 'HAD', 'PLANNED']) assert.equal(declaresProvenance(t), false, t);
+  });
+});
+
+describe('a look-alike letter does not get a name past the check (author_ban_one_check)', () => {
+  // each is an author kind or a link type spelled with letters from another script, or in another form of Latin
+  const LOOK_ALIKE_KINDS = [
+    'P\u0435rson', // Cyrillic e
+    '\u0405\u0422\u0415\u0420', // Cyrillic STEP
+    '\uFF30\uFF45\uFF52\uFF53\uFF4F\uFF4E', // fullwidth Person
+    '\u{1D40C}odel', // mathematical bold M
+    'M\u03BFdel', // Greek omicron
+    'Pe\u0301rson', // a mark on the e
+    'Per\u200Bson', // a zero-width space
+    'tk\uFF1APerson', // a fullwidth colon
+    'Pers\u0585n', // Armenian o
+    'Pers\u03B4n', // another script's letter among Latin ones
+  ];
+  test('an author kind spelled with look-alike letters is refused', () => {
+    for (const k of LOOK_ALIKE_KINDS) assert.equal(declaresAuthor(k), true, JSON.stringify(k));
+  });
+
+  test('a provenance type spelled with look-alike letters is refused', () => {
+    for (const t of ['H\u0410D_PL\u0410N', '\uFF48\uFF41\uFF44\uFF3F\uFF50\uFF4C\uFF41\uFF4E'])
+      assert.equal(declaresProvenance(t), true, JSON.stringify(t));
+  });
+
+  test('a word wholly in another script, or Latin with its own accents, is not refused', () => {
+    for (const k of [
+      '\u0420\u043E\u0441\u0441\u0438\u044F',
+      '\u041C\u043E\u0434\u0435\u043B\u044C',
+      'Caf\u00E9',
+      '\u4EBA\u7269',
+      'Employ\u00E9',
+    ])
+      assert.equal(declaresAuthor(k), false, k);
+  });
+
+  test('an addition in GQL with a look-alike or a mark in its kind is refused', () => {
+    for (const gql of ['(me:Pe\u0301rson)', '(me:P\u0435rson)', '(a)-[:H\u0410D_PLAN]->(p)'])
+      assert.equal(additionDeclaresAuthor(gql), true, JSON.stringify(gql));
   });
 });
 

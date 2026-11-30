@@ -13,6 +13,7 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { loadEngine, PALETTES, word } from '@thoughtknot/core';
 import { McpServer } from '../src/mcp-server.ts';
+import { safeRead } from '../server/mcp-read.ts';
 import { dataFolderFrom, deviceSettingsFile, readDeviceSettings } from '../src/device-settings.ts';
 
 const given = process.argv[2];
@@ -28,7 +29,8 @@ const engine = await loadEngine();
 const server = new McpServer({
   folder,
   realPath: (p) => realpath(p),
-  read: (p) => readFile(p, 'utf8'),
+  // a note is read only if the open file is the one the folder check found (server/mcp-read.ts)
+  read: safeRead,
   write: async (p, text) => {
     const temp = `${p}.thoughtknot-${process.pid}`;
     await writeFile(temp, text);

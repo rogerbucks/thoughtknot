@@ -653,6 +653,8 @@ after a module nor listed here, and on a listed file that is missing.
   server and the Cowork script.
 - `packages/claude-code/test/mcp-hidden-note.test.js` — the MCP server never opens a note in a hidden folder (ES§77,
   host_opens_no_hidden_note). It spans the server and the folder's links.
+- `packages/claude-code/test/mcp-read.test.js` — a folder swapped for a link after the MCP server's check
+  is refused, never read (ES§77, host_opens_no_hidden_note). It spans the server, its process and the file system.
 - `packages/claude-code/test/tool-result-is-data.test.js` — text from a note reaches a model fenced as data, and a
   failed read names no real path (ES§77, tool_result_is_data). It spans the tools, the MCP server and its process.
 - `test/author-ban-one-check.test.js` — one core check refuses an author kind or a provenance link, however it is
