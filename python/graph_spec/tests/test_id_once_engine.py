@@ -169,7 +169,7 @@ class EnginePathsSkipTheReader(unittest.TestCase):
 
     # Was a GAP: load() (queries.py:79-85) ran no reader; Grafeo was given one id twice and kept
     # both. load now reads the text with the reader first (req:3.engine-reads-first).
-    # D-13 (30 Nov 2026): the line that repeats it is unread and given as a problem, never a refusal
+    # D-13 (30 Nov 2026): the repeating line is unread and given as a problem, never a refusal
     def test_load_gives_an_id_repeated_in_one_text_as_a_problem(self):
         problems = []
         gs.load("// graph: joined\n" + TWO_INSERTS, problems)

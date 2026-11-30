@@ -33,7 +33,9 @@ class UnreadLineStays(unittest.TestCase):
         readable, problems = st.apply_readable(TEXT)
         self.assertEqual([p["line"] for p in problems], [3])
         self.assertEqual(readable.split("\n")[2], "", "the line is left empty, so no line moves")
-        self.assertEqual(sorted(n["props"]["id"] for n in st.graph("g")["nodes"].values()), ["a", "c"])
+        self.assertEqual(
+            sorted(n["props"]["id"] for n in st.graph("g")["nodes"].values()), ["a", "c"]
+        )
 
     def test_a_block_with_no_unread_line_has_no_problem(self):
         _, problems = Store().apply_readable("// graph: g\n(a:T {id: 'a'})")
@@ -47,7 +49,9 @@ class UnreadLineStays(unittest.TestCase):
         problems = []
         db = gs.load(TEXT.replace("// graph: g", "// graph: joined"), problems)
         self.assertEqual([p["line"] for p in problems], [3])
-        self.assertEqual(sorted(r["id"] for r in Q(db, "MATCH (n:T) RETURN n.id AS id")), ["a", "c"])
+        self.assertEqual(
+            sorted(r["id"] for r in Q(db, "MATCH (n:T) RETURN n.id AS id")), ["a", "c"]
+        )
 
     def test_a_text_of_only_unread_lines_loads_nothing_and_does_not_fail(self):
         problems = []

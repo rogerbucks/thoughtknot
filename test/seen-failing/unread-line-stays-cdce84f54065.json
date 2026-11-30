@@ -1,0 +1,6 @@
+{
+  "file": "test/unread-line-stays.test.js",
+  "test": "unread_line_stays > a line the notation reader cannot read gives its problem, and the lines after it still read",
+  "seen_failing_first": false,
+  "evidence": "The notation reader already read an unread line as a problem and the lines after it (decision D-13, in notation_read_directly). This test ties that to unread_line_stays; the sync test beside it, which is new, failed first."
+}

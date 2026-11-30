@@ -118,7 +118,10 @@ class RoutesRefuseANonTextId(unittest.TestCase):
     def test_load_gives_a_non_text_id_in_insert_and_in_match_as_a_problem(self):
         # req:3.id-is-text, with D-13: the line is unread and given as a problem
         said = NOT_TEXT.format(line=2, written="1", quoted="'1'")
-        for text in ("// graph: g\n(b:T {id: 1})", "// graph: g\nMATCH (x:T {id: 1})\nINSERT (c:T)"):
+        for text in (
+            "// graph: g\n(b:T {id: 1})",
+            "// graph: g\nMATCH (x:T {id: 1})\nINSERT (c:T)",
+        ):
             problems = []
             gs.load(text, problems)
             self.assertEqual(problems[0]["line"], 2)

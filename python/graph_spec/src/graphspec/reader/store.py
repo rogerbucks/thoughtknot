@@ -148,11 +148,14 @@ class Store:
                 return text, problems
             except ProfileError as e:
                 n = e.line
-                if not isinstance(n, int) or n <= first or n > len(lines) or not strip(lines[n - 1]):
+                if (
+                    not isinstance(n, int)
+                    or n <= first
+                    or n > len(lines)
+                    or not strip(lines[n - 1])
+                ):
                     raise
-                problems.append(
-                    {"line": n, "code": e.code, "message": e.message, "fix": e.fix}
-                )
+                problems.append({"line": n, "code": e.code, "message": e.message, "fix": e.fix})
                 lines[n - 1] = ""
 
     def _apply(self, block):
