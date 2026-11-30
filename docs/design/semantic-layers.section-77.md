@@ -48,7 +48,7 @@ layer {Property, values: Layer}
 // Lists is the taxonomy: lists of values, and entries under entries.
 Level: must, should, may
 Where: repo, outside the repo
-Status: written, partial, planned
+Status: written, planned, partial
 Layer: semantic layer, taxonomy, ontology, semantic model, presentation, knowledge graph
 ```
 
@@ -424,7 +424,7 @@ test name identity {Test, proves: "names match after NFC, trimming, case folding
 test test record follows rule {Test, proves: "the rule is met: when a rule's words change, each written test that proved the old words must be marked planned again in the same change, so a met rule is never shown for one that is not", file: test/test-record-follows-rule.test.js, where: repo, status: written}
 test block names table {Test, proves: "the rule is met: a graph line must name its block by one of the nine taught names, in any case, after a middle dot or a bar; each old role word must still read as the block the table gives it, and any other word must be shown as one problem naming the nearest block name, never read as data", file: test/block-names-table.test.js, where: repo, status: written}
 test gql or notation line {Test, proves: "the rule is met: the grammar file must hold the one rule that tells a GQL line from a notation line, with an agreement case for each line that could be read both ways", file: python/graph_spec/tests/test_gql_or_notation_line.py, where: repo, status: written}
-test unread line stays {Test, proves: "the rule is met: a line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing", file: test/unread-line-stays.test.js, where: repo, status: planned}
+test unread line stays {Test, proves: "the rule is met: a line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing", file: test/unread-line-stays.test.js, where: repo, status: written}
 test list values held {Test, proves: "the rule is met: a property must be able to hold a list of values, written in square brackets, and to be called type; the grammar file must say how each is stored, and a block in the old format must hash as before", file: test/list-values-held.test.js, where: repo, status: planned}
 test block says layer {Test, proves: "the rule is met: a block the app creates must open with the taught first line, naming its block and format, then a comment that names its layer and its job, written from one shared table", file: test/block-says-layer.test.js, where: repo, status: planned}
 test gate settings per device {Test, proves: "the rule is met: the settings that gate an outside host, its ceilings, its classifications and the plug-ins it runs, must be read from a place kept on this device that no note, vault or model can write or choose", file: test/gate-settings-per-device.test.js, where: repo, status: written}
