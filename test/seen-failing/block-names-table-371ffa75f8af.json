@@ -1,0 +1,6 @@
+{
+  "file": "test/block-names-table.test.js",
+  "test": "block_names_table > the nine taught names are the grammar file’s blocks, Things first",
+  "seen_failing_first": false,
+  "evidence": "The nine block names were already in the reader and the grammar file from the reader's own commit. This test holds them to one list; the nearest name offer, which is new, failed first."
+}

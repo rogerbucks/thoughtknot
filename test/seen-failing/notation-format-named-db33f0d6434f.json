@@ -1,0 +1,6 @@
+{
+  "file": "test/notation-format-named.test.js",
+  "test": "notation_format_named > a block names its format on its first line, and is read",
+  "seen_failing_first": false,
+  "evidence": "The notation reader already read the format on the graph line (decision D-03). This test proves it; the card, the schema and the phrase list, which change here, failed first."
+}
