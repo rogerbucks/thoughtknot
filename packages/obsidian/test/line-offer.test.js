@@ -154,13 +154,14 @@ test('a line code cannot convert is offered to an AI only while AI is on, throug
     button(env.state.modals.at(-1), 'Accept').click();
     await until(() => env.state.files.get(PATH) !== note);
     const written = env.state.files.get(PATH);
-    assert.ok(written.includes("(bob:Employee {name: 'Bob'}),\n(alice)-[:MANAGES]->(bob)"), written);
-    assert.ok(!written.includes(typed), 'the loose line is gone');
-    // and the accepted line keeps a mark, once, on the first line of what the AI made
-    assert.equal(
-      written.split('\n').filter((l) => /\/\/ by AI: llama3, \d{1,2} [A-Z][a-z]{2} \d{4}$/.test(l)).length,
-      1,
+    assert.match(
+      written,
+      /\(bob:Employee \{name: 'Bob'\}\), \/\/ by AI: llama3, \d{1,2} [A-Z][a-z]{2} \d{4}\n\(alice\)-\[:MANAGES\]->\(bob\)/,
+      written,
     );
+    assert.ok(!written.includes(typed), 'the loose line is gone');
+    // and the accepted line keeps a mark, once, at the end of the first line of what the AI made (comment_after_space)
+    assert.equal(written.split('\n').filter((l) => /\/\/ by AI: llama3/.test(l)).length, 1);
   } finally {
     env.uninstall();
   }

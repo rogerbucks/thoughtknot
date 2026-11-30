@@ -49,13 +49,13 @@ const CASES = [
     swap(READER, READER + ',\n(eyes)-[:FAVOURS]->(large)'),
   ],
   [
-    'a comment moved to its own line by its fix',
+    'a comment straight after code given its space by its fix',
     NOTE,
     (h) => {
-      h.type(READER + ', // the reader graph');
-      h.click('Put the comment on its own line');
+      h.type(READER + ',// the reader graph');
+      h.click('Add a space before //');
     },
-    swap(READER, READER + ',\n// the reader graph'),
+    swap(READER, READER + ', // the reader graph'),
   ],
   [
     'a suggestion chosen from the bar',

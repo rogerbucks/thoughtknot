@@ -197,6 +197,36 @@ class ABlockWithCommentsGivesTheGraphOfTheBlockWithout(unittest.TestCase):
         self.assertIsNotNone(results[2])
 
 
+class ACommentAfterCodeReachesGrafeoOnItsLine(unittest.TestCase):
+    """comment_after_space (editor spec §77): a line may end with a comment after a space. Grafeo
+    is given it as a /* */ comment after the code on the same line, and the graph is the one the
+    block gives without it."""
+
+    TRAILED = [
+        "(r:Reason {id: 'r', title: 'Sun // not a comment'}), // the reason, */ not its end",
+        "(o:Option {id: 'o', name: 'Coast'}),\t// after a tab",
+        "(r)-[:FAVOURS]->(o) //",
+    ]
+
+    def test_parse_gives_grafeo_each_comment_after_its_code(self):
+        with given_to_grafeo() as log:
+            parse_text("\n".join(self.TRAILED))
+        self.assertEqual(
+            last_given(log)[2:],
+            [
+                "(r:Reason {id: 'r', title: 'Sun // not a comment'}), "
+                "/* the reason, * / not its end */",
+                "(o:Option {id: 'o', name: 'Coast'}),\t/* after a tab */",
+                "(r)-[:FAVOURS]->(o) /* */",
+            ],
+        )
+
+    def test_parse_gives_the_same_graph_as_the_block_without_its_comments(self):
+        plain = [line[: line.index("//", line.index(")"))].rstrip() for line in self.TRAILED]
+        plain[0] = "(r:Reason {id: 'r', title: 'Sun // not a comment'}),"
+        self.assertEqual(parse_text("\n".join(self.TRAILED)), parse_text("\n".join(plain)))
+
+
 class ALineEndsAtLfOnly(unittest.TestCase):
     """A value holding a character str.splitlines() takes for a line end is the one value the
     profile reader reads: Grafeo is given the same lines, so it is not given an extra one."""

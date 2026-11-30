@@ -289,7 +289,7 @@
       }
     },
     {
-      "text": "// graph: g\n(a:T) // note",
+      "text": "// graph: g\n(a:T)// note",
       "answer": {
         "refused": ["GN103", 2]
       }
