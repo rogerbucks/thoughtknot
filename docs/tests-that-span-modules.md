@@ -431,6 +431,8 @@ after a module nor listed here, and on a listed file that is missing.
 - `python/graph_spec/tests/test_readers_agree.py` — both readers give the same answer to blocks made at random from one
   grammar, `requirements/graph-spec-grammar.json`. A pull request reads a few hundred; the nightly readers-agree workflow reads 20000
   (spec_grammar; ARCH-5).
+- `python/graph_spec/tests/test_gql_or_notation_line.py` — a line is told as GQL or as the notation by the grammar's
+  cases, in both readers. A GQL line in a notation block reads (gql_or_notation_line).
 - `python/graph_spec/tests/test_changeset_header.py` — a change set's first line is read as the reader reads a
   block's, in the engine's copy and the rules'. Lines end at LF only, and whitespace is GQL's set.
 - `python/graph_spec/tests/test_engine_gets_corrected.py` — every route to the engine gives Grafeo the reader's
@@ -668,6 +670,10 @@ after a module nor listed here, and on a listed file that is missing.
   section, with nothing lost. The ES§77 proof page is up to date (notation_read_directly).
 - `test/ai-card.test.js` — the notation card a model is given holds its JSON Schema exactly. It names each block's
   layer as the generator does. Its plain and JSON example answers read to the same lines (notation_ai_output).
+- `test/notation-read-directly.test.js` — the JavaScript reader reads every shared notation case, and every example
+  in the design, to its recorded reading. A line takes its layer from its block (notation_read_directly).
+- `test/notation-taught-form.test.js` — one form is taught for each job, in words for a kind and properties. Every
+  other form still reads to the same graph (notation_taught_form).
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old
   ones sit on a record that only shrinks. Section 2 is marked withdrawn, and a cited rule id names a rule
   (spec_sections_named; GS2).

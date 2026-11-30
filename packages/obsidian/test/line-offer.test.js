@@ -149,11 +149,75 @@ test('a line code cannot convert is offered to an AI only while AI is on, throug
     await until(() => env.state.modals.some((x) => x.titleEl?.textContent === 'Convert the line to GQL'));
     assert.equal(env.state.files.get(PATH), note);
     assert.equal(env.state.data.aiSends.length, 1, 'the send is recorded');
+    // the review says the line was made by AI, with the model and the day, before Accept (ai_mark_kept)
+    assert.match(env.state.modals.at(-1).contentEl.textContent, /Made by AI: llama3, \d{1,2} [A-Z][a-z]{2} \d{4}/);
     button(env.state.modals.at(-1), 'Accept').click();
     await until(() => env.state.files.get(PATH) !== note);
     const written = env.state.files.get(PATH);
     assert.ok(written.includes("(bob:Employee {name: 'Bob'}),\n(alice)-[:MANAGES]->(bob)"), written);
     assert.ok(!written.includes(typed), 'the loose line is gone');
+    // and the accepted line keeps a mark, once, on the first line of what the AI made
+    assert.equal(
+      written.split('\n').filter((l) => /\/\/ by AI: llama3, \d{1,2} [A-Z][a-z]{2} \d{4}$/.test(l)).length,
+      1,
+    );
+  } finally {
+    env.uninstall();
+  }
+});
+
+// line_wrong_block_offer (keyboard_reach, problems_announced)
+test('the offer is reached from the keyboard by a command, and is announced when it appears', async () => {
+  const typed = 'Alice likes Bob';
+  const note = fence([...GRAPH, typed]);
+  const env = await open(note);
+  try {
+    const command = env.state.commands.find((c) => c.id === 'line-offer');
+    assert.ok(command, 'a command opens the offer for the caret line');
+    assert.equal(command.hotkeys, undefined, 'no default key: a person gives it one, as the store asks');
+    // offered only on a loose line in Source mode
+    const on = viewOf(editorState(env, note, typed));
+    assert.equal(command.editorCheckCallback(true, { cm: on }), true);
+    assert.equal(command.editorCheckCallback(true, { cm: viewOf(editorState(env, note, '# Team')) }), false);
+    assert.equal(command.editorCheckCallback(true, { cm: viewOf(editorState(env, note, typed, true)) }), false);
+    // running it opens the same review, and changes nothing until Accept
+    command.editorCheckCallback(false, { cm: on });
+    await until(() => env.state.modals.length);
+    assert.match(env.state.modals.at(-1).contentEl.textContent, /Alice likes Bob/);
+    assert.equal(on.dispatched.length, 0);
+    // the offer, when it appears, is said through a polite live region
+    const [offer] = offers(editorState(env, note, typed));
+    offer.widget.toDOM(on);
+    const region = globalThis.activeDocument.body.querySelector('.thoughtknot-line-said');
+    assert.ok(region, 'there is a live region');
+    assert.equal(region.getAttribute('aria-live'), 'polite');
+    assert.match(region.textContent, /not GQL yet/);
+  } finally {
+    env.uninstall();
+  }
+});
+
+// line_wrong_block_offer (problems_announced)
+test('a line code refuses shows its reason beside the line, and says it', async () => {
+  // a thing the graph already has: code refuses, with that reason
+  const typed = 'ALICE';
+  const note = fence(['// graph: team', "(alice:Employee {name: 'Alice'}),", "(bob:Employee {name: 'Bob'}),", typed]);
+  const env = await open(note);
+  try {
+    const state = editorState(env, note, typed);
+    const shown = [];
+    for (const source of state.facet(cmView.EditorView.decorations)) {
+      const set = typeof source === 'function' ? null : source;
+      set?.between(0, state.doc.length, (_from, _to, deco) => shown.push(deco.spec.widget));
+    }
+    assert.equal(shown.length, 1, 'the refusal is drawn, not nothing');
+    const dom = shown[0].toDOM(viewOf(state));
+    assert.match(dom.textContent, /already/);
+    assert.equal(dom.getAttribute('role'), 'status');
+    assert.match(
+      globalThis.activeDocument.body.querySelector('.thoughtknot-line-said').textContent,
+      /cannot be converted/,
+    );
   } finally {
     env.uninstall();
   }

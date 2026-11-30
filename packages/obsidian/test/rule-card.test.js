@@ -178,13 +178,13 @@ describe('rule_look_try_save', () => {
     }
   });
 
-  test('a rule told by colour alone, or with no test, says why and is neither tried nor saved', async () => {
+  test('a rule told by colour alone is saved with a warning, and one with no test says why and is neither tried nor saved', async () => {
     const note = noteOf(DATA, STYLE);
     const env = await load({ files: { [PATH]: note } });
     try {
       const el = await readCard(env, note);
       const form = makeRule(el, { when: 'status == "done"', means: 'Done' });
-      assert.match(form.querySelector('.thoughtknot-rule-refused').textContent, /badge or a line/);
+      assert.match(form.querySelector('.thoughtknot-rule-refused').textContent, /only a colour/);
       form.querySelector('[name="when"]').value = '';
       form.querySelector('[name="badge"]').value = 'check';
       form.dispatch('submit');
@@ -229,6 +229,27 @@ describe('intent_overlay', () => {
       again.dispatch('change');
       await until(() => !node(el, 'prep')?.querySelector('.thoughtknot-rule-badge'));
       assert.equal(env.state.files.get(PATH), note);
+    } finally {
+      env.uninstall();
+    }
+  });
+});
+
+// look_signs_every_painter
+describe('look_signs_every_painter', () => {
+  const SIGNS = `// graph: work_style · STYLE work
+(late:Look {when: 'status == "late"', shape: 'diamond', icon: 'heart', weight: 'heavy', size: 'large', means: 'Late'})`;
+
+  test('a shape, an icon, a weight and a size are drawn on what a rule finds, and in its legend', async () => {
+    const { env, el } = await card(noteOf(DATA, SIGNS));
+    try {
+      const roof = node(el, 'roof');
+      assert.equal(roof.querySelector('.thoughtknot-rule-badge')?.textContent, '◇♥', 'the shape and the icon');
+      assert.equal(roof.getAttribute('data-badge'), '◇♥', 'the glyphs the 3D and canvas painters read with the name');
+      assert.ok(roof.classList.contains('thoughtknot-weight-heavy'));
+      assert.ok(roof.classList.contains('thoughtknot-size-large'));
+      assert.equal(node(el, 'walls').querySelector('.thoughtknot-rule-badge'), null);
+      assert.match(el.querySelector('.thoughtknot-rule-legend')?.textContent ?? '', /◇♥\s*Late/);
     } finally {
       env.uninstall();
     }

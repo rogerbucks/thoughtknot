@@ -670,16 +670,16 @@ screen for people who are not technical. This checks the design against both.
 Proposed, nothing built. Each line means the same as the GQL it stands for.
 
 ```
-a -> b                          a link from a to b
-a <-> b      a <> b             a two-way link
-a - b                           a link with no direction
-a {x = 5}    a (x: 5)           a thing with x set to 5
-a : Person {x: 5}               a thing of a kind, with a property
-a -> b {likelihood: 3}          a link with a property
-a -> b : likes {likelihood: 3}  a link of a type, with a property
-a -> b -> c                     a chain: a to b, and b to c
-a -> {b, c, d}                  one to many
-{b, c} -> d                     many to one
+a -> b                          // a link from a to b
+a <-> b      a <> b             // a two-way link
+a - b                           // a link with no direction
+a {x = 5}    a (x: 5)           // a thing with x set to 5
+a : Person {x: 5}               // a thing of a kind, with a property
+a -> b {likelihood: 3}          // a link with a property
+a -> b : likes {likelihood: 3}  // a link of a type, with a property
+a -> b -> c                     // a chain: a to b, and b to c
+a -> {b, c, d}                  // one to many
+{b, c} -> d                     // many to one
 
 a -> {
   (b -> c),
@@ -714,8 +714,9 @@ The last two say the same: a group by braces, then by indent. The indent form wr
 - **A colon and an equals sign mean the same** inside properties. The first key mark in a property wins.
 ### Rules for values and quotes
 
-- **Quotes only when needed.** A name or value needs quotes only when it holds `,` `;` `:` an arrow, a bracket or
-  `//`. So `Bob Smith -> Acme` needs none, and `"Smith, Bob"` does. Either quote mark works, curly ones too. A quote
+- **Quotes only when needed.** A name or value needs quotes only when it holds a mark: `,` `;` `:` an arrow, a
+  bracket or `//`. The words `is a`, `is an` and `with` between spaces need them too. So `Bob Smith -> Acme` needs none, and
+  `"Smith, Bob"` and `"Coffee with milk"` do. Either quote mark works, curly ones too. A quote
   inside is doubled, as in a spreadsheet.
 - **A value is read by its shape.** `42` and `-3.5` are numbers, `yes` and `true` are yes or no, and `2026-11-29` is
   a date. `10:30` is a time, and a web address is a link. Anything else is text. Write a thousand as `1000`, since a
@@ -742,11 +743,23 @@ The last two say the same: a group by braces, then by indent. The indent form wr
   group above, a links to b and to c. `{b, c} -> d` gives both b and c. `b <- c` gives b.
 - **A line that cannot be read stays as typed.** It is marked, with a suggestion in plain words.
 
+### A kind and properties in words
+
+Asked by the owner on 30 Nov 2026, and taught.
+
+- **A kind and properties in words.** `Bob is a Person` and `Bob is an Employee` give a kind, and
+  `Bob is a Person and an Employee` gives two. `with` starts the properties, as `Bob is a Person with age: 42` or
+  `Bob with age: 42, city: Leeds`. A link takes them too, as `Alice -> Acme : works at with since: 2021`. The items
+  are a bracket's: the first key mark wins, `:` and `=` alike.
+- **The words count only whole.** They count in any case of the letters a to z, with spaces round them, outside
+  quotes and values. So in `where: priority is High`, `is` still compares. In Kinds, `A is a kind of B` is the
+  kind-of link. A kind holding a colon, an arrow or a bracket needs quotes, as `Bob is a "Person: Employee"`.
+
 ### Brackets, types and names
 
 Asked by the owner on 29 Nov 2026.
 
-- **The first word in a bracket is the kind.** In `a {Person, age: 42}`, Person is the kind. Any other item needs a
+- **The first word in a bracket is the kind.** Also read. In `a {Person, age: 42}`, Person is the kind. Any other item needs a
   key. A bare list entry later in the bracket is offered with its key, as `priority: High`.
 - **One bracket for each kind.** `a {Person} {Employee, since: 2021}` gives two kinds, each with its own properties.
 - **A bracket header gives a kind.** Under `{Person}:`, each item is a Person.
@@ -932,6 +945,7 @@ formula is `formula`.
 Picked by the owner on 29 Nov 2026. A graph takes names from other sources by `use` lines, under **use_line**.
 
 ```
+Kinds
 use finance@1                         // a shared or shipped source, by version
 use foaf = https://xmlns.com/foaf/0.1/  // a prefix for a standard; the address is a name only
 Person matches foaf:Person            // a prefixed name, read only because foaf is named
@@ -957,7 +971,9 @@ Person matches foaf:Person            // a prefixed name, read only because foaf
 ## Examples by layer
 
 Every example of the plain notation, by layer and by presentation band, all in one notation. All are proposed and
-none is built. The words after `//` say what each line means.
+none is built. The words after `//` say what each line means. In an example that spans layers, a line with only a
+block's name starts that block's lines. Each example is a case in the readers' agreement file
+(**notation_readers_agree**).
 
 ### The taught form of each job
 
@@ -969,20 +985,23 @@ in the examples below. The help teaches this table, and a test enumerates it.
 | Things    | a link               | `a -> b`                                               |
 | Things    | a two-way link       | `a <-> b`                                              |
 | Things    | no direction         | `a - b`, once **link_no_direction** is built           |
-| Things    | a thing and its kind | `a {Person, age: 42}`                                  |
+| Things    | a thing and its kind | `a is a Person with age: 42`                           |
 | Things    | a group              | an outline under `Alice: works at`                     |
-| Kinds     | a kind               | `Person {Kind}`                                        |
+| Kinds     | a kind               | `Person is a Kind`                                     |
 | Kinds     | a kind tree          | `Task -> Work : kind of`                               |
 | Kinds     | a standard match     | `Person matches foaf:Person`                           |
 | Lists     | entries              | `Priority: High, Medium, Low`                          |
 | Lists     | entries under one    | `Asia: Japan, Turkey`                                  |
-| Numbers   | a measure            | `total cost {Measure, sum: cost, unit: GBP}`           |
-| Questions | a lens               | `urgent {Lens, show: Task, where: priority is High}`   |
-| Questions | a route              | indented lines under `works near {Lens, show: Person}` |
+| Numbers   | a measure            | `total cost is a Measure with sum: cost, unit: GBP`    |
+| Questions | a lens               | `urgent is a Lens with show: Task, where: priority is High` |
+| Questions | a route              | indented lines under `works near is a Lens with show: Person` |
 | Story     | steps                | numbered lines under `Onboarding: step`                |
-| Screen    | a screen             | `list {Screen, as: table, show: people}`               |
+| Screen    | a screen             | `list is a Screen with as: table, show: people`        |
 | Layout    | a placement          | `a -> b : left of`                                     |
-| Looks     | a look               | `late {colour: red, shape: diamond}`                   |
+| Looks     | a look               | `late with colour: red, shape: diamond`                |
+
+Asked by the owner on 30 Nov 2026: `is a`, `is an` and `with` are the taught forms for a kind and properties. The
+bracket forms, as `a {Person, age: 42}`, are also read.
 
 ### Things: the knowledge graph
 
@@ -990,15 +1009,19 @@ in the examples below. The help teaches this table, and a test enumerates it.
 a                                          // a thing
 Bob Smith                                  // a name with spaces: no quotes needed
 "Smith, Bob"                               // quoted, since it holds a comma
-a {Person}                                 // a thing of a kind
-a {Person} {Employee}                      // a thing of two kinds, a bracket each
+"Coffee with milk"                         // quoted, since it holds with
+a is a Person                              // a thing of a kind
+a {Person}                                 // also read: the kind in a bracket
+a is a Person and an Employee              // a thing of two kinds
+a {Person} {Employee}                      // also read: a bracket each
 {Person}:
   - Alice
   - Bob                                    // each is a Person
-a {Person, age: 42, city = Leeds}          // a kind and properties
+a is a Person with age: 42, city = Leeds   // a kind and properties
+a {Person, age: 42, city = Leeds}          // also read: the kind and properties in a bracket
 a (age: 42)                                // also read: round brackets
 a [age: 42]                                // also read: square brackets
-a {priority: High}                         // a property whose value is a list entry
+a with priority: High                      // a property whose value is a list entry
 a -> b                                     // a link from a to b
 a --> b      a => b      a → b             // also read: other arrows
 a <-> b                                    // a two-way link
@@ -1007,6 +1030,7 @@ a - b                                      // a link with no direction
 a -> b : works at                          // a link with a type
 a -> b {likelihood: 3}                     // a link with a property
 a -> b : works at {since: 2021, contract: yes}  // a type and two properties
+a -> b : works at with since: 2021         // a link's properties, in words
 a -> b -> c                                // a chain: a to b, and b to c
 a -> {b, c, d}                             // one to many
 {b, c} -> d                                // many to one
@@ -1027,8 +1051,8 @@ a -> b {
 a -> b : works at \
   {since: 2021}                            // runs on: the line ended in a backslash
 a -> b; b -> c; c -> d                     // several on one line
-sales {DataSet, file: sales.csv, key: order id}  // a data set, from an allowed place
-Alice {also: Ali}                          // another name for one thing
+sales is a DataSet with file: sales.csv, key: order id  // a data set, from an allowed place
+Alice with also: Ali                       // another name for one thing
 (a:Person {age: 42})                       // also read: GQL as now
 gql: (b:Person {age: 30})                  // also read: GQL, marked
 ```
@@ -1040,18 +1064,18 @@ In a Kinds block.
 ```
 use finance@1                                           // take kinds from a shared source, by version
 use foaf = https://xmlns.com/foaf/0.1/                  // names a source only; it is never fetched
-Person {Kind}                                           // a kind
-Company {Kind}
-Task {Kind}
+Person is a Kind                                        // a kind
+Company is a Kind
+Task is a Kind
 Task -> Work : kind of                                  // a kind tree
 Employee -> Person : kind of
-works at {LinkType, from: Person, to: Company}          // a link type and its ends
-works at {back: employs}                                // its reading the other way
-married to {LinkType, from: Person, to: Person, direction: both}  // a two-way link type
-knows {LinkType, direction: none}                       // a link type with no direction
-age {Property, of: Person, type: number}                // a property and its type
-priority {Property, of: Task, values: Priority}         // values come from a list
-due date {Property, of: Task, required: yes}            // a rule
+works at is a LinkType with from: Person, to: Company   // a link type and its ends
+works at with back: employs                             // its reading the other way
+married to is a LinkType with from: Person, to: Person, direction: both  // a two-way link type
+knows is a LinkType with direction: none                // a link type with no direction
+age is a Property with of: Person, type: number         // a property and its type
+priority is a Property with of: Task, values: Priority  // values come from a list
+due date is a Property with of: Task, required: yes     // a rule
 Person matches foaf:Person                              // matched to a standard term
 ```
 
@@ -1060,15 +1084,15 @@ Person matches foaf:Person                              // matched to a standard
 In a Lists block.
 
 ```
-Priority {List, order: fixed}                           // a list in a set order
+Priority is a List with order: fixed                    // a list in a set order
 Priority: High, Medium, Low                             // its entries, on one line
 Priority: [High, Medium, Low]                           // also read: the same, with brackets
-Region {List}
+Region is a List
 Region: Europe, Asia                                    // the entries at the top
 Europe: United Kingdom, France                          // entries under Europe
 Asia: Japan, Turkey
 Europe: Turkey                                          // one entry under two parents
-United Kingdom {also: [UK, Britain]}                    // other names for one entry
+United Kingdom with also: [UK, Britain]                 // other names for one entry
 use iso@1                                               // names the source
 Region matches iso:regions                              // an exact match to a standard list
 Region:
@@ -1084,14 +1108,14 @@ Region:
 In a Numbers block.
 
 ```
-total cost {Measure, sum: cost, unit: GBP}              // a measure and its unit
-head count {Measure, count: Person}                     // a count
-open cost {Metric, measure: total cost, where: status is open}  // a metric with a filter
-cost per head {Calculated, of: Person, formula: "total cost / head count"}  // worked out from others
-weight {Quantity, of: Parcel, unit: kg}                 // a number with a unit
-Region {Dimension}                                      // group by a list
-city {Dimension}                                        // group by a property
-amount {Column, of: sales, role: measure}               // a column's role: sales is a thing in the Things block
+total cost is a Measure with sum: cost, unit: GBP       // a measure and its unit
+head count is a Measure with count: Person              // a count
+open cost is a Metric with measure: total cost, where: status is open  // a metric with a filter
+cost per head is a Calculated with of: Person, formula: "total cost / head count"  // worked out from others
+weight is a Quantity with of: Parcel, unit: kg          // a number with a unit
+Region is a Dimension                                   // group by a list
+city is a Dimension                                     // group by a property
+amount is a Column with of: sales, role: measure        // a column's role: sales is a thing in the Things block
 ```
 
 The data set itself stays a thing, in a Things block. See `sales` in the Things examples above.
@@ -1101,17 +1125,17 @@ The data set itself stays a thing, in a Things block. See `sales` in the Things 
 In a Questions block.
 
 ```
-people {Lens, show: Person}                             // things of a kind
-urgent {Lens, show: Task, where: priority is High}      // a filter
-late {Lens, show: Task, where: overdue, mode: highlight}  // a highlight, not a filter
-cost by region {Lens, show: open cost, by: Region}      // a metric by a dimension
-in Europe {Lens, show: Task, where: region within Europe}  // a part of a list, and what is under it
+people is a Lens with show: Person                      // things of a kind
+urgent is a Lens with show: Task, where: priority is High  // a filter
+late is a Lens with show: Task, where: overdue, mode: highlight  // a highlight, not a filter
+cost by region is a Lens with show: open cost, by: Region  // a metric by a dimension
+in Europe is a Lens with show: Task, where: region within Europe  // a part of a list, and what is under it
 chain {Lens, path: a -> b -> c}                         // also read: a path, on one line
-works near {Lens, show: Person}
+works near is a Lens with show: Person
   - Person -> Company -> City                           // a path, as taught: indented
-My open work {Lens, show: Task, where: status is open}  // a saved lens, by its name
-busiest {Question, words: "Who is busiest this month?", lens: busiest lens}   // by AI: claude-opus-5-5, 29 Nov 2026
-busiest lens {Lens, show: Person, sort: most tasks, where: due is this month}
+My open work is a Lens with show: Task, where: status is open  // a saved lens, by its name
+busiest is a Question with words: "Who is busiest this month?", lens: busiest lens  // by AI: claude-opus-5-5, 29 Nov 2026
+busiest lens is a Lens with show: Person, sort: most tasks, where: due is this month
 ```
 
 The person types the question and sees the lens in plain words, with a count of the things it finds. Then comes the
@@ -1123,16 +1147,16 @@ every time, with no AI. "Ask AI again" sends the words only when the person pres
 In a Story block.
 
 ```
-Onboarding {Story}
+Onboarding is a Story
 Onboarding: step
   1. step 1
   2. step 2
   3. step 3                                             // numbered, so in a set order
-step 1 {Step, show: [a, b]}
-step 2 {Step, add: c, highlight: a -> c}                // on one line
-step 3 {Step, zoom: Team}
-step 4 {Step, add: d}
-step 4 {highlight:}
+step 1 is a Step with show: [a, b]
+step 2 is a Step with add: c, highlight: a -> c         // on one line
+step 3 is a Step with zoom: Team
+step 4 is a Step with add: d
+step 4 with highlight:
   - a -> d                                              // as taught: indented under a key with no value
 ```
 
@@ -1141,13 +1165,13 @@ step 4 {highlight:}
 In a Screen block.
 
 ```
-main {Screen, as: board}
-overview {Screen, as: graph}
-list {Screen, as: table, show: people}                 // a screen shows a lens
-schedule {Screen, as: timeline, by: start}
-places {Screen, as: map, by: city}
+main is a Screen with as: board
+overview is a Screen with as: graph
+list is a Screen with as: table, show: people          // a screen shows a lens
+schedule is a Screen with as: timeline, by: start
+places is a Screen with as: map, by: city
 note 1 {Sketch, arrow: a -> b}                          // also read: a freehand mark, on one line
-note 2 {Sketch}
+note 2 is a Sketch
   - a -> b                                              // as taught: indented
 ```
 
@@ -1160,17 +1184,17 @@ a -> b : left of                                        // beside
 a -> b : above                                          // a placement word: above, below, left of
 a -> b : near                                           // close together
 a -> b : far from                                       // kept apart
-a {at: top left, pinned: yes}                           // fixed to a place
-a {x: 120, y: 40}                                       // fixed where it was dragged
-row 1 {Row, holds: [a, b, c]}                           // a row
-column 1 {Column, holds: [a, b, c]}                     // a column
-Team {Frame, holds: [a, b, c]}                          // a frame round them
-Person {side: left}                                     // sides by kind
-Company {side: right}
-the graph {layout: tree, root: a}                       // a whole-graph layout
-the graph {layout: layers, by: Region}                  // bands by a list
-the graph {layout: circle}                              // a ring
-the graph {layout: force}                               // spread by their links
+a with at: top left, pinned: yes                        // fixed to a place
+a with x: 120, y: 40                                    // fixed where it was dragged
+row 1 is a Row with holds: [a, b, c]                    // a row
+column 1 is a Column with holds: [a, b, c]              // a column
+Team is a Frame with holds: [a, b, c]                   // a frame round them
+Person with side: left                                  // sides by kind
+Company with side: right
+the graph with layout: tree, root: a                    // a whole-graph layout
+the graph with layout: layers, by: Region               // bands by a list
+the graph with layout: circle                           // a ring
+the graph with layout: force                            // spread by their links
 ```
 
 ### Looks: presentation
@@ -1178,15 +1202,15 @@ the graph {layout: force}                               // spread by their links
 In a Looks block.
 
 ```
-Person {colour: blue}                                   // a kind's colour: its name also shows it
-Task {shape: square}                                    // a kind's shape
-works at {line: dashed}                                 // a link type's line
-late {colour: red, shape: diamond}                      // a look by rule: it names a lens, and is more than colour
-overdue {colour: red, badge: clock}                     // a badge as the second sign
-overdue {colour: red}                                   // colour only: drawn with a badge until a second sign is picked
-High {weight: bold}                                     // a list entry's look
-a {size: large}                                         // one thing's size
-the graph {theme: Calm}                                 // a theme
+Person with colour: blue                                // a kind's colour: its name also shows it
+Task with shape: square                                 // a kind's shape
+works at with line: dashed                              // a link type's line
+late with colour: red, shape: diamond                   // a look by rule: it names a lens, and is more than colour
+overdue with colour: red, badge: clock                  // a badge as the second sign
+overdue with colour: red                                // colour only: drawn with a badge until a second sign is picked
+High with weight: bold                                  // a list entry's look
+a with size: large                                      // one thing's size
+the graph with theme: Calm                              // a theme
 ```
 
 ### Sentences, as a way in
@@ -1196,12 +1220,23 @@ typed until the person accepts the notation. A line AI wrote ends with the mark,
 `// by AI: claude-opus-5-5, 29 Nov 2026`.
 
 ```
+Kinds
 Task -> Work : kind of                                  // "Task is a kind of Work"
+
+Lists
 Priority: High, Medium, Low                             // "Priority is one of High, Medium, Low"
-total cost {Measure, sum: cost}                         // "total cost = sum of cost"
-open by region {Lens, show: Task, where: status is open, by: Region}  // "show open tasks by region"
+
+Numbers
+total cost is a Measure with sum: cost                  // "total cost = sum of cost"
+
+Questions
+open by region is a Lens with show: Task, where: status is open, by: Region  // "show open tasks by region"
+
+Layout
 a -> b : left of                                        // "a left of b"
-Person {colour: blue}                                   // "Person looks blue"
+
+Looks
+Person with colour: blue                                // "Person looks blue"
 ```
 
 ### Starter phrases by layer
@@ -1212,27 +1247,27 @@ picks the block.
 
 ```
 Things
-Alice {Person}                                          // "Alice is a Person"
-Alice {also: Ali}                                       // "Alice is also known as Ali"
+Alice is a Person                                       // the core notation itself: no phrase is needed
+Alice with also: Ali                                    // "Alice is also known as Ali"
 Alice -> Acme : works at                                // "Alice works at Acme"
-Alice {age: 42}                                         // "Alice's age is 42"
+Alice with age: 42                                      // "Alice's age is 42"
 Alice <-> Bob : married to                              // "Alice and Bob are married"
 Leeds - York : near                                     // "Leeds is near York"
 
 Kinds
 Manager -> Person : kind of                             // "A Manager is a kind of Person"
-due date {Property, of: Task, required: yes}            // "Every Task has a due date"
-works at {LinkType, from: Person, to: Company}          // "Works at goes from a Person to a Company"
+due date is a Property with of: Task, required: yes     // "Every Task has a due date"
+works at is a LinkType with from: Person, to: Company   // "Works at goes from a Person to a Company"
 Person matches foaf:Person                              // "A Person is the same as foaf:Person"
 
 Lists
 Europe: UK                                              // "UK is part of Europe"; also 'is in', 'belongs to'
 Priority: High, Medium, Low                             // "Priority is one of High, Medium, Low"
-UK {also: Britain}                                      // "UK is also called Britain"
-Priority {List, order: fixed}                           // "High comes before Medium"
+UK with also: Britain                                   // "UK is also called Britain"
+Priority is a List with order: fixed                    // "High comes before Medium"
 
 Numbers
-total cost {Measure, sum: cost}                         // "Total cost is the sum of cost"
+total cost is a Measure with sum: cost                  // "Total cost is the sum of cost"
 {Measure, count: Task}                                  // "The number of tasks"
 by: month                                               // "Cost per month"
 {unit: GBP}                                             // "Cost is in pounds"
@@ -1242,13 +1277,19 @@ Questions
 {Lens, show: Task, by: Region}                          // "Tasks by region"
 {Lens, show: Person, sort: most tasks, limit: 5}        // "The top 5 busiest people"
 
-Story, Screen, Layout and Looks
+Story
 1. sign up                                              // "First sign up"
 2. confirm                                              // "Then confirm"
 {Step, highlight: Alice}                                // "Highlight Alice"
+
+Screen
 {Screen, as: table}                                     // "Show it as a table"
+
+Layout
 Alice -> Bob : above                                    // "Alice is above Bob"
-late {colour: red, weight: bold}                        // "Late tasks are red and bold"
+
+Looks
+late with colour: red, weight: bold                     // "Late tasks are red and bold"
 ```
 
 Three marks are new to the core: sort, limit and a time grain such as "per month".

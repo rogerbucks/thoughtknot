@@ -1525,5 +1525,116 @@
       "name_identity",
       "use_line"
     ]
+  },
+  "SN2": {
+    "title": "The notation: grammar and both readers",
+    "size": "L",
+    "requirements": [
+      "test_record_follows_rule",
+      "block_names_table",
+      "gql_or_notation_line",
+      "unread_line_stays",
+      "list_values_held",
+      "block_says_layer"
+    ]
+  },
+  "SN3": {
+    "title": "Host gates made safe",
+    "size": "M",
+    "requirements": [
+      "gate_settings_per_device",
+      "host_opens_no_hidden_note",
+      "outside_write_needs_press",
+      "tool_result_is_data",
+      "author_ban_one_check",
+      "proposer_set_by_core",
+      "outside_graph_limited",
+      "allowed_places_setting"
+    ]
+  },
+  "SN4": {
+    "title": "Kinds, lists, numbers and questions in the model",
+    "size": "L",
+    "requirements": [
+      "kinds_declare_properties",
+      "link_type_direction",
+      "list_entry_identity",
+      "dimension_rolls_up",
+      "condition_plain_words",
+      "lens_questions_words",
+      "story_screen_blocks",
+      "index_every_layer",
+      "one_loop_finder",
+      "ask_catalogue",
+      "one_fingerprint",
+      "builtin_word_clashes"
+    ]
+  },
+  "SN5": {
+    "title": "AI answers and proposals in the notation",
+    "size": "L",
+    "requirements": [
+      "ai_paths_one_shape",
+      "ai_edit_answer_shape",
+      "ai_answer_card_rules",
+      "ai_reads_notation",
+      "card_from_every_host",
+      "provider_takes_schema_retry",
+      "ai_mark_model_id",
+      "proposal_by_block",
+      "new_kind_apart",
+      "proposal_shows_line",
+      "ai_refusal_in_words",
+      "mcp_ask_and_propose"
+    ]
+  },
+  "SN6": {
+    "title": "Exports, parcels and copies that keep the notation",
+    "size": "L",
+    "requirements": [
+      "parcel_keeps_typed_lines",
+      "plugin_export_declares",
+      "repo_pull_reads_layers",
+      "export_name_address"
+    ]
+  },
+  "SN7": {
+    "title": "A view for each layer",
+    "size": "L",
+    "requirements": [
+      "view_says_layer",
+      "layer_word_one_meaning",
+      "layer_tabs_calm",
+      "kinds_tab_tree",
+      "lists_tab_tree",
+      "numbers_tab_cards",
+      "loop_shown_on_picture",
+      "find_by_any_name",
+      "list_offered_from_levels"
+    ]
+  },
+  "SN8": {
+    "title": "Looks, offers and words on screen",
+    "size": "L",
+    "requirements": [
+      "look_signs_every_painter",
+      "notation_problem_offers",
+      "unread_line_plain_words",
+      "ai_mark_chip",
+      "condition_builder_words",
+      "screen_layout_rail"
+    ]
+  },
+  "SN9": {
+    "title": "Old notes and old tests moved",
+    "size": "L",
+    "requirements": [
+      "style_block_split",
+      "name_merge_shown",
+      "old_words_still_read",
+      "old_note_tidy_once",
+      "typing_aids_gql_only",
+      "fence_name_second"
+    ]
   }
 }

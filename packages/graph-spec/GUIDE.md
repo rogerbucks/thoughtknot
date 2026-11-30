@@ -51,6 +51,11 @@ and no module requires one that requires it back.
     that a note above belongs to none of. It is held with the Python reader to the same table.
   - `store.js` — the store, its corrected text and `read`. The corrected text is the colons and commas the reader read
     in, written where it read them, as `store.py` writes them.
+  - `notation.js` — the plain notation's reader (editor spec §77). Its parts are in **`src/reader/notation/`**.
+    `text.js` holds the words and marks, and reads one name or value. `item.js` reads one item of a line, and
+    `words.js` an item in words. `state.js` holds a block's reading and its graph line. `lines.js` reads a block's
+    lines. The Python reader's
+    `notation*.py` files match them, and both are held to `python/graph_spec/tests/notation/agreement.json`.
 - **`src/graph/`** — `graph.js`: the plain graph the rules run on, the world made from a store, and `canon`.
 
 ### The rules, change sets, joins and views

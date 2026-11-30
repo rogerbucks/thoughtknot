@@ -2,11 +2,12 @@
 // reads it like any look. Its faults are problems on its line, each with its fix.
 import gs from '@thoughtknot/graph-spec';
 import type { Problem } from './note-reading.ts';
-import { BADGES, MOST_STEPS } from './rule-words.ts';
+import { BADGES, DEFAULT_BADGE, ICONS, MOST_STEPS, SHAPES, SIZES, WEIGHTS } from './rule-words.ts';
 import type { RawThing, StyledNames } from './style-checks.ts';
-import { FORMATS, LINES, STYLE_HUES, orList } from './style-graph.ts';
+import { FORMATS, LINES, STYLE_HUES, orList, styleProblem } from './style-graph.ts';
 import type { Look } from './style-graph.ts';
 import { reader } from './style-reader.ts';
+import type { ThingReader } from './style-reader.ts';
 import { word as say } from './words.ts';
 
 /** That `key` must be one of `among`. */
@@ -15,7 +16,7 @@ const mustBe = (key: string, among: readonly string[]) => say('styling.must-be',
 /**
  * A rule's look, checked (§56). It has a `when` that reads, or names a lens of the graph, not both. It holds in at most
  * one view or path. It may name a kind, or a relationship type for links. It must say what it means, for the legend.
- * It must give more than a colour: a badge or a line (rule_look_not_colour_alone).
+ * It must give more than a colour: a badge, a line, a shape, an icon or a weight (rule_look_not_colour_alone).
  */
 export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): Look | null {
   const r = reader(raw, names, out),
@@ -49,16 +50,20 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
   const line = r.word('line', LINES, mustBe('line', LINES)),
     format = r.word('format', FORMATS, mustBe('format', FORMATS)),
     badge = r.word('badge', BADGES, mustBe('badge', BADGES));
+  const shape = r.word('shape', SHAPES, mustBe('shape', SHAPES)),
+    icon = r.word('icon', ICONS, mustBe('icon', ICONS)),
+    weight = r.word('weight', WEIGHTS, mustBe('weight', WEIGHTS)),
+    size = r.word('size', SIZES, mustBe('size', SIZES));
   const means = r.text('means'),
     off = raw.props['off'];
   // turned off is true or false, never a word (rule_look_off)
   if (off !== undefined && typeof off !== 'boolean')
     r.report(mustBe('off', ['true', 'false']), mustBe('off', ['true', 'false']));
   if (out.length > before) return null;
-  if (!badge && !line) {
-    r.missing(say('styling.rule.second-sign'), say('styling.rule.second-sign.fix'));
-    return null;
-  }
+  // a look that changes only a colour is warned of, never dropped (look_rule_checked).
+  // It is drawn with a default badge until a second sign is picked, and one press adds the badge
+  const colourOnly = !badge && !line && !shape && !icon && !weight;
+  if (colourOnly && !raw.misspelt) out.push(colourOnlyWarning(raw, names));
   if (!means) {
     r.missing(say('styling.rule.means'), say('styling.rule.means.fix'));
     return null;
@@ -73,11 +78,63 @@ export function ruleLookOf(raw: RawThing, names: StyledNames, out: Problem[]): L
     colour !== undefined ? { colour } : {},
     line ? { line } : {},
     format ? { format } : {},
-    badge ? { badge } : {},
+    badge ? { badge } : colourOnly ? { badge: DEFAULT_BADGE, badgeDefault: true } : {},
+    shape ? { shape } : {},
+    icon ? { icon } : {},
+    weight ? { weight } : {},
+    size ? { size } : {},
     { means },
     off === true ? { off: true } : {},
   );
   return look;
+}
+
+/**
+ * The warning for a look that changes only a colour (look_rule_checked). It is a warning, not an error, so the look is
+ * kept. Its fix lists the second signs, and its edit adds a badge before the colour in one press.
+ */
+export function colourOnlyWarning(raw: RawThing, names: StyledNames, rule = true): Problem {
+  const at = raw.keySpan('colour') ?? raw.keySpan('when') ?? raw.keySpan('lens');
+  // a look that is not a rule has no badge: its default sign is the numbered tag its colour already takes
+  const [said, fix, title, add] = rule
+    ? [
+        say('styling.rule.second-sign'),
+        say('styling.rule.second-sign.fix'),
+        say('styling.rule.second-sign.title'),
+        `badge: '${DEFAULT_BADGE}', `,
+      ]
+    : [
+        say('styling.look.colour-only'),
+        say('styling.look.colour-only.fix'),
+        say('styling.look.colour-only.title'),
+        "line: 'dashed', ",
+      ];
+  return {
+    ...styleProblem(names.graph, raw.at, 'GN809', said, fix),
+    severity: 'warning',
+    fixTitle: title,
+    ...(at ? { insert: { line: at.line, character: at.character, text: add } } : {}),
+  };
+}
+
+/**
+ * Reports a badge, shape, icon, weight or size written on a look that is not a rule: they are for a rule. True when
+ * there was one.
+ */
+export function ruleOnlySign(raw: RawThing, r: ThingReader): boolean {
+  const sign = (['badge', 'shape', 'icon', 'weight', 'size'] as const).find((k) => raw.props[k] !== undefined);
+  if (sign)
+    r.report(say('styling.rule.badge-needs-rule', { sign }), say('styling.rule.badge-needs-rule.fix', { sign }));
+  return sign !== undefined;
+}
+
+/**
+ * Warns of a colour on one thing or one link type that has no second sign, and keeps the look (look_rule_checked).
+ * A kind's own colour is not warned of, for a kind is always also shown by its name (colour_never_alone).
+ */
+export function warnColourOnly(look: Look, raw: RawThing, names: StyledNames, out: Problem[]): void {
+  if (look.colour && !look.line && !look.format && look.kind === undefined && !raw.misspelt)
+    out.push(colourOnlyWarning(raw, names, false));
 }
 
 /** The steps of a bands rule as written, such as '50, 100': rising numbers, at most one fewer than the colours. */

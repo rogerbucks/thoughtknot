@@ -118,6 +118,9 @@ export const KEPT = {
     '  // layout spots {}',
     '  // layout kept {}',
   ],
+  // the reserved comment a line made by an AI carries, in the one form the grammar sets (ai_mark_kept). The readers and
+  // the editors match it exactly, so it is never translated
+  'packages/core/src/ai-mark.ts': ['// edited, from AI: ', 'unknown model'],
   // the steps of work a grid matches a note's values against, to order its columns; never shown, the note's own are
   'packages/core/src/view-types/grid-view.ts': ['to do', 'in progress', 'in review'],
   // the SQL the local store runs, read by SQLite and never by a person (mesh-index-backends.ts)

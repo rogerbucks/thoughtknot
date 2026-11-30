@@ -188,6 +188,12 @@
       "libraries": ["core", "py"]
     },
     {
+      "code": "GN809",
+      "section": "56",
+      "words": ["styling.rule.second-sign", "styling.look.colour-only"],
+      "libraries": ["core"]
+    },
+    {
       "code": "GN901",
       "section": "45",
       "words": ["board.kind-unknown"],

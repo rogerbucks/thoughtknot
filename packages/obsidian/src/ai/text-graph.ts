@@ -7,11 +7,13 @@
 import { Modal, Notice, Setting } from 'obsidian';
 import type { TFile } from 'obsidian';
 import {
+  aiMarkText,
   gqlSpans,
   holdsGraph,
   lineFromProposal,
   lineToGqlAsk,
   noteWithTextGraphApplied,
+  readAiMark,
   readNote,
   textToGraphAsk,
   tickedOnly,
@@ -180,17 +182,28 @@ export function lineAnswer(
   p: Proposal,
 ): string | null {
   const line = ask.line ?? -1;
+  // an accepted line keeps a mark: the model and the day of the send, from the send log (ai_mark_kept)
+  const sent = plugin.saved.aiSends?.at(-1);
+  const model = plugin.settings.aiModels.find((m) => m.name === sent?.model)?.model ?? '';
+  const mark = aiMarkText(model, sent?.at ?? new Date());
   const shown = lineFromProposal(note, line, p);
   if ('refused' in shown) return shown.refused;
-  new LineReview(plugin, ask.words, shown.gql, async () => {
-    let why: string | null = null;
-    await changeVaultNote(plugin.app, file.path, (now) => {
-      const again = lineFromProposal(now, line, p);
-      if ('gql' in again && again.gql === shown.gql) return again.note;
-      why = word('line-gql.changed');
-      return now;
-    });
-    if (why) new Notice(why);
-  }).open();
+  const made = readAiMark(mark);
+  new LineReview(
+    plugin,
+    ask.words,
+    shown.gql,
+    async () => {
+      let why: string | null = null;
+      await changeVaultNote(plugin.app, file.path, (now) => {
+        const again = lineFromProposal(now, line, p, mark);
+        if ('gql' in again && again.gql === shown.gql) return again.note;
+        why = word('line-gql.changed');
+        return now;
+      });
+      if (why) new Notice(why);
+    },
+    made ? { model: made.model, date: made.date } : undefined,
+  ).open();
   return null;
 }
