@@ -12,7 +12,15 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { read, readJSON } from './repository/repo.js';
-import { guideExamples, makeNotationTemplate, parseGuide, SOURCE, TARGET } from '../scripts/notation-page.mjs';
+import {
+  comingExamples,
+  guideExamples,
+  makeNotationTemplate,
+  parseGuide,
+  SOURCE,
+  TARGET,
+  wrongExamples,
+} from '../scripts/notation-page.mjs';
 import { renderSite } from '../scripts/site.mjs';
 import { renderWiki } from '../scripts/wiki.mjs';
 
@@ -72,7 +80,55 @@ describe('every example in the guide reads through the notation reader', () => {
   });
 });
 
+describe('a slip the guide shows gives the problem it names, and a coming form is marked', () => {
+  test('each slip reads to the problem named, and to nothing else', () => {
+    const slips = wrongExamples(guide);
+    assert.ok(slips.length >= 1, 'a comment straight after code is shown');
+    for (const e of slips) {
+      const r = N.readNotation(e.text);
+      assert.deepEqual(
+        r.problems.map((p) => p.code),
+        [e.code],
+        `${SOURCE} line ${e.line}`,
+      );
+    }
+  });
+
+  test('each decided form not read yet sits under a heading that says coming', () => {
+    const coming = comingExamples(guide);
+    assert.ok(coming.length >= 1, 'the crossover card is shown');
+    let heading = '';
+    const under = [];
+    for (const p of parts) {
+      if (p.type === 'heading') heading = p.text;
+      if (p.type === 'fence' && p.info.startsWith('coming')) under.push(heading);
+    }
+    assert.equal(under.length, coming.length);
+    for (const h of under) assert.match(h, /coming/i);
+    for (const e of guideExamples(guide)) assert.ok(!coming.some((c) => c.text === e.text));
+  });
+});
+
 describe('the guide says what the grammar says', () => {
+  const flat = (text) => text.replace(/\s+/g, ' ');
+  const design = flat(read('docs/design/semantic-layers.md'));
+
+  test('its words are the design’s own, as the design words them', () => {
+    let heading = '';
+    const said = [];
+    for (const p of parts) {
+      if (p.type === 'heading') heading = p.text;
+      if (p.type === 'list' && /^(One word for one meaning|Words used in this guide)$/.test(heading))
+        said.push(...p.items);
+    }
+    assert.ok(said.length >= 10, `${said.length} words`);
+    assert.deepEqual(
+      said.filter((item) => !design.includes(flat(item))),
+      [],
+      'the design changed these words: bring the guide in line',
+    );
+  });
+
   test('the cheat sheet is the grammar’s table of taught forms, a row for each job', () => {
     const sheet = tables.find((t) => t.head.join() === 'Block,Job,Taught form').rows;
     assert.deepEqual(

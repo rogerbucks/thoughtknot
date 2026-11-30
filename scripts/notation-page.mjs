@@ -65,19 +65,29 @@ export function parseGuide(md) {
   return out;
 }
 
-/** The block a notation fence is in: named after `notation`, or in its own first line. */
+/** The kind of a fenced example: notation (read), notation-wrong (gives a named problem), coming (not read yet) or none. */
+const fenceKind = (p) => p.info.split(/\s+/)[0];
+/** The block a notation fence is in: named after its kind, or in its own first line. */
 const blockOf = (p) => p.info.split(/\s+/)[1] ?? /·\s*(\w+)\s*·/.exec(p.text)?.[1];
 
-/** Every example of the guide that is written in the notation: its block, its text as the reader gets it, and its line. */
-export function guideExamples(md) {
+/** The examples of one kind: its block, its text as the reader gets it, its line, and the problem a wrong one names. */
+function examplesOf(md, kind) {
   return parseGuide(md)
-    .filter((p) => p.type === 'fence' && /^notation\b/.test(p.info))
+    .filter((p) => p.type === 'fence' && fenceKind(p) === kind)
     .map((p) => ({
       block: blockOf(p),
       line: p.line,
+      code: p.info.split(/\s+/)[2],
       text: p.info.split(/\s+/)[1] ? `// graph: guide · ${blockOf(p)} · format 2\n${p.text}` : p.text,
     }));
 }
+
+/** Every example of the guide that is written in the notation and read today. */
+export const guideExamples = (md) => examplesOf(md, 'notation');
+/** Every example of a slip, with the problem the guide says the reader gives it. */
+export const wrongExamples = (md) => examplesOf(md, 'notation-wrong');
+/** Every example of a decided form the readers do not read yet. */
+export const comingExamples = (md) => examplesOf(md, 'coming');
 
 /** Inline marks of one piece of text: code, bold and links, with every other character kept as text. */
 export function inline(text) {
@@ -149,8 +159,13 @@ function renderPart(p, style, tables) {
   if (p.type === 'fence') {
     const block = blockOf(p);
     const code = comments(escapeHtml(p.text));
-    return /^notation\b/.test(p.info)
-      ? `<figure class="example" style="--c:${colourOf(style, block)}"><figcaption>${escapeHtml(block ?? 'Notation')}</figcaption><pre><code>${code}</code></pre></figure>`
+    const caption = {
+      notation: block ?? 'Notation',
+      'notation-wrong': `${block}: a problem, ${p.info.split(/\s+/)[2]}`,
+      coming: `Coming, not read yet: ${block}`,
+    }[fenceKind(p)];
+    return caption
+      ? `<figure class="example" style="--c:${colourOf(style, block)}"><figcaption>${escapeHtml(caption)}</figcaption><pre><code>${code}</code></pre></figure>`
       : `<pre><code>${code}</code></pre>`;
   }
   const rows = p.rows.map(

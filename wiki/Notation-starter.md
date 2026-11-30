@@ -73,12 +73,17 @@ Alice: works on
 - **Think of it as:** the legend on a map.
 - **You need it:** when you want the app to catch mistakes, like a Company marked as married.
 - **Formally:** kinds, link types, properties and their rules, as OWL and RDFS use the word.
+- **A kind tree:** one kind can be a narrower kind of another, which is its wider kind. A thing of the narrower kind is
+  also of the wider kind, as with `rdfs:subClassOf`. Say it with `kind of`. Use broader and under for lists only.
+- **Matches:** a kind is **like** another kind, here a standard term, which exports as `rdfs:seeAlso`.
 
 ```notation Kinds
+use foaf = https://xmlns.com/foaf/0.1/    // names a library only; it is never fetched
 Person is a Kind
-Manager -> Person : kind of      // a Manager is a kind of Person
+Manager -> Person : kind of      // a Manager is a narrower kind of Person
 works at is a LinkType with from: Person, to: Company
 due date is a Property with of: Task, required: yes
+Person matches foaf:Person       // a kind is like another kind
 ```
 
 ### Lists: the taxonomy
@@ -88,13 +93,20 @@ due date is a Property with of: Task, required: yes
   under it.
 - **Think of it as:** a drop-down menu, or a family tree of categories.
 - **You need it:** when the same choices come up again and again, and you want them spelt one way.
-- **Formally:** controlled lists of entries joined by broader and narrower, as SKOS uses the word.
+- **Formally:** controlled lists of entries joined by broader and narrower, as SKOS uses the word. An entry under
+  another is joined to the broader entry above it.
+- **Matches:** a list is **drawn from** another list, which exports as `dct:source`. An entry **matches** another entry,
+  which exports as `skos:exactMatch`.
 
 ```notation Lists
 Priority: High, Medium, Low
 Region: Europe, Asia
 Europe: United Kingdom, France   // entries under Europe
+Asia: Turkey                     // one entry under two parents
+Europe: Turkey
 United Kingdom with also: [UK, Britain]
+use iso@1                        // names a library
+Region matches iso:regions       // the list is drawn from a standard list
 ```
 
 ### Numbers: the semantic model
@@ -150,6 +162,44 @@ urgent with colour: red, shape: diamond
 
 **Colour is never the only sign.** Give a look a shape, a badge or a weight as well. A colour-only look is drawn with a
 badge until you pick one.
+
+## One word for one meaning
+
+Where the design used one word for two things, it keeps one word for each. A word in code, such as `type:` or `shape:`,
+is a notation word and does not change here.
+
+- **Type.** A **kind** is an ontology entry. A **type node** is a thing that instances link to by `INSTANCE_OF`. A
+  **link type** is a kind of link. A **value type** is what a property holds, such as number: `type: number` names one.
+  Bare "type" is not used.
+- **List.** A **list** is a Lists block list. The array in a bracket, as `{tags: [red, blue]}`, is "a set of values".
+- **Under reads one way.** `skos:broader` goes from the narrower entry to the broader one, as "under" is stored. Use
+  broader and under for lists only. For kinds use "kind of", "wider kind" and "narrower kind".
+- **Matches.** The notation keeps one keyword, `matches`. Its meaning follows what it is put on. A kind is **like**
+  another (`rdfs:seeAlso`). An entry **matches** another (`skos:exactMatch`). A list is **drawn from** another
+  (`dct:source`).
+
+### Words used in this guide
+
+- **Thing.** One individual in the graph, such as Alice or Acme. Its name is its id.
+- **Entry.** One item of a list, such as High in Priority. It is never a kind and never a thing.
+- **Statement.** One fact the graph holds: a link between two things, or a property value on one.
+- **Label.** In GQL, a name tag on a node or edge, and a node may carry several. Here a kind is that label.
+- **Broader.** For a list, the entry above another in the tree. `skos:broader` goes from narrower to broader. Kinds use
+  "wider" instead.
+- **Value type.** What sort of value a property holds, such as number, date or text. `type: number` names a value type.
+
+## Names and identity
+
+- **The name gives the thing's `id`.** Inside a graph, a thing's name is its id. Two names are the same id when they
+  match under `name_identity`: Unicode NFC, trimming, folding case, and one space for any run of spaces and underscores.
+- **`also` is another name for one thing.** It exports as `skos:altLabel`.
+- **`SAME_AS` is a link a person writes** between two things, in one graph or two, to say they are one thing.
+
+```notation Things
+Alice is a Person
+alice with city: Leeds           // the same thing: case is folded in the id
+Alice with also: Ali             // another name for one thing
+```
 
 ## Your path: recommended for simple use
 
@@ -315,15 +365,20 @@ words. The rest of the graph still draws.
 - **"is a" or "with" inside a name.** `Coffee with milk` would read as a thing called Coffee with a detail. Write
   `"Coffee with milk"`. The words count only with a space either side.
 - **A dash with no spaces.** `well-being` is one name. `a - b`, with a space either side, is a link.
-- **A comment straight after text.** `//` starts a comment only at the start of a line or after a space. So web
-  addresses such as `https://example.org` are safe.
+- **A comment straight after text.** `//` starts a comment only at the start of a line or after a space. It is never a
+  comment inside quotes or straight after a colon, so web addresses such as `https://example.org` are safe. Straight
+  after code with no space, as in `Alice -> Acme// since spring`, it is a problem (GN103), and the line is not read.
 - **A thousand written as 1,000.** The comma splits it. Write `1000`.
 - **A line in the wrong block.** If you write a look in the Things block, the app offers to move it to Looks. It never
   moves anything without asking you.
 - **Describing the last thing on a link line.** In `a -> b with likelihood: 3` the details belong to the link. To
   describe b, give b its own line: `b is a Person`.
 
-Each fix, as the reader takes it:
+That last comment slip, as the reader reports it, and then each fix as the reader takes it:
+
+```notation-wrong Things GN103
+Alice -> Acme// since spring
+```
 
 ```notation Things
 "Smith, Bob" -> Acme
@@ -333,6 +388,29 @@ a - b
 a -> b with likelihood: 3
 b is a Person
 cost is 1000
+```
+
+## Decided, coming
+
+The owner decided these on 30 Nov 2026. The readers do not read them yet, so do not rely on them today. Each example
+here is marked Coming and is not checked against the reader.
+
+- **Crossover cards.** A bullet's first line is the statement. Paragraphs after a blank line inside it are its Markdown
+  card.
+- **The same link written twice is one link.**
+- **`none` and `unknown` as reserved values.**
+- **Names per language,** as `name@fr`.
+- **Renames, in a later wave:** schema becomes kinds, and path becomes storyline.
+
+```coming Things
+- Bob is a Person with age: 42
+
+  Joined in 2021 and leads the **design** team.
+
+  ![Bob at the offsite](images/bob.jpg)
+
+  - works at Acme
+- Acme is a Company
 ```
 
 ---

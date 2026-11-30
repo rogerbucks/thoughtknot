@@ -51,17 +51,23 @@ Alice: works on
   - Launch plan
   - Budget                       <span class="c">// Alice works on each</span></code></pre></figure>
         <h3 id="kinds-the-ontology">Kinds: the ontology</h3>
-        <ul class="said"><li><strong>Block:</strong> Kinds. It was called SCHEMA.</li><li><strong>In plain words:</strong> the words your graph uses: what kinds of thing exist, which links are allowed between them, and what each one can hold.</li><li><strong>Think of it as:</strong> the legend on a map.</li><li><strong>You need it:</strong> when you want the app to catch mistakes, like a Company marked as married.</li><li><strong>Formally:</strong> kinds, link types, properties and their rules, as OWL and RDFS use the word.</li></ul>
-        <figure class="example" style="--c:var(--l-kinds)"><figcaption>Kinds</figcaption><pre><code>Person is a Kind
-Manager -&gt; Person : kind of      <span class="c">// a Manager is a kind of Person</span>
+        <ul class="said"><li><strong>Block:</strong> Kinds. It was called SCHEMA.</li><li><strong>In plain words:</strong> the words your graph uses: what kinds of thing exist, which links are allowed between them, and what each one can hold.</li><li><strong>Think of it as:</strong> the legend on a map.</li><li><strong>You need it:</strong> when you want the app to catch mistakes, like a Company marked as married.</li><li><strong>Formally:</strong> kinds, link types, properties and their rules, as OWL and RDFS use the word.</li><li><strong>A kind tree:</strong> one kind can be a narrower kind of another, which is its wider kind. A thing of the narrower kind is also of the wider kind, as with <code>rdfs:subClassOf</code>. Say it with <code>kind of</code>. Use broader and under for lists only.</li><li><strong>Matches:</strong> a kind is <strong>like</strong> another kind, here a standard term, which exports as <code>rdfs:seeAlso</code>.</li></ul>
+        <figure class="example" style="--c:var(--l-kinds)"><figcaption>Kinds</figcaption><pre><code>use foaf = https://xmlns.com/foaf/0.1/    <span class="c">// names a library only; it is never fetched</span>
+Person is a Kind
+Manager -&gt; Person : kind of      <span class="c">// a Manager is a narrower kind of Person</span>
 works at is a LinkType with from: Person, to: Company
-due date is a Property with of: Task, required: yes</code></pre></figure>
+due date is a Property with of: Task, required: yes
+Person matches foaf:Person       <span class="c">// a kind is like another kind</span></code></pre></figure>
         <h3 id="lists-the-taxonomy">Lists: the taxonomy</h3>
-        <ul class="said"><li><strong>Block:</strong> Lists. It is new.</li><li><strong>In plain words:</strong> fixed lists of choices, which can nest: High, Medium, Low; or Europe, with the UK and France under it.</li><li><strong>Think of it as:</strong> a drop-down menu, or a family tree of categories.</li><li><strong>You need it:</strong> when the same choices come up again and again, and you want them spelt one way.</li><li><strong>Formally:</strong> controlled lists of entries joined by broader and narrower, as SKOS uses the word.</li></ul>
+        <ul class="said"><li><strong>Block:</strong> Lists. It is new.</li><li><strong>In plain words:</strong> fixed lists of choices, which can nest: High, Medium, Low; or Europe, with the UK and France under it.</li><li><strong>Think of it as:</strong> a drop-down menu, or a family tree of categories.</li><li><strong>You need it:</strong> when the same choices come up again and again, and you want them spelt one way.</li><li><strong>Formally:</strong> controlled lists of entries joined by broader and narrower, as SKOS uses the word. An entry under another is joined to the broader entry above it.</li><li><strong>Matches:</strong> a list is <strong>drawn from</strong> another list, which exports as <code>dct:source</code>. An entry <strong>matches</strong> another entry, which exports as <code>skos:exactMatch</code>.</li></ul>
         <figure class="example" style="--c:var(--l-lists)"><figcaption>Lists</figcaption><pre><code>Priority: High, Medium, Low
 Region: Europe, Asia
 Europe: United Kingdom, France   <span class="c">// entries under Europe</span>
-United Kingdom with also: [UK, Britain]</code></pre></figure>
+Asia: Turkey                     <span class="c">// one entry under two parents</span>
+Europe: Turkey
+United Kingdom with also: [UK, Britain]
+use iso@1                        <span class="c">// names a library</span>
+Region matches iso:regions       <span class="c">// the list is drawn from a standard list</span></code></pre></figure>
         <h3 id="numbers-the-semantic-model">Numbers: the semantic model</h3>
         <ul class="said"><li><strong>Block:</strong> Numbers. It is new.</li><li><strong>In plain words:</strong> the sums you want worked out the same way every time: total cost, head count, cost per head.</li><li><strong>Think of it as:</strong> the formulas row of a spreadsheet, written once and used everywhere.</li><li><strong>You need it:</strong> when you report totals or counts, or group them by a list such as Region.</li><li><strong>Formally:</strong> measures, calculated values and dimensions, as dbt MetricFlow and Cube use the idea.</li></ul>
         <figure class="example" style="--c:var(--l-numbers)"><figcaption>Numbers</figcaption><pre><code>total cost is a Measure with sum: cost, unit: GBP
@@ -80,6 +86,18 @@ cost by region is a Lens with show: total cost, by: Region</code></pre></figure>
         <figure class="example" style="--c:var(--l-pres)"><figcaption>Layout</figcaption><pre><code>Alice -&gt; Bob : left of</code></pre></figure>
         <figure class="example" style="--c:var(--l-pres)"><figcaption>Looks</figcaption><pre><code>urgent with colour: red, shape: diamond</code></pre></figure>
         <p><strong>Colour is never the only sign.</strong> Give a look a shape, a badge or a weight as well. A colour-only look is drawn with a badge until you pick one.</p>
+        </section><section aria-labelledby="one-word-for-one-meaning">
+        <h2 id="one-word-for-one-meaning">One word for one meaning</h2>
+        <p>Where the design used one word for two things, it keeps one word for each. A word in code, such as <code>type:</code> or <code>shape:</code>, is a notation word and does not change here.</p>
+        <ul class="said"><li><strong>Type.</strong> A <strong>kind</strong> is an ontology entry. A <strong>type node</strong> is a thing that instances link to by <code>INSTANCE_OF</code>. A <strong>link type</strong> is a kind of link. A <strong>value type</strong> is what a property holds, such as number: <code>type: number</code> names one. Bare &quot;type&quot; is not used.</li><li><strong>List.</strong> A <strong>list</strong> is a Lists block list. The array in a bracket, as <code>{tags: [red, blue]}</code>, is &quot;a set of values&quot;.</li><li><strong>Under reads one way.</strong> <code>skos:broader</code> goes from the narrower entry to the broader one, as &quot;under&quot; is stored. Use broader and under for lists only. For kinds use &quot;kind of&quot;, &quot;wider kind&quot; and &quot;narrower kind&quot;.</li><li><strong>Matches.</strong> The notation keeps one keyword, <code>matches</code>. Its meaning follows what it is put on. A kind is <strong>like</strong> another (<code>rdfs:seeAlso</code>). An entry <strong>matches</strong> another (<code>skos:exactMatch</code>). A list is <strong>drawn from</strong> another (<code>dct:source</code>).</li></ul>
+        <h3 id="words-used-in-this-guide">Words used in this guide</h3>
+        <ul class="said"><li><strong>Thing.</strong> One individual in the graph, such as Alice or Acme. Its name is its id.</li><li><strong>Entry.</strong> One item of a list, such as High in Priority. It is never a kind and never a thing.</li><li><strong>Statement.</strong> One fact the graph holds: a link between two things, or a property value on one.</li><li><strong>Label.</strong> In GQL, a name tag on a node or edge, and a node may carry several. Here a kind is that label.</li><li><strong>Broader.</strong> For a list, the entry above another in the tree. <code>skos:broader</code> goes from narrower to broader. Kinds use &quot;wider&quot; instead.</li><li><strong>Value type.</strong> What sort of value a property holds, such as number, date or text. <code>type: number</code> names a value type.</li></ul>
+        </section><section aria-labelledby="names-and-identity">
+        <h2 id="names-and-identity">Names and identity</h2>
+        <ul class="said"><li>**The name gives the thing's <code>id</code>.** Inside a graph, a thing's name is its id. Two names are the same id when they match under <code>name_identity</code>: Unicode NFC, trimming, folding case, and one space for any run of spaces and underscores.</li><li>**<code>also</code> is another name for one thing.** It exports as <code>skos:altLabel</code>.</li><li>**<code>SAME_AS</code> is a link a person writes** between two things, in one graph or two, to say they are one thing.</li></ul>
+        <figure class="example" style="--c:var(--l-things)"><figcaption>Things</figcaption><pre><code>Alice is a Person
+alice with city: Leeds           <span class="c">// the same thing: case is folded in the id</span>
+Alice with also: Ali             <span class="c">// another name for one thing</span></code></pre></figure>
         </section><section aria-labelledby="your-path-recommended-for-simple-use">
         <h2 id="your-path-recommended-for-simple-use">Your path: recommended for simple use</h2>
         <p>You do not need every layer. Most notes never get past step 1, and that is fine. Add a block only when you feel the need for it.</p>
@@ -152,8 +170,9 @@ Manager -&gt; Person : kind of       <span class="c">// &quot;A Manager is a kin
         </section><section aria-labelledby="common-slips-and-what-happens">
         <h2 id="common-slips-and-what-happens">Common slips, and what happens</h2>
         <p>A line that cannot be read is never lost. It stays as you typed it, gets marked, and comes with a suggestion in plain words. The rest of the graph still draws.</p>
-        <ul class="said"><li><strong>A comma in a name.</strong> <code>Smith, Bob -&gt; Acme</code> reads as two things. Write <code>&quot;Smith, Bob&quot; -&gt; Acme</code>. You only need quotes when a name holds a comma, a semicolon, a colon, an arrow, a bracket or <code>//</code>.</li><li><strong>&quot;is a&quot; or &quot;with&quot; inside a name.</strong> <code>Coffee with milk</code> would read as a thing called Coffee with a detail. Write <code>&quot;Coffee with milk&quot;</code>. The words count only with a space either side.</li><li><strong>A dash with no spaces.</strong> <code>well-being</code> is one name. <code>a - b</code>, with a space either side, is a link.</li><li><strong>A comment straight after text.</strong> <code>//</code> starts a comment only at the start of a line or after a space. So web addresses such as <code>https://example.org</code> are safe.</li><li><strong>A thousand written as 1,000.</strong> The comma splits it. Write <code>1000</code>.</li><li><strong>A line in the wrong block.</strong> If you write a look in the Things block, the app offers to move it to Looks. It never moves anything without asking you.</li><li><strong>Describing the last thing on a link line.</strong> In <code>a -&gt; b with likelihood: 3</code> the details belong to the link. To describe b, give b its own line: <code>b is a Person</code>.</li></ul>
-        <p>Each fix, as the reader takes it:</p>
+        <ul class="said"><li><strong>A comma in a name.</strong> <code>Smith, Bob -&gt; Acme</code> reads as two things. Write <code>&quot;Smith, Bob&quot; -&gt; Acme</code>. You only need quotes when a name holds a comma, a semicolon, a colon, an arrow, a bracket or <code>//</code>.</li><li><strong>&quot;is a&quot; or &quot;with&quot; inside a name.</strong> <code>Coffee with milk</code> would read as a thing called Coffee with a detail. Write <code>&quot;Coffee with milk&quot;</code>. The words count only with a space either side.</li><li><strong>A dash with no spaces.</strong> <code>well-being</code> is one name. <code>a - b</code>, with a space either side, is a link.</li><li><strong>A comment straight after text.</strong> <code>//</code> starts a comment only at the start of a line or after a space. It is never a comment inside quotes or straight after a colon, so web addresses such as <code>https://example.org</code> are safe. Straight after code with no space, as in <code>Alice -&gt; Acme// since spring</code>, it is a problem (GN103), and the line is not read.</li><li><strong>A thousand written as 1,000.</strong> The comma splits it. Write <code>1000</code>.</li><li><strong>A line in the wrong block.</strong> If you write a look in the Things block, the app offers to move it to Looks. It never moves anything without asking you.</li><li><strong>Describing the last thing on a link line.</strong> In <code>a -&gt; b with likelihood: 3</code> the details belong to the link. To describe b, give b its own line: <code>b is a Person</code>.</li></ul>
+        <p>That last comment slip, as the reader reports it, and then each fix as the reader takes it:</p>
+        <figure class="example" style="--c:var(--l-things)"><figcaption>Things: a problem, GN103</figcaption><pre><code>Alice -&gt; Acme// since spring</code></pre></figure>
         <figure class="example" style="--c:var(--l-things)"><figcaption>Things</figcaption><pre><code>&quot;Smith, Bob&quot; -&gt; Acme
 &quot;Coffee with milk&quot; -&gt; Acme
 well-being -&gt; Acme
@@ -161,6 +180,18 @@ a - b
 a -&gt; b with likelihood: 3
 b is a Person
 cost is 1000</code></pre></figure>
+        </section><section aria-labelledby="decided-coming">
+        <h2 id="decided-coming">Decided, coming</h2>
+        <p>The owner decided these on 30 Nov 2026. The readers do not read them yet, so do not rely on them today. Each example here is marked Coming and is not checked against the reader.</p>
+        <ul class="said"><li><strong>Crossover cards.</strong> A bullet's first line is the statement. Paragraphs after a blank line inside it are its Markdown card.</li><li><strong>The same link written twice is one link.</strong></li><li>**<code>none</code> and <code>unknown</code> as reserved values.**</li><li><strong>Names per language,</strong> as <code>name@fr</code>.</li><li><strong>Renames, in a later wave:</strong> schema becomes kinds, and path becomes storyline.</li></ul>
+        <figure class="example" style="--c:var(--l-things)"><figcaption>Coming, not read yet: Things</figcaption><pre><code>- Bob is a Person with age: 42
+
+  Joined in 2021 and leads the **design** team.
+
+  ![Bob at the offsite](images/bob.jpg)
+
+  - works at Acme
+- Acme is a Company</code></pre></figure>
         
         <p><em>Drawn from the semantic layers design, adopting the recommended readings from the review of 30 Nov 2026. The &quot;also read&quot; forms and old GQL keep working, so existing notes do not change. This page is the source of the <a href="https://thoughtknot.app/notation.html">notation page on the website</a>, which is made from it: change this page, never that one.</em></p>
       </section>
