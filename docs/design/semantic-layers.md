@@ -807,6 +807,8 @@ Each line below is decided by the owner on 30 Nov 2026. The rules are in "Rules 
 - Acme is a Company
 ```
 
+#### Settled grammar
+
 - **B1. Repeated links.** Decided by the owner on 30 Nov 2026. The same link written twice is one link. Two links need a
   property that tells them apart (RDF set meaning).
 - **B2. Two-way and no-direction links.** Decided by the owner on 30 Nov 2026. A two-way link exports as
@@ -820,8 +822,8 @@ Each line below is decided by the owner on 30 Nov 2026. The rules are in "Rules 
   optional language mark (`name@fr`). The id does not change by language.
 - **B6. Statements about statements.** Decided by the owner on 30 Nov 2026. RDF 1.2 triple terms on export, classic
   reification as the fallback.
-- **B7. AI provenance.** Decided by the owner on 30 Nov 2026. The AI mark also records who accepted the line and the run
-  id, and exports as PROV-O: wasAttributedTo the model and the accepter, wasGeneratedBy the run.
+- **B7. AI provenance.** Decided by the owner on 30 Nov 2026. The AI mark also records who accepted the line, and the run
+  id. It exports as PROV-O: wasAttributedTo the model and the accepter, wasGeneratedBy the run.
 - **B8. Renames.** Decided by the owner on 30 Nov 2026. "schema" becomes "kinds" and "path" becomes "storyline", as a
   separate small wave after SN1, since code and tests use both words. Only the decision is recorded here. No code is
   renamed.
@@ -1775,14 +1777,14 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 All ES§77, from the owner's decisions of 30 Nov 2026. Each has a planned test in test/ named for the rule with hyphens,
 for example test/card-text-not-read.test.js.
 
-- **crossover_card_block**, **card_text_not_read** (a prose sentence in a card is never read as a link),
-  **card_look_rule**, **link_repeat_one**, **value_types_named**, **value_none_unknown**, **names_per_language** and
-  **ai_mark_provenance** (must). They fix the grammar the SN1 readers lock in.
-- **card_export_description**, **link_export_direction** and **statement_about_statement** (must). The export rules.
-- **export_turtle_jsonld**, **export_canonical_form**, **addresses_base_iri**, **lists_skos_extras**,
-  **numbers_additivity**, **numbers_units**, **numbers_time_grain**, **numbers_joins**, **numbers_model_notes**,
-  **numbers_data_bindings**, **numbers_trust_marks** and **rename_kinds_storyline** (should). One for each item of
-  Waves 46 to 50.
+- **Grammar (must).** **crossover_card_block**, **card_text_not_read**, **card_look_rule**. Also **link_repeat_one**,
+  **value_types_named**, **value_none_unknown**, **names_per_language** and **ai_mark_provenance**. They fix the grammar
+  the SN1 readers lock in. A prose sentence in a card is never read as a link.
+- **Exports (must).** **card_export_description**, **link_export_direction** and **statement_about_statement**.
+- **Waves 46 to 50 (should).** One rule for each item: **export_turtle_jsonld**, **export_canonical_form**,
+  **addresses_base_iri**, **lists_skos_extras**. Then **numbers_additivity**, **numbers_units**, **numbers_time_grain**,
+  **numbers_joins**. Then **numbers_model_notes**, **numbers_data_bindings**, **numbers_trust_marks** and
+  **rename_kinds_storyline**.
 
 ### The layer of each new rule
 
@@ -1835,28 +1837,20 @@ for example test/card-text-not-read.test.js.
 
 Checked on 30 Nov 2026. The wording is fixed in this file. These are later work, not fixed here, one line each.
 
-- **Double counting.** An entry with two parents counts twice in a roll-up. Each measure needs an additivity rule.
-- **AI provenance as PROV-O.** The agent, who accepted it and the activity, in place of one trailing comment.
-- **Language tags for names.** A name and its `also` names in each language, as a Wikidata label and alias are.
-- **RDF export of things.** Turtle and JSON-LD, with IRIs made from ids.
-- **Value types.** How `10:30` and `yes` map to datatypes in RDF and in GQL.
-- **Repeated links.** Whether two links of one type between the same two things are one or two.
-- **Two-way and no-direction links.** GQL has undirected edges, and OWL has `owl:SymmetricProperty`.
 - **Kinds that share a wider kind.** Whether two narrower kinds of one kind may overlap, since kinds are disjoint unless
   the kind tree joins them.
 - **One keyword, three meanings.** `matches` as separate keywords for a kind, an entry and a list.
-- **The spec's own wording.** `kind_tree` and Q-32 still say "inherits" and "broader kinds", and `schema` and `path` in
-  the glossary clash with GQL.
-- **Data bindings.** A kind or property tied to a source column.
-- **Permissions on imported items.** ACLs in Microsoft Graph, grants in Unity Catalog.
-- **Sync state for imports.** Graph delta tokens, and the 410 resync.
-- **Trust marks.** Certification, deprecation and governed tags in Databricks.
-- **Join cardinality** for cubes.
-- **Storage mode.** A copy of the data, or read in place.
-- **"No value" and "unknown value"**, as Wikidata has them.
-- **Synonyms, verified queries and AI instructions** on the model, as Snowflake and Ossie have them.
-- **Action types** for write-back, as Foundry has them.
-- **An export of the Numbers block to Ossie.** It needs joins and a dataset source, and the Ossie spec is a draft.
+- **The spec's own wording.** `kind_tree` and Q-32 still say "inherits" and "broader kinds". The glossary words `schema`
+  and `path` are decided: see B8.
+
+The other items of this list are settled by the owner's decisions of 30 Nov 2026. See "Decided by the owner on 30 Nov
+2026".
+
+- **Settled, with a wave or a rule.** Double counting, additivity, AI provenance, names per language and the export of
+  things. Also value types, repeated links, two-way and no-direction links, and "no value" and "unknown value".
+- **Settled, in Wave 49.** Data bindings, trust marks, join cardinality, and synonyms, verified queries and AI notes.
+- **Parked.** Permissions on imported items, sync state for imports, copy or read in place, write-back actions and the
+  export to Ossie.
 
 ## Not done, and assumed
 
