@@ -10,7 +10,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from graphspec.engine.optional_imports import grafeo
-from graphspec.reader.lexer import comment_at
+from graphspec.reader.lexer import comment_at, tokens
 from graphspec.reader.store import Store
 from graphspec.reader.to_gql import to_gql
 from graphspec.reader.whitespace import is_space, lstrip, rstrip
@@ -163,17 +163,24 @@ def _query_rows(db, q):
 Q_ = _query_rows  # the short name the engine reads with
 
 
-def load(text: str) -> GrafeoDB:
+def load(text: str, problems: list | None = None) -> GrafeoDB:
     """A joined graph's GQL loaded into a fresh Grafeo database, as graph 'joined'. The text is
-    read with the reader first, in the graph its first line names: a text the reader refuses
-    raises its ProfileError, and Grafeo is given nothing (req:3.engine-reads-first); Grafeo is
-    given the reader's corrected text (req:3.engine-gets-corrected)."""
+    read with the reader first, in the graph its first line names, and Grafeo is given only the
+    lines that read, as the reader corrected them (req:3.engine-reads-first,
+    req:3.engine-gets-corrected). A line the reader cannot read adds nothing and never stops the
+    rest loading (decision D-13, unread_line_stays): its problem — {line, code, message, fix} —
+    is added to `problems` when the caller passes a list. A text whose header the reader refuses
+    (no graph named, a query, an excerpt) still raises its ProfileError, and Grafeo is given
+    nothing."""
     st = Store()
-    st.apply(text)
+    readable, unread = st.apply_readable(text)
+    if problems is not None:
+        problems.extend(unread)
     db = grafeo.GrafeoDB()
     db.execute("CREATE GRAPH joined")
     db.set_graph("joined")
-    db.execute(strip(st.corrected(text)))
+    if tokens(readable):  # every line may have been unread: Grafeo is given nothing then
+        db.execute(strip(st.corrected(readable)))
     return db
 
 

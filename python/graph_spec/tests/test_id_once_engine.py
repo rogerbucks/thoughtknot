@@ -169,9 +169,12 @@ class EnginePathsSkipTheReader(unittest.TestCase):
 
     # Was a GAP: load() (queries.py:79-85) ran no reader; Grafeo was given one id twice and kept
     # both. load now reads the text with the reader first (req:3.engine-reads-first).
-    def test_load_refuses_an_id_repeated_in_one_text(self):
-        with self.assertRaisesRegex(gp.ProfileError, "^line 3: unexpected 'INSERT' — "):
-            gs.load("// graph: joined\n" + TWO_INSERTS)
+    # D-13 (30 Nov 2026): the line that repeats it is unread and given as a problem, never a refusal
+    def test_load_gives_an_id_repeated_in_one_text_as_a_problem(self):
+        problems = []
+        gs.load("// graph: joined\n" + TWO_INSERTS, problems)
+        self.assertEqual([p["line"] for p in problems], [3])
+        self.assertRegex(problems[0]["message"], "^unexpected 'INSERT'")
 
     # Was a GAP, open after PR #36 too. compute() loaded each block of a recipe into its graph
     # (fill.py:58-65) with no reader. So an id written in two blocks of one graph gave a state
@@ -204,14 +207,17 @@ class EnginePathsSkipTheReader(unittest.TestCase):
     # (changesets.py:141), and loaded each base text with no reader (:173). An id in two base
     # blocks of one graph was never named; only §18's rebuild failed, with "see the rule in the
     # graph spec model". The base is now read with the reader first (req:3.engine-reads-first).
-    def test_check_changeset_refuses_an_id_repeated_across_two_base_blocks(self):
+    # D-13 (30 Nov 2026): the repeated id's line is left out and named in the header's `unread`
+    def test_check_changeset_gives_an_id_repeated_across_two_base_blocks_as_a_problem(self):
         base = [
             ("g", "// graph: g\n(a:Person {name: 'A'})"),
             ("g", "// graph: g\n(b:Person {id: 'a', name: 'B'})"),
         ]
         head = f"// graph: g · CHANGE SET cs1 · against sha-256-64:{state_hash(base)} · by a"
         block = head + "\n(c:Person)"
-        self.assertTrue(names_the_id(gs.check_changeset(base, block)[0], "a"))
+        _, header, _ = gs.check_changeset(base, block)
+        self.assertEqual([(u["graph"], u["line"]) for u in header["unread"]], [("g", 2)])
+        self.assertIn("id 'a' is already a thing", header["unread"][0]["message"])
 
     # Was a GAP, open after PR #36 too. Take a change set that writes a new node with an id the
     # base already holds (changesets.py:213). It passed "it only adds", since _state keys nodes by
