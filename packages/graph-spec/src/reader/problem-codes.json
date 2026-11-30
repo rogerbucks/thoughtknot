@@ -18,8 +18,8 @@
     {
       "code": "GN103",
       "section": "3",
-      "message": "a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes",
-      "fix": "put the comment on its own line",
+      "message": "a comment after code needs a space before it: // also occurs inside values, such as ni:/// hashes",
+      "fix": "add a space before //",
       "libraries": ["js", "py"]
     },
     {

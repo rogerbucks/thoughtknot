@@ -280,6 +280,7 @@
       "end": "2026-12-04",
       "estimate": true,
       "workstreams": [
+        "SN3",
         "RL1",
         "RP1"
       ]
@@ -644,25 +645,16 @@
       ]
     },
     {
-      "title": "Wave 15a · Held: pending Roger’s yes, host gates made safe",
-      "start": "2027-06-05",
-      "end": "2027-06-18",
-      "estimate": true,
-      "workstreams": [
-        "SN3"
-      ]
-    },
-    {
       "title": "Roger’s held changes, after all waves",
-      "start": "2027-06-19",
-      "end": "2027-06-26",
+      "start": "2027-06-05",
+      "end": "2027-06-12",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
         "start": "2027-02-27",
         "end": "2027-03-06",
         "replaced": "2026-11-30",
-        "why": "Waves 39 to 45 and 15a added: the work the semantic-layers review found (SN2 to SN9)"
+        "why": "Waves 39 to 45 added: the work the semantic-layers review found (SN2 to SN9)"
       }
     }
   ]

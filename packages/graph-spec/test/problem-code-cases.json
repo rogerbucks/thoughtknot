@@ -7,7 +7,12 @@
   "cases": [
     { "name": "no graph line", "via": "store", "block": "(a:T {id: 'a'})", "code": "GN101" },
     { "name": "a graph name of two words", "via": "store", "block": "// graph: reader-choice\n(a:T)", "code": "GN102" },
-    { "name": "a comment after code", "via": "store", "block": "// graph: g\n(a:T) // a note", "code": "GN103" },
+    {
+      "name": "a comment straight after code",
+      "via": "store",
+      "block": "// graph: g\n(a:T)// a note",
+      "code": "GN103"
+    },
     { "name": "a line that is no GQL", "via": "store", "block": "// graph: g\n(a:T),\n@oops", "code": "GN104" },
     {
       "name": "a block in a newer major format",

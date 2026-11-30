@@ -71,10 +71,11 @@ function header(block) {
     );
   return [m[1], kind];
 }
-// §3: comments are whole lines; one after code on its line cannot be told from // inside an identifier
-const COMMENT_RULE = 'a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes';
+// §3 and comment_after_space: // starts a comment at a line's start or after a space, never straight after code
+const COMMENT_RULE =
+  'a comment after code needs a space before it: // also occurs inside values, such as ni:/// hashes';
 // The fix COMMENT_RULE's refusal gives, exported with it so a host that warns of the same comment says the same.
-const COMMENT_FIX = 'put the comment on its own line';
+const COMMENT_FIX = 'add a space before //';
 // the start of a text, cut at n UTF-16 units and never inside an emoji, as Python's reader cuts it too
 /** @param {string} s */
 function excerpt(s, n = 20) {
@@ -103,10 +104,12 @@ function tokens(block) {
       let at = pos;
       while (at < raw.length && isSpace(raw[at])) at++;
       if (at === raw.length) break;
+      // a comment after a space ends the line's code (comment_after_space)
+      if (raw.startsWith('//', at) && at > 0 && isSpace(raw[at - 1])) break;
       TOKEN.lastIndex = pos;
       const m = TOKEN.exec(raw);
-      if (!m && trim(raw.slice(pos)).startsWith('//'))
-        throw new ProfileError(n, COMMENT_RULE, COMMENT_FIX, undefined, 'GN103'); // a comment after code on its line (§3)
+      if (!m && raw.startsWith('//', at) && raw[at - 1] !== ':')
+        throw new ProfileError(n, COMMENT_RULE, COMMENT_FIX, undefined, 'GN103'); // // straight after code (§3)
       if (!m)
         throw new ProfileError(
           n,

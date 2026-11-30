@@ -321,25 +321,28 @@ describe('a comma with nothing after it', () => {
 });
 
 describe('a comment after code on its line', () => {
-  // spec §3: "Comments are whole lines starting //. A comment must not follow code on the same line, because // also
-  // occurs inside identifiers such as ni:/// hashes." Checking refuses it. Drawing leaves it out and draws the code.
-  // Its problem names the rule, and its fix puts the comment on its own line (§4, "Problems in place")
-  const RULE = 'a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes';
-  test('the code before it is drawn; one warning names the rule, and its fix puts the comment on its own line', () => {
+  // spec §3 and editor spec §77, comment_after_space: // starts a comment at a line's start or after a space, so a
+  // line may end with one. Straight after code it is no comment, as // also occurs inside values such as ni:///
+  // hashes. Checking refuses it; drawing leaves it out and draws the code. Its problem names the rule, and its fix
+  // adds the space (§4, "Problems in place")
+  const RULE = 'a comment after code needs a space before it: // also occurs inside values, such as ni:/// hashes';
+  test('a comment after a space is drawn with no warning', () => {
     const block = "// graph: g\n(a:T {name: 'A'}), // the first\n(b:T {name: 'B // not a comment'}),\n(a)-[:R]->(b)";
     const { graphs, problems } = readNote([block]);
-    assert.deepEqual(
-      graphs.get('g').boxes.map((b) => b.key),
-      ['a', 'b'],
-    );
-    assert.equal(graphs.get('g').links.length, 1);
+    assert.deepEqual([graphs.get('g').boxes.map((b) => b.key), graphs.get('g').links.length], [['a', 'b'], 1]);
+    assert.deepEqual(problems, []);
+  });
+  test('the code before one straight after code is drawn; one warning names the rule, and its fix adds a space', () => {
+    const block = "// graph: g\n(a:T {name: 'A'}),// the first\n(b:T {name: 'B // not a comment'}),\n(a)-[:R]->(b)";
+    const { graphs, problems } = readNote([block]);
+    assert.deepEqual([graphs.get('g').boxes.map((b) => b.key), graphs.get('g').links.length], [['a', 'b'], 1]);
     assert.equal(problems.length, 1);
     const [p] = problems;
-    assert.deepEqual([p.severity, p.line, p.message, p.fix], ['warning', 2, RULE, 'put the comment on its own line']);
-    assert.equal(p.fixTitle, 'Put the comment on its own line');
+    assert.deepEqual([p.severity, p.line, p.message, p.fix], ['warning', 2, RULE, 'add a space before //']);
+    assert.equal(p.fixTitle, 'Add a space before //');
     const at = "(a:T {name: 'A'}),".length;
-    assert.deepEqual(p.span, { line: 1, character: at, end: at + 1 });
-    assert.deepEqual(p.replace, { written: ' ', with: ['\n'] });
+    assert.deepEqual(p.span, { line: 1, character: at, end: at + 2 });
+    assert.deepEqual(p.replace, { written: '//', with: [' //'] });
   });
 });
 

@@ -6,7 +6,7 @@
 /** The words of reading a note's problems, by key, in UK English. */
 export const READING_SOURCE_WORDS = {
   // reading a block as far as it can be read (partial-read.ts)
-  'reading.comment-own-line.fix-title': 'Put the comment on its own line',
+  'reading.comment-space.fix-title': 'Add a space before //',
   'reading.comma-trailing': 'a comma with nothing after it; it is read as if it were not there',
   'reading.comma-trailing.fix': 'remove the comma, or write the next pattern after it',
   'reading.comma-trailing.fix-title': 'Remove the comma',
