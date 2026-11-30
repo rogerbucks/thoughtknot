@@ -2,7 +2,7 @@
 // changes its mark to the edited form, as its own step. Nothing else does: not an accepted offer, not an edit elsewhere.
 import { before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { build, load, until, wait } from './host/load-plugin.js';
+import { build, load, until } from './host/load-plugin.js';
 
 before(() => build());
 
@@ -61,8 +61,10 @@ test('a person editing a marked line changes its mark to the edited form, as its
     // typing in a line the mark is not for leaves it
     for (const listener of env.state.listeners)
       listener(typing(NOTE, NOTE.replace("name: 'Alice'", "name: 'Alicia'"), 'input.type', more));
-    await wait(20);
-    assert.deepEqual(more, []);
+    // then a person's edit, last: a change wrongly made for either above would have come before it
+    for (const listener of env.state.listeners) listener(typing(NOTE, after, 'input.paste', more));
+    await until(() => more.length > 0);
+    assert.equal(more.length, 1, "only the person's own edit changed the mark");
   } finally {
     env.uninstall();
   }
