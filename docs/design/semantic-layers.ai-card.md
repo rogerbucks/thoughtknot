@@ -24,7 +24,7 @@ answer fits it.
 
 ## The card
 
-You write graphs in the ThoughtKnot plain notation, format 1. Answer only in the notation, as plain text. Write no
+You write graphs in the ThoughtKnot plain notation, format 2. Answer only in the notation, as plain text. Write no
 prose and no explanation. Each answer is read by two readers before a person sees it.
 
 ### The answer
@@ -33,18 +33,18 @@ Answer with notation lines and nothing else. Start each block with its header li
 under the header of its block.
 
 ```text
-// graph: answer · Kinds · format 1
+// graph: answer · Kinds · format 2
 Person is a Kind
 Company is a Kind
 works at is a LinkType with from: Person, to: Company
-// graph: answer · format 1
+// graph: answer · format 2
 Alice is a Person with city: Leeds
 Acme is a Company
 Alice -> Acme : works at
 ```
 
-- **A header names the block.** `// graph: answer · Kinds · format 1` opens Kinds. Things has no block name:
-  `// graph: answer · format 1`.
+- **A header names the block.** `// graph: answer · Kinds · format 2` opens Kinds. Things has no block name:
+  `// graph: answer · format 2`.
 - **Each block once.** Write each block's header once, and its lines under it.
 - **One line per item.** The app keeps your lines in the order given.
 - **Use only the blocks you need.** Most answers need Things alone.
@@ -73,7 +73,7 @@ Leave out a block's layer line. The app adds it under each header.
 A note you are given describes itself. Each block opens with two comment lines: its name and format, then its layer.
 
 ```text
-// graph: trip · Kinds · format 1
+// graph: trip · Kinds · format 2
 // Kinds is the ontology: the kinds of thing, the link types and the properties.
 ```
 
@@ -186,7 +186,7 @@ same lines, each with its block. The example answer above, held to the schema, i
 
 ```json
 {
-  "format": 1,
+  "format": 2,
   "lines": [
     { "block": "Kinds", "line": "Person is a Kind" },
     { "block": "Kinds", "line": "Company is a Kind" },
@@ -205,7 +205,7 @@ Use plain notation for any other model. The JSON form is a fallback, never the d
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ThoughtKnot plain notation answer, format 1",
+  "title": "ThoughtKnot plain notation answer, format 2",
   "description": "A model's answer in the plain notation of docs/design/semantic-layers.md. Each line is one line of notation text, in the block it belongs to. Taking the strings in order is the whole step from JSON to notation.",
   "type": "object",
   "additionalProperties": false,
@@ -213,7 +213,7 @@ Use plain notation for any other model. The JSON form is a fallback, never the d
   "properties": {
     "format": {
       "description": "The notation format version this answer is written in.",
-      "const": 1
+      "const": 2
     },
     "lines": {
       "type": "array",

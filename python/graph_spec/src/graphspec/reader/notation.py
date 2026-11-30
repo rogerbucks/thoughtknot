@@ -63,7 +63,10 @@ def read_notation(block: str) -> dict:
         "problems": [],
     }
     if head["problem"]:
-        reading["problems"].append({"line": 1 if at < 0 else at + 1, "code": head["problem"]})
+        problem = {"line": 1 if at < 0 else at + 1, "code": head["problem"]}
+        if head.get("near"):
+            problem["block"] = head["near"]
+        reading["problems"].append(problem)
         return reading
     st = _ReaderState(head["block"])
     if head["format"] is None:

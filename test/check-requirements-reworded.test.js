@@ -21,7 +21,13 @@ const reworded = (text, from, to) => {
 const check = (head, named = '') => refusedChanges(base(), head, { exists: () => true, named });
 
 describe('a reworded requirement', () => {
-  const soft = () => reworded(base(), 'must hold for every note', 'may hold for some notes');
+  // its written test is marked planned again, as a reworded rule needs (test-record-follows-rule.test.js)
+  const soft = () =>
+    reworded(
+      reworded(base(), 'must hold for every note', 'may hold for some notes'),
+      "reword.test.js', where: 'repo', status: 'written'",
+      "reword.test.js', where: 'repo', status: 'planned'",
+    );
 
   test('is refused when a written test proves it and nothing names it', () => {
     const problems = check(soft());

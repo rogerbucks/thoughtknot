@@ -25,6 +25,24 @@ import { shellMayRun } from './gate-shell.ts';
 /** The refusal on the matrix note: it names no path or text of the call. */
 export const matrixNoteRefusal = (): string => word('cc.refusal.matrix-note');
 
+/** The refusal on the plug-in's settings file in the vault's config folder: it names no path or text of the call. */
+export const vaultSettingsRefusal = (): string => word('cc.refusal.vault-settings');
+
+/**
+ * The plug-in's settings file in a vault's config folder, as the end of a path. It sets what an AI may open in
+ * Obsidian. A session that could change it could loosen that gate (gate_settings_per_device, H-27). Any hidden
+ * folder counts, as Obsidian lets the config folder be renamed.
+ */
+const VAULT_SETTINGS = /\/\.[^/]+\/plugins\/thoughtknot\/data\.json$/i;
+
+/**
+ * A Bash command that could reach that file. A shell can spell a path many ways, so the file's name alone counts, as
+ * the matrix note's does. So does a word into a `plugins` folder that names ThoughtKnot or holds a wildcard. A `cd`
+ * there, or a glob, could reach the file without naming it.
+ */
+const reachesVaultSettings = (command: string): boolean =>
+  namesWord(command, 'data.json') || /plugins\/+[^\s]*(thoughtknot|[*?[])/i.test(command);
+
 /** The refusal on a classification line: it names no level, path or text of the call. */
 export const classificationRefusal = (): string => word('cc.refusal.classification');
 
@@ -144,16 +162,19 @@ export async function guardGateFiles(tool: string, input: ToolInput, ports: Gate
     const given = typeof input.command === 'string' ? input.command : '';
     const command = given.replace(/['"`\\]/g, '');
     if (note && namesWord(command, note.slice(note.lastIndexOf('/') + 1))) return matrixNoteRefusal();
-    return (await shellMayRun(given, namesWord(command, 'classification'), ports)) ? null : classificationRefusal();
+    // a command that changes a classification is refused for that first: it is the refusal that says what to do
+    if (!(await shellMayRun(given, namesWord(command, 'classification'), ports))) return classificationRefusal();
+    return reachesVaultSettings(command) ? vaultSettingsRefusal() : null;
   }
   const path = pathOf(tool, input);
   if (path === null) return null;
   try {
+    const given = { ...ports, data: '' };
+    // on Windows the path and the folders are read with slashes, as the data folder's guard reads them
+    const found = onWindows(given) ? await forms(slashed(path), slashedPorts(given)) : await forms(path, given);
+    if (found.some((f) => VAULT_SETTINGS.test(f))) return vaultSettingsRefusal();
     if (note) {
       const tail = `/${note.toLowerCase()}`;
-      const given = { ...ports, data: '' };
-      // on Windows the path and the folders are read with slashes, as the data folder's guard reads them
-      const found = onWindows(given) ? await forms(slashed(path), slashedPorts(given)) : await forms(path, given);
       if (found.some((f) => f.toLowerCase().endsWith(tail))) return matrixNoteRefusal();
     }
   } catch {

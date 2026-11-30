@@ -1,0 +1,6 @@
+{
+  "file": "test/notation-format-named.test.js",
+  "test": "notation_format_named > the notation reader shows a newer format as one problem, never as broken lines",
+  "seen_failing_first": false,
+  "evidence": "The notation reader already refused a newer format with GN106 alone. This test proves it for the rule; the card, the schema and the phrase list, which change here, failed first."
+}

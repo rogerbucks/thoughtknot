@@ -283,6 +283,7 @@ export function renderWiki({
     '',
     '**Using it**',
     '- [How to use ThoughtKnot](How-to-use-ThoughtKnot)',
+    '- [Notation starter](Notation-starter)',
     '',
     '**The project**',
     ...(ethosText === undefined ? [] : ['- [Ethos](Ethos)']),

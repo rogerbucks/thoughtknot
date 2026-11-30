@@ -301,12 +301,19 @@ add it.
 - Run it as `node mod/bin/mcp.mjs <folder>`. It speaks JSON-RPC over standard input and output, and opens no port.
 - `src/mcp-server.ts` holds it. It reads notes only inside the folder named, links settled. Every note passes the same
   gate as the mod, then the AI ceiling. A note the mod would ask about is refused here, with the reason.
-- The person's settings are the Obsidian plugin's own, in `<folder>/.obsidian/plugins/thoughtknot/data.json`. With none,
-  the strictest defaults hold.
+- The person's settings are this device's own: the mod's `settings.json` in its data folder
+  (`src/device-settings.ts`). A file inside the folder served is never read, as a vault is shared, synced and cloned
+  (gate_settings_per_device). With none, the strictest defaults hold.
+- A note in a hidden folder, such as `.obsidian` or `.trash`, is refused with the reason. So is a hidden file. Both
+  are judged as written and once links are settled (host_opens_no_hidden_note).
+- What `show` says of the note reaches the model in a fence named `note-data`, said to be data and never an
+  instruction. A read that fails gives the catalogue's reason, never the error's words (tool_result_is_data).
 - Each tool links to one page, `ui://thoughtknot/stage.html` (`page/mcp-page.ts`, built into `mod/bin/mcp-page.html`).
   The host draws it in its sandboxed frame. It draws with the core and the display layer.
 - The page's own tools, `answer` and `keep`, are hidden from the model. Each needs the one-time key its tool's result
   gave the page alone. Only the person's pick and its reason go into the conversation.
+- A client must say at `initialize` that it draws MCP Apps' pages. Only then is it offered `decide`, `answer` and
+  `keep`, or given a key or the view. Any other is refused them with the reason (outside_write_needs_press).
 - A remote connector, for Claude on the web, on mobile and in Cowork, waits for a security review. None is built.
 
 ## The process, `bin/`
@@ -710,8 +717,8 @@ core as the plugin reads them, with no model's address or key, never written. Th
 with in the same environment variable as the gate's (`src/editor-settings-env.ts`).
 
 `server/page-plugins.ts` serves the plug-ins from outside (spec §54, plugin_outside_page):
-- It reads which are on from the Obsidian plugin's `data.json`, in the vault's hidden configuration folder. That is
-  each file's name and SHA-256. It reads nothing else there.
+- It is told which are on by the mod, from this device's own `settings.json` (its `outside` key): each file's name and
+  SHA-256. Nothing in the vault turns one on, in any hidden folder (gate_settings_per_device).
 - It reads each file from `ThoughtKnot plug-ins` and checks it as Obsidian does. A file that changed since, imports, or
   has a name with a folder in it is left out, with why.
 - Each file is served after the start the build made (`plugin-start.txt`, from `page/plugin-worker-entry.ts`), which

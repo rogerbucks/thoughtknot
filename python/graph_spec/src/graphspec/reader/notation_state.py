@@ -171,15 +171,19 @@ def _notation_header(first: str) -> dict:
             named = True
             out["block"] = block
         elif word not in KEPT:
-            return {**out, "problem": "GN552"}
+            # the nearest block name is offered (block_names_table)
+            return {**out, "problem": "GN552", "near": nearest_block(word)}
     return out
 
 
 def nearest_block(word: str) -> str:
-    """The block name nearest a word that names none: a retired word's block, else the fewest
-    edits."""
-    if word.upper() in RETIRED:
-        return RETIRED[word.upper()]
+    """The block name nearest a word that names none: a retired word's block, an old word's
+    block in any case, else the fewest edits."""
+    up = word.upper()
+    if up in RETIRED:
+        return RETIRED[up]
+    if up in OLD_WORDS:
+        return OLD_WORDS[up]
     w = word.lower()
     best, cost = BLOCKS[0], None
     for b in BLOCKS:

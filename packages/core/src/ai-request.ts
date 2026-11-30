@@ -3,6 +3,7 @@
 // remote services take. It is built here as the exact text sent, so what the user is shown is byte for byte what goes.
 // The answer is read as changes only, never as an edit. The changes are things and links to add, a property to change,
 // a thing or link to remove.
+import { declaresAuthor, declaresProvenance } from './author-ban.ts';
 import type { AiScope } from './ai-scope.ts';
 import type { RuleWrite } from './rule-write.ts';
 import { linkChange, thingChange, valueGql } from './proposals.ts';
@@ -10,6 +11,9 @@ import type { ChangeInput } from './proposals.ts';
 import { HOW_SURE_LINE, howSure } from './ai-how-sure.ts';
 import type { AiModel } from './settings.ts';
 import { word } from './words.ts';
+
+// the one author check, given to the hosts beside the reader that asks it
+export { declaresAuthor, declaresProvenance };
 
 /** The most things the person wrote that one proposal may change or remove, unless they asked for a rewrite. */
 export const REWRITE_MOST = 5;
@@ -183,15 +187,13 @@ function changeShaped(c: Record<string, unknown>, at: { n: string }): ChangeInpu
     case 'add-thing':
       if (!words(c, 'name', 'kind')) return word('ai.change.thing-words', at);
       // a model's own words never declare an author: the editor declares who proposed (proposals-author.ts)
-      if (['person', 'organization', 'softwareagent', 'model', 'step'].includes((c.kind as string).toLowerCase()))
-        return word('ai.change.author', at);
+      if (declaresAuthor(c.kind as string)) return word('ai.change.author', at);
       return thingChange(c.name as string, c.kind as string, props, extra);
     case 'add-link':
       if (!words(c, 'from', 'type', 'to')) return word('ai.change.link-words', at);
       // a plan is the engine's, an attribution the editor's, and an association would make a cache ordinary (the graph
       // spec's §24). Nothing a model writes can add one
-      if (['had_plan', 'associated_with', 'was_attributed_to'].includes((c.type as string).toLowerCase()))
-        return word('ai.change.provenance', at);
+      if (declaresProvenance(c.type as string)) return word('ai.change.provenance', at);
       return linkChange(c.from as string, c.type as string, c.to as string, props, extra);
     case 'set': {
       const v = c.value;

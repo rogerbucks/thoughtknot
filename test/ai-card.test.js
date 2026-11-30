@@ -49,12 +49,12 @@ test('notation_ai_output > the card holds the JSON Schema exactly as its file do
   assert.deepEqual(blocks[1], SCHEMA);
 });
 
-test('notation_ai_output > the schema names the nine blocks, each with its layer, and format 1', () => {
+test('notation_ai_output > the schema names the nine blocks, each with its layer, and format 2', () => {
   assert.deepEqual(blockNames(), Object.keys(BLOCK_LAYERS));
   for (const b of SCHEMA.properties.lines.items.properties.block.oneOf) {
     assert.equal(b.description, layerLine(b.const).slice(3), `${b.const} names its layer`);
   }
-  assert.equal(SCHEMA.properties.format.const, 1);
+  assert.equal(SCHEMA.properties.format.const, 2);
 });
 
 test('notation_ai_output > the card names the same layer and job for each block as the generator', () => {
@@ -67,7 +67,7 @@ test('notation_ai_output > every block of the proof page says its layer on its s
   const blocks = [...PROOF.matchAll(/```text\n(.*)\n(.*)\n/g)];
   assert.equal(blocks.length, 4);
   for (const [, header, second] of blocks) {
-    const name = /· (\w+) · format 1$/.exec(header)?.[1] ?? 'Things';
+    const name = /· (\w+) · format 2$/.exec(header)?.[1] ?? 'Things';
     assert.equal(second, layerLine(name));
   }
 });
@@ -83,17 +83,17 @@ test('notation_ai_output > the example answer fits the schema and reads back as 
 });
 
 test('notation_ai_output > an answer with prose, a line break, an unknown block or the AI mark is refused', () => {
-  const ok = { format: 1, lines: [{ block: 'Things', line: 'a -> b' }] };
+  const ok = { format: 2, lines: [{ block: 'Things', line: 'a -> b' }] };
   assert.deepEqual(problems(ok), []);
   assert.notDeepEqual(problems({ ...ok, note: 'Here is your graph' }), []);
-  assert.notDeepEqual(problems({ format: 1, lines: [{ block: 'Things', line: 'a -> b\nb -> c' }] }), []);
-  assert.notDeepEqual(problems({ format: 1, lines: [{ block: 'Graph', line: 'a -> b' }] }), []);
+  assert.notDeepEqual(problems({ format: 2, lines: [{ block: 'Things', line: 'a -> b\nb -> c' }] }), []);
+  assert.notDeepEqual(problems({ format: 2, lines: [{ block: 'Graph', line: 'a -> b' }] }), []);
   assert.notDeepEqual(
-    problems({ format: 1, lines: [{ block: 'Things', line: 'a -> b // by AI: x, 1 Dec 2026' }] }),
+    problems({ format: 2, lines: [{ block: 'Things', line: 'a -> b // by AI: x, 1 Dec 2026' }] }),
     [],
   );
-  assert.notDeepEqual(problems({ format: 2, lines: ok.lines }), []);
-  assert.notDeepEqual(problems({ format: 1, lines: [] }), []);
+  assert.notDeepEqual(problems({ format: 3, lines: ok.lines }), []);
+  assert.notDeepEqual(problems({ format: 2, lines: [] }), []);
 });
 
 /** The plain notation example answer on the card. */
@@ -106,22 +106,22 @@ test('notation_ai_output > the plain notation answer reads to the same lines as 
 });
 
 test('notation_ai_output > a plain answer may sit in one fence and carry layer lines, and keeps no headers', () => {
-  const answer = ['```text', '// graph: answer · Kinds · format 1', layerLine('Kinds'), 'Person {Kind}', '```'].join(
+  const answer = ['```text', '// graph: answer · Kinds · format 2', layerLine('Kinds'), 'Person {Kind}', '```'].join(
     '\n',
   );
   assert.deepEqual(readAnswer(answer), { lines: [{ block: 'Kinds', line: 'Person {Kind}' }], problems: [] });
-  assert.deepEqual(readAnswer('// graph: answer | looks | format 1\nPerson {colour: blue}').lines, [
+  assert.deepEqual(readAnswer('// graph: answer | looks | format 2\nPerson {colour: blue}').lines, [
     { block: 'Looks', line: 'Person {colour: blue}' },
   ]);
 });
 
 test('notation_ai_output > a plain answer with prose first, an unknown block or a newer format is refused', () => {
-  assert.deepEqual(readAnswer('Here is your graph:\n// graph: answer · format 1\na -> b').problems, [
+  assert.deepEqual(readAnswer('Here is your graph:\n// graph: answer · format 2\na -> b').problems, [
     'no_block_header',
   ]);
-  assert.deepEqual(readAnswer('// graph: answer · Graph · format 1\na -> b').problems, [
+  assert.deepEqual(readAnswer('// graph: answer · Graph · format 2\na -> b').problems, [
     'not_notation: unknown block Graph',
     'no_block_header',
   ]);
-  assert.deepEqual(readAnswer('// graph: answer · format 2\na -> b').problems, ['not_notation: format 2']);
+  assert.deepEqual(readAnswer('// graph: answer · format 3\na -> b').problems, ['not_notation: format 3']);
 });

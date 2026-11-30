@@ -1,0 +1,6 @@
+{
+  "file": "test/notation-format-named.test.js",
+  "test": "notation_format_named > the older GQL reader shows a notation block as its newer format, never as broken lines",
+  "seen_failing_first": false,
+  "evidence": "The GQL reader already refused a newer format with GN106 alone (format_version_named). This test proves it for a notation block; the card, the schema and the phrase list, which change here, failed first."
+}

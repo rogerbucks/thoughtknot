@@ -1216,7 +1216,8 @@
         "problems": [
           {
             "line": 1,
-            "code": "GN552"
+            "code": "GN552",
+            "block": "Screen"
           }
         ]
       }
@@ -1238,7 +1239,8 @@
         "problems": [
           {
             "line": 1,
-            "code": "GN552"
+            "code": "GN552",
+            "block": "Lists"
           }
         ]
       }
@@ -5019,7 +5021,8 @@
         "problems": [
           {
             "line": 1,
-            "code": "GN552"
+            "code": "GN552",
+            "block": "Story"
           }
         ]
       }
@@ -5041,7 +5044,8 @@
         "problems": [
           {
             "line": 1,
-            "code": "GN552"
+            "code": "GN552",
+            "block": "Kinds"
           }
         ]
       }

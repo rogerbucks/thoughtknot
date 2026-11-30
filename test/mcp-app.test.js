@@ -55,10 +55,19 @@ async function served(settings = SETTINGS) {
     key: () => `key-${++keys}-abcdefghijklmnop`,
   });
   let id = 0;
+  // a client that draws MCP Apps' pages, as Claude's desktop chat does: only it is offered decide, answer and keep
+  await server.handle({
+    jsonrpc: '2.0',
+    id: ++id,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: SHOWS_PAGE },
+  });
   const call = async (name, args) =>
     (await server.handle({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } })).result;
   return { top, folder, server, call };
 }
+/** What a client that draws MCP Apps' pages declares at initialize. */
+const SHOWS_PAGE = { extensions: { 'io.modelcontextprotocol/ui': { mimeTypes: [PAGE_TYPE] } } };
 const ASK = {
   question: 'Which reader?',
   options: [
@@ -74,7 +83,7 @@ describe('mcp_app: show, present and decide, each linked to its ui:// page', () 
       jsonrpc: '2.0',
       id: 1,
       method: 'initialize',
-      params: { protocolVersion: '2025-06-18' },
+      params: { protocolVersion: '2025-06-18', capabilities: SHOWS_PAGE },
     });
     assert.deepEqual(init.result.capabilities, { tools: {}, resources: {} });
     const { tools } = (await server.handle({ jsonrpc: '2.0', id: 2, method: 'tools/list' })).result;

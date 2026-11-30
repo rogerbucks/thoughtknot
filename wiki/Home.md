@@ -34,6 +34,8 @@ The [Roadmap](Roadmap) shows when each part lands.
 ## Start here
 
 - **New to ThoughtKnot?** Read [How to use ThoughtKnot](How-to-use-ThoughtKnot).
+- **Ready to write a graph by hand?** Read the [Notation starter](Notation-starter): the layers, the forms to use and a
+  worked example.
 - **Following the project?** See the [Status](Status), the [Roadmap](Roadmap) and the [Decisions](Decisions) made so far.
 - **Building it, or writing a plug-in?** Start at [For developers](For-developers): the architecture, plug-ins, hosts
   and the reference.
