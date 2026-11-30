@@ -233,21 +233,7 @@ def _read_line(line: _Line, st: _ReaderState, level: int, parent):
             return []
         u = USE.match(line.text)
         if u:
-            if st.block not in ("Kinds", "Lists"):
-                raise UnreadError(line.n, "GN564")
-            rest = strip(u[1])
-            mv, ma = USE_VERSION.match(rest), USE_ADDRESS.match(rest)
-            if mv:
-                use = {"name": mv[1], "version": mv[2], "address": None}
-            elif ma:
-                use = {"name": ma[1], "version": None, "address": ma[2]}
-            elif USE_NAME.match(rest):
-                use = {"name": rest, "version": None, "address": None}
-            else:
-                raise UnreadError(line.n, "GN554")
-            if line.children:
-                raise UnreadError(line.children[0].n, "GN560")
-            st.apply([{"op": "use", "use": use}], line.n)
+            _read_use(u[1], line, st)
             return []
         ops: list[dict] = []
         heads: list[str] = []
@@ -267,45 +253,7 @@ def _read_line(line: _Line, st: _ReaderState, level: int, parent):
                 ops.extend(r_ops)
                 heads.extend(r_heads)
         if parent:
-            for h in heads:
-                if "from" in parent:
-                    ops.append(
-                        {
-                            "op": "link",
-                            "link": {
-                                "from": parent["from"],
-                                "type": parent.get("type"),
-                                "to": h,
-                                "direction": "one",
-                                "props": {},
-                                "order": line.order,
-                            },
-                        }
-                    )
-                if "desc" in parent:
-                    d = parent["desc"]
-                    ops.append(
-                        {
-                            "op": "thing",
-                            "name": h,
-                            "kinds": [] if d["kind"] is None else [d["kind"]],
-                            "props": dict(d["props"]),
-                        }
-                    )
-                if "under" in parent:
-                    ops.append(
-                        {
-                            "op": "link",
-                            "link": {
-                                "from": h,
-                                "type": UNDER,
-                                "to": parent["under"],
-                                "direction": "one",
-                                "props": {},
-                                "order": line.order,
-                            },
-                        }
-                    )
+            _from_parent(parent, heads, line, ops)
         # the lines under this one: text for a key with no value or a route, else items under a
         # header or a list entry
         kids = line.children
@@ -364,6 +312,47 @@ def _read_line(line: _Line, st: _ReaderState, level: int, parent):
     except UnreadError as e:
         st.problems.append({"line": e.line, "code": e.code})
         return None
+
+
+def _read_use(text: str, line: _Line, st: _ReaderState) -> None:
+    """A use line, from the text after the word use. It is read only in Kinds or Lists, and takes
+    no lines under it."""
+    if st.block not in ("Kinds", "Lists"):
+        raise UnreadError(line.n, "GN564")
+    rest = strip(text)
+    mv, ma = USE_VERSION.match(rest), USE_ADDRESS.match(rest)
+    if mv:
+        use = {"name": mv[1], "version": mv[2], "address": None}
+    elif ma:
+        use = {"name": ma[1], "version": None, "address": ma[2]}
+    elif USE_NAME.match(rest):
+        use = {"name": rest, "version": None, "address": None}
+    else:
+        raise UnreadError(line.n, "GN554")
+    if line.children:
+        raise UnreadError(line.children[0].n, "GN560")
+    st.apply([{"op": "use", "use": use}], line.n)
+
+
+def _from_parent(parent: dict, heads: list[str], line: _Line, ops: list[dict]) -> None:
+    """What a header above gives each first thing of a line under it: a link from it, its
+    bracket, or an entry under it."""
+    for h in heads:
+        if "from" in parent:
+            link = {
+                "from": parent["from"],
+                "type": parent.get("type"),
+                "to": h,
+                "direction": "one",
+            }
+            ops.append({"op": "link", "link": {**link, "props": {}, "order": line.order}})
+        if "desc" in parent:
+            d = parent["desc"]
+            kinds = [] if d["kind"] is None else [d["kind"]]
+            ops.append({"op": "thing", "name": h, "kinds": kinds, "props": dict(d["props"])})
+        if "under" in parent:
+            link = {"from": h, "type": UNDER, "to": parent["under"], "direction": "one"}
+            ops.append({"op": "link", "link": {**link, "props": {}, "order": line.order}})
 
 
 def _earlier(role: dict, ops: list[dict], st: _ReaderState, line: int) -> None:
