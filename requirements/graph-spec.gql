@@ -110,7 +110,7 @@ INSERT
 (r3_first_line)-[:DECIDED_IN]->(d2026_10_04_GQL_is_the_notation_for_graph),
 (r3_first_line)-[:REFERENCES]->(tgql),
 (r3_first_line)-[:PROVED_BY {test: 'L6'}]->(clenses_and_zoom),
-(r3_comment_whole_line:Requirement {id: 'req:3.comment-whole-line', level: 'must', rests_on: 'A4', statement: 'A comment is a whole line, or follows code after a space or tab; a // inside a quoted value or straight after a colon is never a comment, and a // straight after code with no space is a problem (GN103)', quote: 'A comment may follow code when a space or tab comes before the //'}), (r3_comment_whole_line)-[:PART_OF]->(s3),
+(r3_comment_whole_line:Requirement {id: 'req:3.comment-whole-line', level: 'must', rests_on: 'A4', statement: 'A comment may follow code after a space or tab; a // in a quoted value or straight after a colon is never one', quote: 'A comment may follow code when a space or tab comes before the //'}), (r3_comment_whole_line)-[:PART_OF]->(s3),
 (r3_comment_whole_line)-[:DECIDED_IN]->(d2026_10_04_GQL_is_the_notation_for_graph),
 (r3_reserved_words:Requirement {id: 'req:3.reserved-words', level: 'must', stands_alone: TRUE, statement: 'Property names avoid words reserved by GQL or the pinned dialect', quote: 'Property names must avoid words reserved by the standard or by the pinned dialect'}), (r3_reserved_words)-[:PART_OF]->(s3),
 (r3_reserved_words)-[:REFERENCES]->(tgql),

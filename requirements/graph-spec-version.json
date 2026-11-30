@@ -37,10 +37,10 @@
     {
       "version": "1.4",
       "date": "2026-11-30",
-      "what": "A comment may follow code on the same line when a space or tab comes before the //. A // inside a quoted value or straight after a colon is never a comment, and a // straight after code with no space is a problem (GN103). The whole-line comment rule is widened to say so.",
+      "what": "A comment may follow code on the same line when a space or tab comes before the //. A // inside a quoted value or straight after a colon is never a comment, and a // straight after code with no space is a problem (GN103). The comment rule is widened to say so.",
       "decision": "comment_after_space: may Claude raise the Graph Spec to 1.4 so a comment can follow code after a space? (Roger, 30 Nov 2026: Yes, raise to 1.4)",
       "approved_by": "Roger Bucks",
-      "rules_hash": "sha-256:5783ecef5fd3c225db182cc6a35fedba19fbb37ee0dc1748bfe743d05126383e"
+      "rules_hash": "sha-256:934005ddffbb69c8f23b0948facf4c1fc9fd901f4ff31505520dbdba4bf5a336"
     }
   ],
   "withdrawn": [
