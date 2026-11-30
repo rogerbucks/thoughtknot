@@ -11,6 +11,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+
+const { NOTATION_FORMAT } = createRequire(import.meta.url)('../packages/graph-spec/src/reader/notation.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SPEC = 'requirements/editor-requirements.md';
@@ -99,7 +102,7 @@ export function toNotation(part, num, all = part) {
     }
   }
   const kindLines = [
-    '// graph: spec · Kinds · format 1',
+    `// graph: spec · Kinds · format ${NOTATION_FORMAT}`,
     layerLine('Kinds'),
     ...kinds.map((k) => `${k} {Kind}`),
     ...linkTypes.map((t) => {
@@ -116,17 +119,17 @@ export function toNotation(part, num, all = part) {
       .map(([key, list]) => `${key} {Property, values: ${list}}`),
   ];
   const listLines = [
-    '// graph: spec · Lists · format 1',
+    `// graph: spec · Lists · format ${NOTATION_FORMAT}`,
     layerLine('Lists'),
     ...Object.entries(lists).map(([name, set]) => `${name}: ${[...set].map((v) => valueText(v)).join(', ')}`),
   ];
   const questionLines = [
-    '// graph: spec · Questions · format 1',
+    `// graph: spec · Questions · format ${NOTATION_FORMAT}`,
     layerLine('Questions'),
     'planned tests {Lens, show: Test, where: status is planned}',
     `section rules {Lens, show: Requirement, where: section is ${num}}`,
   ];
-  const things = ['// graph: spec · format 1', layerLine('Things')];
+  const things = [`// graph: spec · format ${NOTATION_FORMAT}`, layerLine('Things')];
   const byKind = (kind) => [...part.nodes.values()].filter((n) => n.kind === kind);
   things.push(...byKind('Section').map(thingLine), '');
   for (const req of byKind('Requirement')) {
@@ -157,7 +160,7 @@ export const BLOCK_LAYERS = {
   Looks: { layer: 'presentation', job: 'colours, shapes and lines' },
 };
 
-/** A block header: `// graph: <name> · <Block> · format 1`, or with no block name for Things. */
+/** A block header: `// graph: <name> · <Block> · format 2`, or with no block name for Things. */
 const HEADER = /^\/\/ graph: [^·|]+?(?: [·|] (\w+))? [·|] format (\d+)$/;
 
 /**
@@ -176,7 +179,7 @@ export function readAnswer(text) {
     if (head) {
       const name = head[1] ? names.find((n) => n.toLowerCase() === head[1].toLowerCase()) : 'Things';
       if (!name) problems.push(`not_notation: unknown block ${head[1]}`);
-      else if (head[2] !== '1') problems.push(`not_notation: format ${head[2]}`);
+      else if (+head[2] !== NOTATION_FORMAT) problems.push(`not_notation: format ${head[2]}`);
       block = name ?? null;
     } else if (!row.trim() || (block && row === layerLine(block))) continue;
     else if (!block) problems.push('no_block_header');

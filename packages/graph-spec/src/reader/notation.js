@@ -41,7 +41,8 @@ function readNotation(block) {
     problems: [],
   };
   if (head.problem) {
-    reading.problems.push({ line: at < 0 ? 1 : at + 1, code: head.problem });
+    const line = at < 0 ? 1 : at + 1;
+    reading.problems.push(head.near ? { line, code: head.problem, block: head.near } : { line, code: head.problem });
     return reading;
   }
   const st = new ReaderState(head.block);

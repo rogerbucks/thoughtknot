@@ -727,7 +727,7 @@
     ],
     "reading": {
       "about": "What a reader gives for one block: the same JSON from both, which the agreement cases hold. A thing or a link keeps the line it was first written on.",
-      "shape": "{graph, block, format, things: [{name, kinds, props, line}], links: [{from, type, to, direction, props, order, line}], uses: [{name, version, address, line}], problems: [{line, code}]}",
+      "shape": "{graph, block, format, things: [{name, kinds, props, line}], links: [{from, type, to, direction, props, order, line}], uses: [{name, version, address, line}], problems: [{line, code}]}, and GN552 also gives block, the nearest block name",
       "value": "each value as [type, value]: the value is the text for text, number, date, time and link, true or false for boolean, and a list of values for list. A GQL line's values are the GQL reader's, so it may also give datetime, and a number such as 1e3",
       "direction": [
         "one",
@@ -1107,7 +1107,8 @@
       ]
     },
     "phrases": {
-      "about": "The starter phrases, each mapped to one mark of the notation in one block. The longest phrase wins, and the phrase picks the block. A tk phrase cannot be redefined; a vault's own live in a file the note names by use.",
+      "about": "The starter phrases, each mapped to one mark of the notation in one block. The longest phrase wins, and the phrase picks the block. A tk phrase cannot be redefined; a vault's own live in a file the note names by use. They carry the notation's format.",
+      "format": 2,
       "starter": [
         {
           "block": "Things",

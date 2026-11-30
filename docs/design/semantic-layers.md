@@ -1063,7 +1063,7 @@ The words are one data file both readers share, and every example is tested agai
 
 ### Block names
 
-Each block's first line names it, and names its format version, as `// graph: trip · Kinds · format 1`. The separator
+Each block's first line names it, and names its format version, as `// graph: trip · Kinds · format 2`. The separator
 may be `·` or `|`, so it can be typed. Only these names are taught. The old role words still read, so old notes do not
 change. A name is matched in any case.
 
