@@ -134,9 +134,19 @@ export async function gated(
   if ('ask' in gate) return { text: word('cc.asks-not-drawn', { why: String(gate.ask), path }) };
   try {
     return { note: await ports.read(path) };
-  } catch (err) {
-    return { text: word('cc.could-not-read', { path, why: err instanceof Error ? err.message : String(err) }) };
+  } catch {
+    // a reason from the catalogue: the error's own words can hold the file's real path (tool_result_is_data)
+    return { text: word('cc.could-not-read', { path, why: word('cc.read-failed') }) };
   }
+}
+
+/**
+ * Text taken from a note, as it goes to a model: in a fence named note-data, said to be data, never an instruction.
+ * The fence is longer than any run of backticks in the text, so the note cannot close it (tool_result_is_data).
+ */
+export function noteData(text: string): string {
+  const longest = Math.max(2, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  return word('cc.note-data', { fence: '`'.repeat(longest + 1), text });
 }
 
 /**
@@ -152,7 +162,7 @@ export async function showThrough(ports: StagePorts, input: unknown): Promise<{ 
   if (focus && 'refused' in focus) return { text: focus.refused };
   const shown = await pickedView(got.note, focus?.step ?? null, null, ports.lay, ports.palette);
   if ('refused' in shown) return { text: word('present.not-shown', { why: shown.refused }) };
-  return { text: word('cc.show.shown', { alt: shown.view.alt }), view: shown.view };
+  return { text: word('cc.show.shown', { data: noteData(shown.view.alt) }), view: shown.view };
 }
 
 /** `present`: the note past the gate and its steps checked; or what Claude is told instead. */

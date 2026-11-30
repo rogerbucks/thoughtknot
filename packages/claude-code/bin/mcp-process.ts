@@ -1,16 +1,19 @@
 // The local MCP server's process (editor spec §49, mcp_app_local): `node mcp.mjs <folder>`. It reads JSON-RPC messages,
 // one a line, from standard input and writes each answer as one line on standard output. Nothing else is written there.
-// - Notes are read only inside the folder named. The person's settings are the ThoughtKnot plugin's own, in that
-//   folder's `.obsidian/plugins/thoughtknot/data.json`; with none, the strictest defaults hold.
+// - Notes are read only inside the folder named. The person's settings are this device's: settings.json in the mod's
+//   data folder, as the mod reads it. A file inside the folder served is never read (gate_settings_per_device). With
+//   none, the strictest defaults hold.
 // - Writes go to a file beside the note, then move into place.
 // - It opens no port and makes no network call. The layout is the core's own Graphviz engine.
 import { randomBytes } from 'node:crypto';
 import { readFile, realpath, rename, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { loadEngine, PALETTES } from '@thoughtknot/core';
+import { loadEngine, PALETTES, word } from '@thoughtknot/core';
 import { McpServer } from '../src/mcp-server.ts';
+import { dataFolderFrom, deviceSettingsFile, readDeviceSettings } from '../src/device-settings.ts';
 
 const given = process.argv[2];
 if (!given) {
@@ -19,6 +22,7 @@ if (!given) {
 }
 const folder = await realpath(given);
 const here = dirname(fileURLToPath(import.meta.url));
+const settingsFile = deviceSettingsFile(dataFolderFrom(process.env.CLAUDE_PLUGIN_DATA || undefined, homedir()));
 const engine = await loadEngine();
 
 const server = new McpServer({
@@ -30,13 +34,9 @@ const server = new McpServer({
     await writeFile(temp, text);
     await rename(temp, p);
   },
-  settings: async () => {
-    try {
-      return JSON.parse(await readFile(join(folder, '.obsidian/plugins/thoughtknot/data.json'), 'utf8')) as unknown;
-    } catch {
-      return null;
-    }
-  },
+  // the device's own settings, never a file in the folder served: a vault cannot set its own gate (device-settings.ts)
+  settings: () =>
+    readDeviceSettings(settingsFile, folder, { realPath: (p) => realpath(p), read: (p) => readFile(p, 'utf8') }),
   lay: async (dots) => ({ svgs: dots.map((d) => engine.render(d)) }),
   palette: PALETTES.system,
   page: () => readFile(join(here, 'mcp-page.html'), 'utf8'),
@@ -54,10 +54,11 @@ createInterface({ input: process.stdin }).on('line', (line) => {
     } catch {
       return;
     }
-    const answer = await server.handle(message).catch((err: unknown) => ({
+    // a failure says a reason from the catalogue, never the error's own words, which can hold a real path
+    const answer = await server.handle(message).catch(() => ({
       jsonrpc: '2.0',
       id: (message as { id?: unknown }).id ?? null,
-      error: { code: -32603, message: err instanceof Error ? err.message : String(err) },
+      error: { code: -32603, message: word('mcp.failed') },
     }));
     if (answer) process.stdout.write(`${JSON.stringify(answer)}\n`);
   });

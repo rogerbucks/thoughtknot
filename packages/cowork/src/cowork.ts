@@ -37,6 +37,7 @@ import {
   word,
 } from '@thoughtknot/core';
 import type { BlockEdit, GateSettings, GraphDrawing, NoteReading, Refusal } from '@thoughtknot/core';
+import { proposedBeside } from './waiting-proposal.ts';
 /** Paints an SVG as a PNG: the host's own, because a PNG needs node's zlib and the source holds no Node (raster.ts). */
 export type Rasterise = (svg: string) => { png: Uint8Array; unknown: number } | { why: string };
 
@@ -50,20 +51,20 @@ export const COWORK_LIMITS = {
   fileBytes: 4 * 1024 * 1024,
 } as const;
 
-/** What the gate says about a note: it may be read, or it needs a yes first, or it is refused. Never the note's text. */
-export type Cleared =
-  { open: true; level: string | null } | { open: false; ask: string; digest: string } | { open: false; refuse: string };
+/** What the gate says about a note: it may be read, or it is refused. Never the note's text. */
+export type Cleared = { open: true; level: string | null } | { open: false; refuse: string };
 
 /**
- * Whether a note may be read into the conversation. `saved` is the settings the person keeps for the library: their
- * classifications and the models' ceilings. Else the library's own settings hold back every unclassified note.
- * `confirmed` is the digest the person said yes to.
+ * Whether a note may be read into the conversation. `saved` is the settings the person keeps for the library on this
+ * device: their classifications and the models' ceilings. Else the library's own settings hold back every unclassified
+ * note. A note the gate would ask about is refused: only the person says yes, and this host cannot ask them itself. A
+ * digest handed back by the model is no yes (outside_write_needs_press, gate_settings_per_device).
  */
-export function clear(note: string, saved: unknown = {}, confirmed: string | null = null): Cleared {
+export function clear(note: string, saved: unknown = {}): Cleared {
   const settings = settingsFrom(saved) as GateSettings;
-  const gate = claudeGate(note, settings, confirmed);
+  const gate = claudeGate(note, settings, null);
   if ('refuse' in gate) return { open: false, refuse: word('cowork.refused', { why: gate.refuse }) };
-  if ('ask' in gate) return { open: false, ask: word('cowork.ask', { why: gate.ask }), digest: sha256(note) };
+  if ('ask' in gate) return { open: false, refuse: word('cowork.ask-refused', { why: gate.ask }) };
   const given = classificationOf(note);
   return { open: true, level: given.kind === 'given' ? given.level : null };
 }
@@ -309,11 +310,16 @@ export function propose(note: string, ask: EditAsk): Proposal {
 /** What applying an approved edit gives: the note to write, or why nothing is written. */
 export type Applied = { write: string; said: string } | { refused: string };
 
-/** The note to write for an edit, only when `approved` is the digest of this very edit of this very note. */
+/**
+ * The note to write for an edit, only when `approved` is the digest of this very edit of this very note. The script
+ * cannot prove the person pressed anything. So the edit is written as a waiting proposal beside the graph, never into
+ * it. The person accepts it on the card (outside_write_needs_press).
+ */
 export function apply(note: string, ask: EditAsk, approved: string): Applied {
   const made = propose(note, ask);
   if ('refused' in made) return { refused: made.refused };
   if ('same' in made) return { refused: made.said };
   if (made.approve !== approved) return { refused: word('cowork.apply.not-approved') };
-  return { write: made.after, said: word('cowork.apply.written') };
+  const graph = ask.graph ?? [...readNote(gqlBlocks(note).map((b) => b.text)).graphs.keys()][0] ?? '';
+  return proposedBeside(note, made.after, graph, approved);
 }

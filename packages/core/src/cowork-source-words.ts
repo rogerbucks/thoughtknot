@@ -7,6 +7,10 @@ export const COWORK_SOURCE_WORDS = {
   'cowork.no-graph': 'No graph in this note.',
   'cowork.refused': 'This note is not read into the conversation. {why}',
   'cowork.ask': 'This note needs your yes first. {why}',
+  'cowork.ask-refused':
+    'This note is not read into the conversation. {why} Only you can say yes, and this skill cannot ask you itself, so open the note in ThoughtKnot instead.',
+  'cowork.settings-fixed':
+    'The settings are this device’s own: settings.json beside SKILL.md. No command chooses them, and --settings and --confirm are not taken.',
   'cowork.card': '{graph}: {things}, {links}. {problems}.',
   'cowork.card.things': { one: '{count} thing', other: '{count} things' },
   'cowork.card.links': { one: '{count} link', other: '{count} links' },
@@ -25,9 +29,16 @@ export const COWORK_SOURCE_WORDS = {
   'cowork.proposal': 'Proposal: {what}. Nothing is written until you approve it.',
   'cowork.text-graph.proposal':
     'Proposal: {count} changes to graph {graph} from the text. Nothing is written until you approve it.',
+  'cowork.text-graph.new-graph':
+    'Not written: this note has no graph {graph} yet. Open it in ThoughtKnot, which shows you each new thing and link to keep. Nothing was changed.',
   'cowork.proposal.no-change': 'That edit changes nothing.',
   'cowork.proposal.refused': 'Nothing to propose: {why}',
-  'cowork.apply.written': 'Written to the note.',
+  'cowork.apply.written':
+    'Written beside the graph as a waiting proposal. The graph is unchanged until you accept it on the card in ThoughtKnot.',
+  'cowork.apply.cannot':
+    'Not written: this edit cannot be made a waiting proposal ({why}). Make it in ThoughtKnot instead.',
+  'cowork.apply.author':
+    'Not written: this edit adds a kind or a link that says who made something, which only ThoughtKnot writes.',
   'cowork.apply.not-approved': 'Not written: the approval is not for this edit of this note as it is now.',
   'cowork.edit.unknown': 'Not an edit the skill knows: {edit}. It knows {known}.',
   'cowork.edit.missing': 'The {edit} edit needs {needs}.',

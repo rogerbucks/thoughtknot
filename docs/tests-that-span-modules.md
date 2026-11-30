@@ -643,6 +643,23 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/mcp-app.test.js` — the MCP App: the local server's show, present and decide, its page, the folder it may read
   and the gate (spec §49, workstream Y2). It spans the Claude Code host's tools, its page and the core.
 
+## The outside hosts' gates
+
+- `test/gate-settings-per-device.test.js` — the settings that gate an outside host are this device's own, never the
+  vault's (ES§77, gate_settings_per_device). It spans the browser page's plug-ins, the MCP process and the Cowork
+  script.
+- `test/outside-write-needs-press.test.js` — a host that cannot prove a person's press writes only a waiting proposal.
+  The person-only tools go only to a client that shows the page (ES§77, outside_write_needs_press). It spans the MCP
+  server and the Cowork script.
+- `packages/claude-code/test/mcp-hidden-note.test.js` — the MCP server never opens a note in a hidden folder (ES§77,
+  host_opens_no_hidden_note). It spans the server and the folder's links.
+- `packages/claude-code/test/tool-result-is-data.test.js` — text from a note reaches a model fenced as data, and a
+  failed read names no real path (ES§77, tool_result_is_data). It spans the tools, the MCP server and its process.
+- `test/author-ban-one-check.test.js` — one core check refuses an author kind or a provenance link, however it is
+  written (ES§77, author_ban_one_check). It spans the AI answer, text to graph and the Cowork script.
+- `packages/core/test/proposer-set-by-core.test.js` — changes from the code side are proposed under the core's own
+  proposer. A name the code sends is not used (ES§77, proposer_set_by_core). It spans exports and proposals.
+
 ## The library's release
 
 - `test/lib-release.test.js` — each release publishes the library on GitHub, never on npm (spec §41, lib_github_release).

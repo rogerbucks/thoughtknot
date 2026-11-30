@@ -1,0 +1,6 @@
+{
+  "file": "test/cowork-skill.test.js",
+  "test": "an edit gives the same bytes as the other hosts, and only after approval > an edit to a graph the note does not hold yet is refused, never written as a proposal",
+  "seen_failing_first": false,
+  "evidence": "A guard the review asked for: the old script had no proposal path, so it never wrote such an edit either. The script now refuses it first, with its own reason."
+}

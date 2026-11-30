@@ -45,7 +45,7 @@ describe('claude_shows: Claude opens a note in the pane, past the gate, and chan
     const path = writeNote(where, 'reader.md', 'Public', READER);
     const before = readFileSync(path);
     const shown = await showThrough(ports, { note: path });
-    assert.match(shown.text, /^Shown in the pane: reader: 3 things, 2 links/);
+    assert.match(shown.text, /^Shown in the pane\. .*note-data\nreader: 3 things, 2 links/s);
     assert.ok(shown.view.svg);
     assert.doesNotMatch(shown.view.svg, /opacity: 0\.25/);
     assert.deepEqual(readFileSync(path), before);

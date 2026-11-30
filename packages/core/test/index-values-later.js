@@ -30,4 +30,7 @@ export const VALUES_LATER = [
   'signGlyphs',
   'withAiMark',
   'withoutMark',
+  // the one check of what a model may never write: an author kind or a provenance link (author_ban_one_check), 30 Nov 2026
+  'declaresAuthor',
+  'declaresProvenance',
 ];

@@ -9,6 +9,7 @@
 // - A thing already in the graph is matched by its name, its text or an alias. It is never added twice
 //   (text_to_graph_merge). Each new thing and link carries the span of text it came from (text_to_graph_sources).
 // - The text goes through the one way anything is sent (ai.ts): within the ceiling, seen and said yes to, recorded.
+import { declaresAuthor, declaresProvenance } from './author-ban.ts';
 import type { SendAsk, SendRefused } from './ai.ts';
 import { askedText, plainText } from './ai-request.ts';
 import type { AnswerShape } from './ai-request.ts';
@@ -27,9 +28,6 @@ export const TEXT_MOST = 50_000;
 export const TEXT_GRAPH_MOST = 300;
 
 const WORD = /^[A-Za-z_]\w*$/;
-// kinds and link types only the editor writes: who proposed, and a plan or attribution (ai-request.ts holds the same)
-const AUTHOR_KINDS = ['person', 'organization', 'softwareagent', 'model', 'step'];
-const PROVENANCE_TYPES = ['had_plan', 'associated_with', 'was_attributed_to'];
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const oneLine = (s: string) => s.trim().replace(/[\s\x85]+/g, ' ');
 /** A name as two names are compared: its letters and digits alone, in lower case. */
@@ -206,7 +204,7 @@ function thingsOf(things: unknown[], f: TextGraphFor, out: TextGraph, names: Map
     const aliases = t.aliases === undefined ? [] : t.aliases;
     if (!WORD.test(kind) || typeof text !== 'string' || text.length > 200 || !texts(aliases, 100))
       return word('ai.text-graph.thing', { n: String(n) });
-    if (AUTHOR_KINDS.includes(kind.toLowerCase())) return word('ai.text-graph.author', { n: String(n) });
+    if (declaresAuthor(kind)) return word('ai.text-graph.author', { n: String(n) });
     if (names.has(name)) return word('ai.text-graph.twice', { name });
     const span = typeof t.quote === 'string' ? quoteSpan(f.text, t.quote) : null;
     if (!span) return noQuote('thing', n);
@@ -236,8 +234,7 @@ function linksOf(links: unknown[], f: TextGraphFor, out: TextGraph, names: Map<s
     if (!isRecord(l) || ![l.from, l.type, l.to].every((w) => typeof w === 'string' && WORD.test(w)))
       return word('ai.text-graph.link', { n: String(n) });
     const [a, type, b] = [l.from, l.type, l.to] as string[];
-    if (PROVENANCE_TYPES.includes((type as string).toLowerCase()))
-      return word('ai.text-graph.provenance', { n: String(n) });
+    if (declaresProvenance(type as string)) return word('ai.text-graph.provenance', { n: String(n) });
     const end = (w: string) => names.get(w) ?? (keys.has(w) ? w : undefined);
     const from = end(a as string),
       to = end(b as string);
