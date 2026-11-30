@@ -1,0 +1,2702 @@
+{
+  "packages/app/test/android-app.test.js": {
+    "s": 1,
+    "mb": 136
+  },
+  "packages/app/test/app-ai-browser.js": {
+    "s": 1.8,
+    "mb": 210
+  },
+  "packages/app/test/app-ai-fakes.js": {
+    "s": 1.6,
+    "mb": 245
+  },
+  "packages/app/test/app-ai-host.test.js": {
+    "s": 2.8,
+    "mb": 254
+  },
+  "packages/app/test/app-ai-key.test.js": {
+    "s": 2.6,
+    "mb": 256
+  },
+  "packages/app/test/app-ai-on-device.test.js": {
+    "s": 2.9,
+    "mb": 283
+  },
+  "packages/app/test/app-ai-record.test.js": {
+    "s": 2.6,
+    "mb": 257
+  },
+  "packages/app/test/app-ai-send-sheet.test.js": {
+    "s": 6.4,
+    "mb": 1452
+  },
+  "packages/app/test/app-ai-settings.test.js": {
+    "s": 6.5,
+    "mb": 1414
+  },
+  "packages/app/test/app-api-pictures.test.js": {
+    "s": 1.9,
+    "mb": 226
+  },
+  "packages/app/test/app-api.test.js": {
+    "s": 1.9,
+    "mb": 223
+  },
+  "packages/app/test/app-deck-import.test.js": {
+    "s": 5,
+    "mb": 596
+  },
+  "packages/app/test/app-github.test.js": {
+    "s": 3.9,
+    "mb": 321
+  },
+  "packages/app/test/app-move.test.js": {
+    "s": 4.1,
+    "mb": 294
+  },
+  "packages/app/test/app-share-invite.test.js": {
+    "s": 4.3,
+    "mb": 286
+  },
+  "packages/app/test/app-share-link.test.js": {
+    "s": 3.3,
+    "mb": 277
+  },
+  "packages/app/test/app-share-offers.test.js": {
+    "s": 3,
+    "mb": 279
+  },
+  "packages/app/test/app-share.test.js": {
+    "s": 2.9,
+    "mb": 290
+  },
+  "packages/app/test/app-shared.test.js": {
+    "s": 2.7,
+    "mb": 247
+  },
+  "packages/app/test/app-start.test.js": {
+    "s": 4.3,
+    "mb": 622
+  },
+  "packages/app/test/app-window.js": {
+    "s": 2.5,
+    "mb": 255
+  },
+  "packages/app/test/ios-app.test.js": {
+    "s": 2.8,
+    "mb": 287
+  },
+  "packages/app/test/tauri-files.test.js": {
+    "s": 3,
+    "mb": 260
+  },
+  "packages/app/test/tauri-mesh.test.js": {
+    "s": 2,
+    "mb": 215
+  },
+  "packages/app/test/tauri-parts-store.test.js": {
+    "s": 5.4,
+    "mb": 451
+  },
+  "packages/boundary/test/ai-made-accepted.test.js": {
+    "s": 2.1,
+    "mb": 207
+  },
+  "packages/boundary/test/boundary-contract.test.js": {
+    "s": 2,
+    "mb": 235
+  },
+  "packages/boundary/test/filtered-views.test.js": {
+    "s": 2,
+    "mb": 206
+  },
+  "packages/boundary/test/helpers.js": {
+    "s": 1.7,
+    "mb": 204
+  },
+  "packages/boundary/test/keys-found.test.js": {
+    "s": 1.8,
+    "mb": 208
+  },
+  "packages/boundary/test/layers.test.js": {
+    "s": 1.8,
+    "mb": 209
+  },
+  "packages/boundary/test/platform-security.test.js": {
+    "s": 1.8,
+    "mb": 206
+  },
+  "packages/claude-code/test/api-types.test.js": {
+    "s": 2.2,
+    "mb": 226
+  },
+  "packages/claude-code/test/board-attachments.test.js": {
+    "s": 1.7,
+    "mb": 202
+  },
+  "packages/claude-code/test/board-draw.test.js": {
+    "s": 6.2,
+    "mb": 563
+  },
+  "packages/claude-code/test/board-exchange.test.js": {
+    "s": 7.1,
+    "mb": 700
+  },
+  "packages/claude-code/test/board-first.test.js": {
+    "s": 1.8,
+    "mb": 212
+  },
+  "packages/claude-code/test/board-queries-page.test.js": {
+    "s": 4.9,
+    "mb": 640
+  },
+  "packages/claude-code/test/board-section-nest.test.js": {
+    "s": 6.1,
+    "mb": 661
+  },
+  "packages/claude-code/test/board-section.test.js": {
+    "s": 12,
+    "mb": 825
+  },
+  "packages/claude-code/test/build.test.mjs": {
+    "s": 5.2,
+    "mb": 710
+  },
+  "packages/claude-code/test/changes-section.test.js": {
+    "s": 7.7,
+    "mb": 682
+  },
+  "packages/claude-code/test/claude-decide.test.js": {
+    "s": 7.6,
+    "mb": 344
+  },
+  "packages/claude-code/test/claude-present.test.js": {
+    "s": 2.3,
+    "mb": 225
+  },
+  "packages/claude-code/test/data-guard.test.js": {
+    "s": 19.1,
+    "mb": 311
+  },
+  "packages/claude-code/test/document-import-direct.test.js": {
+    "s": 1.9,
+    "mb": 222
+  },
+  "packages/claude-code/test/document-import.test.js": {
+    "s": 5.6,
+    "mb": 698
+  },
+  "packages/claude-code/test/editor-changes.test.js": {
+    "s": 2.1,
+    "mb": 213
+  },
+  "packages/claude-code/test/editor-export.test.js": {
+    "s": 4.5,
+    "mb": 245
+  },
+  "packages/claude-code/test/editor-gate.test.js": {
+    "s": 2.1,
+    "mb": 216
+  },
+  "packages/claude-code/test/editor-mod-claude-limits.test.js": {
+    "s": 26,
+    "mb": 443
+  },
+  "packages/claude-code/test/editor-mod-claude-tools.test.js": {
+    "s": 18.2,
+    "mb": 424
+  },
+  "packages/claude-code/test/editor-mod-claude.test.js": {
+    "s": 65,
+    "mb": 576
+  },
+  "packages/claude-code/test/editor-mod-gate.test.js": {
+    "s": 43.1,
+    "mb": 1872
+  },
+  "packages/claude-code/test/editor-mod-matrix-links.test.js": {
+    "s": 5.2,
+    "mb": 289
+  },
+  "packages/claude-code/test/editor-mod-matrix.test.js": {
+    "s": 4.4,
+    "mb": 357
+  },
+  "packages/claude-code/test/editor-mod-support.js": {
+    "s": 2,
+    "mb": 214
+  },
+  "packages/claude-code/test/editor-mod-support.test.js": {
+    "s": 4.9,
+    "mb": 540
+  },
+  "packages/claude-code/test/editor-mod.test.js": {
+    "s": 60.6,
+    "mb": 486
+  },
+  "packages/claude-code/test/editor-page-access.js": {
+    "s": 1.6,
+    "mb": 218
+  },
+  "packages/claude-code/test/editor-page-editing.js": {
+    "s": 2.5,
+    "mb": 249
+  },
+  "packages/claude-code/test/editor-page-export.js": {
+    "s": 1.7,
+    "mb": 213
+  },
+  "packages/claude-code/test/editor-page-live.js": {
+    "s": 2.9,
+    "mb": 248
+  },
+  "packages/claude-code/test/editor-page-support.js": {
+    "s": 1.9,
+    "mb": 190
+  },
+  "packages/claude-code/test/editor-page.test.js": {
+    "s": 20.4,
+    "mb": 1092
+  },
+  "packages/claude-code/test/editor-parity-page.js": {
+    "s": 3.3,
+    "mb": 268
+  },
+  "packages/claude-code/test/editor-parity.test.js": {
+    "s": 21.9,
+    "mb": 1136
+  },
+  "packages/claude-code/test/editor-session.test.js": {
+    "s": 3,
+    "mb": 212
+  },
+  "packages/claude-code/test/editor-store-gate.test.js": {
+    "s": 3,
+    "mb": 220
+  },
+  "packages/claude-code/test/editor-store-hardening.test.js": {
+    "s": 4.2,
+    "mb": 274
+  },
+  "packages/claude-code/test/editor-store-support.js": {
+    "s": 1.8,
+    "mb": 211
+  },
+  "packages/claude-code/test/editor-store.test.js": {
+    "s": 2.8,
+    "mb": 241
+  },
+  "packages/claude-code/test/editor-threats-process.test.js": {
+    "s": 20.6,
+    "mb": 390
+  },
+  "packages/claude-code/test/editor-threats-support.js": {
+    "s": 1.1,
+    "mb": 135
+  },
+  "packages/claude-code/test/editor-threats.test.js": {
+    "s": 7.2,
+    "mb": 357
+  },
+  "packages/claude-code/test/gate-code-files.test.js": {
+    "s": 4.2,
+    "mb": 284
+  },
+  "packages/claude-code/test/gate-guard.test.js": {
+    "s": 2.5,
+    "mb": 228
+  },
+  "packages/claude-code/test/github-reader.test.js": {
+    "s": 11.1,
+    "mb": 269
+  },
+  "packages/claude-code/test/graph-view.test.js": {
+    "s": 2.3,
+    "mb": 233
+  },
+  "packages/claude-code/test/graphviz-process.test.js": {
+    "s": 3.3,
+    "mb": 324
+  },
+  "packages/claude-code/test/mod-language.test.js": {
+    "s": 8,
+    "mb": 378
+  },
+  "packages/claude-code/test/note-attachments.test.js": {
+    "s": 3,
+    "mb": 376
+  },
+  "packages/claude-code/test/note-file.test.js": {
+    "s": 2.1,
+    "mb": 205
+  },
+  "packages/claude-code/test/note-history.test.js": {
+    "s": 10.4,
+    "mb": 239
+  },
+  "packages/claude-code/test/note-pictures.test.js": {
+    "s": 2.4,
+    "mb": 221
+  },
+  "packages/claude-code/test/page-main-pictures.test.js": {
+    "s": 6.6,
+    "mb": 683
+  },
+  "packages/claude-code/test/page-plugins.test.js": {
+    "s": 7.4,
+    "mb": 722
+  },
+  "packages/claude-code/test/page-sketching.test.js": {
+    "s": 6.2,
+    "mb": 592
+  },
+  "packages/claude-code/test/phone-shell.test.js": {
+    "s": 3.9,
+    "mb": 269
+  },
+  "packages/claude-code/test/preset-section.test.js": {
+    "s": 8.3,
+    "mb": 726
+  },
+  "packages/claude-code/test/reader-picture-markdown.test.js": {
+    "s": 1,
+    "mb": 141
+  },
+  "packages/claude-code/test/request-body.test.js": {
+    "s": 2.2,
+    "mb": 209
+  },
+  "packages/claude-code/test/review-section.test.js": {
+    "s": 6.6,
+    "mb": 695
+  },
+  "packages/claude-code/test/session-watch.test.js": {
+    "s": 2.7,
+    "mb": 215
+  },
+  "packages/claude-code/test/vault-preset-api.test.js": {
+    "s": 3.5,
+    "mb": 229
+  },
+  "packages/core/test/abuse.test.js": {
+    "s": 8.7,
+    "mb": 264
+  },
+  "packages/core/test/accessibility-lens.test.js": {
+    "s": 1.1,
+    "mb": 135
+  },
+  "packages/core/test/add-thing.test.js": {
+    "s": 1.9,
+    "mb": 193
+  },
+  "packages/core/test/ai-block.test.js": {
+    "s": 1.6,
+    "mb": 195
+  },
+  "packages/core/test/ai-both-sides.test.js": {
+    "s": 1.7,
+    "mb": 194
+  },
+  "packages/core/test/ai-ceiling.test.js": {
+    "s": 1,
+    "mb": 173
+  },
+  "packages/core/test/ai-choice.test.js": {
+    "s": 1,
+    "mb": 157
+  },
+  "packages/core/test/ai-edit-size.test.js": {
+    "s": 1.9,
+    "mb": 205
+  },
+  "packages/core/test/ai-external-reviewed.test.js": {
+    "s": 1.7,
+    "mb": 197
+  },
+  "packages/core/test/ai-guess-label.test.js": {
+    "s": 1.8,
+    "mb": 210
+  },
+  "packages/core/test/ai-host.test.js": {
+    "s": 1.9,
+    "mb": 194
+  },
+  "packages/core/test/ai-how-sure.test.js": {
+    "s": 1.6,
+    "mb": 202
+  },
+  "packages/core/test/ai-image.test.js": {
+    "s": 1.5,
+    "mb": 196
+  },
+  "packages/core/test/ai-matrix.test.js": {
+    "s": 2,
+    "mb": 220
+  },
+  "packages/core/test/ai-provenance.test.js": {
+    "s": 1.1,
+    "mb": 157
+  },
+  "packages/core/test/ai-query-fixtures.js": {
+    "s": 1,
+    "mb": 160
+  },
+  "packages/core/test/ai-query.test.js": {
+    "s": 1.1,
+    "mb": 172
+  },
+  "packages/core/test/ai-request.test.js": {
+    "s": 2.4,
+    "mb": 192
+  },
+  "packages/core/test/ai-reviewers.test.js": {
+    "s": 2.3,
+    "mb": 190
+  },
+  "packages/core/test/ai-rollback.test.js": {
+    "s": 2.2,
+    "mb": 186
+  },
+  "packages/core/test/ai-suggestions-preview.test.js": {
+    "s": 2.2,
+    "mb": 199
+  },
+  "packages/core/test/ai-suggestions.test.js": {
+    "s": 3,
+    "mb": 220
+  },
+  "packages/core/test/ai-time-box.test.js": {
+    "s": 2.1,
+    "mb": 196
+  },
+  "packages/core/test/ai-unlabelled.test.js": {
+    "s": 1.4,
+    "mb": 196
+  },
+  "packages/core/test/ai-untrusted.test.js": {
+    "s": 1,
+    "mb": 158
+  },
+  "packages/core/test/ai-write-fixtures.js": {
+    "s": 1.5,
+    "mb": 185
+  },
+  "packages/core/test/ai-write-scoring.test.js": {
+    "s": 1.6,
+    "mb": 196
+  },
+  "packages/core/test/ai.test.js": {
+    "s": 2.8,
+    "mb": 219
+  },
+  "packages/core/test/altitude-index.test.js": {
+    "s": 1.1,
+    "mb": 157
+  },
+  "packages/core/test/app-source-words.test.js": {
+    "s": 1.3,
+    "mb": 156
+  },
+  "packages/core/test/arc-view.test.js": {
+    "s": 1.8,
+    "mb": 161
+  },
+  "packages/core/test/arrange-fit.test.js": {
+    "s": 2,
+    "mb": 182
+  },
+  "packages/core/test/arrows.test.js": {
+    "s": 2.8,
+    "mb": 209
+  },
+  "packages/core/test/as-at.test.js": {
+    "s": 2.4,
+    "mb": 190
+  },
+  "packages/core/test/ask-plain.test.js": {
+    "s": 1.5,
+    "mb": 169
+  },
+  "packages/core/test/autocomplete.test.js": {
+    "s": 2.1,
+    "mb": 215
+  },
+  "packages/core/test/bidi-labels.test.js": {
+    "s": 2.4,
+    "mb": 204
+  },
+  "packages/core/test/block-copy.test.js": {
+    "s": 1.9,
+    "mb": 203
+  },
+  "packages/core/test/block-order.test.js": {
+    "s": 1.2,
+    "mb": 175
+  },
+  "packages/core/test/block-view.test.js": {
+    "s": 1.2,
+    "mb": 179
+  },
+  "packages/core/test/board-a11y.test.js": {
+    "s": 2,
+    "mb": 197
+  },
+  "packages/core/test/board-ai.test.js": {
+    "s": 2.4,
+    "mb": 199
+  },
+  "packages/core/test/board-aim.test.js": {
+    "s": 1.2,
+    "mb": 150
+  },
+  "packages/core/test/board-arrange.test.js": {
+    "s": 2.2,
+    "mb": 201
+  },
+  "packages/core/test/board-canvas.test.js": {
+    "s": 1.6,
+    "mb": 188
+  },
+  "packages/core/test/board-capture.test.js": {
+    "s": 1.5,
+    "mb": 193
+  },
+  "packages/core/test/board-cards.test.js": {
+    "s": 1.6,
+    "mb": 195
+  },
+  "packages/core/test/board-check.test.js": {
+    "s": 2,
+    "mb": 196
+  },
+  "packages/core/test/board-clip.test.js": {
+    "s": 1.8,
+    "mb": 196
+  },
+  "packages/core/test/board-cluster.test.js": {
+    "s": 1.5,
+    "mb": 208
+  },
+  "packages/core/test/board-comments.test.js": {
+    "s": 1.7,
+    "mb": 204
+  },
+  "packages/core/test/board-decompose.test.js": {
+    "s": 2.5,
+    "mb": 205
+  },
+  "packages/core/test/board-drag.test.js": {
+    "s": 3.8,
+    "mb": 263
+  },
+  "packages/core/test/board-edit.test.js": {
+    "s": 1.6,
+    "mb": 191
+  },
+  "packages/core/test/board-excalidraw.test.js": {
+    "s": 1.5,
+    "mb": 181
+  },
+  "packages/core/test/board-exchange.test.js": {
+    "s": 1.3,
+    "mb": 167
+  },
+  "packages/core/test/board-facilitation.test.js": {
+    "s": 1.5,
+    "mb": 174
+  },
+  "packages/core/test/board-first-ai.test.js": {
+    "s": 1.7,
+    "mb": 207
+  },
+  "packages/core/test/board-first-default.test.js": {
+    "s": 1.5,
+    "mb": 197
+  },
+  "packages/core/test/board-first-import.test.js": {
+    "s": 1.6,
+    "mb": 203
+  },
+  "packages/core/test/board-first-offers.test.js": {
+    "s": 2.5,
+    "mb": 248
+  },
+  "packages/core/test/board-first-open.test.js": {
+    "s": 1.6,
+    "mb": 199
+  },
+  "packages/core/test/board-format-bar.test.js": {
+    "s": 3.9,
+    "mb": 279
+  },
+  "packages/core/test/board-format.test.js": {
+    "s": 1.2,
+    "mb": 167
+  },
+  "packages/core/test/board-glyphs.test.js": {
+    "s": 1.4,
+    "mb": 192
+  },
+  "packages/core/test/board-history.test.js": {
+    "s": 1.4,
+    "mb": 188
+  },
+  "packages/core/test/board-image.test.js": {
+    "s": 1.3,
+    "mb": 195
+  },
+  "packages/core/test/board-images.test.js": {
+    "s": 3.3,
+    "mb": 263
+  },
+  "packages/core/test/board-ink.test.js": {
+    "s": 1.4,
+    "mb": 187
+  },
+  "packages/core/test/board-items.test.js": {
+    "s": 1.2,
+    "mb": 194
+  },
+  "packages/core/test/board-keys.test.js": {
+    "s": 1.4,
+    "mb": 188
+  },
+  "packages/core/test/board-layer-list.test.js": {
+    "s": 3.9,
+    "mb": 306
+  },
+  "packages/core/test/board-layers.test.js": {
+    "s": 1.3,
+    "mb": 186
+  },
+  "packages/core/test/board-links.test.js": {
+    "s": 1.5,
+    "mb": 187
+  },
+  "packages/core/test/board-list.test.js": {
+    "s": 1.3,
+    "mb": 183
+  },
+  "packages/core/test/board-live-cards.test.js": {
+    "s": 1.6,
+    "mb": 196
+  },
+  "packages/core/test/board-merge.test.js": {
+    "s": 1.2,
+    "mb": 173
+  },
+  "packages/core/test/board-nest.test.js": {
+    "s": 1.1,
+    "mb": 168
+  },
+  "packages/core/test/board-people.test.js": {
+    "s": 3.3,
+    "mb": 264
+  },
+  "packages/core/test/board-pictures.test.js": {
+    "s": 1.4,
+    "mb": 186
+  },
+  "packages/core/test/board-plugins.test.js": {
+    "s": 2,
+    "mb": 191
+  },
+  "packages/core/test/board-pptx.test.js": {
+    "s": 1.6,
+    "mb": 196
+  },
+  "packages/core/test/board-presence.test.js": {
+    "s": 1.4,
+    "mb": 186
+  },
+  "packages/core/test/board-present.test.js": {
+    "s": 3.3,
+    "mb": 237
+  },
+  "packages/core/test/board-propose.test.js": {
+    "s": 1.5,
+    "mb": 191
+  },
+  "packages/core/test/board-route.test.js": {
+    "s": 1.3,
+    "mb": 185
+  },
+  "packages/core/test/board-slice-source-words.test.js": {
+    "s": 1.1,
+    "mb": 155
+  },
+  "packages/core/test/board-slide-list.test.js": {
+    "s": 2.2,
+    "mb": 288
+  },
+  "packages/core/test/board-space.test.js": {
+    "s": 1.1,
+    "mb": 198
+  },
+  "packages/core/test/board-tool-rail.test.js": {
+    "s": 1.5,
+    "mb": 252
+  },
+  "packages/core/test/calculated-details.test.js": {
+    "s": 1.1,
+    "mb": 212
+  },
+  "packages/core/test/changes-view.test.js": {
+    "s": 1,
+    "mb": 201
+  },
+  "packages/core/test/cheaper.test.js": {
+    "s": 1,
+    "mb": 196
+  },
+  "packages/core/test/check-words.test.js": {
+    "s": 1.3,
+    "mb": 278
+  },
+  "packages/core/test/compose-out.test.js": {
+    "s": 1,
+    "mb": 200
+  },
+  "packages/core/test/connector-files.test.js": {
+    "s": 1,
+    "mb": 191
+  },
+  "packages/core/test/core-diagrams.test.js": {
+    "s": 1,
+    "mb": 208
+  },
+  "packages/core/test/curves-saved.test.js": {
+    "s": 1.6,
+    "mb": 311
+  },
+  "packages/core/test/decision-recorded.test.js": {
+    "s": 1.3,
+    "mb": 209
+  },
+  "packages/core/test/deferred.test.js": {
+    "s": 1,
+    "mb": 218
+  },
+  "packages/core/test/density-view.test.js": {
+    "s": 2,
+    "mb": 196
+  },
+  "packages/core/test/details-nav-dock.test.js": {
+    "s": 1,
+    "mb": 200
+  },
+  "packages/core/test/direct-links-parity.test.js": {
+    "s": 3.6,
+    "mb": 256
+  },
+  "packages/core/test/direct-links.test.js": {
+    "s": 1,
+    "mb": 214
+  },
+  "packages/core/test/export.test.js": {
+    "s": 1.5,
+    "mb": 307
+  },
+  "packages/core/test/filter-stale.test.js": {
+    "s": 1,
+    "mb": 195
+  },
+  "packages/core/test/focus-marks.test.js": {
+    "s": 1.3,
+    "mb": 245
+  },
+  "packages/core/test/force-view.test.js": {
+    "s": 1.8,
+    "mb": 202
+  },
+  "packages/core/test/full-screen.test.js": {
+    "s": 1,
+    "mb": 191
+  },
+  "packages/core/test/host-contract.test.js": {
+    "s": 2.1,
+    "mb": 537
+  },
+  "packages/core/test/index.test.js": {
+    "s": 1,
+    "mb": 229
+  },
+  "packages/core/test/large-drawing.test.js": {
+    "s": 1.2,
+    "mb": 240
+  },
+  "packages/core/test/layout-bin.test.js": {
+    "s": 2.6,
+    "mb": 302
+  },
+  "packages/core/test/layout-block.test.js": {
+    "s": 1,
+    "mb": 269
+  },
+  "packages/core/test/layout-gate.test.js": {
+    "s": 1.7,
+    "mb": 337
+  },
+  "packages/core/test/layout-live-loop.test.js": {
+    "s": 1.7,
+    "mb": 326
+  },
+  "packages/core/test/layout-parity.test.js": {
+    "s": 3.3,
+    "mb": 250
+  },
+  "packages/core/test/layout-step-line.test.js": {
+    "s": 1,
+    "mb": 203
+  },
+  "packages/core/test/layout-worker.test.js": {
+    "s": 4,
+    "mb": 272
+  },
+  "packages/core/test/links.test.js": {
+    "s": 2.9,
+    "mb": 664
+  },
+  "packages/core/test/move-undo.test.js": {
+    "s": 8.4,
+    "mb": 179
+  },
+  "packages/core/test/note-parts.test.js": {
+    "s": 1.8,
+    "mb": 353
+  },
+  "packages/core/test/notices.test.js": {
+    "s": 1.1,
+    "mb": 260
+  },
+  "packages/core/test/pane-empty.test.js": {
+    "s": 1.2,
+    "mb": 222
+  },
+  "packages/core/test/partial-read.test.js": {
+    "s": 3.9,
+    "mb": 430
+  },
+  "packages/core/test/parts-every-view.test.js": {
+    "s": 3.3,
+    "mb": 703
+  },
+  "packages/core/test/parts-find.test.js": {
+    "s": 5.3,
+    "mb": 589
+  },
+  "packages/core/test/parts-kept.test.js": {
+    "s": 7,
+    "mb": 478
+  },
+  "packages/core/test/parts-source.test.js": {
+    "s": 10.6,
+    "mb": 681
+  },
+  "packages/core/test/parts-store-contract.test.js": {
+    "s": 1,
+    "mb": 206
+  },
+  "packages/core/test/parts-store.test.js": {
+    "s": 5.7,
+    "mb": 519
+  },
+  "packages/core/test/path-animation.test.js": {
+    "s": 1,
+    "mb": 183
+  },
+  "packages/core/test/picture-parity.test.js": {
+    "s": 1.1,
+    "mb": 207
+  },
+  "packages/core/test/plugin-outside.test.js": {
+    "s": 1.2,
+    "mb": 225
+  },
+  "packages/core/test/plugins-direction.test.js": {
+    "s": 1.5,
+    "mb": 252
+  },
+  "packages/core/test/plugins-isolated.test.js": {
+    "s": 1.3,
+    "mb": 216
+  },
+  "packages/core/test/pole-groups.test.js": {
+    "s": 1.2,
+    "mb": 304
+  },
+  "packages/core/test/proposals.test.js": {
+    "s": 1,
+    "mb": 212
+  },
+  "packages/core/test/readability.test.js": {
+    "s": 2.1,
+    "mb": 342
+  },
+  "packages/core/test/readable-names.test.js": {
+    "s": 1.1,
+    "mb": 197
+  },
+  "packages/core/test/refusal-banner.test.js": {
+    "s": 1.3,
+    "mb": 215
+  },
+  "packages/core/test/render-faint.test.js": {
+    "s": 1,
+    "mb": 210
+  },
+  "packages/core/test/render-stage.test.js": {
+    "s": 2.2,
+    "mb": 244
+  },
+  "packages/core/test/render-tilt.test.js": {
+    "s": 1,
+    "mb": 208
+  },
+  "packages/core/test/render.test.js": {
+    "s": 1.1,
+    "mb": 232
+  },
+  "packages/core/test/rows-route.test.js": {
+    "s": 2.2,
+    "mb": 375
+  },
+  "packages/core/test/scale-groups.test.js": {
+    "s": 1.5,
+    "mb": 314
+  },
+  "packages/core/test/semantic-zoom-view.test.js": {
+    "s": 1.1,
+    "mb": 190
+  },
+  "packages/core/test/settings.test.js": {
+    "s": 1,
+    "mb": 196
+  },
+  "packages/core/test/sketch-picture.test.js": {
+    "s": 1,
+    "mb": 183
+  },
+  "packages/core/test/sketch-proposals.test.js": {
+    "s": 1,
+    "mb": 209
+  },
+  "packages/core/test/sketch-tool.test.js": {
+    "s": 2.2,
+    "mb": 276
+  },
+  "packages/core/test/slow-notes.test.js": {
+    "s": 4.1,
+    "mb": 403
+  },
+  "packages/core/test/sources-many.test.js": {
+    "s": 1,
+    "mb": 201
+  },
+  "packages/core/test/sources.test.js": {
+    "s": 1,
+    "mb": 189
+  },
+  "packages/core/test/space-edit-ask.test.js": {
+    "s": 1.1,
+    "mb": 205
+  },
+  "packages/core/test/space-mini-map.test.js": {
+    "s": 1.4,
+    "mb": 210
+  },
+  "packages/core/test/space-view-glide.test.js": {
+    "s": 1.2,
+    "mb": 194
+  },
+  "packages/core/test/space-view-pad-glide.test.js": {
+    "s": 1.2,
+    "mb": 200
+  },
+  "packages/core/test/spaced-source.test.js": {
+    "s": 1,
+    "mb": 189
+  },
+  "packages/core/test/stage-cards-dock.test.js": {
+    "s": 9.3,
+    "mb": 248
+  },
+  "packages/core/test/stage-cards-fit.test.js": {
+    "s": 9.4,
+    "mb": 250
+  },
+  "packages/core/test/stage-cards-lay.test.js": {
+    "s": 1.1,
+    "mb": 205
+  },
+  "packages/core/test/stage-cards-switch.test.js": {
+    "s": 1.2,
+    "mb": 209
+  },
+  "packages/core/test/stage-cards.test.js": {
+    "s": 1,
+    "mb": 208
+  },
+  "packages/core/test/stage-mini-map.test.js": {
+    "s": 1.4,
+    "mb": 218
+  },
+  "packages/core/test/stage-rooms.test.js": {
+    "s": 1.1,
+    "mb": 206
+  },
+  "packages/core/test/store-drawing-edit.test.js": {
+    "s": 3.5,
+    "mb": 447
+  },
+  "packages/core/test/store-drawing.test.js": {
+    "s": 1.8,
+    "mb": 350
+  },
+  "packages/core/test/svg-allowlist.test.js": {
+    "s": 1,
+    "mb": 238
+  },
+  "packages/core/test/theme.test.js": {
+    "s": 1.2,
+    "mb": 224
+  },
+  "packages/core/test/type-place.test.js": {
+    "s": 1.1,
+    "mb": 200
+  },
+  "packages/core/test/type-suggestion.test.js": {
+    "s": 1,
+    "mb": 208
+  },
+  "packages/core/test/types-radial.test.js": {
+    "s": 1,
+    "mb": 188
+  },
+  "packages/core/test/types.test.js": {
+    "s": 1.2,
+    "mb": 198
+  },
+  "packages/core/test/untangle-query-items.test.js": {
+    "s": 1.9,
+    "mb": 277
+  },
+  "packages/core/test/untangle-saved-parity.test.js": {
+    "s": 1.2,
+    "mb": 191
+  },
+  "packages/core/test/untangle.test.js": {
+    "s": 1.1,
+    "mb": 202
+  },
+  "packages/core/test/view-drawn.test.js": {
+    "s": 1,
+    "mb": 189
+  },
+  "packages/core/test/view-parity.test.js": {
+    "s": 1,
+    "mb": 179
+  },
+  "packages/core/test/view-switches-layout.test.js": {
+    "s": 1,
+    "mb": 195
+  },
+  "packages/core/test/views-across.test.js": {
+    "s": 1,
+    "mb": 197
+  },
+  "packages/core/test/words-direction.test.js": {
+    "s": 1.9,
+    "mb": 258
+  },
+  "packages/core/test/words-in-code.test.js": {
+    "s": 2.4,
+    "mb": 258
+  },
+  "packages/core/test/words-language.test.js": {
+    "s": 1.1,
+    "mb": 225
+  },
+  "packages/core/test/xlsx-read.test.js": {
+    "s": 2.4,
+    "mb": 412
+  },
+  "packages/core/test/xml-comment.test.js": {
+    "s": 1,
+    "mb": 179
+  },
+  "packages/graph-spec/test/axioms-generated.test.mjs": {
+    "s": 11.8,
+    "mb": 253
+  },
+  "packages/graph-spec/test/characterisation.test.mjs": {
+    "s": 4.4,
+    "mb": 188
+  },
+  "packages/graph-spec/test/commas.test.mjs": {
+    "s": 1.2,
+    "mb": 173
+  },
+  "packages/graph-spec/test/graph-spec-check-built.test.mjs": {
+    "s": 4.2,
+    "mb": 197
+  },
+  "packages/graph-spec/test/limits.test.mjs": {
+    "s": 1.7,
+    "mb": 447
+  },
+  "packages/obsidian/test/accessibility.test.js": {
+    "s": 1.3,
+    "mb": 199
+  },
+  "packages/obsidian/test/adapted-view.test.js": {
+    "s": 2.2,
+    "mb": 438
+  },
+  "packages/obsidian/test/add-thing.test.js": {
+    "s": 4.9,
+    "mb": 525
+  },
+  "packages/obsidian/test/ai-reviewer-setting.test.js": {
+    "s": 1.7,
+    "mb": 575
+  },
+  "packages/obsidian/test/ai-suggest.test.js": {
+    "s": 1.6,
+    "mb": 590
+  },
+  "packages/obsidian/test/ai-unlabelled.test.js": {
+    "s": 1.5,
+    "mb": 314
+  },
+  "packages/obsidian/test/ai.test.js": {
+    "s": 2.3,
+    "mb": 508
+  },
+  "packages/obsidian/test/animated-images.test.js": {
+    "s": 2.7,
+    "mb": 580
+  },
+  "packages/obsidian/test/base-graph.test.js": {
+    "s": 1.2,
+    "mb": 196
+  },
+  "packages/obsidian/test/base-view.test.js": {
+    "s": 1.6,
+    "mb": 504
+  },
+  "packages/obsidian/test/block-editor-stop.test.js": {
+    "s": 3.1,
+    "mb": 463
+  },
+  "packages/obsidian/test/block-editor-styles.test.js": {
+    "s": 2.5,
+    "mb": 576
+  },
+  "packages/obsidian/test/block-editor-undo.test.js": {
+    "s": 4.3,
+    "mb": 589
+  },
+  "packages/obsidian/test/block-in-parts.test.js": {
+    "s": 10.6,
+    "mb": 541
+  },
+  "packages/obsidian/test/block-no-section.test.js": {
+    "s": 2.7,
+    "mb": 303
+  },
+  "packages/obsidian/test/block-note-moved.test.js": {
+    "s": 4.9,
+    "mb": 479
+  },
+  "packages/obsidian/test/block-picker.test.js": {
+    "s": 1.9,
+    "mb": 587
+  },
+  "packages/obsidian/test/block-reading-view.test.js": {
+    "s": 1.9,
+    "mb": 549
+  },
+  "packages/obsidian/test/board-arrange-bar.test.js": {
+    "s": 1.1,
+    "mb": 503
+  },
+  "packages/obsidian/test/board-block.test.js": {
+    "s": 2.7,
+    "mb": 403
+  },
+  "packages/obsidian/test/board-export-pictures.test.js": {
+    "s": 1.6,
+    "mb": 618
+  },
+  "packages/obsidian/test/board-export.test.js": {
+    "s": 1.7,
+    "mb": 550
+  },
+  "packages/obsidian/test/board-pane.test.js": {
+    "s": 2.1,
+    "mb": 514
+  },
+  "packages/obsidian/test/board-pictures.test.js": {
+    "s": 1.6,
+    "mb": 525
+  },
+  "packages/obsidian/test/board-queries.test.js": {
+    "s": 2.4,
+    "mb": 575
+  },
+  "packages/obsidian/test/box-drag-view.test.js": {
+    "s": 10.7,
+    "mb": 528
+  },
+  "packages/obsidian/test/box-move-keys.test.js": {
+    "s": 10.1,
+    "mb": 573
+  },
+  "packages/obsidian/test/build.test.mjs": {
+    "s": 2.6,
+    "mb": 553
+  },
+  "packages/obsidian/test/cluster-fold-back.test.js": {
+    "s": 2.5,
+    "mb": 601
+  },
+  "packages/obsidian/test/cluster-open.test.js": {
+    "s": 1.9,
+    "mb": 551
+  },
+  "packages/obsidian/test/code.test.js": {
+    "s": 1.2,
+    "mb": 389
+  },
+  "packages/obsidian/test/compare-with.test.js": {
+    "s": 2.5,
+    "mb": 523
+  },
+  "packages/obsidian/test/controls-chip.test.js": {
+    "s": 1.6,
+    "mb": 358
+  },
+  "packages/obsidian/test/controls-dock.test.js": {
+    "s": 1.5,
+    "mb": 333
+  },
+  "packages/obsidian/test/controls-keys.test.js": {
+    "s": 1.1,
+    "mb": 218
+  },
+  "packages/obsidian/test/controls-place.test.js": {
+    "s": 2.4,
+    "mb": 511
+  },
+  "packages/obsidian/test/controls-sheet.test.js": {
+    "s": 2.4,
+    "mb": 457
+  },
+  "packages/obsidian/test/controls-support.test.js": {
+    "s": 2.1,
+    "mb": 562
+  },
+  "packages/obsidian/test/controls-view-panel.test.js": {
+    "s": 1.8,
+    "mb": 207
+  },
+  "packages/obsidian/test/controls-view-wide.test.js": {
+    "s": 1.7,
+    "mb": 521
+  },
+  "packages/obsidian/test/controls-view.test.js": {
+    "s": 1.8,
+    "mb": 471
+  },
+  "packages/obsidian/test/data-set-snapshot.test.js": {
+    "s": 2.9,
+    "mb": 677
+  },
+  "packages/obsidian/test/database-document.test.js": {
+    "s": 1.3,
+    "mb": 483
+  },
+  "packages/obsidian/test/database-workbook.test.js": {
+    "s": 1.4,
+    "mb": 364
+  },
+  "packages/obsidian/test/database.test.js": {
+    "s": 2.3,
+    "mb": 587
+  },
+  "packages/obsidian/test/detail-ladder.test.js": {
+    "s": 2.1,
+    "mb": 461
+  },
+  "packages/obsidian/test/details-nav.test.js": {
+    "s": 3.5,
+    "mb": 669
+  },
+  "packages/obsidian/test/details-open.test.js": {
+    "s": 3.3,
+    "mb": 634
+  },
+  "packages/obsidian/test/details-pane.test.js": {
+    "s": 3.1,
+    "mb": 626
+  },
+  "packages/obsidian/test/details-panel-after-done.test.js": {
+    "s": 4.9,
+    "mb": 620
+  },
+  "packages/obsidian/test/details-panel-layout.test.js": {
+    "s": 2.7,
+    "mb": 479
+  },
+  "packages/obsidian/test/details-sheet-dock.test.js": {
+    "s": 3.4,
+    "mb": 500
+  },
+  "packages/obsidian/test/details-sheet.test.js": {
+    "s": 3.2,
+    "mb": 646
+  },
+  "packages/obsidian/test/details-untangle.test.js": {
+    "s": 1.8,
+    "mb": 530
+  },
+  "packages/obsidian/test/drafts.test.js": {
+    "s": 2.2,
+    "mb": 569
+  },
+  "packages/obsidian/test/drawing-svg-direction.test.js": {
+    "s": 1.9,
+    "mb": 436
+  },
+  "packages/obsidian/test/drawing-svg.test.js": {
+    "s": 1.8,
+    "mb": 334
+  },
+  "packages/obsidian/test/easier-reading.test.js": {
+    "s": 2.6,
+    "mb": 713
+  },
+  "packages/obsidian/test/edit-add.test.js": {
+    "s": 10.3,
+    "mb": 543
+  },
+  "packages/obsidian/test/edit-card.test.js": {
+    "s": 9.7,
+    "mb": 521
+  },
+  "packages/obsidian/test/edit-gestures.test.js": {
+    "s": 9.7,
+    "mb": 403
+  },
+  "packages/obsidian/test/edit-link.test.js": {
+    "s": 9.6,
+    "mb": 583
+  },
+  "packages/obsidian/test/editor.test.js": {
+    "s": 2.1,
+    "mb": 273
+  },
+  "packages/obsidian/test/explore-controls.test.js": {
+    "s": 1.6,
+    "mb": 379
+  },
+  "packages/obsidian/test/explore-phone.test.js": {
+    "s": 1.7,
+    "mb": 587
+  },
+  "packages/obsidian/test/explore-saved.test.js": {
+    "s": 1.5,
+    "mb": 262
+  },
+  "packages/obsidian/test/explore-sidebar.test.js": {
+    "s": 1.4,
+    "mb": 277
+  },
+  "packages/obsidian/test/explore-view.test.js": {
+    "s": 2.4,
+    "mb": 551
+  },
+  "packages/obsidian/test/export-cases.test.js": {
+    "s": 5.2,
+    "mb": 452
+  },
+  "packages/obsidian/test/export.test.js": {
+    "s": 2.2,
+    "mb": 449
+  },
+  "packages/obsidian/test/filter-query-list-saved.test.js": {
+    "s": 2.6,
+    "mb": 569
+  },
+  "packages/obsidian/test/filter-query-list.test.js": {
+    "s": 3,
+    "mb": 532
+  },
+  "packages/obsidian/test/filter-query-phone.test.js": {
+    "s": 2.9,
+    "mb": 523
+  },
+  "packages/obsidian/test/filter-saving-queries.test.js": {
+    "s": 2.4,
+    "mb": 592
+  },
+  "packages/obsidian/test/filter-saving.test.js": {
+    "s": 2.3,
+    "mb": 516
+  },
+  "packages/obsidian/test/first-run.test.js": {
+    "s": 2.5,
+    "mb": 628
+  },
+  "packages/obsidian/test/flow-marks.test.js": {
+    "s": 3,
+    "mb": 580
+  },
+  "packages/obsidian/test/focus-marks.test.js": {
+    "s": 3,
+    "mb": 570
+  },
+  "packages/obsidian/test/focus-support.test.js": {
+    "s": 3.2,
+    "mb": 557
+  },
+  "packages/obsidian/test/full-screen-zen.test.js": {
+    "s": 2.5,
+    "mb": 590
+  },
+  "packages/obsidian/test/graph-view-bar.test.js": {
+    "s": 2.8,
+    "mb": 614
+  },
+  "packages/obsidian/test/graph-view-certainty.test.js": {
+    "s": 2.2,
+    "mb": 553
+  },
+  "packages/obsidian/test/graph-view-details.test.js": {
+    "s": 3.3,
+    "mb": 564
+  },
+  "packages/obsidian/test/graph-view-estimates.test.js": {
+    "s": 4.4,
+    "mb": 501
+  },
+  "packages/obsidian/test/graph-view-maker.test.js": {
+    "s": 3.5,
+    "mb": 618
+  },
+  "packages/obsidian/test/graph-view-more.test.js": {
+    "s": 2.6,
+    "mb": 527
+  },
+  "packages/obsidian/test/graph-view-parked.test.js": {
+    "s": 6.6,
+    "mb": 501
+  },
+  "packages/obsidian/test/graph-view-walk.test.js": {
+    "s": 3.8,
+    "mb": 495
+  },
+  "packages/obsidian/test/graph-view-zoom.test.js": {
+    "s": 2.6,
+    "mb": 337
+  },
+  "packages/obsidian/test/graph-view.test.js": {
+    "s": 2.5,
+    "mb": 604
+  },
+  "packages/obsidian/test/grid-drag.test.js": {
+    "s": 9.8,
+    "mb": 544
+  },
+  "packages/obsidian/test/host-commands.test.js": {
+    "s": 1.4,
+    "mb": 352
+  },
+  "packages/obsidian/test/host-panels.test.js": {
+    "s": 1.6,
+    "mb": 233
+  },
+  "packages/obsidian/test/hover.test.js": {
+    "s": 2.5,
+    "mb": 527
+  },
+  "packages/obsidian/test/import-deck.test.js": {
+    "s": 1.9,
+    "mb": 470
+  },
+  "packages/obsidian/test/inline-completion.test.js": {
+    "s": 4.6,
+    "mb": 476
+  },
+  "packages/obsidian/test/inline-editors.test.js": {
+    "s": 8.6,
+    "mb": 497
+  },
+  "packages/obsidian/test/inline.test.js": {
+    "s": 16.1,
+    "mb": 415
+  },
+  "packages/obsidian/test/layout-said.test.js": {
+    "s": 1.8,
+    "mb": 475
+  },
+  "packages/obsidian/test/layout-worker.test.js": {
+    "s": 9.4,
+    "mb": 546
+  },
+  "packages/obsidian/test/line-offer.test.js": {
+    "s": 1.1,
+    "mb": 407
+  },
+  "packages/obsidian/test/live-preview-heights.test.js": {
+    "s": 1.6,
+    "mb": 520
+  },
+  "packages/obsidian/test/live-preview-sources.test.js": {
+    "s": 1.3,
+    "mb": 335
+  },
+  "packages/obsidian/test/live-preview.test.js": {
+    "s": 3.8,
+    "mb": 568
+  },
+  "packages/obsidian/test/main-inline.test.js": {
+    "s": 2.5,
+    "mb": 461
+  },
+  "packages/obsidian/test/main-language.test.js": {
+    "s": 1.6,
+    "mb": 706
+  },
+  "packages/obsidian/test/main-shared-schemas.test.js": {
+    "s": 1.5,
+    "mb": 426
+  },
+  "packages/obsidian/test/main-standard-schemas.test.js": {
+    "s": 1.7,
+    "mb": 535
+  },
+  "packages/obsidian/test/massive-card.test.js": {
+    "s": 2.6,
+    "mb": 433
+  },
+  "packages/obsidian/test/matrix-send.test.js": {
+    "s": 1.2,
+    "mb": 472
+  },
+  "packages/obsidian/test/menu-place.test.js": {
+    "s": 2.8,
+    "mb": 612
+  },
+  "packages/obsidian/test/mini-map.test.js": {
+    "s": 2.9,
+    "mb": 400
+  },
+  "packages/obsidian/test/note-controls.test.js": {
+    "s": 2.7,
+    "mb": 341
+  },
+  "packages/obsidian/test/note-history.test.js": {
+    "s": 1,
+    "mb": 206
+  },
+  "packages/obsidian/test/note-writing.test.js": {
+    "s": 2.4,
+    "mb": 353
+  },
+  "packages/obsidian/test/notes-shown.test.js": {
+    "s": 3.3,
+    "mb": 622
+  },
+  "packages/obsidian/test/obsidian-shim.test.js": {
+    "s": 2.4,
+    "mb": 628
+  },
+  "packages/obsidian/test/outside-plugins-diagrams.test.js": {
+    "s": 2.2,
+    "mb": 428
+  },
+  "packages/obsidian/test/outside-plugins-sources.test.js": {
+    "s": 1.9,
+    "mb": 583
+  },
+  "packages/obsidian/test/outside-plugins-steps.test.js": {
+    "s": 1.5,
+    "mb": 560
+  },
+  "packages/obsidian/test/outside-plugins.test.js": {
+    "s": 2,
+    "mb": 566
+  },
+  "packages/obsidian/test/pacing.test.js": {
+    "s": 2.9,
+    "mb": 603
+  },
+  "packages/obsidian/test/pane-added-for-you.test.js": {
+    "s": 2.6,
+    "mb": 550
+  },
+  "packages/obsidian/test/pane-help.test.js": {
+    "s": 3.3,
+    "mb": 541
+  },
+  "packages/obsidian/test/pane-writing.test.js": {
+    "s": 6.9,
+    "mb": 530
+  },
+  "packages/obsidian/test/pane.test.js": {
+    "s": 4,
+    "mb": 474
+  },
+  "packages/obsidian/test/panels-compact.test.js": {
+    "s": 1.8,
+    "mb": 544
+  },
+  "packages/obsidian/test/path-play.test.js": {
+    "s": 2.8,
+    "mb": 628
+  },
+  "packages/obsidian/test/pictures.test.js": {
+    "s": 4.7,
+    "mb": 473
+  },
+  "packages/obsidian/test/placed-fits.test.js": {
+    "s": 1.7,
+    "mb": 553
+  },
+  "packages/obsidian/test/placement-embeds.test.js": {
+    "s": 2.5,
+    "mb": 641
+  },
+  "packages/obsidian/test/placement.test.js": {
+    "s": 10.2,
+    "mb": 412
+  },
+  "packages/obsidian/test/playback-controller.test.js": {
+    "s": 2.7,
+    "mb": 651
+  },
+  "packages/obsidian/test/png.test.js": {
+    "s": 1.5,
+    "mb": 567
+  },
+  "packages/obsidian/test/preset-mix-rows.test.js": {
+    "s": 1.5,
+    "mb": 505
+  },
+  "packages/obsidian/test/process-debugger.test.js": {
+    "s": 2.4,
+    "mb": 607
+  },
+  "packages/obsidian/test/profile-settings.test.js": {
+    "s": 3.3,
+    "mb": 559
+  },
+  "packages/obsidian/test/progress.test.js": {
+    "s": 2.6,
+    "mb": 538
+  },
+  "packages/obsidian/test/properties-list.test.js": {
+    "s": 6.2,
+    "mb": 481
+  },
+  "packages/obsidian/test/properties.test.js": {
+    "s": 5,
+    "mb": 535
+  },
+  "packages/obsidian/test/proposal-block.test.js": {
+    "s": 3.2,
+    "mb": 573
+  },
+  "packages/obsidian/test/public-consent.test.js": {
+    "s": 4.6,
+    "mb": 634
+  },
+  "packages/obsidian/test/quick-info-said.test.js": {
+    "s": 1.9,
+    "mb": 538
+  },
+  "packages/obsidian/test/quick-info.test.js": {
+    "s": 4,
+    "mb": 532
+  },
+  "packages/obsidian/test/radial-centre.test.js": {
+    "s": 3,
+    "mb": 449
+  },
+  "packages/obsidian/test/read-only.test.js": {
+    "s": 6.1,
+    "mb": 674
+  },
+  "packages/obsidian/test/reading-support.test.js": {
+    "s": 2.9,
+    "mb": 705
+  },
+  "packages/obsidian/test/reading-view-metadata.test.js": {
+    "s": 1.6,
+    "mb": 205
+  },
+  "packages/obsidian/test/reading-view.test.js": {
+    "s": 2,
+    "mb": 481
+  },
+  "packages/obsidian/test/recent-visits.test.js": {
+    "s": 2.9,
+    "mb": 532
+  },
+  "packages/obsidian/test/redraw-keeps-place.test.js": {
+    "s": 3.9,
+    "mb": 517
+  },
+  "packages/obsidian/test/remote-images.test.js": {
+    "s": 2.8,
+    "mb": 589
+  },
+  "packages/obsidian/test/rich-details.test.js": {
+    "s": 3.3,
+    "mb": 475
+  },
+  "packages/obsidian/test/rule-card.test.js": {
+    "s": 2.7,
+    "mb": 617
+  },
+  "packages/obsidian/test/rule-describe.test.js": {
+    "s": 2.1,
+    "mb": 583
+  },
+  "packages/obsidian/test/rule-form-parts.test.js": {
+    "s": 2.1,
+    "mb": 372
+  },
+  "packages/obsidian/test/rule-removal.test.js": {
+    "s": 2.9,
+    "mb": 539
+  },
+  "packages/obsidian/test/schema-block.test.js": {
+    "s": 2.5,
+    "mb": 552
+  },
+  "packages/obsidian/test/settings.test.js": {
+    "s": 4.1,
+    "mb": 558
+  },
+  "packages/obsidian/test/shortcuts.test.js": {
+    "s": 2.3,
+    "mb": 480
+  },
+  "packages/obsidian/test/since-you-left.test.js": {
+    "s": 1.7,
+    "mb": 613
+  },
+  "packages/obsidian/test/sketch-block.test.js": {
+    "s": 2.9,
+    "mb": 489
+  },
+  "packages/obsidian/test/sources-database.test.js": {
+    "s": 1.7,
+    "mb": 541
+  },
+  "packages/obsidian/test/sources-document.test.js": {
+    "s": 1.7,
+    "mb": 553
+  },
+  "packages/obsidian/test/sources-many.test.js": {
+    "s": 1.7,
+    "mb": 584
+  },
+  "packages/obsidian/test/sources-table.test.js": {
+    "s": 1.6,
+    "mb": 516
+  },
+  "packages/obsidian/test/sources-text.test.js": {
+    "s": 1.9,
+    "mb": 555
+  },
+  "packages/obsidian/test/sources-workbook.test.js": {
+    "s": 1.8,
+    "mb": 581
+  },
+  "packages/obsidian/test/sources.test.js": {
+    "s": 2,
+    "mb": 558
+  },
+  "packages/obsidian/test/space-turn-knob.test.js": {
+    "s": 1.5,
+    "mb": 209
+  },
+  "packages/obsidian/test/step-block.test.js": {
+    "s": 1.9,
+    "mb": 498
+  },
+  "packages/obsidian/test/storage-settings-page.test.js": {
+    "s": 1.5,
+    "mb": 447
+  },
+  "packages/obsidian/test/storage-settings.test.js": {
+    "s": 1.3,
+    "mb": 206
+  },
+  "packages/obsidian/test/style-block.test.js": {
+    "s": 2.3,
+    "mb": 560
+  },
+  "packages/obsidian/test/style-undo.test.js": {
+    "s": 9.7,
+    "mb": 598
+  },
+  "packages/obsidian/test/suggested-name-writes.test.js": {
+    "s": 4.4,
+    "mb": 604
+  },
+  "packages/obsidian/test/suggested-name.test.js": {
+    "s": 3.4,
+    "mb": 609
+  },
+  "packages/obsidian/test/table-edit.test.js": {
+    "s": 9.8,
+    "mb": 503
+  },
+  "packages/obsidian/test/table-keys.test.js": {
+    "s": 1.9,
+    "mb": 390
+  },
+  "packages/obsidian/test/table-sizing.test.js": {
+    "s": 1.4,
+    "mb": 326
+  },
+  "packages/obsidian/test/table-totals-row.test.js": {
+    "s": 1.4,
+    "mb": 546
+  },
+  "packages/obsidian/test/table-view.test.js": {
+    "s": 1.6,
+    "mb": 506
+  },
+  "packages/obsidian/test/text-to-graph.test.js": {
+    "s": 1.1,
+    "mb": 415
+  },
+  "packages/obsidian/test/timeline-choice.test.js": {
+    "s": 1.7,
+    "mb": 263
+  },
+  "packages/obsidian/test/type-strip.test.js": {
+    "s": 13.8,
+    "mb": 561
+  },
+  "packages/obsidian/test/untangle-ask.test.js": {
+    "s": 1.9,
+    "mb": 335
+  },
+  "packages/obsidian/test/untangle-find.test.js": {
+    "s": 2.1,
+    "mb": 332
+  },
+  "packages/obsidian/test/untangle-view.test.js": {
+    "s": 3.1,
+    "mb": 599
+  },
+  "packages/obsidian/test/vault-preset.test.js": {
+    "s": 1.9,
+    "mb": 478
+  },
+  "packages/obsidian/test/view-bar-panels.test.js": {
+    "s": 1.6,
+    "mb": 566
+  },
+  "packages/obsidian/test/view-block.test.js": {
+    "s": 2.4,
+    "mb": 516
+  },
+  "packages/obsidian/test/view-controls-apply.test.js": {
+    "s": 1.9,
+    "mb": 512
+  },
+  "packages/obsidian/test/view-key.test.js": {
+    "s": 1,
+    "mb": 214
+  },
+  "packages/obsidian/test/view-switches-flow.test.js": {
+    "s": 2.5,
+    "mb": 540
+  },
+  "packages/obsidian/test/view-switches-spaced.test.js": {
+    "s": 2.2,
+    "mb": 593
+  },
+  "packages/obsidian/test/view-switches.test.js": {
+    "s": 4.7,
+    "mb": 531
+  },
+  "packages/obsidian/test/view-types.test.js": {
+    "s": 2.4,
+    "mb": 559
+  },
+  "packages/obsidian/test/views-many.test.js": {
+    "s": 1.6,
+    "mb": 537
+  },
+  "packages/obsidian/test/views-over-one-graph.test.js": {
+    "s": 1.4,
+    "mb": 568
+  },
+  "packages/sync/test/connector-sync.test.js": {
+    "s": 1.4,
+    "mb": 235
+  },
+  "packages/sync/test/crdt-fixture.js": {
+    "s": 1,
+    "mb": 197
+  },
+  "packages/sync/test/crdt-fixture.test.js": {
+    "s": 1.1,
+    "mb": 225
+  },
+  "packages/sync/test/crdt-transport.test.js": {
+    "s": 1.2,
+    "mb": 202
+  },
+  "packages/sync/test/encrypted-everywhere.test.js": {
+    "s": 1,
+    "mb": 204
+  },
+  "packages/sync/test/five-layers.test.js": {
+    "s": 1,
+    "mb": 213
+  },
+  "packages/sync/test/local-encrypted-store.test.js": {
+    "s": 1.2,
+    "mb": 207
+  },
+  "packages/sync/test/mesh-link.test.js": {
+    "s": 1.1,
+    "mb": 201
+  },
+  "packages/sync/test/mesh-vpn.test.js": {
+    "s": 1.2,
+    "mb": 223
+  },
+  "packages/sync/test/remote-crdt.test.js": {
+    "s": 1.1,
+    "mb": 210
+  },
+  "packages/sync/test/rust-like.js": {
+    "s": 1,
+    "mb": 204
+  },
+  "packages/sync/test/session-security.test.js": {
+    "s": 1.2,
+    "mb": 211
+  },
+  "packages/sync/test/shared-notes-layer.test.js": {
+    "s": 1.1,
+    "mb": 220
+  },
+  "packages/sync/test/sharing.test.js": {
+    "s": 1.2,
+    "mb": 207
+  },
+  "packages/sync/test/swap-contracts.test.js": {
+    "s": 1.4,
+    "mb": 233
+  },
+  "packages/vscode/test/ask-ai.test.js": {
+    "s": 2.2,
+    "mb": 691
+  },
+  "packages/vscode/test/host-commands.test.js": {
+    "s": 2.3,
+    "mb": 575
+  },
+  "packages/vscode/test/vscode-window.js": {
+    "s": 1.8,
+    "mb": 267
+  },
+  "packages/web/test/web-layer.test.js": {
+    "s": 1.6,
+    "mb": 224
+  },
+  "test/a11y-keyboard-devices-page-1.test.js": {
+    "s": 85.2,
+    "mb": 1193
+  },
+  "test/a11y-keyboard-devices-page-2.test.js": {
+    "s": 94.5,
+    "mb": 1115
+  },
+  "test/a11y-keyboard-devices.test.js": {
+    "s": 30.4,
+    "mb": 884
+  },
+  "test/a11y-keyboard-page-1.test.js": {
+    "s": 29,
+    "mb": 1209
+  },
+  "test/a11y-keyboard-page-2.test.js": {
+    "s": 31.6,
+    "mb": 1129
+  },
+  "test/a11y-keyboard-page-3.test.js": {
+    "s": 33.9,
+    "mb": 1104
+  },
+  "test/a11y-keyboard-page-4.test.js": {
+    "s": 45.4,
+    "mb": 1090
+  },
+  "test/a11y-keyboard.test.js": {
+    "s": 22.9,
+    "mb": 679
+  },
+  "test/a11y-semantics.test.js": {
+    "s": 18.5,
+    "mb": 1062
+  },
+  "test/a11y-states.test.js": {
+    "s": 273.4,
+    "mb": 1236
+  },
+  "test/a11y-targets-reflow.test.js": {
+    "s": 73.4,
+    "mb": 1515
+  },
+  "test/apple-terms.test.js": {
+    "s": 1.2,
+    "mb": 93
+  },
+  "test/board-access.test.js": {
+    "s": 2.5,
+    "mb": 206
+  },
+  "test/board-live.test.js": {
+    "s": 2.9,
+    "mb": 231
+  },
+  "test/board-seat.test.js": {
+    "s": 1.9,
+    "mb": 239
+  },
+  "test/board-theme.test.js": {
+    "s": 1,
+    "mb": 182
+  },
+  "test/board-together.test.js": {
+    "s": 1,
+    "mb": 180
+  },
+  "test/build-status-board.test.js": {
+    "s": 1.1,
+    "mb": 161
+  },
+  "test/build-status-claims.test.js": {
+    "s": 1.2,
+    "mb": 179
+  },
+  "test/build-status-comments.test.js": {
+    "s": 1.2,
+    "mb": 180
+  },
+  "test/build-status-gh-lock.test.js": {
+    "s": 1,
+    "mb": 171
+  },
+  "test/build-status-gh.test.js": {
+    "s": 1.3,
+    "mb": 184
+  },
+  "test/build-status-run.test.js": {
+    "s": 1.1,
+    "mb": 170
+  },
+  "test/build-status-seed.test.js": {
+    "s": 1.2,
+    "mb": 173
+  },
+  "test/build-status-started.test.js": {
+    "s": 1.1,
+    "mb": 162
+  },
+  "test/build-status-workflow.test.js": {
+    "s": 1,
+    "mb": 174
+  },
+  "test/calm-hover.test.js": {
+    "s": 2.1,
+    "mb": 215
+  },
+  "test/cheap-checks.test.js": {
+    "s": 13.5,
+    "mb": 254
+  },
+  "test/check-requirements-flips.test.js": {
+    "s": 18.6,
+    "mb": 479
+  },
+  "test/check-requirements-reworded.test.js": {
+    "s": 2.3,
+    "mb": 343
+  },
+  "test/classification.test.js": {
+    "s": 9.9,
+    "mb": 242
+  },
+  "test/code-scan.test.js": {
+    "s": 4.7,
+    "mb": 90
+  },
+  "test/code-scanning-fixes.test.js": {
+    "s": 4.1,
+    "mb": 44
+  },
+  "test/code-structure.test.js": {
+    "s": 3.8,
+    "mb": 171
+  },
+  "test/colour-alone-rules.test.js": {
+    "s": 1.4,
+    "mb": 197
+  },
+  "test/colour-alone.test.js": {
+    "s": 3,
+    "mb": 623
+  },
+  "test/conventions.test.js": {
+    "s": 8.8,
+    "mb": 297
+  },
+  "test/core-exports-used.test.js": {
+    "s": 2.8,
+    "mb": 338
+  },
+  "test/cowork-release.test.js": {
+    "s": 3.7,
+    "mb": 455
+  },
+  "test/cowork-skill.test.js": {
+    "s": 28.9,
+    "mb": 563
+  },
+  "test/decision-remarks.test.js": {
+    "s": 1.5,
+    "mb": 222
+  },
+  "test/desktop-build.test.js": {
+    "s": 9,
+    "mb": 154
+  },
+  "test/developer-site.test.js": {
+    "s": 4.6,
+    "mb": 392
+  },
+  "test/device-check-notes.test.js": {
+    "s": 12.2,
+    "mb": 680
+  },
+  "test/device-check-quotes.test.js": {
+    "s": 7.5,
+    "mb": 394
+  },
+  "test/ethos.test.js": {
+    "s": 1.4,
+    "mb": 279
+  },
+  "test/fixed-sleeps.test.js": {
+    "s": 7.1,
+    "mb": 485
+  },
+  "test/forced-colours.test.js": {
+    "s": 1,
+    "mb": 175
+  },
+  "test/fresh-clone.test.js": {
+    "s": 3.5,
+    "mb": 144
+  },
+  "test/gentle-words.test.js": {
+    "s": 1,
+    "mb": 164
+  },
+  "test/git-env.test.js": {
+    "s": 1.9,
+    "mb": 185
+  },
+  "test/github-project-adopt.test.js": {
+    "s": 1,
+    "mb": 138
+  },
+  "test/github-project-fields.test.js": {
+    "s": 1,
+    "mb": 170
+  },
+  "test/github-project-gh-safety.test.js": {
+    "s": 1,
+    "mb": 192
+  },
+  "test/github-project-gh.test.js": {
+    "s": 1.1,
+    "mb": 169
+  },
+  "test/github-project-milestones.test.js": {
+    "s": 1.3,
+    "mb": 223
+  },
+  "test/github-project-plan.test.js": {
+    "s": 1,
+    "mb": 157
+  },
+  "test/github-project-retry.test.js": {
+    "s": 1,
+    "mb": 167
+  },
+  "test/github-project-run.test.js": {
+    "s": 2.1,
+    "mb": 262
+  },
+  "test/github-project-waves.test.js": {
+    "s": 1.3,
+    "mb": 182
+  },
+  "test/github-project-workflow.test.js": {
+    "s": 1.1,
+    "mb": 212
+  },
+  "test/github-project.test.js": {
+    "s": 12.4,
+    "mb": 348
+  },
+  "test/globe-probe.test.js": {
+    "s": 77.7,
+    "mb": 1417
+  },
+  "test/gpu-painters.test.js": {
+    "s": 9.4,
+    "mb": 1307
+  },
+  "test/graph-spec-formats.test.js": {
+    "s": 1.3,
+    "mb": 196
+  },
+  "test/graph-spec-proved.test.js": {
+    "s": 1.1,
+    "mb": 166
+  },
+  "test/history-blobs.test.js": {
+    "s": 2.1,
+    "mb": 142
+  },
+  "test/host-adapters.test.js": {
+    "s": 11,
+    "mb": 1128
+  },
+  "test/ignore-entries.test.js": {
+    "s": 1.6,
+    "mb": 137
+  },
+  "test/instruction-counts.test.js": {
+    "s": 18.5,
+    "mb": 798
+  },
+  "test/ios-prepare.test.js": {
+    "s": 1.1,
+    "mb": 138
+  },
+  "test/label-fit.test.js": {
+    "s": 177.3,
+    "mb": 1346
+  },
+  "test/layers.test.js": {
+    "s": 1.8,
+    "mb": 157
+  },
+  "test/levels-at-scale.test.js": {
+    "s": 2.1,
+    "mb": 231
+  },
+  "test/lib-public-api.test.js": {
+    "s": 38.7,
+    "mb": 1115
+  },
+  "test/lib-release.test.js": {
+    "s": 50.9,
+    "mb": 858
+  },
+  "test/library-examples.test.js": {
+    "s": 1.4,
+    "mb": 159
+  },
+  "test/licences.test.js": {
+    "s": 1.5,
+    "mb": 154
+  },
+  "test/long-functions.test.js": {
+    "s": 3.8,
+    "mb": 252
+  },
+  "test/massive-graphs-benchmark.test.js": {
+    "s": 7.6,
+    "mb": 668
+  },
+  "test/massive-graphs-limits.test.js": {
+    "s": 2,
+    "mb": 322
+  },
+  "test/massive-graphs-parts.test.js": {
+    "s": 21,
+    "mb": 688
+  },
+  "test/massive-view.test.js": {
+    "s": 123.1,
+    "mb": 1410
+  },
+  "test/mcp-app.test.js": {
+    "s": 3.3,
+    "mb": 263
+  },
+  "test/mobile-checked.test.js": {
+    "s": 40.3,
+    "mb": 1066
+  },
+  "test/mod-check.test.js": {
+    "s": 2,
+    "mb": 138
+  },
+  "test/no-hooks.test.js": {
+    "s": 1.1,
+    "mb": 184
+  },
+  "test/no-inference.test.js": {
+    "s": 1.4,
+    "mb": 195
+  },
+  "test/no-wasm.test.js": {
+    "s": 1.3,
+    "mb": 143
+  },
+  "test/offline.test.js": {
+    "s": 1.4,
+    "mb": 213
+  },
+  "test/orientation-cues.test.js": {
+    "s": 3.9,
+    "mb": 605
+  },
+  "test/panels-stack.test.js": {
+    "s": 199.5,
+    "mb": 1625
+  },
+  "test/phone-gestures.test.js": {
+    "s": 47.9,
+    "mb": 1467
+  },
+  "test/phone-shell.test.js": {
+    "s": 27.2,
+    "mb": 2420
+  },
+  "test/phone-shots.test.js": {
+    "s": 35,
+    "mb": 686
+  },
+  "test/phone-touch.test.js": {
+    "s": 44.7,
+    "mb": 2194
+  },
+  "test/plain-docs.test.js": {
+    "s": 2,
+    "mb": 165
+  },
+  "test/plan-actuals.test.js": {
+    "s": 2.7,
+    "mb": 263
+  },
+  "test/policy.test.js": {
+    "s": 2.7,
+    "mb": 167
+  },
+  "test/portability.test.js": {
+    "s": 1.7,
+    "mb": 218
+  },
+  "test/print.test.js": {
+    "s": 2,
+    "mb": 565
+  },
+  "test/pseudo-layout.test.js": {
+    "s": 56.5,
+    "mb": 1410
+  },
+  "test/pseudo-locales.test.js": {
+    "s": 35.8,
+    "mb": 1471
+  },
+  "test/public-readiness.test.js": {
+    "s": 85.4,
+    "mb": 643
+  },
+  "test/quality-baseline.test.js": {
+    "s": 6,
+    "mb": 148
+  },
+  "test/quality-instructions.test.js": {
+    "s": 1,
+    "mb": 140
+  },
+  "test/quality-metrics.test.js": {
+    "s": 8,
+    "mb": 271
+  },
+  "test/reader-pictures.test.js": {
+    "s": 2.8,
+    "mb": 251
+  },
+  "test/readme-status.test.js": {
+    "s": 1,
+    "mb": 336
+  },
+  "test/release-notes.test.js": {
+    "s": 14.4,
+    "mb": 989
+  },
+  "test/render-chrome.test.js": {
+    "s": 17.6,
+    "mb": 1778
+  },
+  "test/repository/journey-app.js": {
+    "s": 1.5,
+    "mb": 244
+  },
+  "test/repository/journey-page.js": {
+    "s": 1.5,
+    "mb": 237
+  },
+  "test/repository/journey-vscode.js": {
+    "s": 1.4,
+    "mb": 240
+  },
+  "test/repository/journeys.js": {
+    "s": 1.4,
+    "mb": 233
+  },
+  "test/repository/keyboard-page.js": {
+    "s": 1.1,
+    "mb": 218
+  },
+  "test/repository/views-page.js": {
+    "s": 1,
+    "mb": 261
+  },
+  "test/repository/wcag-page.js": {
+    "s": 1,
+    "mb": 213
+  },
+  "test/repository/wcag.js": {
+    "s": 1,
+    "mb": 226
+  },
+  "test/requirements-drift.test.js": {
+    "s": 1.8,
+    "mb": 275
+  },
+  "test/requirements-note.test.js": {
+    "s": 1.5,
+    "mb": 370
+  },
+  "test/requirements.test.js": {
+    "s": 2.2,
+    "mb": 360
+  },
+  "test/risk-register.test.js": {
+    "s": 4.2,
+    "mb": 156
+  },
+  "test/run-ceiling.test.js": {
+    "s": 13.6,
+    "mb": 534
+  },
+  "test/settings-upgrade.test.js": {
+    "s": 1.4,
+    "mb": 641
+  },
+  "test/shared-board.test.js": {
+    "s": 1.3,
+    "mb": 221
+  },
+  "test/site-demo.test.js": {
+    "s": 9.8,
+    "mb": 1935
+  },
+  "test/site.test.js": {
+    "s": 1.9,
+    "mb": 378
+  },
+  "test/slice-board.test.js": {
+    "s": 1.7,
+    "mb": 241
+  },
+  "test/slice-done.test.js": {
+    "s": 2.2,
+    "mb": 391
+  },
+  "test/space-edit.test.js": {
+    "s": 41.6,
+    "mb": 1466
+  },
+  "test/space-painters.test.js": {
+    "s": 65.8,
+    "mb": 1595
+  },
+  "test/space-sketch.test.js": {
+    "s": 8.8,
+    "mb": 1528
+  },
+  "test/space-switch.test.js": {
+    "s": 13.3,
+    "mb": 1363
+  },
+  "test/space-xr-view.test.js": {
+    "s": 39.5,
+    "mb": 1391
+  },
+  "test/spec-to-notation.test.js": {
+    "s": 1,
+    "mb": 190
+  },
+  "test/speed-budgets.test.js": {
+    "s": 2.7,
+    "mb": 406
+  },
+  "test/storage-contract.test.js": {
+    "s": 1.2,
+    "mb": 217
+  },
+  "test/svg-marks.test.js": {
+    "s": 24.1,
+    "mb": 996
+  },
+  "test/test-files.test.js": {
+    "s": 3,
+    "mb": 463
+  },
+  "test/test-vault.test.js": {
+    "s": 9.6,
+    "mb": 552
+  },
+  "test/tests-first-command.test.js": {
+    "s": 6.3,
+    "mb": 323
+  },
+  "test/tests-first-complete.test.js": {
+    "s": 7.2,
+    "mb": 304
+  },
+  "test/tests-first-failing.test.js": {
+    "s": 9.2,
+    "mb": 274
+  },
+  "test/tests-first-faults.test.js": {
+    "s": 68.9,
+    "mb": 334
+  },
+  "test/tests-first-held.test.js": {
+    "s": 4.8,
+    "mb": 268
+  },
+  "test/tests-first-keeping.test.js": {
+    "s": 8,
+    "mb": 256
+  },
+  "test/tests-first-later.test.js": {
+    "s": 8.9,
+    "mb": 274
+  },
+  "test/tests-first-passed.test.js": {
+    "s": 8.4,
+    "mb": 254
+  },
+  "test/tests-first-python.test.js": {
+    "s": 8.8,
+    "mb": 209
+  },
+  "test/tests-first-records-history.test.js": {
+    "s": 146.5,
+    "mb": 306
+  },
+  "test/tests-first-records-merged.test.js": {
+    "s": 6.7,
+    "mb": 274
+  },
+  "test/tests-first-records-reasons.test.js": {
+    "s": 4.3,
+    "mb": 269
+  },
+  "test/tests-first-records.test.js": {
+    "s": 9.6,
+    "mb": 248
+  },
+  "test/tests-first-run.test.js": {
+    "s": 8.8,
+    "mb": 535
+  },
+  "test/tests-first-tally.test.js": {
+    "s": 6.9,
+    "mb": 305
+  },
+  "test/tests-first-unfinished.test.js": {
+    "s": 14.4,
+    "mb": 281
+  },
+  "test/tests-first.test.js": {
+    "s": 8.5,
+    "mb": 270
+  },
+  "test/text-to-graph-skill.test.js": {
+    "s": 9.2,
+    "mb": 340
+  },
+  "test/theme-tokens.test.js": {
+    "s": 1.1,
+    "mb": 198
+  },
+  "test/timed-assertions.test.js": {
+    "s": 7.9,
+    "mb": 1101
+  },
+  "test/trust-model.test.js": {
+    "s": 1.1,
+    "mb": 146
+  },
+  "test/ux-copy.test.js": {
+    "s": 10,
+    "mb": 943
+  },
+  "test/ux-journey.test.js": {
+    "s": 9.1,
+    "mb": 867
+  },
+  "test/visual-regression.test.js": {
+    "s": 17.8,
+    "mb": 1412
+  },
+  "test/vscode-plugin.test.js": {
+    "s": 5.1,
+    "mb": 1457
+  },
+  "test/vscode-release.test.js": {
+    "s": 2.7,
+    "mb": 666
+  },
+  "test/wcag.test.js": {
+    "s": 36.9,
+    "mb": 1847
+  },
+  "test/wiki-developers.test.js": {
+    "s": 3,
+    "mb": 375
+  },
+  "test/wiki.test.js": {
+    "s": 2.3,
+    "mb": 399
+  }
+}
