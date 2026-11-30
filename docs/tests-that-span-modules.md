@@ -697,6 +697,8 @@ after a module nor listed here, and on a listed file that is missing.
   carry one format. An older reader shows a newer block as one problem (notation_format_named).
 - `test/block-names-table.test.js` — a graph line names its block by a taught name in any case, or an old word. Any
   other word is GN552, naming the nearest block (block_names_table).
+- `test/test-record-follows-rule.test.js` — a reworded rule's written tests are marked planned in the same change.
+  That move back is accepted (test_record_follows_rule).
 ## The graph spec: its sections and proofs
 
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old

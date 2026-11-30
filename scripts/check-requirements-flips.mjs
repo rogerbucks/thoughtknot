@@ -7,6 +7,9 @@
 // - a test that is partial or written is never removed;
 // - a proved requirement's rule is never reworded unless a commit message or the pull request names its id (FLOW-5).
 //   So no one softens a rule after its test was written without saying so.
+// - when a proved rule is reworded, each written test of the old words is marked planned in that change
+//   (test_record_follows_rule). That move back is the one a test may make, so a met rule is never shown for
+//   words no test has proved.
 // This refuses exactly those, naming each one.
 //
 // Usage:
@@ -44,10 +47,16 @@ function parse(text, side) {
     const name = (key) => graph.nodes.get(key)?.props.id ?? key;
     // a requirement is proved when a written test is its PROVED_BY
     const proved = new Set();
+    // each requirement's written tests, by id
+    /** @type {Map<string, string[]>} */
+    const provers = new Map();
     for (const [from, type, to] of graph.edges)
-      if (type === 'PROVED_BY' && graph.nodes.get(to)?.props.status === 'written') proved.add(name(from));
+      if (type === 'PROVED_BY' && graph.nodes.get(to)?.props.status === 'written') {
+        proved.add(name(from));
+        provers.set(name(from), [...(provers.get(name(from)) ?? []), name(to)]);
+      }
     return {
-      graph: { nodes: new Map([...graph.nodes].map(([key, n]) => [name(key), n])), proved },
+      graph: { nodes: new Map([...graph.nodes].map(([key, n]) => [name(key), n])), proved, provers },
     };
   } catch (e) {
     const at = e.line === undefined ? '' : ` at line ${e.line}`;
@@ -58,7 +67,7 @@ function parse(text, side) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The problems with one record present in both copies: a test moved back, or flipped forward without its file. */
-function recordProblems(id, was, now, exists) {
+function recordProblems(id, was, now, exists, replanned) {
   const problems = [];
   if (same(was.props.status, now.props.status)) return problems;
   const isTest = was.labels.has('Test') && now.labels.has('Test');
@@ -81,7 +90,7 @@ function recordProblems(id, was, now, exists) {
       });
     return problems;
   }
-  if (to < from)
+  if (to < from && !(replanned.has(id) && now.props.status === 'planned'))
     problems.push({
       kind: 'flip-back',
       id,
@@ -109,7 +118,9 @@ function recordProblems(id, was, now, exists) {
  * - missing-file: a test flipped to partial or written whose file the repository does not hold;
  * - removed: a test that was partial or written taken out;
  * - reworded: a proved requirement whose rule changed, and whose id `named` (the commit messages, the pull request body)
- *   does not hold as a word.
+ *   does not hold as a word;
+ * - still-proving: a test still partial or written that proved a reworded rule's old words. It must be marked planned
+ *   in the same change, and that move back is accepted (test_record_follows_rule).
  * Empty for every other change: records, links and comments added, changed or removed, and tests moved forward with
  * their files. exists(path) says whether the repository holds a repo-relative path.
  */
@@ -121,6 +132,12 @@ export function refusedChanges(baseText, headText, { exists = (rel) => existsSyn
   const was = base.graph.nodes;
   const now = head.graph.nodes;
   const problems = [];
+  // the proved requirements whose words changed, and the written tests that proved the old words
+  const reworded = [...base.graph.proved].filter((id) => {
+    const after = now.get(id)?.props.rule;
+    return after !== undefined && !same(was.get(id)?.props.rule, after);
+  });
+  const replanned = new Set(reworded.flatMap((id) => base.graph.provers.get(id) ?? []));
   for (const [id, record] of was)
     if (!now.has(id) && record.labels.has('Test') && HAS_FILE.includes(record.props.status))
       problems.push({
@@ -128,12 +145,18 @@ export function refusedChanges(baseText, headText, { exists = (rel) => existsSyn
         id,
         message: `${id}: a ${record.props.status} test was removed: a test only moves forward, so it stays`,
       });
-  for (const [id, record] of now) if (was.has(id)) problems.push(...recordProblems(id, was.get(id), record, exists));
+  for (const [id, record] of now)
+    if (was.has(id)) problems.push(...recordProblems(id, was.get(id), record, exists, replanned));
   const says = (id) => new RegExp(`(^|[^\\w])${id}($|[^\\w])`).test(named);
-  for (const id of base.graph.proved) {
-    const before = was.get(id)?.props.rule;
-    const after = now.get(id)?.props.rule;
-    if (after !== undefined && !same(before, after) && !says(id))
+  for (const id of reworded) {
+    for (const t of base.graph.provers.get(id) ?? [])
+      if (HAS_FILE.includes(now.get(t)?.props.status))
+        problems.push({
+          kind: 'still-proving',
+          id: t,
+          message: `${t}: still ${now.get(t)?.props.status}, though the rule it proved, ${id}, was reworded. Mark it planned in the same change, so a met rule is never shown for words no test has proved`,
+        });
+    if (!says(id))
       problems.push({
         kind: 'reworded',
         id,
