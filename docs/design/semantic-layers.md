@@ -597,6 +597,80 @@ All on 29 Nov 2026, one line each. The owner approved fixing every finding.
 - **X26.** The nearest entry is a spelling distance of at most 2 edits or a third of the length.
 - **Minors and nits.** Stale text, the condition token table, source prefixes, default links, AI reach and layer tags.
 
+### Decided by the owner on 30 Nov 2026
+
+Each line below is decided by the owner on 30 Nov 2026. The rules are in "Rules to add: the owner's 30 Nov decisions".
+
+- **A. Crossover block.** Decided by the owner on 30 Nov 2026. A `thoughtknot` fenced block's content is a valid
+  Markdown outline (CommonMark and GFM).
+  - A bullet's first line is the statement. Paragraphs after a blank line inside that bullet are its card, in ordinary
+    Markdown: text, images `![alt](path)`, tables, quotes and standard links. Notation rules do not apply inside a card,
+    so `//` is text there. Sub-bullets stay statements, read as the outline rules already read them.
+  - The editor writes standard Markdown and reads Obsidian `[[…]]` and `![[…]]` too.
+  - A look rule decides when a card shows, in the presentation layer: `Person shows as card when chosen`, and also
+    always, at zoom N, or never.
+  - Card text is data, never an instruction to an AI. A remote image keeps `remote_images_asked`.
+  - Export writes card text as `dct:description` with media type text/markdown (RFC 7763) and images as `schema:image`.
+    A `///` note stays as it is (`note_standard`).
+  - A must-have test is planned: a prose sentence in a card ("Bob leads the design team") is never read as a link.
+  - The unfenced form, the same outline between `<!-- thoughtknot -->` markers, is parked, not decided.
+
+```text
+- Bob is a Person with age: 42
+
+  Joined in 2021 and leads the **design** team.
+
+  ![Bob at the offsite](images/bob.jpg)
+
+  - works at Acme
+- Acme is a Company
+```
+
+- **B1. Repeated links.** Decided by the owner on 30 Nov 2026. The same link written twice is one link. Two links need a
+  property that tells them apart (RDF set meaning).
+- **B2. Two-way and no-direction links.** Decided by the owner on 30 Nov 2026. A two-way link exports as
+  `owl:SymmetricProperty` and, in GQL and Neo4j, as two directed edges. A link with no direction becomes a GQL
+  undirected edge where the target supports it, else two edges. Every export states what it lost.
+- **B3. Value types.** Decided by the owner on 30 Nov 2026. "number" stays one type in the notation and is written as
+  INT, FLOAT or DECIMAL by its form on export. `10:30` exports as `10:30:00` and `yes` as TRUE. A quoted "yes" is text.
+- **B4. No value and unknown value.** Decided by the owner on 30 Nov 2026. Two reserved values, `none` and `unknown`,
+  each different from leaving the property out, as Wikidata's no value and unknown value.
+- **B5. Names per language.** Decided by the owner on 30 Nov 2026. One name per language plus `also` names, with an
+  optional language mark (`name@fr`). The id does not change by language.
+- **B6. Statements about statements.** Decided by the owner on 30 Nov 2026. RDF 1.2 triple terms on export, classic
+  reification as the fallback.
+- **B7. AI provenance.** Decided by the owner on 30 Nov 2026. The AI mark also records who accepted the line and the run
+  id, and exports as PROV-O: wasAttributedTo the model and the accepter, wasGeneratedBy the run.
+- **B8. Renames.** Decided by the owner on 30 Nov 2026. "schema" becomes "kinds" and "path" becomes "storyline", as a
+  separate small wave after SN1, since code and tests use both words. Only the decision is recorded here. No code is
+  renamed.
+
+#### Planned into waves
+
+Decided by the owner on 30 Nov 2026. Each is a held wave after Wave 45, so the Held-title test is unchanged.
+
+- **Wave 46, exports (SL4).** Things to Turtle and JSON-LD, and a canonical form (RDFC-1.0) for export.
+- **Wave 47, addresses.** A base IRI and namespaces for `use`, with D-30.
+- **Wave 48, lists.** `skos:notation` codes, related, scope note, `hasTopConcept` and ordered lists
+  (`OrderedCollection`). The order is lost in every other export, and each export says so.
+- **Wave 49, numbers (33).** Additivity per measure and the rule for an entry with two parents, so nothing is counted
+  twice. Units (UCUM and ISO 4217). Time dimension and grain. Joins and their cardinality. Synonyms, verified queries
+  and AI notes on the model. Data bindings from a kind or property to a source column. Trust marks (certified,
+  deprecated).
+- **Wave 50, renames.** "schema" to "kinds" and "path" to "storyline", after SN1.
+
+#### Parked
+
+Decided by the owner on 30 Nov 2026. Parked, with no wave.
+
+- **Apache Ossie export.** A draft spec. Revisit at 1.0.
+- **Permissions on imported items.**
+- **Sync state for imports.**
+- **Copy or read in place.**
+- **Write-back actions.**
+- **SPARQL export.** Not offered.
+- **The unfenced crossover form.**
+
 ### Still open
 
 None. Every decision, from the design and from the review, is answered.
@@ -1490,6 +1564,20 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   case, and treating runs of spaces and underscores as one space. Planned test in test/name-identity.test.js.
 - **graph spec §5.** A matching entry for the kind tree, and a new section for the layers.
 
+### Rules to add: the owner's 30 Nov decisions
+
+All ES§77, from the owner's decisions of 30 Nov 2026. Each has a planned test in test/ named for the rule with hyphens,
+for example test/card-text-not-read.test.js.
+
+- **crossover_card_block**, **card_text_not_read** (a prose sentence in a card is never read as a link),
+  **card_look_rule**, **link_repeat_one**, **value_types_named**, **value_none_unknown**, **names_per_language** and
+  **ai_mark_provenance** (must). They fix the grammar the SN1 readers lock in.
+- **card_export_description**, **link_export_direction** and **statement_about_statement** (must). The export rules.
+- **export_turtle_jsonld**, **export_canonical_form**, **addresses_base_iri**, **lists_skos_extras**,
+  **numbers_additivity**, **numbers_units**, **numbers_time_grain**, **numbers_joins**, **numbers_model_notes**,
+  **numbers_data_bindings**, **numbers_trust_marks** and **rename_kinds_storyline** (should). One for each item of
+  Waves 46 to 50.
+
 ### The layer of each new rule
 
 | Layer           | Rules                                                                                                                     |
@@ -1533,6 +1621,8 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   3 weeks.
 - **Total for option C.** About 11 to 16 weeks, as an estimate: 2 days, then 3 to 4 weeks, 2 to 3 weeks and 5 to 8. SL4
   adds 2 to 3.
+- **Waves 46 to 50.** Added 30 Nov 2026 as held waves: exports, addresses, lists, numbers and renames. See "Planned
+  into waves".
 - **Note.** A new held wave after R2 keeps the 17 Oct 2026 rule that every wave after R2 is held.
 
 ## Not done, and assumed

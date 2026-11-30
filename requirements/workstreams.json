@@ -1535,7 +1535,15 @@
       "gql_or_notation_line",
       "unread_line_stays",
       "list_values_held",
-      "block_says_layer"
+      "block_says_layer",
+      "crossover_card_block",
+      "card_text_not_read",
+      "card_look_rule",
+      "link_repeat_one",
+      "value_types_named",
+      "value_none_unknown",
+      "names_per_language",
+      "ai_mark_provenance"
     ]
   },
   "SN3": {
@@ -1595,7 +1603,10 @@
       "parcel_keeps_typed_lines",
       "plugin_export_declares",
       "repo_pull_reads_layers",
-      "export_name_address"
+      "export_name_address",
+      "card_export_description",
+      "link_export_direction",
+      "statement_about_statement"
     ]
   },
   "SN7": {
@@ -1635,6 +1646,48 @@
       "old_note_tidy_once",
       "typing_aids_gql_only",
       "fence_name_second"
+    ]
+  },
+  "SN10": {
+    "title": "Exports: Turtle, JSON-LD and canonical form",
+    "size": "M",
+    "requirements": [
+      "export_turtle_jsonld",
+      "export_canonical_form"
+    ]
+  },
+  "SN11": {
+    "title": "Addresses: base IRI and namespaces",
+    "size": "S",
+    "requirements": [
+      "addresses_base_iri"
+    ]
+  },
+  "SN12": {
+    "title": "Lists: SKOS extras and ordered lists",
+    "size": "M",
+    "requirements": [
+      "lists_skos_extras"
+    ]
+  },
+  "SN13": {
+    "title": "Numbers: the semantic model completed",
+    "size": "L",
+    "requirements": [
+      "numbers_additivity",
+      "numbers_units",
+      "numbers_time_grain",
+      "numbers_joins",
+      "numbers_model_notes",
+      "numbers_data_bindings",
+      "numbers_trust_marks"
+    ]
+  },
+  "SN14": {
+    "title": "Renames: kinds and storyline",
+    "size": "S",
+    "requirements": [
+      "rename_kinds_storyline"
     ]
   }
 }
