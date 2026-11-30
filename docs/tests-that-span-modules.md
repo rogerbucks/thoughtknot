@@ -1379,5 +1379,5 @@ after a module nor listed here, and on a listed file that is missing.
   macOS, off pull requests. Where WebKit is installed, each picture is the phone shell (ES§40, phone_webkit_shots).
 - `test/notation-starter.test.js` — the notation starter guide in the wiki and its page on the website. Every example in
   the guide reads through the notation reader with no problem. The cheat sheet is the grammar's table of taught forms.
-  The website page is what the script makes from the guide, draws its diagram inline and loads nothing from the network
+  The website page is what the script makes from the guide. It draws its diagram inline and loads nothing from the network
   (ES§41, landing_page, user_guide_wiki).
