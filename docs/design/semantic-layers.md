@@ -104,68 +104,77 @@ changing the rows.
 
 ### If you come from another tool
 
-For readers who know Fabric, Databricks, Microsoft Graph, Palantir Foundry, Neo4j, Snowflake, Apache Ossie, Wikidata or
-Tana. Words only. Checked on 30 Nov 2026 from the pages named. Fabric IQ ontology, Graph in Fabric, semantic views and
-Databricks Genie Ontology are in preview and are changing. Apache Ossie (formerly Open Semantic Interchange) is
-incubating, and its spec is draft 0.3.0.dev0. Neo4j's graph types (Cypher 25, Enterprise) are generally available from
-2026.06. Read each line as of that date.
+This is for readers who know Fabric, Databricks, Microsoft Graph, Palantir Foundry, Neo4j, Snowflake, Apache Ossie,
+Wikidata or Tana. Words only. Checked on 30 Nov 2026 from the pages named.
 
-**False friends: the same word, a different thing.**
+- **In preview.** Fabric IQ ontology, Graph in Fabric, semantic views and Databricks Genie Ontology are in preview and
+  are changing.
+- **Apache Ossie.** It was Open Semantic Interchange. It is incubating, and its spec is draft 0.3.0.dev0.
+- **Neo4j graph types.** They are in Cypher 25, Enterprise, and generally available from 2026.06.
+- **Read each line as of that date.**
 
-- **Schema.** In Databricks it is the middle level of `catalog.schema.table`, a container with no kinds or rules
-  (https://docs.databricks.com/aws/en/data-governance/unity-catalog/). In Microsoft Graph connectors it is a flat list of
-  properties (https://learn.microsoft.com/en-us/graph/connecting-external-content-manage-schema). In Neo4j a "graph
-  type" is a set of open constraints (https://neo4j.com/docs/cypher-manual/25/schema/graph-types/). None is the
-  ontology.
-- **Semantic model.** In Fabric and Power BI it is an engine-backed item, renamed from "dataset", with import,
+#### False friends: the same word, a different thing
+
+- **Schema in Databricks.** It is the middle level of `catalog.schema.table`. It is a container with no kinds or rules
+  (https://docs.databricks.com/aws/en/data-governance/unity-catalog/).
+- **Schema in Microsoft Graph connectors.** It is a flat list of properties
+  (https://learn.microsoft.com/en-us/graph/connecting-external-content-manage-schema).
+- **Schema in Neo4j.** A "graph type" is a set of open constraints (https://neo4j.com/docs/cypher-manual/25/schema/graph-types/).
+  None of these is the ontology.
+- **Semantic model in Fabric and Power BI.** It is an engine-backed item, renamed from "dataset". It has import,
   DirectQuery or Direct Lake storage (https://learn.microsoft.com/en-us/fabric/data-warehouse/semantic-models).
-  ThoughtKnot's holds definitions only. Fabric's nearest is a semantic view (preview): YAML definitions with no data
-  (https://learn.microsoft.com/en-us/fabric/fundamentals/semantic-views-overview). Databricks' nearest is a metric view:
-  YAML with a source, joins, dimensions and measures (https://docs.databricks.com/aws/en/metric-views/). In Snowflake
-  and Apache Ossie one model holds datasets, relationships and metrics
+  ThoughtKnot's holds definitions only.
+- **The nearest to our semantic model in Fabric.** It is a semantic view (preview): YAML definitions with no data
+  (https://learn.microsoft.com/en-us/fabric/fundamentals/semantic-views-overview). Fabric's semantic views build on Ossie.
+- **The nearest in Databricks.** It is a metric view: YAML with a source, joins, dimensions and measures
+  (https://docs.databricks.com/aws/en/metric-views/).
+- **Semantic model in Snowflake and Ossie.** One model holds datasets, relationships and metrics
   (https://docs.snowflake.com/en/user-guide/views-semantic/overview,
-  https://github.com/apache/ossie/blob/main/core-spec/spec.md). Ours is only the numbers part. Fabric's semantic views
-  build on Ossie.
+  https://github.com/apache/ossie/blob/main/core-spec/spec.md). Ours is only the numbers part.
 - **Semantic layer.** Fabric has no item of that name. Databricks avoids the phrase and says "Unity Catalog semantics".
   Microsoft Graph's "semantic index" is a vector search index. Here it is how people, tools and AI ask.
-- **Ontology.** A Fabric IQ ontology holds entity types, properties, relationships and inheritance, plus metrics and data
-  bindings to OneLake, with RDF and OWL import and export
-  (https://learn.microsoft.com/en-us/fabric/iq/ontology/overview). A Databricks Genie Ontology is partly learned from
-  usage, not authored. Palantir Foundry's ontology is one "operational layer" that covers our ontology, semantic model
-  and semantic layer, with write-back through action types and functions
-  (https://www.palantir.com/docs/foundry/ontology/overview/). Ours is authored, and holds no metrics, bindings or
-  write-back: metrics and bindings are layer 4.
+#### False friends, continued: ontology, views and measures
+
+- **Ontology in Fabric IQ.** It holds entity types, properties, relationships and inheritance. It adds metrics and data
+  bindings to OneLake, with RDF and OWL import and export (https://learn.microsoft.com/en-us/fabric/iq/ontology/overview).
+- **Ontology in Databricks.** A Genie Ontology is partly learned from usage, not authored.
+- **Ontology in Palantir Foundry.** It is one "operational layer" covering our ontology, semantic model and semantic
+  layer. It writes back through action types and functions (https://www.palantir.com/docs/foundry/ontology/overview/).
+- **Ontology here.** It is authored. It holds no metrics, bindings or write-back. Metrics and bindings are layer 4.
 - **View.** A Fabric semantic view is model definitions. A Databricks view is stored SQL. Ours is a named query block.
-- **Metric and measure.** Databricks makes the metric view the whole object, with measures inside it. Ossie and
-  Snowflake have metrics and no measures: a Snowflake metric aggregates facts. Here a **measure** is one aggregation
-  over a column (sum of cost), and a **metric** is a named total built from a measure with its filter (open cost). So a
-  vendor's one "metric" is a measure here, or a metric if it carries a filter. Layer 4 says "measures" for the
-  definitions as a group, and "Metric" for the named, filtered total.
-- **Knowledge graph.** Fabric's Graph is a labelled property graph derived from OneLake tables, read with GQL, with
-  directed single-label edges and no INSERT. Microsoft Graph is an API gateway over Microsoft 365, not a knowledge
-  graph. Here the data blocks are the store.
+- **Measure and metric.** Databricks makes the metric view the whole object, with measures inside it. Ossie and
+  Snowflake have metrics and no measures: a Snowflake metric aggregates facts.
+- **Measure and metric here.** A **measure** is one aggregation over a column, such as the sum of cost. A **metric** is a
+  named total built from a measure with its filter, such as open cost. A vendor's one "metric" is a measure here, or a
+  metric if it carries a filter. Layer 4 says "measures" for the definitions as a group, and "Metric" for the named,
+  filtered total.
+- **Knowledge graph in Fabric.** Its Graph is a labelled property graph derived from OneLake tables. It is read with GQL,
+  with directed single-label edges and no INSERT.
+- **Knowledge graph in Microsoft Graph.** It is an API gateway over Microsoft 365, not a knowledge graph. Here the data
+  blocks are the store.
 - **Data set.** A Microsoft Graph Data Connect dataset is a bulk export table. Databricks has tables (Delta, versioned)
   and no "data set". Here a `DataSet` is a thing that names a file and version.
 - **Label.** Microsoft Graph has three: connector semantic labels such as title, url and createdBy, Purview sensitivity
   labels, and retention labels. None is a GQL label.
+#### False friends, continued: facts, kinds and links
+
 - **Property.** A Wikidata property is an entity with its own P-id, labels and datatype. Ours is a name and a value,
   which Wikidata calls a statement (https://www.mediawiki.org/wiki/Wikibase/DataModel).
 - **Statement.** A Wikidata statement is a claim plus qualifiers, references and a rank. Ours is one link or one value.
 - **Certainty.** Wikidata's ranks (preferred, normal, deprecated) say which claim to use. They are not confidence.
-- **Kind.** A Tana supertag is a template of fields with no checks
-  (https://outliner.tana.inc/learn/features/supertags). A Neo4j label is a tag with no declaration, and a node may
-  carry many (https://neo4j.com/docs/getting-started/appendix/graphdb-concepts/). A kind here is a checked schema
-  entry.
+- **Kind in Tana.** A supertag is a template of fields with no checks (https://outliner.tana.inc/learn/features/supertags).
+- **Kind in Neo4j.** A label is a tag with no declaration, and a node may carry many
+  (https://neo4j.com/docs/getting-started/appendix/graphdb-concepts/). A kind here is a checked schema entry.
 - **List.** Tana options are a flat pick-list. Snowflake tags are governance labels. Neither is a Lists hierarchy.
-- **View.** Tana views are display modes (table, cards, calendar). Here those are presentation.
+- **View in Tana.** Tana views are display modes (table, cards, calendar). Here those are presentation.
 - **Reference.** A Tana reference is a live mirror of a node, not a typed link, and Tana links have no verb.
-- **Two-way and no-direction links.** Neo4j stores every relationship with one direction, and ignores direction only
-  when it queries. Here a link type may be one way, both ways or neither, and is stored so.
+- **Two-way and no-direction links.** Neo4j stores every relationship with one direction. It ignores direction only when
+  it queries. Here a link type may be one way, both ways or neither, and is stored so.
 - **Check and constraint.** A Neo4j constraint refuses a write. A check here warns.
 - **Kind tree.** Foundry interfaces (shape-based, with multiple inheritance), Tana's "extends" (which copies the
   template) and Wikidata's P279 (subclass of) are each near it. None is quite `rdfs:subClassOf`.
 
-**Near matches.**
+#### Near matches
 
 - **Thing** is near a node, an object or an item.
 - **Kind** is near a Fabric entity type.
@@ -229,8 +238,11 @@ ThoughtKnot has two different things that are easy to call by one word, "type". 
 ### Definition
 
 The ontology is the **vocabulary** of a graph plus its **checks**. The vocabulary is its kinds, link types and
-properties, and what each means. It is exported as RDFS and OWL, which read it with an open world: a statement that is
-missing is not false, and OWL and RDFS infer. The checks are the conditions a graph must meet. They are exported as
+properties, and what each means. It is exported as RDFS and OWL, which read it with an open world.
+
+- **Open world.** A statement that is missing is not false. OWL and RDFS infer.
+
+The checks are the conditions a graph must meet. They are exported as
 SHACL shapes, which read it with a closed world: a missing required value is a fault. The word "ontology" is used as
 OWL and RDFS use it for the vocabulary, and ThoughtKnot adds the checks.
 
@@ -347,9 +359,10 @@ The things a graph is about and the links between them, with their properties. A
   problem naming both, and a person decides: rename one, or join them with `SAME_AS`.
 - **A GQL `a` is a variable, not identity.** In `(a:Person)`, GQL's `a` names the node only within that statement.
 - **`SAME_AS` is a link a person writes** between two things, in one graph or two, to say they are one thing. The mesh
-  then joins them, and it is an equivalence (`axioms_listed`). It is not `owl:sameAs` unless full identity is meant:
-  `owl:sameAs` says two names stand for one individual, and a reasoner then treats every statement about one as true of
-  the other. Choose it on export only where the person means that.
+  then joins them, and it is an equivalence (`axioms_listed`).
+- **`SAME_AS` is not `owl:sameAs`** unless full identity is meant. `owl:sameAs` says two names stand for one
+  individual, so a reasoner treats every statement about one as true of the other. Choose it on export only where the
+  person means that.
 - **`also` is another name for one thing.** It exports as `skos:altLabel`.
 
 ### Where it lives
@@ -570,10 +583,11 @@ order holds: A now, then B's structure before waves 17, 19 and 33, then C's tabs
 - **Which option: C.** Picked by the owner on 29 Nov 2026, after first picking B, staged. Words now (SL1). The Lists and
   Numbers blocks next, before waves 17, 19 and 33. A tab for each layer last.
 - **The kind tree is in the ontology (Q-32).** Picked by the owner on 29 Nov 2026. A kind is a narrower kind of another
-  by SUBKIND_OF, in the Kinds block. As RDFS 1.1 defines `rdfs:subClassOf`, that means membership only: a thing of a
-  narrower kind is also of each wider kind, and must meet all their rules. Nothing is inherited and then overridden. A
-  clash between two checks is a problem naming both. Meeting the wider kinds' checks is a ThoughtKnot check, exported as
-  SHACL shapes. Lists hold categories. Worded again on 30 Nov 2026, with the owner's approval, as the terminology fix.
+  by SUBKIND_OF, in the Kinds block. As RDFS 1.1 defines `rdfs:subClassOf`, that means membership only. A thing of a
+  narrower kind is also of each wider kind, and must meet all their rules. Nothing is inherited and then overridden.
+  A clash between two checks is a problem naming both. Lists hold categories.
+  - **Worded again on 30 Nov 2026,** with the owner's approval. Meeting the wider kinds' checks is a ThoughtKnot
+    check, exported as SHACL shapes.
 - **Presentation is a band of its own, in four parts (Q-33, Q-39).** Picked by the owner on 29 Nov 2026. Story,
   Screen, Layout and Looks sit beside the five layers. A look never changes meaning.
 - **Numbers get a block; data sets stay things (Q-34).** Picked by the owner on 29 Nov 2026. Calculated values and
@@ -781,8 +795,8 @@ rule serves.
 
 ### Glossary sentences
 
-- **Ontology.** The vocabulary of a graph, its kinds, link types and properties and what each means, exported as RDFS and
-  OWL (open world), plus the checks it keeps, exported as SHACL shapes (closed world).
+- **Ontology.** The vocabulary of a graph, plus the checks it keeps. The vocabulary is its kinds, link types and
+  properties, exported as RDFS and OWL (open world). The checks are exported as SHACL shapes (closed world).
 - **Taxonomy.** A controlled list of entries, flat or as a tree, where a tree joins an entry to the broader entry above
   it. Used as common practice and ISO 25964 use the word.
 - **Knowledge graph.** The things a graph is about, the links between them and their properties, as the data blocks
@@ -1488,8 +1502,8 @@ other people's alike.
   `lib_github_release` says, and is never published to a registry. Any app can embed it and read a note to the same
   graph.
 - **Standard exports from each layer.** Things go out as GQL, kinds as OWL and SHACL, and lists as SKOS. Numbers go out
-  as a ThoughtKnot metric file, in JSON. The nearest standard is the W3C RDF Data Cube vocabulary, but a measure here is
-  a column plus an aggregation, as MetricFlow uses the word, and `qb:MeasureProperty` is not that. So none is matched.
+  as a ThoughtKnot metric file, in JSON. The nearest standard is the W3C RDF Data Cube vocabulary. A measure here is a
+  column plus an aggregation, as MetricFlow uses the word, and `qb:MeasureProperty` is not that. So none is matched.
   Questions, Story, Screen, Layout and Looks stay in the note
   format.
 - **Each export says what it keeps and drops.** The list is in `graph-spec-formats.json` (`export_lossless`). Each has
@@ -1554,8 +1568,8 @@ Q-30 is taken by PR 2451, so these start at Q-31.
 - **kind_tree.** Kinds may have more than one wider kind.
   - A kind may have one or more wider kinds by SUBKIND_OF links between kinds. As RDFS 1.1 defines `rdfs:subClassOf`,
     this means membership only.
-  - A thing of a narrower kind is also of each wider kind wherever a kind is asked for, and must meet the property and
-    link checks of all of them, as well as its own. Nothing is inherited and overridden.
+  - A thing of a narrower kind is also of each wider kind wherever a kind is asked for.
+  - It must meet the property and link checks of all of them, as well as its own. Nothing is inherited and overridden.
   - Meeting the wider kinds' checks is a ThoughtKnot check, exported as SHACL shapes. RDFS and OWL do not do it.
   - Two checks that clash must be shown as a problem naming both. Neither wins, and the kind's own does not.
   - The spec's own `kind_tree` text, and Q-32, still carry the older wording. Aligning them is follow-up work.
@@ -1619,7 +1633,9 @@ Q-30 is taken by PR 2451, so these start at Q-31.
   - It is released as `lib_github_release` says, installable with npm and pip from the GitHub release, never published
     to a registry.
   - The exports are Things to GQL, Kinds to OWL and SHACL, Lists to SKOS, and Numbers to a ThoughtKnot metric file in
-    JSON, since no standard matches a measure here (see "Taking it into any app"). Questions, Story, Screen, Layout and Looks stay in the note format.
+    JSON.
+  - No standard matches a measure here (see "Taking it into any app").
+  - Questions, Story, Screen, Layout and Looks stay in the note format.
   - Each export lists what it keeps and drops in `graph-spec-formats.json` (export_lossless).
   - Each has a matching import that reads back to the same canonical form (spec_canonical_form).
 ### Rules to add: the AI's answer
