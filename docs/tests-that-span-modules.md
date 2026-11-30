@@ -676,6 +676,8 @@ after a module nor listed here, and on a listed file that is missing.
   other form still reads to the same graph (notation_taught_form).
 - `test/comment-after-space.test.js` — `//` starts a comment only at a line's start or after a space, in the GQL and
   notation readers and in drawing. Straight after code it is GN103, whose fix adds the space (comment_after_space).
+- `test/test-record-follows-rule.test.js` — when a proved rule is reworded, each written test of it is marked planned
+  in the same change, and that move back is accepted (test_record_follows_rule).
 ## The graph spec: its sections and proofs
 
 - `test/section-citations.test.js` — a section number names its spec, GS§ or ES§. A new bare one fails, and the old
