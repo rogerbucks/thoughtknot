@@ -1,0 +1,6 @@
+{
+  "file": "test/test-record-follows-rule.test.js",
+  "test": "test_record_follows_rule > a test moved back with no reworded rule is still refused",
+  "seen_failing_first": false,
+  "evidence": "A test moved back was already refused (flip-back). This test proves the new exception stays narrow; the cases for a reworded rule, which are new, failed first."
+}
