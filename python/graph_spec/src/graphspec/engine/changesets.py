@@ -238,7 +238,7 @@ def check_changeset(
                     "names",
                     code="GN416",
                 )
-            # a line the reader cannot read is left out and given as a problem; the rest of the
+            # a line the reader cannot read is left out and given as a problem. The rest of the
             # base is read (decision D-13, unread_line_stays)
             readable, unread = st.apply_readable(text)
             h["unread"].extend({"graph": g, **p} for p in unread)

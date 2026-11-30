@@ -1,7 +1,7 @@
 // The engine, the third of the five layers (editor spec §40, five_layer_stack; §30, same_join_every_author). It
-// keeps each edit as it is typed: a line that cannot be read stays in the note, replicates, and is shown as a problem
-// (D-13, unread_line_stays; the owner asked on 30 Nov 2026), so it never stops a note syncing. Every author's edit is
-// handled the same way, a person's on a desktop or a phone or an AI's. After a
+// keeps each edit as it is typed. A line that cannot be read stays in the note and replicates. The layer above shows
+// it as a problem. So it never stops a note syncing (D-13, unread_line_stays; the owner asked on 30 Nov 2026). Every
+// author's edit is handled the same way, a person's on a desktop or a phone or an AI's. After a
 // merge it joins the edits by their meaning (crdt_transport). A merge of the text may pick one of two values, and that
 // pick is never the decision. The join holds the dispute as contested claims, for a person to decide.
 import { gqlBlocks, readNote } from '@thoughtknot/core';

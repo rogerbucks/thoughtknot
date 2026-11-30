@@ -1,6 +1,6 @@
-// Editor spec §77, unread_line_stays (decision D-13, semantic-layers review; the owner asked on 30 Nov 2026): a line a
-// reader cannot read stays as typed and is shown as a problem, the rest of its block is still read, and the line never
-// stops a note syncing. The Python engine's side is python/graph_spec/tests/test_unread_line_stays.py.
+// Editor spec §77, unread_line_stays (decision D-13; the owner asked on 30 Nov 2026). A line a reader cannot read
+// stays as typed and is shown as a problem. The rest of its block is still read. The line never stops a note syncing.
+// The Python engine's side is python/graph_spec/tests/test_unread_line_stays.py.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

@@ -1,6 +1,6 @@
 // The five layers (editor spec §40, five_layer_stack). Roger, 28 Oct 2026 (Q-12 B: all five kept). The store, the CRDT,
 // the engine, the read-only projection and the editors' face each talk only to the layer below. Here an unreadable
-// line is kept and shown as a problem, never refused (D-13, 30 Nov 2026), and the store is swapped with no change above it.
+// line is kept and shown as a problem, never refused (D-13, 30 Nov 2026). The store is swapped with no change above it.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
