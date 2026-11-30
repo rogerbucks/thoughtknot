@@ -6,8 +6,11 @@
 // page read only.
 import type { GateSettings, Settings } from '@thoughtknot/core';
 
-/** What the mod reads from its settings file: the gate's, and any of the editor's own that were saved. */
-export type LaunchSettings = GateSettings & Partial<Omit<Settings, keyof GateSettings>>;
+/**
+ * What the mod reads from its settings file: the gate's, and any of the editor's own that were saved. `outside` is the
+ * plug-ins turned on on this device (device-settings.ts), as saved: the server checks each one again.
+ */
+export type LaunchSettings = GateSettings & Partial<Omit<Settings, keyof GateSettings>> & { outside?: unknown };
 
 /** The settings the page shows with, beside the gate's. */
 const SHOWN = [
@@ -28,6 +31,8 @@ const SHOWN = [
   'easierReading',
   // who decides on the card: the name written into each Decision (proposals-judgement.ts)
   'decider',
+  // the plug-ins turned on on this device, each with its SHA-256: the vault never sets these (gate_settings_per_device)
+  'outside',
 ] as const;
 
 /** The settings as the server is given them, in its environment: no key, only what its gate reads. */

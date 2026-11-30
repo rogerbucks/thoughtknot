@@ -1,0 +1,6 @@
+{
+  "file": "test/author-ban-one-check.test.js",
+  "test": "a look-alike letter does not get a name past the check (author_ban_one_check) > a word wholly in another script, or Latin with its own accents, is not refused",
+  "seen_failing_first": false,
+  "evidence": "A control case: it proves the fold does not refuse words wholly in another script or plain accented Latin, which the old check also let through."
+}

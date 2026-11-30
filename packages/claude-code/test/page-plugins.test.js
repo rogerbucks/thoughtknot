@@ -1,5 +1,5 @@
 // The plug-ins from outside on the browser page (editor spec §54, plugin_outside_page; API-10). The page turns none on.
-// The server serves only the files turned on in Obsidian, each while its SHA-256 is the one it was turned on with. Each
+// The server serves only the files turned on on this device, each while its SHA-256 is the one it was turned on with. Each
 // is sealed before its first line and served under a policy with no connection. The page runs each in a worker and
 // draws the note's graph by a diagram type one adds. A file left out is said on the page, with why.
 import { test, describe, after } from 'node:test';
@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { Worker as Thread } from 'node:worker_threads';
 import { until } from '../../obsidian/test/host/load-plugin.js';
 import { PLUGIN_START } from '../server/page-assets.ts';
-import { PLUGIN_DATA, OUTSIDE_FOLDER, PLUGIN_CSP, pagePlugins, pluginPath } from '../server/page-plugins.ts';
+import { OUTSIDE_FOLDER, PLUGIN_CSP, pagePlugins, pluginPath } from '../server/page-plugins.ts';
 import { built, cleanUp } from './editor-page-support.js';
 import { livePage } from './editor-page-live.js';
 
@@ -25,13 +25,12 @@ const TRIP =
 const ROW = "// graph: trip_style · STYLE trip\n(d1:Diagram {type: 'example.sample.row'})";
 const NOTE = ['# Trip', '', fence(TRIP), '', fence(ROW), ''].join('\n');
 
-/** The vault's Obsidian settings with `on` turned on, each as `{ name: text }`, and the plug-in folder's files. */
-const vaultFiles = (on, folder = on) => ({
-  [join('.obsidian', PLUGIN_DATA)]: JSON.stringify({
-    outside: Object.fromEntries(Object.entries(on).map(([n, t]) => [n, { sha: sha(t) }])),
-  }),
-  ...Object.fromEntries(Object.entries(folder).map(([n, t]) => [`${OUTSIDE_FOLDER}/${n}`, t])),
-});
+/** The plug-in folder's files, each as `{ name: text }`, in a vault. */
+const vaultFiles = (folder) =>
+  Object.fromEntries(Object.entries(folder).map(([n, t]) => [`${OUTSIDE_FOLDER}/${n}`, t]));
+
+/** The device's list of plug-ins turned on, each `{ name: text }` as `[name, sha]` (gate_settings_per_device). */
+const onHere = (on) => Object.entries(on).map(([n, t]) => [n, sha(t)]);
 
 /** A vault folder holding `files`; removed after the file's cases. */
 function vault(files) {
@@ -44,10 +43,11 @@ function vault(files) {
   return dir;
 }
 
-describe('the server serves only the plug-ins turned on in Obsidian (plugin_outside_page)', () => {
+describe('the server serves only the plug-ins turned on on this device (plugin_outside_page)', () => {
   test('a file turned on is served sealed, at its SHA-256, under a policy with no connection', async () => {
     const start = readFileSync(join((await built()).dir, PLUGIN_START), 'utf8');
-    const { list, files } = await pagePlugins(vault(vaultFiles({ 'sample.js': SAMPLE })), start);
+    const on = { 'sample.js': SAMPLE };
+    const { list, files } = await pagePlugins(vault(vaultFiles(on)), start, onHere(on));
     assert.deepEqual(list, [{ name: 'sample.js', sha: sha(SAMPLE) }]);
     const file = files.get(pluginPath(sha(SAMPLE)));
     assert.equal(file.csp, PLUGIN_CSP);
@@ -59,13 +59,11 @@ describe('the server serves only the plug-ins turned on in Obsidian (plugin_outs
 
   test('a file changed since, one that imports, a name with a folder in it and one not on are never served', async () => {
     const importing = `import x from 'y';\n${SAMPLE}`;
-    const dir = vault({
-      ...vaultFiles(
-        { 'changed.js': SAMPLE, 'importing.js': importing, '../outside.js': SAMPLE },
-        { 'changed.js': `${SAMPLE}\n// changed`, 'importing.js': importing, 'off.js': SAMPLE },
-      ),
-    });
-    const { list, files } = await pagePlugins(dir, 'function (scope) {}');
+    const dir = vault(
+      vaultFiles({ 'changed.js': `${SAMPLE}\n// changed`, 'importing.js': importing, 'off.js': SAMPLE }),
+    );
+    const on = onHere({ 'changed.js': SAMPLE, 'importing.js': importing, '../outside.js': SAMPLE });
+    const { list, files } = await pagePlugins(dir, 'function (scope) {}', on);
     assert.equal(files.size, 0);
     assert.deepEqual(
       list.map((p) => p.name),
@@ -76,7 +74,7 @@ describe('the server serves only the plug-ins turned on in Obsidian (plugin_outs
     assert.match(list[2].why, /not a plain file name/);
   });
 
-  test('with no Obsidian settings in the vault, none is served', async () => {
+  test('with none turned on on this device, none is served', async () => {
     const { list, files } = await pagePlugins(vault({ [`${OUTSIDE_FOLDER}/sample.js`]: SAMPLE }), 'x');
     assert.deepEqual([list, files.size], [[], 0]);
   });
@@ -119,7 +117,7 @@ describe('the page runs them and draws the graph by a type one adds (plugin_outs
     const blobs = [];
     const page = await livePage(NOTE, {
       files: vaultFiles({ 'sample.js': SAMPLE }),
-      plugins: true,
+      plugins: onHere({ 'sample.js': SAMPLE }),
       before: (window) => {
         pluginWorkers(window, threads);
         window.URL.createObjectURL = (b) => (blobs.push(b), 'blob:drawing');
@@ -146,7 +144,7 @@ describe('the page runs them and draws the graph by a type one adds (plugin_outs
     const sheets = [];
     const page = await livePage(NOTE, {
       files: vaultFiles({ 'sample.js': SAMPLE }),
-      plugins: true,
+      plugins: onHere({ 'sample.js': SAMPLE }),
       before: (window) => {
         pluginWorkers(window, threads);
         // jsdom adopts no sheet made in code: this keeps the CSS each was given, as the browser applies it
@@ -173,8 +171,8 @@ describe('the page runs them and draws the graph by a type one adds (plugin_outs
 
   test('a file changed since it was turned on is not run, and the page says so by its name', async () => {
     const page = await livePage(NOTE, {
-      files: vaultFiles({ 'sample.js': SAMPLE }, { 'sample.js': `${SAMPLE}\n// changed` }),
-      plugins: true,
+      files: vaultFiles({ 'sample.js': `${SAMPLE}\n// changed` }),
+      plugins: onHere({ 'sample.js': SAMPLE }),
     });
     try {
       await until(() => page.doc.querySelector('.gn-plugins'), 8000);

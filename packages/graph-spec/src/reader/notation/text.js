@@ -322,7 +322,7 @@ function quoted(s, k, line) {
 
 /** @typedef {{ name: string, version: string | null, address: string | null, line: number }} NUse */
 
-/** @typedef {{ graph: string | null, block: string, format: number | null, things: NThing[], links: NLink[], uses: NUse[], problems: { line: number, code: string }[] }} Reading */
+/** @typedef {{ graph: string | null, block: string, format: number | null, things: NThing[], links: NLink[], uses: NUse[], problems: { line: number, code: string, block?: string }[] }} Reading */
 
 /** @typedef {{ op: 'thing', name: string, kinds: string[], props: Record<string, NValue> } | { op: 'link', link: Omit<NLink, 'line'> } | { op: 'use', use: Omit<NUse, 'line'> }} Op */
 

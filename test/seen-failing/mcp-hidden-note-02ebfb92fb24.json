@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/mcp-hidden-note.test.js",
+  "test": "the MCP server never opens a note in a hidden folder (host_opens_no_hidden_note) > a plain note opens, and a folder with a dot inside its name is not hidden",
+  "seen_failing_first": false,
+  "evidence": "The control case: an ordinary note opened before the hidden-folder check too, and must still open after it."
+}

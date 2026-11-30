@@ -1,0 +1,16 @@
+{
+  "about": "How the notation page looks, kept apart from its words. wiki/Notation-starter.md says what the page holds; this file says how scripts/notation-page.mjs draws it. Each block names the colour (a variable of site/site.css) that always comes with its name.",
+  "blocks": {
+    "Questions": { "colour": "--l-questions" },
+    "Numbers": { "colour": "--l-numbers" },
+    "Things": { "colour": "--l-things" },
+    "Lists": { "colour": "--l-lists" },
+    "Kinds": { "colour": "--l-kinds" },
+    "Story": { "colour": "--l-pres" },
+    "Screen": { "colour": "--l-pres" },
+    "Layout": { "colour": "--l-pres" },
+    "Looks": { "colour": "--l-pres" }
+  },
+  "stack": { "width": 520, "row": 58, "gap": 8, "bar": 8 },
+  "bands": { "columns": 2, "row": 34, "gap": 8, "colour": "--l-pres" }
+}

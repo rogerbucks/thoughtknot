@@ -5,6 +5,7 @@
 import {
   gqlBlocks,
   graphOfBlock,
+  holdsGraph,
   noteWithTextGraphApplied,
   readNote,
   textGraphMessage,
@@ -12,6 +13,7 @@ import {
   word,
 } from '@thoughtknot/core';
 import { approvalFor } from './cowork.ts';
+import { proposedBeside } from './waiting-proposal.ts';
 import type { Applied } from './cowork.ts';
 
 /** The graph the text goes into: the one named, else the note's first, else `notes`. */
@@ -63,11 +65,19 @@ export function textGraphPropose(note: string, text: string, answer: string, gra
   };
 }
 
-/** The note to write for a text graph, only when `approved` is the digest of this very graph for this very note. */
+/**
+ * The note to write for a text graph, only when `approved` is the digest of this very graph for this very note. The
+ * script cannot prove the person pressed anything. So the graph is written as a waiting proposal beside the graph,
+ * never into it. The person accepts it on the card (outside_write_needs_press).
+ */
 export function textGraphApply(note: string, text: string, answer: string, approved: string, graph?: string): Applied {
   const made = textGraphPropose(note, text, answer, graph);
   if ('refused' in made) return made;
   if ('asks' in made) return { refused: made.asks };
   if (made.approve !== approved) return { refused: word('cowork.apply.not-approved') };
-  return { write: made.after, said: word('cowork.apply.written') };
+  const g = graphForText(note, graph);
+  // a change set is reviewed over a graph the note holds. A new graph is reviewed thing by thing in ThoughtKnot, as in
+  // Obsidian. The script has no such review that the person alone can press in
+  if (!holdsGraph(note, g)) return { refused: word('cowork.text-graph.new-graph', { graph: g }) };
+  return proposedBeside(note, made.after, g, approved);
 }

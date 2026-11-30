@@ -39,6 +39,8 @@ const SKILL = join(COWORK, 'skill/thoughtknot-graph-notes');
 const sample = readFileSync(join(ROOT, 'test-vault/Sample graph note.md'), 'utf8');
 const labelled = (level, text = sample) => `---\nclassification: ${level}\n---\n${text}`;
 const open = labelled('Public');
+/** The sample with its typo put right: a waiting proposal is written only to a note whose graphs load. */
+const sound = labelled('Public', sample.replace('small_reeder', 'small_reader'));
 
 const filesUnder = (dir) =>
   readdirSync(dir, { recursive: true })
@@ -198,19 +200,23 @@ describe('an edit gives the same bytes as the other hosts, and only after approv
     const dir = mkdtempSync(join(tmpdir(), 'cowork-edit-'));
     try {
       const file = join(dir, 'note.md');
-      writeFileSync(file, open);
+      writeFileSync(file, sound);
       const ask = { do: 'rename', thing: 'large_reader', text: 'Big e-ink reader' };
       const run = (command, ...args) => cli(command, file, ...args);
       const proposed = run('propose', '--edit', JSON.stringify(ask));
-      assert.equal(readFileSync(file, 'utf8'), open, 'nothing is written by a proposal');
+      assert.equal(readFileSync(file, 'utf8'), sound, 'nothing is written by a proposal');
       assert.ok(proposed.approve && proposed.now && proposed.was);
       const refused = run('apply', '--edit', JSON.stringify(ask), '--approve', sha256('some other edit'));
       assert.equal(refused.written, false);
-      assert.equal(readFileSync(file, 'utf8'), open, 'nothing is written without its own approval');
+      assert.equal(readFileSync(file, 'utf8'), sound, 'nothing is written without its own approval');
       assert.equal(run('apply', '--edit', JSON.stringify(ask)).written, false, 'nothing is written with no approval');
       const done = run('apply', '--edit', JSON.stringify(ask), '--approve', proposed.approve);
       assert.equal(done.written, true);
-      assert.equal(readFileSync(file, 'utf8'), propose(open, ask).after);
+      // written as a waiting proposal beside the graph, never into it (outside_write_needs_press)
+      const now = readFileSync(file, 'utf8');
+      assert.notEqual(now, propose(sound, ask).after, 'the edit is not written into the graph');
+      assert.match(now, /CHANGE SET/);
+      assert.equal(gqlBlocks(now)[0].text, gqlBlocks(sound)[0].text, 'the graph is as it was');
       const again = apply(readFileSync(file, 'utf8'), ask, proposed.approve);
       assert.ok('refused' in again, 'the approval does not carry to the note as it now is');
     } finally {
@@ -221,10 +227,24 @@ describe('an edit gives the same bytes as the other hosts, and only after approv
   test('an approval is for one edit of one note: another edit or another note is refused', () => {
     const ask = { do: 'rename', thing: 'large_reader', text: 'Big e-ink reader' };
     const other = { do: 'rename', thing: 'large_reader', text: 'Huge e-ink reader' };
-    const approve = propose(open, ask).approve;
-    assert.ok('write' in apply(open, ask, approve));
-    assert.ok('refused' in apply(open, other, approve), 'another edit');
-    assert.ok('refused' in apply(`${open}\nMore words.\n`, ask, approve), 'another note');
+    const approve = propose(sound, ask).approve;
+    assert.ok('write' in apply(sound, ask, approve));
+    assert.ok('refused' in apply(sound, other, approve), 'another edit');
+    assert.ok('refused' in apply(`${sound}\nMore words.\n`, ask, approve), 'another note');
+  });
+
+  test('an edit to a note whose graphs do not load is refused with where to make it, never written', () => {
+    const ask = { do: 'rename', thing: 'large_reader', text: 'Big e-ink reader' };
+    const got = apply(open, ask, propose(open, ask).approve);
+    assert.ok('refused' in got, JSON.stringify(got));
+    assert.match(got.refused, /ThoughtKnot/);
+  });
+
+  test('an edit to a graph the note does not hold yet is refused, never written as a proposal', () => {
+    const ask = { do: 'new', text: 'Pocket reader', kind: 'Reader', graph: 'no_such_graph' };
+    const made = propose(sound, ask);
+    const got = 'approve' in made ? apply(sound, ask, made.approve) : made;
+    assert.ok(!('write' in got), JSON.stringify(got));
   });
 
   test('an edit that is not an object is a usage answer in JSON, never a crash', () => {
@@ -349,13 +369,14 @@ describe('the note is held to its classification and the ceiling before it is re
     assert.ok(!JSON.stringify(got).includes(key), 'what it says never holds the credential');
   });
 
-  test('a note above the ceiling asks first, and a yes for its digest lets it in', () => {
+  test('a note above the ceiling is refused, with no digest, and no yes the model hands back opens it', () => {
+    // the script cannot tell a person's yes from the model's. So a note the gate would ask about is refused
+    // (outside_write_needs_press, H-19), and opened in ThoughtKnot instead
     const note = labelled('Internal');
     const asked = clear(note);
-    assert.ok('ask' in asked && asked.digest === sha256(note));
-    const yes = clear(note, {}, asked.digest);
-    assert.equal(yes.open, true);
-    assert.equal(clear(note, {}, sha256('another note')).open, false, 'a yes for another note is no yes');
+    assert.equal(asked.open, false);
+    assert.ok('refuse' in asked && !('digest' in asked), JSON.stringify(asked));
+    assert.equal(clear(note, {}, sha256(note)).open, false, 'a digest handed back is no yes');
   });
 
   test('nothing is read into the conversation from a refused note, by the script', () => {

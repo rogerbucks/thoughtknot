@@ -132,7 +132,8 @@ function longest(start, adj) {
 
 /**
  * The header of a notation block: its graph, block and format, or the problem that stops it being read.
- * @param {string} first @returns {{ graph: string | null, block: string, format: number | null, problem: string | null }}
+ * GN552 gives the block name nearest the word (block_names_table).
+ * @param {string} first @returns {{ graph: string | null, block: string, format: number | null, problem: string | null, near?: string }}
  */
 function notationHeader(first) {
   const out = {
@@ -171,14 +172,19 @@ function notationHeader(first) {
       if (named) return { ...out, problem: 'GN553' };
       named = true;
       out.block = block;
-    } else if (!KEPT.has(word)) return { ...out, problem: 'GN552' };
+    } else if (!KEPT.has(word)) return { ...out, problem: 'GN552', near: nearestBlock(word) };
   }
   return { ...out, problem: null };
 }
 
-/** The block name nearest a word that names none: a retired word's block, else the fewest edits. @param {string} word */
+/**
+ * The block name nearest a word that names none: a retired word's block, an old word's block in any case, else the
+ * fewest edits. @param {string} word
+ */
 function nearestBlock(word) {
-  if (Object.hasOwn(RETIRED, word.toUpperCase())) return RETIRED[word.toUpperCase()];
+  const up = word.toUpperCase();
+  if (Object.hasOwn(RETIRED, up)) return RETIRED[up];
+  if (Object.hasOwn(OLD_WORDS, up)) return OLD_WORDS[up];
   const w = word.toLowerCase();
   let best = BLOCKS[0],
     cost = Infinity;

@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/page-plugins.test.js",
+  "test": "the server serves only the plug-ins turned on on this device (plugin_outside_page) > with none turned on on this device, none is served",
+  "seen_failing_first": false,
+  "evidence": "A guard: with no device list the server served nothing before too. The change removes the vault as a source, which other tests show."
+}

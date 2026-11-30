@@ -20,6 +20,7 @@ import { Exporter, withExport } from './export-api.ts';
 import { pageSettings, withSettings } from './page-settings.ts';
 import { VaultPresetApi, withVaultPreset } from './vault-preset-api.ts';
 import { pagePlugins, withPlugins } from './page-plugins.ts';
+import { pluginsOnHere } from '../src/device-settings.ts';
 
 /** The variables the mod sets; the process reads these and no others. */
 export const EDITOR_ENVIRONMENT = {
@@ -34,6 +35,15 @@ export const EDITOR_ENVIRONMENT = {
   /** `stdin` when the mod hands the key for Claude's proposals on standard input (never here): good for one route only. */
   proposer: 'THOUGHTKNOT_EDITOR_PROPOSER',
 } as const;
+
+/** The settings JSON the mod handed over, as it was saved; null when there is none or it cannot be read. */
+function savedOf(raw: string | undefined): unknown {
+  try {
+    return JSON.parse(raw ?? 'null') as unknown;
+  } catch {
+    return null;
+  }
+}
 
 /** The gate's settings from the environment, as the core reads settings back; none, or unreadable ones, are the defaults. */
 export function gateSettings(raw: string | undefined): GateSettings {
@@ -103,8 +113,13 @@ export async function optionsFromEnvironment(
     exportFolder: pageSettings(env[EDITOR_ENVIRONMENT.settings]).exportFolder,
     notePath: (id) => store.pathOf(id),
   });
-  // the plug-ins turned on in Obsidian, each file checked against the SHA-256 it was turned on with (page-plugins.ts)
-  const plugins = await pagePlugins(vault, await pluginStart());
+  // the plug-ins turned on on this device, in the settings the mod read from its own data folder, never the vault's.
+  // Each file is checked against the SHA-256 it was turned on with (page-plugins.ts, gate_settings_per_device)
+  const plugins = await pagePlugins(
+    vault,
+    await pluginStart(),
+    pluginsOnHere(savedOf(env[EDITOR_ENVIRONMENT.settings])),
+  );
   return {
     api: withPlugins(
       plugins.list,

@@ -221,7 +221,8 @@
         "end": "2027-03-14",
         "replaced": "2026-10-19",
         "why": "re-baselined to the measured rate"
-      }
+      },
+      "late_reason": "Carried over: the 30 Nov to 2 Dec 2026 sprint went to the notation and the host gates. Picked up after the sprint."
     },
     {
       "title": "Wave 13a · AI queries and the whiteboard first",

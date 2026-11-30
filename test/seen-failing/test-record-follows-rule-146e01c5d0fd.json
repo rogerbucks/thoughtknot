@@ -1,0 +1,6 @@
+{
+  "file": "test/test-record-follows-rule.test.js",
+  "test": "test_record_follows_rule > the real copy holds the rule and its test",
+  "seen_failing_first": false,
+  "evidence": "The requirement and its PROVED_BY link were already in the requirements copy. This test proves the rule is tied to its test; the cases for a reworded rule, which are new, failed first."
+}

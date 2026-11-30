@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "ThoughtKnot plain notation answer, format 1",
+  "title": "ThoughtKnot plain notation answer, format 2",
   "description": "A model's answer in the plain notation of docs/design/semantic-layers.md. Each line is one line of notation text, in the block it belongs to. Taking the strings in order is the whole step from JSON to notation.",
   "type": "object",
   "additionalProperties": false,
@@ -8,7 +8,7 @@
   "properties": {
     "format": {
       "description": "The notation format version this answer is written in.",
-      "const": 1
+      "const": 2
     },
     "lines": {
       "type": "array",

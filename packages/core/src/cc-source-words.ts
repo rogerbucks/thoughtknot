@@ -129,6 +129,12 @@ export const CC_SOURCE_WORDS = {
   'cc.refusal.matrix-note':
     'thoughtknot: this is the matrix note named in the settings, which sets what Claude may open, so Claude may not ' +
     'change it. The user edits it in their vault. Nothing was changed.',
+  'cc.refusal.vault-settings':
+    'thoughtknot: this is the ThoughtKnot plug-in’s settings file in the vault’s config folder, which sets what an AI ' +
+    'may open in Obsidian, so Claude may not change it. The user changes it in Obsidian’s settings. Nothing was changed.',
+  'cc.refusal.cowork-settings':
+    'thoughtknot: this is the settings file of the ThoughtKnot skill for Cowork, which sets what the skill may open, ' +
+    'so Claude may not change it. The user edits it themselves. Nothing was changed.',
   'cc.refusal.classification':
     'thoughtknot: this call would change a note’s classification, which sets what Claude may open, so Claude may not ' +
     'make it. Ask the user to change the classification in the note themselves. Nothing was changed.',

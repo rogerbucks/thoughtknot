@@ -8,6 +8,8 @@
 // - The page's own calls, `answer` and `keep`, are hidden from the model. Each needs the one-time key its tool's result
 //   handed the page alone. They write only the person's own decision or a presentation they kept, each checked by the
 //   core (mcp_app_page_bounded). Nothing else writes.
+// - Only a client that draws MCP Apps' pages is offered `decide`, `answer`, `keep` or a key. No other has a page to press
+//   in (outside_write_needs_press). No note in a hidden folder, such as .trash, opens (host_opens_no_hidden_note).
 // - The drawing and the rules are the core's and claude-present.ts's: the same as the mod (mcp_app_one_core).
 import { claudeGate, pickOut, settingsFrom, word } from '@thoughtknot/core';
 import type { DecisionAsk, Palette, PresentStep } from '@thoughtknot/core';
@@ -150,6 +152,28 @@ type Waiting =
   | { kind: 'decide'; path: string; graph: string; ask: DecisionAsk }
   | { kind: 'present'; path: string; graph: string; steps: PresentStep[] };
 
+/** The MCP Apps extension's name, as a client declares it in its capabilities. */
+export const APPS_EXTENSION = 'io.modelcontextprotocol/ui';
+
+/**
+ * Whether a client's capabilities, as sent at initialize, say it draws an app's page of our type. Only such a client
+ * has a page for the person to press in. So only it is offered `decide`, `answer` and `keep` (outside_write_needs_press).
+ */
+export function clientShowsPage(capabilities: unknown): boolean {
+  const caps = (capabilities ?? {}) as Record<string, unknown>;
+  const pick = (group: unknown) =>
+    group && typeof group === 'object' ? (group as Record<string, unknown>)[APPS_EXTENSION] : undefined;
+  const ui = (pick(caps.extensions) ?? pick(caps.experimental)) as { mimeTypes?: unknown } | undefined;
+  return !!ui && Array.isArray(ui.mimeTypes) && ui.mimeTypes.includes(PAGE_TYPE);
+}
+
+/** The tools only a client that draws the page is offered: the person answers or keeps there, nowhere else. */
+const PAGE_TOOLS: readonly string[] = ['decide', 'answer', 'keep'];
+
+/** Whether a path inside the folder, as parts joined by `/`, passes through a hidden folder or is a hidden file. */
+const hiddenPart = (inside: string): boolean =>
+  inside.split('/').some((part) => part.startsWith('.') && part !== '.' && part !== '..');
+
 const text = (t: string, isError = false): Json => ({
   content: [{ type: 'text', text: t }],
   ...(isError ? { isError } : {}),
@@ -159,24 +183,35 @@ const text = (t: string, isError = false): Json => ({
 export class McpServer {
   readonly #ports: McpPorts;
   readonly #waiting = new Map<string, Waiting>();
+  /** Set at initialize: whether the client said it shows an app's page. Until then, it is taken not to. */
+  #showsPage = false;
 
   constructor(ports: McpPorts) {
     this.#ports = ports;
   }
 
-  /** The note's path inside the folder, links settled; or why it is refused. Never a path outside it. */
+  /** The note's path inside the folder, links settled; or why it is refused. Never one outside it or hidden, before or
+   *  after its links are settled (host_opens_no_hidden_note). */
   async inFolder(given: string): Promise<{ path: string } | { refuse: string }> {
     const out = { refuse: word('mcp.outside', { note: given }) };
     if (!/\.md$/i.test(given) || given.includes('\0')) return out;
     const top = this.#ports.folder.replace(/\/+$/, '');
     const joined = given.startsWith('/') ? given : `${top}/${given}`;
+    const hidden = { refuse: word('mcp.hidden', { note: given }) };
+    if (joined.startsWith(`${top}/`) && hiddenPart(joined.slice(top.length + 1))) return hidden;
     let real: string;
     try {
       real = await this.#ports.realPath(joined);
     } catch {
       return { refuse: word('mcp.no-note', { note: given }) };
     }
-    return real.startsWith(`${top}/`) ? { path: real } : out;
+    if (!real.startsWith(`${top}/`)) return out;
+    return hiddenPart(real.slice(top.length + 1)) ? hidden : { path: real };
+  }
+
+  /** Whether the client draws the person's page: it says it shows MCP Apps' pages at initialize. */
+  get showsPage(): boolean {
+    return this.#showsPage;
   }
 
   /** The gate, as the mod's: inside the folder, then the classification and the ceiling. An ask is refused here. */
@@ -206,11 +241,22 @@ export class McpServer {
     return key;
   }
 
+  /** A result as this client is given it. With no page, the view is left out. The note's words then reach the model
+   *  only in the text, fenced as data (tool_result_is_data). */
+  #forPage(result: Json): Json {
+    if (this.#showsPage) return result;
+    const { structuredContent: _view, ...rest } = result;
+    return rest;
+  }
+
   async #call(name: unknown, args: Json): Promise<Json> {
+    // with no page to press in, nothing can be the person's own answer or keep: the call is refused with the reason
+    if (typeof name === 'string' && PAGE_TOOLS.includes(name) && !this.#showsPage)
+      return text(word('mcp.needs-page', { name }), true);
     if (name === 'show') {
       const shown = await showThrough(this.#stage(), args);
       if (!shown.view) return text(shown.text, true);
-      return { ...text(shown.text), structuredContent: { kind: 'show', view: shown.view } };
+      return this.#forPage({ ...text(shown.text), structuredContent: { kind: 'show', view: shown.view } });
     }
     if (name === 'present') {
       const stage = this.#stage();
@@ -220,17 +266,19 @@ export class McpServer {
       const base = await pickedView(got.note, null, null, stage.lay, stage.palette);
       if (!drawing || !('view' in base)) return text(word('cc.no-graph'), true);
       const steps = got.steps.map((s) => ({ caption: s.caption, picked: pickOut(drawing, s).picked }));
+      const said = {
+        ...text(word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })),
+        structuredContent: { kind: 'present', view: base.view, steps },
+      };
+      // a client with no page has no Keep to press, so it is given no key
+      if (!this.#showsPage) return this.#forPage(said);
       const key = this.#keyFor({
         kind: 'present',
         path: stage.resolved.get(got.path) ?? got.path,
         graph: drawing.graph,
         steps: got.steps,
       });
-      return {
-        ...text(word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })),
-        structuredContent: { kind: 'present', view: base.view, steps },
-        _meta: { [KEY_META]: key },
-      };
+      return { ...said, _meta: { [KEY_META]: key } };
     }
     if (name === 'decide') {
       const stage = this.#stage();
@@ -312,6 +360,7 @@ export class McpServer {
     const params = (m.params ?? {}) as Json;
     switch (m.method) {
       case 'initialize':
+        this.#showsPage = clientShowsPage(params.capabilities);
         return ok({
           protocolVersion: typeof params.protocolVersion === 'string' ? params.protocolVersion : PROTOCOL,
           capabilities: { tools: {}, resources: {} },
@@ -320,7 +369,7 @@ export class McpServer {
       case 'ping':
         return ok({});
       case 'tools/list':
-        return ok({ tools: TOOLS });
+        return ok({ tools: this.#showsPage ? TOOLS : TOOLS.filter((t) => !PAGE_TOOLS.includes(t.name)) });
       case 'tools/call':
         return ok(await this.#call(params.name, (params.arguments ?? {}) as Json));
       case 'resources/list':
