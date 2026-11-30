@@ -1,0 +1,6 @@
+{
+  "file": "test/block-names-table.test.js",
+  "test": "block_names_table > each name reads in any case, after a middle dot or a bar",
+  "seen_failing_first": false,
+  "evidence": "Reading a block name in any case, after either separator, was built with the notation reader (decision D-17). This test proves it; the nearest name offer, which is new, failed first."
+}

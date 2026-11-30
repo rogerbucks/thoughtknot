@@ -26,7 +26,7 @@ drop comments, so it adds nothing to the graph.
 ## Kinds
 
 ```text
-// graph: spec · Kinds · format 1
+// graph: spec · Kinds · format 2
 // Kinds is the ontology: the kinds of thing, the link types and the properties.
 Section {Kind}
 Requirement {Kind}
@@ -44,7 +44,7 @@ layer {Property, values: Layer}
 ## Lists
 
 ```text
-// graph: spec · Lists · format 1
+// graph: spec · Lists · format 2
 // Lists is the taxonomy: lists of values, and entries under entries.
 Level: must, should, may
 Where: repo, outside the repo
@@ -55,7 +55,7 @@ Layer: semantic layer, taxonomy, ontology, semantic model, presentation, knowled
 ## Questions
 
 ```text
-// graph: spec · Questions · format 1
+// graph: spec · Questions · format 2
 // Questions is the semantic layer: lenses, which are saved views and filters.
 planned tests {Lens, show: Test, where: status is planned}
 section rules {Lens, show: Requirement, where: section is 77}
@@ -64,7 +64,7 @@ section rules {Lens, show: Requirement, where: section is 77}
 ## Things
 
 ```text
-// graph: spec · format 1
+// graph: spec · format 2
 // Things is the knowledge graph: the things and the links between them.
 section 77 {Section, num: 77, title: "Semantic layers: one name for each layer of meaning"}
 
@@ -422,7 +422,7 @@ test comment after space {Test, proves: "a // at the start of a line or after a 
 test notation limits {Test, proves: "each limit refuses with the reason and the rest still draws, a long line is accepted, a metric is worked out once per draw, and both readers run the cases", file: test/notation-limits.test.js, where: repo, status: planned}
 test name identity {Test, proves: "names match after NFC, trimming, case folding and space and underscore runs, a note read without its phrase file shows those lines unread with the reason, a sentence form needs a phrase, and iso needs use", file: test/name-identity.test.js, where: repo, status: planned}
 test test record follows rule {Test, proves: "the rule is met: when a rule's words change, each written test that proved the old words must be marked planned again in the same change, so a met rule is never shown for one that is not", file: test/test-record-follows-rule.test.js, where: repo, status: planned}
-test block names table {Test, proves: "the rule is met: a graph line must name its block by one of the nine taught names, in any case, after a middle dot or a bar; each old role word must still read as the block the table gives it, and any other word must be shown as one problem naming the nearest block name, never read as data", file: test/block-names-table.test.js, where: repo, status: planned}
+test block names table {Test, proves: "the rule is met: a graph line must name its block by one of the nine taught names, in any case, after a middle dot or a bar; each old role word must still read as the block the table gives it, and any other word must be shown as one problem naming the nearest block name, never read as data", file: test/block-names-table.test.js, where: repo, status: written}
 test gql or notation line {Test, proves: "the rule is met: the grammar file must hold the one rule that tells a GQL line from a notation line, with an agreement case for each line that could be read both ways", file: python/graph_spec/tests/test_gql_or_notation_line.py, where: repo, status: written}
 test unread line stays {Test, proves: "the rule is met: a line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing", file: test/unread-line-stays.test.js, where: repo, status: planned}
 test list values held {Test, proves: "the rule is met: a property must be able to hold a list of values, written in square brackets, and to be called type; the grammar file must say how each is stored, and a block in the old format must hash as before", file: test/list-values-held.test.js, where: repo, status: planned}
