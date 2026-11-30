@@ -3,7 +3,7 @@
 // badge sits beside its name. A screen reader hears what each rule means. So a look is never told by colour alone.
 // The 2.5D and 3D views read these marks from the drawing (svg-marks.ts), so every view shows the same looks. The
 // legend beside the drawing lists each rule's badge, line and colour with what it means.
-import { BADGE_GLYPHS, hueColour, word } from '@thoughtknot/core';
+import { hueColour, signGlyphs, word } from '@thoughtknot/core';
 import type { RuleLegendEntry, RuleMark, RulesShown } from '@thoughtknot/core';
 import type { ViewOptions } from './view-options.ts';
 import { markFlow } from './flow-marks.ts';
@@ -19,11 +19,13 @@ function markOne(g: SVGElement, mark: RuleMark | undefined, edge: boolean) {
   g.classList.add('thoughtknot-look', 'thoughtknot-rule');
   if (mark.line) g.classList.add(`thoughtknot-line-${mark.line}`);
   if (mark.format) g.classList.add(`thoughtknot-format-${mark.format}`);
+  if (mark.weight) g.classList.add(`thoughtknot-weight-${mark.weight}`);
+  if (mark.size) g.classList.add(`thoughtknot-size-${mark.size}`);
   // a look only an AI's suggestion gives, not applied: a preview, drawn dashed and said so (§59)
   if (mark.suggested) g.setAttribute('data-suggested', 'true');
   if (mark.hue) g.setCssProps({ '--thoughtknot-look-line': hueColour(mark.hue, 'line') });
-  // its badge, or the numbered tag of the step a bands rule puts it in
-  const glyph = mark.badge ? BADGE_GLYPHS[mark.badge] : mark.tag;
+  // its badge, or the numbered tag of the step a bands rule puts it in, then its shape and its icon
+  const glyph = signGlyphs(mark);
   if (glyph && !g.querySelector(`.${RULE_BADGE}`)) {
     g.setAttribute('data-badge', glyph);
     putTag(g, glyph, edge, RULE_BADGE);
@@ -49,7 +51,7 @@ export function markLooks(svg: SVGSVGElement, o: Pick<ViewOptions, 'motion' | 'v
 /** One row of the rules' legend: the badge, a sample of the line in the rule's colour, and what it means. */
 function legendRow(list: HTMLElement, e: RuleLegendEntry) {
   const li = list.createEl('li', { attr: { 'data-style': e.token } });
-  const glyph = e.badge ? BADGE_GLYPHS[e.badge] : e.tag;
+  const glyph = signGlyphs(e);
   if (glyph) li.createSpan({ cls: 'thoughtknot-rule-glyph', text: glyph, attr: { 'aria-hidden': 'true' } });
   const sample = li.createSpan({
     cls: `thoughtknot-rule-line is-${e.line ?? 'solid'}`,
