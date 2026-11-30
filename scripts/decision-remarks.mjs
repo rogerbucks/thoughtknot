@@ -32,11 +32,20 @@ export function answeredDates(text) {
   return new Set([...text.matchAll(/:Question \{[^}]*?answered: '(\d{4}-\d\d-\d\d)'/g)].map((m) => m[1]));
 }
 
+// The editor spec written out as notation: its remarks are the spec's own, already counted from the requirements.
+const GENERATED = /^docs\/design\/editor-requirements\.notation$/;
+
 /** The docs that may carry a remark: the requirements, the root guides and everything under docs/. */
 export function docFiles(root = ROOT) {
   const walk = (dir) =>
     readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : [],
+      e.isDirectory()
+        ? GENERATED.test(join(dir, e.name))
+          ? []
+          : walk(join(dir, e.name))
+        : e.name.endsWith('.md')
+          ? [join(dir, e.name)]
+          : [],
     );
   const rootMd = readdirSync(root).filter((f) => f.endsWith('.md'));
   return [REQUIREMENTS, ...rootMd, ...(existsSync(join(root, 'docs')) ? walk('docs') : [])];

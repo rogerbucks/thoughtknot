@@ -9,11 +9,12 @@
 // small reader of its own. It stops if any thing, kind, property, value or link differs from the spec. That reader
 // covers only the forms this script writes. It is not one of the two readers the design plans.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SPEC = 'requirements/editor-requirements.md';
+export const SPEC = 'requirements/editor-requirements.md';
 
 /** The properties of one GQL-style node bracket, as {key: value}. Strings keep their text; numbers become numbers. */
 export function parseProps(text) {
@@ -66,12 +67,17 @@ export function pickSection(spec, num) {
 }
 
 // Properties held as text even when they look like a number, declared in the Kinds block so they read back as text.
-const TEXT_PROPS = { Requirement: ['section'], Section: ['num'] };
+export const TEXT_PROPS = { Requirement: ['section'], Section: ['num'] };
 // Properties whose values form a list, so the Lists block names them.
-const LIST_PROPS = { level: 'Level', status: 'Status', where: 'Where', layer: 'Layer' };
+export const LIST_PROPS = { level: 'Level', status: 'Status', where: 'Where', layer: 'Layer' };
 
 export const nameOf = (id) => id.replace(/_/g, ' ');
-const typeWords = (type) => type.toLowerCase().replace(/_/g, ' ');
+export const typeWords = (type) => type.toLowerCase().replace(/_/g, ' ');
+// A name with a word of the notation in it (is a, with, use) or a mark of it is quoted. Then it reads as a name.
+const NAME_NEEDS_QUOTES = /\b(is an?|with)\b|^use\b|->|<-| - |[:,]|^\/\//;
+/** A thing's name in the taught forms. It is bare when it can be, and in double quotes when a word of the notation is in it. */
+export const wordsName = (id) => (NAME_NEEDS_QUOTES.test(nameOf(id)) ? `"${nameOf(id)}"` : nameOf(id));
+const unquote = (s) => (/^".*"$/.test(s) ? s.slice(1, -1) : s);
 const NEEDS_QUOTES = /[,;:{}()[\]"]|->|=>|<-|\/\/|^\s|\s$|^-?\d+(\.\d+)?$|^(yes|no|true|false)$|^\d{4}-\d\d-\d\d$/;
 
 /** A value as the notation writes it: bare when it can be, quoted with inner quotes doubled when it must be. */
@@ -81,9 +87,19 @@ export function valueText(value, keepText) {
   return NEEDS_QUOTES.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }
 
-function thingLine(node) {
-  const textProps = TEXT_PROPS[node.kind] ?? [];
+export const article = (kind) => (/^[aeiou]/i.test(kind) ? 'an' : 'a');
+
+/**
+ * One thing as a line. `form` is 'brackets', `Alice {Person, city: Leeds}`, which the section 77 page keeps, or
+ * 'words', the taught form, `Alice is a Person with city: Leeds`. In words a text value that looks like a number is
+ * quoted, so it reads back as text with no declaration.
+ */
+export function thingLine(node, form = 'brackets') {
+  const textProps = form === 'words' ? [] : (TEXT_PROPS[node.kind] ?? []);
   const props = Object.entries(node.props).map(([k, v]) => `${k}: ${valueText(v, textProps.includes(k))}`);
+  if (form === 'words') {
+    return `${wordsName(node.id)} is ${article(node.kind)} ${node.kind}${props.length ? ` with ${props.join(', ')}` : ''}`;
+  }
   return `${nameOf(node.id)} {${[node.kind, ...props].join(', ')}}`;
 }
 
@@ -128,7 +144,7 @@ export function toNotation(part, num, all = part) {
   ];
   const things = ['// graph: spec · format 1', layerLine('Things')];
   const byKind = (kind) => [...part.nodes.values()].filter((n) => n.kind === kind);
-  things.push(...byKind('Section').map(thingLine), '');
+  things.push(...byKind('Section').map((n) => thingLine(n)), '');
   for (const req of byKind('Requirement')) {
     things.push(thingLine(req));
     for (const l of part.links.filter((x) => x.from === req.id)) {
@@ -136,7 +152,7 @@ export function toNotation(part, num, all = part) {
     }
     things.push('');
   }
-  things.push('// the tests that prove them', ...byKind('Test').map(thingLine));
+  things.push('// the tests that prove them', ...byKind('Test').map((n) => thingLine(n)));
   return { kinds: kindLines, lists: listLines, questions: questionLines, things };
 }
 
@@ -205,7 +221,7 @@ export const sameName = (s) =>
 export function readBack(blocks) {
   const textProps = new Set();
   for (const line of blocks.kinds) {
-    const m = /^(\w+) \{Property, of: \w+, type: text\}$/.exec(line);
+    const m = /^(\w+)(?: \{Property, of: \w+, type: text\}| is a Property with of: \w+, type: text)$/.exec(line);
     if (m) textProps.add(m[1]);
   }
   const nodes = new Map();
@@ -214,7 +230,11 @@ export function readBack(blocks) {
     if (!line || line.startsWith('//')) continue;
     const link = /^(.+?) -> (.+?) : ([a-z ]+)$/.exec(line);
     if (link) {
-      links.push({ from: sameName(link[1]), type: link[3].toUpperCase().replace(/ /g, '_'), to: sameName(link[2]) });
+      links.push({
+        from: sameName(unquote(link[1])),
+        type: link[3].toUpperCase().replace(/ /g, '_'),
+        to: sameName(unquote(link[2])),
+      });
       continue;
     }
     // the bracket form this script writes, or the taught form, Alice is a Person with city: Leeds
@@ -223,9 +243,12 @@ export function readBack(blocks) {
       nodes.set(sameName(thing[1]), { kind: thing[2], props: readItems(thing[3], textProps) });
       continue;
     }
-    const words = /^([^{"]+?) is an? (\w+)(?: with (.*))?$/.exec(line);
+    const words = /^("[^"]+"|[^{"]+?) is an? (\w+)(?: with (.*))?$/.exec(line);
     if (!words) throw new Error(`spec-to-notation: cannot read back: ${line}`);
-    nodes.set(sameName(words[1]), { kind: words[2], props: readItems(words[3] ? `, ${words[3]}` : '', textProps) });
+    nodes.set(sameName(unquote(words[1])), {
+      kind: words[2],
+      props: readItems(words[3] ? `, ${words[3]}` : '', textProps),
+    });
   }
   return { nodes, links };
 }
@@ -263,7 +286,7 @@ export function differences(part, back) {
   return out;
 }
 
-const fence = (lines) => ['```text', ...lines, '```'].join('\n');
+export const fence = (lines) => ['```text', ...lines, '```'].join('\n');
 
 /** The generated page: a banner, a short note, the four blocks and the result of the read-back check. */
 export function page(num, part, blocks) {
@@ -322,8 +345,13 @@ export function build(specText, num) {
 
 function main(argv) {
   const at = (flag) => argv[argv.indexOf(flag) + 1];
+  if (argv.includes('--all'))
+    return spawnSync('node', [join(ROOT, 'scripts/spec-to-notation-all.mjs'), ...argv], { stdio: 'inherit' }).status;
   if (!argv.includes('--section') || !argv.includes('--out')) {
-    console.error('usage: node scripts/spec-to-notation.mjs --section <num> --out <file> [--check]');
+    console.error(
+      'usage: node scripts/spec-to-notation.mjs --section <num> --out <file> [--check]\n' +
+        '       node scripts/spec-to-notation.mjs --all [--out <folder> [--check]]',
+    );
     return 2;
   }
   const out = join(ROOT, at('--out'));
