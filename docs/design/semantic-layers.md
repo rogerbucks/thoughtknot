@@ -1121,7 +1121,9 @@ formula is `formula`.
 - **Over a limit, the rest still draws.** The item is refused with the reason. Line length stays unlimited. The cases
   go in the shared agreement file, so both readers run them.
 
-### Libraries and namespaces
+### Sources and namespaces
+
+This heading names a case in the readers' agreement file, so it keeps the word "source". A `use` line names a library.
 
 Picked by the owner on 29 Nov 2026. A graph takes names from other libraries by `use` lines, under **use_line**.
 

@@ -440,7 +440,8 @@ a: RELATES_TO
 <ul><li><strong>Name identity is in the grammar.</strong> Two names are the same when they match after Unicode NFC, trimming, folding case, and treating runs of spaces and underscores as one space.</li><li><strong>Phrases travel with the note.</strong> Vault phrases live in a file the note names by <code>use</code>. A note read without them shows those lines unread, with the reason.</li><li><strong>Sentence forms need a phrase.</strong> <code>Alice works at Acme</code> reads only with a phrase from <code>tk</code> or a named library. <code>iso</code> must be named by <code>use</code>.</li><li><strong>Limits stop a runaway note.</strong> A SUBKIND_OF chain is at most 32 deep. Group nesting is at most 16, list depth 32 and a <code>use</code> chain 8. Each metric is worked out once per draw.</li><li><strong>Over a limit, the rest still draws.</strong> The item is refused with the reason. Line length stays unlimited. The cases go in the shared agreement file, so both readers run them.</li></ul>
 </section>
 <section class="lvl-1">
-<h3>Libraries and namespaces</h3>
+<h3>Sources and namespaces</h3>
+<p>This heading names a case in the readers' agreement file, so it keeps the word &quot;source&quot;. A <code>use</code> line names a library.</p>
 <p>Picked by the owner on 29 Nov 2026. A graph takes names from other libraries by <code>use</code> lines, under <strong>use_line</strong>.</p>
 <pre><code>Kinds
 use finance@1                         // a shared or shipped library, by version
