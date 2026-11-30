@@ -53,7 +53,7 @@ export class SyncedNotes {
     return this.#below.open(note, text);
   }
 
-  /** Replaces the text from `from` to `to` by `text`, in `author`'s name: refused when it brings in an error. */
+  /** Replaces the text from `from` to `to` by `text`, in `author`'s name. A line that cannot be read is kept, and shown as a problem (D-13). */
   edit(note: string, from: number, to: number, text: string, author: string): Promise<Refused | undefined> {
     return this.#inTurn(async () => {
       const refused = await this.#below.edit(note, from, to, text, author);

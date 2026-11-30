@@ -1,6 +1,7 @@
 // The engine, the third of the five layers (editor spec §40, five_layer_stack; §30, same_join_every_author). It
-// checks each edit before it reaches the CRDT below. So a statement that cannot be read is refused on its device and
-// never replicates. Every author's edit is checked the same way, a person's on a desktop or a phone or an AI's. After a
+// keeps each edit as it is typed: a line that cannot be read stays in the note, replicates, and is shown as a problem
+// (D-13, unread_line_stays; the owner asked on 30 Nov 2026), so it never stops a note syncing. Every author's edit is
+// handled the same way, a person's on a desktop or a phone or an AI's. After a
 // merge it joins the edits by their meaning (crdt_transport). A merge of the text may pick one of two values, and that
 // pick is never the decision. The join holds the dispute as contested claims, for a person to decide.
 import { gqlBlocks, readNote } from '@thoughtknot/core';
@@ -99,11 +100,11 @@ export class Engine {
     return this.#crdt.text(note);
   }
 
-  /** Replaces the text from `from` to `to` by `text`, in `author`'s name, unless it would bring in an error. */
+  /**
+   * Replaces the text from `from` to `to` by `text`, in `author`'s name. An unreadable line is kept and replicates like
+   * any other (D-13): the projection above shows it as a problem, and it is never refused. The result is kept for callers that expect a refusal.
+   */
   async edit(note: string, from: number, to: number, text: string, author: string): Promise<Refused | undefined> {
-    const before = this.#crdt.text(note);
-    const refused = newErrors(before, before.slice(0, from) + text + before.slice(to));
-    if (refused.length) return { refused };
     await this.#crdt.splice(note, from, to, text, author);
     return undefined;
   }
