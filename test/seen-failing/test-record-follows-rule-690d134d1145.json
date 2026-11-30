@@ -1,0 +1,6 @@
+{
+  "file": "test/test-record-follows-rule.test.js",
+  "test": "test_record_follows_rule > a rule left as it was keeps its written tests, and other fields may change",
+  "seen_failing_first": false,
+  "evidence": "An unchanged rule and a changed field other than the rule were already accepted. This test proves they still are; the cases for a reworded rule, which are new, failed first."
+}
