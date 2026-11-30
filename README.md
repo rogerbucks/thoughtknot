@@ -142,7 +142,8 @@ The second line turns on the pre-commit check. It refuses any staged file that l
 CI runs the same check over every file, so a commit that skipped the hook is still caught.
 
 It also turns on the pre-push check, `scripts/pre-push.mjs`. Before anything is pushed it runs the build, the lint, the
-type check and the tests the change reaches.
+type check and the tests the change reaches. A clean tree whose same checks already passed on this machine is not
+checked again; `THOUGHTKNOT_PRE_PUSH_AGAIN=1 git push` checks it anyway.
 
 On a Mac, a change to the desktop app also builds the macOS app, unsigned. That needs Rust and the Tauri tool.
 

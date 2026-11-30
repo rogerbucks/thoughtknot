@@ -10,7 +10,18 @@ describe('prepare-pr', () => {
     const ran = [];
     const failed = prepare({ run: (...argv) => (ran.push(argv.join(' ')), 0) });
     assert.deepEqual(failed, []);
-    assert.deepEqual(ran, ['plain-docs.mjs --update', 'notices.mjs', 'tests-first.mjs --update']);
+    assert.deepEqual(ran, [
+      'plain-docs.mjs --update',
+      'notices.mjs',
+      'spec-to-notation.mjs --all --out docs/design/editor-requirements.notation',
+      'tests-first.mjs --update',
+    ]);
+  });
+
+  test('writes the editor spec in the plain notation, and its check is the read-back proof, never a byte comparison', () => {
+    const r = RECORDS.find((x) => x.name === 'notation');
+    assert.equal(r.write.at(-1), 'docs/design/editor-requirements.notation');
+    assert.deepEqual(r.check, ['spec-to-notation.mjs', '--all']);
   });
 
   test('in check mode it runs each record’s own check and names every stale record, not just the first', () => {

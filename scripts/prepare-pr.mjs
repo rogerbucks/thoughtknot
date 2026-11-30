@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // FLOW-4: the records a pull request must carry, written or checked in one command.
 //
-//   npm run prepare-pr           writes them: plain-docs and the notices, then the tests-first record.
+//   npm run prepare-pr           writes them: plain-docs, notices, the spec as notation, tests-first.
 //   npm run prepare-pr -- --check  writes nothing. It runs each record's own check and names every stale one at once.
 //
 // So a forgotten record is one message, not four failures one push apart. Commit what it changes, with the code it
@@ -16,6 +16,13 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const RECORDS = [
   { name: 'plain-docs', write: ['plain-docs.mjs', '--update'], check: ['plain-docs.mjs'] },
   { name: 'notices', write: ['notices.mjs'], check: ['notices.mjs', '--check'] },
+  // The editor spec in the plain notation. Written again whenever the spec changes. Its check is the read-back proof
+  // alone, not a byte comparison. So a spec change that did not run this still passes while nothing is lost.
+  {
+    name: 'notation',
+    write: ['spec-to-notation.mjs', '--all', '--out', 'docs/design/editor-requirements.notation'],
+    check: ['spec-to-notation.mjs', '--all'],
+  },
   { name: 'tests-first', write: ['tests-first.mjs', '--update'], check: ['tests-first.mjs', '--complete'] },
 ];
 
