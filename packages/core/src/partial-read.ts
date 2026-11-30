@@ -15,9 +15,9 @@ import { THRESHOLDS } from './thresholds.ts';
 import { word } from './words.ts';
 
 /**
- * Each comment after code on its line. §3 says comments are whole lines, as // also occurs inside identifiers. The
- * block comes back with them blanked, with a warning for each. The warning names the rule, and its fix puts the
- * comment on its own line.
+ * Each comment after code on its line, blanked (comment_after_space). One after a space is a comment, as the reader
+ * reads it. One straight after a colon is text, as in ni:///. One straight after other code is read as a comment too,
+ * with a warning that names the rule and whose fix adds the space.
  */
 function lineEndComments(text: string): { text: string; problems: Omit<Problem, 'block' | 'graph'>[] } {
   const problems: Omit<Problem, 'block' | 'graph'>[] = [];
@@ -31,17 +31,21 @@ function lineEndComments(text: string): { text: string; problems: Omit<Problem, 
         else if (c === "'") quoted = false;
       } else if (c === "'") quoted = true;
       else if (c === '/' && line[i + 1] === '/' && trim(line.slice(0, i))) {
-        const from = trimEnd(line.slice(0, i)).length;
-        problems.push({
-          line: n + 1,
-          severity: 'warning',
-          message: gs.COMMENT_RULE,
-          code: 'GN103',
-          fix: gs.COMMENT_FIX,
-          replace: { written: line.slice(from, i), with: ['\n'] },
-          fixTitle: word('reading.comment-own-line.fix-title'),
-          span: { line: n, character: from, end: i },
-        });
+        if (line[i - 1] === ':') {
+          i++;
+          continue;
+        }
+        if (trimEnd(line.slice(0, i)).length === i)
+          problems.push({
+            line: n + 1,
+            severity: 'warning',
+            message: gs.COMMENT_RULE,
+            code: 'GN103',
+            fix: gs.COMMENT_FIX,
+            replace: { written: '//', with: [' //'] },
+            fixTitle: word('reading.comment-space.fix-title'),
+            span: { line: n, character: i, end: i + 2 },
+          });
         return line.slice(0, i) + ' '.repeat(line.length - i);
       }
     }

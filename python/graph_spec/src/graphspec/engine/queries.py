@@ -10,6 +10,7 @@ from decimal import Decimal
 from typing import TYPE_CHECKING, Any
 
 from graphspec.engine.optional_imports import grafeo
+from graphspec.reader.lexer import comment_at
 from graphspec.reader.store import Store
 from graphspec.reader.to_gql import to_gql
 from graphspec.reader.whitespace import is_space, lstrip, rstrip
@@ -26,12 +27,12 @@ def _block_comment(line: str) -> str:
     line: its indentation and any whitespace after it kept, its text unchanged but for a space
     after the opening, and a */ inside it written * / (req:3.engine-keeps-comments).
 
-    Safe because the reader refuses a comment after code on a line (§3), so a comment is always
-    the whole line, and a comment's text can never be code. The line holds no LF, so the comment
-    cannot run over a line. Grafeo reads /* inside a comment as text, not as a nested opening,
-    and a space is put after /* so the text cannot make it /*/; the one thing in the text that
-    could end the comment early is */, which is broken up, and the closing */ is written last,
-    after a space, so a * at the end of the text cannot join it."""
+    A comment after code on its line is given the same way by _code_then_comment, after the
+    code (comment_after_space): a comment's text can never be code. The line holds no LF, so
+    the comment cannot run over a line. Grafeo reads /* inside a comment as text, not as a nested
+    opening, and a space is put after /* so the text cannot make it /*/; the one thing in the text
+    that could end the comment early is */, which is broken up, and the closing */ is written
+    last, after a space, so a * at the end of the text cannot join it."""
     code = lstrip(line)
     indent = line[: len(line) - len(code)]
     text = rstrip(code[2:])
@@ -61,6 +62,14 @@ def _for_grafeo(line: str) -> str:
     return _QUOTED.sub(lambda q: _ESCAPE.sub(_grafeo_escape, q.group(0)), line)
 
 
+def _code_then_comment(line: str) -> str:
+    """A line of code, and the comment after it if it has one, made ready for Grafeo."""
+    at = comment_at(line)
+    if at < 0:
+        return _for_grafeo(line)
+    return _for_grafeo(line[:at]) + _block_comment(line[at:])
+
+
 def for_grafeo(text: str) -> str:
     """GQL the engine wrote itself, made ready for Grafeo: each quoted text's escapes in forms
     Grafeo reads as GQL does (req:3.gql-escapes)."""
@@ -75,7 +84,7 @@ def strip(s: str) -> str:
     written as one it does (req:3.gql-escapes)."""
     # to_gql first: it finds the block's first line of code by the // that starts a comment
     return "\n".join(
-        _block_comment(line) if strip_ws(line).startswith("//") else _for_grafeo(line)
+        _block_comment(line) if strip_ws(line).startswith("//") else _code_then_comment(line)
         for line in to_gql(s).split("\n")
     )
 

@@ -93,8 +93,9 @@ def _u16(s):
 
 
 def _line_end_comments(text):
-    """Each comment after code on its line (§3: comments are whole lines, as // also occurs inside
-    identifiers): the block with them blanked, and a warning for each that names the rule."""
+    """Each comment after code on its line, blanked (comment_after_space). One after a space is a
+    comment, as the reader reads it; one straight after a colon is text, as in ni:///. One
+    straight after other code is read as a comment too, with a warning that names the rule."""
     problems, out = [], []
     for n, line in enumerate(text.split("\n")):
         if strip(line).startswith("//"):
@@ -111,23 +112,26 @@ def _line_end_comments(text):
             elif c == "'":
                 quoted = True
             elif line.startswith("//", i) and strip(line[:i]):
+                if line[i - 1] == ":":
+                    i += 2
+                    continue
                 cut = i
                 break
             i += 1
         if cut is None:
             out.append(line)
             continue
-        start = len(rstrip(line[:cut]))
-        problems.append(
-            {
-                "line": n + 1,
-                "severity": "warning",
-                "message": COMMENT_RULE,
-                "fix": COMMENT_FIX,
-                "code": "GN103",
-                "character": _u16(line[:start]),
-            }
-        )
+        if len(rstrip(line[:cut])) == cut:
+            problems.append(
+                {
+                    "line": n + 1,
+                    "severity": "warning",
+                    "message": COMMENT_RULE,
+                    "fix": COMMENT_FIX,
+                    "code": "GN103",
+                    "character": _u16(line[:cut]),
+                }
+            )
         out.append(line[:cut] + " " * (len(line) - cut))
     return "\n".join(out), problems
 

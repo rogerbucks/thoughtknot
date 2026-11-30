@@ -105,12 +105,33 @@ def header(block: str) -> tuple[str | None, str]:
     return m.group(1), kind
 
 
-# §3: comments are whole lines; one after code on its line cannot be told from // inside an
-# identifier
+# §3 and comment_after_space: // starts a comment at a line's start or after a space, never
+# straight after code
 COMMENT_RULE = (
-    "a comment must be on a line of its own: // also occurs inside values, such as ni:/// hashes"
+    "a comment after code needs a space before it: // also occurs inside values,"
+    " such as ni:/// hashes"
 )
-COMMENT_FIX = "put the comment on its own line"
+COMMENT_FIX = "add a space before //"
+SPACES_THEN_COMMENT = re.compile(rf"{S}+//")
+
+
+def comment_at(line: str) -> int:
+    """Where a line's comment starts, or -1 when it has none (comment_after_space): a // at the
+    line's start or after a space, never inside a quoted value."""
+    quoted, i = False, 0
+    while i < len(line):
+        c = line[i]
+        if quoted:
+            if c == "\\":
+                i += 1
+            elif c == "'":
+                quoted = False
+        elif c == "'":
+            quoted = True
+        elif line.startswith("//", i) and (i == 0 or SPACES_THEN_COMMENT.match(line, i - 1)):
+            return i
+        i += 1
+    return -1
 
 
 def _excerpt(s: str, n: int = 20) -> str:
@@ -141,11 +162,14 @@ def tokens(block: str) -> list[tuple[str, str, int, str, int]]:
         while pos < len(raw):
             if BLANK_REST.match(raw, pos):
                 break
+            # a comment after a space ends the line's code (comment_after_space)
+            if SPACES_THEN_COMMENT.match(raw, pos):
+                break
             m = TOKEN.match(raw, pos)
-            if not m and strip(raw[pos:]).startswith("//"):
+            if not m and raw.startswith("//", pos) and raw[pos - 1] != ":":
                 raise ProfileError(
                     n, COMMENT_RULE, COMMENT_FIX, code="GN103"
-                )  # a comment after code (§3)
+                )  # // straight after code (§3)
             if not m:
                 # quoted as the JavaScript quotes it: repr() would escape what it cannot print
                 raise ProfileError(
