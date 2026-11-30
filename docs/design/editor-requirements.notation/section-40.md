@@ -25,7 +25,7 @@ local encrypted store is a Requirement with section: "40", slice: 9, level: must
 local encrypted store -> section 40 : part of
 local encrypted store -> test local encrypted store : proved by
 
-five layer stack is a Requirement with section: "40", slice: 9, level: should, rule: "The system should be layered as an encrypted store, the CRDT, the engine that reads, checks and refuses invalid statements before they replicate, a read-only altitude and lens projection, and presentation, each layer talking only to the one below, with the text produced by the CRDT staying canonical (provisional — built as a replaceable part)."
+five layer stack is a Requirement with section: "40", slice: 9, level: should, rule: "The system should be layered as an encrypted store, the CRDT, the engine that reads and checks statements and shows each line it cannot read as a problem, never refusing it and never stopping it replicating (D-13, unread_line_stays; asked by the owner on 30 Nov 2026), a read-only altitude and lens projection, and presentation, each layer talking only to the one below, with the text produced by the CRDT staying canonical (provisional — built as a replaceable part)."
 five layer stack -> section 40 : part of
 five layer stack -> test five layer stack : proved by
 
@@ -112,7 +112,7 @@ portable no servers -> test portable no servers : proved by
 // the tests that prove them
 test crdt transport is a Test with proves: "concurrent edits on two devices merge with no conflict file, the index rebuilds, and a meaning clash appears as a contested claim", file: packages/sync/test/crdt-transport.test.js, where: repo, status: written
 test local encrypted store is a Test with proves: "two devices offline then reconnected converge, and data at rest is encrypted by the wrapper over upstream Automerge", file: "packages/sync/test/local-encrypted-store.test.js, packages/sync/test/kept-store.test.js, packages/sync/test/crdt-fixture.test.js, packages/sync/test/remote-crdt.test.js", where: repo, status: written
-test five layer stack is a Test with proves: "invalid statements are refused by the engine layer before replication, and swapping the store layer needs no change above it", file: packages/sync/test/five-layers.test.js, where: repo, status: written
+test five layer stack is a Test with proves: "an unreadable line is kept, shown as a problem and replicated by the engine layer, and swapping the store layer needs no change above it", file: packages/sync/test/five-layers-unread.test.js, where: repo, status: planned
 test embedded backends is a Test with proves: a corporate install runs with no server process and no JVM, file: packages/core/test/mesh-index-embedded.test.js, where: repo, status: written
 test encrypted everywhere is a Test with proves: "data at rest and on the wire is encrypted, and no key appears in any export, log or boundary output", file: packages/sync/test/encrypted-everywhere.test.js, where: repo, status: written
 test android app is a Test with proves: "the Android build opens a plain folder of notes, keys are created at first launch in the secure store, and the binary holds no key", file: "packages/app/src-tauri/keeper/android/src/androidTest/java/KeeperTest.kt, packages/app/src-tauri/keeper/android/src/test/java/VaultKeysTest.kt, packages/app/test/android-app.test.js, packages/app/test/app-start.test.js, packages/app/test/app-config.test.js", where: repo, status: written

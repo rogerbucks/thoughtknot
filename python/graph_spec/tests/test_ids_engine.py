@@ -74,10 +74,12 @@ class RoutesRefuseASetOfId(unittest.TestCase):
             with self.assertRaisesRegex(gp.ProfileError, SET_ID, msg=value):
                 parse_block(f"{TWO}\nSET b.id = {value}")
 
-    def test_load_refuses_a_set_of_id(self):
-        # req:3.set-keeps-id
-        with self.assertRaisesRegex(gp.ProfileError, SET_ID):
-            gs.load(f"// graph: g\n{TWO}\nSET b.id = 'c'")
+    def test_load_gives_a_set_of_id_as_a_problem(self):
+        # req:3.set-keeps-id, with D-13: the SET is left unread, and the things are still loaded
+        problems = []
+        gs.load(f"// graph: g\n{TWO}\nSET b.id = 'c'", problems)
+        self.assertEqual([p["line"] for p in problems], [4])
+        self.assertRegex(f"line 4: {problems[0]['message']} — ", SET_ID)
 
     def test_compute_refuses_a_set_of_id_in_a_later_block(self):
         # req:3.set-keeps-id: the recipe's blocks are read together, in their graph
@@ -113,13 +115,17 @@ class RoutesRefuseANonTextId(unittest.TestCase):
             with self.assertRaisesRegex(gp.ProfileError, said, msg=written):
                 parse_block(f"(b:T {{id: {written}}})")
 
-    def test_load_refuses_a_non_text_id_in_insert_and_in_match(self):
-        # req:3.id-is-text
+    def test_load_gives_a_non_text_id_in_insert_and_in_match_as_a_problem(self):
+        # req:3.id-is-text, with D-13: the line is unread and given as a problem
         said = NOT_TEXT.format(line=2, written="1", quoted="'1'")
-        with self.assertRaisesRegex(gp.ProfileError, said):
-            gs.load("// graph: g\n(b:T {id: 1})")
-        with self.assertRaisesRegex(gp.ProfileError, said):
-            gs.load("// graph: g\nMATCH (x:T {id: 1})\nINSERT (c:T)")
+        for text in (
+            "// graph: g\n(b:T {id: 1})",
+            "// graph: g\nMATCH (x:T {id: 1})\nINSERT (c:T)",
+        ):
+            problems = []
+            gs.load(text, problems)
+            self.assertEqual(problems[0]["line"], 2)
+            self.assertRegex(f"line 2: {problems[0]['message']} — {problems[0]['fix']}", said)
 
     def test_compute_refuses_a_non_text_id(self):
         # req:3.id-is-text

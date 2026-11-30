@@ -153,7 +153,7 @@ layer is a Property with values: Layer
 // Lists is the taxonomy: lists of values, and entries under entries.
 Level: must, should, may
 Where: repo, outside the repo
-Status: written, partial, planned
+Status: written, planned, partial
 Layer: semantic layer, taxonomy, ontology, semantic model, presentation, knowledge graph
 ```
 

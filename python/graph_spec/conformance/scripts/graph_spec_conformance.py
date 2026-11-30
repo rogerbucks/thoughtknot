@@ -642,10 +642,11 @@ def run_reader_round(case, rnd, confs=None, switches=frozenset(), mutation=None)
         if 'engine_refuses_as_reader' in c:
             for o in c['engine_refuses_as_reader']:
                 blk = by[o]['block']; want = reader_error(blk)
-                try: gs.load(blk); got = None
+                found = []   # D-13: the engine route reads the lines that read, and gives the rest as problems; it never refuses the block
+                try: gs.load(blk, found); got = f"line {found[0]['line']}: {found[0]['message']} — {found[0]['fix']}" if found else None
                 except gp.ProfileError as e: got = str(e)
                 except Exception as e: got = f"the engine itself: {type(e).__name__}: {e}"
-                check(t, f"the engine route refuses {o}'s block with the reader's own words, before the engine sees it", want and got == want, f"reader: {want} · route: {got}")
+                check(t, f"the engine route gives {o}'s unread line as a problem in the reader's own words, and the engine is given only the lines that read", want and got == want, f"reader: {want} · route: {got}")
         if c.get('engine_lines'):
             et = engine_text(b).split('\n'); bl = b.split('\n')
             same = len(et) == len(bl) and all(x.rstrip(',') == y or x == y for x, y in zip(et, bl))

@@ -1,6 +1,6 @@
 // The five layers (editor spec §40, five_layer_stack). Roger, 28 Oct 2026 (Q-12 B: all five kept). The store, the CRDT,
-// the engine, the read-only projection and the editors' face each talk only to the layer below. Here an invalid
-// statement is refused by the engine and never reaches the store, and the store is swapped with no change above it.
+// the engine, the read-only projection and the editors' face each talk only to the layer below. Here an unreadable
+// line is kept and shown as a problem, never refused (D-13, 30 Nov 2026). The store is swapped with no change above it.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -31,19 +31,24 @@ const LAYERS = [
 
 describe('five_layer_stack', () => {
   // proves: five_layer_stack
-  test('an invalid statement is refused by the engine before it replicates', async () => {
+  test('an unreadable line is kept and replicates, with its problem shown (D-13)', async () => {
     const [desk, phone] = await devices('desktop', 'phone');
     await desk.notes.open(NOTE, TEXT);
-    const kept = [...desk.store.files.values()].flatMap((d) => [...d.values()]).flat().length;
     const price = at(TEXT, '10');
     const said = await desk.notes.edit(NOTE, price, price + 2, '(((', 'Claude');
-    assert.ok(said?.refused.length, 'refused, with the problem it would bring');
-    assert.equal(desk.notes.read(NOTE).text, TEXT, 'the text is as it was');
-    assert.equal([...desk.store.files.values()].flatMap((d) => [...d.values()]).flat().length, kept, 'nothing kept');
+    assert.equal(said, undefined, 'kept, never refused');
+    const edited = TEXT.replace('10', '(((');
+    const read = desk.notes.read(NOTE);
+    assert.equal(read.text, edited, 'the text is as typed');
+    assert.ok(
+      read.reading.problems.some((p) => p.severity === 'error'),
+      'the problem is shown',
+    );
     copyAll([desk, phone]);
     await phone.notes.open(NOTE, TEXT);
-    assert.equal(phone.notes.read(NOTE).text, TEXT, 'nothing replicated');
-    assert.equal(await desk.notes.edit(NOTE, price, price + 2, '11', 'Claude'), undefined, 'a good edit is kept');
+    await phone.notes.sync(NOTE);
+    assert.equal(phone.notes.read(NOTE).text, edited, 'it replicates');
+    assert.equal(await desk.notes.edit(NOTE, price, price + 3, '11', 'Claude'), undefined, 'a good edit is kept');
   });
 
   // proves: five_layer_stack

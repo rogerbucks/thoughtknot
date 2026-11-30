@@ -130,6 +130,34 @@ class Store:
             ) = kept
             raise
 
+    def apply_readable(self, block):
+        """Applies the lines of a data block that read, and gives back the rest as problems
+        (decision D-13, unread_line_stays): a line that cannot be read adds nothing, its problem
+        is given with its line, and every other line is still read. Returns (the text the
+        engine may be given, the block with each unread line left empty so no line number moves;
+        the problems [{line, code, message, fix}]). The block's own header still refuses the
+        whole block, as a query or an excerpt is not data; and a block with no unread line is
+        applied as apply() does."""
+        lines = block.split("\n")
+        problems = []
+        first = next((i + 1 for i, raw in enumerate(lines) if strip(raw)), 0)
+        while True:  # each pass leaves one more line empty, so it ends
+            text = "\n".join(lines)
+            try:
+                self.apply(text)
+                return text, problems
+            except ProfileError as e:
+                n = e.line
+                if (
+                    not isinstance(n, int)
+                    or n <= first
+                    or n > len(lines)
+                    or not strip(lines[n - 1])
+                ):
+                    raise
+                problems.append({"line": n, "code": e.code, "message": e.message, "fix": e.fix})
+                lines[n - 1] = ""
+
     def _apply(self, block):
         g, kind = header(block)
         if kind == "query":

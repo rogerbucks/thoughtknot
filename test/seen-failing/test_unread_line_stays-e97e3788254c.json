@@ -1,0 +1,6 @@
+{
+  "file": "python/graph_spec/tests/test_unread_line_stays.py",
+  "test": "UnreadLineStays.test_a_header_the_reader_refuses_still_refuses_the_block",
+  "seen_failing_first": false,
+  "evidence": "A block with no graph header was already refused by the reader. This test keeps that true beside the new partial reading; the tests of the lines that read, which are new, failed first."
+}

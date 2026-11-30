@@ -225,6 +225,8 @@ def check_changeset(
     # a base text into the graph its tuple gives. The reader loads it into the one its first line
     # names. So the two must be one graph
     st = Store()
+    readable_base = []
+    h["unread"] = []
     for g, text in base:
         try:
             named, _ = header(text)
@@ -236,18 +238,23 @@ def check_changeset(
                     "names",
                     code="GN416",
                 )
-            st.apply(text)
+            # a line the reader cannot read is left out and given as a problem. The rest of the
+            # base is read (decision D-13, unread_line_stays)
+            readable, unread = st.apply_readable(text)
+            h["unread"].extend({"graph": g, **p} for p in unread)
+            readable_base.append((g, readable))
         except ProfileError as e:
             add("its base loads", False, f"the reader could not read the base — {e}")
             return res, h, None
     db = grafeo.GrafeoDB()
     made = []
-    for g, text in base:
+    for g, text in readable_base:
         if g not in made:
             db.execute(f"CREATE GRAPH {g}")
             made.append(g)
         db.set_graph(g)
-        db.execute(strip(st.corrected(text)))
+        if tokens(text):  # every line of it may have been unread
+            db.execute(strip(st.corrected(text)))
     if h["graph"] not in made:
         add(f"its graph {h['graph']} is one of the base's", False, f"the base holds {made}")
         return res, h, None

@@ -1410,3 +1410,9 @@ after a module nor listed here, and on a listed file that is missing.
   the guide reads through the notation reader with no problem. The cheat sheet is the grammar's table of taught forms.
   The website page is what the script makes from the guide. It draws its diagram inline and loads nothing from the network
   (ES§41, landing_page, user_guide_wiki).
+- `test/unread-line-stays.test.js` — a line a reader cannot read stays as typed and shows as a problem. The notation
+  reader still reads the lines after it. A note holding one syncs to another device, and the edit that brought it is never
+  refused (ES§77, unread_line_stays). The Python engine's side is `python/graph_spec/tests/test_unread_line_stays.py`.
+- `python/graph_spec/tests/test_unread_line_stays.py` — the Python engine reads the lines of a block that read and gives
+  the rest as problems. The engine is given only the lines read, and a block whose header is refused still raises
+  (ES§77, unread_line_stays).
