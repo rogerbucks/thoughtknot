@@ -209,6 +209,10 @@ Where this file used one word for two things, it now keeps one word for each. A 
   another (`rdfs:seeAlso`). An entry **matches** another (`skos:exactMatch`). A list is **drawn from** another
   (`dct:source`). "The same as" is kept for `owl:equivalentClass`, which the export does not write.
 - **Measure and metric.** A **measure** is one aggregation over a column. A **metric** is a named total, with its filter.
+- **Found graph.** A **found graph** is what the semantic layer hands a view: things, links, groups, their order and totals,
+  worked out and never written or stored.
+- **Projection.** On screen, "projection" means only how a view is shown (requirements section 68). The flat projection and
+  the sync tier keep their names in code.
 
 ### Where ThoughtKnot's words clash with GQL
 
