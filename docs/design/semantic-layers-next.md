@@ -1152,7 +1152,7 @@ this time, and is given so it can be checked.
 
 ## Questions for the owner
 
-Each has a recommended answer. None is decided.
+Each has a recommended answer. The owner took all twelve on 1 Dec 2026: see the next section.
 
 1. **Which first build for Part 1?** Recommended: option 1 by code, stages A to C, then stage D. Fairly sure.
 2. **May code make a proposal with no AI, on the same card?** Recommended: yes, marked as made by code. Confident.
@@ -1174,3 +1174,23 @@ Each has a recommended answer. None is decided.
     graph exists. Fairly sure.
 12. **Should matching to outside vocabularies be planned now?** Recommended: no. Wait for `use_line` and a first
     shipped library. Fairly sure.
+
+## Decided by the owner on 1 Dec 2026
+
+Roger, 1 Dec 2026: "Go with all of your recommendations on the semantic layers next." So each question above takes
+its recommended answer.
+
+- **1. First build for Part 1.** Option 1, by code: stages A to C, then stage D.
+- **2. Code on the proposal card.** Yes. A proposal made by code is marked as made by code.
+- **3. Wait for the blocks.** Yes. The proposer is built after the Lists and Numbers blocks exist.
+- **4. Counting accept, edit and reject.** Yes, on the device only. The counts are never sent.
+- **5. The 15 mark views.** Matrix, treemap, grid, plan, centroid and density are screens. The other nine are
+  layouts.
+- **6. Part 2's order.** The eight steps as given. Steps 1 to 3 start now.
+- **7. Projection layer.** Option d. One named seam, with no new layer and no new band.
+- **8. The seam's name.** Found graph.
+- **9. "Lens".** Kept for a saved question. The fisheye and its kin become "bends", in a rename wave like B8's.
+- **10. Section 68's "projection".** Kept, for how a view is shown, with a glossary line. The flat projection and the
+  sync tier keep their names in code.
+- **11. A view filtering by itself.** Barred, as a rule, once the found graph exists.
+- **12. Outside vocabularies.** Not planned now. They wait for `use_line` and a first shipped library.
