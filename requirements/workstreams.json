@@ -1302,7 +1302,6 @@
       "view_presets_portable",
       "view_presets_predictable",
       "view_focus_support",
-      "view_motion_safe",
       "view_reading_support",
       "view_presets_evidence"
     ]
@@ -1726,7 +1725,8 @@
       "screen_change_keeps_selection",
       "motion_one_speed",
       "history_scrubbed_in_changes",
-      "motion_set_directly"
+      "motion_set_directly",
+      "view_motion_safe"
     ]
   }
 }
