@@ -1,8 +1,9 @@
-"""formatOf, the Python twin (editor spec §27, notation_format_named; §77, list_values_held; design
-docs/design/notation-to-store.md, PR A). format_of reads the format a block names on its first line
-with the notation header's separator rule, to the same answer as the JavaScript reader for every case
-of packages/graph-spec/test/format-of-cases.json. The grammar file says how each block and value is
-stored, and the Python reader's blocks agree with it.
+"""formatOf, the Python twin (ES§27, notation_format_named; ES§77,
+list_values_held; design docs/design/notation-to-store.md, PR A). format_of reads the
+format a block names on its first line with the notation header's separator rule, to
+the same answer as the JavaScript reader for every case of
+packages/graph-spec/test/format-of-cases.json. The grammar file says how each block and
+value is stored, and the Python reader's blocks agree with it.
 
 Usage:
   cd python/graph_spec && uv run --locked python -m unittest tests.test_format_of

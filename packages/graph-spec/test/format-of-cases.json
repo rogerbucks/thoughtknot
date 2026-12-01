@@ -1,5 +1,5 @@
 {
-  "about": "formatOf (editor spec §27, notation_format_named; design docs/design/notation-to-store.md, PR A): the format a block names on its first line, read with the notation header's separator rule. One table for both readers: test/notation-format-of.test.js and python/graph_spec/tests/test_format_of.py.",
+  "about": "formatOf (ES§27, notation_format_named; design docs/design/notation-to-store.md, PR A): the format a block names on its first line, read with the notation header's separator rule. One table for both readers: test/notation-format-of.test.js and python/graph_spec/tests/test_format_of.py.",
   "cases": [
     { "name": "no format named", "block": "// graph: g\n(a:T)", "format": 1 },
     { "name": "no graph line at all", "block": "(a:T)", "format": 1 },
@@ -20,10 +20,18 @@
     },
     { "name": "blank lines before the graph line", "block": "\n  \n// graph: g · format 2\nAlice", "format": 2 },
     { "name": "spaces round the words", "block": "// graph: g  ·   format   2  \nAlice", "format": 2 },
-    { "name": "a fault elsewhere in the header keeps the format", "block": "// graph: 9g · Nonsense · format 2\nAlice", "format": 2 },
+    {
+      "name": "a fault elsewhere in the header keeps the format",
+      "block": "// graph: 9g · Nonsense · format 2\nAlice",
+      "format": 2
+    },
     { "name": "format is no word of the graph's name", "block": "// graph: format · Kinds\nPerson", "format": 1 },
     { "name": "format must stand alone in its part", "block": "// graph: g · Kinds format 2\nPerson", "format": 1 },
-    { "name": "a later format part wins, as in the header", "block": "// graph: g · format 2 · format 1\nAlice", "format": 1 },
+    {
+      "name": "a later format part wins, as in the header",
+      "block": "// graph: g · format 2 · format 1\nAlice",
+      "format": 1
+    },
     { "name": "a newer format stops the scan", "block": "// graph: g · format 3 · format 1\nAlice", "format": 3 }
   ]
 }

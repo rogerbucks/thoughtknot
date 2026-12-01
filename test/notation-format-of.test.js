@@ -1,6 +1,7 @@
-// notation_format_named (editor spec §27) and list_values_held (§77): formatOf reads the format a block names on its
-// first line, with the notation header's separator rule, the same in both readers; and the grammar file says how each
-// notation block and value is stored (design docs/design/notation-to-store.md, PR A).
+// notation_format_named (ES§27): formatOf reads the format a block names on its first line.
+// It uses the notation header's separator rule, the same in both readers.
+// list_values_held (ES§77), in part: the grammar file says how each notation block and value is stored.
+// Design: docs/design/notation-to-store.md, PR A.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -30,7 +31,10 @@ test('notation_format_named > formatOf agrees with the format the notation reade
 
 test('notation_format_named > the grammar says how formatOf reads, and the Python twin has it', () => {
   assert.match(GRAMMAR.header.format_of, /formatOf/);
-  assert.match(read('python/graph_spec/src/graphspec/reader/notation_text.py'), /^def format_of\(block: str\) -> int:/m);
+  assert.match(
+    read('python/graph_spec/src/graphspec/reader/notation_text.py'),
+    /^def format_of\(block: str\) -> int:/m,
+  );
 });
 
 test('list_values_held > the grammar says where each block is stored', () => {

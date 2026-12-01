@@ -15,8 +15,8 @@ const {
   NOTATION_LIMITS,
   GQL_START,
   nameKey,
-  formatOf,
 } = require('./notation/text.js');
+const { formatOf } = require('./notation/format.js');
 const { ReaderState, notationHeader, nearestBlock } = require('./notation/state.js');
 const { linesOf, readLine } = require('./notation/lines.js');
 const { trim } = require('./whitespace.js');
