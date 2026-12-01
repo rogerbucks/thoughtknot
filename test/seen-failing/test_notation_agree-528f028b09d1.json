@@ -1,0 +1,6 @@
+{
+  "file": "python/graph_spec/tests/test_notation_agree.py",
+  "test": "UnclosedBox.test_a_box_that_never_closes_fails_naming_its_line",
+  "seen_failing_first": false,
+  "evidence": "The replay recorded it as passing first, but run by hand against the old code it errors with an IndexError at the scan (list index out of range), not the new ValueError naming the line. So it was seen failing; the replay's reading is the odd part, not the test."
+}

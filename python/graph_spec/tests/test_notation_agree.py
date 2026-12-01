@@ -47,8 +47,10 @@ def design_examples(text):
             i += 1
             continue
         j = i + 1
-        while lines[j] != "```":
+        while j < len(lines) and lines[j] != "```":
             j += 1
+        if j == len(lines):
+            raise ValueError(f"design: the box opened at line {i + 1} is never closed")
         m = re.match(r"^(\w+):", heading)
         block = m[1] if m and m[1] in notation.BLOCKS else "Things"
         body = []
@@ -80,6 +82,15 @@ def design_examples(text):
         flush(block, body)
         i = j + 1
     return out
+
+
+class UnclosedBox(unittest.TestCase):
+    def test_a_box_that_never_closes_fails_naming_its_line(self):
+        text = "\n".join(["### Things", "", "```", "a > b", "", "```text", "c > d"])
+        with self.assertRaisesRegex(ValueError, "opened at line 3 is never closed"):
+            design_examples(text)
+        with self.assertRaisesRegex(ValueError, "opened at line 1 is never closed"):
+            design_examples("```\nx")
 
 
 class NotationReadersAgree(unittest.TestCase):

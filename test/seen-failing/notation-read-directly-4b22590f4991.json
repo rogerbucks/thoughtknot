@@ -1,0 +1,6 @@
+{
+  "file": "test/notation-read-directly.test.js",
+  "test": "editor spec §77, notation_read_directly: a design box that never closes > fails at once, naming the line it opened on, instead of scanning past the end",
+  "seen_failing_first": false,
+  "evidence": "Against the old code this test never returns: the scan runs past the end of the text for ever, so the replay was stopped by its ceiling, not failed by an assertion."
+}

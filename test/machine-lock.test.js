@@ -6,7 +6,7 @@
 // - A run waits only so long: then it stops, names the holder, and the work never runs.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -14,7 +14,11 @@ import {
   STALE_MS,
   WAIT_MS,
   abandoned,
+  joinQueue,
+  leaveQueue,
+  myTurn,
   owner,
+  queueOf,
   startedAt,
   tryLock,
   unlock,
@@ -108,6 +112,62 @@ describe('the machine lock', () => {
       /the work failed/,
     );
     assert.ok(!existsSync(dir), 'given back when the work fails too');
+  });
+
+  test('runs go in the order they came: a late run polling first does not pass an earlier one', async () => {
+    const dir = folder();
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify({ pid: process.pid, since: Date.now() }));
+    const order = [];
+    let release;
+    const freed = new Promise((resolve) => (release = resolve));
+    // a turn of the event loop, not a sleep: the order is set by counting turns, never by the clock
+    const turns = async (n) => {
+      for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+    };
+    const sleepOnce = (name) => {
+      let n = 0;
+      return async () => {
+        // the first waiter looks late: it lets the second look first, every time
+        await turns(name === 'first' ? 15 : 1);
+        if (++n === 1 && name === 'second') release();
+      };
+    };
+    // tickets taken in the same millisecond keep their order, by the count in the ticket
+    const first = withLock(dir, async () => order.push('first'), { wait: sleepOnce('first') });
+    const second = withLock(dir, async () => order.push('second'), { wait: sleepOnce('second') });
+    await freed;
+    rmSync(dir, { recursive: true, force: true });
+    await Promise.all([first, second]);
+    assert.deepEqual(order, ['first', 'second']);
+    assert.ok(!existsSync(queueOf(dir)) || readdirSync(queueOf(dir)).length === 0, 'tickets all given back');
+  });
+
+  test('a queue ticket of a run that is gone is dropped, and one that leaves lets the next go', () => {
+    const dir = folder();
+    const gone = joinQueue(dir, 4000001, 1000);
+    const live = joinQueue(dir, 4000002, 2000);
+    assert.equal(
+      myTurn(dir, live, (pid) => pid === 4000001),
+      false,
+      'its elder is alive',
+    );
+    assert.equal(
+      myTurn(dir, live, () => false),
+      true,
+      'its elder is gone',
+    );
+    assert.ok(!readdirSync(queueOf(dir)).includes(gone), 'the gone one is dropped');
+    const early = joinQueue(dir, 4000003, 500);
+    assert.equal(
+      myTurn(dir, live, () => true),
+      false,
+    );
+    leaveQueue(dir, early);
+    assert.equal(
+      myTurn(dir, live, () => true),
+      true,
+    );
   });
 
   test('knows a process number given to a new process from the process that took the lock', () => {

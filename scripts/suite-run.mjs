@@ -120,7 +120,8 @@ export function pick(waiting, weights, { using, running, slots = SLOTS, budget =
 
 /**
  * Runs `files`, each by itself through `start(file)`, as `pick` allows. `start` gives a stream of node:test events.
- * Every event of every file is given as one stream, in the order they arrive.
+ * Every event of every file is given as one stream, in the order they arrive. `limits.onRunning`, when given, is told
+ * the files running, each time one starts or ends. So a run stopped at its ceiling can name the file that hung.
  */
 export async function* pooled(files, weights, start, limits = {}) {
   const waiting = order(files, weights);
@@ -128,12 +129,16 @@ export async function* pooled(files, weights, start, limits = {}) {
   let wake = () => {};
   let using = 0;
   let running = 0;
+  const names = new Set();
+  const { onRunning = () => {} } = limits;
   const launch = () => {
     for (let i; (i = pick(waiting, weights, { ...limits, using, running })) !== -1;) {
       const [file] = waiting.splice(i, 1);
       const mb = peakOf(weights, file);
       using += mb;
       running++;
+      names.add(file);
+      onRunning([...names]);
       (async () => {
         try {
           for await (const event of start(file)) {
@@ -143,6 +148,8 @@ export async function* pooled(files, weights, start, limits = {}) {
         } finally {
           using -= mb;
           running--;
+          names.delete(file);
+          onRunning([...names]);
           launch();
           wake();
         }
@@ -293,13 +300,18 @@ async function main(argv) {
   const outcome = { files: 0, tests: 0, failed: 0, skipped: 0, todo: 0, ok: true, seconds: {} };
   // a run that ends with files never started or never ended fails, and says which, instead of stopping unexplained
   const left = new Set(files);
+  // run-ceiling.mjs names a file for this list, and prints what it holds if it has to stop the run
+  const listed = process.env.THOUGHTKNOT_RUNNING_FILE;
+  const onRunning = (running) => {
+    if (listed) writeFileSync(listed, `${running.join('\n')}\n`);
+  };
   const stopped = () => {
     process.stdout.write(`suite-run: the run stopped with ${left.size} files not ended: ${[...left].join(', ')}\n`);
     process.exit(1);
   };
   process.once('beforeExit', stopped);
   try {
-    for await (const result of pooled(files, weights, start, { slots, budget })) {
+    for await (const result of pooled(files, weights, start, { slots, budget, onRunning })) {
       left.delete(result.file);
       process.stdout.write(tally(outcome, result));
       if (result.report) moveSpec(result.report, report);
