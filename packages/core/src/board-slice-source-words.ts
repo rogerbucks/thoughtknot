@@ -93,6 +93,8 @@ export const BOARD_SLICE_SOURCE_WORDS = {
   'board.ai.not-object': 'Item {n} of the answer is not an item.',
   'board.ai.not-sent': 'Item {n} of the answer is for a board item that was not sent.',
   'board.ai.kind': 'Item {n} of the answer has no kind of thing that is one word.',
+  'board.ai.author': 'Item {n} of the answer is of a kind only the editor writes.',
+  'board.ai.provenance': 'Link {n} of the answer is of a type only the editor writes.',
   'board.ai.name': 'Item {n} of the answer has no name, or one that is too long.',
   'board.ai.link': 'Link {n} of the answer joins items that were not sent, or has no type that is one word.',
   'board.ai.certainty': 'Item {n} of the answer has no certainty word. It must be one of: {words}.',
