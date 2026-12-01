@@ -20,7 +20,7 @@ const DESIGN = 'docs/design/semantic-layers.md';
 /**
  * Every example in the design, as a case. Each box is cut at a line that is only a block's name. Its block is
  * from its heading, else Things. A line holding forms 3 spaces apart is cut into one line each. test_notation_agree.py pulls
- * them the same way.
+ * them the same way. A box that never closes is an error naming the line it opened on, never a scan past the end.
  */
 export function designExamples(text) {
   const lines = text.split('\n'),
@@ -30,7 +30,8 @@ export function designExamples(text) {
     if (lines[i].startsWith('### ')) heading = lines[i].slice(4);
     if (lines[i] !== '```') continue;
     let j = i + 1;
-    while (lines[j] !== '```') j++;
+    while (j < lines.length && lines[j] !== '```') j++;
+    if (j === lines.length) throw new Error(`design: the box opened at line ${i + 1} is never closed`);
     const named = /^(\w+):/.exec(heading)?.[1];
     let block = N.BLOCKS.includes(named) ? named : 'Things',
       body = [];
@@ -108,6 +109,14 @@ describe('editor spec §77, notation_read_directly: the shared cases', () => {
       .filter((c) => c.reading.problems.length)
       .map((c) => `${c.name}: ${JSON.stringify(c.reading.problems)}`);
     assert.deepEqual(faults, []);
+  });
+});
+
+describe('editor spec §77, notation_read_directly: a design box that never closes', () => {
+  test('fails at once, naming the line it opened on, instead of scanning past the end', () => {
+    const text = ['### Things', '', '```', 'a > b', '', '```text', 'c > d'].join('\n');
+    assert.throws(() => designExamples(text), /opened at line 3 is never closed/);
+    assert.throws(() => designExamples('```\nx'), /opened at line 1 is never closed/);
   });
 });
 
