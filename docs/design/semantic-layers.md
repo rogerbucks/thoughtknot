@@ -796,7 +796,7 @@ Each line below is decided by the owner on 30 Nov 2026. The rules are in "Rules 
   - A must-have test is planned: a prose sentence in a card ("Bob leads the design team") is never read as a link.
   - The unfenced form, the same outline between `<!-- thoughtknot -->` markers, is parked, not decided.
 
-```text
+~~~text
 - Bob is a Person with age: 42
 
   Joined in 2021 and leads the **design** team.
@@ -805,7 +805,7 @@ Each line below is decided by the owner on 30 Nov 2026. The rules are in "Rules 
 
   - works at Acme
 - Acme is a Company
-```
+~~~
 
 #### Settled grammar
 
