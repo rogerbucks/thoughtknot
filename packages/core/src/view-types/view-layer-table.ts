@@ -2,7 +2,6 @@
 // for each view type and panel: the layers it reads, its band, and whether it finds groups itself. It sits beside the
 // list of view types (view-types.ts). The label function (view-label.ts) reads it. Nothing on screen reads it yet.
 // A layer is named by its block, as D-21 says: Things, Kinds, Lists, Numbers and Questions. Host-free and pure.
-import type { DiagramType } from '../style-graph.ts';
 import type { ViewType } from './view-types.ts';
 
 /** The five layers, named by their blocks. */
@@ -69,8 +68,16 @@ export const PANEL_IDS = [
 /** One panel or other view. */
 export type PanelId = (typeof PANEL_IDS)[number];
 
+/**
+ * The diagram types, as style-graph.ts's DIAGRAM_TYPES. Copied, not imported, so the view types never depend on the
+ * style area, which already depends on them. A test checks the two lists match.
+ */
+export const DIAGRAM_IDS = ['network', 'tree', 'flow', 'radial', 'lanes', 'timeline', 'table'] as const;
+/** One diagram type. */
+export type DiagramId = (typeof DIAGRAM_IDS)[number];
+
 /** What names an entry: a view type, a diagram type or a panel. */
-export type ViewId = ViewType | DiagramType | PanelId;
+export type ViewId = ViewType | DiagramId | PanelId;
 
 /** A view's reading of the layers. */
 export interface ViewLayerEntry {

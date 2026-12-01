@@ -5,7 +5,14 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { DIAGRAM_TYPES } from '../src/style-graph.ts';
 import { VIEW_TYPES } from '../src/view-types/view-types.ts';
-import { PANEL_IDS, VIEW_BANDS, VIEW_BLOCKS, VIEW_LAYER_TABLE } from '../src/view-types/view-layer-table.ts';
+import { DIAGRAM_IDS, PANEL_IDS, VIEW_BANDS, VIEW_BLOCKS, VIEW_LAYER_TABLE } from '../src/view-types/view-layer-table.ts';
+
+describe('the table copies the diagram types rather than importing them (view_says_layer)', () => {
+  // proves: view_says_layer
+  test('its copy matches style-graph.ts, so a new diagram type cannot slip past it', () => {
+    assert.deepEqual([...DIAGRAM_IDS], [...DIAGRAM_TYPES]);
+  });
+});
 
 describe('every view type and panel has an entry in the table of views (view_says_layer)', () => {
   // proves: view_says_layer
