@@ -983,6 +983,8 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/machine-lock.test.js` — one whole suite at a time on this machine, from any worktree. A lock left behind by a
   run that was killed is taken over, as is one whose process number now belongs to another process. A run waits only
   so long, then stops and names the holder.
+- `test/post-merge-tests.test.js` — the tests a merge runs: the whole suite under the ceilings, behind the same lock a
+  push takes.
 
 ## The requirements, slices and slice board
 

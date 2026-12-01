@@ -121,17 +121,20 @@ describe('the machine lock', () => {
     const order = [];
     let release;
     const freed = new Promise((resolve) => (release = resolve));
+    // a turn of the event loop, not a sleep: the order is set by counting turns, never by the clock
+    const turns = async (n) => {
+      for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
+    };
     const sleepOnce = (name) => {
       let n = 0;
       return async () => {
         // the first waiter looks late: it lets the second look first, every time
-        if (name === 'first') await new Promise((r) => setTimeout(r, 15));
-        else await new Promise((r) => setTimeout(r, 1));
+        await turns(name === 'first' ? 15 : 1);
         if (++n === 1 && name === 'second') release();
       };
     };
+    // tickets taken in the same millisecond keep their order, by the count in the ticket
     const first = withLock(dir, async () => order.push('first'), { wait: sleepOnce('first') });
-    await new Promise((r) => setTimeout(r, 5));
     const second = withLock(dir, async () => order.push('second'), { wait: sleepOnce('second') });
     await freed;
     rmSync(dir, { recursive: true, force: true });
