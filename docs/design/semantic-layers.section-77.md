@@ -8,7 +8,7 @@ bundle_role: proof
 # Proof: ES§77 in the plain notation
 
 This is section 77 of the editor spec, written in the plain notation of
-[semantic-layers.md](semantic-layers.md). It holds 83 rules, 83 tests and 166 links.
+[semantic-layers.md](semantic-layers.md). It holds 106 rules, 106 tests and 212 links.
 
 The script reads it back and compares it with the spec, thing by thing and link by link. Nothing differs: no thing,
 kind, property, value or link is lost. Its reader covers only these forms. It is not one of the two planned readers.
@@ -400,6 +400,98 @@ fence name second {Requirement, section: 77, slice: 10, level: may, layer: seman
 fence name second -> section 77 : part of
 fence name second -> test fence name second : proved by
 
+crossover card block {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A thoughtknot fenced block must be read as a valid Markdown outline (CommonMark and GFM). A bullet's first line is the statement. Paragraphs after a blank line inside that bullet are its card, in ordinary Markdown: text, images written ![alt](path), tables, quotes and standard links. Sub-bullets stay statements and are read as the outline rules already read them. The editor must write standard Markdown and also read Obsidian [[...]] and ![[...]]. The unfenced form between <!-- thoughtknot --> markers is parked, not decided. (docs/design/semantic-layers.md)."}
+crossover card block -> section 77 : part of
+crossover card block -> test crossover card block : proved by
+
+card text not read {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "Notation rules must not apply inside a card, so // is text there. A prose sentence in a card, such as Bob leads the design team, must never be read as a link. Card text is data and never an instruction to an AI. A remote image in a card keeps remote_images_asked. (docs/design/semantic-layers.md)."}
+card text not read -> section 77 : part of
+card text not read -> test card text not read : proved by
+
+card look rule {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "A look rule in the presentation layer must decide when a card shows: Person shows as card when chosen, and also always, at zoom N, or never. (docs/design/semantic-layers.md)."}
+card look rule -> section 77 : part of
+card look rule -> test card look rule : proved by
+
+card export description {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "An export must write card text as dct:description with the media type text/markdown (RFC 7763) and each image as schema:image. A /// note already in a note stays as it is (note_standard). (docs/design/semantic-layers.md)."}
+card export description -> section 77 : part of
+card export description -> test card export description : proved by
+
+link repeat one {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "The same link written twice must be one link. Two links between the same things must carry a property that tells them apart, as RDF set meaning requires. (docs/design/semantic-layers.md)."}
+link repeat one -> section 77 : part of
+link repeat one -> test link repeat one : proved by
+
+link export direction {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "A two-way link must export as owl:SymmetricProperty and, in GQL and Neo4j, as two directed edges. A link with no direction must export as a GQL undirected edge where the target supports it, else as two edges. Every export must state what it lost. (docs/design/semantic-layers.md)."}
+link export direction -> section 77 : part of
+link export direction -> test link export direction : proved by
+
+value types named {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "number must stay one type in the notation and be written as INT, FLOAT or DECIMAL by its form on export. 10:30 must export as 10:30:00 and yes as TRUE. A quoted ""yes"" must be text. (docs/design/semantic-layers.md)."}
+value types named -> section 77 : part of
+value types named -> test value types named : proved by
+
+value none unknown {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "none and unknown must be two reserved values, each different from leaving the property out, as Wikidata's no value and unknown value are. (docs/design/semantic-layers.md)."}
+value none unknown -> section 77 : part of
+value none unknown -> test value none unknown : proved by
+
+names per language {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "A thing must have one name per language plus also names, with an optional language mark such as name@fr. The id must not change by language. (docs/design/semantic-layers.md)."}
+names per language -> section 77 : part of
+names per language -> test names per language : proved by
+
+statement about statement {Requirement, section: 77, slice: 10, level: must, layer: knowledge graph, rule: "A statement about a statement must export as an RDF 1.2 triple term, with classic reification as the fallback, and the export must say which it used. (docs/design/semantic-layers.md)."}
+statement about statement -> section 77 : part of
+statement about statement -> test statement about statement : proved by
+
+ai mark provenance {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The AI mark must also record who accepted the line and the run id, and must export as PROV-O: wasAttributedTo the model and the accepter, wasGeneratedBy the run. This extends ai_mark_kept. (docs/design/semantic-layers.md)."}
+ai mark provenance -> section 77 : part of
+ai mark provenance -> test ai mark provenance : proved by
+
+export turtle jsonld {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "Things should export to Turtle and to JSON-LD (SL4). (docs/design/semantic-layers.md)."}
+export turtle jsonld -> section 77 : part of
+export turtle jsonld -> test export turtle jsonld : proved by
+
+export canonical form {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "An export should offer a canonical form by RDFC-1.0, so two equal graphs export to the same text. (docs/design/semantic-layers.md)."}
+export canonical form -> section 77 : part of
+export canonical form -> test export canonical form : proved by
+
+addresses base iri {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "A note should give a base IRI and its namespaces for use lines (with D-30, export_name_address). (docs/design/semantic-layers.md)."}
+addresses base iri -> section 77 : part of
+addresses base iri -> test addresses base iri : proved by
+
+lists skos extras {Requirement, section: 77, slice: 10, level: should, layer: taxonomy, rule: "A list entry should carry a skos:notation code, related entries, a scope note and hasTopConcept. An ordered list should export as an OrderedCollection, and every other export must say the order is lost. (docs/design/semantic-layers.md)."}
+lists skos extras -> section 77 : part of
+lists skos extras -> test lists skos extras : proved by
+
+numbers additivity {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "Each measure should say how it adds up, and an entry with two parents must never be counted twice (Numbers wave, 33). (docs/design/semantic-layers.md)."}
+numbers additivity -> section 77 : part of
+numbers additivity -> test numbers additivity : proved by
+
+numbers units {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A measure should name its unit by UCUM, or a currency by ISO 4217. (docs/design/semantic-layers.md)."}
+numbers units -> section 77 : part of
+numbers units -> test numbers units : proved by
+
+numbers time grain {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A model should name its time dimension and grain. (docs/design/semantic-layers.md)."}
+numbers time grain -> section 77 : part of
+numbers time grain -> test numbers time grain : proved by
+
+numbers joins {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A model should state its joins and their cardinality. (docs/design/semantic-layers.md)."}
+numbers joins -> section 77 : part of
+numbers joins -> test numbers joins : proved by
+
+numbers model notes {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A model should hold synonyms, verified queries and AI notes, all as data and never as an instruction to an AI. (docs/design/semantic-layers.md)."}
+numbers model notes -> section 77 : part of
+numbers model notes -> test numbers model notes : proved by
+
+numbers data bindings {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A kind or property should bind to a source column of a data set. (docs/design/semantic-layers.md)."}
+numbers data bindings -> section 77 : part of
+numbers data bindings -> test numbers data bindings : proved by
+
+numbers trust marks {Requirement, section: 77, slice: 10, level: should, layer: semantic model, rule: "A metric or model should carry a trust mark, certified or deprecated. (docs/design/semantic-layers.md)."}
+numbers trust marks -> section 77 : part of
+numbers trust marks -> test numbers trust marks : proved by
+
+rename kinds storyline {Requirement, section: 77, slice: 10, level: should, layer: ontology, rule: "The word schema should become kinds and the word path should become storyline, as a separate small wave after SN1, since code and tests use both words. Old notes must still read. (docs/design/semantic-layers.md)."}
+rename kinds storyline -> section 77 : part of
+rename kinds storyline -> test rename kinds storyline : proved by
+
 // the tests that prove them
 test layers named {Test, proves: "the spec names the five layers and presentation, each with one plain sentence, and every requirement names one of them as the layer it serves", file: test/layers-named.test.js, where: repo, status: planned}
 test layers no definition loop {Test, proves: "a loop of definitions across layers is a problem that names every step of the loop, and nothing is worked out from it", file: test/layers-no-definition-loop.test.js, where: repo, status: planned}
@@ -484,4 +576,27 @@ test old words still read {Test, proves: "the rule is met: a word the design ren
 test old note tidy once {Test, proves: "the rule is met: a note that holds a shape the notation dropped, such as Mermaid's A[Alice], must show one problem that names the Tidy command, and the tidy must show its change first and be undone as any edit is", file: test/old-note-tidy-once.test.js, where: repo, status: planned}
 test typing aids gql only {Test, proves: "the rule is met: the comma and the colon the editor adds as a person types should be added only on a line read as GQL, never on a notation line", file: packages/obsidian/test/typing-aids-gql-only.test.js, where: repo, status: planned}
 test fence name second {Test, proves: "the rule is met: a graph block could be read under a second fence name beside gql, or the design should say that the name stays", file: test/fence-name-second.test.js, where: repo, status: planned}
+test crossover card block {Test, proves: "a bullet with a blank-line paragraph, an image, a table and a sub-bullet reads as one statement with a card and a linked statement, standard Markdown is written, Obsidian links are read, and the unfenced form is not read", file: test/crossover-card-block.test.js, where: repo, status: planned}
+test card text not read {Test, proves: "a prose sentence in a card is never read as a link, // in a card is text, card text sent to an AI is marked data, and a remote image in a card is asked about first", file: test/card-text-not-read.test.js, where: repo, status: planned}
+test card look rule {Test, proves: "a look rule shows a card when chosen, always, at a zoom level or never, and the choice is kept in the presentation layer, not in the data", file: test/card-look-rule.test.js, where: repo, status: planned}
+test card export description {Test, proves: "card text exports as dct:description with text/markdown, an image exports as schema:image, and a /// note is unchanged", file: test/card-export-description.test.js, where: repo, status: planned}
+test link repeat one {Test, proves: "the same link written twice is one link, and two links with a telling-apart property are two", file: test/link-repeat-one.test.js, where: repo, status: planned}
+test link export direction {Test, proves: "a two-way link exports as a symmetric property and as two edges, a no-direction link as an undirected edge or two edges, and each export lists what it lost", file: test/link-export-direction.test.js, where: repo, status: planned}
+test value types named {Test, proves: "a number exports as INT, FLOAT or DECIMAL by its form, 10:30 as 10:30:00, yes as TRUE, and a quoted ""yes"" stays text", file: test/value-types-named.test.js, where: repo, status: planned}
+test value none unknown {Test, proves: "none, unknown and a missing property are three different readings and each survives a round trip", file: test/value-none-unknown.test.js, where: repo, status: planned}
+test names per language {Test, proves: "a thing keeps one name per language and also names, name@fr is read, and the id is the same in every language", file: test/names-per-language.test.js, where: repo, status: planned}
+test statement about statement {Test, proves: "a statement about a statement exports as a triple term, falls back to reification, and says which", file: test/statement-about-statement.test.js, where: repo, status: planned}
+test ai mark provenance {Test, proves: "the mark records the accepter and the run id, both readers keep them, and the export carries wasAttributedTo and wasGeneratedBy", file: test/ai-mark-provenance.test.js, where: repo, status: planned}
+test export turtle jsonld {Test, proves: a graph exports to Turtle and to JSON-LD that read back to the same things and links, file: test/export-turtle-jsonld.test.js, where: repo, status: planned}
+test export canonical form {Test, proves: two equal graphs export to identical canonical text, file: test/export-canonical-form.test.js, where: repo, status: planned}
+test addresses base iri {Test, proves: a base IRI and namespaces in a use line reach every export, file: test/addresses-base-iri.test.js, where: repo, status: planned}
+test lists skos extras {Test, proves: "notation, related, scope note and top concept round trip, an ordered list exports as an OrderedCollection, and other exports list the order as lost", file: test/lists-skos-extras.test.js, where: repo, status: planned}
+test numbers additivity {Test, proves: a measure states its additivity and an entry under two parents is counted once, file: test/numbers-additivity.test.js, where: repo, status: planned}
+test numbers units {Test, proves: a unit and a currency code are kept and exported, file: test/numbers-units.test.js, where: repo, status: planned}
+test numbers time grain {Test, proves: a model names its time dimension and grain and a question uses them, file: test/numbers-time-grain.test.js, where: repo, status: planned}
+test numbers joins {Test, proves: a join and its cardinality are kept and a wrong one is a problem, file: test/numbers-joins.test.js, where: repo, status: planned}
+test numbers model notes {Test, proves: "synonyms, verified queries and notes are kept and sent to an AI as data", file: test/numbers-model-notes.test.js, where: repo, status: planned}
+test numbers data bindings {Test, proves: a binding from a property to a column is kept and a missing column is a problem, file: test/numbers-data-bindings.test.js, where: repo, status: planned}
+test numbers trust marks {Test, proves: a certified and a deprecated mark are kept and shown, file: test/numbers-trust-marks.test.js, where: repo, status: planned}
+test rename kinds storyline {Test, proves: "both new words are read and taught, old words still read, and no code or test is left using the old words", file: test/rename-kinds-storyline.test.js, where: repo, status: planned}
 ```

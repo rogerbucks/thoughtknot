@@ -646,16 +646,61 @@
       ]
     },
     {
-      "title": "Roger’s held changes, after all waves",
+      "title": "Wave 46 · Held: exports to Turtle and JSON-LD",
       "start": "2027-06-05",
-      "end": "2027-06-12",
+      "end": "2027-06-18",
+      "estimate": true,
+      "workstreams": [
+        "SN10"
+      ]
+    },
+    {
+      "title": "Wave 47 · Held: addresses for use lines",
+      "start": "2027-06-19",
+      "end": "2027-07-02",
+      "estimate": true,
+      "workstreams": [
+        "SN11"
+      ]
+    },
+    {
+      "title": "Wave 48 · Held: lists with SKOS extras",
+      "start": "2027-07-03",
+      "end": "2027-07-16",
+      "estimate": true,
+      "workstreams": [
+        "SN12"
+      ]
+    },
+    {
+      "title": "Wave 49 · Held: the semantic model completed",
+      "start": "2027-07-17",
+      "end": "2027-07-30",
+      "estimate": true,
+      "workstreams": [
+        "SN13"
+      ]
+    },
+    {
+      "title": "Wave 50 · Held: schema and path renamed",
+      "start": "2027-07-31",
+      "end": "2027-08-13",
+      "estimate": true,
+      "workstreams": [
+        "SN14"
+      ]
+    },
+    {
+      "title": "Roger’s held changes, after all waves",
+      "start": "2027-08-14",
+      "end": "2027-08-21",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
-        "start": "2027-02-27",
-        "end": "2027-03-06",
+        "start": "2027-06-05",
+        "end": "2027-06-12",
         "replaced": "2026-11-30",
-        "why": "Waves 39 to 45 added: the work the semantic-layers review found (SN2 to SN9)"
+        "why": "Waves 46 to 50 added: the owner's decisions of 30 Nov 2026 (exports, addresses, lists, numbers, renames)"
       }
     }
   ]
