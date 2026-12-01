@@ -5,7 +5,11 @@
 //
 // The lock is a folder, made in one step, holding owner.json: the process that holds it and when it took it. A lock whose
 // process is gone, or older than STALE_MS, is taken over, so a run that was killed never blocks the next.
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+//
+// Waiters queue (1 Dec 2026). Each takes a ticket, a file named by the time it came, in a folder beside the lock. Only
+// the oldest ticket may try the lock, so the runs go in the order they came, where polling alone let a late one win. A
+// ticket whose process is gone is dropped.
+import { mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** A lock held this long is taken to be left behind, whatever its process: longer than any whole run. */
@@ -72,6 +76,42 @@ function modified(dir) {
   }
 }
 
+let tickets = 0;
+
+/** The folder that holds the waiting runs' tickets for the lock in `dir`. */
+export const queueOf = (dir) => `${dir}.queue`;
+
+/** Joins the queue for the lock in `dir`: the ticket's name. Names sort in the order the runs came. */
+export function joinQueue(dir, pid = process.pid, now = Date.now()) {
+  const queue = queueOf(dir);
+  mkdirSync(queue, { recursive: true });
+  const ticket = `${String(now).padStart(15, '0')}-${String(pid).padStart(10, '0')}-${String(tickets++).padStart(6, '0')}`;
+  writeFileSync(join(queue, ticket), `${pid}\n`);
+  return ticket;
+}
+
+/** Leaves the queue, whether or not the ticket is still there. */
+export function leaveQueue(dir, ticket) {
+  rmSync(join(queueOf(dir), ticket), { force: true });
+}
+
+/** True when `ticket` is the oldest of a live run's in the queue of `dir`. Tickets of runs that are gone are dropped. */
+export function myTurn(dir, ticket, isAlive = alive) {
+  const queue = queueOf(dir);
+  let names;
+  try {
+    names = readdirSync(queue).sort();
+  } catch {
+    return true;
+  }
+  for (const name of names) {
+    if (name === ticket) return true;
+    if (isAlive(Number(name.split('-')[1]))) return false;
+    rmSync(join(queue, name), { force: true });
+  }
+  return true;
+}
+
 /** Gives the lock in `dir` back, if this process holds it. */
 export function unlock(dir, pid = process.pid) {
   if (owner(dir)?.pid === pid) rmSync(dir, { recursive: true, force: true });
@@ -84,7 +124,10 @@ export function unlock(dir, pid = process.pid) {
 export async function withLock(dir, work, { say = () => {}, poll = POLL_MS, wait = sleep } = {}) {
   const started = Date.now();
   let said = 0;
-  while (!tryLock(dir)) {
+  const ticket = joinQueue(dir);
+  const leave = () => leaveQueue(dir, ticket);
+  process.once('exit', leave);
+  while (!(myTurn(dir, ticket) && tryLock(dir))) {
     const waited = Date.now() - started;
     if (!said || waited - said >= SAY_EVERY_MS) {
       const held = owner(dir);
@@ -95,6 +138,8 @@ export async function withLock(dir, work, { say = () => {}, poll = POLL_MS, wait
     }
     await wait(poll);
   }
+  leave();
+  process.removeListener('exit', leave);
   const release = () => unlock(dir);
   process.once('exit', release);
   try {
