@@ -1,0 +1,6 @@
+{
+  "file": "test/run-ceiling.test.js",
+  "test": "a test run under the ceiling > a run that ends by itself says nothing of running files",
+  "seen_failing_first": false,
+  "evidence": "A guard for the unchanged case: a run that is not stopped prints nothing of running files, which the old code did too. The test beside it, that a stopped run names its files, failed first."
+}
