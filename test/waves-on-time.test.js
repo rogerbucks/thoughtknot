@@ -36,6 +36,15 @@ describe('a wave behind its dates', () => {
     assert.deepEqual(overdue([wave('2026-01-10', { held: true })], '2026-03-01'), []);
   });
 
+  test('is not named for a should rule left open when every must rule is proved (waves_on_time, ES§41)', () => {
+    const reqs = [
+      { id: 'a', level: 'must', status: 'proved' },
+      { id: 'b', level: 'should', status: 'open' },
+    ];
+    const states = waveStates([wave('2026-01-10')], { A: { requirements: ['a', 'b'] } }, reqs, '2026-03-01');
+    assert.deepEqual(overdueWaves(states, '2026-03-01'), []);
+  });
+
   test('is never named when all its work is proved', () => {
     const done = overdueWaves(
       waveStates([wave('2026-01-10')], workstreams, [{ id: 'a', status: 'proved' }], '2026-03-01'),

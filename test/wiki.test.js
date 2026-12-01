@@ -129,6 +129,23 @@ describe('the wiki', () => {
     assert.equal(wavePhases(open)[0], 'Now', 'the title word alone does not hold a wave');
   });
 
+  test('a wave with every must rule proved and a should rule open is done, and its counts still hold the should rule (waves_on_time, ES§41)', () => {
+    const waves = [{ title: 'Wave A', start: '2026-10-10', end: '2026-10-20', workstreams: ['X'] }];
+    const workstreams = { X: { requirements: ['a', 'b', 'c'] } };
+    const requirements = [
+      { id: 'a', level: 'must', status: 'proved' },
+      { id: 'b', level: 'must', status: 'proved' },
+      { id: 'c', level: 'should', status: 'open' },
+    ];
+    const [state] = waveStates(waves, workstreams, requirements, '2026-10-15');
+    assert.equal(state.state, 'done');
+    assert.deepEqual([state.proved, state.total], [2, 3]);
+    const [open] = waveStates(waves, workstreams, [{ id: 'a', level: 'must', status: 'open' }], '2026-10-15');
+    assert.equal(open.state, 'now');
+    const [only] = waveStates(waves, workstreams, [{ id: 'c', level: 'should', status: 'open' }], '2026-10-15');
+    assert.equal(only.state, 'now', 'a wave of should rules only is decided by them');
+  });
+
   test('marks the first release of each minor version on the roadmap, and counts the releases under each wave', () => {
     const waves = [
       { title: 'Wave A', start: '2026-10-01', end: '2026-10-10', workstreams: [] },
