@@ -16,9 +16,9 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **75 sections**, one page each.
-- **1357 rules**, each with its level, section, slice and words.
-- **1096 tests**, each with its file, place and status.
-- **2889 links**, written under the thing they leave.
+- **1379 rules**, each with its level, section, slice and words.
+- **1118 tests**, each with its file, place and status.
+- **2933 links**, written under the thing they leave.
 - **40 open questions**, on the [other things](other.md) page.
 
 ## The forms used
@@ -120,7 +120,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§74 Ethos rules from the neurodivergence report](section-74.md): 10 rules, 10 tests
 - [ES§75 Ask the graph: filters and highlights from plain words](section-75.md): 11 rules, 11 tests
 - [ES§76 The whiteboard first: build a graph from nothing](section-76.md): 5 rules, 5 tests
-- [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 111 rules, 111 tests
+- [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 133 rules, 133 tests
 
 ### Other
 

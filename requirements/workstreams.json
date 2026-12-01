@@ -1700,5 +1700,33 @@
     "requirements": [
       "bends_named_lens_saved"
     ]
+  },
+  "SN16": {
+    "title": "Motion to traverse and edit",
+    "size": "L",
+    "requirements": [
+      "motion_one_table",
+      "motion_view_names_moves",
+      "motion_from_difference",
+      "found_graph_still",
+      "motion_one_driver",
+      "motion_controls_everywhere",
+      "motion_stops_for_person",
+      "edit_shows_at_once",
+      "edit_leaves_trace",
+      "edit_out_of_view_said",
+      "proposal_stepped",
+      "undo_shows_what_went_back",
+      "motion_still_equal",
+      "motion_three_levels",
+      "motion_by_hand_stays",
+      "motion_spoken_once",
+      "motion_staged",
+      "motion_budget",
+      "screen_change_keeps_selection",
+      "motion_one_speed",
+      "history_scrubbed_in_changes",
+      "motion_set_directly"
+    ]
   }
 }

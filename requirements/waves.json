@@ -700,16 +700,25 @@
       ]
     },
     {
-      "title": "Roger’s held changes, after all waves",
+      "title": "Wave 52 · Held: motion to traverse and edit",
       "start": "2027-08-28",
-      "end": "2027-09-04",
+      "end": "2027-09-24",
+      "estimate": true,
+      "workstreams": [
+        "SN16"
+      ]
+    },
+    {
+      "title": "Roger’s held changes, after all waves",
+      "start": "2027-09-25",
+      "end": "2027-10-02",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
-        "start": "2027-08-14",
-        "end": "2027-08-21",
+        "start": "2027-08-28",
+        "end": "2027-09-04",
         "replaced": "2026-12-01",
-        "why": "Wave 51 added: the owner's decision of 1 Dec 2026 (the fisheye and its kin renamed bends)"
+        "why": "Wave 52 added: the owner's decisions of 1 Dec 2026 (motion to traverse and edit)"
       }
     }
   ]
