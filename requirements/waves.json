@@ -234,7 +234,8 @@
         "BF1",
         "AQ5",
         "X2"
-      ]
+      ],
+      "late_reason": "Carried over: the 30 Nov to 2 Dec 2026 sprint went to the notation, the host gates and the semantic layers design. Picked up after the sprint."
     },
     {
       "title": "Wave 14 · Slice 9 web, corporate and iOS",
@@ -258,7 +259,8 @@
         "end": "2027-03-28",
         "replaced": "2026-10-19",
         "why": "re-baselined to the measured rate"
-      }
+      },
+      "late_reason": "Carried over: the 30 Nov to 2 Dec 2026 sprint went to the notation, the host gates and the semantic layers design. Picked up after the sprint."
     },
     {
       "title": "Wave 15 · Obsidian community release",
@@ -284,7 +286,8 @@
         "SN3",
         "RL1",
         "RP1"
-      ]
+      ],
+      "late_reason": "Held: it waits for the owner's go-ahead, and is re-dated when released. The dates only keep the order."
     },
     {
       "title": "Wave 17 · Held: calculated values and the table view",
@@ -337,7 +340,8 @@
         "end": "2027-04-25",
         "replaced": "2026-10-19",
         "why": "re-baselined to the measured rate"
-      }
+      },
+      "late_reason": "Held: it waits for the owner's go-ahead, and is re-dated when released. The dates only keep the order."
     },
     {
       "title": "Wave 22 · Held: whiteboard brainstorming and working together",
