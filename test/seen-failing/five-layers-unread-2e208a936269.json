@@ -1,0 +1,6 @@
+{
+  "file": "packages/sync/test/five-layers-unread.test.js",
+  "test": "five_layer_stack > the engine shows an unreadable line as a problem, never refusing it or stopping it replicating",
+  "seen_failing_first": false,
+  "evidence": "The engine change that keeps an unreadable line landed in PR 2583, with the five_layer_stack rule reworded and its test planned. This follow-up writes the test that proves the new words, so it passes against its parent; the first test of the change failed first in that PR."
+}

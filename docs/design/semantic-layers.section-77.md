@@ -48,7 +48,7 @@ layer {Property, values: Layer}
 // Lists is the taxonomy: lists of values, and entries under entries.
 Level: must, should, may
 Where: repo, outside the repo
-Status: written, planned, partial
+Status: written, partial, planned
 Layer: semantic layer, taxonomy, ontology, semantic model, presentation, knowledge graph
 ```
 
