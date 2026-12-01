@@ -170,6 +170,9 @@ function reachesEverything(base) {
  */
 const commonDir = () => resolve(ROOT, git('rev-parse', '--git-common-dir'));
 
+/** The machine-wide lock of a whole-suite run, one for every worktree. scripts/post-merge-tests.mjs takes the same one. */
+export const suiteLock = () => join(commonDir(), 'thoughtknot-locks', 'whole-suite');
+
 /**
  * The key of a run of `steps` on this checkout, or null when the checkout has changes not committed. It names the
  * committed tree, every step's command, Node's version and the system, so any change to one is a run of its own.
@@ -251,7 +254,7 @@ async function main() {
     for (const w of plan.warnings) console.error(`pre-push: WARNING: ${w}`);
     return 0;
   }
-  const lock = join(commonDir(), 'thoughtknot-locks', 'whole-suite');
+  const lock = suiteLock();
   for (const stage of plan.stages) {
     const heavy = stage.some(([label]) => label === SUITE_STEP);
     const go = () => runStage(stage);
