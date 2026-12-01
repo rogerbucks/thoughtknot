@@ -1593,7 +1593,10 @@
       "new_kind_apart",
       "proposal_shows_line",
       "ai_refusal_in_words",
-      "mcp_ask_and_propose"
+      "mcp_ask_and_propose",
+      "proposal_marked_by_code",
+      "layer_proposer_waits",
+      "proposal_counts_on_device"
     ]
   },
   "SN6": {
@@ -1621,7 +1624,8 @@
       "numbers_tab_cards",
       "loop_shown_on_picture",
       "find_by_any_name",
-      "list_offered_from_levels"
+      "list_offered_from_levels",
+      "views_read_found_graph"
     ]
   },
   "SN8": {
@@ -1688,6 +1692,13 @@
     "size": "S",
     "requirements": [
       "rename_kinds_storyline"
+    ]
+  },
+  "SN15": {
+    "title": "Renames: bends and lens",
+    "size": "S",
+    "requirements": [
+      "bends_named_lens_saved"
     ]
   }
 }
