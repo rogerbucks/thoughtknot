@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 132 rules and 132 tests, with 264 links. A test shared by two sections is listed
+This section holds 133 rules and 133 tests, with 266 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -545,6 +545,10 @@ history scrubbed in changes is a Requirement with section: "77", slice: 10, leve
 history scrubbed in changes -> section 77 : part of
 history scrubbed in changes -> test history scrubbed in changes : proved by
 
+motion set directly is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A person must be able to set the motion level, speed and traces directly, in a Motion group in Settings and with a quick switch for the level on the card's bar, each with a preview and one-step undo and without changing any other part of the preset. The device's reduced motion still wins. (docs/design/semantic-layers-motion.md)."
+motion set directly -> section 77 : part of
+motion set directly -> test motion set directly : proved by
+
 // the tests that prove them
 test layers named is a Test with proves: "the spec names the five layers and presentation, each with one plain sentence, and every requirement names one of them as the layer it serves", file: test/layers-named.test.js, where: repo, status: planned
 test layers no definition loop is a Test with proves: "a loop of definitions across layers is a problem that names every step of the loop, and nothing is worked out from it", file: test/layers-no-definition-loop.test.js, where: repo, status: planned
@@ -678,4 +682,5 @@ test motion budget is a Test with proves: "a move over budget falls to a cheaper
 test screen change keeps selection is a Test with proves: "a change of screen or layer keeps the selection, holds it in place where it can, and cross-fades the rest", file: test/screen-change-keeps-selection.test.js, where: repo, status: planned
 test motion one speed is a Test with proves: "one speed setting scales every move and is saved and recalled in the preset, glides scale by distance and stories run slower", file: test/motion-one-speed.test.js, where: repo, status: planned
 test history scrubbed in changes is a Test with proves: history is scrubbed in the changes view with the shared controls once the found graph exists, file: test/history-scrubbed-in-changes.test.js, where: repo, status: planned
+test motion set directly is a Test with proves: "the Motion group sets level, speed and traces with a preview and one-step undo and changes nothing else in the preset, the quick switch on the card sets the level, and the device's reduced motion still wins", file: test/motion-set-directly.test.js, where: repo, status: planned
 ```

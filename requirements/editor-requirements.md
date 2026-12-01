@@ -1479,6 +1479,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (screen_change_keeps_selection:Requirement {section: '77', slice: 10, level: 'must', layer: 'presentation', rule: 'A change of screen or of layer must keep the selection and keep it in place where the new picture allows, and the rest must cross-fade. There is no full morph between screens. (docs/design/semantic-layers-motion.md).'}),
 (motion_one_speed:Requirement {section: '77', slice: 10, level: 'should', layer: 'presentation', rule: 'Motion should have one speed for everything, slow, usual or fast, saved in the preset. Glides stay short and scale by distance, and stories keep a slower pace. (docs/design/semantic-layers-motion.md).'}),
 (history_scrubbed_in_changes:Requirement {section: '77', slice: 10, level: 'should', layer: 'presentation', rule: 'History should be scrubbed in the changes view, after the found graph exists. (docs/design/semantic-layers-motion.md).'}),
+(motion_set_directly:Requirement {section: '77', slice: 10, level: 'must', layer: 'presentation', rule: 'A person must be able to set the motion level, speed and traces directly, in a Motion group in Settings and with a quick switch for the level on the card\'s bar, each with a preview and one-step undo and without changing any other part of the preset. The device\'s reduced motion still wins. (docs/design/semantic-layers-motion.md).'}),
 // ── Tests ──
 (test_layout_parity:Test {proves: 'the core layout source matches graph_svg.py for every vault graph', where: 'outside the repo', status: 'written'}),
 (test_python_nudges:Test {proves: 'graph_svg.py honours every nudge of the style graph exactly as the core does, so a nudged graph lays out byte for byte the same in Python and in the plugin', file: 'python/graph_spec/tests/test_graph_svg_nudges.py', where: 'repo', status: 'written'}),
@@ -2605,6 +2606,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (test_screen_change_keeps_selection:Test {proves: 'a change of screen or layer keeps the selection, holds it in place where it can, and cross-fades the rest', file: 'test/screen-change-keeps-selection.test.js', where: 'repo', status: 'planned'}),
 (test_motion_one_speed:Test {proves: 'one speed setting scales every move and is saved and recalled in the preset, glides scale by distance and stories run slower', file: 'test/motion-one-speed.test.js', where: 'repo', status: 'planned'}),
 (test_history_scrubbed_in_changes:Test {proves: 'history is scrubbed in the changes view with the shared controls once the found graph exists', file: 'test/history-scrubbed-in-changes.test.js', where: 'repo', status: 'planned'}),
+(test_motion_set_directly:Test {proves: 'the Motion group sets level, speed and traces with a preview and one-step undo and changes nothing else in the preset, the quick switch on the card sets the level, and the device\'s reduced motion still wins', file: 'test/motion-set-directly.test.js', where: 'repo', status: 'planned'}),
 // ── Open questions ──
 (q_01_ai_interface:Question {num: 'Q-01', slice: 8, text: 'How does the graph mesh connect to external AI tools: through MCP, an API, or file export?', answer: 'Through MCP: a local MCP server built from the library release, with an MCP App for drawing graphs and taking decisions in Claude (mcp_app); an API or file export may follow.', answered: '2026-10-19'}),
 (q_02_distribution:Question {num: 'Q-02', slice: 9, text: 'How is the open-source library distributed and versioned?', answer: 'GitHub releases only, with semantic version tags, and never npm (lib_github_release).', answered: '2026-10-16'}),
@@ -4784,6 +4786,8 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (motion_one_speed)-[:PROVED_BY]->(test_motion_one_speed),
 (history_scrubbed_in_changes)-[:PART_OF]->(section_77),
 (history_scrubbed_in_changes)-[:PROVED_BY]->(test_history_scrubbed_in_changes),
+(motion_set_directly)-[:PART_OF]->(section_77),
+(motion_set_directly)-[:PROVED_BY]->(test_motion_set_directly),
 (format_html_sandboxed)-[:PROVED_BY]->(test_format_html_sandboxed),
 (q_13_unrecovered_decisions)-[:BLOCKS]->(sibling_drafts),
 (q_13_unrecovered_decisions)-[:BLOCKS]->(corporate_filtered_views),

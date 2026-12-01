@@ -1725,7 +1725,8 @@
       "motion_budget",
       "screen_change_keeps_selection",
       "motion_one_speed",
-      "history_scrubbed_in_changes"
+      "history_scrubbed_in_changes",
+      "motion_set_directly"
     ]
   }
 }

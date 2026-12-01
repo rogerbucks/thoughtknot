@@ -667,6 +667,19 @@ One table in the core, beside the table of views that Part 2 proposed. Each entr
 - **Nothing large spins.** A layout is lined up before it glides, as now.
 - **A long move can be cut.** Any move over two seconds has a way to end it.
 
+### Where a person sets it
+
+Today the settings panel has no motion control. Motion changes only by picking a whole preset, mixing presets or
+editing a preset file. In code it is only "device" or "off" (`ViewChain` in `packages/core/src/view-presets.ts`).
+
+- **In Settings, one Motion group.** It holds three plain controls: level (full, calm, still), speed (slow, usual,
+  fast) and traces (on or off). Each changes the preset in use, with the existing preview and one-step undo
+  (`view_presets_predictable`), and can be saved as the person's own preset (`view_presets_own_save`).
+- **On the card's bar, one quick switch.** It sets full, calm or still, beside the play controls, so motion changes
+  without opening Settings. It works by keyboard, pointer, touch and screen reader, like the other controls.
+- **The device still wins** (`view_presets_os_wins`). A person may ask for less motion, never more than the device
+  allows.
+
 ## Performance: the design
 
 - **Before a move.** The driver counts what would move. Over the budget for the painter, it drops a step down the
@@ -1036,3 +1049,4 @@ takes its recommended answer.
 - **12. Motion in a block.** No. Story keeps its pace, and nothing else is written.
 - **13. Names.** Fly, glide, open and fold, arrive and leave, trace, step and flow. "Transition" stays for a process.
 - **14. Budgets.** Measured before step 2, on this Mac and one phone, in about 2 days.
+- **15. Setting motion directly.** A Motion group in Settings and a quick switch on the card's bar. Roger, 1 Dec 2026: "Yes, add it".
