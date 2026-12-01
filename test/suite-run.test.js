@@ -4,6 +4,7 @@
 // - The files running at once never pass the budget or the slots; one bigger than the budget runs alone.
 // - A failing test fails the run and is reported; a run that passes says so in one line.
 // - The weights it records keep each file's peak and leave out the small, quick files.
+// - CI's parts are split by measured time, and every file is in exactly one part, on the real suite too.
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -17,9 +18,13 @@ import {
   order,
   pick,
   pooled,
+  heard,
+  lastLine,
   recorded,
+  shardArg,
+  shardOf,
   suiteFiles,
-  watched,
+  tally,
 } from '../scripts/suite-run.mjs';
 import { path } from './repository/repo.js';
 
@@ -145,23 +150,46 @@ describe('the whole suite in one run', () => {
     assert.deepEqual(seen.at(-1), [], 'none at the end');
   });
 
-  test('fails when one file does not succeed', async () => {
-    async function* lane(events) {
-      for (const e of events) yield e;
-    }
-    const end = (success) => ({ type: 'test:summary', data: { success } });
-    const file = {
-      type: 'test:complete',
-      data: { nesting: 0, file: '/r/a.test.js', name: 'a.test.js', details: { duration_ms: 1500 } },
-    };
-    const outcome = { ended: 0, ok: true, seconds: {} };
-    const seen = [];
-    for await (const e of watched(lane([file, end(true), end(true)]), outcome, '/r')) seen.push(e);
-    assert.equal(seen.length, 3);
-    assert.deepEqual(outcome, { ended: 2, ok: true, seconds: { 'a.test.js': 1.5 } });
-    const failing = { ended: 0, ok: true, seconds: {} };
-    for await (const _ of watched(lane([end(true), end(false)]), failing, '/r'));
-    assert.deepEqual([failing.ended, failing.ok], [2, false]);
+  test('reads each file’s quiet report, and fails a file that ended without one, or exited badly with none', () => {
+    assert.deepEqual(heard('ok 3 tests, 1 skipped\n'), {
+      ended: true,
+      tests: 3,
+      failed: 0,
+      skipped: 1,
+      todo: 0,
+      text: '',
+    });
+    assert.deepEqual(heard('a.js:4  broken\n  expected: 1\nFAIL 1 of 5 tests\n'), {
+      ended: true,
+      tests: 5,
+      failed: 1,
+      skipped: 0,
+      todo: 0,
+      text: 'a.js:4  broken\n  expected: 1',
+    });
+    assert.equal(heard('half a report').ended, false);
+    const outcome = () => ({ files: 0, tests: 0, failed: 0, skipped: 0, todo: 0, ok: true, seconds: {} });
+    const passed = outcome();
+    assert.equal(tally(passed, { file: 'a.js', code: 0, signal: null, stdout: 'ok 2 tests\n', seconds: 1.5 }), '');
+    assert.deepEqual([passed.ok, passed.tests, passed.failed, passed.seconds['a.js']], [true, 2, 0, 1.5]);
+    assert.equal(lastLine(passed), 'ok 2 tests\n');
+    // stopped by a signal before it could report: a failure, named, with what it had said
+    const stopped = outcome();
+    const said = tally(stopped, { file: 'b.js', code: null, signal: 'SIGKILL', stdout: 'starting\n', seconds: 3 });
+    assert.match(
+      said,
+      /^b\.js {2}the file's run was stopped by SIGKILL without reporting a failing test, or its end\n/,
+    );
+    assert.match(said, /starting/);
+    assert.deepEqual([stopped.ok, stopped.failed], [false, 1]);
+    assert.equal(lastLine(stopped), 'FAIL 1 of 0 tests\n');
+    // a run that exits badly with every test passed fails too
+    const exited = outcome();
+    assert.match(
+      tally(exited, { file: 'c.js', code: 7, signal: null, stdout: 'ok 1 tests\n', seconds: 1 }),
+      /exited with code 7/,
+    );
+    assert.deepEqual([exited.ok, exited.failed], [false, 1]);
   });
 
   test('fails the run on a failing test, and reports it; passes with one line when all pass', () => {
@@ -203,5 +231,101 @@ describe('the whole suite in one run', () => {
       Object.values(weights).some((w) => w.mb >= 1000),
       'the heavy files are known',
     );
+  });
+});
+
+describe('the suite split over CI’s machines', () => {
+  /** Every part of `files` in `parts` parts, by `weights`. */
+  const split = (files, weights, parts) =>
+    Array.from({ length: parts }, (_, i) => shardOf(files, weights, i + 1, parts));
+  /** True when each file is in exactly one of `all`, and nothing else is. */
+  const once = (all, files) => assert.deepEqual(all.flat().sort(), [...new Set(files)].sort());
+
+  test('puts every file of the real suite in exactly one part, for any number of parts', () => {
+    const weights = JSON.parse(readFileSync(path('scripts/suite-weights.json'), 'utf8'));
+    const files = suiteFiles();
+    for (const parts of [1, 2, 3, 6, 7, 8]) once(split(files, weights, parts), files);
+  });
+
+  test('balances the parts by measured time, slowest first, a file not weighed included', () => {
+    const files = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const weights = { a: { s: 10 }, b: { s: 6 }, c: { s: 5 }, d: { s: 4 }, gone: { s: 99 } };
+    const all = split(files, weights, 2);
+    assert.deepEqual(all, [
+      ['a', 'd'],
+      ['b', 'c', 'e', 'f'],
+    ]);
+    once(all, files);
+    // more parts than files: the last parts are empty, and no file is in two
+    once(split(['a', 'b'], weights, 5), ['a', 'b']);
+    once(split(['a', 'a', 'b'], weights, 2), ['a', 'b']);
+    assert.deepEqual(split(['x', 'y', 'z'], {}, 1), [['x', 'y', 'z']]);
+  });
+
+  test('reads a part as N/M, and nothing else', () => {
+    assert.deepEqual(shardArg('2/7'), { n: 2, parts: 7 });
+    for (const bad of ['0/7', '8/7', '2', '2/0', '/7', 'a/b', '2/7/1', undefined])
+      assert.equal(shardArg(bad), null, bad);
+  });
+
+  test('runs its part of the files it is given, and keeps the full report', () => {
+    const pass = "import { test } from 'node:test';\ntest('fine', () => {});\n";
+    const names = ['test/a.test.js', 'test/b.test.js', 'test/c.test.js', 'test/d.test.js'];
+    const folder = scratch({
+      'package.json': '{"type":"module"}',
+      ...Object.fromEntries(names.map((n) => [n, `${noting(n)}${pass}`])),
+    });
+    const given = names.slice(0, 3);
+    for (const part of ['1/2', '2/2']) {
+      const r = spawnSync(
+        process.execPath,
+        [
+          path('scripts/suite-run.mjs'),
+          '--root',
+          folder,
+          '--shard',
+          part,
+          '--report',
+          join(folder, `${part[0]}.txt`),
+          ...given,
+        ],
+        { cwd: folder, encoding: 'utf8', env: CLEAN_ENV, timeout: 60000 },
+      );
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stdout, /^ok \d tests?\n$/);
+      assert.match(readFileSync(join(folder, `${part[0]}.txt`), 'utf8'), /✔ fine/);
+    }
+    const ran = readFileSync(join(folder, 'ran.log'), 'utf8').split('\n').filter(Boolean).sort();
+    assert.deepEqual(ran, given, 'each file given ran once, in one part, and no other file');
+    const bad = spawnSync(process.execPath, [path('scripts/suite-run.mjs'), '--root', folder, '--shard', '3/2'], {
+      encoding: 'utf8',
+      env: CLEAN_ENV,
+    });
+    assert.equal(bad.status, 2);
+  });
+
+  test('ends with a clear failure when a file’s process dies, and runs a file bigger than the budget alone', () => {
+    const pass = "import { test } from 'node:test';\ntest('fine', () => {});\n";
+    const dies = "import { test } from 'node:test';\ntest('dies', () => { process.kill(process.pid, 'SIGKILL'); });\n";
+    const folder = scratch({
+      'package.json': '{"type":"module"}',
+      'scripts/suite-weights.json': JSON.stringify({ 'test/big.test.js': { s: 9, mb: 99999 } }),
+      'test/big.test.js': pass,
+      'test/dies.test.js': dies,
+      'test/small.test.js': pass,
+    });
+    const run = (...files) =>
+      spawnSync(process.execPath, [path('scripts/suite-run.mjs'), '--root', folder, '--budget', '1000', ...files], {
+        encoding: 'utf8',
+        env: CLEAN_ENV,
+        timeout: 60000,
+      });
+    const big = run('test/big.test.js', 'test/small.test.js');
+    assert.equal(big.status, 0, big.stdout + big.stderr);
+    assert.match(big.stdout, /^ok 2 tests\n$/);
+    const died = run('test/dies.test.js', 'test/small.test.js');
+    assert.equal(died.status, 1, died.stdout + died.stderr);
+    assert.match(died.stdout, /test\/dies\.test\.js/);
+    assert.match(died.stdout, /FAIL \d+ of \d+ tests\n$/);
   });
 });

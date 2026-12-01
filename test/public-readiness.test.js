@@ -382,13 +382,10 @@ describe('the settings on GitHub', () => {
     assert.match(ci.test.join('\n'), /needs: \[plan, suite, coverage-shard\]\n\s+if: always\(\)/);
     assert.ok(runCommands(ci.test.join('\n')).some((r) => /^test "\$RESULT" = success$/m.test(r)));
     assert.match(ci.test.join('\n'), /RESULT: \$\{\{ needs\.suite\.result \}\}/);
-    // the suite in seven parts, each printing only its failures and keeping the full report as a file
-    const run = runCommands(ci.suite.join('\n')).find((r) => r.startsWith('npm test'));
-    assert.match(run, /--test-shard="\$SHARD\/\$SHARDS" --test-reporter=\.\/scripts\/quiet-reporter\.mjs /);
-    assert.match(
-      run,
-      /--test-reporter-destination=stdout --test-reporter=spec --test-reporter-destination=test-report\.txt \$TESTS$/,
-    );
+    // the suite in seven parts, split by measured time. Each prints only its failures and keeps the full report.
+    const run = runCommands(ci.suite.join('\n')).find((r) => r.includes('scripts/suite-run.mjs'));
+    assert.match(run, /^node scripts\/run-ceiling\.mjs node scripts\/suite-run\.mjs /);
+    assert.match(run, /--shard "\$SHARD\/\$SHARDS" --report test-report\.txt \$TESTS$/);
     assert.match(ci.suite.join('\n'), /shard: \[1, 2, 3, 4, 5, 6, 7\]/);
     assert.ok(REQUIRED_CHECKS.includes('public-readiness'));
     assert.ok(REQUIRED_CHECKS.includes('dependency-review'));

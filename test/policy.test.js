@@ -283,7 +283,9 @@ describe('GitHub Actions', () => {
     const ci = read('.github/workflows/ci.yml');
     assert.match(block(ci.split('\n'), 'on', 0).join('\n'), /pull_request:/);
     const runs = runCommands(ci);
-    for (const re of [/^npm test\b/, /^npm run typecheck\b/, /^npm run build\b/]) {
+    // the suite runs through scripts/suite-run.mjs, split over CI's machines by measured time
+    const suite = /^(npm test\b|node scripts\/run-ceiling\.mjs node scripts\/suite-run\.mjs )/;
+    for (const re of [suite, /^npm run typecheck\b/, /^npm run build\b/]) {
       assert.ok(
         runs.some((r) => re.test(r)),
         String(re),
