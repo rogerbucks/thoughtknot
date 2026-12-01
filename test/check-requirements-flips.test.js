@@ -291,6 +291,124 @@ describe('a hand change to the requirements copy', () => {
   });
 });
 
+describe('a test shown with no evidence (ES§12, requirements_checked_in_ci)', () => {
+  const PARTIAL = PLANNED.replace("'planned'", "'partial'");
+  const partialBase = () => replaced(base(), PLANNED, PARTIAL);
+  const run = (head, changed, from = partialBase()) => refusedChanges(from, head, { exists: there, changed });
+  const FILE = 'packages/obsidian/test/fixture-a.test.js';
+
+  test('a partial test flipped to written is refused unless its file is part of the change', () => {
+    const head = replaced(partialBase(), PARTIAL, WRITTEN);
+    const problems = run(head, new Set(['README.md']));
+    assert.deepEqual(kinds(problems), ['no-evidence']);
+    assert.match(problems[0].message, /test_fixture_a.*partial to written/);
+    assert.deepEqual(run(head, new Set([FILE])), []);
+    assert.deepEqual(run(head, null), [], 'with no list of changed files nothing is asked');
+  });
+
+  test('a folder named for a test counts when a file under it changed', () => {
+    const folder = "file: 'packages/obsidian/test/', where: 'repo', status";
+    const from = replaced(partialBase(), `file: '${FILE}', where: 'repo', status`, folder);
+    const head = replaced(from, `${folder}: 'partial'`, `${folder}: 'written'`);
+    assert.deepEqual(kinds(run(head, new Set(['x.md']), from)), ['no-evidence']);
+    assert.deepEqual(run(head, new Set(['packages/obsidian/test/new.test.js']), from), []);
+  });
+
+  test('a new PROVED_BY link to an already written test is refused unless its file is part of the change', () => {
+    const link = '// ── Links ──\n(autocomplete)-[:PROVED_BY]->(test_abuse),\n';
+    const head = replaced(base(), '// ── Links ──\n', link);
+    const problems = refusedChanges(base(), head, { exists: there, changed: new Set(['README.md']) });
+    assert.deepEqual(kinds(problems), ['no-evidence']);
+    assert.match(problems[0].message, /test_abuse.*now proves autocomplete/);
+    const touched = new Set(['packages/core/test/abuse.test.js']);
+    assert.deepEqual(refusedChanges(base(), head, { exists: there, changed: touched }), []);
+  });
+
+  test('a flip and a new link to the same test are named once', () => {
+    const flipped = replaced(partialBase(), PARTIAL, WRITTEN);
+    const link = '// ── Links ──\n(autocomplete)-[:PROVED_BY]->(test_fixture_a),\n';
+    assert.deepEqual(kinds(run(replaced(flipped, '// ── Links ──\n', link), new Set())), ['no-evidence']);
+  });
+});
+
+describe('a written test left with no file (ES§12, requirements_checked_in_ci)', () => {
+  const ABUSE = "file: 'packages/core/test/abuse.test.js', where: 'repo', status: 'written'";
+
+  test('a file changed to one the repository lacks is refused, though the status is the same', () => {
+    const head = replaced(base(), ABUSE, ABUSE.replace('abuse.test.js', 'gone.test.js'));
+    const problems = refused(head, (rel) => !rel.endsWith('gone.test.js'));
+    assert.deepEqual(kinds(problems), ['missing-file']);
+    assert.match(problems[0].message, /test_abuse.*gone\.test\.js/);
+  });
+
+  test('a test moved out of the repository is refused, as it would have no file; one that stays in is accepted', () => {
+    const problems = refused(replaced(base(), ABUSE, ABUSE.replace("'repo'", "'outside the repo'")));
+    assert.deepEqual(kinds(problems), ['missing-file']);
+    assert.match(problems[0].message, /test_abuse.*moved from repo to outside the repo/);
+    assert.deepEqual(refused(replaced(base(), ABUSE, ABUSE.replace("'repo'", "'both'"))), []);
+  });
+
+  test('a file field emptied is refused', () => {
+    const head = replaced(base(), ABUSE, ABUSE.replace("file: 'packages/core/test/abuse.test.js'", "file: ''"));
+    assert.deepEqual(kinds(refused(head)), ['missing-file']);
+  });
+});
+
+describe('a reworded rule that reopens a finished wave (ES§41, waves_on_time)', () => {
+  const plan = (workstreams) => ({
+    waves: [
+      { title: 'Wave 1 · Done', workstreams: ['A'] },
+      { title: 'Wave 2 · Now', workstreams: ['B'] },
+    ],
+    workstreams,
+  });
+  const RULE = [
+    "(wave_rule:Requirement {section: '1', slice: 1, level: 'must', rule: 'The wave rule must hold.'}),",
+    "(test_wave_rule:Test {proves: 'it holds', file: 'packages/core/test/wave.test.js', where: 'repo', status: 'written'}),",
+  ].join('\n');
+  const LINK = '(wave_rule)-[:PROVED_BY]->(test_wave_rule),\n';
+  const from = () =>
+    replaced(
+      replaced(base(), '// ── Links ──\n', `// ── Links ──\n${LINK}`),
+      '// ── Tests ──\n',
+      `// ── Tests ──\n${RULE}\n`,
+    );
+  const partial = (text) =>
+    replaced(
+      text,
+      "wave.test.js', where: 'repo', status: 'written'",
+      "wave.test.js', where: 'repo', status: 'partial'",
+    );
+  const head = () => partial(replaced(from(), 'The wave rule must hold.', 'The wave rule may hold.'));
+  const go = (workstreams, text = head()) =>
+    refusedChanges(from(), text, { exists: there, named: 'wave_rule', plan: plan(workstreams) });
+  // wave_open is in no graph, so it is not proved and keeps its wave unfinished
+  const finished = { A: { requirements: ['wave_rule'] }, B: { requirements: [] } };
+
+  test('is refused, asking for the rule to move to a current workstream', () => {
+    const problems = go(finished);
+    assert.deepEqual(kinds(problems), ['reopens-wave']);
+    assert.match(problems[0].message, /Wave 1 · Done.*Move wave_rule to a current workstream/);
+  });
+
+  test('is accepted once the rule sits in a current workstream, or when the wave was not finished', () => {
+    assert.deepEqual(go({ A: { requirements: [] }, B: { requirements: ['wave_rule', 'wave_open'] } }), []);
+    const open = go({ A: { requirements: ['wave_rule', 'wave_open'] }, B: { requirements: [] } });
+    assert.ok(!open.some((p) => p.kind === 'reopens-wave'));
+  });
+
+  test('a level softened from must to should is a reword too', () => {
+    const soft = partial(
+      replaced(from(), "level: 'must', rule: 'The wave rule", "level: 'should', rule: 'The wave rule"),
+    );
+    const problems = refusedChanges(from(), soft, { exists: there, named: '', plan: plan(finished) });
+    assert.deepEqual(
+      problems.map((p) => p.kind),
+      ['reworded', 'reopens-wave'],
+    );
+  });
+});
+
 describe('across the move from the graph file to the note', () => {
   test('a base from before the move is read from the former graph file, so a flip back is still refused', () => {
     const dir = mkdtempSync(join(tmpdir(), 'flips-moved-'));

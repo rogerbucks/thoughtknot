@@ -10,6 +10,10 @@ const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from))
  */
 export function overdueWaves(states, today) {
   return states.filter(
-    (w) => w.state === 'late' && w.held !== true && !w.late_reason && daysBetween(w.end, today) > daysBetween(w.start, w.end) + 1,
+    (w) =>
+      w.state === 'late' &&
+      w.held !== true &&
+      !w.late_reason &&
+      daysBetween(w.end, today) > daysBetween(w.start, w.end) + 1,
   );
 }
