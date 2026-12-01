@@ -9,7 +9,6 @@ import { INTENT_SOURCE_WORDS } from './intent-source-words.ts';
 import { LENS_SOURCE_WORDS } from './lens-source-words.ts';
 import { PROCESS_SOURCE_WORDS } from './process-source-words.ts';
 import { PROFILE_SOURCE_WORDS } from './profile-source-words.ts';
-import { VIEW_LABEL_SOURCE_WORDS } from './view-label-source-words.ts';
 import { VIEW_SUPPORT_SOURCE_WORDS } from './view-support-source-words.ts';
 import { DETAIL_LEVELS_SOURCE_WORDS } from './detail-levels-source-words.ts';
 
@@ -20,7 +19,6 @@ export const VIEWS_SOURCE_WORDS = {
   ...PROCESS_SOURCE_WORDS,
   ...PROFILE_SOURCE_WORDS,
   ...VIEW_SUPPORT_SOURCE_WORDS,
-  ...VIEW_LABEL_SOURCE_WORDS,
   ...DETAIL_LEVELS_SOURCE_WORDS,
   // each of the five kinds of view, as a refusal names it (view-profile.ts)
   'views.kind.picked': 'a hand-picked set of things',
