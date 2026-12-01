@@ -431,6 +431,7 @@
       "name": "letters, digits and underscores, not starting with a digit (GN102 otherwise)",
       "block_name": "matched in any case; a block with no block name is Things",
       "unknown": "any other word after a separator is one problem, GN552, naming the nearest block name; it is never read as data",
+      "format_of": "formatOf (format_of in Python) reads the format of a block from its first line, with the separator rule above. It gives 2 for format 2 and format 2.N, 1 for format 1, format 1.N or none named, and the number for a newer one, as 3 for format 3. It judges the format alone: a block with any other fault in its header still has the format it names. The store switches on it, so a block in format 2 goes to the notation reader and any other to the GQL reader.",
       "words_kept": "excerpt, CHANGE SET, SCHEMA NAME, schema NAME and FROM … keep the meaning the GQL header gives them; only a block name, format, spec and for are read here"
     },
     "blocks": [
@@ -725,6 +726,52 @@
         "example": "[red, blue]"
       }
     ],
+    "stored": {
+      "about": "How a block of the notation is held in the store (editor spec §77, list_values_held; design docs/design/notation-to-store.md, decisions of the owner, 1 Dec 2026). Both readers follow it. A value is held as the GQL reader holds the same value, so a Things block and the GQL block that says the same hash alike.",
+      "graphs": {
+        "Things": "graph g, the graph a GQL data block of g fills",
+        "layer": "Kinds, Lists and Numbers are held in a layer graph keyed by the block name and the graph, as 'Kinds g'. The space means no GQL graph can have that name.",
+        "not_stored": [
+          "Questions",
+          "Story",
+          "Screen",
+          "Layout",
+          "Looks"
+        ]
+      },
+      "things": {
+        "key": "A thing's key is its name. The name as first written is props.id, and its kinds are its labels.",
+        "same_thing": "Within a graph, a notation name finds a stored thing whose id matches by nameKey: NFC, lower case, each run of spaces and underscores one space."
+      },
+      "links": {
+        "type": "A link keeps its type as first written, as works at, never WORKS_AT. Types are compared by nameKey.",
+        "untyped": "A link with no type is RELATES_TO in Things. Elsewhere the type is null, and the link stays on the layer graph.",
+        "fifth_part": "A link with direction one and no order is held as today, in four parts. Direction both or none, or a set order, adds a fifth part. An old link has none, so it hashes as before."
+      },
+      "values": {
+        "text": "a string",
+        "number": "the number the GQL reader makes from the same digits",
+        "boolean": "true or false",
+        "date": "the date value a GQL DATE gives",
+        "time": "a string, as 10:30, because the GQL profile has no time of day",
+        "link": "a string",
+        "list": "an array of held values, in written order; a list may hold lists, up to limits.group_nesting"
+      },
+      "list": {
+        "hash": "A value inside a list is normalised as a value outside one: a date in a list becomes ISO text. A list is compared by its items, in order.",
+        "gql_view": "A list is written as a GQL list literal, as tags: ['red', 'blue'].",
+        "old_blocks": "The GQL profile has no list literal, so a block in format 1 never holds a list and hashes as before."
+      },
+      "type": {
+        "things": "In Things, type is the person's own property: type: contractor is held as type: 'contractor'.",
+        "kinds": "In Kinds, a property called type says the value type of a property. It is held as value_type, so the two never meet.",
+        "rename": {
+          "block": "Kinds",
+          "from": "type",
+          "to": "value_type"
+        }
+      }
+    },
     "reading": {
       "about": "What a reader gives for one block: the same JSON from both, which the agreement cases hold. A thing or a link keeps the line it was first written on.",
       "shape": "{graph, block, format, things: [{name, kinds, props, line}], links: [{from, type, to, direction, props, order, line}], uses: [{name, version, address, line}], problems: [{line, code}]}, and GN552 also gives block, the nearest block name",
