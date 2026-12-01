@@ -15,6 +15,7 @@ const {
   NOTATION_LIMITS,
   GQL_START,
   nameKey,
+  formatOf,
 } = require('./notation/text.js');
 const { ReaderState, notationHeader, nearestBlock } = require('./notation/state.js');
 const { linesOf, readLine } = require('./notation/lines.js');
@@ -67,6 +68,7 @@ function readNotation(block) {
 
 module.exports = {
   readNotation,
+  formatOf,
   nameKey,
   nearestBlock,
   NOTATION_FORMAT,

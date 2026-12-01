@@ -119,6 +119,25 @@ def name_key(name: str) -> str:
     return strip(RUNS.sub(" ", unicodedata.normalize("NFC", name).lower()))
 
 
+def format_of(block: str) -> int:
+    """The format a block is written in, read from its first line with the notation header's
+    separator rule (grammar file, notation.header.format_of): 2 for format 2 and 2.N, 1 for
+    format 1 or none named, and the number for a newer one. It judges the format alone."""
+    first = next((line for line in block.split("\n") if strip(line)), None)
+    m = None if first is None else GRAPH_LINE.match(first)
+    if not m:
+        return 1
+    format = 1
+    for part in re.split("[·|]", m[1])[1:]:
+        f = FORMAT.match(strip(part))
+        if not f:
+            continue
+        format = int(f[1])
+        if format > NOTATION_FORMAT:
+            break
+    return format
+
+
 def _clean_name(s: str) -> str:
     """A name as written: trimmed, each tab and run of spaces one space."""
     return strip(SPACES.sub(" ", s))

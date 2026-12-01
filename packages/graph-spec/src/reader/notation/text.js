@@ -110,6 +110,26 @@ class Unread extends Error {
  * space, trimmed.
  * @param {string} name */
 const nameKey = (name) => trim(name.normalize('NFC').toLowerCase().replace(RUNS, ' '));
+/**
+ * The format a block is written in, read from its first line with the notation header's separator rule (grammar file,
+ * notation.header.format_of): 2 for format 2 and 2.N, 1 for format 1 or none named, and the number for a newer one. It
+ * judges the format alone, so a block with another fault in its header still has the format it names.
+ * @param {string} block @returns {number}
+ */
+function formatOf(block) {
+  const first = block.split('\n').find((l) => trim(l));
+  const m = first === undefined ? null : GRAPH_LINE.exec(first);
+  if (!m) return 1;
+  let format = 1;
+  for (const part of m[1].split(/[·|]/).slice(1)) {
+    const f = FORMAT.exec(trim(part));
+    if (!f) continue;
+    format = +f[1];
+    if (format > NOTATION_FORMAT) break;
+  }
+  return format;
+}
+
 /** A name as written: trimmed, each tab and run of spaces one space. @param {string} s */
 const cleanName = (s) => trim(s.replace(SPACES, ' '));
 
@@ -370,6 +390,7 @@ module.exports = {
   NO,
   Unread,
   nameKey,
+  formatOf,
   cleanName,
   indentOf,
   opensQuote,
