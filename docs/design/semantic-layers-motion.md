@@ -989,7 +989,7 @@ Read on 1 Dec 2026. "Full" was read whole. "Part" was read in part. "Summary" wa
 
 ## Questions for the owner
 
-Each has a recommended answer.
+Each has a recommended answer. The owner took all fourteen on 1 Dec 2026: see the next section.
 
 1. **Which option?** Recommended: option B. One motion table, one driver and one set of controls. Fairly sure.
 2. **Is motion a band?** Recommended: no. It is how each band changes, with no block and no tab. Fairly sure.
@@ -1015,3 +1015,24 @@ Each has a recommended answer.
     "Transition" stays for a process, as `hybrid_transitions` uses it. Guessing.
 14. **Should the budgets be measured before step 2?** Recommended: yes, on this Mac and one phone. About 2 days.
     Fairly sure.
+
+## Decided by the owner on 1 Dec 2026
+
+Roger, 1 Dec 2026, asked whether to accept all fourteen recommendations: "Yes, all 14". So each question above
+takes its recommended answer.
+
+- **1. Option.** Option B: one motion table, one driver and one set of controls.
+- **2. A band?** No. Motion is how each band changes, with no block and no tab.
+- **3. Levels.** Three: full, calm and still. The device's reduced motion gives calm.
+- **4. Zoom by hand.** It stays under reduced motion. Only zoom by the product stops. The words of
+  `view_motion_safe` change to say so.
+- **5. Traces.** Every edit leaves a trace for about four seconds. A preset may turn it off.
+- **6. Screen to screen.** The selection keeps its place and the rest cross-fades. No full morph.
+- **7. Proposals.** A proposal is stepped through like a story, with the same controls, and never by itself.
+- **8. Speed.** One speed for everything: slow, usual or fast, saved in the preset.
+- **9. Keys.** Decided in step 2, after listing what Space and the arrows do today.
+- **10. Glide length.** Glides stay short and scale by distance. Stories get a slower pace.
+- **11. History.** History is scrubbed in the changes view, after the found graph exists.
+- **12. Motion in a block.** No. Story keeps its pace, and nothing else is written.
+- **13. Names.** Fly, glide, open and fold, arrive and leave, trace, step and flow. "Transition" stays for a process.
+- **14. Budgets.** Measured before step 2, on this Mac and one phone, in about 2 days.
