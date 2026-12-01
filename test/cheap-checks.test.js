@@ -123,8 +123,12 @@ describe('a quiet test run', () => {
     const scripts = readJSON('package.json').scripts;
     assert.equal(scripts.test, 'node scripts/run-ceiling.mjs node --test --test-timeout=300000');
     assert.equal(scripts['test:ai'], `${scripts.test} --test-reporter=./scripts/quiet-reporter.mjs`);
-    // six files at once on CI's four cores: the files mostly wait on the processes they start
-    assert.ok(read('.github/workflows/ci.yml').includes('run: npm test -- --test-concurrency=6 '));
+    // six files at once on CI's four cores, under the same ceiling: the files mostly wait on the processes they start
+    assert.ok(
+      read('.github/workflows/ci.yml').includes(
+        'run: node scripts/run-ceiling.mjs node scripts/suite-run.mjs --slots 6 ',
+      ),
+    );
   });
 });
 

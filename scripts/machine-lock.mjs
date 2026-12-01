@@ -5,11 +5,21 @@
 //
 // The lock is a folder, made in one step, holding owner.json: the process that holds it and when it took it. A lock whose
 // process is gone, or older than STALE_MS, is taken over, so a run that was killed never blocks the next.
+// owner.json also notes when its process started. A process number the system has since given to another process then
+// does not count as the holder still running.
+//
+// A run waits at most WAIT_MS (Roger, 30 Nov 2026). Then it stops and fails, naming who holds the lock, so a stuck
+// holder is seen and dealt with by a person. It never runs without the lock, and never removes a lock still held.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** A lock held this long is taken to be left behind, whatever its process: longer than any whole run. */
 export const STALE_MS = 3 * 60 * 60 * 1000;
+/** How long a run waits for the lock before it stops, in ms: a whole run takes about 15 minutes, so several queued. */
+export const WAIT_MS = 90 * 60 * 1000;
+/** Two start times this close, in ms, are the same process's: the system gives them to the second. */
+const SAME_START_MS = 5000;
 /** How often a waiting run looks again, in ms. */
 export const POLL_MS = 2000;
 /** How often a waiting run says it is still waiting, in ms. */
@@ -25,6 +35,27 @@ export function alive(pid) {
   }
 }
 
+/** When process `pid` started, in ms since 1970, from `ps`; null when that cannot be told. */
+export function startedAt(pid) {
+  try {
+    const text = execFileSync('ps', ['-o', 'lstart=', '-p', String(pid)], {
+      encoding: 'utf8',
+      env: { ...process.env, LC_ALL: 'C' },
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    const at = Date.parse(text);
+    return Number.isFinite(at) ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+/** When this process started, in ms since 1970. */
+const myStart = () => Math.round(Date.now() - process.uptime() * 1000);
+
+/** The waiting run stopped at its limit, the lock still held by `held`. */
+export class LockWaitTimeout extends Error {}
+
 /** Who holds the lock in `dir`, from its owner.json, or null when it cannot be read. */
 export function owner(dir) {
   try {
@@ -34,30 +65,41 @@ export function owner(dir) {
   }
 }
 
-/** True when the lock `held` (its owner.json, or null) may be taken over at `now`: its process is gone, or it is stale. */
-export function abandoned(held, now = Date.now(), isAlive = alive) {
+/**
+ * True when the lock `held` (its owner.json, or null) may be taken over at `now`. Its process is gone, or it is stale.
+ * Or a process of that number runs, but it started at another time: the number was given to a new process.
+ */
+export function abandoned(held, now = Date.now(), isAlive = alive, startOf = startedAt) {
   if (!held || !Number.isInteger(held.pid)) return true;
-  return !isAlive(held.pid) || now - (held.since ?? 0) > STALE_MS;
+  if (!isAlive(held.pid) || now - (held.since ?? 0) > STALE_MS) return true;
+  if (!Number.isFinite(held.started)) return false;
+  const started = startOf(held.pid);
+  return started !== null && Math.abs(started - held.started) > SAME_START_MS;
 }
 
 /** Takes the lock in `dir` now if it is free or abandoned: true when taken. */
-export function tryLock(dir, me = { pid: process.pid, since: Date.now(), where: process.cwd() }, isAlive = alive) {
+export function tryLock(
+  dir,
+  me = { pid: process.pid, started: myStart(), since: Date.now(), where: process.cwd() },
+  isAlive = alive,
+  startOf = startedAt,
+) {
   try {
     mkdirSync(dir, { recursive: false });
   } catch (error) {
     if (error.code === 'ENOENT') {
       mkdirSync(join(dir, '..'), { recursive: true });
-      return tryLock(dir, me, isAlive);
+      return tryLock(dir, me, isAlive, startOf);
     }
     if (error.code !== 'EEXIST') throw error;
     const held = owner(dir);
     // a lock just made has no owner.json yet: give its maker the moment it needs
     if (!held && Date.now() - modified(dir) < 5000) return false;
-    if (!abandoned(held, Date.now(), isAlive)) return false;
+    if (!abandoned(held, Date.now(), isAlive, startOf)) return false;
     // another run may have taken it over since: only the lock that was read is removed
     if (JSON.stringify(owner(dir)) !== JSON.stringify(held)) return false;
     rmSync(dir, { recursive: true, force: true });
-    return tryLock(dir, me, isAlive);
+    return tryLock(dir, me, isAlive, startOf);
   }
   writeFileSync(join(dir, 'owner.json'), `${JSON.stringify(me)}\n`);
   return true;
@@ -77,19 +119,38 @@ export function unlock(dir, pid = process.pid) {
   if (owner(dir)?.pid === pid) rmSync(dir, { recursive: true, force: true });
 }
 
+/** Who holds the lock, in words: its process, its folder and since when. */
+export function holder(held) {
+  if (!held) return 'a run that has not yet written its name';
+  const since = Number.isFinite(held.since) ? `, since ${new Date(held.since).toISOString()}` : '';
+  return `process ${held.pid ?? 'unknown'}${held.where ? ` in ${held.where}` : ''}${since}`;
+}
+
 /**
  * Waits for the lock in `dir`, then holds it while `work` runs, and gives it back however `work` ends. `say` is told
- * once when the wait starts and each minute after, naming who holds it.
+ * once when the wait starts and each minute after, naming who holds it. After `limit` ms it stops waiting: it throws
+ * LockWaitTimeout, naming the holder, and `work` never runs.
  */
-export async function withLock(dir, work, { say = () => {}, poll = POLL_MS, wait = sleep } = {}) {
-  const started = Date.now();
+export async function withLock(
+  dir,
+  work,
+  { say = () => {}, poll = POLL_MS, wait = sleep, limit = WAIT_MS, now = Date.now, take = tryLock } = {},
+) {
+  const started = now();
   let said = 0;
-  while (!tryLock(dir)) {
-    const waited = Date.now() - started;
-    if (!said || waited - said >= SAY_EVERY_MS) {
+  while (!take(dir)) {
+    const waited = now() - started;
+    if (waited >= limit) {
       const held = owner(dir);
+      throw new LockWaitTimeout(
+        `waited ${Math.round(waited / 60000)} minutes for another run on this machine, and stopped. ` +
+          `The lock is held by ${holder(held)}. When that run ends, push again. ` +
+          `If that process is not a test run, end it, or remove ${dir} once it is gone.`,
+      );
+    }
+    if (!said || waited - said >= SAY_EVERY_MS) {
       say(
-        `waiting for another run on this machine to finish (process ${held?.pid ?? 'unknown'}${held?.where ? `, ${held.where}` : ''}), ${Math.round(waited / 1000)} s so far`,
+        `waiting for another run on this machine to finish (${holder(owner(dir))}), ${Math.round(waited / 1000)} s so far`,
       );
       said = waited || 1;
     }

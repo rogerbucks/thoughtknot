@@ -174,7 +174,7 @@ describe('a baseline committed worse than its parent’s', () => {
   });
 
   test('every workflow job that runs the suite checks out the full history, as the tests-first records need it', () => {
-    const runsSuite = (text) => runCommands(text).some((r) => /quality-metrics\.mjs|npm test\b/.test(r));
+    const runsSuite = (text) => runCommands(text).some((r) => /quality-metrics\.mjs|npm test\b|suite-run\.mjs/.test(r));
     const suiteJobs = [];
     for (const file of readdirSync(join(ROOT, '.github/workflows')).filter((f) => /\.ya?ml$/.test(f))) {
       const all = jobs(read(`.github/workflows/${file}`));
