@@ -355,6 +355,7 @@ export const KEPT = {
     'Offer a kind of thing and a name for the board items that are things, and links between the items that relate.',
     'Answer with JSON only, and no other text: {"things": [ ... ], "links": [ ... ]}, each like this:',
     '"certainty" is one of: {}. "read" names the board items you read to decide.',
+    'Never offer a kind of Person, Organization, SoftwareAgent, Model or Step: only the editor writes who made a change.',
     'Leave out any item you cannot judge. Nothing you offer is written until a person accepts it.',
   ],
   // what the model is told when it is asked for a board of views, which only the model reads (ES§45)

@@ -46,8 +46,8 @@ const textsOf = (n) => gqlBlocks(n).map((b) => b.text);
 
 const ANSWER = {
   things: [
-    { item: 's1', kind: 'Person', name: 'Dana', certainty: 'likely', reason: 'a first name', read: ['s1'] },
-    { item: 's2', kind: 'Person', name: 'Eli Ng', certainty: 'very-likely', reason: 'a full name', read: ['s2'] },
+    { item: 's1', kind: 'Team', name: 'Dana', certainty: 'likely', reason: 'a first name', read: ['s1'] },
+    { item: 's2', kind: 'Team', name: 'Eli Ng', certainty: 'very-likely', reason: 'a full name', read: ['s2'] },
   ],
   links: [{ from: 's1', to: 's2', type: 'works with', certainty: 'likely', reason: 'joined', read: ['s1', 's2'] }],
 };
@@ -102,7 +102,7 @@ describe('the answer is a proposal, taken whole or not at all', () => {
     assert.equal(proposal.provenance.by.kind, 'model');
     assert.deepEqual(
       proposal.changes.map((c) => c.gql),
-      ["(dana:Person {name: 'Dana'})", "(eli_ng:Person {name: 'Eli Ng'})", '(dana)-[:WORKS_WITH]->(eli_ng)'],
+      ["(dana:Team {name: 'Dana'})", "(eli_ng:Team {name: 'Eli Ng'})", '(dana)-[:WORKS_WITH]->(eli_ng)'],
     );
     assert.match(proposal.changes[0].reason, /read board items s1.*likely.*a first name/);
     const note = noteWithProposal(NOTE, proposal);
@@ -123,12 +123,46 @@ describe('the answer is a proposal, taken whole or not at all', () => {
       return sendPrepared(prepared, confirmSend(prepared), { transport, key: null, now: CLOCK });
     };
     const thing = (o) => ({
-      things: [{ item: 's1', kind: 'Person', name: 'Dana', certainty: 'likely', reason: 'r', ...o }],
+      things: [{ item: 's1', kind: 'Team', name: 'Dana', certainty: 'likely', reason: 'r', ...o }],
     });
     assert.match((await refused(thing({ item: 's2' }))).failed, /not sent/);
     assert.match((await refused(thing({ certainty: undefined }))).failed, /certainty/);
     assert.match((await refused(thing({ reason: undefined }))).failed, /rests on/);
     assert.match((await refused({ ...thing({}), edit: 'remove ann' })).failed, /something else/);
     assert.match((await refused({ things: [] })).failed, /nothing new/);
+  });
+});
+
+describe('the board AI asks the one author check (author_ban_one_check)', () => {
+  const refusedWith = async (answer) => {
+    const prepared = prepare();
+    const { transport } = replying(answer);
+    return sendPrepared(prepared, confirmSend(prepared), { transport, key: null, now: CLOCK });
+  };
+  const thing = (kind) => ({
+    things: [{ item: 's1', kind, name: 'Dana', certainty: 'likely', reason: 'r', read: ['s1'] }],
+  });
+  const link = (type) => ({
+    things: [
+      { item: 's1', kind: 'Team', name: 'Dana', certainty: 'likely', reason: 'r', read: ['s1'] },
+      { item: 's2', kind: 'Team', name: 'Eli Ng', certainty: 'likely', reason: 'r', read: ['s2'] },
+    ],
+    links: [{ from: 's1', to: 's2', type, certainty: 'likely', reason: 'r', read: ['s1', 's2'] }],
+  });
+
+  test('a thing of an author kind, in any spelling, is refused whole, naming the item', async () => {
+    for (const kind of ['Person', 'PERSON', 'Soft_Ware_Agent', 'Organisation', 'model', 'Step']) {
+      const got = await refusedWith(thing(kind));
+      assert.match(got.failed, /Item 1 of the answer is of a kind only the editor writes/, kind);
+    }
+    assert.ok('proposal' in (await refusedWith(thing('Team'))), 'a kind that is not an author is taken');
+  });
+
+  test('a link of a provenance type, in any spelling, is refused whole, naming the item', async () => {
+    for (const type of ['wasAttributedTo', 'Was_Attributed_To', 'HAD_PLAN', 'associated__with']) {
+      const got = await refusedWith(link(type));
+      assert.match(got.failed, /Link 1 of the answer is of a type only the editor writes/, type);
+    }
+    assert.ok('proposal' in (await refusedWith(link('mentors'))), 'a type that is not provenance is taken');
   });
 });
