@@ -38,7 +38,8 @@ export const FORMER_REQUIREMENTS = 'requirements/editor-requirements.gql';
 // The slice being built: its requirements, and every earlier slice's, must each be named by a test. It is set by hand
 // here and pinned by test/requirements.test.js. Raising it is the owner's call: later slices have drift, listed in
 // quality/requirements-drift.json. The mirror's slices (project-mirror.yml) are every slice the requirements hold.
-export const CURRENT_SLICE = 3;
+// Slices 1 to 8 are done. Slice 9 is the slice that waves 13 and 14 build.
+export const CURRENT_SLICE = 9;
 export const BANNER = [
   '// graph: editor_requirements · SOURCE',
   "// The editor's requirements graph, the one source: edit it here, in a pull request. A test only moves forward.",
