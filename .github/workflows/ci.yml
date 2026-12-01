@@ -168,6 +168,11 @@ jobs:
         run: node scripts/check-requirements-flips.mjs --merge-base-of "$BASE" --named "$BODY"
       # the requirements and the tests may not drift further apart: each list in quality/requirements-drift.json only shrinks
       - run: node scripts/requirements-drift.mjs
+      # and a list may not grow against the merge base, so running --update cannot loosen the ratchet
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: node scripts/requirements-drift.mjs --merge-base-of "$BASE"
       - run: npm run build
 
   # Each package's share of lines the tests run, held to its baseline on a pull request that touches a package (CODE-3).

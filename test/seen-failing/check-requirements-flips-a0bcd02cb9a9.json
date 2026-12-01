@@ -1,0 +1,6 @@
+{
+  "file": "test/check-requirements-flips.test.js",
+  "test": "a reworded rule that reopens a finished wave (ES§41, waves_on_time) > is accepted once the rule sits in a current workstream, or when the wave was not finished",
+  "seen_failing_first": false,
+  "evidence": "An acceptance case: the old code accepted every reword, so it passed first. The next commit adds the refusal of the same reword in a finished wave, which fails against the old code."
+}

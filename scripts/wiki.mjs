@@ -75,20 +75,30 @@ function counted(ids, requirements) {
   return { proved: of.filter((r) => r.status === 'proved').length, total: of.length };
 }
 
-/** Each wave with its counts and its state: done (every requirement proved), now (today falls in it) or later. */
+/** Whether a rule decides if a wave is done: only a must rule does. A record with no level counts as a must. */
+export const gates = (r) => r.level === undefined || r.level === 'must';
+
+/**
+ * Each wave with its counts and its state: done (every must rule proved), now (today falls in it) or later. The counts
+ * `proved` and `total` still hold every rule, should and may ones too, for the progress figures. Only the must rules
+ * decide whether the wave is done (ES§41, waves_on_time).
+ */
 export function waveStates(waves, workstreams, requirements, today) {
   return waves.map((w) => {
     const ids = w.workstreams.flatMap((k) => workstreams[k]?.requirements ?? []);
     const { proved, total } = counted(ids, requirements);
+    const must = counted(ids, requirements.filter(gates));
+    // a wave of should rules only has no must rule to decide it, so all of its rules do
+    const decided = must.total ? must : { proved, total };
     const state =
-      total && proved === total
+      decided.total && decided.proved === decided.total
         ? 'done'
         : today >= w.start && today <= w.end
           ? 'now'
           : today > w.end
             ? 'late'
             : 'later';
-    return { ...w, proved, total, state };
+    return { ...w, held: w.held === true, proved, total, state };
   });
 }
 
@@ -184,7 +194,8 @@ export function renderWiki({
   const questions = readQuestions(requirementsText);
   const waveList = waveStates(waves, workstreams, requirements, today);
   const current =
-    waveList.find((w) => w.state === 'now' || w.state === 'late') ?? waveList.find((w) => w.state === 'later');
+    waveList.find((w) => !w.held && (w.state === 'now' || w.state === 'late')) ??
+    waveList.find((w) => !w.held && w.state === 'later');
   const version = Object.keys(versions).at(-1);
   const proved = requirements.filter((r) => r.status === 'proved').length;
   const open = questions.filter((q) => !q.answer);

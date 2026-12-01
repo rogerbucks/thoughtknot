@@ -4,7 +4,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 `gql` block below, and the words around it are for people.
 
 - **Change it here**, in a pull request. Add a requirement as soon as it is agreed.
-- **A test only moves forward.** It goes from planned to partial to written, never back.
+- **A test moves forward**, from planned to partial to written. It moves back only when its rule's words change. Each written test of the old words is then marked partial in the same change (test_record_follows_rule).
 - **Every tool reads this note.** The checks, the slice board, the wiki and the GitHub mirror all read the block below.
   Run `node scripts/check-requirements.mjs` to check it.
 

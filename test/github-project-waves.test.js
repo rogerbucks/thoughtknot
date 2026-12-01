@@ -252,9 +252,31 @@ describe('the real waves file', () => {
     assert.deepEqual(plan.waves[at].workstreams, ['R2']);
     assert.ok(plan.waves[at].start > plan.waves[at - 1].end);
     // Roger, 17 Oct 2026: what he adds later goes after R2, in waves titled “· Held:”, and only there.
-    const held = (w) => w.title.includes('· Held:');
+    // The flag is read, not the title word (waves_on_time, ES§41).
+    const held = (w) => w.held === true;
     assert.ok(plan.waves.slice(at + 1, -1).every(held), 'every wave between R2 and the placeholder is held');
     assert.ok(!plan.waves.slice(0, at).some(held), 'no held wave comes before R2');
+  });
+
+  test('keeps the title word Held and the held flag in agreement, for a wave not released (waves_on_time, ES§41)', () => {
+    for (const w of plan.waves.filter((w) => w.released === undefined))
+      assert.equal(/\bheld\b/i.test(w.title), w.held === true, w.title);
+  });
+
+  test('refuses a held flag that is not true or false, and a wave both held and released (waves_on_time, ES§41)', () => {
+    const one = (extra) =>
+      readWaves(
+        JSON.stringify({
+          milestones: 'each wave',
+          waves: [{ title: 'W', start: '2026-01-01', end: '2026-01-02', estimate: true, workstreams: [], ...extra }],
+        }),
+        {},
+      );
+    assert.throws(() => one({ held: 'yes' }), /held must be true or false/);
+    assert.throws(() => one({ held: true, released: '2026-02-01', released_by: 'Roger' }), /held and released/);
+    assert.throws(() => one({ released: '2026-02-01' }), /released_by "Roger"/);
+    assert.equal(one({ held: true }).waves[0].held, true);
+    assert.equal(one({ released: '2026-02-01', released_by: 'Roger' }).waves[0].released, '2026-02-01');
   });
 
   test('keeps the earlier plan of every wave planned again from 19 Oct 2026, and every workstream has a size', () => {

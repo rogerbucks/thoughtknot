@@ -11,6 +11,12 @@
 //   node scripts/requirements-drift.mjs           what is wrong, one line each (exit 1), or the counts.
 //   node scripts/requirements-drift.mjs --update  rewrite the list from the repository as it is.
 //   node scripts/requirements-drift.mjs --report  the counts as markdown, for the weekly report (never exits 1).
+//   node scripts/requirements-drift.mjs --merge-base-of <ref>
+//                                                  fails when any list of the committed file grew against the file at
+//                                                  the merge base of <ref> and HEAD. CI runs it on a pull request, so
+//                                                  the ratchet cannot be loosened by running --update. `--repo <dir>`
+//                                                  reads another repository (the tests use it).
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -116,6 +122,31 @@ export function compareToList(now, listed) {
   return lines;
 }
 
+/**
+ * What grew: each entry of a list in `head` that `base` does not list, one line each. A list may only shrink, so an
+ * entry added since the base is drift that was let in by editing the list, not fixed.
+ */
+export function grown(base, head) {
+  return KINDS.flatMap((k) => {
+    const was = new Set(base[k] ?? []);
+    return (head[k] ?? [])
+      .filter((e) => !was.has(e))
+      .map(
+        (e) =>
+          `${k}: ${e} was added to ${LIST} since the merge base: a list may only shrink. Fix the drift instead, or ask the owner`,
+      );
+  });
+}
+
+/** The list as it stood at the merge base of `ref` and HEAD in `repo`, or null where the base holds none. */
+export function listAtMergeBase(ref, repo = ROOT) {
+  const git = (...a) =>
+    execFileSync('git', ['-C', repo, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const base = git('merge-base', ref, 'HEAD').trim();
+  if (!git('ls-tree', '--name-only', base, '--', LIST).trim()) return null;
+  return JSON.parse(git('show', `${base}:${LIST}`));
+}
+
 const FIX = {
   'no-test': `Give the requirement a Test record in ${REQUIREMENTS}, planned at least.`,
   'not-written': 'Write its test, or set the Test record back to what is true.',
@@ -131,8 +162,27 @@ export function report(now) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const now = drift(readText(REQUIREMENTS));
   const flag = process.argv[2];
+  if (flag === '--merge-base-of') {
+    const at = process.argv.indexOf('--repo');
+    const repo = at === -1 ? ROOT : process.argv[at + 1];
+    try {
+      const ref = process.argv[3];
+      if (!ref || ref.startsWith('-')) throw new Error('--merge-base-of needs a commit, such as origin/main');
+      const was = listAtMergeBase(ref, repo);
+      const problems = was ? grown(was, JSON.parse(readFileSync(join(repo, LIST), 'utf8'))) : [];
+      if (problems.length) {
+        console.error(problems.join('\n'));
+        process.exit(1);
+      }
+      console.log(`requirements drift did not grow since ${ref}`);
+    } catch (e) {
+      console.error(`cannot compare the drift lists: ${String(e.stderr || e.message).trim()}`);
+      process.exit(2);
+    }
+    process.exit(0);
+  }
+  const now = drift(readText(REQUIREMENTS));
   if (flag === '--update') {
     writeFileSync(join(ROOT, LIST), `${JSON.stringify({ about: ABOUT, ...now }, null, 2)}\n`);
     console.log(report(now));

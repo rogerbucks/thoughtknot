@@ -123,7 +123,6 @@
     "test/tests-first-passed.test.js",
     "test/tests-first-python.test.js",
     "test/tests-first-unfinished.test.js",
-    "test/wave-nightly-workflow.test.js",
     "test/workflow-keys.test.js",
     "test/workflow-writers.test.js",
     "test/working-group.test.js"
