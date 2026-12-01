@@ -3,7 +3,7 @@
 // "ThoughtKnot requirements". Done means its built-in Status is Done and its Proof is proved.
 // If any is not, the build does not run and the items still open are listed.
 //
-// Only the must rules of the wave decide. An item whose `level` is should or may is still on the board, but the gate
+// Only the must rules of the wave decide. An item whose `level` is should or may is still on the board. The gate
 // does not wait for it (ES§41, waves_on_time). A wave of such items only is decided by them all. The level is read from
 // the Strength line of the item's issue body.
 //

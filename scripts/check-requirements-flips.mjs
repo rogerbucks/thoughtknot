@@ -75,7 +75,7 @@ function parse(text, side) {
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
- * The problems with the file of a partial or written test: one in the repository whose file is not there, and one that
+ * The problems with the file of a partial or written test. One is a file the repository lacks. Another is a test that
  * moved out of the repository, which would leave it with no file. `verb` says what the test is, for the message.
  */
 function fileProblems(id, was, now, exists, verb) {
@@ -169,8 +169,8 @@ function finishedWaves(plan, proved, levelOf) {
  *   planned) in the same change, and that move back is accepted (test_record_follows_rule).
  * - no-evidence: a test flipped to written, or newly named by a PROVED_BY link while written, none of whose files is
  *   part of the change. Only where `changed`, the set of paths the change touches, is given;
- * - reopens-wave: a reworded rule that sits in a finished wave of `plan` ({waves, workstreams}, as in waves.json and
- *   workstreams.json), so the wave is reopened. The rule belongs in a current workstream.
+ * - reopens-wave: a reworded rule that sits in a finished wave of `plan`, so the wave is reopened. The plan is
+ *   {waves, workstreams}, as in waves.json and workstreams.json. The rule belongs in a current workstream.
  * A rule is reworded when its words or its level (must, should, may) change.
  * Empty for every other change: records, links and comments added, changed or removed, and tests moved forward with
  * their files. exists(path) says whether the repository holds a repo-relative path.
