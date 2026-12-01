@@ -392,6 +392,7 @@ describe('a reworded rule that reopens a finished wave (ES§41, waves_on_time)',
   });
 
   test('is accepted once the rule sits in a current workstream, or when the wave was not finished', () => {
+    assert.deepEqual(kinds(go(finished)), ['reopens-wave'], 'in the finished wave it is refused');
     assert.deepEqual(go({ A: { requirements: [] }, B: { requirements: ['wave_rule', 'wave_open'] } }), []);
     const open = go({ A: { requirements: ['wave_rule', 'wave_open'] }, B: { requirements: [] } });
     assert.ok(!open.some((p) => p.kind === 'reopens-wave'));
