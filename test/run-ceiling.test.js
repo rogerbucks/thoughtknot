@@ -116,6 +116,27 @@ describe('a test run under the ceiling', () => {
     assert.ok(!existsSync(join(dir, 'woke')), 'stopped before the fixture woke');
   });
 
+  test('a run stopped at its ceiling names the files it was still running, each on its own indented line', () => {
+    const dir = scratch({
+      'hang.js': `require('node:fs').writeFileSync(process.env.THOUGHTKNOT_RUNNING_FILE, 'test/a.test.js\\ntest/b.test.js\\n');
+setTimeout(() => {}, 30000);
+`,
+    });
+    const r = capped(dir, { THOUGHTKNOT_TEST_MINUTES: '0.05' }, 'hang.js');
+    assert.notEqual(r.status, 0);
+    assert.equal(r.stderr.split('\n').filter((l) => l.startsWith('run-ceiling:')).length, 1, r.stderr);
+    assert.match(r.stderr, /\n {2}still running when it stopped: 2\n {4}test\/a\.test\.js\n {4}test\/b\.test\.js\n/);
+  });
+
+  test('a run that ends by itself says nothing of running files', () => {
+    const dir = scratch({
+      'fine.js': `require('node:fs').writeFileSync(process.env.THOUGHTKNOT_RUNNING_FILE, 'test/a.test.js\\n');`,
+    });
+    const r = capped(dir, {}, 'fine.js');
+    assert.equal(r.status, 0);
+    assert.equal(r.stderr, '');
+  });
+
   test('a run within its ceilings passes through its output and its exit status unchanged', () => {
     const dir = scratch({
       'plain.js': "process.stdout.write('out\\n'); process.stderr.write('err\\n'); process.exit(3);\n",

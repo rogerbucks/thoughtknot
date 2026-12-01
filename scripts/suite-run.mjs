@@ -82,7 +82,8 @@ export function pick(waiting, weights, { using, running, slots = SLOTS, budget =
 
 /**
  * Runs `files`, each by itself through `start(file)`, as `pick` allows. `start` gives a stream of node:test events.
- * Every event of every file is given as one stream, in the order they arrive.
+ * Every event of every file is given as one stream, in the order they arrive. `limits.onRunning`, when given, is told
+ * the files running, each time one starts or ends, so a run stopped at its ceiling can name the file that hung.
  */
 export async function* pooled(files, weights, start, limits = {}) {
   const waiting = order(files, weights);
@@ -90,12 +91,16 @@ export async function* pooled(files, weights, start, limits = {}) {
   let wake = () => {};
   let using = 0;
   let running = 0;
+  const names = new Set();
+  const { onRunning = () => {} } = limits;
   const launch = () => {
     for (let i; (i = pick(waiting, weights, { ...limits, using, running })) !== -1;) {
       const [file] = waiting.splice(i, 1);
       const mb = peakOf(weights, file);
       using += mb;
       running++;
+      names.add(file);
+      onRunning([...names]);
       (async () => {
         try {
           for await (const event of start(file)) {
@@ -105,6 +110,8 @@ export async function* pooled(files, weights, start, limits = {}) {
         } finally {
           using -= mb;
           running--;
+          names.delete(file);
+          onRunning([...names]);
           launch();
           wake();
         }
@@ -181,7 +188,12 @@ async function main(argv) {
   // each test's own limit, as package.json gives `node --test`; the run as a whole is under scripts/run-ceiling.mjs
   const start = (file) => run({ files: [file], concurrency: 1, timeout: 300000, cwd: root });
   const outcome = { ended: 0, ok: true, seconds: {} };
-  const events = watched(pooled(files, weights, start, { slots, budget }), outcome, root);
+  // run-ceiling.mjs names a file for this list, and prints what it holds if it has to stop the run
+  const listed = process.env.THOUGHTKNOT_RUNNING_FILE;
+  const onRunning = (running) => {
+    if (listed) writeFileSync(listed, `${running.join('\n')}\n`);
+  };
+  const events = watched(pooled(files, weights, start, { slots, budget, onRunning }), outcome, root);
   for await (const text of quietReporter(events)) process.stdout.write(text);
   if (argv.includes('--record'))
     writeFileSync(weightsOf(root), `${JSON.stringify(recorded(weights, outcome.seconds), null, 1)}\n`);

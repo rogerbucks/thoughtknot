@@ -133,6 +133,18 @@ describe('the whole suite in one run', () => {
     assert.ok(most <= 3 && most > 1, `at most three at once, and more than one: ${most}`);
   });
 
+  test('tells which files are running each time one starts or ends, and ends with none', async () => {
+    const seen = [];
+    const start = async function* (file) {
+      await new Promise((r) => setImmediate(r));
+      yield { type: 'test:pass', data: { file } };
+    };
+    for await (const e of pooled(['a.test.js', 'b.test.js'], {}, start, { slots: 2, onRunning: (n) => seen.push(n) }));
+    assert.deepEqual(seen[0], ['a.test.js']);
+    assert.deepEqual([...seen[1]].sort(), ['a.test.js', 'b.test.js'], 'both started');
+    assert.deepEqual(seen.at(-1), [], 'none at the end');
+  });
+
   test('fails when one file does not succeed', async () => {
     async function* lane(events) {
       for (const e of events) yield e;

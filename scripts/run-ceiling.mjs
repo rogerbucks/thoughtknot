@@ -27,8 +27,16 @@
 //   THOUGHTKNOT_TEST_MEMORY_MB=8192 npm test                         a run that really needs more memory.
 //   THOUGHTKNOT_TEST_MINUTES=40 npm test                             or longer.
 //
-// Writes: nothing (it only runs the command, and kills it when it passes a ceiling).
+// A run that is stopped also names the test files still running, so a test that hangs, such as a synchronous loop that
+// no test timeout can break, is found (1 Dec 2026). The command is given THOUGHTKNOT_RUNNING_FILE, a file it may fill
+// with the names of the files it is running, one a line, each time they change. scripts/suite-run.mjs does. After the
+// one line, each file is named on a line of its own, indented, so none begins with `run-ceiling:`.
+//
+// Writes: nothing but a small temporary file for that list, removed when the run ends.
 import { execFile, spawn } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { withoutGitHookEnv } from './git-env.mjs';
 
@@ -109,6 +117,19 @@ export function treeMemoryKb(listing, root) {
   return Math.round(total / 1024);
 }
 
+/** The file names the command last gave in `file`, or none. */
+export function still(file) {
+  try {
+    return readFileSync(file, 'utf8').split('\n').filter(Boolean);
+  } catch {
+    return [];
+  }
+}
+
+/** The lines that name `files` as still running when a run was stopped, each ending in a newline; '' for none. */
+export const stillRunning = (files) =>
+  files.length ? `  still running when it stopped: ${files.length}\n${files.map((f) => `    ${f}\n`).join('')}` : '';
+
 function main(argv) {
   const limits = ceilings(process.env);
   if (limits.error) {
@@ -121,11 +142,17 @@ function main(argv) {
   }
   const [command, ...args] = argv;
   const windows = process.platform === 'win32';
+  const listDir = mkdtempSync(join(tmpdir(), 'run-ceiling-'));
+  const listFile = join(listDir, 'running');
   const child = spawn(command === 'node' ? process.execPath : command, args, {
     stdio: 'inherit',
     detached: !windows,
     // git's hook variables stay out: a test that runs git in a folder of its own would write to this repository
-    env: { ...withoutGitHookEnv(process.env), NODE_OPTIONS: withHeapLimit(process.env.NODE_OPTIONS) },
+    env: {
+      ...withoutGitHookEnv(process.env),
+      NODE_OPTIONS: withHeapLimit(process.env.NODE_OPTIONS),
+      THOUGHTKNOT_RUNNING_FILE: listFile,
+    },
   });
   const started = Date.now();
   let stopped = '';
@@ -188,13 +215,16 @@ function main(argv) {
   return new Promise((resolve) => {
     child.on('error', (error) => {
       clearInterval(timer);
+      rmSync(listDir, { recursive: true, force: true });
       process.stderr.write(`${SAY} could not run ${command}: ${error.message}\n`);
       resolve(2);
     });
     child.on('exit', (code, signal) => {
       clearInterval(timer);
+      const running = still(listFile);
+      rmSync(listDir, { recursive: true, force: true });
       if (stopped.trim()) {
-        process.stderr.write(`\n${stopped}\n`);
+        process.stderr.write(`\n${stopped}\n${stillRunning(running)}`);
         return resolve(1);
       }
       resolve(code ?? 128 + (signal === 'SIGINT' ? 2 : signal === 'SIGTERM' ? 15 : 9));
