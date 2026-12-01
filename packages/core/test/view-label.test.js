@@ -1,4 +1,4 @@
-// The words that name the graph and the layers a view reads (editor spec §77, view_says_layer; §42, words_catalogue):
+// The words that name the graph and the layers a view reads (ES§77, view_says_layer; ES§42, words_catalogue):
 // view-types/view-label.ts. The words come from the catalogue, in the person's language. This is step 1 of the
 // conversion: no card shows the label yet, so the rule is only partly met.
 import { test, describe, afterEach } from 'node:test';
