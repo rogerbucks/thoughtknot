@@ -1,6 +1,6 @@
 // The workflow that puts an issue labelled idea on the requirements board, in Backlog (ES§41, ideas_on_board).
-// It is read as text, by indentation, as policy.test.js reads the others. Its one step's script is then run with bash
-// against a stand-in gh that records each call in a temp file, so no network is touched.
+// It is read as text, by indentation, as policy.test.js reads the others. Its one step's script is then run with bash.
+// A stand-in gh records each call in a temp file, so no network is touched.
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
