@@ -35,7 +35,9 @@ export const REQUIREMENTS = 'requirements/editor-requirements.md';
 // The graph file the requirements were kept in before they became a graph note (19 Oct 2026). A commit from before the
 // move holds this file instead, so whatever reads the requirements at an older commit falls back to it.
 export const FORMER_REQUIREMENTS = 'requirements/editor-requirements.gql';
-// The slice being built: its requirements, and every earlier slice's, must each be proved by a named test.
+// The slice being built: its requirements, and every earlier slice's, must each be named by a test. It is set by hand
+// here and pinned by test/requirements.test.js. Raising it is the owner's call: later slices have drift, listed in
+// quality/requirements-drift.json. The mirror's slices (project-mirror.yml) are every slice the requirements hold.
 export const CURRENT_SLICE = 3;
 export const BANNER = [
   '// graph: editor_requirements · SOURCE',

@@ -41,6 +41,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false
+      # slices 3 to 10 are every slice the requirements hold after the finished 1 and 2; test/github-project-workflow.test.js pins them
       - name: Mirror the requirements into the issues and the project
         env:
           GH_TOKEN: ${{ github.token }}

@@ -8,7 +8,8 @@
 // the Strength line of the item's issue body.
 //
 // The wave is named by the pull request that ends it, with a line of its own in its body: `Wave: 9`. That matches the
-// board's Wave `Wave 9 · …`. A pull request with no such line, or a wave the board has no items for, stops the build too.
+// board's Wave `Wave 9 · …`. A wave may carry a letter, as in `Wave: 13a`, and 13 never takes in the items of 13a.
+// A pull request with no such line, or a wave the board has no items for, stops the build too.
 // The mirror and the build status workflows fill the board after a merge. So the check waits and tries again until the
 // wait runs out.
 //
@@ -23,10 +24,10 @@ import { findProject, readProject } from './github-project-read.mjs';
 const DONE = 'Done';
 const PROVED = 'proved';
 
-/** The wave number a pull request body names with a `Wave: N` line, or null. */
+/** The wave a pull request body names with a `Wave: N` line, as text such as "9" or "13a", or null. */
 export function waveOf(body) {
-  const m = /^[ \t]*Wave:[ \t]*(\d+)[ \t]*$/im.exec(String(body ?? ''));
-  return m ? Number(m[1]) : null;
+  const m = /^[ \t]*Wave:[ \t]*(\d+[a-z]?)[ \t]*$/im.exec(String(body ?? ''));
+  return m ? m[1].toLowerCase() : null;
 }
 
 /** The strength (must, should or may) an issue body gives on its Strength line, or undefined. */
@@ -40,8 +41,8 @@ export function levelOf(body) {
  * with what each lacks. Items of a lower level than must are not waited for, unless the wave holds no must item.
  */
 export function waveProblems(items, number) {
-  const title = new RegExp(`^Wave ${number}(?!\\d)`);
-  const mine = items.filter((i) => title.test(i.values.Wave ?? ''));
+  // the title up to " · " must be the wave exactly, so wave 13 does not take in the items of wave 13a
+  const mine = items.filter((i) => String(i.values.Wave ?? '').split(' · ')[0] === `Wave ${number}`);
   const musts = mine.filter((i) => i.level === undefined || i.level === 'must');
   const open = (musts.length ? musts : mine)
     .map((i) => ({

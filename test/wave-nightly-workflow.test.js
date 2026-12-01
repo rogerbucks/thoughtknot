@@ -97,8 +97,8 @@ describe('the wave gate', () => {
   const item = (id, wave, Status, Proof) => ({ id, values: { Wave: wave, Status, Proof } });
 
   test('reads the wave from a Wave line of its own', () => {
-    assert.equal(waveOf('Text\n\nWave: 9\nMore'), 9);
-    assert.equal(waveOf('wave:  12  '), 12);
+    assert.equal(waveOf('Text\n\nWave: 9\nMore'), '9');
+    assert.equal(waveOf('wave:  12  '), '12');
     assert.equal(waveOf('This ends Wave: 9 of the plan'), null);
     assert.equal(waveOf(undefined), null);
   });
@@ -120,6 +120,18 @@ describe('the wave gate', () => {
     assert.match(
       report(9, { found, open }).join('\n'),
       /2 of 3 items are not done[\s\S]*#2: Status In Progress, Proof part/,
+    );
+  });
+
+  test('reads a lettered wave such as 13a and keeps 13 apart from it (waves_on_time, ES§41)', () => {
+    assert.equal(waveOf('Wave: 13a'), '13a');
+    assert.equal(waveOf('Wave: 13A'), '13a');
+    const items = [item(1, 'Wave 13 · Plain', 'Done', 'proved'), item(2, 'Wave 13a · Lettered', 'Todo', 'open')];
+    assert.deepEqual(waveProblems(items, '13').open, []);
+    assert.equal(waveProblems(items, '13').found, 1);
+    assert.deepEqual(
+      waveProblems(items, '13a').open.map((i) => i.id),
+      [2],
     );
   });
 
