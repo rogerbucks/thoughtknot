@@ -20,6 +20,7 @@ from graphspec.reader.notation_text import (
     NOTATION_LIMITS,
     GQL_START,
     name_key,
+    format_of,
 )
 from graphspec.reader.notation_state import (
     _ReaderState,
@@ -33,6 +34,7 @@ from graphspec.reader.notation_lines import (
 
 __all__ = [
     "read_notation",
+    "format_of",
     "NOTATION_FORMAT",
     "NOTATION_LIMITS",
     "BLOCKS",

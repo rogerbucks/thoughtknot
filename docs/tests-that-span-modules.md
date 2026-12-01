@@ -716,6 +716,10 @@ after a module nor listed here, and on a listed file that is missing.
   A rule also counts as proved when its proof names a test in a conformance case kept here.
 - `python/graph_spec/tests/test_conformance_suite.py` — the graph spec's conformance suite passes on the code here
   (spec §51, spec_conformance_in_repo; GS1). The suite is in `python/graph_spec/conformance/`.
+- `test/notation-format-of.test.js` — formatOf gives a block its format the same in both readers (notation_format_named).
+  The grammar says where each block is stored. Its value table and list form are in part of list_values_held.
+- `python/graph_spec/tests/test_format_of.py` — the Python twin. format_of gives the same answers for the shared cases.
+  The reader agrees with the grammar.
 
 ## The repository, its community files and device checks
 
