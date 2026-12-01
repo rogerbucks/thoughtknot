@@ -7,9 +7,10 @@
 // - a test that is partial or written is never removed;
 // - a proved requirement's rule is never reworded unless a commit message or the pull request names its id (FLOW-5).
 //   So no one softens a rule after its test was written without saying so.
-// - when a proved rule is reworded, each written test of the old words is marked planned in that change
+// - when a proved rule is reworded, each written test of the old words is marked partial in that change
 //   (test_record_follows_rule). That move back is the one a test may make, so a met rule is never shown for
-//   words no test has proved.
+//   words no test has proved. Partial, because the file is still there and check-requirements.mjs refuses a planned
+//   test whose file exists. Planned is accepted too, for a test whose file is gone.
 // This refuses exactly those, naming each one.
 //
 // Usage:
@@ -39,6 +40,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
 // A test whose file the repository holds, alone or as well as somewhere else.
 const IN_REPO = new Set(['repo', 'both']);
+// What a written test of a reworded rule may be marked, in the same change.
+const REPLANNED = ['planned', 'partial'];
 
 function parse(text, side) {
   try {
@@ -90,7 +93,7 @@ function recordProblems(id, was, now, exists, replanned) {
       });
     return problems;
   }
-  if (to < from && !(replanned.has(id) && now.props.status === 'planned'))
+  if (to < from && !(replanned.has(id) && REPLANNED.includes(now.props.status)))
     problems.push({
       kind: 'flip-back',
       id,
@@ -119,8 +122,8 @@ function recordProblems(id, was, now, exists, replanned) {
  * - removed: a test that was partial or written taken out;
  * - reworded: a proved requirement whose rule changed, and whose id `named` (the commit messages, the pull request body)
  *   does not hold as a word;
- * - still-proving: a test still partial or written that proved a reworded rule's old words. It must be marked planned
- *   in the same change, and that move back is accepted (test_record_follows_rule).
+ * - still-proving: a test still written that proved a reworded rule's old words. It must be marked partial (or
+ *   planned) in the same change, and that move back is accepted (test_record_follows_rule).
  * Empty for every other change: records, links and comments added, changed or removed, and tests moved forward with
  * their files. exists(path) says whether the repository holds a repo-relative path.
  */
@@ -150,11 +153,11 @@ export function refusedChanges(baseText, headText, { exists = (rel) => existsSyn
   const says = (id) => new RegExp(`(^|[^\\w])${id}($|[^\\w])`).test(named);
   for (const id of reworded) {
     for (const t of base.graph.provers.get(id) ?? [])
-      if (HAS_FILE.includes(now.get(t)?.props.status))
+      if (now.get(t)?.props.status === 'written')
         problems.push({
           kind: 'still-proving',
           id: t,
-          message: `${t}: still ${now.get(t)?.props.status}, though the rule it proved, ${id}, was reworded. Mark it planned in the same change, so a met rule is never shown for words no test has proved`,
+          message: `${t}: still ${now.get(t)?.props.status}, though the rule it proved, ${id}, was reworded. Mark it partial in the same change, so a met rule is never shown for words no test has proved`,
         });
     if (!says(id))
       problems.push({
