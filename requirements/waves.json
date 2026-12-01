@@ -691,16 +691,25 @@
       ]
     },
     {
-      "title": "Roger’s held changes, after all waves",
+      "title": "Wave 51 · Held: fisheye renamed bends",
       "start": "2027-08-14",
-      "end": "2027-08-21",
+      "end": "2027-08-27",
+      "estimate": true,
+      "workstreams": [
+        "SN15"
+      ]
+    },
+    {
+      "title": "Roger’s held changes, after all waves",
+      "start": "2027-08-28",
+      "end": "2027-09-04",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
-        "start": "2027-06-05",
-        "end": "2027-06-12",
-        "replaced": "2026-11-30",
-        "why": "Waves 46 to 50 added: the owner's decisions of 30 Nov 2026 (exports, addresses, lists, numbers, renames)"
+        "start": "2027-08-14",
+        "end": "2027-08-21",
+        "replaced": "2026-12-01",
+        "why": "Wave 51 added: the owner's decision of 1 Dec 2026 (the fisheye and its kin renamed bends)"
       }
     }
   ]

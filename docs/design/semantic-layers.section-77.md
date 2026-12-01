@@ -8,7 +8,7 @@ bundle_role: proof
 # Proof: ES§77 in the plain notation
 
 This is section 77 of the editor spec, written in the plain notation of
-[semantic-layers.md](semantic-layers.md). It holds 106 rules, 106 tests and 212 links.
+[semantic-layers.md](semantic-layers.md). It holds 111 rules, 111 tests and 222 links.
 
 The script reads it back and compares it with the spec, thing by thing and link by link. Nothing differs: no thing,
 kind, property, value or link is lost. Its reader covers only these forms. It is not one of the two planned readers.
@@ -492,6 +492,26 @@ rename kinds storyline {Requirement, section: 77, slice: 10, level: should, laye
 rename kinds storyline -> section 77 : part of
 rename kinds storyline -> test rename kinds storyline : proved by
 
+views read found graph {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A view must read the found graph, the one worked-out form the semantic layer hands to presentation, and must never filter or group by itself. A view may still place, bend and paint. Grouping goes into the Lens words by, sort and limit. The found graph is never written or stored, and records the lens that gave it and the layers it read. This applies once the found graph exists. (docs/design/semantic-layers-next.md)."}
+views read found graph -> section 77 : part of
+views read found graph -> test views read found graph : proved by
+
+proposal marked by code {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A proposal made by code, with no AI, must be shown on the same proposal card as an AI proposal, and must be marked as made by code. (docs/design/semantic-layers-next.md)."}
+proposal marked by code -> section 77 : part of
+proposal marked by code -> test proposal marked by code : proved by
+
+layer proposer waits {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The layer proposer should not be offered before the Lists and Numbers blocks exist, as it has nowhere to write until then. (docs/design/semantic-layers-next.md)."}
+layer proposer waits -> section 77 : part of
+layer proposer waits -> test layer proposer waits : proved by
+
+proposal counts on device {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The accept, edit and reject counts of proposals should be kept on the device only and never sent. (docs/design/semantic-layers-next.md)."}
+proposal counts on device -> section 77 : part of
+proposal counts on device -> test proposal counts on device : proved by
+
+bends named lens saved {Requirement, section: 77, slice: 10, level: should, layer: presentation, rule: "The fisheye and its kin should be named bends on screen and in code, and lens should mean only a saved question. Old notes must still read. (docs/design/semantic-layers-next.md)."}
+bends named lens saved -> section 77 : part of
+bends named lens saved -> test bends named lens saved : proved by
+
 // the tests that prove them
 test layers named {Test, proves: "the spec names the five layers and presentation, each with one plain sentence, and every requirement names one of them as the layer it serves", file: test/layers-named.test.js, where: repo, status: planned}
 test layers no definition loop {Test, proves: "a loop of definitions across layers is a problem that names every step of the loop, and nothing is worked out from it", file: test/layers-no-definition-loop.test.js, where: repo, status: planned}
@@ -599,4 +619,9 @@ test numbers model notes {Test, proves: "synonyms, verified queries and notes ar
 test numbers data bindings {Test, proves: a binding from a property to a column is kept and a missing column is a problem, file: test/numbers-data-bindings.test.js, where: repo, status: planned}
 test numbers trust marks {Test, proves: a certified and a deprecated mark are kept and shown, file: test/numbers-trust-marks.test.js, where: repo, status: planned}
 test rename kinds storyline {Test, proves: "both new words are read and taught, old words still read, and no code or test is left using the old words", file: test/rename-kinds-storyline.test.js, where: repo, status: planned}
+test views read found graph {Test, proves: "A view that filters or groups by itself is refused, the found graph records its lens and layers, and the table, the outline and an AI get the same answer for one question", file: test/views-read-found-graph.test.js, where: repo, status: planned}
+test proposal marked by code {Test, proves: "a code-made proposal shows on the proposal card with the made-by-code mark, and an AI proposal does not carry it", file: test/proposal-marked-by-code.test.js, where: repo, status: planned}
+test layer proposer waits {Test, proves: "the layer proposer is not offered while the Lists or Numbers block is missing, and is offered once both exist", file: test/layer-proposer-waits.test.js, where: repo, status: planned}
+test proposal counts on device {Test, proves: "accept, edit and reject are counted on the device, and no count is sent in any request, export or share", file: test/proposal-counts-on-device.test.js, where: repo, status: planned}
+test bends named lens saved {Test, proves: "the fisheye and its kin are called bends, lens means only a saved question, and old words still read", file: test/bends-named-lens-saved.test.js, where: repo, status: planned}
 ```
