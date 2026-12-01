@@ -88,7 +88,7 @@ export function waveStates(waves, workstreams, requirements, today) {
           : today > w.end
             ? 'late'
             : 'later';
-    return { ...w, proved, total, state };
+    return { ...w, held: w.held === true, proved, total, state };
   });
 }
 
@@ -184,7 +184,8 @@ export function renderWiki({
   const questions = readQuestions(requirementsText);
   const waveList = waveStates(waves, workstreams, requirements, today);
   const current =
-    waveList.find((w) => w.state === 'now' || w.state === 'late') ?? waveList.find((w) => w.state === 'later');
+    waveList.find((w) => !w.held && (w.state === 'now' || w.state === 'late')) ??
+    waveList.find((w) => !w.held && w.state === 'later');
   const version = Object.keys(versions).at(-1);
   const proved = requirements.filter((r) => r.status === 'proved').length;
   const open = questions.filter((q) => !q.answer);

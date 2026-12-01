@@ -32,6 +32,10 @@ describe('a wave behind its dates', () => {
     assert.deepEqual(overdue([wave('2026-01-10', { late_reason: 'Waiting for the store review.' })], '2026-03-01'), []);
   });
 
+  test('is never named while it is held, with no late_reason either (waves_on_time, ES§41)', () => {
+    assert.deepEqual(overdue([wave('2026-01-10', { held: true })], '2026-03-01'), []);
+  });
+
   test('is never named when all its work is proved', () => {
     const done = overdueWaves(
       waveStates([wave('2026-01-10')], workstreams, [{ id: 'a', status: 'proved' }], '2026-03-01'),
@@ -42,6 +46,13 @@ describe('a wave behind its dates', () => {
 });
 
 describe('the real plan', () => {
+  test('gives no held wave a late_reason, since the flag is what lets it be (waves_on_time, ES§41)', () => {
+    const reasons = json('requirements/waves.json')
+      .waves.filter((w) => w.held === true && w.late_reason)
+      .map((w) => w.title);
+    assert.deepEqual(reasons, []);
+  });
+
   test('has no wave behind for more than one wave length without a reason', () => {
     const { requirements } = readBoard(read(REQUIREMENTS));
     const states = waveStates(

@@ -127,8 +127,16 @@ function readWave(wave, workstreams, seen) {
       throw new Error(`${id} is in two waves, "${seen.workstreams.get(id)}" and "${wave.title}"`);
     seen.workstreams.set(id, wave.title);
   }
+  if (wave.held !== undefined && typeof wave.held !== 'boolean')
+    throw new Error(`wave "${wave.title}": held must be true or false`);
+  if (wave.held === true && wave.released !== undefined)
+    throw new Error(`wave "${wave.title}" is held and released: a released wave is no longer held`);
+  if (wave.released !== undefined && (!DAY.test(String(wave.released)) || wave.released_by !== 'Roger'))
+    throw new Error(`wave "${wave.title}": released must be YYYY-MM-DD, with released_by "Roger"`);
   return {
     title: wave.title,
+    ...(wave.held === true ? { held: true } : {}),
+    ...(wave.released === undefined ? {} : { released: wave.released, releasedBy: wave.released_by }),
     start: wave.start,
     end: wave.end,
     estimate: wave.estimate,
