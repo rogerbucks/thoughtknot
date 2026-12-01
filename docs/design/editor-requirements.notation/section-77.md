@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 111 rules and 111 tests, with 222 links. A test shared by two sections is listed
+This section holds 132 rules and 132 tests, with 264 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -461,6 +461,90 @@ bends named lens saved is a Requirement with section: "77", slice: 10, level: sh
 bends named lens saved -> section 77 : part of
 bends named lens saved -> test bends named lens saved : proved by
 
+motion one table is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Every motion must be a named move in one table in the core. A move holds its stages, its timing token, its still equal and its spoken words. The names are fly, glide, open and fold, arrive and leave, trace, step and flow; transition stays the word for a process. (docs/design/semantic-layers-motion.md)."
+motion one table -> section 77 : part of
+motion one table -> test motion one table : proved by
+
+motion view names moves is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A view must name the moves it plays in the table of views, and must never set a timing or a curve of its own. (docs/design/semantic-layers-motion.md)."
+motion view names moves -> section 77 : part of
+motion view names moves -> test motion view names moves : proved by
+
+motion from difference is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Motion for a change of data must be made from the difference between two found graphs, worked out once, by name. A view must never work out its own difference. This applies once the found graph exists. (docs/design/semantic-layers-motion.md)."
+motion from difference -> section 77 : part of
+motion from difference -> test motion from difference : proved by
+
+found graph still is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A found graph must hold no place, no time and no motion. (docs/design/semantic-layers-motion.md)."
+found graph still -> section 77 : part of
+found graph still -> test found graph still : proved by
+
+motion one driver is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Every move must run on one driver, which holds the clock, the level of motion and the budget. (docs/design/semantic-layers-motion.md)."
+motion one driver -> section 77 : part of
+motion one driver -> test motion one driver : proved by
+
+motion controls everywhere is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Anything that plays for longer than one move must offer play, pause, step on, step back, scrub, speed and replay, in one fixed place, with the same controls for every kind of motion. (docs/design/semantic-layers-motion.md)."
+motion controls everywhere -> section 77 : part of
+motion controls everywhere -> test motion controls everywhere : proved by
+
+motion stops for person is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Any input from the person must end a move at once, at its end state. (docs/design/semantic-layers-motion.md)."
+motion stops for person -> section 77 : part of
+motion stops for person -> test motion stops for person : proved by
+
+edit shows at once is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "The result of an edit must show in the next frame. Motion must never delay the result or the next edit. (docs/design/semantic-layers-motion.md)."
+edit shows at once -> section 77 : part of
+edit shows at once -> test edit shows at once : proved by
+
+edit leaves trace is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Each edit must leave a mark on what changed for about four seconds, not by colour alone, and one spoken line. A preset may turn the trace off. (docs/design/semantic-layers-motion.md)."
+edit leaves trace -> section 77 : part of
+edit leaves trace -> test edit leaves trace : proved by
+
+edit out of view said is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "An edit the view does not show must be said in words, with the reason. (docs/design/semantic-layers-motion.md)."
+edit out of view said -> section 77 : part of
+edit out of view said -> test edit out of view said : proved by
+
+proposal stepped is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A proposed change set must be stepped through one change at a time, like a story, with the same controls as any other motion. It must never play by itself. (docs/design/semantic-layers-motion.md)."
+proposal stepped -> section 77 : part of
+proposal stepped -> test proposal stepped : proved by
+
+undo shows what went back is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Undo and redo must show what changed, as an edit does. (docs/design/semantic-layers-motion.md)."
+undo shows what went back -> section 77 : part of
+undo shows what went back -> test undo shows what went back : proved by
+
+motion still equal is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Every move must have a still equal that carries the same meaning. It must be shown when motion is calm or still. (docs/design/semantic-layers-motion.md)."
+motion still equal -> section 77 : part of
+motion still equal -> test motion still equal : proved by
+
+motion three levels is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Motion must have three levels: full, calm and still. The device's reduced motion setting must give calm at most. (docs/design/semantic-layers-motion.md)."
+motion three levels -> section 77 : part of
+motion three levels -> test motion three levels : proved by
+
+motion by hand stays is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A zoom, pan or bend steered by the person's hand must stay at every level, including under reduced motion. Only a zoom made by the product stops. (docs/design/semantic-layers-motion.md)."
+motion by hand stays -> section 77 : part of
+motion by hand stays -> test motion by hand stays : proved by
+
+motion spoken once is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "Each change must be spoken once, in one polite region for each card. Motion must never move the focus. (docs/design/semantic-layers-motion.md)."
+motion spoken once -> section 77 : part of
+motion spoken once -> test motion spoken once : proved by
+
+motion staged is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A change with things leaving, staying and arriving must play in that order, in three stages at most. (docs/design/semantic-layers-motion.md)."
+motion staged -> section 77 : part of
+motion staged -> test motion staged : proved by
+
+motion budget is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A move over the painter's budget, or one that drops frames, must fall to a cheaper form, and last to a cut with a trace. The budgets must be measured on this Mac and on one phone before the step that uses them is built. (docs/design/semantic-layers-motion.md)."
+motion budget -> section 77 : part of
+motion budget -> test motion budget : proved by
+
+screen change keeps selection is a Requirement with section: "77", slice: 10, level: must, layer: presentation, rule: "A change of screen or of layer must keep the selection and keep it in place where the new picture allows, and the rest must cross-fade. There is no full morph between screens. (docs/design/semantic-layers-motion.md)."
+screen change keeps selection -> section 77 : part of
+screen change keeps selection -> test screen change keeps selection : proved by
+
+motion one speed is a Requirement with section: "77", slice: 10, level: should, layer: presentation, rule: "Motion should have one speed for everything, slow, usual or fast, saved in the preset. Glides stay short and scale by distance, and stories keep a slower pace. (docs/design/semantic-layers-motion.md)."
+motion one speed -> section 77 : part of
+motion one speed -> test motion one speed : proved by
+
+history scrubbed in changes is a Requirement with section: "77", slice: 10, level: should, layer: presentation, rule: "History should be scrubbed in the changes view, after the found graph exists. (docs/design/semantic-layers-motion.md)."
+history scrubbed in changes -> section 77 : part of
+history scrubbed in changes -> test history scrubbed in changes : proved by
+
 // the tests that prove them
 test layers named is a Test with proves: "the spec names the five layers and presentation, each with one plain sentence, and every requirement names one of them as the layer it serves", file: test/layers-named.test.js, where: repo, status: planned
 test layers no definition loop is a Test with proves: "a loop of definitions across layers is a problem that names every step of the loop, and nothing is worked out from it", file: test/layers-no-definition-loop.test.js, where: repo, status: planned
@@ -573,4 +657,25 @@ test proposal marked by code is a Test with proves: "a code-made proposal shows 
 test layer proposer waits is a Test with proves: "the layer proposer is not offered while the Lists or Numbers block is missing, and is offered once both exist", file: test/layer-proposer-waits.test.js, where: repo, status: planned
 test proposal counts on device is a Test with proves: "accept, edit and reject are counted on the device, and no count is sent in any request, export or share", file: test/proposal-counts-on-device.test.js, where: repo, status: planned
 test bends named lens saved is a Test with proves: "the fisheye and its kin are called bends, lens means only a saved question, and old words still read", file: test/bends-named-lens-saved.test.js, where: repo, status: planned
+test motion one table is a Test with proves: "a move missing a timing token, a still equal or its spoken words is refused, and no motion plays that is not in the one table", file: test/motion-one-table.test.js, where: repo, status: planned
+test motion view names moves is a Test with proves: "a view that sets its own timing or curve is refused, and each view lists the moves it plays", file: test/motion-view-names-moves.test.js, where: repo, status: planned
+test motion from difference is a Test with proves: "one difference is worked out once for two found graphs and every view plays from it, and a view that works out its own is refused", file: test/motion-from-difference.test.js, where: repo, status: planned
+test found graph still is a Test with proves: "a found graph holds no coordinates, no timestamps and no motion fields", file: test/found-graph-still.test.js, where: repo, status: planned
+test motion one driver is a Test with proves: "every move runs on the one driver, and a move that starts its own clock is refused", file: test/motion-one-driver.test.js, where: repo, status: planned
+test motion controls everywhere is a Test with proves: "a long motion offers all seven controls in the one fixed place, and a single move offers none", file: test/motion-controls-everywhere.test.js, where: repo, status: planned
+test motion stops for person is a Test with proves: "any key, click or touch during a move ends it at its end state in the same frame", file: test/motion-stops-for-person.test.js, where: repo, status: planned
+test edit shows at once is a Test with proves: "the result of an edit is drawn in the next frame, and a second edit during a move is taken at once", file: test/edit-shows-at-once.test.js, where: repo, status: planned
+test edit leaves trace is a Test with proves: "an edit marks what changed for about four seconds with more than colour and says one line, and a preset that turns it off leaves none", file: test/edit-leaves-trace.test.js, where: repo, status: planned
+test edit out of view said is a Test with proves: an edit to a thing the view leaves out is said in words with the reason it is not shown, file: test/edit-out-of-view-said.test.js, where: repo, status: planned
+test proposal stepped is a Test with proves: a proposal steps one change at a time with the shared controls and never plays until the person steps it, file: test/proposal-stepped.test.js, where: repo, status: planned
+test undo shows what went back is a Test with proves: undo and redo each leave the trace and the spoken line of an edit, file: test/undo-shows-what-went-back.test.js, where: repo, status: planned
+test motion still equal is a Test with proves: at calm and still every move shows its still equal and the same meaning is carried, file: test/motion-still-equal.test.js, where: repo, status: planned
+test motion three levels is a Test with proves: "the three levels exist, and the device's reduced motion setting gives calm or still and never full", file: test/motion-three-levels.test.js, where: repo, status: planned
+test motion by hand stays is a Test with proves: "a zoom, pan or bend by hand works at every level, and a zoom made by the product stops under reduced motion", file: test/motion-by-hand-stays.test.js, where: repo, status: planned
+test motion spoken once is a Test with proves: "a change is spoken once in one polite region for each card, and the focus stays where it was through a move", file: test/motion-spoken-once.test.js, where: repo, status: planned
+test motion staged is a Test with proves: "things leaving, staying and arriving play in that order, in three stages at most", file: test/motion-staged.test.js, where: repo, status: planned
+test motion budget is a Test with proves: "a move over budget falls to a cheaper form and last to a cut with a trace, and the budgets are recorded from a measurement", file: test/motion-budget.test.js, where: repo, status: planned
+test screen change keeps selection is a Test with proves: "a change of screen or layer keeps the selection, holds it in place where it can, and cross-fades the rest", file: test/screen-change-keeps-selection.test.js, where: repo, status: planned
+test motion one speed is a Test with proves: "one speed setting scales every move and is saved and recalled in the preset, glides scale by distance and stories run slower", file: test/motion-one-speed.test.js, where: repo, status: planned
+test history scrubbed in changes is a Test with proves: history is scrubbed in the changes view with the shared controls once the found graph exists, file: test/history-scrubbed-in-changes.test.js, where: repo, status: planned
 ```
