@@ -27,9 +27,9 @@
 //   THOUGHTKNOT_TEST_MEMORY_MB=8192 npm test                         a run that really needs more memory.
 //   THOUGHTKNOT_TEST_MINUTES=40 npm test                             or longer.
 //
-// A run that is stopped also names the test files still running, so a test that hangs, such as a synchronous loop that
-// no test timeout can break, is found (1 Dec 2026). The command is given THOUGHTKNOT_RUNNING_FILE, a file it may fill
-// with the names of the files it is running, one a line, each time they change. scripts/suite-run.mjs does. After the
+// A run that is stopped also names the test files still running (1 Dec 2026). So a test that hangs is found, even a
+// synchronous loop that no test timeout can break. The command is given THOUGHTKNOT_RUNNING_FILE. It may fill that file
+// with the names of the files it runs, one a line, each time they change. scripts/suite-run.mjs does. After the
 // one line, each file is named on a line of its own, indented, so none begins with `run-ceiling:`.
 //
 // Writes: nothing but a small temporary file for that list, removed when the run ends.

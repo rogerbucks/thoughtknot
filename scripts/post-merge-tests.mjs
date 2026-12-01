@@ -4,8 +4,8 @@
 // log said FAILED with no test at fault. It also ignored the machine-wide lock, and ran beside a push's suite until
 // browser tests timed out.
 //
-// So it waits for the same lock pre-push takes (scripts/machine-lock.mjs, first come first served), then runs
-// scripts/suite-run.mjs under scripts/run-ceiling.mjs with the same ceilings (SUITE_MEMORY_MB, SUITE_MINUTES). The
+// So it waits for the lock pre-push takes, first come first served (scripts/machine-lock.mjs). Then it runs
+// scripts/suite-run.mjs under scripts/run-ceiling.mjs, with the same ceilings (SUITE_MEMORY_MB, SUITE_MINUTES). The
 // output is the quiet runner's, on stdout and stderr, for the hook to keep in its log. The exit status is the run's.
 //
 // Usage: node scripts/post-merge-tests.mjs          run it, from a checkout.

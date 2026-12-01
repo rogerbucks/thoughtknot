@@ -121,7 +121,7 @@ export function pick(waiting, weights, { using, running, slots = SLOTS, budget =
 /**
  * Runs `files`, each by itself through `start(file)`, as `pick` allows. `start` gives a stream of node:test events.
  * Every event of every file is given as one stream, in the order they arrive. `limits.onRunning`, when given, is told
- * the files running, each time one starts or ends, so a run stopped at its ceiling can name the file that hung.
+ * the files running, each time one starts or ends. So a run stopped at its ceiling can name the file that hung.
  */
 export async function* pooled(files, weights, start, limits = {}) {
   const waiting = order(files, weights);

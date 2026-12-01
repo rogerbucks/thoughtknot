@@ -1,5 +1,5 @@
-// The tests a merge runs (1 Dec 2026, #2609): the whole suite through suite-run.mjs under the ceilings, behind the same
-// machine-wide lock a push takes, not `npm run test:ai` with every file at once.
+// The tests a merge runs (spec §13, capped_test_run; 1 Dec 2026, #2609). The whole suite runs through suite-run.mjs
+// under the ceilings, behind the machine-wide lock a push takes. Not `npm run test:ai`, with every file at once.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
