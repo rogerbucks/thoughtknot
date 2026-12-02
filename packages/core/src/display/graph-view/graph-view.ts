@@ -17,6 +17,7 @@ import { EditCard } from './edit-card';
 import { sketchOn, type SketchTool } from './sketch-tool';
 import { toggleExportForm } from '../export/export-form';
 import { renderViewStrip } from './view-strip';
+import { cardLayerLabel } from './card-layer-label';
 import { markLooks } from './rule-marks';
 import { markProposal } from '../proposals/mark-proposal';
 import { renderProposalStrip } from '../proposals/proposal-strip';
@@ -187,6 +188,9 @@ export class GraphView extends Lifecycle {
     const at = (v = this.zoom.view(), mid = middleThing(this.taps, v, this.viewport, this.svg)) =>
       typeLeftAt(v, this.details.selectedKey(), mode === 'full', this.spaces.mode(), mid);
     if (this.o.diagram) writes.push(...renderTypeStrip(root, this.o.diagram, this.readOnly, at, placed.types)); // its types (§15)
+    // which graph and layers the card reads, in words (ES§77, view_says_layer); said again in the drawing's spoken name
+    const layers = cardLayerLabel(this.o.graph, this.o.diagram);
+    if (layers) root.createDiv({ cls: 'thoughtknot-view-layers', text: layers });
     // what its drawn moving links mean, by their icons (§7); filled again as the View menu lays it out again (§25)
     this.legendSlot = root.createDiv({ cls: 'thoughtknot-flow-legend-slot' });
     renderBesideFor(this.legendSlot, this.o, this.drawn.svg); // and the device's lines (§69)
@@ -195,7 +199,12 @@ export class GraphView extends Lifecycle {
       attr: {
         tabindex: '0',
         role: 'group',
-        'aria-label': word('drawing.of', { graph: this.o.graph, count: this.o.drawn.width ? this.boxes().length : 0 }),
+        'aria-label': [
+          word('drawing.of', { graph: this.o.graph, count: this.o.drawn.width ? this.boxes().length : 0 }),
+          layers,
+        ]
+          .filter(Boolean)
+          .join(' '),
       },
     });
     this.table = drawnApart(overDrawing(root, this.viewport, this), this.o.diagram, this.tableHands());

@@ -1843,6 +1843,7 @@ g.edge.thoughtknot-explore-step[data-branch='5'] path {
   background: var(--gn-bg-hover);
 }
 .thoughtknot-type-drawn,
+.thoughtknot-view-layers,
 .thoughtknot-type-why {
   color: var(--gn-text-muted);
   font-size: var(--gn-font-size-s);
