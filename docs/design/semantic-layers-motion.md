@@ -689,9 +689,57 @@ editing a preset file. In code it is only "device" or "off" (`ViewChain` in `pac
   cross-fade. Then a cut with a trace.
 - **Fisher's rule.** If nearly everything would move, cut. Motion then tells nothing.
 - **Cheap moves first.** Move and fade by transform and opacity. Lay out off the screen, then play.
-- **Budgets are measured.** Each painter's budget is set by a test on this Mac and on a phone. None is guessed here.
-- **A starting guess.** About 500 moving marks for the SVG painter. Confidence: guessing.
+- **Budgets are measured.** Each painter's budget is set by a test on this Mac and on a phone. The Mac is measured; the phone is not yet.
+- **A starting guess.** About 500 moving marks for the SVG painter. Measured on a Mac below: it holds. Confidence: fairly sure.
 - **The massive graph.** It already glides groups, not things. It keeps that.
+
+### Measured on a Mac (2 Dec 2026)
+
+Decision 14 asks for the budgets to be measured on a Mac and on one phone. This is the Mac half. **The phone figures are
+still to be measured.** Until they are, a budget below is the Mac's alone, and a phone is slower.
+
+- **How.** `npm run bench:motion` plays one move for each painter at growing sizes, in headless Chrome 158. Method and
+  limits: [motion-budget-bench.md](motion-budget-bench.md). Ninety frames each, run twice. Both runs gave the same verdict
+  at every size.
+- **The machine.** This Mac (mac14), an Apple M1 Pro with 10 cores, a 60 Hz display, painting on its own graphics chip (Metal). Load average
+  was 7 when it started and 5 when it ended, with no suite of mine running and the machine lock held.
+- **The budget.** 16 ms for a frame, 10 ms to make it, and no more than 5% of frames dropped, on the 95th percentile.
+- **Not a clean room.** Other builders shared this Mac. A first pair of runs at a load of 80 or more gave much the same
+  figures, so the work is bound to one core. Treat each figure as good to about a size step.
+
+### The sizes that hold
+
+The last size that holds, and the first that misses, for each painter. A size is things for the SVG moves, items for the
+untangle, boxes for the 2D painters and groups of the 3D city. The make time is the 95th percentile, in ms.
+
+- **SVG glide.** Holds at 250 things (make 4.6). Misses at 500 (15.1). At 1,000 it is 31, and at 5,000 it is 122. The
+  design's glide already stops above 1,500 things.
+- **Focus marks.** Holds at 250 things (5.0). Misses at 500 (10.3 and 12.2 in the two runs, so on the edge). At 1,000 it
+  is 23.
+- **Render untangle.** Holds at 5,000 items (7.9). Misses at 20,000 (33.5).
+- **WebGL 2 painter.** Holds at 10,000 boxes (3.2). Misses at 50,000 (15.6, on the edge). At 100,000 it is 41.
+- **WebGPU painter.** Holds at 10,000 boxes (4.2 to make, 6.5 with the chip's wait). Misses at 50,000 (17.5). It is no
+  faster than WebGL 2 here, as the script that makes the numbers is the cost.
+- **2D canvas painter, the fallback.** Holds at 10,000 boxes (3.9). Misses at 50,000 (16.7, on the edge).
+- **3D painters.** WebGL 2 and WebGPU hold at 10,000 groups (0.3 and 6.1). A turn of the camera sends 16 numbers, so
+  they do not grow. The 2D canvas 3D painter holds at 1,000 groups (3.4) and misses at 5,000 (17.5).
+
+### What this says for the ladder
+
+
+- **SVG.** About 250 moving things is the budget on a Mac. The 500 guess is too high by a step. A move of 500 or more
+  falls to the next rung.
+- **A move that is a change of class.** Focus costs as much as the glide above 500 things, as the browser restyles each.
+- **Canvas and graphics painters.** They move 10,000 marks in a frame with room. Budget them by marks the script makes.
+- **The 3D view.** The camera is not the cost on the graphics chip. Building the blocks and the labels is, and not timed.
+
+### What the figures are not
+
+
+- **Not a phone.** The phone budget is lower. It is measured by the same page in the phone's browser, by the owner.
+- **Not the editor.** The moves are made by the bench in a grid drawing. A real card also lays out and reads the graph.
+- **Not culled.** The 2D painters are given every mark each frame. The real overview gives them only what is on screen.
+- **Not text.** The graphics painters draw shapes only. Words are painted by the 2D canvas over them, and not timed.
 
 ## Options
 
@@ -828,7 +876,7 @@ These are not added to any requirements file. Names are suggestions.
 - **No rule is proved.** The nearest rule is `view_says_layer`. This file discusses it and proves nothing.
 - **Estimates are estimates.** They are judged from the size of like work, not measured.
 - **No motion was watched.** The inventory is from code and tests. No host was run.
-- **No frame was timed.** Every budget here is a guess until measured.
+- **Frames were timed on a Mac only.** The figures are in "Measured on a Mac". No phone frame was timed. Phone budgets are guesses until measured.
 - **Hosts were not compared.** Whether Obsidian, the desktop app and the editor page move alike was not checked.
 - **The Obsidian style sheet was not read.** Its guide says it follows reduced motion. That was not confirmed.
 - **Sound and touch feedback.** Not researched, beyond one paper on sound.
