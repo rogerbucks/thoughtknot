@@ -1,5 +1,5 @@
 // SEC-26 (security_daily, security_release_gate): the lint tools carry no minimatch that a crafted pattern can slow.
-// Versions from 7.0.0 to before 11.0.8 have a flaw: before 11.0.1 the first one, and 11.0.7 and older two newer ones.
+// Versions from 7.0.0 to before 11.0.8 have a flaw. Before 11.0.1 it is the first; up to 11.0.7, two newer ones.
 // The overrides in package.json lift the three tools that used them to 11.0.9. The 3.x copies ESLint itself needs are
 // older than the flaw. npm audit in CI and the release check (security-alerts.mjs) are the class rule: they fail on any
 // advisory a lock file carries.
