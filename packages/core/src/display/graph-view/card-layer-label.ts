@@ -22,7 +22,7 @@ export function drawnViewId(d: Drawing): ViewId | undefined {
     return (VIEW_TYPES as readonly string[]).includes(id) ? (id as ViewId) : undefined;
   }
   if (d.choice.plugin) return undefined;
-  return LABELLED_DIAGRAMS.includes(d.choice.drawn) ? (d.choice.drawn as ViewId) : undefined;
+  return LABELLED_DIAGRAMS.includes(d.choice.drawn) ? d.choice.drawn : undefined;
 }
 
 /** The words saying which graph and layers the card reads, or none when its view is not labelled yet. */
