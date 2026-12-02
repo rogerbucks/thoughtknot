@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/view-label.test.js",
+  "test": "the graph card says which graph and layers it reads (view_says_layer, step 2) > the card shows the label in its bar and in its spoken name, from one shared call",
+  "seen_failing_first": false,
+  "evidence": "Moved here from card-layer-label.test.js, where it failed first in commit 1d15a96. The code was already in the branch."
+}
