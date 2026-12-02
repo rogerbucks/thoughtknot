@@ -33,7 +33,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
-    # Held back: Grafeo 0.6.2 is the GQL dialect the graph spec names and the reference the Python reader is proved
+    # Held back: Grafeo 0.6.3 is the GQL dialect the graph spec names and the reference the Python reader is proved
     # against (python/graph_spec/pyproject.toml). A minor version of Grafeo may break it, as 0.6.0 did (#1747), so a
     # new minor or major comes in the change that moves the dialect to it. Patches come through: the Python suite and
     # the conformance suite prove each against the reader before it merges. Security fixes still come through, as

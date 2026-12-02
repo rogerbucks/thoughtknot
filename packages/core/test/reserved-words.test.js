@@ -1,6 +1,6 @@
 // The words a view may not use as a name, and those it may not ask for as a kind. See editor spec §7 (view_profile,
 // views_agree_with_grafeo; engines_get_standard). For names: GQL's reserved and pre-reserved words, the words it reads
-// as values, and the further words Grafeo 0.6.2 refuses as a name. For kinds: the words Grafeo refuses as a label.
+// as values, and the further words Grafeo 0.6.3 refuses as a name. For kinds: the words Grafeo refuses as a label.
 // Python's tests/test_view_parity.py holds both Grafeo lists to Grafeo itself.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -31,7 +31,7 @@ describe('the reserved words', () => {
   });
 
   // proves: views_agree_with_grafeo
-  test('hold the words Grafeo 0.6.2 refuses as a name that GQL leaves free', () => {
+  test('hold the words Grafeo 0.6.3 refuses as a name that GQL leaves free', () => {
     assert.deepEqual(GRAFEO_REFUSED, [
       'ACYCLIC',
       'CONTAINS',
@@ -83,7 +83,7 @@ describe('the reserved words', () => {
   });
 
   // proves: views_agree_with_grafeo
-  test('hold the words Grafeo 0.6.2 refuses as a kind, whatever their case, and no other', () => {
+  test('hold the words Grafeo 0.6.3 refuses as a kind, whatever their case, and no other', () => {
     assert.deepEqual(GRAFEO_REFUSED_KINDS, [
       'CAST',
       'EXCEPT',

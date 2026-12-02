@@ -12,7 +12,7 @@ WHY (4 Oct 2026): the Graph spec model's E8 proof — source plus engine re-crea
 needs the engine itself in the vault, so the conformance suite (spec §17) can run it. Executed, not
 imported: set MODE = 'rebuild' and SOURCE = {graph: GQL text} in the globals, then exec this file.
 'forward' mode reads the session's original inputs and is kept only as the record of how the demo was built.
-Needs Grafeo 0.6.2 in ~/.venvs/graphspec.
+Needs Grafeo 0.6.3 in ~/.venvs/graphspec.
 """
 import grafeo, re, json, hashlib, pathlib, base64, calendar, heapq, datetime as dt, sys
 from graphspec.engine.queries import plain_row   # rows as Grafeo 0.5.43 gave them: floats, naive UTC

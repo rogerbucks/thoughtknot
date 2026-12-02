@@ -14,7 +14,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # The engine, for database work only: queries, path search, a graph stored to query later. Grafeo
-# 0.6.2 is the GQL dialect the graph spec names, and the reference the reader is proved against.
+# 0.6.3 is the GQL dialect the graph spec names, and the reference the reader is proved against.
 grafeo = ["grafeo==0.6.3"]
 
 # A wheel for the release (risk API-6): the flat modules of src/ and the graphspec package, at the top level as the
