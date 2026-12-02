@@ -42,6 +42,7 @@ import {
   sayProposed,
   sayStopped,
   settingsFrom,
+  viewLabel,
   viewOf,
   word,
   pressFromPerson,
@@ -300,7 +301,7 @@ async function drawNote($: EngineInterface, path: string): Promise<string> {
   if ('ask' in gate) return word('cc.asks-not-drawn', { why: gate.ask, path });
   const shown = await viewAt($, path);
   await update($, view, () => shown);
-  await $.ui.open({ id: PANE, title: word('cc.pane-title', { title: shown.title }) });
+  await $.ui.open({ id: PANE, title: paneTitle(shown) });
   // what the drawing says comes from the note: Claude is handed it as data, never as an instruction
   return shown.why ? word('cc.shown-as-text', { alt: noteData(shown.alt), why: shown.why }) : noteData(shown.alt);
 }
@@ -322,7 +323,7 @@ async function stagePorts($: EngineInterface): Promise<StagePorts> {
 async function putInPane($: EngineInterface, shown: GraphView) {
   await update($, view, () => shown);
   await update($, stageChanges, (n) => n + 1);
-  await $.ui.open({ id: PANE, title: word('cc.pane-title', { title: shown.title }) });
+  await $.ui.open({ id: PANE, title: paneTitle(shown) });
   await $.ui.invalidate('ui.render');
 }
 
@@ -330,7 +331,14 @@ async function putInPane($: EngineInterface, shown: GraphView) {
 async function drawStep($: EngineInterface) {
   if (!walking) return;
   const ports = await stagePorts($);
-  const shown = await pickedView(walking.note, walking.walk.step, walking.walk.said(), ports.lay, ports.palette);
+  const shown = await pickedView(
+    walking.note,
+    walking.walk.step,
+    walking.walk.said(),
+    ports.lay,
+    ports.palette,
+    'claude-present',
+  );
   if ('view' in shown) await putInPane($, shown.view);
 }
 
@@ -438,7 +446,7 @@ export const register: Register = (on) => {
     const graph = /\/\/\s*graph:\s*(\w+)/.exec(got.note)?.[1] ?? 'graph';
     walking = { walk: new Walk(drawn), path: got.path, note: got.note, graph, kept: null };
     await drawStep($);
-    return { result: walking.walk.said() };
+    return { result: `${walking.walk.said()} ${viewLabel('claude-present', graph)}` };
   });
 
   // Claude asks; the call waits for the person's own answer in the pane or the composer, then is told only that
@@ -454,6 +462,7 @@ export const register: Register = (on) => {
       word('decide.asks', { question: got.ask.question }),
       ports.lay,
       ports.palette,
+      'claude-decide',
     );
     const answer = await new Promise<DecisionAnswer>((resolve) => {
       asking = new Asking(got.ask, { graph: got.graph, note: got.path }, resolve);
@@ -544,7 +553,7 @@ export const register: Register = (on) => {
     const shown = await read($, view);
     await read($, stageChanges);
     if (!shown) return <Text dimColor>{word('cc.usage')}</Text>;
-    const drawing = stageDrawing(elements, e.surface, shown);
+    const drawing = stageDrawing(elements, e.surface, shown, !walking && !(asking && !asking.answered));
     const { Button } = elements;
     // the walk: Back and Next, the person setting the pace, and Keep, which writes the steps only once pressed
     if (walking) {
@@ -569,6 +578,7 @@ export const register: Register = (on) => {
       return (
         <Box flexDirection="column">
           <Text>{w.walk.said()}</Text>
+          {labelLine(Text, shown)}
           {drawing}
           <Box flexDirection="row">
             <Button label={word('present.back')} disabled={w.walk.first} onPress={move('back')} />
@@ -591,6 +601,7 @@ export const register: Register = (on) => {
       return (
         <Box flexDirection="column">
           <Text>{word('decide.asks', { question: q.ask.question })}</Text>
+          {labelLine(Text, shown)}
           {drawing}
           {q.ask.options.map((o, i) => (
             <Box key={`option-${i}`} flexDirection="row">
@@ -608,8 +619,14 @@ export const register: Register = (on) => {
   });
 };
 
+/** The line saying which graph and layer the view reads, where it has one (ES§77, view_says_layer). */
+const labelLine = (Text: any, shown: GraphView) => (shown.label ? <Text dimColor>{shown.label}</Text> : null);
+
+/** The pane's title: the label where the view has one, which names the graph and the layer, else the graph's title. */
+const paneTitle = (shown: GraphView) => shown.label ?? word('cc.pane-title', { title: shown.title });
+
 /** The graph pane's drawing: the SVG where the surface draws one, else the text, with why. Never a blank pane. */
-function stageDrawing(elements: any, surface: string, shown: GraphView) {
+function stageDrawing(elements: any, surface: string, shown: GraphView, withLabel = true) {
   const { Box, Text } = elements;
   // the terminal draws no Svg (Image and Raster only), though `'Svg' in` its table holds: the text stands in there
   const Svg = surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined;
@@ -619,6 +636,7 @@ function stageDrawing(elements: any, surface: string, shown: GraphView) {
   const why = shown.why ?? (shown.svg ? word('cc.no-pictures') : undefined);
   return (
     <Box flexDirection="column">
+      {withLabel ? labelLine(Text, shown) : null}
       {why ? <Text color="warning">⚠ {why}</Text> : null}
       {shown.lines.map((line: string, i: number) => (
         <Text key={`line-${i}`}>{line}</Text>

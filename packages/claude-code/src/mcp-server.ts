@@ -11,7 +11,7 @@
 // - Only a client that draws MCP Apps' pages is offered `decide`, `answer`, `keep` or a key. No other has a page to press
 //   in (outside_write_needs_press). No note in a hidden folder, such as .trash, opens (host_opens_no_hidden_note).
 // - The drawing and the rules are the core's and claude-present.ts's: the same as the mod (mcp_app_one_core).
-import { claudeGate, pickOut, settingsFrom, word } from '@thoughtknot/core';
+import { claudeGate, pickOut, settingsFrom, viewLabel, word } from '@thoughtknot/core';
 import type { DecisionAsk, Palette, PresentStep } from '@thoughtknot/core';
 import { Asking } from './claude-decide.ts';
 import { decideThrough } from './claude-decide.ts';
@@ -256,19 +256,23 @@ export class McpServer {
     if (name === 'show') {
       const shown = await showThrough(this.#stage(), args);
       if (!shown.view) return text(shown.text, true);
-      return this.#forPage({ ...text(shown.text), structuredContent: { kind: 'show', view: shown.view } });
+      return this.#forPage({
+        ...text(shown.text),
+        structuredContent: { kind: 'show', label: shown.view.label, view: shown.view },
+      });
     }
     if (name === 'present') {
       const stage = this.#stage();
       const got = await presentThrough(stage, args);
       if ('text' in got) return text(got.text, true);
       const drawing = firstDrawing(got.note);
-      const base = await pickedView(got.note, null, null, stage.lay, stage.palette);
+      const base = await pickedView(got.note, null, null, stage.lay, stage.palette, 'claude-present');
       if (!drawing || !('view' in base)) return text(word('cc.no-graph'), true);
+      const label = viewLabel('claude-present', drawing.graph);
       const steps = got.steps.map((s) => ({ caption: s.caption, picked: pickOut(drawing, s).picked }));
       const said = {
-        ...text(word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })),
-        structuredContent: { kind: 'present', view: base.view, steps },
+        ...text(`${word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })} ${label}`),
+        structuredContent: { kind: 'present', label, view: base.view, steps },
       };
       // a client with no page has no Keep to press, so it is given no key
       if (!this.#showsPage) return this.#forPage(said);
@@ -291,6 +295,7 @@ export class McpServer {
         word('decide.asks', { question: got.ask.question }),
         stage.lay,
         stage.palette,
+        'claude-decide',
       );
       if (!('view' in shown)) return text(shown.refused, true);
       const key = this.#keyFor({
@@ -300,8 +305,14 @@ export class McpServer {
         ask: got.ask,
       });
       return {
-        ...text(word('mcp.asked')),
-        structuredContent: { kind: 'decide', view: shown.view, question: got.ask.question, options: got.ask.options },
+        ...text(`${word('mcp.asked')} ${shown.view.label ?? ''}`.trim()),
+        structuredContent: {
+          kind: 'decide',
+          label: shown.view.label,
+          view: shown.view,
+          question: got.ask.question,
+          options: got.ask.options,
+        },
         _meta: { [KEY_META]: key },
       };
     }

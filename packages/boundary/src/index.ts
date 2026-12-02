@@ -31,6 +31,7 @@ export {
   type PlatformItem,
   type Rights,
 } from './platform.ts';
+export { sharedPageLabel } from './shared-label.ts';
 export {
   FILTERED_VIEWS_DEFAULT,
   filteredView,

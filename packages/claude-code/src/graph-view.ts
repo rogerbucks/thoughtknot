@@ -14,9 +14,10 @@ import {
   PALETTES,
   readNote,
   tooLarge,
+  viewLabel,
   word,
 } from '@thoughtknot/core';
-import type { GraphDrawing, Palette, Refusal } from '@thoughtknot/core';
+import type { GraphDrawing, Palette, Refusal, ViewId } from '@thoughtknot/core';
 import type { Laid } from './graphviz-process.ts';
 
 /** One graph as the pane shows it: the SVG where it could be drawn, and always the same graph as lines of text. */
@@ -28,6 +29,8 @@ export interface GraphView {
   lines: string[];
   /** Why the graph is shown as text, when it is. */
   why?: string;
+  /** The words naming the graph and the layer the view reads (ES§77, view_says_layer). Set where a graph is shown. */
+  label?: string;
 }
 
 /** The most SVG a pane takes, in characters (the host's `Svg` element). */
@@ -54,11 +57,15 @@ function refusalWords(r: Refusal): string {
   return word('cc.too-large-to-draw', { size, what, most: n(r.most), instead: instead() });
 }
 
-/** The view of a note's first graph, laid out by `lay` and themed in `palette`. */
+/**
+ * The view of a note's first graph, laid out by `lay` and themed in `palette`. It carries the label of the view `id`,
+ * which is `/graph`'s own pane unless a tool says otherwise.
+ */
 export async function viewOf(
   note: string,
   lay: (dots: string[]) => Promise<Laid>,
   palette: Palette,
+  id: ViewId = 'graph',
 ): Promise<GraphView> {
   const blocks = gqlBlocks(note);
   const reading = readNote(blocks.map((b) => b.text));
@@ -85,6 +92,7 @@ export async function viewOf(
   });
   const asText = {
     title: drawing.graph,
+    label: viewLabel(id, drawing.graph),
     alt,
     lines: [alt, ...drawing.links.map((l) => `${l.from} —${l.reading}→ ${l.to}`)],
   };

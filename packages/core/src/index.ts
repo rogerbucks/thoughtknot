@@ -304,6 +304,8 @@ export { hitAreas, nearby, TapCycle, boundsOf, centres } from './hits.ts';
 export { landingFor, landingSaid, placesFor } from './box-drag.ts';
 export { gridDrop, gridMoved } from './view-types/grid-move.ts';
 export type { GridDrop } from './view-types/grid-move.ts';
+export { viewLabel } from './view-types/view-label.ts';
+export type { ViewId } from './view-types/view-layer-table.ts';
 export { FADE, KEPT, FocusState, depthOf, edgesOf, estimateEdge, focusOf, highlightOf } from './focus.ts';
 export type { FocusDepth, FocusEdge, FocusTarget, Kept } from './focus.ts';
 export {

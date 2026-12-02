@@ -17,7 +17,7 @@ import {
   withPicked,
   word,
 } from '@thoughtknot/core';
-import type { GraphDrawing, Palette, PresentStep, StepLink } from '@thoughtknot/core';
+import type { GraphDrawing, Palette, PresentStep, StepLink, ViewId } from '@thoughtknot/core';
 import { viewOf } from './graph-view.ts';
 import type { GraphView } from './graph-view.ts';
 import type { Laid } from './graphviz-process.ts';
@@ -86,6 +86,7 @@ export async function pickedView(
   caption: string | null,
   lay: (dots: string[]) => Promise<Laid>,
   palette: Palette,
+  id: ViewId = 'claude-show',
 ): Promise<{ view: GraphView } | { refused: string }> {
   const drawing = firstDrawing(note);
   if (step && drawing) {
@@ -93,7 +94,7 @@ export async function pickedView(
     if (missing.length)
       return { refused: word('present.missing', { n: 1, name: missing[0] ?? '', graph: drawing.graph }) };
   }
-  const view = await viewOf(note, lay, palette);
+  const view = await viewOf(note, lay, palette, id);
   const picked = step && drawing ? pickOut(drawing, step).picked : null;
   const said = caption ? [caption] : [];
   const shown: GraphView = {
@@ -162,7 +163,9 @@ export async function showThrough(ports: StagePorts, input: unknown): Promise<{ 
   if (focus && 'refused' in focus) return { text: focus.refused };
   const shown = await pickedView(got.note, focus?.step ?? null, null, ports.lay, ports.palette);
   if ('refused' in shown) return { text: word('present.not-shown', { why: shown.refused }) };
-  return { text: word('cc.show.shown', { data: noteData(shown.view.alt) }), view: shown.view };
+  // the label is ours, from the catalogue, so it sits outside the fence that holds what came from the note
+  const said = word('cc.show.shown', { data: noteData(shown.view.alt) });
+  return { text: [said, shown.view.label].filter(Boolean).join(' '), view: shown.view };
 }
 
 /** `present`: the note past the gate and its steps checked; or what Claude is told instead. */
