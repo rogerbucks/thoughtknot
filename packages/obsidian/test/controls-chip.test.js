@@ -21,7 +21,12 @@ after(() => env.uninstall());
 
 const chip = () => el.querySelector('.thoughtknot-chip');
 const fold = () => chip().querySelector('.thoughtknot-chip-fold');
-const LINES = ['thoughtknot-untangle', 'thoughtknot-type-strip', 'thoughtknot-flow-legend-slot'];
+const LINES = [
+  'thoughtknot-untangle',
+  'thoughtknot-type-strip',
+  'thoughtknot-view-layers',
+  'thoughtknot-flow-legend-slot',
+];
 
 // proves: controls_chip
 test('the lines that say what the drawing shows sit in the chip, none left in the flow above the drawing', () => {

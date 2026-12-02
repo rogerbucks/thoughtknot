@@ -1,6 +1,6 @@
 // The table of views by layer (editor spec §77, view_says_layer; docs/design/semantic-layers-next.md, Part 2). One entry
 // for each view type and panel: the layers it reads, its band, and whether it finds groups itself. It sits beside the
-// list of view types (view-types.ts). The label function (view-label.ts) reads it. Nothing on screen reads it yet.
+// list of view types (view-types.ts). The label function (view-label.ts) reads it. The graph card shows that label (card-layer-label.ts).
 // A layer is named by its block, as D-21 says: Things, Kinds, Lists, Numbers and Questions. Host-free and pure.
 import type { ViewType } from './view-types.ts';
 

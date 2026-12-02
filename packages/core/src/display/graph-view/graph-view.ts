@@ -3,7 +3,7 @@
 // tapped or opened by keyboard. This ties together its folder's parts: bar, drawing, taps, details, where it is placed.
 import { Lifecycle } from '../lifecycle';
 import { inHost, isPhone, readInHostDirection } from '../host';
-import { AcrossZoom, Zoom, presetClasses, scrollsOneWay, word, type Drawn, type View } from '@thoughtknot/core';
+import { AcrossZoom, Zoom, presetClasses, scrollsOneWay, type Drawn, type View } from '@thoughtknot/core';
 import { SourceToggle } from './source-toggle';
 import { readOnlyHere, whenPlaced } from './placement';
 import { gateWrites } from './read-only';
@@ -29,7 +29,7 @@ import { Taps, boxIn, type Target } from './taps';
 import { foldInPlace } from './regroup';
 import { DetailsPanel } from './details-panel';
 import { Selection } from './selection';
-import { drawnApart, middleThing, renderTypeStrip, TypePlace, typeLeftAt, viewDrawn } from './type-strip';
+import { drawnApart, middleThing, renderTypeStrip, spokenName, TypePlace, typeLeftAt, viewDrawn } from './type-strip';
 import { bindViewportEvents } from './viewport-events';
 import { FullScreen } from './full-screen';
 import { Aids } from './viewer-aids';
@@ -195,7 +195,7 @@ export class GraphView extends Lifecycle {
       attr: {
         tabindex: '0',
         role: 'group',
-        'aria-label': word('drawing.of', { graph: this.o.graph, count: this.o.drawn.width ? this.boxes().length : 0 }),
+        'aria-label': spokenName(root, this.o, this.o.drawn.width ? this.boxes().length : 0),
       },
     });
     this.table = drawnApart(overDrawing(root, this.viewport, this), this.o.diagram, this.tableHands());

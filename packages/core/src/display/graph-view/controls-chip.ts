@@ -11,6 +11,7 @@ import { word } from '@thoughtknot/core';
 export const CHIP_LINES = [
   'thoughtknot-untangle',
   'thoughtknot-type-strip',
+  'thoughtknot-view-layers',
   'thoughtknot-type-plugin',
   'thoughtknot-type-stopped',
   'thoughtknot-way-in',
