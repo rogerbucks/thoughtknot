@@ -243,6 +243,8 @@ after a module nor listed here, and on a listed file that is missing.
 - `packages/claude-code/test/editor-store-gate.test.js` — the gate inside the server's note store, asked before every
   send. It covers a read, a draft, the change stream and a stale write's answer. A yes does not carry over to changed
   content (editor spec §26; cc_classified_asks, cc_credential_never).
+- `packages/claude-code/test/claude-layer-label.test.js` — the pane, the show, present and decide answers and the MCP
+  page say which graph and layer they read. It spans three modules (editor spec §77, view_says_layer).
 
 ## The Obsidian plugin
 

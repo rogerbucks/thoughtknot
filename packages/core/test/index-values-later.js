@@ -33,4 +33,6 @@ export const VALUES_LATER = [
   // the one check of what a model may never write: an author kind or a provenance link (author_ban_one_check), 30 Nov 2026
   'declaresAuthor',
   'declaresProvenance',
+  // the words saying which graph and layer a view reads (ES§77, view_says_layer), 2 Dec 2026
+  'viewLabel',
 ];

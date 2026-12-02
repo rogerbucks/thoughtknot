@@ -102,7 +102,8 @@ describe('mcp_app: show, present and decide, each linked to its ui:// page', () 
   test('a shared case draws the same graph the mod draws', async () => {
     const { call, folder } = await served();
     const shown = await call('show', { note: 'reader.md' });
-    const mod = await viewOf(readFileSync(join(folder, 'reader.md'), 'utf8'), lay, PALETTES.system);
+    // the mod's show tool labels its view with the show tool's own layer words (ES§77, view_says_layer)
+    const mod = await viewOf(readFileSync(join(folder, 'reader.md'), 'utf8'), lay, PALETTES.system, 'claude-show');
     assert.deepEqual(shown.structuredContent.view, mod);
     assert.match(shown.content[0].text, /reader: 3 things, 2 links/);
   });

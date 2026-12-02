@@ -263,11 +263,13 @@ export class McpServer {
       const got = await presentThrough(stage, args);
       if ('text' in got) return text(got.text, true);
       const drawing = firstDrawing(got.note);
-      const base = await pickedView(got.note, null, null, stage.lay, stage.palette);
+      const base = await pickedView(got.note, null, null, stage.lay, stage.palette, 'claude-present');
       if (!drawing || !('view' in base)) return text(word('cc.no-graph'), true);
       const steps = got.steps.map((s) => ({ caption: s.caption, picked: pickOut(drawing, s).picked }));
       const said = {
-        ...text(word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })),
+        ...text(
+          `${word('present.at', { at: 1, all: steps.length, caption: steps[0]?.caption ?? '' })} ${base.view.label}`,
+        ),
         structuredContent: { kind: 'present', view: base.view, steps },
       };
       // a client with no page has no Keep to press, so it is given no key
@@ -291,6 +293,7 @@ export class McpServer {
         word('decide.asks', { question: got.ask.question }),
         stage.lay,
         stage.palette,
+        'claude-decide',
       );
       if (!('view' in shown)) return text(shown.refused, true);
       const key = this.#keyFor({
@@ -300,7 +303,7 @@ export class McpServer {
         ask: got.ask,
       });
       return {
-        ...text(word('mcp.asked')),
+        ...text(`${word('mcp.asked')} ${shown.view.label ?? ''}`.trim()),
         structuredContent: { kind: 'decide', view: shown.view, question: got.ask.question, options: got.ask.options },
         _meta: { [KEY_META]: key },
       };

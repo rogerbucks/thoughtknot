@@ -6,6 +6,8 @@ chooses, apart from the stores on each device.
 - **Built from a parcel alone.** A parcel is what crossed the boundary (packages/boundary). The web layer never takes
   a store, a key or a synced note, so nothing a device keeps can reach the web.
 - **Static files only.** `buildSite` gives a page, its stylesheet and the parcel's own files. No server runs.
+- **Says its layer.** Each picture has a line naming its graph and the layer it reads (`sharedPageLabel`, from the
+  boundary; view_says_layer).
 - **Host it anywhere you control:** your own domain, GitHub Pages, a SharePoint library or a plain folder.
 - **Read-only and safe.** The page runs no script. Its content policy loads only its own files, so it fetches nothing
   from elsewhere and works offline once copied.

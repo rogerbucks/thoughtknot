@@ -1,0 +1,6 @@
+{
+  "file": "test/mcp-app.test.js",
+  "test": "mcp_app: show, present and decide, each linked to its ui:// page > a shared case draws the same graph the mod draws",
+  "seen_failing_first": false,
+  "evidence": "The edit only passes the mod's own show id to viewOf. Before the label existed that argument was ignored and both views had none, so it passed. It is the same drawing check, kept true once the label was added."
+}

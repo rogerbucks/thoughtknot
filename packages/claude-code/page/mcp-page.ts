@@ -20,6 +20,8 @@ interface View {
   alt: string;
   lines: string[];
   why?: string;
+  /** Which graph and layer the view reads (ES§77, view_says_layer). */
+  label?: string;
 }
 
 /** A tool's result, as the host hands it to the page. */
@@ -40,6 +42,7 @@ export interface PageHost {
 /** The drawing, or the graph as text with why: never a blank frame. */
 export function drawView(parent: HTMLElement, view: View, picked?: Picked): void {
   const box = parent.createDiv({ cls: 'thoughtknot-mcp-drawing' });
+  if (view.label) box.createEl('p', { cls: 'thoughtknot-mcp-label', text: view.label });
   if (view.svg) {
     // Parsed as SVG, never as HTML, by the parser of the page's own frame. The core's allowlist has already taken out
     // any script, event or outside link.
@@ -47,7 +50,7 @@ export function drawView(parent: HTMLElement, view: View, picked?: Picked): void
     const svg = parser.parseFromString(cleanSvg(picked ? withPicked(view.svg, picked) : view.svg), 'image/svg+xml');
     box.append(box.ownerDocument.importNode(svg.documentElement, true));
     box.setAttribute('role', 'img');
-    box.setAttribute('aria-label', view.alt);
+    box.setAttribute('aria-label', [view.label, view.alt].filter(Boolean).join(' '));
     return;
   }
   box.createEl('p', { cls: 'thoughtknot-mcp-why', text: `⚠ ${view.why ?? word('cc.no-pictures')}` });

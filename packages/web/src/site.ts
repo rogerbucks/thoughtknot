@@ -6,7 +6,7 @@
 //   anywhere the owner controls: their own domain, GitHub Pages, a SharePoint library or a plain folder.
 // - It is read-only and runs no script. Its content policy lets the page load only its own files, so it fetches
 //   nothing from anywhere else, and works offline once copied.
-import { isParcel } from '@thoughtknot/boundary';
+import { isParcel, sharedPageLabel } from '@thoughtknot/boundary';
 import type { Parcel } from '@thoughtknot/boundary';
 
 /** One file of the site: where it goes, its type and its text. */
@@ -48,7 +48,7 @@ export function buildSite(parcel: Parcel): SiteFile[] {
     .filter((g) => parcel.files.some((f) => f.path === `${g}.svg`))
     .map(
       (g) =>
-        `<figure><img src="${escaped(encodeURI(`${g}.svg`))}" alt="Picture of the graph ${escaped(g)}"><figcaption>${escaped(g)}</figcaption></figure>`,
+        `<figure><img src="${escaped(encodeURI(`${g}.svg`))}" alt="Picture of the graph ${escaped(g)}"><figcaption>${escaped(g)}</figcaption><p class="said">${escaped(sharedPageLabel(g))}</p></figure>`,
     );
   const said = [
     `Shared under the setting ${m.setting} on ${m.date}.`,
