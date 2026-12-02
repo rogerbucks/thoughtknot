@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 42 rules and 44 tests, with 86 links. A test shared by two sections is listed
+This section holds 42 rules and 45 tests, with 88 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -154,6 +154,8 @@ plan milestones -> section 41 : part of
 plan milestones -> test plan milestones : proved by
 
 ideas on board is a Requirement with section: "41", slice: 5, level: must, rule: "Every issue labelled idea must be on the ThoughtKnot requirements project in Backlog (the board's Todo, as it has no Backlog option) with no hand work (Roger, 28 Oct 2026), by a workflow that runs when the issue is opened or labelled, checks out nothing and uses the project token alone. A missing token or Backlog status must be a warning, never a failed run."
+ideas on board -> section 41 : part of
+ideas on board -> test ideas on board : proved by
 
 wiki reviewed is a Requirement with section: "41", slice: 5, level: must, rule: "Every wiki page a person writes or edits must be checked each time the wiki is made or edited, and never changed by the automation: its suggestions (a broken link or picture, an old version, a sentence too long) must be kept in one open issue, and a person's edit to a page the wiki makes must be reported there before it is replaced, so it can be moved into the repository."
 wiki reviewed -> section 41 : part of
@@ -222,6 +224,7 @@ test developer wiki is a Test with proves: "the developer pages draw the archite
 test plan vs actual is a Test with proves: "a requirement is proved on the first day on main its every test is written, read through the requirements file moving from .gql to .md; each wave shows its plan, its first and last proved days, the first stable release after, and its slip; the page lists the requirements proved each day, the seven-day rate and a forecast for each remaining wave", file: test/plan-actuals.test.js, where: repo, status: written
 test plan rebaselined is a Test with proves: "a wave planned again keeps its earlier plan and the reader refuses one missing a date or a why; the page shows the first planned end and the slip from it; each forecast shows its sizes; a size other than S, M or L is refused; the capacity file's weeks are shown with what each proved; every real workstream carries a size and every real wave planned again keeps its earlier plan", file: "test/plan-actuals.test.js, test/github-project-waves.test.js", where: repo, status: written
 test plan milestones is a Test with proves: "each wave of work is made its own milestone, titled as the wave, with none for a placeholder; the mirror makes them due on their wave's end, files each issue under its wave's milestone, changes nothing a second time, follows a re-dated wave, keeps a person's milestone, closes one it made that no wave holds once its issues moved, warns on a refusal; the real plan has one for every wave of work", file: test/github-project-milestones.test.js, where: repo, status: written
+test ideas on board is a Test with proves: "an issue labelled idea is put on the board by a workflow that runs when it is opened or labelled, for that label alone, with no permissions, no checkout and the project token only, the issue's values reaching the script through env; run with bash, a missing token, a refused read and a board with no Backlog or Todo each warn and exit 0, and Backlog is picked over Todo", file: test/idea-to-board-workflow.test.js, where: repo, status: written
 test wiki reviewed is a Test with proves: "a page a person wrote gets a suggestion for each broken link or picture, old version and long sentence, a person's edit to a made page is reported, the workflow's pages are never checked, and the issue is kept by a job that runs no code of the repository", file: "test/wiki-review.test.js, test/wiki-workflow.test.js", where: repo, status: written
 test version promise told is a Test with proves: "the changelog holds a Library changes section with the version rule, --check refuses notes without it, the release runs that check before it drafts and the release check dry-runs it, and the README and For developers state the rule", file: test/lib-release.test.js, where: repo, status: written
 test help route public is a Test with proves: "the home page and the wiki Home page link to GitHub Discussions for help, the settings keep Discussions on, and neither points a reader to issues", file: test/site.test.js, where: repo, status: written

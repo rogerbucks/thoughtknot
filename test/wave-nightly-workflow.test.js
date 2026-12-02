@@ -6,7 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { block, jobs, read, runCommands } from './repository/repo.js';
 import { nightlyVersion } from '../scripts/nightly-version.mjs';
-import { report, waveOf, waveProblems } from '../scripts/wave-gate.mjs';
+import { levelOf, report, waveOf, waveProblems } from '../scripts/wave-gate.mjs';
 
 const text = read('.github/workflows/wave-nightly.yml');
 const lines = text.split('\n');
@@ -97,8 +97,8 @@ describe('the wave gate', () => {
   const item = (id, wave, Status, Proof) => ({ id, values: { Wave: wave, Status, Proof } });
 
   test('reads the wave from a Wave line of its own', () => {
-    assert.equal(waveOf('Text\n\nWave: 9\nMore'), 9);
-    assert.equal(waveOf('wave:  12  '), 12);
+    assert.equal(waveOf('Text\n\nWave: 9\nMore'), '9');
+    assert.equal(waveOf('wave:  12  '), '12');
     assert.equal(waveOf('This ends Wave: 9 of the plan'), null);
     assert.equal(waveOf(undefined), null);
   });
@@ -121,6 +121,45 @@ describe('the wave gate', () => {
       report(9, { found, open }).join('\n'),
       /2 of 3 items are not done[\s\S]*#2: Status In Progress, Proof part/,
     );
+  });
+
+  test('reads a lettered wave such as 13a and keeps 13 apart from it (waves_on_time, ES§41)', () => {
+    assert.equal(waveOf('Wave: 13a'), '13a');
+    assert.equal(waveOf('Wave: 13A'), '13a');
+    const items = [item(1, 'Wave 13 · Plain', 'Done', 'proved'), item(2, 'Wave 13a · Lettered', 'Todo', 'open')];
+    assert.deepEqual(waveProblems(items, '13').open, []);
+    assert.equal(waveProblems(items, '13').found, 1);
+    assert.deepEqual(
+      waveProblems(items, '13a').open.map((i) => i.id),
+      [2],
+    );
+  });
+
+  test('does not wait for a should or may item while a must item decides the wave (waves_on_time, ES§41)', () => {
+    const level = (it, l) => ({ ...it, level: l });
+    const items = [
+      level(item(1, 'Wave 9 · Mesh', 'Done', 'proved'), 'must'),
+      level(item(2, 'Wave 9 · Mesh', 'Todo', 'open'), 'should'),
+      level(item(3, 'Wave 9 · Mesh', 'Todo', 'open'), 'may'),
+    ];
+    const { found, open } = waveProblems(items, 9);
+    assert.equal(found, 3);
+    assert.deepEqual(open, []);
+    const must = [...items, level(item(4, 'Wave 9 · Mesh', 'Todo', 'open'), 'must')];
+    assert.deepEqual(
+      waveProblems(must, 9).open.map((i) => i.id),
+      [4],
+    );
+  });
+
+  test('a wave of should items only is decided by them all (waves_on_time, ES§41)', () => {
+    const items = [{ ...item(1, 'Wave 9 · Mesh', 'Todo', 'open'), level: 'should' }];
+    assert.equal(waveProblems(items, 9).open.length, 1);
+  });
+
+  test('reads an issue strength from its Strength line (waves_on_time, ES§41)', () => {
+    assert.equal(levelOf('Rule\n\n- **Strength:** should\n- **Slice:** 3'), 'should');
+    assert.equal(levelOf('no line'), undefined);
   });
 
   test('passes when every item is done, and stops when the board has none for the wave', () => {

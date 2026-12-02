@@ -41,8 +41,8 @@ describe('the requirements copy', () => {
     assert.match(BANNER[1], /the one source: edit it here/);
   });
 
-  test('the slice under way is set in one place, and is slice 3', () => {
-    assert.equal(CURRENT_SLICE, 3);
+  test('the slice under way is set in one place, and is slice 9', () => {
+    assert.equal(CURRENT_SLICE, 9);
   });
 
   test('as committed, has nothing to report: every started requirement proved, every test where it says, and claimed', () => {

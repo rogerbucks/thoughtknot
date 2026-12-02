@@ -3,6 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBoard } from '../scripts/slice-board.mjs';
+import { wavePhases } from '../scripts/wiki-roadmap.mjs';
 import { bar, cell, fillMarkers, readQuestions, renderWiki, settingsTables, waveStates } from '../scripts/wiki.mjs';
 import { read } from './repository/repo.js';
 
@@ -104,7 +105,7 @@ describe('the wiki', () => {
       { title: 'Wave B', start: '2026-10-21', end: '2026-10-30', workstreams: [] },
       { title: 'Wave C', start: '2026-10-31', end: '2026-11-09', workstreams: [] },
       { title: 'Wave D', start: '2026-11-10', end: '2026-11-19', workstreams: [] },
-      { title: 'Wave E · Held: later idea', start: '2026-11-20', end: '2026-11-29', workstreams: [] },
+      { title: 'Wave E · Held: later idea', held: true, start: '2026-11-20', end: '2026-11-29', workstreams: [] },
     ];
     const chart = made({ waves })['Roadmap.md'].match(/```mermaid\n([\s\S]*?)```/)[1];
     assert.match(
@@ -112,6 +113,37 @@ describe('the wiki', () => {
       /section Now\n {2}Wave A :active, [^\n]+\n {2}section Next\n {2}Wave B [^\n]+\n {2}Wave C [^\n]+\n/,
     );
     assert.match(chart, /section Later\n {2}Wave D [^\n]+\n {2}section Held\n {2}Wave E · Held  later idea /);
+  });
+
+  test('reads the held flag, not the title word, and shows a held wave whose rules are all proved as shipped (waves_on_time, ES§41)', () => {
+    const waves = [
+      { title: 'Wave A · Held: by word only', start: '2026-10-10', end: '2026-10-20', workstreams: ['X'] },
+      { title: 'Wave B', held: true, start: '2026-10-21', end: '2026-10-30', workstreams: ['Y'] },
+      { title: 'Wave C', held: true, start: '2026-10-31', end: '2026-11-09', workstreams: ['Z'] },
+    ];
+    const workstreams = { X: { requirements: ['x'] }, Y: { requirements: ['y'] }, Z: { requirements: ['z'] } };
+    const requirements = ['x', 'y', 'z'].map((id) => ({ id, status: id === 'z' ? 'open' : 'proved' }));
+    const states = waveStates(waves, workstreams, requirements, '2026-10-15');
+    assert.deepEqual(wavePhases(states), ['Shipped', 'Shipped', 'Held']);
+    const open = waveStates(waves, workstreams, [{ id: 'x', status: 'open' }], '2026-10-15');
+    assert.equal(wavePhases(open)[0], 'Now', 'the title word alone does not hold a wave');
+  });
+
+  test('a wave with every must rule proved and a should rule open is done, and its counts still hold the should rule (waves_on_time, ES§41)', () => {
+    const waves = [{ title: 'Wave A', start: '2026-10-10', end: '2026-10-20', workstreams: ['X'] }];
+    const workstreams = { X: { requirements: ['a', 'b', 'c'] } };
+    const requirements = [
+      { id: 'a', level: 'must', status: 'proved' },
+      { id: 'b', level: 'must', status: 'proved' },
+      { id: 'c', level: 'should', status: 'open' },
+    ];
+    const [state] = waveStates(waves, workstreams, requirements, '2026-10-15');
+    assert.equal(state.state, 'done');
+    assert.deepEqual([state.proved, state.total], [2, 3]);
+    const [open] = waveStates(waves, workstreams, [{ id: 'a', level: 'must', status: 'open' }], '2026-10-15');
+    assert.equal(open.state, 'now');
+    const [only] = waveStates(waves, workstreams, [{ id: 'c', level: 'should', status: 'open' }], '2026-10-15');
+    assert.equal(only.state, 'now', 'a wave of should rules only is decided by them');
   });
 
   test('marks the first release of each minor version on the roadmap, and counts the releases under each wave', () => {

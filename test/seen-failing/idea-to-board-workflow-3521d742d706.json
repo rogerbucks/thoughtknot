@@ -1,0 +1,6 @@
+{
+  "file": "test/idea-to-board-workflow.test.js",
+  "test": "the step that adds the idea (run with bash) > with a gh that fails warns and exits 0, and goes no further than reading the board",
+  "seen_failing_first": false,
+  "evidence": "The workflow already existed on main with no test, so these tests pass against it by design. Each run case was checked by hand to fail when its warning path or Backlog choice was broken."
+}

@@ -6,10 +6,14 @@ const daysBetween = (from, to) => Math.round((Date.parse(to) - Date.parse(from))
 
 /**
  * The waves that are too far behind. A wave is too far behind when its end passed more than one wave length ago.
- * A late_reason in waves.json lets it be. Otherwise the build fails until its work moves and the dates shift.
+ * A late_reason in waves.json lets it be, and a wave flagged `held` is never overdue: it waits for the owner. Otherwise the build fails until its work moves and the dates shift.
  */
 export function overdueWaves(states, today) {
   return states.filter(
-    (w) => w.state === 'late' && !w.late_reason && daysBetween(w.end, today) > daysBetween(w.start, w.end) + 1,
+    (w) =>
+      w.state === 'late' &&
+      w.held !== true &&
+      !w.late_reason &&
+      daysBetween(w.end, today) > daysBetween(w.start, w.end) + 1,
   );
 }

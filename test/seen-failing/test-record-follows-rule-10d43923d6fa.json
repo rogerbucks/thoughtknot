@@ -1,0 +1,6 @@
+{
+  "file": "test/test-record-follows-rule.test.js",
+  "test": "test_record_follows_rule > a reworded rule whose tests are marked planned is accepted by the flips check, but the audit refuses while the file exists",
+  "seen_failing_first": false,
+  "evidence": "Pins a case the old code already handled: planned was accepted and the audit refused it. The partial case beside it failed first and is the fix."
+}

@@ -39,10 +39,10 @@ export const SUITE_STEP = 'the whole suite';
  */
 export const SUITE_MEMORY_MB = '8192';
 /**
- * Its time ceiling, in minutes: the six parts had 20 each, one after another. Raised from 60 to 90 for the sprint
- * ending 2 Dec 2026, by the owner's word (1 Dec 2026); it goes back to 60 after.
+ * Its time ceiling, in minutes: the six parts had 20 each, one after another. It was 90 for the sprint ending 2 Dec
+ * 2026, and went back to 60 on that date.
  */
-export const SUITE_MINUTES = '90';
+export const SUITE_MINUTES = '60';
 /**
  * How many checks run at once in a stage whose checks do not depend on each other. That is the lint and each project
  * of the type check. The lint takes about 2.3 GB, a type check about 0.7 GB.
