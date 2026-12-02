@@ -1,4 +1,4 @@
-// The graph card says which graph and layers it reads (ES§77, view_says_layer): display/graph-view/card-layer-label.ts.
+// The graph card says which graph and layers it reads (ES§77, view_says_layer): view-types/view-label.ts, shown by the card.
 // Step 2 of the conversion: the 15 mark views, the five layouts and the timeline. The table, tool answers and the
 // shared page come in later steps, so the rule is only partly met.
 import { test, afterEach } from 'node:test';
@@ -7,8 +7,7 @@ import { readFileSync } from 'node:fs';
 import { setLanguage, SOURCE_LANGUAGE } from '../src/words.ts';
 import { CORE_DIAGRAMS_ID } from '../src/core-diagrams.ts';
 import { VIEW_TYPES } from '../src/view-types/view-types.ts';
-import { viewLabel } from '../src/view-types/view-label.ts';
-import { cardLayerLabel, drawnViewId } from '../src/display/graph-view/card-layer-label.ts';
+import { cardLayerLabel, drawnViewId, viewLabel } from '../src/view-types/view-label.ts';
 
 afterEach(() => setLanguage(SOURCE_LANGUAGE));
 
@@ -53,8 +52,9 @@ test('a table, a plug-in type and a card with no type strip are not labelled yet
 
 // proves: view_says_layer
 test('the card shows the label in its bar and in its spoken name, from one shared call', () => {
-  const src = readFileSync(new URL('../src/display/graph-view/graph-view.ts', import.meta.url), 'utf8');
-  assert.equal(src.match(/cardLayerLabel\(/g).length, 1);
-  assert.match(src, /createDiv\(\{ cls: 'thoughtknot-view-layers', text: layers \}\)/);
-  assert.match(src, /word\('drawing\.of'[\s\S]{0,200}?layers,/);
+  const card = readFileSync(new URL('../src/display/graph-view/graph-view.ts', import.meta.url), 'utf8');
+  assert.equal(card.match(/spokenName\(/g).length, 1);
+  const strip = readFileSync(new URL('../src/display/graph-view/type-strip.ts', import.meta.url), 'utf8');
+  assert.match(strip, /createDiv\(\{ cls: 'thoughtknot-view-layers', text: layers \}\)/);
+  assert.match(strip, /return layers \? `\$\{said\} \$\{layers\}` : said/);
 });

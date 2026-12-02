@@ -3,7 +3,7 @@
 // tapped or opened by keyboard. This ties together its folder's parts: bar, drawing, taps, details, where it is placed.
 import { Lifecycle } from '../lifecycle';
 import { inHost, isPhone, readInHostDirection } from '../host';
-import { AcrossZoom, Zoom, presetClasses, scrollsOneWay, word, type Drawn, type View } from '@thoughtknot/core';
+import { AcrossZoom, Zoom, presetClasses, scrollsOneWay, type Drawn, type View } from '@thoughtknot/core';
 import { SourceToggle } from './source-toggle';
 import { readOnlyHere, whenPlaced } from './placement';
 import { gateWrites } from './read-only';
@@ -17,7 +17,6 @@ import { EditCard } from './edit-card';
 import { sketchOn, type SketchTool } from './sketch-tool';
 import { toggleExportForm } from '../export/export-form';
 import { renderViewStrip } from './view-strip';
-import { cardLayerLabel } from './card-layer-label';
 import { markLooks } from './rule-marks';
 import { markProposal } from '../proposals/mark-proposal';
 import { renderProposalStrip } from '../proposals/proposal-strip';
@@ -30,7 +29,7 @@ import { Taps, boxIn, type Target } from './taps';
 import { foldInPlace } from './regroup';
 import { DetailsPanel } from './details-panel';
 import { Selection } from './selection';
-import { drawnApart, middleThing, renderTypeStrip, TypePlace, typeLeftAt, viewDrawn } from './type-strip';
+import { drawnApart, middleThing, renderTypeStrip, spokenName, TypePlace, typeLeftAt, viewDrawn } from './type-strip';
 import { bindViewportEvents } from './viewport-events';
 import { FullScreen } from './full-screen';
 import { Aids } from './viewer-aids';
@@ -188,9 +187,6 @@ export class GraphView extends Lifecycle {
     const at = (v = this.zoom.view(), mid = middleThing(this.taps, v, this.viewport, this.svg)) =>
       typeLeftAt(v, this.details.selectedKey(), mode === 'full', this.spaces.mode(), mid);
     if (this.o.diagram) writes.push(...renderTypeStrip(root, this.o.diagram, this.readOnly, at, placed.types)); // its types (§15)
-    // which graph and layers the card reads, in words (ES§77, view_says_layer); said again in the drawing's spoken name
-    const layers = cardLayerLabel(this.o.graph, this.o.diagram);
-    if (layers) root.createDiv({ cls: 'thoughtknot-view-layers', text: layers });
     // what its drawn moving links mean, by their icons (§7); filled again as the View menu lays it out again (§25)
     this.legendSlot = root.createDiv({ cls: 'thoughtknot-flow-legend-slot' });
     renderBesideFor(this.legendSlot, this.o, this.drawn.svg); // and the device's lines (§69)
@@ -199,12 +195,7 @@ export class GraphView extends Lifecycle {
       attr: {
         tabindex: '0',
         role: 'group',
-        'aria-label': [
-          word('drawing.of', { graph: this.o.graph, count: this.o.drawn.width ? this.boxes().length : 0 }),
-          layers,
-        ]
-          .filter(Boolean)
-          .join(' '),
+        'aria-label': spokenName(root, this.o, this.o.drawn.width ? this.boxes().length : 0),
       },
     });
     this.table = drawnApart(overDrawing(root, this.viewport, this), this.o.diagram, this.tableHands());

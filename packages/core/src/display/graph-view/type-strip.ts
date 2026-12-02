@@ -32,6 +32,7 @@ import { button } from '../button';
 import { railTypes, renderRail } from './type-rail';
 import type { RailType } from './type-rail';
 import { FIRST_VIEW_TYPES } from '../../view-types/view-types.ts';
+import { cardLayerLabel } from '../../view-types/view-label.ts';
 import { renderTimelineChoice, timelineChange } from './timeline-choice';
 import type { TimelinePick, TimelineShown } from './timeline-choice';
 export { middleThing, TypePlace, typeLeftAt } from './type-place';
@@ -236,6 +237,17 @@ export function renderPicture(viewport: HTMLElement, p: PluginPicture): HTMLElem
 }
 
 export { viewDrawn } from './view-drawn';
+
+/**
+ * The drawing's spoken name. It also puts the words saying which graph and layers the card reads in a line of the card
+ * (ES§77, view_says_layer), and adds them to the name.
+ */
+export function spokenName(root: HTMLElement, o: { graph: string; diagram?: DiagramShown }, count: number): string {
+  const said = word('drawing.of', { graph: o.graph, count }),
+    layers = cardLayerLabel(o.graph, o.diagram);
+  if (layers) root.createDiv({ cls: 'thoughtknot-view-layers', text: layers });
+  return layers ? `${said} ${layers}` : said;
+}
 
 type Shown = Pick<DiagramShown, 'table' | 'picture'> | undefined;
 type Hands = Parameters<typeof renderTable>[2];
