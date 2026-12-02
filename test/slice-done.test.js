@@ -229,7 +229,8 @@ describe('the slice board', () => {
       timeout: 30_000,
     });
     assert.equal(r.status, 0, r.stderr);
-    const done = sliceDone(real(), 3, { exists }).done;
-    assert.match(r.stdout, done ? /Slice 3 is done/ : /Slice 3 is not done/);
+    const slice = requirements.CURRENT_SLICE;
+    const done = sliceDone(real(), slice, { exists }).done;
+    assert.match(r.stdout, done ? new RegExp(`Slice ${slice} is done`) : new RegExp(`Slice ${slice} is not done`));
   });
 });

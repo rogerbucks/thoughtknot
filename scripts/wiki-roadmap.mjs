@@ -3,7 +3,10 @@
 // counted beside it.
 // scripts/wiki.mjs gives it the waves' states and its own helpers, so both pages count and date things the same way.
 
-/** The phases the roadmap is clustered into, in order. A wave whose title says held is Held whatever its dates. */
+/**
+ * The phases the roadmap is clustered into, in order. A wave flagged `held` in waves.json is Held whatever its dates,
+ * until every rule of it is proved: then it is shipped. The title's word is for people; the flag is what is read.
+ */
 const PHASES = ['Shipped', 'Now', 'Next', 'Later', 'Held'];
 const NEXT_WAVES = 2;
 
@@ -11,8 +14,8 @@ const NEXT_WAVES = 2;
 export function wavePhases(states) {
   let upcoming = 0;
   return states.map((w) => {
-    if (/\bheld\b/i.test(w.title)) return 'Held';
     if (w.state === 'done') return 'Shipped';
+    if (w.held === true) return 'Held';
     if (w.state === 'now' || w.state === 'late') return 'Now';
     return upcoming++ < NEXT_WAVES ? 'Next' : 'Later';
   });

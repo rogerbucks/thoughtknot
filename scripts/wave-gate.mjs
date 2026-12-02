@@ -3,8 +3,13 @@
 // "ThoughtKnot requirements". Done means its built-in Status is Done and its Proof is proved.
 // If any is not, the build does not run and the items still open are listed.
 //
+// Only the must rules of the wave decide. An item whose `level` is should or may is still on the board. The gate
+// does not wait for it (ES§41, waves_on_time). A wave of such items only is decided by them all. The level is read from
+// the Strength line of the item's issue body.
+//
 // The wave is named by the pull request that ends it, with a line of its own in its body: `Wave: 9`. That matches the
-// board's Wave `Wave 9 · …`. A pull request with no such line, or a wave the board has no items for, stops the build too.
+// board's Wave `Wave 9 · …`. A wave may carry a letter, as in `Wave: 13a`, and 13 never takes in the items of 13a.
+// A pull request with no such line, or a wave the board has no items for, stops the build too.
 // The mirror and the build status workflows fill the board after a merge. So the check waits and tries again until the
 // wait runs out.
 //
@@ -13,25 +18,33 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { PROJECT_TITLE } from './github-project-desired.mjs';
 import { ghRunner } from './github-project-gh.mjs';
+import { readIssues } from './github-project-issues.mjs';
 import { findProject, readProject } from './github-project-read.mjs';
 
 const DONE = 'Done';
 const PROVED = 'proved';
 
-/** The wave number a pull request body names with a `Wave: N` line, or null. */
+/** The wave a pull request body names with a `Wave: N` line, as text such as "9" or "13a", or null. */
 export function waveOf(body) {
-  const m = /^[ \t]*Wave:[ \t]*(\d+)[ \t]*$/im.exec(String(body ?? ''));
-  return m ? Number(m[1]) : null;
+  const m = /^[ \t]*Wave:[ \t]*(\d+[a-z]?)[ \t]*$/im.exec(String(body ?? ''));
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** The strength (must, should or may) an issue body gives on its Strength line, or undefined. */
+export function levelOf(body) {
+  return /^- \*\*Strength:\*\* (\w+)/m.exec(String(body ?? ''))?.[1];
 }
 
 /**
- * What stands in the way of building wave `number`: {found, open}. `items` are the board's items, each with `id` and
- * `values` (Wave, Status, Proof). `open` lists those of the wave that are not Done and proved, with what each lacks.
+ * What stands in the way of building wave `number`: {found, open}. `items` are the board's items, each with `id`,
+ * `values` (Wave, Status, Proof) and optionally `level`. `open` lists those of the wave that are not Done and proved,
+ * with what each lacks. Items of a lower level than must are not waited for, unless the wave holds no must item.
  */
 export function waveProblems(items, number) {
-  const title = new RegExp(`^Wave ${number}(?!\\d)`);
-  const mine = items.filter((i) => title.test(i.values.Wave ?? ''));
-  const open = mine
+  // the title up to " · " must be the wave exactly, so wave 13 does not take in the items of wave 13a
+  const mine = items.filter((i) => String(i.values.Wave ?? '').split(' · ')[0] === `Wave ${number}`);
+  const musts = mine.filter((i) => i.level === undefined || i.level === 'must');
+  const open = (musts.length ? musts : mine)
     .map((i) => ({
       id: i.id,
       status: i.values.Status ?? 'no Status',
@@ -58,7 +71,16 @@ function readItems(env) {
   const project = findProject(run, owner);
   if (!project) throw new Error(`the project "${PROJECT_TITLE}" was not found`);
   // every issue is read, not only the requirements', so an item's id here is its issue number
-  return readProject(run, owner, project.number, { get: (n) => n }).items;
+  const items = readProject(run, owner, project.number, { get: (n) => n }).items;
+  // the strength of each issue is on its body; where the issues cannot be read, every item gates, as before
+  let levels = new Map();
+  try {
+    const repo = env.GITHUB_REPOSITORY ?? `${owner}/thoughtknot`;
+    levels = new Map(readIssues(run, repo).map((i) => [i.number, levelOf(i.body)]));
+  } catch (e) {
+    console.log(`The issues could not be read, so every item counts: ${e.message}`);
+  }
+  return items.map((i) => ({ ...i, level: levels.get(i.id) }));
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

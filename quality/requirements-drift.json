@@ -1,8 +1,6 @@
 {
   "about": "Drift between requirements/editor-requirements.md and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.",
-  "no-test": [
-    "ideas_on_board"
-  ],
+  "no-test": [],
   "not-written": [
     "ios_app"
   ],
@@ -123,7 +121,6 @@
     "test/tests-first-passed.test.js",
     "test/tests-first-python.test.js",
     "test/tests-first-unfinished.test.js",
-    "test/wave-nightly-workflow.test.js",
     "test/workflow-keys.test.js",
     "test/workflow-writers.test.js",
     "test/working-group.test.js"

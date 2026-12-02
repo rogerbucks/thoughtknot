@@ -9,8 +9,12 @@
 // Pure: the real files are read, nothing is fetched.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { KINDS, LIST, compareToList, drift } from '../scripts/requirements-drift.mjs';
-import { read, readJSON } from './repository/repo.js';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { KINDS, LIST, compareToList, drift, grown } from '../scripts/requirements-drift.mjs';
+import { path, read, readJSON } from './repository/repo.js';
 
 const COPY = `// graph: editor_requirements · SOURCE
 // The editor's requirements graph, the one source: edit it here, in a pull request. A test only moves forward.
@@ -78,5 +82,56 @@ describe('the list may only shrink', () => {
     for (const k of KINDS) assert.ok(Array.isArray(listed[k]), `${LIST} has no ${k} list`);
     const copy = read('requirements/editor-requirements.md');
     assert.deepEqual(compareToList(drift(copy), listed), []);
+  });
+});
+
+describe('the list may not grow against the merge base (ES§12, requirements_drift_ratcheted)', () => {
+  test('names each entry a list gained, and nothing for one that only shrank or stayed', () => {
+    const base = { 'no-test': ['x', 'y'], orphan: ['o'] };
+    assert.deepEqual(grown(base, { 'no-test': ['x'], orphan: ['o'] }), []);
+    const lines = grown(base, { 'no-test': ['x', 'y', 'z'], uncited: ['u'], orphan: ['o'] });
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /^no-test: z was added to quality\/requirements-drift\.json/);
+    assert.match(lines[1], /^uncited: u was added/);
+  });
+
+  test('run with --merge-base-of, fails for a list that grew, passes after it shrinks, and is exit 2 for no commit', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'drift-grown-'));
+    try {
+      const git = (...args) => {
+        const r = spawnSync('git', ['-C', dir, ...args], { encoding: 'utf8', timeout: 30_000 });
+        assert.equal(r.status, 0, r.stderr);
+        return r.stdout.trim();
+      };
+      const put = (list) => {
+        mkdirSync(join(dir, 'quality'), { recursive: true });
+        writeFileSync(join(dir, LIST), JSON.stringify(list));
+        git('add', '-A');
+        git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', 'list');
+      };
+      const run = (...args) =>
+        spawnSync(
+          process.execPath,
+          [path('scripts/requirements-drift.mjs'), '--merge-base-of', ...args, '--repo', dir],
+          {
+            encoding: 'utf8',
+            timeout: 30_000,
+          },
+        );
+      git('init', '-q', '-b', 'main');
+      put({ 'no-test': ['x'] });
+      git('branch', 'base');
+      put({ 'no-test': ['x', 'y'] });
+      const grew = run('base');
+      assert.equal(grew.status, 1, grew.stdout + grew.stderr);
+      assert.match(grew.stderr, /no-test: y was added/);
+      put({ 'no-test': [] });
+      const shrank = run('base');
+      assert.equal(shrank.status, 0, shrank.stdout + shrank.stderr);
+      assert.equal(run().status, 2);
+      assert.equal(run('no-such-ref').status, 2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

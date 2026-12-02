@@ -1,0 +1,6 @@
+{
+  "file": "test/waves-on-time.test.js",
+  "test": "the real plan > gives no held wave a late_reason, since the flag is what lets it be (waves_on_time, ES§41)",
+  "seen_failing_first": false,
+  "evidence": "Checks data that the same commit edits: the replay uses the parent's data, which has no held flag, so nothing can fail. The held-wave cases beside it failed first."
+}

@@ -17,8 +17,8 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 
 - **75 sections**, one page each.
 - **1379 rules**, each with its level, section, slice and words.
-- **1118 tests**, each with its file, place and status.
-- **2933 links**, written under the thing they leave.
+- **1119 tests**, each with its file, place and status.
+- **2935 links**, written under the thing they leave.
 - **40 open questions**, on the [other things](other.md) page.
 
 ## The forms used
@@ -78,7 +78,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§38 Export, gaps and secrets](section-38.md): 6 rules, 6 tests
 - [ES§39 Permissions and personal profiles](section-39.md): 15 rules, 15 tests
 - [ES§40 Sync, devices and the corporate boundary](section-40.md): 23 rules, 20 tests
-- [ES§41 Every surface, released and checked automatically](section-41.md): 42 rules, 44 tests
+- [ES§41 Every surface, released and checked automatically](section-41.md): 42 rules, 45 tests
 - [ES§42 Language, culture and direction](section-42.md): 11 rules, 11 tests
 
 ### ES§43 to ES§62
@@ -135,8 +135,8 @@ Section is a Kind
 Requirement is a Kind
 Test is a Kind
 Question is a Kind
-part of is a LinkType with from: Requirement, to: Section
-proved by is a LinkType with from: Requirement, to: Test
+part of is a LinkType with from: Requirement, to: Section, required: yes
+proved by is a LinkType with from: Requirement, to: Test, required: yes
 blocks is a LinkType with from: Question, to: Requirement
 section is a Property with of: Requirement, type: text
 num is a Property with of: Section, type: text

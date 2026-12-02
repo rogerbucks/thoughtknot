@@ -4,7 +4,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 `gql` block below, and the words around it are for people.
 
 - **Change it here**, in a pull request. Add a requirement as soon as it is agreed.
-- **A test only moves forward.** It goes from planned to partial to written, never back.
+- **A test moves forward**, from planned to partial to written. It moves back only when its rule's words change. Each written test of the old words is then marked partial in the same change (test_record_follows_rule).
 - **Every tool reads this note.** The checks, the slice board, the wiki and the GitHub mirror all read the block below.
   Run `node scripts/check-requirements.mjs` to check it.
 
@@ -1796,6 +1796,7 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (test_plan_vs_actual:Test {proves: 'a requirement is proved on the first day on main its every test is written, read through the requirements file moving from .gql to .md; each wave shows its plan, its first and last proved days, the first stable release after, and its slip; the page lists the requirements proved each day, the seven-day rate and a forecast for each remaining wave', file: 'test/plan-actuals.test.js', where: 'repo', status: 'written'}),
 (test_plan_rebaselined:Test {proves: 'a wave planned again keeps its earlier plan and the reader refuses one missing a date or a why; the page shows the first planned end and the slip from it; each forecast shows its sizes; a size other than S, M or L is refused; the capacity file\'s weeks are shown with what each proved; every real workstream carries a size and every real wave planned again keeps its earlier plan', file: 'test/plan-actuals.test.js, test/github-project-waves.test.js', where: 'repo', status: 'written'}),
 (test_plan_milestones:Test {proves: 'each wave of work is made its own milestone, titled as the wave, with none for a placeholder; the mirror makes them due on their wave\'s end, files each issue under its wave\'s milestone, changes nothing a second time, follows a re-dated wave, keeps a person\'s milestone, closes one it made that no wave holds once its issues moved, warns on a refusal; the real plan has one for every wave of work', file: 'test/github-project-milestones.test.js', where: 'repo', status: 'written'}),
+(test_ideas_on_board:Test {proves: 'an issue labelled idea is put on the board by a workflow that runs when it is opened or labelled, for that label alone, with no permissions, no checkout and the project token only, the issue\'s values reaching the script through env; run with bash, a missing token, a refused read and a board with no Backlog or Todo each warn and exit 0, and Backlog is picked over Todo', file: 'test/idea-to-board-workflow.test.js', where: 'repo', status: 'written'}),
 (test_wiki_reviewed:Test {proves: 'a page a person wrote gets a suggestion for each broken link or picture, old version and long sentence, a person\'s edit to a made page is reported, the workflow\'s pages are never checked, and the issue is kept by a job that runs no code of the repository', file: 'test/wiki-review.test.js, test/wiki-workflow.test.js', where: 'repo', status: 'written'}),
 (test_community_files:Test {proves: 'the code of conduct says how to report in private, the trademark note keeps the name for the original, and the contributing guide and the pull request template ask for a signed-off commit', file: 'test/community-files.test.js', where: 'repo', status: 'written'}),
 (test_security_policy:Test {proves: 'SECURITY.md names the supported versions, sends reports to GitHub\'s private reporting and not to public issues, and says how soon a reply comes', file: 'test/community-files.test.js', where: 'repo', status: 'written'}),
@@ -2677,6 +2678,8 @@ This is the one source of what ThoughtKnot's editor must do. It is a graph note:
 (plan_rebaselined)-[:PROVED_BY]->(test_plan_rebaselined),
 (plan_milestones)-[:PART_OF]->(section_41),
 (plan_milestones)-[:PROVED_BY]->(test_plan_milestones),
+(ideas_on_board)-[:PART_OF]->(section_41),
+(ideas_on_board)-[:PROVED_BY]->(test_ideas_on_board),
 (developer_wiki)-[:PART_OF]->(section_41),
 (developer_wiki)-[:PROVED_BY]->(test_developer_wiki),
 (github_review_items)-[:PART_OF]->(section_41),

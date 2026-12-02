@@ -279,6 +279,7 @@
     },
     {
       "title": "Wave 16 · Held: rules and looks",
+      "held": true,
       "start": "2026-12-03",
       "end": "2026-12-04",
       "estimate": true,
@@ -286,11 +287,11 @@
         "SN3",
         "RL1",
         "RP1"
-      ],
-      "late_reason": "Held: it waits for the owner's go-ahead, and is re-dated when released. The dates only keep the order."
+      ]
     },
     {
       "title": "Wave 17 · Held: calculated values and the table view",
+      "held": true,
       "start": "2026-12-05",
       "end": "2026-12-07",
       "estimate": true,
@@ -300,6 +301,7 @@
     },
     {
       "title": "Wave 18 · Held: intents and the pole view",
+      "held": true,
       "start": "2026-12-08",
       "end": "2026-12-09",
       "estimate": true,
@@ -309,6 +311,7 @@
     },
     {
       "title": "Wave 19 · Held: AI suggestions for categories and intents",
+      "held": true,
       "start": "2026-12-10",
       "end": "2026-12-10",
       "estimate": true,
@@ -318,6 +321,7 @@
     },
     {
       "title": "Wave 20 · Held: discovery in large graphs",
+      "held": true,
       "start": "2026-12-11",
       "end": "2026-12-12",
       "estimate": true,
@@ -327,6 +331,7 @@
     },
     {
       "title": "Wave 21 · Held: whiteboard board and graph",
+      "held": true,
       "start": "2026-12-13",
       "end": "2026-12-17",
       "estimate": true,
@@ -340,11 +345,11 @@
         "end": "2027-04-25",
         "replaced": "2026-10-19",
         "why": "re-baselined to the measured rate"
-      },
-      "late_reason": "Held: it waits for the owner's go-ahead, and is re-dated when released. The dates only keep the order."
+      }
     },
     {
       "title": "Wave 22 · Held: whiteboard brainstorming and working together",
+      "held": true,
       "start": "2026-12-18",
       "end": "2026-12-19",
       "estimate": true,
@@ -361,6 +366,7 @@
     },
     {
       "title": "Wave 23 · Held: Copilot Cowork skill",
+      "held": true,
       "start": "2026-12-20",
       "end": "2026-12-21",
       "estimate": true,
@@ -376,6 +382,7 @@
     },
     {
       "title": "Wave 24 · Held: text to graph with AI",
+      "held": true,
       "start": "2026-12-22",
       "end": "2026-12-24",
       "estimate": true,
@@ -391,6 +398,7 @@
     },
     {
       "title": "Wave 25 · Held: project home page",
+      "held": true,
       "start": "2026-12-25",
       "end": "2026-12-26",
       "estimate": true,
@@ -406,6 +414,7 @@
     },
     {
       "title": "Wave 26 · Held: developer site",
+      "held": true,
       "start": "2026-12-27",
       "end": "2026-12-28",
       "estimate": true,
@@ -421,6 +430,7 @@
     },
     {
       "title": "Wave 27 · Held: graphs in a GitHub repository",
+      "held": true,
       "start": "2026-12-29",
       "end": "2026-12-31",
       "estimate": true,
@@ -436,6 +446,7 @@
     },
     {
       "title": "Wave 28 · Held: Claude presents and decides in Claude Code",
+      "held": true,
       "start": "2027-01-01",
       "end": "2027-01-02",
       "estimate": true,
@@ -451,6 +462,7 @@
     },
     {
       "title": "Wave 29 · Held: graphs and decisions in Claude chat",
+      "held": true,
       "start": "2027-01-03",
       "end": "2027-01-04",
       "estimate": true,
@@ -466,6 +478,7 @@
     },
     {
       "title": "Wave 30 · Held: the graph spec versioned and written down for other programs",
+      "held": true,
       "start": "2027-01-05",
       "end": "2027-01-07",
       "estimate": true,
@@ -482,6 +495,7 @@
     },
     {
       "title": "Wave 31 · Held: AI rules in the graph spec that agree",
+      "held": true,
       "start": "2027-01-08",
       "end": "2027-01-09",
       "estimate": true,
@@ -497,6 +511,7 @@
     },
     {
       "title": "Wave 32 · Held: a graph spec that reads easily, and its smaller gaps",
+      "held": true,
       "start": "2027-01-10",
       "end": "2027-01-11",
       "estimate": true,
@@ -513,6 +528,7 @@
     },
     {
       "title": "Wave 33 · Held: data tables and cubes",
+      "held": true,
       "start": "2027-01-12",
       "end": "2027-01-14",
       "estimate": true,
@@ -530,6 +546,7 @@
     },
     {
       "title": "Wave 34 · Held: massive graphs read in parts",
+      "held": true,
       "start": "2027-01-15",
       "end": "2027-01-18",
       "estimate": true,
@@ -545,6 +562,7 @@
     },
     {
       "title": "Wave 35 · Held: storage of your choice",
+      "held": true,
       "start": "2027-01-19",
       "end": "2027-01-22",
       "estimate": true,
@@ -560,6 +578,7 @@
     },
     {
       "title": "Wave 36 · Held: rendering rebuilt to a spec",
+      "held": true,
       "start": "2027-01-23",
       "end": "2027-01-29",
       "estimate": true,
@@ -570,6 +589,7 @@
     },
     {
       "title": "Wave 37 · Held: ethos rules from the neurodivergence report",
+      "held": true,
       "start": "2027-01-30",
       "end": "2027-02-12",
       "estimate": true,
@@ -579,6 +599,7 @@
     },
     {
       "title": "Wave 38 · Held: semantic layers and the plain notation",
+      "held": true,
       "start": "2027-02-13",
       "end": "2027-02-26",
       "estimate": true,
@@ -588,6 +609,7 @@
     },
     {
       "title": "Wave 39 · Held: the notation finished in both readers",
+      "held": true,
       "start": "2027-02-27",
       "end": "2027-03-12",
       "estimate": true,
@@ -597,6 +619,7 @@
     },
     {
       "title": "Wave 40 · Held: kinds, lists, numbers and questions",
+      "held": true,
       "start": "2027-03-13",
       "end": "2027-03-26",
       "estimate": true,
@@ -606,6 +629,7 @@
     },
     {
       "title": "Wave 41 · Held: old notes and old tests moved",
+      "held": true,
       "start": "2027-03-27",
       "end": "2027-04-09",
       "estimate": true,
@@ -615,6 +639,7 @@
     },
     {
       "title": "Wave 42 · Held: AI answers and proposals in the notation",
+      "held": true,
       "start": "2027-04-10",
       "end": "2027-04-23",
       "estimate": true,
@@ -624,6 +649,7 @@
     },
     {
       "title": "Wave 43 · Held: exports, parcels and copies",
+      "held": true,
       "start": "2027-04-24",
       "end": "2027-05-07",
       "estimate": true,
@@ -633,6 +659,7 @@
     },
     {
       "title": "Wave 44 · Held: a view for each layer",
+      "held": true,
       "start": "2027-05-08",
       "end": "2027-05-21",
       "estimate": true,
@@ -642,6 +669,7 @@
     },
     {
       "title": "Wave 45 · Held: looks, offers and words on screen",
+      "held": true,
       "start": "2027-05-22",
       "end": "2027-06-04",
       "estimate": true,
@@ -651,6 +679,7 @@
     },
     {
       "title": "Wave 46 · Held: exports to Turtle and JSON-LD",
+      "held": true,
       "start": "2027-06-05",
       "end": "2027-06-18",
       "estimate": true,
@@ -660,6 +689,7 @@
     },
     {
       "title": "Wave 47 · Held: addresses for use lines",
+      "held": true,
       "start": "2027-06-19",
       "end": "2027-07-02",
       "estimate": true,
@@ -669,6 +699,7 @@
     },
     {
       "title": "Wave 48 · Held: lists with SKOS extras",
+      "held": true,
       "start": "2027-07-03",
       "end": "2027-07-16",
       "estimate": true,
@@ -678,6 +709,7 @@
     },
     {
       "title": "Wave 49 · Held: the semantic model completed",
+      "held": true,
       "start": "2027-07-17",
       "end": "2027-07-30",
       "estimate": true,
@@ -687,6 +719,7 @@
     },
     {
       "title": "Wave 50 · Held: schema and path renamed",
+      "held": true,
       "start": "2027-07-31",
       "end": "2027-08-13",
       "estimate": true,
@@ -696,6 +729,7 @@
     },
     {
       "title": "Wave 51 · Held: fisheye renamed bends",
+      "held": true,
       "start": "2027-08-14",
       "end": "2027-08-27",
       "estimate": true,
@@ -705,6 +739,7 @@
     },
     {
       "title": "Wave 52 · Held: motion to traverse and edit",
+      "held": true,
       "start": "2027-08-28",
       "end": "2027-09-24",
       "estimate": true,
@@ -714,6 +749,7 @@
     },
     {
       "title": "Roger’s held changes, after all waves",
+      "held": true,
       "start": "2027-09-25",
       "end": "2027-10-02",
       "estimate": true,
