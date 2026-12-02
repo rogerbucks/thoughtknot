@@ -1,7 +1,8 @@
 // SEC-26 (security_daily, security_release_gate): the lint tools carry no minimatch that a crafted pattern can slow.
-// Versions from 7.0.0 to before 11.0.1 have the flaw. The overrides in package.json lift the three tools that used
-// them to 11. The 3.x copies ESLint itself needs are older than the flaw. npm audit in CI and the release check
-// (security-alerts.mjs) are the class rule: they fail on any advisory a lock file carries.
+// Versions from 7.0.0 to before 11.0.8 have a flaw. Before 11.0.1 it is the first; up to 11.0.7, two newer ones.
+// The overrides in package.json lift the three tools that used them to 11.0.9. The 3.x copies ESLint itself needs are
+// older than the flaw. npm audit in CI and the release check (security-alerts.mjs) are the class rule: they fail on any
+// advisory a lock file carries.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readJSON } from './repository/repo.js';
@@ -22,6 +23,6 @@ test('no locked minimatch falls in the range the advisory names', () => {
     .filter(([path]) => path.endsWith('node_modules/minimatch'))
     .map(([path, { version }]) => ({ path, version }));
   assert.ok(found.length > 0, 'the lock holds minimatch');
-  const flawed = found.filter(({ version }) => !before(version, '7.0.0') && before(version, '11.0.1'));
+  const flawed = found.filter(({ version }) => !before(version, '7.0.0') && before(version, '11.0.8'));
   assert.deepEqual(flawed, []);
 });
