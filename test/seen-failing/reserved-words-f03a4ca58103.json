@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/reserved-words.test.js",
+  "test": "the reserved words > hold the words Grafeo 0.6.3 refuses as a name that GQL leaves free",
+  "seen_failing_first": false,
+  "evidence": "a title renamed for the engine move: the word list is the same on 0.6.3, as the Python parity test proves"
+}
