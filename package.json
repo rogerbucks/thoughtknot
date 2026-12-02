@@ -24,6 +24,7 @@
     "build:layout": "node packages/core/esbuild.layout.mjs",
     "bench:local": "node scripts/bench-local.mjs",
     "bench:scale": "node --expose-gc scripts/scale-benchmark.mjs",
+    "bench:motion": "node scripts/motion-budget.mjs",
     "project:plan": "node scripts/github-project.mjs --dry-run",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
