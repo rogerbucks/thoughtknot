@@ -239,8 +239,8 @@ export function renderPicture(viewport: HTMLElement, p: PluginPicture): HTMLElem
 export { viewDrawn } from './view-drawn';
 
 /**
- * The drawing's spoken name. It also puts the words saying which graph and layers the card reads in a line of the card
- * (ES§77, view_says_layer), and adds them to the name.
+ * The drawing's spoken name (ES§77, view_says_layer). It adds the words for the graph and layers the card reads.
+ * It also puts those words in a line of the card.
  */
 export function spokenName(root: HTMLElement, o: { graph: string; diagram?: DiagramShown }, count: number): string {
   const said = word('drawing.of', { graph: o.graph, count }),
