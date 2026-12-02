@@ -17,9 +17,9 @@ import {
   withPicked,
   word,
 } from '@thoughtknot/core';
-import type { GraphDrawing, Palette, PresentStep, StepLink, ViewId } from '@thoughtknot/core';
+import type { GraphDrawing, Palette, PresentStep, StepLink } from '@thoughtknot/core';
 import { viewOf } from './graph-view.ts';
-import type { GraphView } from './graph-view.ts';
+import type { GraphView, ViewId } from './graph-view.ts';
 import type { Laid } from './graphviz-process.ts';
 
 /** What `show` was asked to turn the graph to: things and links, a path, or a lens. None of them: the whole graph. */

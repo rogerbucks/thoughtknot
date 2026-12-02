@@ -537,6 +537,4 @@ export const TYPES_LATE = [
   'Shape',
   'Size',
   'Weight',
-  // the id of a view or panel in the table of views (ES§77, view_says_layer), 2 Dec 2026
-  'ViewId',
 ];

@@ -310,7 +310,7 @@ add it.
   instruction. A read that fails gives the catalogue's reason, never the error's words (tool_result_is_data).
 - Each answer says which graph and layer it reads, with the core's `viewLabel` (view_says_layer).
   - It comes after the fence in `show`, and at the end of `present` and `decide`.
-  - It is also `label` in the view and the structured content. The pane shows it too.
+  - It is also `label` in the view, which the pane and the page show too.
 - Each tool links to one page, `ui://thoughtknot/stage.html` (`page/mcp-page.ts`, built into `mod/bin/mcp-page.html`).
   The host draws it in its sandboxed frame. It draws with the core and the display layer.
 - The page's own tools, `answer` and `keep`, are hidden from the model. Each needs the one-time key its tool's result

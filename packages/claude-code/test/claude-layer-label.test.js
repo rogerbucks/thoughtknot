@@ -86,7 +86,6 @@ describe('each MCP tool answer says which graph and layer it reads (view_says_la
     const { call } = await served(true);
     const r = await call('show', { note: 'reader.md' });
     assert.ok(r.content[0].text.includes(LABEL));
-    assert.equal(r.structuredContent.label, LABEL);
     assert.equal(r.structuredContent.view.label, LABEL);
   });
 
@@ -104,7 +103,6 @@ describe('each MCP tool answer says which graph and layer it reads (view_says_la
     const r = await call('present', { note: 'reader.md', steps: [{ things: ['question'], caption: 'The question' }] });
     assert.match(r.content[0].text, /^Step 1 of 1: The question /);
     assert.ok(r.content[0].text.endsWith(LABEL));
-    assert.equal(r.structuredContent.label, LABEL);
     assert.equal(r.structuredContent.view.label, LABEL);
   });
 
@@ -121,7 +119,6 @@ describe('each MCP tool answer says which graph and layer it reads (view_says_la
     });
     assert.ok(r.content[0].text.startsWith('The question is in front of the person.'));
     assert.ok(r.content[0].text.endsWith(LABEL));
-    assert.equal(r.structuredContent.label, LABEL);
     assert.equal(r.structuredContent.view.label, LABEL);
   });
 });

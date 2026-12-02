@@ -27,9 +27,9 @@ interface View {
 /** A tool's result, as the host hands it to the page. */
 export interface ToolResult {
   structuredContent?:
-    | { kind: 'show'; label?: string; view: View }
-    | { kind: 'present'; label?: string; view: View; steps: { caption: string; picked: Picked }[] }
-    | { kind: 'decide'; label?: string; view: View; question: string; options: { label: string; things: string[] }[] };
+    | { kind: 'show'; view: View }
+    | { kind: 'present'; view: View; steps: { caption: string; picked: Picked }[] }
+    | { kind: 'decide'; view: View; question: string; options: { label: string; things: string[] }[] };
   _meta?: Record<string, unknown>;
 }
 

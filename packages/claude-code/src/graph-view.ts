@@ -17,8 +17,11 @@ import {
   viewLabel,
   word,
 } from '@thoughtknot/core';
-import type { GraphDrawing, Palette, Refusal, ViewId } from '@thoughtknot/core';
+import type { GraphDrawing, Palette, Refusal } from '@thoughtknot/core';
 import type { Laid } from './graphviz-process.ts';
+
+/** The id of a view or panel in the core's table of views, as `viewLabel` takes it. */
+export type ViewId = Parameters<typeof viewLabel>[0];
 
 /** One graph as the pane shows it: the SVG where it could be drawn, and always the same graph as lines of text. */
 export interface GraphView {
