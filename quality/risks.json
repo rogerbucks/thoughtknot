@@ -5759,6 +5759,40 @@
       },
       "status": "open",
       "wave": "Wave 11 · Slice 8 permissions, AI and export"
+    },
+    {
+      "id": "SEC-35",
+      "role": "Code scanning (CodeQL)",
+      "area": "security",
+      "title": "The page check read each :root block with a pattern that ran slow",
+      "risk": "The test support that reads the page's :root blocks used a pattern that searched to the end of the text from each :root. With many :root and no closing brace its time grew with the square of the length, so the code scan counted it as high. It runs only in tests.",
+      "evidence": [
+        "test/repository/wcag.js"
+      ],
+      "alerts": [
+        "code-scanning/166"
+      ],
+      "likelihood": "low",
+      "impact": "low",
+      "decision": "fix-now",
+      "fix": "Find each :root block by plain search with rootBlocks in test/repository/wcag.js.",
+      "check": "test/code-scanning-fixes.test.js gives the code text made to slow it, under a time limit. CI’s code-scan job fails on any such pattern.",
+      "paths": [
+        "test/repository/wcag.js"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-03",
+      "reviewed": {
+        "date": "2026-12-03",
+        "commit": "703d356de36cc1f9e553d7c486611d93722a2e98"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "test/code-scanning-fixes.test.js",
+        "test/code-scan.test.js",
+        "scripts/code-scan.mjs"
+      ]
     }
   ]
 }

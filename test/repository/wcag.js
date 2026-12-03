@@ -282,6 +282,21 @@ export function openWindow(text, options = {}) {
   });
 }
 
+/** The inside of each `:root { ... }` block of a stylesheet, found by plain search, in time with the text's length. */
+export function rootBlocks(text) {
+  const found = [];
+  for (let at = text.indexOf(':root'); at >= 0; at = text.indexOf(':root', at + 5)) {
+    let open = at + 5;
+    while (/\s/.test(text[open] ?? '')) open += 1;
+    if (text[open] !== '{') continue;
+    const close = text.indexOf('}', open);
+    if (close < 0) break;
+    found.push(text.slice(open + 1, close));
+    at = close - 4;
+  }
+  return found;
+}
+
 /**
  * The browser page's style sheet for one theme (theme-css.ts writes both). For the light theme, the light variables.
  * For the dark theme, the ones the dark scheme sets, which jsdom cannot ask for by media query. Each var() written out.
@@ -291,7 +306,7 @@ export function pageStyleFor(sheet, theme) {
   const dark = /@media \(prefers-color-scheme: dark\)\s*\{\s*(:root\s*\{[^}]*\})\s*\}/.exec(css);
   if (!dark) throw new Error('the page style sheet has no dark scheme to try');
   // the theme's variables and the page's design tokens, mapped from them (page.css), are each a :root block
-  const rootOf = (text) => [...text.matchAll(/:root\s*\{([^}]*)\}/g)].map((m) => m[1]).join(';');
+  const rootOf = (text) => rootBlocks(text).join(';');
   const light = rootOf(css.replace(dark[0], ''));
   const declared = Object.fromEntries(
     [light, ...(theme === 'dark' ? [rootOf(dark[1])] : [])].flatMap((block) =>
