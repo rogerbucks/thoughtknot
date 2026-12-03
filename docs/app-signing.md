@@ -181,6 +181,9 @@ provisioning profile, and goes out through TestFlight. Those steps come with the
   another device opens. The Keychain outlives the app, so a reinstall finds the same key.
 - **Never replaced:** a Keychain that cannot answer (locked, broken) gives an error, never a new key. A new key would
   lock the notes.
+- **Wrong length is an error too:** a kept key that is not 32 bytes is never used and never replaced.
+- **Two first launches at once:** the one that loses the race gets an error. The Keychain refuses a second item, so no
+  key is handed out that was never kept.
 
 ### Check it on this Mac (local only, never a CI job)
 

@@ -10,6 +10,8 @@ import Security
 enum KeeperError: Error, Equatable {
   case store(OSStatus)
   case random
+  /// A key is kept but is not 32 bytes. It is never used and never replaced: a new key would lock the notes.
+  case badKey
 }
 
 /// Where the vault key is kept. On a phone, the Keychain; in the tests, a fake.
@@ -58,7 +60,10 @@ enum Keeper {
   /// The vault key: from the store, or made on this device and kept there the first time.
   static func vaultKey(in store: SecretStore = Keychain()) throws -> [UInt8] {
     // any answer but "not there" throws: a key the store cannot give now is never replaced by a new one
-    if let kept = try store.find(service: service, account: account) { return kept }
+    if let kept = try store.find(service: service, account: account) {
+      guard kept.count == keyBytes else { throw KeeperError.badKey }
+      return kept
+    }
     var fresh = [UInt8](repeating: 0, count: keyBytes)
     guard SecRandomCopyBytes(kSecRandomDefault, keyBytes, &fresh) == errSecSuccess else { throw KeeperError.random }
     try store.add(service: service, account: account, secret: fresh)

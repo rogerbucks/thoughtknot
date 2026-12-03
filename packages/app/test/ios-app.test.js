@@ -33,6 +33,8 @@ test(
       'another device makes another key',
       'a locked store gives an error, not a new key',
       'a key the store cannot keep is not handed out',
+      'a kept key of the wrong length gives an error, not a short key',
+      'a first launch that loses the race to keep the key is not handed a key',
     ])
       assert.match(run.stdout, new RegExp(`^ok - ${check}$`, 'm'));
     assert.match(run.stdout, /^all keeper checks passed$/m);
