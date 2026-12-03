@@ -1,0 +1,6 @@
+{
+  "file": "test/code-scanning-fixes.test.js",
+  "test": "the page check finds the dark scheme in time with its length (js/polynomial-redos) > a dark scheme with a long run of spaces and no block",
+  "seen_failing_first": false,
+  "evidence": "The fix is in test support, test/repository/wcag.js, and the replay carries test support to the parent with the test. So the test runs against the fixed code there and cannot fail first."
+}

@@ -1,0 +1,6 @@
+{
+  "file": "test/code-scanning-fixes.test.js",
+  "test": "the contrast check writes out a var() in time with its length (js/polynomial-redos) > a var() with a fallback of many spaces and no end",
+  "seen_failing_first": false,
+  "evidence": "The fix is in test support, test/repository/wcag.js, and the replay carries test support to the parent with the test. So the test runs against the fixed code there and cannot fail first."
+}
