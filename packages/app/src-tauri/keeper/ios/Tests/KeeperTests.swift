@@ -62,6 +62,22 @@ struct KeeperTests {
     do { _ = try Keeper.vaultKey(in: full) } catch KeeperError.store(errSecDiskFull) { threw = true }
     check(threw, "a key the store cannot keep is not handed out")
 
+    // a key kept at the wrong length is never handed out nor replaced: a new key would lock the notes
+    let odd = FakeStore()
+    odd.kept["app.thoughtknot.vault-key/vault"] = [UInt8](repeating: 7, count: 16)
+    threw = false
+    do { _ = try Keeper.vaultKey(in: odd) } catch KeeperError.badKey { threw = true }
+    check(threw, "a kept key of the wrong length gives an error, not a short key")
+    check(odd.adds == 0 && odd.kept["app.thoughtknot.vault-key/vault"]?.count == 16, "and it is left as it was")
+
+    // two first launches at once: the one that loses the race to keep a key fails, and never hands out a key not kept
+    let racing = FakeStore()
+    racing.addFails = errSecDuplicateItem
+    threw = false
+    do { _ = try Keeper.vaultKey(in: racing) } catch KeeperError.store(errSecDuplicateItem) { threw = true }
+    check(threw, "a first launch that loses the race to keep the key is not handed a key")
+    check(racing.kept.isEmpty, "and keeps nothing of its own")
+
     // the Keychain itself: this device only, readable after the first unlock, so a reinstall keeps it
     check(Keeper.service == "app.thoughtknot.vault-key" && Keeper.account == "vault", "the Keychain item's name")
     print("all keeper checks passed")
