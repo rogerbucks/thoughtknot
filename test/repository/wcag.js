@@ -110,7 +110,7 @@ export function obsidianVariables(theme) {
 export function withVariables(css, variables) {
   let text = css;
   for (let pass = 0; pass < 4; pass += 1)
-    text = text.replace(/var\(\s*(--[\w-]+)\s*(?:,\s*([^()]*))?\)/g, (whole, name, fallback) =>
+    text = text.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (whole, name, fallback) =>
       Object.hasOwn(variables, name) ? variables[name] : (fallback?.trim() ?? whole),
     );
   const colour = '(#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?)\\([^)]*\\)|transparent)';

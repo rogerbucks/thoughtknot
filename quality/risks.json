@@ -5759,6 +5759,40 @@
       },
       "status": "open",
       "wave": "Wave 11 · Slice 8 permissions, AI and export"
+    },
+    {
+      "id": "SEC-35",
+      "role": "Code scanning (CodeQL)",
+      "area": "security",
+      "title": "The contrast check wrote out each var() with a pattern that ran slow",
+      "risk": "The test support that writes out each var() used a pattern with a space before the fallback and a fallback that also took spaces. On a long run of spaces its time grew with the square of the length, so the code scan counted it as high. It runs only in tests.",
+      "evidence": [
+        "test/repository/wcag.js"
+      ],
+      "alerts": [
+        "code-scanning/165"
+      ],
+      "likelihood": "low",
+      "impact": "low",
+      "decision": "fix-now",
+      "fix": "Drop the space before the fallback in withVariables, as the fallback is trimmed anyway.",
+      "check": "test/code-scanning-fixes.test.js gives the code text made to slow it, under a time limit. CI’s code-scan job fails on any such pattern.",
+      "paths": [
+        "test/repository/wcag.js"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-03",
+      "reviewed": {
+        "date": "2026-12-03",
+        "commit": "703d356de36cc1f9e553d7c486611d93722a2e98"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "test/code-scanning-fixes.test.js",
+        "test/code-scan.test.js",
+        "scripts/code-scan.mjs"
+      ]
     }
   ]
 }

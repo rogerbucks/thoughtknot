@@ -10,6 +10,7 @@ import { imageLink } from '../packages/core/src/image-links.ts';
 import { parseView } from '../packages/core/src/view-profile.ts';
 import { cutAtFirst, removeAll, trimChars } from '../packages/core/src/text-cuts.ts';
 import { withSuggestion } from '../packages/core/src/type-suggestion.ts';
+import { withVariables } from './repository/wcag.js';
 import { fromJunit } from '../scripts/tests-first-run.mjs';
 import { jsText } from '../scripts/targets-reflow.mjs';
 import { between, cssRules, inOrder, pieces, withoutBlocks, withoutOpenings } from '../packages/core/test/text-find.js';
@@ -155,5 +156,19 @@ describe('the tests read a drawing by plain search, as their patterns did (js/po
     assert.equal(cssRules(many('a{b}')).length, 60000);
     assert.equal(withoutBlocks(many('@keyframes{a{}}x'), '@keyframes'), 'x'.repeat(60000));
     assert.equal(withoutOpenings(many('@media{'), '@media'), '');
+  });
+});
+
+// Risk SEC-35. The contrast check of the tests wrote out each var() with a pattern whose space before a fallback and
+// the fallback itself both took spaces, so a long run of them took time with the square of its length.
+describe('the contrast check writes out a var() in time with its length (js/polynomial-redos)', () => {
+  test('a var() with a fallback of many spaces and no end', LIMIT, () => {
+    assert.equal(withVariables(`a{b:var(--x,${' '.repeat(60000)}`, {}).length, 60000 + 12);
+  });
+
+  test('a var() gives its value, or its fallback trimmed, or stays as it is', () => {
+    assert.equal(withVariables('a{b:var(--x)}', { '--x': '1px' }), 'a{b:1px}');
+    assert.equal(withVariables('a{b:var( --y ,   2px  )}', {}), 'a{b:2px}');
+    assert.equal(withVariables('a{b:var(--z)}', {}), 'a{b:var(--z)}');
   });
 });
