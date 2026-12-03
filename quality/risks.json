@@ -5764,18 +5764,20 @@
       "id": "SEC-35",
       "role": "Code scanning (CodeQL)",
       "area": "security",
-      "title": "The contrast check wrote out each var() with a pattern that ran slow",
-      "risk": "The test support that writes out each var() used a pattern with a space before the fallback and a fallback that also took spaces. On a long run of spaces its time grew with the square of the length, so the code scan counted it as high. It runs only in tests.",
+      "title": "Three patterns in the page and contrast checks ran slow",
+      "risk": "The test support in test/repository/wcag.js used three patterns whose time grew with the square of the text's length. They wrote out each var(), read each :root block and found the dark scheme. The code scan counted them as high, and they run only in tests.",
       "evidence": [
         "test/repository/wcag.js"
       ],
       "alerts": [
-        "code-scanning/165"
+        "code-scanning/165",
+        "code-scanning/166",
+        "code-scanning/167"
       ],
       "likelihood": "low",
       "impact": "low",
       "decision": "fix-now",
-      "fix": "Drop the space before the fallback in withVariables, as the fallback is trimmed anyway.",
+      "fix": "Drop the space before the fallback in withVariables, as the fallback is trimmed anyway. Find each :root block and the dark scheme by plain search, with rootBlocks and darkScheme.",
       "check": "test/code-scanning-fixes.test.js gives the code text made to slow it, under a time limit. CI’s code-scan job fails on any such pattern.",
       "paths": [
         "test/repository/wcag.js"

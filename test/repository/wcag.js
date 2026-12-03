@@ -298,12 +298,34 @@ export function rootBlocks(text) {
 }
 
 /**
+ * The dark scheme of a stylesheet, `@media (prefers-color-scheme: dark) { :root { ... } }`, found by plain search in time
+ * with the text's length: its whole text as `[0]` and its :root block as `[1]`, or null.
+ */
+export function darkScheme(css) {
+  const head = '@media (prefers-color-scheme: dark)';
+  const space = (i) => {
+    while (/\s/.test(css[i] ?? '')) i += 1;
+    return i;
+  };
+  for (let at = css.indexOf(head); at >= 0; at = css.indexOf(head, at + 1)) {
+    const open = space(at + head.length);
+    const root = space(open + 1);
+    if (css[open] !== '{' || !css.startsWith(':root', root)) continue;
+    const brace = space(root + 5);
+    const close = css.indexOf('}', brace);
+    const end = space(close + 1);
+    if (css[brace] === '{' && close >= 0 && css[end] === '}') return [css.slice(at, end + 1), css.slice(root, close + 1)];
+  }
+  return null;
+}
+
+/**
  * The browser page's style sheet for one theme (theme-css.ts writes both). For the light theme, the light variables.
  * For the dark theme, the ones the dark scheme sets, which jsdom cannot ask for by media query. Each var() written out.
  */
 export function pageStyleFor(sheet, theme) {
   const css = withoutSystemAsks(sheet);
-  const dark = /@media \(prefers-color-scheme: dark\)\s*\{\s*(:root\s*\{[^}]*\})\s*\}/.exec(css);
+  const dark = darkScheme(css);
   if (!dark) throw new Error('the page style sheet has no dark scheme to try');
   // the theme's variables and the page's design tokens, mapped from them (page.css), are each a :root block
   const rootOf = (text) => rootBlocks(text).join(';');

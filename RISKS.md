@@ -769,4 +769,4 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | ARCH-14 | The AI-made rule at the boundary reads a flag nothing writes | done | #1635 |
 | OPS-14 | versions.json lists 0.7.1, which was never tagged | done | #1633; kept out by `test/versions-json.test.js` |
 | ARCH-15 | A big GitHub repository lists as a short one, with no warning | done | #2063 |
-| SEC-35 | The contrast check wrote out each var() with a pattern that ran slow | done | pending; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
+| SEC-35 | Three patterns in the page and contrast checks ran slow | done | pending; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
