@@ -299,7 +299,7 @@ export function rootBlocks(text) {
 
 /**
  * The dark scheme of a stylesheet, `@media (prefers-color-scheme: dark) { :root { ... } }`, found by plain search in time
- * with the text's length: its whole text as `[0]` and its :root block as `[1]`, or null.
+ * with the text's length. It gives its whole text as `[0]` and its :root block as `[1]`, or null.
  */
 export function darkScheme(css) {
   const head = '@media (prefers-color-scheme: dark)';
@@ -314,7 +314,8 @@ export function darkScheme(css) {
     const brace = space(root + 5);
     const close = css.indexOf('}', brace);
     const end = space(close + 1);
-    if (css[brace] === '{' && close >= 0 && css[end] === '}') return [css.slice(at, end + 1), css.slice(root, close + 1)];
+    if (css[brace] === '{' && close >= 0 && css[end] === '}')
+      return [css.slice(at, end + 1), css.slice(root, close + 1)];
   }
   return null;
 }

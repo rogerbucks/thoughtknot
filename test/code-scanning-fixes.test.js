@@ -159,8 +159,8 @@ describe('the tests read a drawing by plain search, as their patterns did (js/po
   });
 });
 
-// Risk SEC-35. The contrast check of the tests wrote out each var() with a pattern whose space before a fallback and
-// the fallback itself both took spaces, so a long run of them took time with the square of its length.
+// Risk SEC-35. The contrast check wrote out each var() with a pattern that took spaces twice: before a fallback and in
+// it. A long run of spaces took time with the square of its length.
 describe('the contrast check writes out a var() in time with its length (js/polynomial-redos)', () => {
   test('a var() with a fallback of many spaces and no end', LIMIT, () => {
     assert.equal(withVariables(`a{b:var(--x,${' '.repeat(60000)}`, {}).length, 60000 + 12);
@@ -173,8 +173,8 @@ describe('the contrast check writes out a var() in time with its length (js/poly
   });
 });
 
-// Risk SEC-35. The page check of the tests read each :root block with a pattern that, on many :root and no closing
-// brace, searched to the end of the text from each one, so its time grew with the square of the length.
+// Risk SEC-35. The page check read each :root block with a pattern that searched to the end from each :root. With
+// many of them and no closing brace, its time grew with the square of the length.
 describe('the page check reads each :root block in time with its length (js/polynomial-redos)', () => {
   test('many :root and no closing brace', LIMIT, () => {
     assert.deepEqual(rootBlocks(':root {'.repeat(30000)), []);
@@ -187,8 +187,8 @@ describe('the page check reads each :root block in time with its length (js/poly
   });
 });
 
-// Risk SEC-35. The page check of the tests found the dark scheme with a pattern that took spaces twice in a row, so a
-// long run of spaces took time with the square of its length.
+// Risk SEC-35. The page check found the dark scheme with a pattern that took spaces twice in a row. A long run of
+// spaces took time with the square of its length.
 describe('the page check finds the dark scheme in time with its length (js/polynomial-redos)', () => {
   const head = '@media (prefers-color-scheme: dark)';
 
