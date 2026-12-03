@@ -10,7 +10,7 @@ import { imageLink } from '../packages/core/src/image-links.ts';
 import { parseView } from '../packages/core/src/view-profile.ts';
 import { cutAtFirst, removeAll, trimChars } from '../packages/core/src/text-cuts.ts';
 import { withSuggestion } from '../packages/core/src/type-suggestion.ts';
-import { withVariables } from './repository/wcag.js';
+import { rootBlocks, withVariables } from './repository/wcag.js';
 import { fromJunit } from '../scripts/tests-first-run.mjs';
 import { jsText } from '../scripts/targets-reflow.mjs';
 import { between, cssRules, inOrder, pieces, withoutBlocks, withoutOpenings } from '../packages/core/test/text-find.js';
@@ -170,5 +170,19 @@ describe('the contrast check writes out a var() in time with its length (js/poly
     assert.equal(withVariables('a{b:var(--x)}', { '--x': '1px' }), 'a{b:1px}');
     assert.equal(withVariables('a{b:var( --y ,   2px  )}', {}), 'a{b:2px}');
     assert.equal(withVariables('a{b:var(--z)}', {}), 'a{b:var(--z)}');
+  });
+});
+
+// Risk SEC-35. The page check of the tests read each :root block with a pattern that, on many :root and no closing
+// brace, searched to the end of the text from each one, so its time grew with the square of the length.
+describe('the page check reads each :root block in time with its length (js/polynomial-redos)', () => {
+  test('many :root and no closing brace', LIMIT, () => {
+    assert.deepEqual(rootBlocks(':root {'.repeat(30000)), []);
+  });
+
+  test('each block is found, and what is not a block is left', () => {
+    assert.deepEqual(rootBlocks(':root{--a:1}b{c:d} :root  {--b:2;} :rootx :root'), ['--a:1', '--b:2;']);
+    assert.deepEqual(rootBlocks(':root:root{--a:1}'), ['--a:1']);
+    assert.deepEqual(rootBlocks('a{}'), []);
   });
 });
