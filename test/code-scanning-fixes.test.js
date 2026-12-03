@@ -10,6 +10,7 @@ import { imageLink } from '../packages/core/src/image-links.ts';
 import { parseView } from '../packages/core/src/view-profile.ts';
 import { cutAtFirst, removeAll, trimChars } from '../packages/core/src/text-cuts.ts';
 import { withSuggestion } from '../packages/core/src/type-suggestion.ts';
+import { darkScheme } from './repository/wcag.js';
 import { fromJunit } from '../scripts/tests-first-run.mjs';
 import { jsText } from '../scripts/targets-reflow.mjs';
 import { between, cssRules, inOrder, pieces, withoutBlocks, withoutOpenings } from '../packages/core/test/text-find.js';
@@ -155,5 +156,26 @@ describe('the tests read a drawing by plain search, as their patterns did (js/po
     assert.equal(cssRules(many('a{b}')).length, 60000);
     assert.equal(withoutBlocks(many('@keyframes{a{}}x'), '@keyframes'), 'x'.repeat(60000));
     assert.equal(withoutOpenings(many('@media{'), '@media'), '');
+  });
+});
+
+// Risk SEC-35. The page check of the tests found the dark scheme with a pattern that took spaces twice in a row, so a
+// long run of spaces took time with the square of its length.
+describe('the page check finds the dark scheme in time with its length (js/polynomial-redos)', () => {
+  const head = '@media (prefers-color-scheme: dark)';
+
+  test('a dark scheme with a long run of spaces and no block', LIMIT, () => {
+    assert.equal(darkScheme(`${head}{${' '.repeat(60000)}x`), null);
+    assert.equal(darkScheme(`${head}{:root${' '.repeat(60000)}x`), null);
+    assert.equal(darkScheme(`${head.repeat(30000)}`), null);
+  });
+
+  test('it finds what the pattern found', () => {
+    const scheme = `${head} {\n  :root { --a: 1; }\n}`;
+    const found = darkScheme(`x{}\n${scheme}\ny{}`);
+    assert.deepEqual([found[0], found[1]], [scheme, ':root { --a: 1; }']);
+    assert.equal(darkScheme(`${head} { b{} } ${scheme}`)[0], scheme);
+    assert.equal(darkScheme(`${head} { :root { --a: 1; } b{} }`), null);
+    assert.equal(darkScheme('a{}'), null);
   });
 });
