@@ -23,11 +23,10 @@
 //   node scripts/tests-first.mjs --excuse [--force] --whole-file <test file> <commit> <reason>
 //                                                    keep one reason for a whole file not replayed in a commit.
 //                                                    That is a source cut short, say. <commit> is its id, or the
-//                                                    start of it. That is only for a file the commit's record holds as
-//                                                    not replayed. A file that was replayed is refused, so no test
-//                                                    that should have failed first is hidden. It covers that commit
-//                                                    alone. --tally counts it as notReplayedExcused, and --check does
-//                                                    not warn of it. Not with --fault.
+//                                                    start of it. Only for a file the commit's record holds as not
+//                                                    replayed: one that was replayed is refused. It covers that
+//                                                    commit alone. --tally counts it as notReplayedExcused. Not
+//                                                    with --fault.
 //   node scripts/tests-first.mjs --migrate           move the old single files, test/tests-first.json and
 //                                                    test/seen-failing.json, over into those folders.
 //   node scripts/tests-first.mjs --tally             print what the records prove as one JSON document on stdout, for a
