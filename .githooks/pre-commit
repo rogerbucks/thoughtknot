@@ -1,2 +1,4 @@
 #!/bin/sh
-exec node scripts/check-classification.mjs
+# Two checks on what is staged: no confidential or personal content, and every JavaScript or TypeScript file parses.
+node scripts/check-classification.mjs || exit 1
+exec node scripts/check-parse.mjs
