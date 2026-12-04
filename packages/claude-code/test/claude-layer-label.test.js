@@ -12,6 +12,8 @@ import { viewOf } from '../src/graph-view.ts';
 import { pickedView, showThrough } from '../src/claude-present.ts';
 import { APPS_EXTENSION, McpServer, PAGE_TYPE } from '../src/mcp-server.ts';
 import { drawView } from '../page/mcp-page.ts';
+import { Asking } from '../src/claude-decide.ts';
+import { KEY_META } from '../src/mcp-server.ts';
 
 const NOTE =
   "---\nclassification: Public\n---\n# Reader\n\n```gql\n// graph: reader\n(question:Question {name: 'Which device?'}),\n(large:Option {name: 'Large'}),\n(large)-[:ANSWERS]->(question)\n```\n";
@@ -120,6 +122,33 @@ describe('each MCP tool answer says which graph and layer it reads (view_says_la
     assert.ok(r.content[0].text.startsWith('The question is in front of the person.'));
     assert.ok(r.content[0].text.endsWith(LABEL));
     assert.equal(r.structuredContent.view.label, LABEL);
+  });
+});
+
+describe('the answer to decide, once the person has picked, says which graph and layer it read (view_says_layer)', () => {
+  const LABEL = 'Graph reader. Reads Questions.';
+  const ASK = {
+    question: 'Which?',
+    options: [
+      { label: 'Large', things: ['large'] },
+      { label: 'Question', things: ['question'] },
+    ],
+  };
+
+  // proves: view_says_layer
+  test('the MCP answer ends with the label and carries it in its structured content', async () => {
+    const { call } = await served(true);
+    const asked = await call('decide', { note: 'reader.md', ...ASK });
+    const r = await call('answer', { key: asked._meta[KEY_META], picked: 0 });
+    assert.ok(r.content[0].text.startsWith('You picked Large.'));
+    assert.ok(r.content[0].text.endsWith(LABEL));
+    assert.equal(r.structuredContent.label, LABEL);
+  });
+
+  // proves: view_says_layer
+  test('the pane answer is the pick, what was kept and the label, in that order', () => {
+    const q = new Asking(ASK, { graph: 'reader', note: 'reader.md' }, () => {});
+    assert.equal(q.told({ picked: 1 }, 'Kept.'), `You picked Question. Kept. ${LABEL}`);
   });
 });
 

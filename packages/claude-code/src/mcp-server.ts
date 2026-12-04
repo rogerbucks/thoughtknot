@@ -343,15 +343,16 @@ export class McpServer {
       by: settings.decider,
       at: this.#ports.now(),
     };
-    return this.#write(w.path, request, said);
+    return this.#write(w.path, request, said, asking.label);
   }
 
-  /** Writes the person's decision or kept presentation, through the core's checks; what the page and model are told. */
-  async #write(path: string, request: Parameters<typeof recordInto>[1], said: string): Promise<Json> {
+  /** Writes the person's decision or kept presentation; what the page and model are told, a decision with its label. */
+  async #write(path: string, request: Parameters<typeof recordInto>[1], said: string, label = ''): Promise<Json> {
     const done = recordInto(await this.#ports.read(path), request);
     if (!done.ok) return text(`${said} ${done.why}`, true);
     await this.#ports.write(path, done.note);
-    return text(request.kind === 'decision' ? `${said} ${word('decide.recorded')}` : said);
+    if (request.kind !== 'decision') return text(said);
+    return { ...text(`${said} ${word('decide.recorded')} ${label}`.trim()), structuredContent: { label } };
   }
 
   /** One message in, its answer out; null for a notification, which has none. */

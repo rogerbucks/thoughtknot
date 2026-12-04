@@ -475,7 +475,7 @@ export const register: Register = (on) => {
     const kept = await record($, { kind: 'decision', path: got.path, graph: got.graph, ask: got.ask, answer, by, at });
     await update($, stageChanges, (n) => n + 1);
     await $.ui.invalidate('ui.render');
-    return { result: `${(asking as AskingT).said(answer)} ${kept}` };
+    return { result: (asking as AskingT).told(answer, kept) };
   });
 
   // Claude proposes; the server makes the change set, and the user accepts or rejects it on the card (cc_claude_proposes)
@@ -631,7 +631,16 @@ function stageDrawing(elements: any, surface: string, shown: GraphView, withLabe
   // the terminal draws no Svg (Image and Raster only), though `'Svg' in` its table holds: the text stands in there
   const Svg = surface !== 'terminal' && 'Svg' in elements ? elements.Svg : undefined;
   // the drawing passes the allowlist before the pane shows it: no script, event or outside link (TRUST-7)
-  if (Svg && shown.svg) return <Svg source={cleanSvg(shown.svg)} alt={shown.alt} />;
+  if (Svg && shown.svg) {
+    const picture = <Svg source={cleanSvg(shown.svg)} alt={shown.alt} />;
+    if (!withLabel || !shown.label) return picture;
+    return (
+      <Box flexDirection="column">
+        {labelLine(Text, shown)}
+        {picture}
+      </Box>
+    );
+  }
   // never text with no reason: a graph that could be drawn says why it is text here
   const why = shown.why ?? (shown.svg ? word('cc.no-pictures') : undefined);
   return (
