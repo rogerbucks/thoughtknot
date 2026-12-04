@@ -1,5 +1,6 @@
 // The parse check: refuses, before every commit, a staged JavaScript or TypeScript file that does not parse.
 // A truncated index-rules.ts once landed on main because nothing local looked at it.
+// No requirement says this exactly; the nearest is personal_content_refused, the other check the pre-commit hook runs.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, rmSync, symlinkSync } from 'node:fs';
