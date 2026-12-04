@@ -34,8 +34,14 @@ const BASELINE_NOTE =
 // names that would reach every object, were a reason looked up by them as a property (review of #69)
 const REFUSED_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 // what a reason holds beside its file and test
-const REASON_FIELDS = new Set(['seen_failing_first', 'evidence', 'fault', 'commits']);
+const REASON_FIELDS = new Set(['seen_failing_first', 'evidence', 'fault', 'commits', 'whole_file']);
 const isCommit = (c) => typeof c === 'string' && /^[0-9a-f]{40}$/.test(c);
+
+/**
+ * The name a reason for a whole test file at one commit keeps in place of a test's. No test is called that, as a commit
+ * id is in it, and each commit has a reason of its own.
+ */
+export const wholeFileTest = (commit) => `whole file at ${commit}`;
 
 /** The records or reasons kept cannot be read as they are; the message names the file and why. */
 export class RecordsError extends Error {}
@@ -67,12 +73,17 @@ function refusal(file, test, reason) {
   if (refused) return `names "${refused}", which no test file or test may be called`;
   const extra = Object.keys(reason).filter((k) => !REASON_FIELDS.has(k));
   if (extra.length)
-    return `holds ${extra.join(', ')}; a reason holds only file, test, seen_failing_first and evidence, and for a fault, fault and commits`;
+    return `holds ${extra.join(', ')}; a reason holds only file, test, seen_failing_first and evidence, and for a fault, fault and commits, and for a whole file, whole_file`;
   if ('fault' in reason && reason.fault !== true) return 'fault must be true when given';
   const c = reason.commits;
   const named = Array.isArray(c) && c.length > 0 && new Set(c).size === c.length && c.every(isCommit);
   if (reason.fault === true && !named) return 'a fault reason names, once each, the commits at which the test failed';
   if (reason.fault !== true && 'commits' in reason) return 'commits belong to a fault reason only';
+  if ('whole_file' in reason) {
+    if (reason.whole_file !== true || reason.fault !== true) return 'whole_file must be true, in a fault reason';
+    if (c.length !== 1 || test !== wholeFileTest(c[0]))
+      return `a whole-file reason names one commit, and its test is "${wholeFileTest(c[0])}"`;
+  }
   return null;
 }
 
@@ -104,7 +115,12 @@ export const plainExcused = (exceptions, file, test) =>
 export const faultExcused = (exceptions, file, test, commit) =>
   excused(exceptions, file, test) &&
   exceptions[file][test].fault === true &&
+  exceptions[file][test].whole_file !== true &&
   exceptions[file][test].commits.includes(commit);
+
+/** Whether `exceptions` keeps a reason for the whole of `file` not replayed at `commit` (--excuse --whole-file). */
+export const wholeFileExcused = (exceptions, file, commit) =>
+  excused(exceptions, file, wholeFileTest(commit)) && exceptions[file][wholeFileTest(commit)].whole_file === true;
 
 /**
  * Every reason kept, by test file and test: `{ [file]: { [test]: { seen_failing_first, evidence } } }`. A fault's also
@@ -173,7 +189,8 @@ export function removeRecord(repo, commit) {
  * Each entry holds the commits replayed and those that could not be (a new test failing at its own commit among them).
  * It also holds the new tests seen failing first, those that passed first, and how many of those have a reason in
  * `exceptions` (`excused`).
- * A fault with a reason there (--excuse --fault) is not counted as not replayed, but as `faultsExcused`. Only the
+ * A fault with a reason there (--excuse --fault) is not counted as not replayed, but as `faultsExcused`. A file not
+ * replayed at a commit, with a reason for the whole file there, is `notReplayedExcused`, not `notReplayed`. Only the
  * test files in `current` are kept, sorted.
  */
 export function tally(baseline, replays, exceptions, current) {
@@ -188,6 +205,7 @@ export function tally(baseline, replays, exceptions, current) {
         excused: 0,
         passedFirst: [],
         notReplayedCommits: [],
+        notReplayedExcused: 0,
       });
       // a new test failing at its own commit is kept with its file as a fault, and counts as not replayed (review of #69)
       const faulted = f.faults ?? [];
@@ -198,6 +216,11 @@ export function tally(baseline, replays, exceptions, current) {
         e.notReplayedCommits.push({ commit, reason, ...(named.length ? { tests: named } : {}) });
       };
       if (f.notReplayed) {
+        // a reason for the whole file at this commit (--excuse --whole-file) counts it excused, and still not replayed
+        if (wholeFileExcused(exceptions, f.file, commit)) {
+          e.notReplayedExcused++;
+          continue;
+        }
         unreplayed([f.notReplayed, ...why].join('; '));
         continue;
       }
@@ -216,6 +239,7 @@ export function tally(baseline, replays, exceptions, current) {
     // `excused` counts the passed-first tests with a reason only; `faultsExcused` the faults with one, kept apart
     e.excused = e.passedFirst.filter((p) => plainExcused(exceptions, file, p.name)).length;
     e.faultsExcused = faultsExcused.get(file) ?? 0;
+    e.notReplayedExcused ??= 0;
   }
   return Object.fromEntries(
     Object.entries(files)

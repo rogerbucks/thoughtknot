@@ -1113,6 +1113,9 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/tests-first-faults.test.js` — `--excuse --fault` keeps the reason a test failed at its own commit. It does so
   only for a test the records hold as a fault. `--tally` and `summary` count it as `faultsExcused`, not as not
   replayed, and `--check` does not warn of it.
+- `test/tests-first-whole-file.test.js` — `--excuse --whole-file` keeps one reason for a whole test file not replayed in
+  one commit. It is refused for a file that was replayed, and covers that commit only. `--tally` counts it as
+  `notReplayedExcused`, and `--check` does not warn of it.
 - `test/tests-first-checkout.test.js` — that replay's checkout of a commit. Its own workspace packages are linked under the scope its manifests give. So a commit from before a package scope was renamed still runs its own code.
 - `test/tests-first-keeping.test.js` — that replay when something at the commit's own code cannot be trusted. That is a
   commit that cannot be replayed, or a record updated over what it holds.

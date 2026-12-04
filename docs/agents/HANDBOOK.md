@@ -38,7 +38,8 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   unasked and give a way back. The rules are principle 8 in `requirements/ethos.gql`, shown on the wiki's Ethos page.
 - **Sign off as Roger, never as an AI:** CONTRIBUTING.md, "Signing off your work", gives the exact line. CI checks it.
 - **Rewrite what CI checks.** A test: `node scripts/tests-first.mjs --update`, or `node scripts/tests-first.mjs --excuse`
-  for one that passed first. A doc: `node scripts/plain-docs.mjs`.
+  for one that passed first. A whole file not replayed in a commit: `--excuse --whole-file`, one reason for all of it
+  (CONTRIBUTING.md, "Tests seen failing first"). A doc: `node scripts/plain-docs.mjs`.
 - **More of the same.** A dependency: `node scripts/notices.mjs`. A slice done: `node scripts/readme-status.mjs --write`.
   A fixed sleep removed: `node scripts/fixed-sleeps.mjs --tighten`.
 - **Merging.** Mark it ready. Once its full CI run is green, turn on auto-merge, as a merge commit. No "all good" needed.

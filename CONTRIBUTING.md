@@ -73,6 +73,11 @@ CI. A change that breaks one fails before it is merged.
 - **A test may come a commit before its code.** A new test may fail at its own commit, and again when its file is run
   once more there. It is then recorded as not replayed, naming it, and `--check` warns of it. One that passes the second
   time fails the record, and so does a run that did not finish, so it is run again.
+- **A whole test file not replayed in one commit** (its source was cut short, say) has one reason, not one for each
+  test: `node scripts/tests-first.mjs --excuse [--force] --whole-file <test file> <commit> <reason>`. The
+  commit is its id, or the start of it. The commit's record must hold the file as not replayed. A file that was
+  replayed is refused, so no test that should have failed first is hidden. It covers that commit only, and `--tally`
+  counts it as `notReplayedExcused`.
 - **A fault that comes back on every run** means the commit has to be rewritten together with its code. A test that
   failed at the parent is never taken for one held before: it is judged in the commit that makes it pass.
 - **`node scripts/tests-first.mjs --tally` is for a reader outside the repository.** It writes nothing and prints one
