@@ -20,6 +20,11 @@
 //                                                    (and which commit fixed it). That is only for a test the records
 //                                                    hold as a fault. --tally counts it excused, and --check does not
 //                                                    warn of it.
+//   node scripts/tests-first.mjs --excuse [--force] --whole-file <test file> <commit> <reason>
+//                                                    keep one reason for a whole file not replayed in a commit,
+//                                                    a source cut short, say. <commit> is its id, or the start of
+//                                                    it. Only for a file the commit's record holds as not replayed.
+//                                                    It covers that commit alone, and not with --fault.
 //   node scripts/tests-first.mjs --migrate           move the old single files, test/tests-first.json and
 //                                                    test/seen-failing.json, over into those folders.
 //   node scripts/tests-first.mjs --tally             print what the records prove as one JSON document on stdout, for a
@@ -49,14 +54,13 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkout } from './tests-first-checkout.mjs';
-import { excuseFault } from './tests-first-faults.mjs';
+import { keepExcuse, parseExcuse } from './tests-first-faults.mjs';
 import { JS_TEST, PY_TEST, run } from './tests-first-run.mjs';
 import {
   RECORDS,
   RecordsError,
   changes,
   exceptionsIn,
-  excuse,
   faultExcused,
   history,
   migrate,
@@ -67,6 +71,7 @@ import {
   tallyReport,
   testsIn,
   unrecorded,
+  wholeFileExcused,
   writeRecord,
 } from './tests-first-records.mjs';
 
@@ -321,20 +326,10 @@ if (process.argv[1] && basename(process.argv[1]) === 'tests-first.mjs') {
   const given = process.argv.slice(2);
   const repo = given[0] === '--repo' ? resolve(given[1] ?? '') : HERE;
   const [mode, ...rest] = given[0] === '--repo' ? given.slice(2) : given;
-  // --excuse takes --force and --fault, in either order, and only before its three arguments. One after them is not
-  // a flag but an argument, and the usage is printed
-  const isFlag = (a) => a === '--force' || a === '--fault';
-  const lead = mode === '--excuse' ? rest.findIndex((a) => !isFlag(a)) : 0;
-  const flags = mode === '--excuse' ? rest.slice(0, lead < 0 ? rest.length : lead) : [];
-  const args = rest.slice(flags.length);
+  // --excuse takes its flags before its three arguments (parseExcuse)
+  const excusing = mode === '--excuse' ? parseExcuse(rest) : null;
   try {
-    main(
-      repo,
-      mode,
-      mode === '--excuse' && args.some(isFlag) ? [] : args,
-      flags.includes('--force'),
-      flags.includes('--fault'),
-    );
+    main(repo, mode, excusing ? excusing.args : rest, excusing);
   } catch (e) {
     // a record that cannot be trusted, or records that cannot be read: say why, and write nothing
     if (!(e instanceof RecordFault || e instanceof RecordsError)) throw e;
@@ -344,7 +339,7 @@ if (process.argv[1] && basename(process.argv[1]) === 'tests-first.mjs') {
 }
 
 /** Runs one mode of the command line on `repo`. */
-function main(repo, mode, args, force, fault = false) {
+function main(repo, mode, args, excusing) {
   if (mode === '--record') {
     record(repo);
   } else if (mode === '--update') {
@@ -363,7 +358,8 @@ function main(repo, mode, args, force, fault = false) {
     // a fault whose reason is kept (--excuse --fault) is no longer warned of
     const faults = replays
       .flatMap((r) => r.faults)
-      .filter((f) => !faultExcused(exceptions, f.file ?? '', f.test ?? '', f.commit));
+      .filter((f) => !faultExcused(exceptions, f.file ?? '', f.test ?? '', f.commit))
+      .filter((f) => !wholeFileExcused(exceptions, f.file ?? '', f.commit));
     for (const b of bad)
       console.error(
         `${b.commit.slice(0, 7)} ${b.file}: "${b.name}" passed against the code before it — write the test first, or keep the reason, naming the test in full as here: ${excuseCommand(b.file, b.name)}`,
@@ -372,9 +368,8 @@ function main(repo, mode, args, force, fault = false) {
     // a fault here is a warning, and fails only the record (Roger, 10 Oct 2026)
     for (const f of faults) console.error(`warning: ${faultLine(f)}`);
     process.exitCode = bad.length ? 1 : 0;
-  } else if (mode === '--excuse' && args.length === 3 && args.every(Boolean)) {
-    const [file, test, evidence] = args;
-    console.log((fault ? excuseFault : excuse)(repo, file, test, evidence, force));
+  } else if (mode === '--excuse' && args.length === 3) {
+    console.log(keepExcuse(repo, excusing));
   } else if (mode === '--migrate') {
     for (const line of migrate(repo)) console.log(line);
   } else if (mode === '--tally') {
@@ -382,7 +377,8 @@ function main(repo, mode, args, force, fault = false) {
   } else {
     console.error(
       'usage: tests-first.mjs [--repo <dir>] --check <commit>… | --update | --record | --complete | ' +
-        '--excuse [--force] [--fault] <test file> <test> <reason> | --migrate | --tally',
+        '--excuse [--force] [--fault] <test file> <test> <reason> | ' +
+        '--excuse [--force] --whole-file <test file> <commit> <reason> | --migrate | --tally',
     );
     process.exitCode = 2;
   }
