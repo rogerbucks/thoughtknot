@@ -1100,6 +1100,26 @@
       "check_chain_read"
     ]
   },
+  "LB1": {
+    "title": "Libraries for other programs",
+    "size": "L",
+    "requirements": [
+      "reuse_no_host",
+      "reuse_three_packages",
+      "reuse_core_subpaths",
+      "reuse_public_surface",
+      "reuse_subpaths",
+      "reuse_guide",
+      "reuse_versioned",
+      "reuse_change_policy",
+      "reuse_no_host_imports",
+      "reuse_packed_install",
+      "reuse_types",
+      "reuse_licence",
+      "reuse_web_embed",
+      "reuse_publish_owner"
+    ]
+  },
   "IN1": {
     "title": "Intents and the pole view",
     "size": "L",

@@ -15,11 +15,11 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 
 ## What it holds
 
-- **76 sections**, one page each.
-- **1391 rules**, each with its level, section, slice and words.
-- **1131 tests**, each with its file, place and status.
-- **2959 links**, written under the thing they leave.
-- **42 open questions**, on the [other things](other.md) page.
+- **77 sections**, one page each.
+- **1405 rules**, each with its level, section, slice and words.
+- **1145 tests**, each with its file, place and status.
+- **2987 links**, written under the thing they leave.
+- **43 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -104,7 +104,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§61 Contexts: where links may join](section-61.md): 6 rules, 6 tests
 - [ES§62 A picture for readers without ThoughtKnot](section-62.md): 11 rules, 11 tests
 
-### ES§63 to ES§78
+### ES§63 to ES§79
 
 - [ES§63 Connectors: one graph from many sources](section-63.md): 16 rules, 16 tests
 - [ES§64 Axioms: the few laws every graph obeys](section-64.md): 8 rules, 8 tests
@@ -122,10 +122,11 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§76 The whiteboard first: build a graph from nothing](section-76.md): 5 rules, 5 tests
 - [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 133 rules, 133 tests
 - [ES§78 Logic models: statements that facts are checked against](section-78.md): 12 rules, 12 tests
+- [ES§79 Libraries for other programs: ThoughtKnot reused in outside code](section-79.md): 14 rules, 14 tests
 
 ### Other
 
-- [Other things](other.md): 42 things no section holds
+- [Other things](other.md): 43 things no section holds
 
 ## Kinds
 
