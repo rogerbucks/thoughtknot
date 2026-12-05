@@ -79,6 +79,23 @@ describe('the pre-push hook', () => {
       whole: true,
     });
     assert.equal(py.steps.at(-1)[0], 'Python tests');
+    const swift = prePushPlan({
+      files: ['swift/GraphSpec/Package.swift'],
+      platform: 'linux',
+      cargo: false,
+      base: 'b',
+      whole: true,
+    });
+    assert.equal(swift.steps.at(-1)[0], 'Swift tests');
+    assert.equal(swift.steps.at(-1).slice(1).join(' '), 'npm run test:swift');
+    const cases = prePushPlan({
+      files: ['packages/graph-spec/test/process-core-cases.json'],
+      platform: 'linux',
+      cargo: false,
+      base: 'b',
+      whole: true,
+    });
+    assert.equal(cases.steps.at(-1)[0], 'Swift tests', 'the shared cases are read by Swift too');
   });
 
   test('keys a passed tree by the tree, every check, Node and the system, and never a checkout with changes', () => {

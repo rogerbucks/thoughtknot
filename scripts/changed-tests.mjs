@@ -29,6 +29,8 @@ import { importGraph, testsReaching } from './import-graph.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TEST = /\.test\.(js|mjs)$/;
 const PY_TEST = /(^|\/)tests\/test_\w+\.py$/;
+/** What the Swift library's tests read: the library, and the shared cases it is held to. */
+const SWIFT_READS = /^(swift\/|packages\/graph-spec\/test\/process-core-cases\.json$)/;
 
 const CHEAP = 'test/cheap-checks.test.js';
 const GUIDE = 'test/agents-guide.test.js';
@@ -195,6 +197,8 @@ function main(argv) {
   const graph = importGraph(tracked, (f) => readFileSync(join(ROOT, f), 'utf8'));
   const plan = testsForChanges(changed, tracked, (path) => testsReaching(graph, path));
   const python = changed.some((f) => f.startsWith('python/'));
+  const swift = changed.some((f) => SWIFT_READS.test(f));
+  const swiftRun = () => (swift ? execute(process.execPath, ['scripts/swift-test.mjs']) : 0);
   if (list) {
     process.stdout.write(plan.all ? `whole suite: ${plan.reason}\n` : plan.files.map((f) => `${f}\n`).join(''));
     return 0;
@@ -206,14 +210,14 @@ function main(argv) {
   if (plan.all) {
     process.stdout.write(`whole suite: ${plan.reason}\n`);
     const js = execute(process.execPath, ['--test', timeout, reporter]);
-    return (python ? execute('uv', pyRunner) : 0) || js;
+    return (python ? execute('uv', pyRunner) : 0) || swiftRun() || js;
   }
   const ordered = likelyFirst(plan.files, changed);
   const js = ordered.filter((f) => JS_TEST.test(f));
   const py = ordered.filter((f) => PY_TEST.test(f));
   const jsStatus = js.length ? execute(process.execPath, ['--test', timeout, reporter, ...js]) : 0;
   const pyStatus = py.length ? execute('uv', [...pyRunner, ...py.map(base)]) : 0;
-  return jsStatus || pyStatus;
+  return jsStatus || pyStatus || swiftRun();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2));
