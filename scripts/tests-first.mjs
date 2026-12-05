@@ -54,14 +54,13 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, basename, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkout } from './tests-first-checkout.mjs';
-import { excuseFault, excuseWholeFile } from './tests-first-faults.mjs';
+import { keepExcuse, parseExcuse } from './tests-first-faults.mjs';
 import { JS_TEST, PY_TEST, run } from './tests-first-run.mjs';
 import {
   RECORDS,
   RecordsError,
   changes,
   exceptionsIn,
-  excuse,
   faultExcused,
   history,
   migrate,
@@ -327,21 +326,10 @@ if (process.argv[1] && basename(process.argv[1]) === 'tests-first.mjs') {
   const given = process.argv.slice(2);
   const repo = given[0] === '--repo' ? resolve(given[1] ?? '') : HERE;
   const [mode, ...rest] = given[0] === '--repo' ? given.slice(2) : given;
-  // --excuse takes --force and --fault, in either order, and only before its three arguments. One after them is not
-  // a flag but an argument, and the usage is printed
-  const isFlag = (a) => a === '--force' || a === '--fault' || a === '--whole-file';
-  const lead = mode === '--excuse' ? rest.findIndex((a) => !isFlag(a)) : 0;
-  const flags = mode === '--excuse' ? rest.slice(0, lead < 0 ? rest.length : lead) : [];
-  const args = rest.slice(flags.length);
+  // --excuse takes its flags before its three arguments (parseExcuse)
+  const excusing = mode === '--excuse' ? parseExcuse(rest) : null;
   try {
-    main(
-      repo,
-      mode,
-      mode === '--excuse' && args.some(isFlag) ? [] : args,
-      flags.includes('--force'),
-      flags.includes('--fault'),
-      flags.includes('--whole-file'),
-    );
+    main(repo, mode, excusing ? excusing.args : rest, excusing);
   } catch (e) {
     // a record that cannot be trusted, or records that cannot be read: say why, and write nothing
     if (!(e instanceof RecordFault || e instanceof RecordsError)) throw e;
@@ -351,7 +339,7 @@ if (process.argv[1] && basename(process.argv[1]) === 'tests-first.mjs') {
 }
 
 /** Runs one mode of the command line on `repo`. */
-function main(repo, mode, args, force, fault = false, wholeFile = false) {
+function main(repo, mode, args, excusing) {
   if (mode === '--record') {
     record(repo);
   } else if (mode === '--update') {
@@ -380,9 +368,8 @@ function main(repo, mode, args, force, fault = false, wholeFile = false) {
     // a fault here is a warning, and fails only the record (Roger, 10 Oct 2026)
     for (const f of faults) console.error(`warning: ${faultLine(f)}`);
     process.exitCode = bad.length ? 1 : 0;
-  } else if (mode === '--excuse' && args.length === 3 && args.every(Boolean) && !(fault && wholeFile)) {
-    const [file, test, evidence] = args;
-    console.log((wholeFile ? excuseWholeFile : fault ? excuseFault : excuse)(repo, file, test, evidence, force));
+  } else if (mode === '--excuse' && args.length === 3) {
+    console.log(keepExcuse(repo, excusing));
   } else if (mode === '--migrate') {
     for (const line of migrate(repo)) console.log(line);
   } else if (mode === '--tally') {

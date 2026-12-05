@@ -12,7 +12,11 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import { excused, faultExcused, plainExcused, wholeFileExcused, wholeFileTest } from './tests-first-reasons.mjs';
 import { JS_TEST, PY_TEST } from './tests-first-run.mjs';
+
+// the readers of what a reason excuses live in tests-first-reasons.mjs, and are kept here for those that import them here
+export { excused, faultExcused, plainExcused, wholeFileExcused, wholeFileTest };
 
 const git = (repo, ...args) => execFileSync('git', args, { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
 
@@ -37,12 +41,6 @@ const REFUSED_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
 const REASON_FIELDS = new Set(['seen_failing_first', 'evidence', 'fault', 'commits', 'whole_file']);
 const isCommit = (c) => typeof c === 'string' && /^[0-9a-f]{40}$/.test(c);
 
-/**
- * The name a reason for a whole test file at one commit keeps in place of a test's. No test is called that, as a commit
- * id is in it, and each commit has a reason of its own.
- */
-export const wholeFileTest = (commit) => `whole file at ${commit}`;
-
 /** The records or reasons kept cannot be read as they are; the message names the file and why. */
 export class RecordsError extends Error {}
 
@@ -61,10 +59,6 @@ export function excusalName(file, test) {
   const stem = basename(file).replace(/(\.test)?\.(js|mjs|py)$/, '');
   return `${stem}-${createHash('sha256').update(`${file}\n${test}`).digest('hex').slice(0, 12)}.json`;
 }
-
-/** Whether `exceptions` keeps a reason of its own for `test` in `file`: never one inherited, as `toString` is. */
-export const excused = (exceptions, file, test) =>
-  Object.hasOwn(exceptions, file) && Object.hasOwn(exceptions[file], test);
 
 /** Why a reason for `test` in `file`, holding `reason`, cannot be kept, or null when it can. */
 function refusal(file, test, reason) {
@@ -106,21 +100,6 @@ export function keep(repo, file, test, reason, force) {
 export function excuse(repo, file, test, evidence, force = false) {
   return keep(repo, file, test, { seen_failing_first: false, evidence }, force);
 }
-
-/** Whether `exceptions` keeps a reason for `test` in `file` that is not for a fault: one for a test that passed first. */
-export const plainExcused = (exceptions, file, test) =>
-  excused(exceptions, file, test) && exceptions[file][test].fault !== true;
-
-/** Whether `exceptions` keeps a reason that `test` in `file` failed at its own commit `commit`, among those it names. */
-export const faultExcused = (exceptions, file, test, commit) =>
-  excused(exceptions, file, test) &&
-  exceptions[file][test].fault === true &&
-  exceptions[file][test].whole_file !== true &&
-  exceptions[file][test].commits.includes(commit);
-
-/** Whether `exceptions` keeps a reason for the whole of `file` not replayed at `commit` (--excuse --whole-file). */
-export const wholeFileExcused = (exceptions, file, commit) =>
-  excused(exceptions, file, wholeFileTest(commit)) && exceptions[file][wholeFileTest(commit)].whole_file === true;
 
 /**
  * Every reason kept, by test file and test: `{ [file]: { [test]: { seen_failing_first, evidence } } }`. A fault's also

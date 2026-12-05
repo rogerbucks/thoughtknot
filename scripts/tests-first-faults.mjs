@@ -6,10 +6,11 @@ import {
   RecordsError,
   excusalName,
   exceptionsIn,
+  excuse,
   keep,
   readRecords,
-  wholeFileTest,
 } from './tests-first-records.mjs';
+import { wholeFileTest } from './tests-first-reasons.mjs';
 
 /** Each commit at which the records hold a fault of `test` in `file`, with the file's entry in that commit's record. */
 function faultsOf(repo, file, test) {
@@ -91,4 +92,25 @@ export function faultReasonsWithoutFault(repo) {
         return reason.commits.filter((c) => !held.includes(c)).map((c) => `${file} :: ${test} @ ${c}`);
       }),
   );
+}
+
+const isFlag = (a) => a === '--force' || a === '--fault' || a === '--whole-file';
+
+/**
+ * The words after `--excuse`: `--force`, `--fault` and `--whole-file`, in either order, and only before its three
+ * arguments. One after them is not a flag but an argument. A flag in an argument's place, or --fault with --whole-file,
+ * leaves `args` empty, so the usage is printed.
+ */
+export function parseExcuse(rest) {
+  const lead = rest.findIndex((a) => !isFlag(a));
+  const flags = rest.slice(0, lead < 0 ? rest.length : lead);
+  const args = rest.slice(flags.length);
+  const [fault, wholeFile] = [flags.includes('--fault'), flags.includes('--whole-file')];
+  const valid = args.length === 3 && args.every((a) => a && !isFlag(a)) && !(fault && wholeFile);
+  return { force: flags.includes('--force'), fault, wholeFile, args: valid ? args : [] };
+}
+
+/** Keeps the reason `parsed` (from parseExcuse) asks for, as a plain reason, a fault's or a whole file's. */
+export function keepExcuse(repo, { force, fault, wholeFile, args: [file, test, evidence] }) {
+  return (wholeFile ? excuseWholeFile : fault ? excuseFault : excuse)(repo, file, test, evidence, force);
 }
