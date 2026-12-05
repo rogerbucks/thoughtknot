@@ -77,5 +77,5 @@ test logic on fail is a Test with proves: "a model set to report only never bloc
 test logic shown is a Test with proves: "results show as a badge not by colour alone, a table-view column, a lens of failures and problems-list counts", file: test/logic-shown.test.js, where: repo, status: planned
 test logic engines agree is a Test with proves: the JavaScript and Python engines give the same verdict for each shared case, file: packages/graph-spec/test/logic-cases.json, where: repo, status: planned
 test logic builder is a Test with proves: "a model built from a plain-words form writes its statements, and an AI only fills the form", file: test/logic-builder.test.js, where: repo, status: planned
-test check chain read is a Test with proves: "a chain such as a > b > c is read as a > b and b > c, a three-link chain and a mixed chain such as a < b <= c as well, in both engines", file: packages/graph-spec/test/guard-cases.json, where: repo, status: written
+test check chain read is a Test with proves: "a chain such as a > b > c is read as a > b and b > c, a three-link chain and a mixed chain such as a < b <= c as well, in both engines", file: "packages/graph-spec/test/guard-cases.json, packages/graph-spec/test/guards.test.mjs", where: repo, status: written
 ```
