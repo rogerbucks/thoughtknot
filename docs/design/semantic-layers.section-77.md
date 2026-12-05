@@ -188,7 +188,7 @@ tool result is data {Requirement, section: 77, slice: 10, level: must, layer: se
 tool result is data -> section 77 : part of
 tool result is data -> test tool result is data : proved by
 
-author ban one check {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "One core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, after name identity, through the kind tree and through any source prefix. (docs/design/semantic-layers.md)."}
+author ban one check {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "One core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, a DECIDED_BY link included, after name identity, through the kind tree and through any source prefix. Names are judged as the graph reader reads them. Only the editor records who decided (Roger, 5 Dec 2026). (docs/design/semantic-layers.md)."}
 author ban one check -> section 77 : part of
 author ban one check -> test author ban one check : proved by
 

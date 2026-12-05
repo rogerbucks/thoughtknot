@@ -107,7 +107,7 @@ export function declaresUnderAuthor(type: string, ...ends: string[]): boolean {
   return isSubkind(type) && ends.some((e) => declaresAuthor(e));
 }
 
-/** A name after a `:`, `&`, `|` or a link's `[`, with whitespace as GQL names it between (§3). */
+/** A name after a `:`, `&`, `|` or a link's `[`, with whitespace as GQL names it between (GS§3). */
 const AFTER_MARK = new RegExp(`[:&|\\[]${S}*\`?([\\p{L}\\p{N}\\p{M}\\p{Cf}_]+)`, 'gu');
 
 /** The names the reader reads after a `:` or a link's `[`: kinds, link types, a bare type. Empty when it cannot read it. */

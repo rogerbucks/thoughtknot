@@ -50,7 +50,7 @@ const PLACE_KEYS = new Set([
   'folder',
   'address',
 ]);
-/** A notation block that is not Things: its name in the graph line, read with whitespace as GQL names it (§3). */
+/** A notation block that is not Things: its name in the graph line, read with whitespace as GQL names it (GS§3). */
 const OTHER_LAYER = new RegExp(
   `^${S}*//${S}*graph:[^\\n]*[·|]${S}*(Kinds|Lists|Numbers|Questions|Story|Screen|Layout|Looks)(?![\\p{L}\\p{N}_])`,
   'iu',
