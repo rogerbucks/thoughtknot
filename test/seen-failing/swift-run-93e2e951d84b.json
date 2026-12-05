@@ -1,0 +1,6 @@
+{
+  "file": "test/swift-run.test.js",
+  "test": "the Swift check > the pre-push gate runs the Swift tests when the library or the shared cases change",
+  "seen_failing_first": false,
+  "evidence": "It checks the pre-push stage the branch's second commit added. The test was added later, with its requirement, so it passes against that parent."
+}
