@@ -7,7 +7,6 @@
 
 import { COWORK_SOURCE_WORDS } from './cowork-source-words.ts';
 import { MCP_SOURCE_WORDS } from './mcp-source-words.ts';
-import { PLACES_SOURCE_WORDS } from './places-source-words.ts';
 import { PRESENT_SOURCE_WORDS } from './present-source-words.ts';
 
 /** The Claude Code mod's own words, by key, in UK English, and the Copilot Cowork skill's (cowork-source-words.ts). */
@@ -15,7 +14,6 @@ export const CC_SOURCE_WORDS = {
   ...COWORK_SOURCE_WORDS,
   ...PRESENT_SOURCE_WORDS,
   ...MCP_SOURCE_WORDS,
-  ...PLACES_SOURCE_WORDS,
   'cc.no-graph': 'No graph in this note.',
   'cc.empty-graph': 'The graph in this note has nothing in it yet.',
   'cc.instead': 'It is shown as text instead.',
