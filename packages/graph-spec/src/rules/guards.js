@@ -94,12 +94,17 @@ function guardHolds(guard, ctx) {
     throw refusal(guard, `has ${JSON.stringify(v)} where a value goes`);
   };
   const compare = () => {
+    // A chain a < b <= c means a < b and b <= c, each middle value read once, as Python reads it.
     let a = atom();
+    let holds = null;
     while (toks[i] && toks[i][0] === 'op' && toks[i][1] in COMPARE) {
       const op = take()[1];
-      a = COMPARE[op](a, atom());
+      const b = atom();
+      const link = COMPARE[op](a, b);
+      holds = holds === null ? link : holds && link;
+      a = b;
     }
-    return a;
+    return holds === null ? a : holds;
   };
   const both = () => {
     let a = compare();
