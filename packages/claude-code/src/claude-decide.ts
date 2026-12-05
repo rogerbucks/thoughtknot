@@ -5,7 +5,7 @@
 //   `/graph confirm`).
 // Claude, a tool call, a hook, a plugin and Remote Control are refused. Claude is given back only the option picked
 // and the reason, or that none was chosen (answerForClaude).
-import { answerForClaude, readAsk, readReason, word } from '@thoughtknot/core';
+import { answerForClaude, readAsk, readReason, viewLabel, word } from '@thoughtknot/core';
 import type { DecisionAnswer, DecisionAsk, PresentStep } from '@thoughtknot/core';
 import { firstDrawing, gated } from './claude-present.ts';
 import type { StagePorts } from './claude-present.ts';
@@ -75,6 +75,16 @@ export class Asking {
     this.#answered = true;
     this.#done({ picked, ...(r.reason ? { reason: r.reason } : {}) });
     return { ok: true };
+  }
+
+  /** The words naming the graph and the layer the question read (view_says_layer). */
+  get label(): string {
+    return viewLabel('claude-decide', this.graph);
+  }
+
+  /** What Claude is told once the person picks: the answer, what was kept, and the label, in that order. */
+  told(answer: DecisionAnswer, kept: string): string {
+    return `${this.said(answer)} ${kept} ${this.label}`;
   }
 
   /** What Claude is told of an answer: only the pick and its reason, or that none was chosen. */

@@ -311,6 +311,8 @@ add it.
 - Each answer says which graph and layer it reads, with the core's `viewLabel` (view_says_layer).
   - It comes after the fence in `show`, and at the end of `present` and `decide`.
   - It is also `label` in the view, which the pane and the page show too.
+  - The answer to `decide`, once the person picks, ends with it, and is `label` in its structured content.
+  - The plain `/graph` picture shows it above the drawing.
 - Each tool links to one page, `ui://thoughtknot/stage.html` (`page/mcp-page.ts`, built into `mod/bin/mcp-page.html`).
   The host draws it in its sandboxed frame. It draws with the core and the display layer.
 - The page's own tools, `answer` and `keep`, are hidden from the model. Each needs the one-time key its tool's result
