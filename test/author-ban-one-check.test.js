@@ -3,14 +3,19 @@
 // letters, such as `Soft_Ware_Agent`. Each part of a name with a source prefix is judged, such as `tk:Person`. The
 // paths are an AI answer's changes, a text graph's answer and an edit through the Cowork script. So are the changes
 // that code made from an export sends back. Look-alike letters are folded too: another script's, fullwidth and marked.
-// Not built yet: the kind tree (a kind declared under Person). It waits on its own requirement and on use_line
-// (PR 2500), so this test is partial.
+// A kind declared under an author kind is refused too: a SUBKIND_OF link with an author kind at either end, in every
+// path, and a kind that a given tree holds under one. A source prefix is judged part by part, as in `finance:Person`.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { additionDeclaresAuthor, declaresAuthor, declaresProvenance } from '../packages/core/src/author-ban.ts';
+import {
+  additionDeclaresAuthor,
+  declaresAuthor,
+  declaresProvenance,
+  declaresUnderAuthor,
+} from '../packages/core/src/author-ban.ts';
 import { changesIn } from '../packages/core/src/ai-request.ts';
 import { textGraphIn } from '../packages/core/src/text-to-graph.ts';
 import { apply, propose } from '../packages/cowork/src/cowork.ts';
@@ -42,6 +47,70 @@ describe('the one check folds a name before it judges it (author_ban_one_check)'
   test('a provenance link type, however it is written, is refused; an ordinary one is not', () => {
     for (const t of [...PROVENANCE, 'prov:had_plan']) assert.equal(declaresProvenance(t), true, t);
     for (const t of ['KNOWS', 'HAD', 'PLANNED']) assert.equal(declaresProvenance(t), false, t);
+  });
+});
+
+describe('a kind declared under an author kind is refused, through the kind tree (author_ban_one_check)', () => {
+  const TREE = { Employee: ['Staff'], Staff: ['finance:Per_son'], Loop: ['Loop2'], Loop2: ['Loop'] };
+  const broader = (k) => TREE[k] ?? [];
+
+  test('a SUBKIND_OF link with an author kind at either end is refused, however it is written', () => {
+    for (const type of ['SUBKIND_OF', 'SubKind_Of', 'tk:subkindof'])
+      for (const [a, b] of [
+        ['Employee', 'Person'],
+        ['Soft_Ware_Agent', 'Employee'],
+        ['Employee', 'finance:Person'],
+        ['Employee', 'P\u0435rson'],
+      ])
+        assert.equal(declaresUnderAuthor(type, a, b), true, `${type} ${a} ${b}`);
+    assert.equal(declaresUnderAuthor('SUBKIND_OF', 'Employee', 'Staff'), false);
+    assert.equal(declaresUnderAuthor('KNOWS', 'Employee', 'Staff'), false);
+  });
+
+  test('a kind the tree holds under an author kind, at any depth, declares an author; a loop does not hang', () => {
+    assert.equal(declaresAuthor('Employee', broader), true);
+    assert.equal(declaresAuthor('Staff', broader), true);
+    assert.equal(declaresAuthor('Employee'), false, 'with no tree given, only the name is judged');
+    assert.equal(declaresAuthor('Other', broader), false);
+    assert.equal(declaresAuthor('Loop', broader), false);
+  });
+
+  test('a chain longer than the limit is refused, not walked to its end', () => {
+    const deep = (k) => [`K${Number(k.slice(1)) + 1}`];
+    assert.equal(declaresAuthor('K0', deep), true);
+  });
+
+  test('an addition in GQL that puts a kind under an author kind is refused', () => {
+    for (const gql of [
+      '(Employee)-[:SUBKIND_OF]->(Person)',
+      '(Soft_Ware_Agent)-[:Subkind_Of]->(Employee)',
+      '(a)-[:SUBKIND_OF]->(finance:Per_son)',
+    ])
+      assert.equal(additionDeclaresAuthor(gql), true, gql);
+    assert.equal(additionDeclaresAuthor('(Employee)-[:SUBKIND_OF]->(Staff)'), false);
+  });
+
+  test('every path refuses a SUBKIND_OF link under an author kind', () => {
+    const link = { op: 'add-link', from: 'Employee', type: 'SUBKIND_OF', to: 'Person' };
+    assert.ok('unread' in aiChange(link));
+    assert.ok(Array.isArray(aiChange({ ...link, to: 'Staff' })));
+    const asked = textGraphIn(
+      JSON.stringify({
+        things: [
+          { name: 'Employee', kind: 'Kind', text: 'Alice Smith', quote: 'Alice Smith' },
+          { name: 'Person', kind: 'Kind', text: 'joined', quote: 'joined' },
+        ],
+        links: [{ from: 'Employee', type: 'SUBKIND_OF', to: 'Person', quote: 'Alice Smith joined' }],
+      }),
+      { text: TEXT, graph: 'notes', known: [], texts: [] },
+    );
+    assert.ok('unread' in asked, JSON.stringify(asked));
+    const note =
+      "---\nclassification: Public\n---\n```gql\n// graph: g\n(employee:Thing {name: 'E'}),\n(person:Thing {name: 'P'})\n```\n";
+    const ask = { do: 'link', from: 'employee', to: 'person', type: 'SUBKIND_OF' };
+    const made = propose(note, ask);
+    const done = 'approve' in made ? apply(note, ask, made.approve) : made;
+    assert.ok(!('write' in done), JSON.stringify(done));
   });
 });
 

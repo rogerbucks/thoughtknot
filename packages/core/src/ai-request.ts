@@ -3,7 +3,7 @@
 // remote services take. It is built here as the exact text sent, so what the user is shown is byte for byte what goes.
 // The answer is read as changes only, never as an edit. The changes are things and links to add, a property to change,
 // a thing or link to remove.
-import { declaresAuthor, declaresProvenance } from './author-ban.ts';
+import { declaresAuthor, declaresProvenance, declaresUnderAuthor } from './author-ban.ts';
 import type { AiScope } from './ai-scope.ts';
 import type { RuleWrite } from './rule-write.ts';
 import { linkChange, thingChange, valueGql } from './proposals.ts';
@@ -13,7 +13,7 @@ import type { AiModel } from './settings.ts';
 import { word } from './words.ts';
 
 // the one author check, given to the hosts beside the reader that asks it
-export { declaresAuthor, declaresProvenance };
+export { declaresAuthor, declaresProvenance, declaresUnderAuthor };
 
 /** The most things the person wrote that one proposal may change or remove, unless they asked for a rewrite. */
 export const REWRITE_MOST = 5;
@@ -194,6 +194,7 @@ function changeShaped(c: Record<string, unknown>, at: { n: string }): ChangeInpu
       // a plan is the engine's, an attribution the editor's, and an association would make a cache ordinary (the graph
       // spec's §24). Nothing a model writes can add one
       if (declaresProvenance(c.type as string)) return word('ai.change.provenance', at);
+      if (declaresUnderAuthor(c.type as string, c.from as string, c.to as string)) return word('ai.change.author', at);
       return linkChange(c.from as string, c.type as string, c.to as string, props, extra);
     case 'set': {
       const v = c.value;

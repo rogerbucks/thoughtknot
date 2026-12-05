@@ -9,7 +9,7 @@
 // - A thing already in the graph is matched by its name, its text or an alias. It is never added twice
 //   (text_to_graph_merge). Each new thing and link carries the span of text it came from (text_to_graph_sources).
 // - The text goes through the one way anything is sent (ai.ts): within the ceiling, seen and said yes to, recorded.
-import { declaresAuthor, declaresProvenance } from './author-ban.ts';
+import { declaresAuthor, declaresProvenance, declaresUnderAuthor } from './author-ban.ts';
 import type { SendAsk, SendRefused } from './ai.ts';
 import { askedText, plainText } from './ai-request.ts';
 import type { AnswerShape } from './ai-request.ts';
@@ -239,6 +239,8 @@ function linksOf(links: unknown[], f: TextGraphFor, out: TextGraph, names: Map<s
     const from = end(a as string),
       to = end(b as string);
     if (!from || !to) return word('ai.text-graph.link-ends', { n: String(n) });
+    if (declaresUnderAuthor(type as string, a as string, b as string, from, to))
+      return word('ai.text-graph.author', { n: String(n) });
     const span = typeof l.quote === 'string' ? quoteSpan(f.text, l.quote) : null;
     if (!span) return noQuote('link', n);
     const key = `${from} ${type} ${to}`;

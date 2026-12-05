@@ -278,8 +278,9 @@
       }
     },
     {
-      "title": "Wave 16 · Held: rules and looks",
-      "held": true,
+      "title": "Wave 16 · rules and looks",
+      "released": "2026-12-05",
+      "released_by": "Roger",
       "start": "2026-12-03",
       "end": "2026-12-04",
       "estimate": true,
