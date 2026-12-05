@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/author-ban.test.js",
+  "test": "a GQL addition with a SUBKIND_OF link under an author kind is refused",
+  "seen_failing_first": false,
+  "evidence": "This named test file was added after the code to meet the unnamed-modules rule. The same behaviour was proved failing first by test/author-ban-one-check.test.js in the commit that added the code."
+}

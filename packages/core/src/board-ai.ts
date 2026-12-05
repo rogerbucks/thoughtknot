@@ -117,7 +117,8 @@ export function boardAnswerIn(
     const type = typeof s.type === 'string' ? typeWord(s.type) : undefined;
     const [a, b] = [idOf.get(String(s.from)), idOf.get(String(s.to))];
     if (!type || !a || !b || a === b) return { unread: word('board.ai.link', { n }) };
-    if (declaresUnderAuthor(type, a, b, String(s.from), String(s.to))) return { unread: word('board.ai.author', { n }) };
+    if (declaresUnderAuthor(type, a, b, String(s.from), String(s.to)))
+      return { unread: word('board.ai.author', { n }) };
     const said = basis(s, i + 1, sent);
     if (!said.startsWith('ok:')) return { unread: said };
     out.push(linkChange(a, type, b, {}, { group: word('board.ai.group-links'), reason: said.slice(3) }));
