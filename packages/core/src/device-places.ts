@@ -4,7 +4,7 @@
 // - What a person types is a folder as an absolute path, or an https address. Anything else is not allowed.
 // - Only this object writes the list. A note, a vault or a model has no way to reach it.
 import { PlaceOffers, checkPlace, readPlaces, withPlace, withoutPlace, writePlaces } from './allowed-places.ts';
-import type { AllowedPlaces, PlacesStore, Place, PlaceCheck } from './allowed-places.ts';
+import type { AllowedPlaces, PlacesStore, Place, PlaceCheck, RandomFill } from './allowed-places.ts';
 
 /** What a person typed as a place: an https address, or an absolute folder path. Null when it is neither. */
 export function placeTyped(text: string): Place | null {
@@ -16,12 +16,14 @@ export function placeTyped(text: string): Place | null {
 /** The allowed places of one device, kept in the host's own store for this device. */
 export class DevicePlaces {
   /** The refused places of this session, waiting for a person's press. */
-  readonly offers = new PlaceOffers();
+  readonly offers: PlaceOffers;
 
   private readonly store: PlacesStore | null;
 
-  constructor(store: PlacesStore | null) {
+  /** `fill` is the host's crypto.getRandomValues, for the refused places' handles. */
+  constructor(store: PlacesStore | null, fill: RandomFill) {
     this.store = store;
+    this.offers = new PlaceOffers(fill);
   }
 
   /** What this device allows now. Read each time, so a change made elsewhere on this device shows at once. */

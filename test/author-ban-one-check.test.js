@@ -24,7 +24,7 @@ import { CONFIRM, graphOf } from '../packages/core/test/export-code-fixtures.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AUTHORS = ['Person', 'PERSON', 'per_son', 'Soft_Ware_Agent', 'Organisation', 'model', 'STEP'];
-const PROVENANCE = ['HAD_PLAN', 'hadPlan', 'Was_Attributed_To', 'associated__with'];
+const PROVENANCE = ['HAD_PLAN', 'hadPlan', 'Was_Attributed_To', 'associated__with', 'DECIDED_BY', 'decidedBy'];
 const TEXT = 'Alice Smith joined.';
 const answer = (kind, type = 'KNOWS') =>
   JSON.stringify({
@@ -202,8 +202,16 @@ describe('every path a model writes through uses it (author_ban_one_check)', () 
       '(me:Thing&Model)',
       '(a)-[:WAS_ATTRIBUTED_TO]->(me)',
       '(a)-[:hadPlan]->(p)',
+      // the security review of 5 Dec 2026: GQL whitespace after the colon, a type with no colon, SUBKIND_OF
+      "(z:\x1fPerson {name: 'Z'})",
+      '(a)-[:\x1eWAS_ATTRIBUTED_TO]->(c)',
+      '(Employee)-[:\x1cSUBKIND_OF]->(Person)',
+      '(Employee)-[:SUBKIND_OF]->(Person)',
+      '(a)-[WAS_ATTRIBUTED_TO]->(c)',
+      '(a)-[\u180eWAS_ATTRIBUTED_TO]->(c)',
+      '(a)-[:DECIDED_BY]->(p)',
     ])
-      assert.equal(back(gql).kind, 'refused', gql);
+      assert.equal(back(gql).kind, 'refused', JSON.stringify(gql));
     assert.equal(back("(n:Employee {name: 'Person'})").kind, 'proposal', 'a name in a text is not a kind');
   });
 

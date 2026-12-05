@@ -1,7 +1,8 @@
 // The one check of what a model may never write (editor spec §77, author_ban_one_check). The editor declares who
 // proposed a change and who decided it. So a model's line may not declare an author kind, or a link that records a
-// plan or an attribution. Every path a model writes through asks this check. Those are an AI answer, a text graph and
-// an edit through the Cowork script. So are the changes that code made from an export sends back.
+// plan, an attribution or who decided (DECIDED_BY). Every path a model writes through asks this check. Those are an
+// AI answer, a text graph and an edit through the Cowork script. So are the changes that code made from an export
+// sends back.
 // - Names are folded before they are compared: case, and any mark between letters. So `Soft_Ware_Agent` is judged as
 //   `SoftwareAgent`.
 // - Look-alike letters are folded too. Compatibility forms, such as fullwidth or mathematical letters, become plain
@@ -12,7 +13,9 @@
 // - A kind declared under an author kind is refused: a SUBKIND_OF link with an author kind at either end. A kind that
 //   the graph already holds under an author kind is found by the `broader` lookup the caller gives.
 
+import gs from '@thoughtknot/graph-spec';
 import { blankText } from './block-items.ts';
+import { S } from './whitespace.ts';
 
 /** Letters of other scripts, and Latin variants, that look like a plain Latin letter, in lower case. */
 const LOOK_ALIKE: Readonly<Record<string, string>> = Object.fromEntries(
@@ -52,8 +55,8 @@ function readsAs(name: string[], target: string): boolean {
 /** The kinds that say who made something: only the editor declares them. */
 const AUTHOR_KINDS = ['person', 'organization', 'organisation', 'softwareagent', 'model', 'step'];
 
-/** The link types that record a plan or an attribution: the engine's and the editor's alone. */
-const PROVENANCE_TYPES = ['hadplan', 'associatedwith', 'wasattributedto'];
+/** The link types that record a plan, an attribution or who decided: the engine's and the editor's alone. */
+const PROVENANCE_TYPES = ['hadplan', 'associatedwith', 'wasattributedto', 'decidedby'];
 
 /** The parts of a name, split at a source prefix or between kinds, such as `tk:Person`. */
 const parts = (name: string): string[] => name.normalize('NFKC').split(/[:&|]/).filter(Boolean);
@@ -104,18 +107,31 @@ export function declaresUnderAuthor(type: string, ...ends: string[]): boolean {
   return isSubkind(type) && ends.some((e) => declaresAuthor(e));
 }
 
+/** A name after a `:`, `&`, `|` or a link's `[`, with whitespace as GQL names it between (§3). */
+const AFTER_MARK = new RegExp(`[:&|\\[]${S}*\`?([\\p{L}\\p{N}\\p{M}\\p{Cf}_]+)`, 'gu');
+
+/** The names the reader reads after a `:` or a link's `[`: kinds, link types, a bare type. Empty when it cannot read it. */
+function readerNames(gql: string): string[] {
+  try {
+    const t = gs.tokens(gql);
+    return t.flatMap((tok, i) => (tok[0] === 'id' && /^[:[]$/.test(t[i - 1]?.[1] ?? '') ? [tok[3]] : []));
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Whether an addition, written as GQL, declares an author kind or a provenance link. Every name after a `:`, `&` or
- * `|` outside a text is judged. So a kind, a link's type and a bare value all count. A mark or an invisible format
- * character inside a name stays part of it. That may refuse more than it must, never less.
+ * Whether an addition, written as GQL, declares an author kind or a provenance link. The names the reader itself reads
+ * are judged, and every name after a `:`, `&`, `|` or `[` outside a text too. So a kind, a link's type, a type written
+ * without its colon and a bare value all count. A mark or an invisible format character inside a name stays part of it.
+ * That may refuse more than it must, never less.
  */
 export function additionDeclaresAuthor(gql: string): boolean {
-  const names = [...blankText(gql.normalize('NFKC')).matchAll(/[:&|]\s*`?([\p{L}\p{N}\p{M}\p{Cf}_]+)/gu)].map(
-    (m) => m[1] ?? '',
-  );
+  const blanked = blankText(gql.normalize('NFKC'));
+  const names = [...readerNames(gql.normalize('NFKC')), ...[...blanked.matchAll(AFTER_MARK)].map((m) => m[1] ?? '')];
   if (names.some((n) => declaresAuthor(n) || declaresProvenance(n))) return true;
   // a SUBKIND_OF link in the addition: any name in it that reads as an author kind is refused, whichever end it is
   if (!names.some(isSubkind)) return false;
-  const all = blankText(gql.normalize('NFKC')).match(/[\p{L}\p{N}\p{M}\p{Cf}_]+/gu) ?? [];
+  const all = blanked.match(/[\p{L}\p{N}\p{M}\p{Cf}_]+/gu) ?? [];
   return all.some((n) => declaresAuthor(n));
 }

@@ -89,4 +89,55 @@ describe('a graph from outside brings things and links only (outside_graph_limit
     const bad = repoGraphProposal(note, 'g', file("// graph: g\n(q:T {url: 'https://x.test'})\n"));
     assert.ok(!('proposal' in bad) || !JSON.stringify(bad.proposal).includes('x.test'));
   });
+
+  // the security review of 5 Dec 2026: whitespace as GQL names it, and values as the reader reads them
+  test('a graph line after GQL whitespace is still judged by its kind, so no style, schema or change set is kept', () => {
+    for (const head of [
+      '\x1f// graph: g_style · STYLE g',
+      '\u180e// graph: g · SCHEMA s',
+      '\x1f// graph: g · CHANGE SET c1 by roger',
+      '\x1c// graph: g · Lists',
+    ])
+      assert.equal(limitOutside(`${head}\n(a:T)\n`, 'plug-in').left[0]?.why, 'layer', JSON.stringify(head));
+  });
+
+  test('a place hidden by whitespace, an escape, a control character or another shape is refused', () => {
+    const values = [
+      'h\\u0074tps://evil.example/x',
+      'a/.\\u002e/.\\u002e/etc/passwd',
+      '\\u0001https://evil.example/x',
+      '\\u200b/etc/passwd',
+      'ht\\ttps://evil.example/x',
+      'evil.example/x.png',
+      'javascript:alert(1)',
+      'data:text/html,x',
+      'mailto:someone',
+      'C:secret.txt',
+      '.obsidian/workspace.json',
+      '[[Private note]]',
+      'ｈｔｔｐｓ：／／evil.example/x',
+    ];
+    const items = [`(a:Thing {\x1ficon: 'x.png'})`, ...values.map((v) => `(a:Thing {text: '${v}'})`)];
+    for (const item of items) {
+      const r = readOutside(`// graph: g\n${item},\n(b:Thing {name: 'B'})\n`, 'repository');
+      assert.deepEqual(
+        r.left.map((l) => l.why),
+        ['place'],
+        item,
+      );
+    }
+    const plain = readOutside("// graph: g\n(a:Thing {text: 'Note: a plain sentence. Dr. Who'})\n", 'repository');
+    assert.equal(plain.left.length, 0);
+  });
+
+  test(
+    'a use line after many blank lines is found at once, and many dropped items are counted at once',
+    { timeout: 5000 },
+    () => {
+      assert.equal(limitOutside(`// graph: g · Kinds${'\n'.repeat(80000)}x`, 'parcel').left[0].why, 'layer');
+      assert.equal(limitOutside(`// graph: g\n${' \n'.repeat(80000)}use x\n`, 'parcel').left[0].why, 'source');
+      const many = Array.from({ length: 4000 }, (_, i) => `SET a.n${i} = 1`).join(',\n');
+      assert.equal(limitOutside(`// graph: g\n(a:T),\n${many}\n`, 'parcel').left.length, 4000);
+    },
+  );
 });

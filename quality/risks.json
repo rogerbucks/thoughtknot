@@ -5829,6 +5829,42 @@
         "test/code-scan.test.js",
         "scripts/code-scan.mjs"
       ]
+    },
+    {
+      "id": "SEC-37",
+      "role": "Security review",
+      "area": "security",
+      "title": "Three new gates could be passed with reader whitespace, escapes and unseen place shapes",
+      "risk": "The author ban, the outside-graph limit and the allowed places judged text with JavaScript whitespace and raw values. The graph reader reads more as whitespace and decodes escapes. A hidden space or an escape let an author kind, a style block or a named place through. The Allow handle was a guessable hash of the real path.",
+      "evidence": [
+        "packages/core/src/author-ban.ts",
+        "packages/core/src/outside-graph.ts",
+        "packages/core/src/allowed-places.ts"
+      ],
+      "likelihood": "medium",
+      "impact": "medium",
+      "decision": "fix-now",
+      "fix": "Judge names and values as the reader reads them, after NFKC with control and format characters taken out. Keep only data blocks from outside. Refuse any scheme, dot part, drive letter or wiki link. Make each Allow handle random, refuse drive roots and dot parts under any allowed folder, and freeze the empty list. Ban DECIDED_BY too.",
+      "check": "test/author-ban-one-check.test.js, test/outside-graph-limited.test.js and packages/core/test/allowed-places.test.js give each bypass the review found.",
+      "paths": [
+        "packages/core/src/author-ban.ts",
+        "packages/core/src/outside-graph.ts",
+        "packages/core/src/allowed-places.ts",
+        "packages/core/src/device-places.ts"
+      ],
+      "effort": "days",
+      "raised": "2026-12-06",
+      "reviewed": {
+        "date": "2026-12-06",
+        "commit": "c7820e989d0a9543e18f14fa582903be4d09668b"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "test/author-ban-one-check.test.js",
+        "test/outside-graph-limited.test.js",
+        "packages/core/test/allowed-places.test.js"
+      ]
     }
   ]
 }

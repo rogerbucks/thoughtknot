@@ -8,7 +8,6 @@
 // - Web addresses must be https, with no sign-in in them, and are compared by origin and by whole path parts.
 // - Unsure is refused: a path with a `..` part, a relative path, the root folder and an unreadable list allow nothing.
 // Pure: no Node, so each host and the MCP process share it.
-import { sha256 } from './ai-digest.ts';
 import { word } from './words.ts';
 
 /** The key every host keeps the list under, in the store that stays on its device. */
@@ -43,7 +42,14 @@ export interface PlacesStore {
 }
 
 /** Nothing allowed: what an unreadable or missing list means. */
-export const NO_PLACES: AllowedPlaces = Object.freeze({ folders: [], addresses: [] });
+export const NO_PLACES: AllowedPlaces = Object.freeze({
+  folders: Object.freeze([]) as unknown as string[],
+  addresses: Object.freeze([]) as unknown as string[],
+});
+
+/** Whether a folder's parts go below the root or a drive's root: `C:` alone, like `/`, can never be allowed. */
+const belowRoot = (parts: string[] | null): parts is string[] =>
+  !!parts && parts.length > (/^[A-Za-z]:$/.test(parts[0] ?? '') ? 1 : 0);
 
 /** The parts of a folder path, normalised, or null when it is not an absolute path or holds a `.` or `..` part. */
 export function partsOf(path: string): string[] | null {
@@ -94,7 +100,7 @@ export function allowedFrom(saved: unknown): AllowedPlaces {
   const { folders, addresses } = saved as Record<string, unknown>;
   const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
   return {
-    folders: list(folders).filter((f) => (partsOf(f)?.length ?? 0) > 0),
+    folders: list(folders).filter((f) => belowRoot(partsOf(f))),
     addresses: list(addresses).filter((a) => addressParts(a) !== null),
   };
 }
@@ -129,7 +135,7 @@ const keyOf = (place: Place): string =>
 export function withPlace(allowed: AllowedPlaces, place: Place): AllowedPlaces {
   if (place.kind === 'folder') {
     const parts = partsOf(place.real);
-    if (!parts?.length) return allowed;
+    if (!belowRoot(parts)) return allowed;
     const folder = `${/^[A-Za-z]:$/.test(parts[0] ?? '') ? '' : '/'}${parts.join('/')}`;
     return allowed.folders.includes(folder) ? allowed : { ...allowed, folders: [...allowed.folders, folder] };
   }
@@ -149,41 +155,69 @@ export function withoutPlace(allowed: AllowedPlaces, place: Place): AllowedPlace
 /** The most refused places kept for an Allow press; the oldest is forgotten past it. */
 const KEPT = 20;
 
+/** Fills bytes with random values: the host's own crypto.getRandomValues, as the core reaches no global. */
+export type RandomFill = (bytes: Uint8Array<ArrayBuffer>) => unknown;
+
+/** A new handle: 16 random hex digits, so it tells nothing of the place and cannot be guessed from it. */
+function freshHandle(fill: RandomFill): string {
+  const bytes = new Uint8Array(8);
+  fill(bytes);
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /**
- * The refused places of this session, each kept in memory under its handle. A handle is the first eight digits of the
- * place's SHA-256, so it tells nothing of the place. The real place never leaves this object except into the allowed list.
+ * The refused places of this session, each kept in memory under its handle. A handle is random, made when a place is
+ * first offered. The same place keeps its handle while it waits, and no place ever takes another's. The real place never
+ * leaves this object except into the allowed list.
  */
 export class PlaceOffers {
-  private readonly kept = new Map<string, Place>();
+  readonly #kept = new Map<string, { place: Place; key: string }>();
+  readonly #handles = new Map<string, string>();
+  readonly #fill: RandomFill;
+
+  /** `fill` is the host's crypto.getRandomValues, which makes each handle. */
+  constructor(fill: RandomFill) {
+    this.#fill = fill;
+  }
 
   /** Keeps a refused place and gives its offer. */
   offer(place: Place): PlaceOffer {
-    const handle = sha256(keyOf(place)).slice(0, 8);
-    this.kept.delete(handle);
-    this.kept.set(handle, place);
-    if (this.kept.size > KEPT) this.kept.delete(this.kept.keys().next().value as string);
+    const key = keyOf(place);
+    let handle = this.#handles.get(key);
+    while (handle === undefined || (this.#kept.has(handle) && this.#kept.get(handle)?.key !== key))
+      handle = freshHandle(this.#fill);
+    this.#handles.set(key, handle);
+    this.#kept.delete(handle);
+    this.#kept.set(handle, { place, key });
+    if (this.#kept.size > KEPT) this.#forget(this.#kept.keys().next().value as string);
     return { handle, kind: place.kind, words: word(`places.refused.${place.kind}`, { handle }) };
   }
 
   /** The list with the place under `handle` added, as the person pressed Allow; null when no such place is kept. */
   allow(handle: string, allowed: AllowedPlaces): AllowedPlaces | null {
-    const place = this.kept.get(handle);
-    if (!place) return null;
-    const next = withPlace(allowed, place);
+    const kept = this.#kept.get(handle);
+    if (!kept) return null;
+    const next = withPlace(allowed, kept.place);
     if (next === allowed) return null;
-    this.kept.delete(handle);
+    this.#forget(handle);
     return next;
   }
 
   /** The handles waiting for a press, with the kind of each, never the place. */
   waiting(): { handle: string; kind: Place['kind'] }[] {
-    return [...this.kept].map(([handle, p]) => ({ handle, kind: p.kind }));
+    return [...this.#kept].map(([handle, k]) => ({ handle, kind: k.place.kind }));
+  }
+
+  #forget(handle: string): void {
+    const kept = this.#kept.get(handle);
+    this.#kept.delete(handle);
+    if (kept) this.#handles.delete(kept.key);
   }
 }
 
 /**
  * Whether a place may be read, for a vault whose real path is `vault`. A folder is allowed inside the vault, but not in
- * a hidden folder of it, or inside a folder the person allowed. An address must be https and an allowed one. A place
+ * a hidden folder of it. It is allowed inside a folder the person allowed, but not in a hidden folder of that either. An address must be https and an allowed one. A place
  * refused is kept in `offers`, and its answer gives its reason and a handle: never its path.
  */
 export function checkPlace(
@@ -199,9 +233,9 @@ export function checkPlace(
   }
   const parts = partsOf(place.real);
   if (!parts) return refuse('outside');
-  if (vault && insideFolder(place.real, vault)) {
-    const inVault = parts.slice(partsOf(vault)?.length ?? 0);
-    return inVault.some((p) => p.startsWith('.')) ? refuse('hidden') : { ok: true };
-  }
-  return allowed.folders.some((f) => insideFolder(place.real, f)) ? { ok: true } : refuse('outside');
+  // a hidden part under the vault or under an allowed folder is refused, however the folder above it is spelt
+  const hiddenUnder = (top: string) => parts.slice(partsOf(top)?.length ?? 0).some((p) => p.startsWith('.'));
+  const under = [...(vault ? [vault] : []), ...allowed.folders].filter((f) => insideFolder(place.real, f));
+  if (!under.length) return refuse('outside');
+  return under.some(hiddenUnder) ? refuse('hidden') : { ok: true };
 }
