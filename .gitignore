@@ -5,6 +5,7 @@ dist/
 *.tsbuildinfo
 .venv/
 __pycache__/
+.build/
 .DS_Store
 
 # The desktop app's Rust build and the schemas Tauri writes beside it (packages/app/src-tauri).
