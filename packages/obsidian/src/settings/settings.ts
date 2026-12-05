@@ -19,7 +19,7 @@ import { knownClass } from '../ai/matrix-known';
 import { readMatrix } from '../ai/matrix-note';
 import { PRESET_KEY, aiModelList, getModelValue, presetPicker, setModelValue, withPreset } from './ai-models';
 import { LINK_KEY, OUTSIDE_KEY, outsideGroup } from '../outside/outside-settings';
-import { PLACE_KEY, placesGroup } from '../places/places-settings';
+import { PLACE_KEY, placesGroup, placesOf } from '../places/places-settings';
 import { PROFILE_KEY, profileGroup, profileValue, setProfileValue } from '../profile/profile-settings';
 import { PresetChoice, asSettings, sharePreset } from './preset-rows';
 import { MIX_KEY, mixDefinitions, mixValue, newMix, setMixValue } from './preset-mix-rows';
@@ -80,9 +80,9 @@ export class ThoughtKnotSettingTab extends PluginSettingTab {
       .concat(outsideGroup(this.owner.outside, () => void this.addLink()))
       .concat(
         placesGroup(
-          this.owner.places,
+          placesOf(this.app),
           () => {
-            this.owner.places.allowTyped(this.placeTyped);
+            placesOf(this.app).allowTyped(this.placeTyped);
             this.placeTyped = '';
             this.update();
           },

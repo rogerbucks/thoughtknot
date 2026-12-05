@@ -18,7 +18,6 @@ import { EXPORT_SOURCE_WORDS } from './export-source-words.ts';
 import { FIRST_RUN_SOURCE_WORDS } from './first-run-source-words.ts';
 import { HOST_SOURCE_WORDS } from './host-source-words.ts';
 import { PAGE_SOURCE_WORDS } from './page-source-words.ts';
-import { PLACES_SOURCE_WORDS } from './places-source-words.ts';
 import { PLUGINS_SOURCE_WORDS } from './plugins-source-words.ts';
 import { PROPOSAL_CARD_SOURCE_WORDS } from './proposal-card-source-words.ts';
 import { PROPOSAL_SOURCE_WORDS } from './proposal-source-words.ts';
@@ -365,8 +364,6 @@ export const SOURCE_WORDS = {
   // the Claude Code mod's pane and /graph command, and its editor server's answers (cc-, server-source-words.ts)
   ...CC_SOURCE_WORDS,
   ...SERVER_SOURCE_WORDS,
-  // the places a person allows, and the graphs from outside the vault (places-source-words.ts)
-  ...PLACES_SOURCE_WORDS,
   // the core's problems found while reading a note or checking its style (reading-, style-source-words.ts)
   ...READING_SOURCE_WORDS,
   ...BOARD_PPTX_SOURCE_WORDS,

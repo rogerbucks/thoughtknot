@@ -3,7 +3,7 @@
 // - A block that draws FROM another place, or holds a `use` line, is not read: no source is fetched or resolved.
 // - A block that is not a graph of things and links is left out. That covers a schema, a style, a step, a board and a
 //   layout. It covers notation blocks of kinds, lists, numbers, questions, a story, a screen or looks.
-// - An item that is not a thing or a link is left out: SET, MATCH and INSERT.
+// - An item that is not a thing or a link is left out: SET and MATCH.
 // - So is an item with a property that names a place. That is a file, an icon, a theme or an address, or a value
 //   shaped like a path or a web address. Unsure is refused.
 // - What was left out is said by block and line, never by its text, so no place a graph names is shown.
@@ -54,7 +54,7 @@ const OTHER_LAYER = /^\s*\/\/\s*graph:[^\n]*[·|]\s*(Kinds|Lists|Numbers|Questio
 const USE_LINE = /^\s*use\s/im;
 const KEY = /[{,]\s*([A-Za-z_]\w*)\s*:/g;
 const STRING = /'((?:[^'\\\n]|\\[^\n])*)'/g;
-const KEYWORD = /^\s*(SET|MATCH|INSERT)(?![A-Za-z])/i;
+const KEYWORD = /^\s*(SET|MATCH)(?![A-Za-z])/i;
 
 /** Whether a value is shaped like a place: a path out of the vault, a drive, a home folder, or an address with a scheme. */
 export const looksLikePlace = (value: string): boolean =>
@@ -95,13 +95,21 @@ export function limitOutside(text: string, origin: OutsideOrigin): { texts: stri
   blocks.forEach((block, n) => {
     if (isSourceBlock(block) || USE_LINE.test(block)) return say(n, 0, 'source');
     const first = block.split('\n').find((l) => l.trim()) ?? '';
-    if (OTHER_LAYER.test(first) || isStepBlock(block) || graphOfBlock(block) === null) return say(n, 0, 'layer');
+    // a block with no graph line, as a repository's notes often hold, draws nothing and is only filtered by item
+    const named = /^\s*\/\/\s*graph:/.test(first);
+    if (OTHER_LAYER.test(first) || isStepBlock(block) || (named && graphOfBlock(block) === null))
+      return say(n, 0, 'layer');
     const all = items(block);
     const lineOf = (from: number) => block.slice(0, from).split('\n').length;
     const drop = all.filter((it) => {
       const written = block.slice(it.from, it.to);
       const blanked = blankText(written);
-      const notPath = KEYWORD.test(blanked) || !blanked.trimStart().startsWith('(');
+      const notPath =
+        KEYWORD.test(blanked) ||
+        !blanked
+          .replace(/^\s*INSERT(?![A-Za-z])/i, '')
+          .trimStart()
+          .startsWith('(');
       const why = notPath ? 'items' : namesPlace(written) ? 'place' : null;
       if (why) say(n, lineOf(it.from), why);
       return why !== null;
