@@ -1,0 +1,6 @@
+{
+  "file": "test/outside-graph-limited.test.js",
+  "test": "a graph from outside brings things and links only (outside_graph_limited) > a use line after many blank lines is found at once, and many dropped items are counted at once",
+  "seen_failing_first": false,
+  "evidence": "Its first input ended in a use line, which the old pattern matched at once. The next commit gives input with no match, large enough that the old pattern runs past the time limit."
+}

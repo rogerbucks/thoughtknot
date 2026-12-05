@@ -134,10 +134,12 @@ describe('a graph from outside brings things and links only (outside_graph_limit
     'a use line after many blank lines is found at once, and many dropped items are counted at once',
     { timeout: 5000 },
     () => {
-      assert.equal(limitOutside(`// graph: g · Kinds${'\n'.repeat(80000)}x`, 'parcel').left[0].why, 'layer');
+      // Blank lines with no use line after them: the old pattern tried every start, taking minutes at this size.
+      assert.deepEqual(limitOutside(`// graph: g\n(a:T)${'\n'.repeat(200000)}x`, 'parcel').left, []);
       assert.equal(limitOutside(`// graph: g\n${' \n'.repeat(80000)}use x\n`, 'parcel').left[0].why, 'source');
-      const many = Array.from({ length: 4000 }, (_, i) => `SET a.n${i} = 1`).join(',\n');
-      assert.equal(limitOutside(`// graph: g\n(a:T),\n${many}\n`, 'parcel').left.length, 4000);
+      // Each dropped item once sliced the whole block to find its line.
+      const many = Array.from({ length: 19000 }, (_, i) => `SET a.n${i} = 1`).join(',\n');
+      assert.equal(limitOutside(`// graph: g\n(a:T),\n${many}\n`, 'parcel').left.length, 19000);
     },
   );
 });
