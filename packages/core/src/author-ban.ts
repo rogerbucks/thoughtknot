@@ -9,7 +9,8 @@
 // - In a name that mixes plain Latin letters with any other letter, the other letter matches any letter. So a mixed
 //   spelling cannot slip past the table. A word wholly in another script is judged by the table alone.
 // - Each part of a name with a source prefix is judged, such as `tk:Person`.
-// - Not yet: a kind declared under an author kind in the kind tree. It waits on its own requirement.
+// - A kind declared under an author kind is refused: a SUBKIND_OF link with an author kind at either end. A kind that
+//   the graph already holds under an author kind is found by the `broader` lookup the caller gives.
 
 import { blankText } from './block-items.ts';
 
@@ -63,14 +64,44 @@ const among = (name: string, names: readonly string[]): boolean =>
     return names.some((n) => readsAs(folded, n));
   });
 
-/** Whether a kind, as a model wrote it, declares an author. */
-export function declaresAuthor(kind: string): boolean {
-  return among(kind, AUTHOR_KINDS);
+/** The most SUBKIND_OF links one walk up the kind tree follows (notation_limits). */
+const TREE_DEPTH = 32;
+
+/** The kinds a kind is narrower than, by the SUBKIND_OF links the graph holds. */
+export type BroaderKinds = (kind: string) => readonly string[];
+
+/** Whether a kind, as a model wrote it, declares an author, itself or through a broader kind of the tree. */
+export function declaresAuthor(kind: string, broader?: BroaderKinds): boolean {
+  if (among(kind, AUTHOR_KINDS)) return true;
+  if (!broader) return false;
+  const seen = new Set<string>([kind]);
+  let level = [kind];
+  for (let depth = 0; depth < TREE_DEPTH && level.length; depth++) {
+    const next: string[] = [];
+    for (const k of level)
+      for (const b of broader(k)) {
+        if (seen.has(b)) continue;
+        if (among(b, AUTHOR_KINDS)) return true;
+        seen.add(b);
+        next.push(b);
+      }
+    level = next;
+  }
+  // a tree deeper than the limit is not walked to its end: refuse rather than allow
+  return level.length > 0;
 }
 
 /** Whether a link type, as a model wrote it, records a plan or an attribution. */
 export function declaresProvenance(type: string): boolean {
   return among(type, PROVENANCE_TYPES);
+}
+
+/** Whether a link type is SUBKIND_OF, the link that builds the kind tree. */
+const isSubkind = (type: string): boolean => among(type, ['subkindof']);
+
+/** Whether a link of this type joins a kind to an author kind, so it would declare a kind under one. */
+export function declaresUnderAuthor(type: string, ...ends: string[]): boolean {
+  return isSubkind(type) && ends.some((e) => declaresAuthor(e));
 }
 
 /**
@@ -82,5 +113,9 @@ export function additionDeclaresAuthor(gql: string): boolean {
   const names = [...blankText(gql.normalize('NFKC')).matchAll(/[:&|]\s*`?([\p{L}\p{N}\p{M}\p{Cf}_]+)/gu)].map(
     (m) => m[1] ?? '',
   );
-  return names.some((n) => declaresAuthor(n) || declaresProvenance(n));
+  if (names.some((n) => declaresAuthor(n) || declaresProvenance(n))) return true;
+  // a SUBKIND_OF link in the addition: any name in it that reads as an author kind is refused, whichever end it is
+  if (!names.some(isSubkind)) return false;
+  const all = blankText(gql.normalize('NFKC')).match(/[\p{L}\p{N}\p{M}\p{Cf}_]+/gu) ?? [];
+  return all.some((n) => declaresAuthor(n));
 }
