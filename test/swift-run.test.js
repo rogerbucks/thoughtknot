@@ -1,3 +1,4 @@
+// Requirements: swift_checks_wired and swift_no_deps_platforms (section 79, docs/design/libraries.md).
 // The Swift library's check (scripts/swift-run.mjs) fails plainly without a toolchain and reads swift test's summary.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,5 +36,16 @@ describe('the Swift check', () => {
     assert.match(job, /runs-on: macos-latest/);
     assert.match(job, /swift test --package-path swift\/GraphSpec/);
     assert.match(job, /process-core-cases/);
+  });
+
+  test('the Swift package has no outside dependency and builds for macOS and iOS', () => {
+    const pkg = readFileSync(new URL('../swift/GraphSpec/Package.swift', import.meta.url), 'utf8');
+    assert.doesNotMatch(pkg, /\.package\(/);
+    assert.match(pkg, /platforms: \[[^\]]*\.macOS\([^\]]*\.iOS\(/);
+  });
+
+  test('the pre-push gate runs the Swift tests when the library or the shared cases change', () => {
+    const gate = readFileSync(new URL('../scripts/pre-push.mjs', import.meta.url), 'utf8');
+    assert.match(gate, /'Swift tests', 'npm', 'run', 'test:swift'/);
   });
 });

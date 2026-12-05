@@ -99,6 +99,23 @@ library code changes here.
 
 Through every step, the shared tests come first: the host-free import check and the pack-and-install test.
 
+## Swift
+
+Roger added a Swift library on 5 Dec 2026, as a fourth library (swift_library_exists).
+
+- **Where:** `swift/GraphSpec`, a Swift package with no outside dependencies, for macOS 13 and iOS 16
+  (swift_no_deps_platforms).
+- **Built first:** the plain graph, refusals with the JavaScript library's codes, and the process core and its runs.
+- **Held to the shared cases:** its tests read `packages/graph-spec/test/process-core-cases.json` directly. A case naming a
+  function not ported fails the run (swift_shared_cases, swift_unported_fails).
+- **Checked with the others:** `npm run test:swift`, the pre-push gate and a macOS CI job (swift_checks_wired).
+
+What is left, in order:
+
+1. **The guards.** Port the guard expression language. Until then an expression is refused with the code `GS01`.
+2. **The reachability query,** in all three languages together, so the shared cases cover it.
+3. **A pinnable release** (swift_pinnable_release), which stays planned.
+
 ## Requirements this extends
 
 - **lib_public_api** and **spec_library_api:** the declared interface, now for every library.
