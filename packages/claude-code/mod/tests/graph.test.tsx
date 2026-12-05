@@ -47,8 +47,10 @@ test('the sample note is drawn as SVG in the light or dark the app shows, and as
 
   for (const surface of SURFACES) {
     const ui = await mount($, surface);
-    const svg = (await ui.drawn()) as unknown as { type: string; props: { source: string; alt: string } };
+    const svg = (await ui.find({ type: 'Svg' })) as unknown as { type: string; props: { source: string; alt: string } };
     expect(svg.type).toBe('Svg');
+    // the plain picture says which graph and layer it reads, above the drawing (view_says_layer)
+    expect(await ui.find({ type: 'Text', text: 'Graph reader. Reads Things.' })).toBeDefined();
     expect(svg.props.source).toMatch(/^<svg [^>]*background:var\(--gn-page\)/);
     expect(svg.props.source).toMatch(/<style>[^<]*@media \(prefers-color-scheme: dark\)/);
     expect(svg.props.source).not.toMatch(/var\(--(color|text)-/);

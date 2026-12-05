@@ -8,7 +8,16 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, rmSync, readFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  writeFileSync,
+  copyFileSync,
+  chmodSync,
+  rmSync,
+  readFileSync,
+  symlinkSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -178,6 +187,9 @@ describe('the hook and the whole-repository check', () => {
     mkdirSync(join(dir, 'scripts'));
     mkdirSync(join(dir, '.githooks'));
     copyFileSync(path('scripts/check-classification.mjs'), join(dir, 'scripts/check-classification.mjs'));
+    copyFileSync(path('scripts/check-parse.mjs'), join(dir, 'scripts/check-parse.mjs'));
+    symlinkSync(path('node_modules'), join(dir, 'node_modules'));
+    writeFileSync(join(dir, '.git/info/exclude'), 'node_modules\n');
     copyFileSync(path('.githooks/pre-commit'), join(dir, '.githooks/pre-commit'));
     chmodSync(join(dir, '.githooks/pre-commit'), 0o755);
     git(dir, 'config', 'core.hooksPath', '.githooks');

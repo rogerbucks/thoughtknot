@@ -725,6 +725,7 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## The repository, its community files and device checks
 
+- `test/check-parse.test.js` — the pre-commit hook refuses a staged JavaScript or TypeScript file that does not parse.
 - `test/classification.test.js` — the content check refuses confidential or personal files.
 - `test/conventions.test.js` — the conventions on this page.
 - `test/history-blobs.test.js` — the history check reads only blobs, a bounded group at a time, so its memory stays
@@ -1284,6 +1285,8 @@ after a module nor listed here, and on a listed file that is missing.
   V-10 graph up to 100 times and records each step's time and memory. It names a step over its budget.
 - `test/motion-budget-bench.test.js` — the motion budget bench (editor spec §77, motion_budget). It tests the bench's
   percentiles and verdicts, and that the design records the Mac figures and says the phone is not yet measured.
+- `test/board-speed-bench.test.js` — the board speed benchmark (editor spec §45, board_speed). It tests its sums and a
+  small run, and that the design records the Mac figures and says the phone is not yet measured.
 - `test/developer-site.test.js` — the developer site, with its nightly page kept out of search engines.
 - `test/massive-graphs-limits.test.js` — the limits looked at again (editor spec §53, scale_limits_revisited). The
   design note gives each limit before and after. A hostile graph past a new limit is still refused, saying why.
