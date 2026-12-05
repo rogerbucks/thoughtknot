@@ -3,8 +3,8 @@
 // letters, such as `Soft_Ware_Agent`. Each part of a name with a source prefix is judged, such as `tk:Person`. The
 // paths are an AI answer's changes, a text graph's answer and an edit through the Cowork script. So are the changes
 // that code made from an export sends back. Look-alike letters are folded too: another script's, fullwidth and marked.
-// A kind declared under an author kind is refused too: a SUBKIND_OF link with an author kind at either end, in every
-// path, and a kind that a given tree holds under one. A source prefix is judged part by part, as in `finance:Person`.
+// A kind declared under an author kind is refused too. That is a SUBKIND_OF link with an author kind at either end.
+// It holds in every path, and for a kind that a given tree holds under one.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
