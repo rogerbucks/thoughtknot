@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 42 in all, with 17 links.
+These are the things no section holds: 43 in all, with 17 links.
 
 ```text
 // graph: spec · format 2
@@ -114,4 +114,6 @@ q 40 type nodes is a Question with num: Q-40, slice: 10, text: "Are type nodes, 
 q 41 logic models is a Question with num: Q-41, slice: 10, text: "What is a Check: a test of one kind, or a model of statements that facts pass through, and what does a failure do?", answer: "A logic model: a set of statements about how things may relate, covering anything and written in plain words, in logic symbols or both. It is not a fact; facts pass through it. The user sets for each model whether a failure only reports or also blocks (section 78).", answered: "2026-12-05"
 
 q 42 unknown result is a Question with num: Q-42, slice: 10, text: "Is unknown a third result, or counted as a pass or a fail?", answer: A third result. Unknown names the missing fact and is never counted as a pass or a fail., answered: "2026-12-05"
+
+q 43 libraries is a Question with num: Q-43, slice: 10, text: "Should ThoughtKnot be built as libraries that other programs reuse in their own code, when, and as how many packages?", answer: "Yes, now, as a new section (section 79, wave 16a). The libraries are the graph format in JavaScript and Python, the core, sync and boundary, and the web view for embedding. They ship as three packages: graph-spec in JavaScript, graph_spec in Python, and core with boundary, sync and web as its subpaths.", answered: "2026-12-05"
 ```

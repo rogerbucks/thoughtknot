@@ -6,6 +6,7 @@ import {
   basisOf,
   declaresAuthor,
   declaresProvenance,
+  declaresUnderAuthor,
   gqlBlocks,
   holdsGraph,
   linkChange,
@@ -58,7 +59,7 @@ function changesBetween(
     if (!values) return { why: `a value of ${id}` };
     const old = wasNodes.get(id);
     // the one check every path a model writes through asks (author_ban_one_check)
-    if (!old && [...labels].some(declaresAuthor)) return { why: '', author: true };
+    if (!old && [...labels].some((l) => declaresAuthor(l))) return { why: '', author: true };
     if (!old) {
       const map = Object.entries(values).map(([k, v]) => `${k}: ${valueGql(v)}`);
       const kinds = [...labels].map((l) => `:${l}`).join('');
@@ -81,7 +82,7 @@ function changesBetween(
   }
   for (const e of now.edges) {
     if (wasEdges.has(edgeKey(e))) continue;
-    if (declaresProvenance(e[1])) return { why: '', author: true };
+    if (declaresProvenance(e[1]) || declaresUnderAuthor(e[1], e[0], e[2])) return { why: '', author: true };
     const values = plainValues(e[3]);
     if (!values) return { why: `a value of the ${e[1]} link` };
     adds.push(linkChange(e[0], e[1], e[2], values));

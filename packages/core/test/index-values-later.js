@@ -51,6 +51,7 @@ export const VALUES_LATER = [
   'withoutPlace',
   'writePlaces',
   'declaresProvenance',
+  'declaresUnderAuthor',
   // the words saying which graph and layer a view reads (ES§77, view_says_layer), 2 Dec 2026
   'viewLabel',
 ];
