@@ -1,4 +1,4 @@
-// What the reasons kept in test/seen-failing/ excuse (spec §12, tests_first). `exceptions` is what exceptionsIn reads, in
+// What the reasons kept in test/seen-failing/ excuse (ES§12, tests_first). `exceptions` is what exceptionsIn reads, in
 // scripts/tests-first-records.mjs. The command is scripts/tests-first.mjs.
 
 /**

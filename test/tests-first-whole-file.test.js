@@ -1,4 +1,4 @@
-// A whole test file may not be replayed in one commit (spec §12, tests_first). Its source was cut short, say, so no
+// A whole test file may not be replayed in one commit (ES§12, tests_first). Its source was cut short, say, so no
 // test in it could run. `--excuse --whole-file <test file> <commit> <reason>` keeps one reason for all of it, in
 // test/seen-failing/. It covers only a file the commit's record holds as not replayed, and only that commit.
 // --tally counts it as `notReplayedExcused`, and --check does not warn of it. Tried on small repositories.
