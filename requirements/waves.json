@@ -291,10 +291,21 @@
       ]
     },
     {
+      "title": "Wave 16a · libraries for other programs",
+      "released": "2026-12-05",
+      "released_by": "Roger",
+      "start": "2026-12-05",
+      "end": "2026-12-06",
+      "estimate": true,
+      "workstreams": [
+        "LB1"
+      ]
+    },
+    {
       "title": "Wave 17 · Held: calculated values and the table view",
       "held": true,
-      "start": "2026-12-05",
-      "end": "2026-12-07",
+      "start": "2026-12-07",
+      "end": "2026-12-09",
       "estimate": true,
       "workstreams": [
         "CV1"
@@ -303,8 +314,8 @@
     {
       "title": "Wave 17a · Held: logic models",
       "held": true,
-      "start": "2026-12-08",
-      "end": "2026-12-10",
+      "start": "2026-12-10",
+      "end": "2026-12-12",
       "estimate": true,
       "workstreams": [
         "LM1"
@@ -313,8 +324,8 @@
     {
       "title": "Wave 18 · Held: intents and the pole view",
       "held": true,
-      "start": "2026-12-11",
-      "end": "2026-12-12",
+      "start": "2026-12-13",
+      "end": "2026-12-14",
       "estimate": true,
       "workstreams": [
         "IN1"
@@ -323,8 +334,8 @@
     {
       "title": "Wave 19 · Held: AI suggestions for categories and intents",
       "held": true,
-      "start": "2026-12-13",
-      "end": "2026-12-13",
+      "start": "2026-12-15",
+      "end": "2026-12-15",
       "estimate": true,
       "workstreams": [
         "AS1"
@@ -333,8 +344,8 @@
     {
       "title": "Wave 20 · Held: discovery in large graphs",
       "held": true,
-      "start": "2026-12-14",
-      "end": "2026-12-15",
+      "start": "2026-12-16",
+      "end": "2026-12-17",
       "estimate": true,
       "workstreams": [
         "DX1"
@@ -344,8 +355,8 @@
       "title": "Wave 21 · whiteboard board and graph",
       "released": "2026-12-05",
       "released_by": "Roger",
-      "start": "2026-12-16",
-      "end": "2026-12-20",
+      "start": "2026-12-18",
+      "end": "2026-12-22",
       "estimate": true,
       "workstreams": [
         "B1",
@@ -362,8 +373,8 @@
     {
       "title": "Wave 22 · Held: whiteboard brainstorming and working together",
       "held": true,
-      "start": "2026-12-21",
-      "end": "2026-12-22",
+      "start": "2026-12-23",
+      "end": "2026-12-24",
       "estimate": true,
       "workstreams": [
         "B3",
@@ -379,8 +390,8 @@
     {
       "title": "Wave 23 · Held: Copilot Cowork skill",
       "held": true,
-      "start": "2026-12-23",
-      "end": "2026-12-24",
+      "start": "2026-12-25",
+      "end": "2026-12-26",
       "estimate": true,
       "workstreams": [
         "M1"
@@ -395,8 +406,8 @@
     {
       "title": "Wave 24 · Held: text to graph with AI",
       "held": true,
-      "start": "2026-12-25",
-      "end": "2026-12-27",
+      "start": "2026-12-27",
+      "end": "2026-12-29",
       "estimate": true,
       "workstreams": [
         "X1"
@@ -411,8 +422,8 @@
     {
       "title": "Wave 25 · Held: project home page",
       "held": true,
-      "start": "2026-12-28",
-      "end": "2026-12-29",
+      "start": "2026-12-30",
+      "end": "2026-12-31",
       "estimate": true,
       "workstreams": [
         "D2"
@@ -427,8 +438,8 @@
     {
       "title": "Wave 26 · Held: developer site",
       "held": true,
-      "start": "2026-12-30",
-      "end": "2026-12-31",
+      "start": "2027-01-01",
+      "end": "2027-01-02",
       "estimate": true,
       "workstreams": [
         "D3"
@@ -443,8 +454,8 @@
     {
       "title": "Wave 27 · Held: graphs in a GitHub repository",
       "held": true,
-      "start": "2027-01-01",
-      "end": "2027-01-03",
+      "start": "2027-01-03",
+      "end": "2027-01-05",
       "estimate": true,
       "workstreams": [
         "K1"
@@ -459,8 +470,8 @@
     {
       "title": "Wave 28 · Held: Claude presents and decides in Claude Code",
       "held": true,
-      "start": "2027-01-04",
-      "end": "2027-01-05",
+      "start": "2027-01-06",
+      "end": "2027-01-07",
       "estimate": true,
       "workstreams": [
         "Y1"
@@ -475,8 +486,8 @@
     {
       "title": "Wave 29 · Held: graphs and decisions in Claude chat",
       "held": true,
-      "start": "2027-01-06",
-      "end": "2027-01-07",
+      "start": "2027-01-08",
+      "end": "2027-01-09",
       "estimate": true,
       "workstreams": [
         "Y2"
@@ -491,8 +502,8 @@
     {
       "title": "Wave 30 · Held: the graph spec versioned and written down for other programs",
       "held": true,
-      "start": "2027-01-08",
-      "end": "2027-01-10",
+      "start": "2027-01-10",
+      "end": "2027-01-12",
       "estimate": true,
       "workstreams": [
         "GS2",
@@ -508,8 +519,8 @@
     {
       "title": "Wave 31 · Held: AI rules in the graph spec that agree",
       "held": true,
-      "start": "2027-01-11",
-      "end": "2027-01-12",
+      "start": "2027-01-13",
+      "end": "2027-01-14",
       "estimate": true,
       "workstreams": [
         "GS5"
@@ -524,8 +535,8 @@
     {
       "title": "Wave 32 · Held: a graph spec that reads easily, and its smaller gaps",
       "held": true,
-      "start": "2027-01-13",
-      "end": "2027-01-14",
+      "start": "2027-01-15",
+      "end": "2027-01-16",
       "estimate": true,
       "workstreams": [
         "GS6",
@@ -541,8 +552,8 @@
     {
       "title": "Wave 33 · Held: data tables and cubes",
       "held": true,
-      "start": "2027-01-15",
-      "end": "2027-01-17",
+      "start": "2027-01-17",
+      "end": "2027-01-19",
       "estimate": true,
       "workstreams": [
         "E1",
@@ -559,8 +570,8 @@
     {
       "title": "Wave 34 · Held: massive graphs read in parts",
       "held": true,
-      "start": "2027-01-18",
-      "end": "2027-01-21",
+      "start": "2027-01-20",
+      "end": "2027-01-23",
       "estimate": true,
       "workstreams": [
         "Z2"
@@ -575,8 +586,8 @@
     {
       "title": "Wave 35 · Held: storage of your choice",
       "held": true,
-      "start": "2027-01-22",
-      "end": "2027-01-25",
+      "start": "2027-01-24",
+      "end": "2027-01-27",
       "estimate": true,
       "workstreams": [
         "ST1"
@@ -591,8 +602,8 @@
     {
       "title": "Wave 36 · Held: rendering rebuilt to a spec",
       "held": true,
-      "start": "2027-01-26",
-      "end": "2027-02-01",
+      "start": "2027-01-28",
+      "end": "2027-02-03",
       "estimate": true,
       "workstreams": [
         "RR1",
@@ -602,8 +613,8 @@
     {
       "title": "Wave 37 · Held: ethos rules from the neurodivergence report",
       "held": true,
-      "start": "2027-02-02",
-      "end": "2027-02-15",
+      "start": "2027-02-04",
+      "end": "2027-02-17",
       "estimate": true,
       "workstreams": [
         "ET1"
@@ -612,8 +623,8 @@
     {
       "title": "Wave 38 · Held: semantic layers and the plain notation",
       "held": true,
-      "start": "2027-02-16",
-      "end": "2027-03-01",
+      "start": "2027-02-18",
+      "end": "2027-03-03",
       "estimate": true,
       "workstreams": [
         "SN1"
@@ -622,8 +633,8 @@
     {
       "title": "Wave 39 · Held: the notation finished in both readers",
       "held": true,
-      "start": "2027-03-02",
-      "end": "2027-03-15",
+      "start": "2027-03-04",
+      "end": "2027-03-17",
       "estimate": true,
       "workstreams": [
         "SN2"
@@ -632,8 +643,8 @@
     {
       "title": "Wave 40 · Held: kinds, lists, numbers and questions",
       "held": true,
-      "start": "2027-03-16",
-      "end": "2027-03-29",
+      "start": "2027-03-18",
+      "end": "2027-03-31",
       "estimate": true,
       "workstreams": [
         "SN4"
@@ -642,8 +653,8 @@
     {
       "title": "Wave 41 · Held: old notes and old tests moved",
       "held": true,
-      "start": "2027-03-30",
-      "end": "2027-04-12",
+      "start": "2027-04-01",
+      "end": "2027-04-14",
       "estimate": true,
       "workstreams": [
         "SN9"
@@ -652,8 +663,8 @@
     {
       "title": "Wave 42 · Held: AI answers and proposals in the notation",
       "held": true,
-      "start": "2027-04-13",
-      "end": "2027-04-26",
+      "start": "2027-04-15",
+      "end": "2027-04-28",
       "estimate": true,
       "workstreams": [
         "SN5"
@@ -662,8 +673,8 @@
     {
       "title": "Wave 43 · Held: exports, parcels and copies",
       "held": true,
-      "start": "2027-04-27",
-      "end": "2027-05-10",
+      "start": "2027-04-29",
+      "end": "2027-05-12",
       "estimate": true,
       "workstreams": [
         "SN6"
@@ -672,8 +683,8 @@
     {
       "title": "Wave 44 · Held: a view for each layer",
       "held": true,
-      "start": "2027-05-11",
-      "end": "2027-05-24",
+      "start": "2027-05-13",
+      "end": "2027-05-26",
       "estimate": true,
       "workstreams": [
         "SN7"
@@ -682,8 +693,8 @@
     {
       "title": "Wave 45 · Held: looks, offers and words on screen",
       "held": true,
-      "start": "2027-05-25",
-      "end": "2027-06-07",
+      "start": "2027-05-27",
+      "end": "2027-06-09",
       "estimate": true,
       "workstreams": [
         "SN8"
@@ -692,8 +703,8 @@
     {
       "title": "Wave 46 · Held: exports to Turtle and JSON-LD",
       "held": true,
-      "start": "2027-06-08",
-      "end": "2027-06-21",
+      "start": "2027-06-10",
+      "end": "2027-06-23",
       "estimate": true,
       "workstreams": [
         "SN10"
@@ -702,8 +713,8 @@
     {
       "title": "Wave 47 · Held: addresses for use lines",
       "held": true,
-      "start": "2027-06-22",
-      "end": "2027-07-05",
+      "start": "2027-06-24",
+      "end": "2027-07-07",
       "estimate": true,
       "workstreams": [
         "SN11"
@@ -712,8 +723,8 @@
     {
       "title": "Wave 48 · Held: lists with SKOS extras",
       "held": true,
-      "start": "2027-07-06",
-      "end": "2027-07-19",
+      "start": "2027-07-08",
+      "end": "2027-07-21",
       "estimate": true,
       "workstreams": [
         "SN12"
@@ -722,8 +733,8 @@
     {
       "title": "Wave 49 · Held: the semantic model completed",
       "held": true,
-      "start": "2027-07-20",
-      "end": "2027-08-02",
+      "start": "2027-07-22",
+      "end": "2027-08-04",
       "estimate": true,
       "workstreams": [
         "SN13"
@@ -732,8 +743,8 @@
     {
       "title": "Wave 50 · Held: schema and path renamed",
       "held": true,
-      "start": "2027-08-03",
-      "end": "2027-08-16",
+      "start": "2027-08-05",
+      "end": "2027-08-18",
       "estimate": true,
       "workstreams": [
         "SN14"
@@ -742,8 +753,8 @@
     {
       "title": "Wave 51 · Held: fisheye renamed bends",
       "held": true,
-      "start": "2027-08-17",
-      "end": "2027-08-30",
+      "start": "2027-08-19",
+      "end": "2027-09-01",
       "estimate": true,
       "workstreams": [
         "SN15"
@@ -752,8 +763,8 @@
     {
       "title": "Wave 52 · Held: motion to traverse and edit",
       "held": true,
-      "start": "2027-08-31",
-      "end": "2027-09-27",
+      "start": "2027-09-02",
+      "end": "2027-09-29",
       "estimate": true,
       "workstreams": [
         "SN16"
@@ -762,8 +773,8 @@
     {
       "title": "Roger’s held changes, after all waves",
       "held": true,
-      "start": "2027-09-28",
-      "end": "2027-10-05",
+      "start": "2027-09-30",
+      "end": "2027-10-07",
       "estimate": true,
       "workstreams": [],
       "earlier_plan": {
