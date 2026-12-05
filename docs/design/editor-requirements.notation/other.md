@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 40 in all, with 17 links.
+These are the things no section holds: 42 in all, with 17 links.
 
 ```text
 // graph: spec · format 2
@@ -110,4 +110,8 @@ q 38 group links is a Question with num: Q-38, slice: 10, text: "What does a gro
 q 39 presentation bands is a Question with num: Q-39, slice: 10, text: "How many bands does presentation have: one, two, or four (Story, Screen, Layout and Look)?", answer: "Four: Story (paths and steps), Screen (which picture is shown), Layout (where each thing sits) and Looks (colour, shape, icon and theme).", answered: "2026-11-29"
 
 q 40 type nodes is a Question with num: Q-40, slice: 10, text: "Are type nodes, the things in the data that instances link to by INSTANCE_OF, knowledge graph data or ontology?", answer: "Knowledge graph data. A type node carries values that its instances inherit (type_instance_split, instance_inherits_type); only kinds define shape.", answered: "2026-11-29"
+
+q 41 logic models is a Question with num: Q-41, slice: 10, text: "What is a Check: a test of one kind, or a model of statements that facts pass through, and what does a failure do?", answer: "A logic model: a set of statements about how things may relate, covering anything and written in plain words, in logic symbols or both. It is not a fact; facts pass through it. The user sets for each model whether a failure only reports or also blocks (section 78).", answered: "2026-12-05"
+
+q 42 unknown result is a Question with num: Q-42, slice: 10, text: "Is unknown a third result, or counted as a pass or a fail?", answer: A third result. Unknown names the missing fact and is never counted as a pass or a fail., answered: "2026-12-05"
 ```

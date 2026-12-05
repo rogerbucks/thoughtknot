@@ -1,6 +1,7 @@
 // A process guard is written in the small language requirements/guard-language.md defines (editor spec §51,
 // spec_guard_language; GS4). It has no calls, no input or output and no clock, and anything else is refused. The cases
-// are guard-cases.json, which python/graph_spec/tests/test_guard_language.py holds the Python library to.
+// are guard-cases.json, which python/graph_spec/tests/test_guard_language.py holds the Python library to. Its chain
+// cases prove check_chain_read: a > b > c means a > b and b > c.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

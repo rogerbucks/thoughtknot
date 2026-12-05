@@ -1082,6 +1082,24 @@
       "calc_measures_shared"
     ]
   },
+  "LM1": {
+    "title": "Logic models: statements that facts are checked against",
+    "size": "L",
+    "requirements": [
+      "logic_model",
+      "logic_any_inputs",
+      "logic_plain_words",
+      "logic_symbols",
+      "logic_time",
+      "logic_verdict",
+      "logic_explained",
+      "logic_on_fail",
+      "logic_shown",
+      "logic_engines_agree",
+      "logic_builder",
+      "check_chain_read"
+    ]
+  },
   "IN1": {
     "title": "Intents and the pole view",
     "size": "L",

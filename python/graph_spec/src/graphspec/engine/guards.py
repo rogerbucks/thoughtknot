@@ -119,11 +119,16 @@ def holds(guard: str, ctx: dict[str, Any]) -> bool:
         raise _refusal(guard, f"has {v!r} where a value goes")
 
     def compare() -> Any:
+        # A chain a < b <= c means a < b and b <= c, each middle value read once.
         a = atom()
+        holds: Any = None
         while (t := peek()) and t[0] == "op" and t[1] in _COMPARE:
             take()
-            a = _COMPARE[t[1]](a, atom())
-        return a
+            b = atom()
+            link = _COMPARE[t[1]](a, b)
+            holds = link if holds is None else holds and link
+            a = b
+        return a if holds is None else holds
 
     def both() -> Any:
         a = compare()

@@ -8,6 +8,8 @@ anyone, so a guard is read as data and never run as code (editor spec §51, spec
 - **Names** of values the process gives it, such as `score`. A name it is not given is unknown, and the check says so.
 - **Values:** numbers such as `600` or `-1.5`, text in single or double quotes, and `True` or `False`.
 - **Comparisons:** `=`, `==`, `!=`, `<`, `>`, `<=` and `>=`.
+- **Chains:** a chain such as `a > b > c` means `a > b and b > c`, as Python reads it. Each middle value is read once.
+  A mixed chain such as `a < b <= c` means `a < b and b <= c`. A chain holds only when every link holds.
 - **Joining words:** `and`, `or` and `not`, and round brackets to group them.
 - **SCXML's marks**, read as the words above: `&&` is `and`, `||` is `or`, `!` is `not`, `===` is `==`, `!==` is `!=`.
 
