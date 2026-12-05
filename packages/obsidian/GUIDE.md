@@ -145,6 +145,11 @@ plugin supplies (`LinkHost`, `Exporting`, `ImageSource`) are in the layer. `link
 - `profile-settings.ts` — the profile's rows on the settings page: density, things at a time, visual cues, reminders
   and pacing. Below them, the private review of what was learned: approve or decline, roll back, or clear all.
 
+### `src/places/` — the places a person allows (ES§77, allowed_places_setting)
+
+- `places-settings.ts` — `placesStoreOf`, the core's device store over Obsidian's local storage, never synced. And
+  `placesGroup`, the settings group: a typed folder or address, Allow, each refused place by handle, each allowed place.
+
 ### `src/outside/` — plug-ins from outside ThoughtKnot (spec §54, plugin_outside_file)
 
 - `outside-plugins.ts` — `OutsidePlugins`: the plug-in files in the vault folder `ThoughtKnot plug-ins`. Each stays off

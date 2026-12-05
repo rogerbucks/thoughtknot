@@ -537,4 +537,14 @@ export const TYPES_LATE = [
   'Shape',
   'Size',
   'Weight',
+  // graphs from outside the vault and the places a person allows (ES§77), 5 Dec 2026
+  'AllowedPlace',
+  'AllowedPlaces',
+  'OutsideLeft',
+  'OutsideOrigin',
+  'OutsideRead',
+  'PlaceCheck',
+  'PlaceOffer',
+  'PlaceWhy',
+  'PlacesStore',
 ];

@@ -9,6 +9,7 @@ import { gqlBlocks, graphOf, graphOfBlock, isSourceBlock } from './blocks.ts';
 import { readNote } from './drawing.ts';
 import { READ_LIMITS } from './layout-limits.ts';
 import type { NoteReading, Problem } from './note-reading.ts';
+import { limitOutside, type OutsideLeft } from './outside-graph.ts';
 import { S, trim } from './whitespace.ts';
 import { formatList } from './locale-formats.ts';
 import { word } from './words.ts';
@@ -70,6 +71,8 @@ export interface SourceRead {
   /** For each block, the line of the source its graph line follows: 0 for a .gql file, the fence's line in a note. */
   lines: number[];
   reading: NoteReading;
+  /** What a plug-in's graph held that was left out, as a graph from outside is read (outside-graph.ts). */
+  left?: OutsideLeft[];
 }
 
 /** Why a source cannot be drawn, in a sentence naming it: what happened, and what to do. Nothing is drawn. */
@@ -271,11 +274,17 @@ export function readSource(source: Source, fetched: Fetched, shared: string[] = 
   // a database's bytes are read only by its connector (database-connector.ts), never as graph text
   if ('bytes' in fetched || 'document' in fetched)
     return refuse(source, 'unreadable', word('reading.source.unreadable', { name, why: '', graph }));
-  const blocks = kind === 'note' ? gqlBlocks(fetched.text) : [{ text: fileBlock(fetched.text), line: 0 }];
+  // a plug-in's graph is from outside: no source is read, no named place is taken, and only things and links come
+  const outside = kind === 'plugin' ? limitOutside(fileBlock(fetched.text), 'plug-in') : null;
+  const blocks = outside
+    ? outside.texts.map((text) => ({ text, line: 0 }))
+    : kind === 'note'
+      ? gqlBlocks(fetched.text)
+      : [{ text: fileBlock(fetched.text), line: 0 }];
   const texts = blocks.map((b) => b.text);
   if (kind !== 'note' && graphOf(texts[0] ?? '') === null)
     return refuse(source, 'no-graph', word('reading.source.no-graph-line', { name, graph }));
-  const reading = readNote(texts, undefined, shared);
+  const reading = readNote(texts, undefined, outside ? [] : shared);
   const own = texts.some((t) => graphOfBlock(t) === graph);
   if (!reading.tooLarge && !own && !reading.graphs.has(graph)) {
     const inner = sourceFor(texts, graph);
@@ -290,7 +299,14 @@ export function readSource(source: Source, fetched: Fetched, shared: string[] = 
         : word('reading.source.no-graph', { name, graph }),
     );
   }
-  return { source, from: fetched.found, texts, lines: blocks.map((b) => b.line), reading };
+  return {
+    source,
+    from: fetched.found,
+    texts,
+    lines: blocks.map((b) => b.line),
+    reading,
+    ...(outside ? { left: outside.left } : {}),
+  };
 }
 
 /** The line of the source a problem is on: its line in a .gql file, its line in the note for a note's block. */

@@ -666,6 +666,11 @@ after a module nor listed here, and on a listed file that is missing.
 - `packages/core/test/proposer-set-by-core.test.js` — changes from the code side are proposed under the core's own
   proposer. A name the code sends is not used (ES§77, proposer_set_by_core). It spans exports and proposals.
 
+- `test/outside-graph-limited.test.js` — a graph from outside is read with no source and no named place. It brings things
+  and links only (ES§77, outside_graph_limited). It spans the core's sources and the repository extract.
+- `test/allowed-places-setting.test.js` — each host keeps its allowed places on its own device. A refused place offers
+  Allow without its path (ES§77, allowed_places_setting). It spans the core, Obsidian and Claude Code.
+
 ## The library's release
 
 - `test/lib-release.test.js` — each release publishes the library on GitHub, never on npm (spec §41, lib_github_release).

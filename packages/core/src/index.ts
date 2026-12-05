@@ -141,10 +141,10 @@ export { readSketch, sketchOf, writeSketch, type Sketch, type SketchItem } from 
 export { sketchEdit, sketchInNote, type NewSketchItem, type SketchChange } from './sketch-edit.ts';
 export { sketchProposal } from './sketch-proposals.ts';
 export type { ViewArgs, ViewKind, ViewRefusal, ViewSpec } from './view-profile.ts';
-export { evaluate } from './view-evaluate.ts';
-export type { ViewResult } from './view-evaluate.ts';
+export { evaluate, type ViewResult } from './view-evaluate.ts';
 export { isSourceBlock, isStepBlock } from './blocks.ts';
 export { lineInSource, placeKey, readSource, sourceFor, sourceOf } from './sources.ts';
+export * from './places-exports.ts';
 export { CONNECTORS, connect, connectorFor, gqlConnector, joinPlaces } from './connectors.ts';
 export type { Citation, Connected, Connector, JoinedRead, JoinOptions, Statement } from './connectors.ts';
 export type { Fetched as SourceFetched, Source as GraphSource, SourceFault, SourceRead } from './sources.ts';

@@ -303,8 +303,7 @@ add it.
   gate as the mod, then the AI ceiling. A note the mod would ask about is refused here, with the reason.
 - The person's settings are this device's own: the mod's `settings.json` in its data folder
   (`src/device-settings.ts`). A file inside the folder served is never read, as a vault is shared, synced and cloned
-  (gate_settings_per_device). With none, the strictest defaults hold.
-- A note in a hidden folder, such as `.obsidian` or `.trash`, is refused with the reason. So is a hidden file. Both
+  (gate_settings_per_device). With none, the strictest defaults hold.- A note in a hidden folder, such as `.obsidian` or `.trash`, is refused with the reason. So is a hidden file. Both
   are judged as written and once links are settled (host_opens_no_hidden_note).
 - What `show` says of the note reaches the model in a fence named `note-data`, said to be data and never an
   instruction. A read that fails gives the catalogue's reason, never the error's words (tool_result_is_data).

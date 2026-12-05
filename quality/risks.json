@@ -5795,6 +5795,40 @@
         "test/code-scan.test.js",
         "scripts/code-scan.mjs"
       ]
+    },
+    {
+      "id": "SEC-36",
+      "role": "Code scanning (CodeQL)",
+      "area": "security",
+      "title": "A pattern that trimmed an allowed address ran slow",
+      "risk": "withPlace and withoutPlace in packages/core/src/allowed-places.ts took trailing slashes off with a pattern. Its time grew with the square of a long run of slashes. A note could name such an address.",
+      "evidence": [
+        "packages/core/src/allowed-places.ts"
+      ],
+      "alerts": [
+        "code-scanning/168"
+      ],
+      "likelihood": "low",
+      "impact": "low",
+      "decision": "fix-now",
+      "fix": "Take trailing slashes off by a plain scan, with trimTrailingSlashes.",
+      "check": "packages/core/test/allowed-places.test.js gives an address made to slow it, under the test's time limit. CI’s code-scan job fails on any such pattern.",
+      "paths": [
+        "packages/core/src/allowed-places.ts"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-05",
+      "reviewed": {
+        "date": "2026-12-05",
+        "commit": "f263a462eeaafc112f16a68c206e2cc5432c0f67"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "packages/core/test/allowed-places.test.js",
+        "test/code-scan.test.js",
+        "scripts/code-scan.mjs"
+      ]
     }
   ]
 }

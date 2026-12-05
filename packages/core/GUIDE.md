@@ -1279,6 +1279,10 @@ data of the note it is written in.
 
 #### Sources
 
+- `outside-graph.ts` — a graph from a plug-in, a repository or a parcel: no source, no named place, things and links only
+  (`readOutside`, `limitOutside`; outside_graph_limited).
+- `allowed-places.ts`, `device-places.ts` — the folders and web addresses a person allows, kept per device. One check by
+  whole path parts. A refusal gives a handle, never the path (`DevicePlaces`; allowed_places_setting).
 - `sources.ts` — a block whose graph line says FROM and a place draws its graph from that .gql file or note (`sourceOf`,
   `sourceFor`). The place is written `// graph: trip · FROM Graphs/trip.gql` or `· FROM [[Trip plan]]`.
   - A place that is neither is a fault. So is a block holding lines of its own, so data is never copied in.

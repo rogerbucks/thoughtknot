@@ -4,7 +4,10 @@
 // - the plug-ins from outside that the browser page runs, each with the SHA-256 it was turned on with.
 // They live in settings.json in the mod's data folder. That folder is the user's alone: the data guard refuses Claude's
 // writes to it (data-guard.ts). The MCP server reads the same file, never one inside the folder it serves.
+// The places the person allows are kept there too, under `places` (ES§77, allowed_places_setting).
 // Pure: no Node, so the mod, the editor server and the MCP process share it.
+import { allowedFrom, withPlace } from '@thoughtknot/core';
+import type { AllowedPlaces, AllowedPlace as Place } from '@thoughtknot/core';
 
 /** The key in settings.json that lists the plug-ins turned on on this device: `{ "<file>.js": { "sha": "<hex>" } }`. */
 export const OUTSIDE_KEY = 'outside';
@@ -57,4 +60,22 @@ export function pluginsOnHere(saved: unknown): [string, string][] {
     const sha = (on as { sha?: unknown } | null)?.sha;
     return typeof sha === 'string' && /^[0-9a-f]{64}$/.test(sha) ? [[name, sha] as [string, string]] : [];
   });
+}
+
+/** The key in settings.json that lists the places this device allows: `{ "folders": [...], "addresses": [...] }`. */
+export const PLACES_KEY = 'places';
+
+/**
+ * The places this device allows, from the saved settings (allowed_places_setting). Anything else in the key, or no key,
+ * allows none. A vault never sets it: the file is the device's, and Claude may not write it (data-guard.ts).
+ */
+export function placesOnHere(saved: unknown): AllowedPlaces {
+  const kept = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[PLACES_KEY] : undefined;
+  return allowedFrom(kept);
+}
+
+/** The saved settings with `place` allowed, for the mod to write back on the person's own Allow press. */
+export function settingsWithPlace(saved: unknown, place: Place): Record<string, unknown> {
+  const own = saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
+  return { ...own, [PLACES_KEY]: withPlace(placesOnHere(own), place) };
 }

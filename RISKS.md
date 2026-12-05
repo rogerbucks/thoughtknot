@@ -650,7 +650,7 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 
 **Check:** A test in packages/claude-code/test calls decide twice and asserts the second is refused. Another waits past the limit and asserts answer is refused, and edits the note between decide and answer and asserts nothing is written.
 
-## Done or accepted (116)
+## Done or accepted (117)
 
 | Id | Risk | Decision | Closed by |
 | --- | --- | --- | --- |
@@ -770,3 +770,4 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | OPS-14 | versions.json lists 0.7.1, which was never tagged | done | #1633; kept out by `test/versions-json.test.js` |
 | ARCH-15 | A big GitHub repository lists as a short one, with no warning | done | #2063 |
 | SEC-35 | Three patterns in the page and contrast checks ran slow | done | pending; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
+| SEC-36 | A pattern that trimmed an allowed address ran slow | done | pending; kept out by `packages/core/test/allowed-places.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
