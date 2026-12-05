@@ -57,6 +57,8 @@ import { convertToStandard } from './convert';
 import { followLinks } from './links/rename-follow';
 import { HOVER_SOURCE } from './links/link-host';
 import { OutsidePlugins } from './outside/outside-plugins';
+import { DevicePlaces } from '@thoughtknot/core';
+import { placesStoreOf } from './places/places-settings';
 import { Profiles } from './profile/profiles';
 import type { Drafts, Saved } from './saved';
 import { afterSettings } from './after-settings';
@@ -157,6 +159,8 @@ export default class ThoughtKnotPlugin extends Plugin {
   override settings: Settings = settingsFrom(null);
   /** The plug-ins from outside: each file, off until turned on, and those running (§54). */
   outside!: OutsidePlugins;
+  /** The places this device allows, kept in local storage that is never synced (ES§77, allowed_places_setting). */
+  places = new DevicePlaces(placesStoreOf(this.app));
   /** The person's own profile and what was learned (§39): kept with the plugin, the session's switch never kept. */
   profiles!: Profiles;
 

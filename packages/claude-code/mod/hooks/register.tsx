@@ -48,6 +48,7 @@ import {
   pressFromPerson,
   dataFolderFrom,
   OUTSIDE_KEY,
+  PLACES_KEY,
   noteData,
 } from './graph.js';
 
@@ -247,7 +248,13 @@ async function launcherOf($: EngineInterface): Promise<EditorLauncher> {
       const saved = await savedAt($, data);
       // the plug-ins turned on on this device go too, as saved: only this file turns one on (gate_settings_per_device)
       const outside = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[OUTSIDE_KEY] : undefined;
-      return { ...settingsFrom(saved), ...(outside === undefined ? {} : { outside }) };
+      // and the places this device allows (allowed_places_setting)
+      const places = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[PLACES_KEY] : undefined;
+      return {
+        ...settingsFrom(saved),
+        ...(outside === undefined ? {} : { outside }),
+        ...(places === undefined ? {} : { places }),
+      };
     },
     after: (ms, fn) => $.clock.after(ms, fn),
     cwd: await $.session.cwd(),

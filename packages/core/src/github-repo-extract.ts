@@ -9,6 +9,7 @@ import { gqlBlocks } from './blocks.ts';
 import { items } from './block-items.ts';
 import { hops } from './estimates.ts';
 import { readNote } from './drawing.ts';
+import { limitOutside } from './outside-graph.ts';
 import { basisOf } from './proposals-basis.ts';
 import { makeProposal } from './proposals.ts';
 import type { ChangeInput, Proposal } from './proposals.ts';
@@ -84,9 +85,10 @@ class Collector {
 function fromBlocks(file: RepoText, c: Collector): void {
   const group = word('repo.extract.group-blocks', { path: file.path });
   const reason = word('repo.extract.found-in', { path: file.path });
-  for (const block of gqlBlocks(file.text)) {
-    for (const item of items(block.text)) {
-      const gql = block.text.slice(item.from, item.to).trim();
+  // a repository is from outside: no source is read, no named place is taken, and only things and links come
+  for (const block of limitOutside(file.text, 'repository').texts) {
+    for (const item of items(block)) {
+      const gql = block.slice(item.from, item.to).trim();
       if (!gql.startsWith('(')) continue;
       const writes = writtenIn(gql)
         .filter((w) => w.writes && !w.matched)

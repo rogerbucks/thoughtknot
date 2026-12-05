@@ -10,7 +10,11 @@ import type { GateSettings, Settings } from '@thoughtknot/core';
  * What the mod reads from its settings file: the gate's, and any of the editor's own that were saved. `outside` is the
  * plug-ins turned on on this device (device-settings.ts), as saved: the server checks each one again.
  */
-export type LaunchSettings = GateSettings & Partial<Omit<Settings, keyof GateSettings>> & { outside?: unknown };
+export type LaunchSettings = GateSettings &
+  Partial<Omit<Settings, keyof GateSettings>> & {
+    outside?: unknown;
+    places?: unknown;
+  };
 
 /** The settings the page shows with, beside the gate's. */
 const SHOWN = [
@@ -33,6 +37,8 @@ const SHOWN = [
   'decider',
   // the plug-ins turned on on this device, each with its SHA-256: the vault never sets these (gate_settings_per_device)
   'outside',
+  // the places this device allows, a folder or a web address (allowed_places_setting)
+  'places',
 ] as const;
 
 /** The settings as the server is given them, in its environment: no key, only what its gate reads. */

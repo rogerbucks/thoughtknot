@@ -19,6 +19,7 @@ import { knownClass } from '../ai/matrix-known';
 import { readMatrix } from '../ai/matrix-note';
 import { PRESET_KEY, aiModelList, getModelValue, presetPicker, setModelValue, withPreset } from './ai-models';
 import { LINK_KEY, OUTSIDE_KEY, outsideGroup } from '../outside/outside-settings';
+import { PLACE_KEY, placesGroup } from '../places/places-settings';
 import { PROFILE_KEY, profileGroup, profileValue, setProfileValue } from '../profile/profile-settings';
 import { PresetChoice, asSettings, sharePreset } from './preset-rows';
 import { MIX_KEY, mixDefinitions, mixValue, newMix, setMixValue } from './preset-mix-rows';
@@ -76,8 +77,22 @@ export class ThoughtKnotSettingTab extends PluginSettingTab {
     ])
       .concat(profileGroup(this.owner.profiles, () => this.update()))
       .concat(storageStoreOf(this.app) ? [storageGroup()] : [])
-      .concat(outsideGroup(this.owner.outside, () => void this.addLink()));
+      .concat(outsideGroup(this.owner.outside, () => void this.addLink()))
+      .concat(
+        placesGroup(
+          this.owner.places,
+          () => {
+            this.owner.places.allowTyped(this.placeTyped);
+            this.placeTyped = '';
+            this.update();
+          },
+          () => this.update(),
+        ),
+      );
   }
+
+  /** The place typed in: never saved, only allowed once Allow is pressed. */
+  private placeTyped = '';
 
   /** The link typed in for a plug-in from outside: never saved, only fetched once Add is pressed. */
   private link = '';
@@ -194,6 +209,7 @@ export class ThoughtKnotSettingTab extends PluginSettingTab {
     const s = this.owner.settings;
     if (key.startsWith(OUTSIDE_KEY)) return this.owner.outside.isOn(key.slice(OUTSIDE_KEY.length));
     if (key === LINK_KEY) return this.link;
+    if (key === PLACE_KEY) return this.placeTyped;
     if (key.startsWith(PROFILE_KEY)) return profileValue(this.owner.profiles, key);
     const store = storageStoreOf(this.app);
     if (key.startsWith(STORAGE_KEY) && store) return storageValue(store, key);
@@ -210,6 +226,7 @@ export class ThoughtKnotSettingTab extends PluginSettingTab {
   override async setControlValue(key: string, value: unknown): Promise<void> {
     const s = this.owner.settings;
     if (key === LINK_KEY) return void (this.link = String(value));
+    if (key === PLACE_KEY) return void (this.placeTyped = String(value));
     if (key.startsWith(OUTSIDE_KEY)) {
       await this.owner.outside.turn(key.slice(OUTSIDE_KEY.length), !!value);
       return this.update();
