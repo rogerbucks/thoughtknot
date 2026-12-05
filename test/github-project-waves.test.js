@@ -253,8 +253,14 @@ describe('the real waves file', () => {
     assert.ok(plan.waves[at].start > plan.waves[at - 1].end);
     // Roger, 17 Oct 2026: what he adds later goes after R2, in waves titled “· Held:”, and only there.
     // The flag is read, not the title word (waves_on_time, ES§41).
-    const held = (w) => w.held === true;
+    // Roger, 5 Dec 2026, "Yes, release 21": wave 21 is let out of the hold, the one wave after R2 that is not held.
+    const letOut = ['Wave 21 · whiteboard board and graph'];
+    const held = (w) => w.held === true || letOut.includes(w.title);
     assert.ok(plan.waves.slice(at + 1, -1).every(held), 'every wave between R2 and the placeholder is held');
+    assert.ok(
+      plan.waves.some((w) => w.title === letOut[0] && w.held !== true),
+      'a wave let out of the hold is still in the plan, and no longer held',
+    );
     assert.ok(!plan.waves.slice(0, at).some(held), 'no held wave comes before R2');
   });
 
