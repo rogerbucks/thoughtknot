@@ -1,8 +1,8 @@
-// The Swift library's check (scripts/swift-test.mjs) fails plainly without a toolchain and reads swift test's summary.
+// The Swift library's check (scripts/swift-run.mjs) fails plainly without a toolchain and reads swift test's summary.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { missingToolchain, summaryOf } from '../scripts/swift-test.mjs';
+import { missingToolchain, summaryOf } from '../scripts/swift-run.mjs';
 
 describe('the Swift check', () => {
   test('a missing Swift toolchain is a plain failure, never a quiet skip', () => {
@@ -26,7 +26,7 @@ describe('the Swift check', () => {
 
   test('npm run test:swift runs it under the ceiling, as the Python tests are', () => {
     const { scripts } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    assert.equal(scripts['test:swift'], 'node scripts/run-ceiling.mjs node scripts/swift-test.mjs');
+    assert.equal(scripts['test:swift'], 'node scripts/run-ceiling.mjs node scripts/swift-run.mjs');
   });
 
   test('CI runs the Swift library on macOS, held to the shared cases', () => {

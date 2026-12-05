@@ -198,7 +198,7 @@ function main(argv) {
   const plan = testsForChanges(changed, tracked, (path) => testsReaching(graph, path));
   const python = changed.some((f) => f.startsWith('python/'));
   const swift = changed.some((f) => SWIFT_READS.test(f));
-  const swiftRun = () => (swift ? execute(process.execPath, ['scripts/swift-test.mjs']) : 0);
+  const swiftRun = () => (swift ? execute(process.execPath, ['scripts/swift-run.mjs']) : 0);
   if (list) {
     process.stdout.write(plan.all ? `whole suite: ${plan.reason}\n` : plan.files.map((f) => `${f}\n`).join(''));
     return 0;

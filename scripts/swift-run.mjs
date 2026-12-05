@@ -3,7 +3,7 @@
 // one summary line. On a failure it prints the whole output. A missing Swift toolchain is a failure with a plain
 // message, never a quiet skip. The library's tests read the shared cases in packages/graph-spec/test directly.
 //
-// Usage: node scripts/swift-test.mjs        (npm run test:swift; under scripts/run-ceiling.mjs, as the other tests are)
+// Usage: node scripts/swift-run.mjs        (npm run test:swift; under scripts/run-ceiling.mjs, as the other tests are)
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
