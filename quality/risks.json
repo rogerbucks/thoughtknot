@@ -5829,6 +5829,42 @@
         "test/code-scan.test.js",
         "scripts/code-scan.mjs"
       ]
+    },
+    {
+      "id": "SEC-37",
+      "role": "Senior security engineer",
+      "area": "security",
+      "title": "The lint tools carry a minimatch whose shared cache a proto key bypasses",
+      "risk": "Advisory GHSA-3924-r96c-gp9w (low): minimatch from 11.0.6 to 11.0.9 lets a \"__proto__\" key bypass the weighting of its shared matcher cache. Two of our ESLint tools carried such a copy. It ran on build machines only, never in the shipped plugin.",
+      "evidence": [
+        "package-lock.json",
+        "https://github.com/advisories/GHSA-3924-r96c-gp9w"
+      ],
+      "alerts": [
+        "dependabot/17",
+        "npm/GHSA-3924-r96c-gp9w"
+      ],
+      "likelihood": "low",
+      "impact": "low",
+      "decision": "fix-now",
+      "fix": "The override in package.json now lifts every minimatch from 7.0.0 to before 11.0.10 to 11.0.10, the first fixed version.",
+      "check": "test/lint-minimatch.test.js fails on any locked minimatch before 11.0.10 in the flawed range. scripts/security-alerts.mjs fails on any advisory the lock carries.",
+      "paths": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-05",
+      "reviewed": {
+        "date": "2026-12-05",
+        "commit": "bb825b806ea5355a434fdba41a8ad5489c1bff88"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "test/lint-minimatch.test.js",
+        "scripts/security-alerts.mjs"
+      ]
     }
   ]
 }
