@@ -228,7 +228,7 @@ describe('mcp_app_page_bounded: the page’s calls pass the gate, write only pro
     const r = await call('answer', { key: d._meta[KEY_META], picked: 1, reason: 'It fits a pocket.' });
     assert.equal(
       r.content[0].text,
-      'You picked Small. Because: It fits a pocket. Your answer is kept in the note as a decision.',
+      'You picked Small. Because: It fits a pocket. Your answer is kept in the note as a decision. Graph reader. Reads Questions.',
     );
     const blocks = gqlBlocks(readFileSync(join(folder, 'reader.md'), 'utf8')).map((b) => b.text);
     assert.equal(blocks[0], READER);
