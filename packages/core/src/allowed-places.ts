@@ -114,6 +114,13 @@ export function writePlaces(store: PlacesStore, allowed: AllowedPlaces): void {
   store.setItem(ALLOWED_PLACES_KEY, JSON.stringify(allowedFrom(allowed)));
 }
 
+/** The text with its trailing slashes taken off, by a plain scan: a pattern for it is slow on a long run of slashes. */
+export function trimTrailingSlashes(text: string): string {
+  let end = text.length;
+  while (end > 0 && text[end - 1] === '/') end -= 1;
+  return text.slice(0, end);
+}
+
 /** The place as one key, the same however it was written. */
 const keyOf = (place: Place): string =>
   place.kind === 'folder' ? `folder ${partsOf(place.real)?.join('/') ?? ''}` : `address ${place.url.normalize('NFC')}`;
@@ -126,14 +133,14 @@ export function withPlace(allowed: AllowedPlaces, place: Place): AllowedPlaces {
     const folder = `${/^[A-Za-z]:$/.test(parts[0] ?? '') ? '' : '/'}${parts.join('/')}`;
     return allowed.folders.includes(folder) ? allowed : { ...allowed, folders: [...allowed.folders, folder] };
   }
-  const url = place.url.normalize('NFC').replace(/\/+$/, '');
+  const url = trimTrailingSlashes(place.url.normalize('NFC'));
   if (!addressParts(url)) return allowed;
   return allowed.addresses.includes(url) ? allowed : { ...allowed, addresses: [...allowed.addresses, url] };
 }
 
 /** The list with a place taken off it. */
 export function withoutPlace(allowed: AllowedPlaces, place: Place): AllowedPlaces {
-  const drop = (list: string[], value: string) => list.filter((x) => x !== value.replace(/\/+$/, ''));
+  const drop = (list: string[], value: string) => list.filter((x) => x !== trimTrailingSlashes(value));
   return place.kind === 'folder'
     ? { ...allowed, folders: drop(allowed.folders, place.real) }
     : { ...allowed, addresses: drop(allowed.addresses, place.url) };

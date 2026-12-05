@@ -2,7 +2,16 @@
 // test/allowed-places-setting.test.js; this is the module's own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NO_PLACES, PlaceOffers, allowedFrom, checkPlace, insideFolder, withPlace } from '../src/allowed-places.ts';
+import {
+  NO_PLACES,
+  PlaceOffers,
+  allowedFrom,
+  checkPlace,
+  insideFolder,
+  trimTrailingSlashes,
+  withPlace,
+  withoutPlace,
+} from '../src/allowed-places.ts';
 
 test('a folder is inside another only by whole parts, never by a shared start', () => {
   assert.equal(insideFolder('/data/a', '/data'), true);
@@ -26,3 +35,19 @@ test('a refusal keeps the place under a handle that tells nothing of it', () => 
   assert.doesNotMatch(JSON.stringify(r), /srv|data|one/);
   assert.deepEqual(offers.allow(r.offer.handle, NO_PLACES), { folders: ['/srv/data/one'], addresses: [] });
 });
+
+// A long run of slashes before the end took the old pattern far past this limit; a plain scan takes a moment.
+test(
+  'trailing slashes come off an address in time that grows only with its length (code-scanning/168)',
+  {
+    timeout: 10_000,
+  },
+  () => {
+    assert.equal(trimTrailingSlashes('https://a.test/x///'), 'https://a.test/x');
+    assert.equal(trimTrailingSlashes('///'), '');
+    assert.equal(trimTrailingSlashes('https://a.test'), 'https://a.test');
+    const slow = `https://a.test${'/'.repeat(200_000)}x`;
+    assert.equal(trimTrailingSlashes(slow), slow);
+    assert.equal(withoutPlace({ folders: [], addresses: [slow] }, { kind: 'address', url: slow }).addresses.length, 0);
+  },
+);
