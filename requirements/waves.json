@@ -331,6 +331,8 @@
     },
     {
       "title": "Wave 21 · whiteboard board and graph",
+      "released": "2026-12-05",
+      "released_by": "Roger",
       "start": "2026-12-13",
       "end": "2026-12-17",
       "estimate": true,
