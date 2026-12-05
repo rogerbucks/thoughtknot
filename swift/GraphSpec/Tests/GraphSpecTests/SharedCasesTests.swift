@@ -1,3 +1,4 @@
+// Requirements: swift_shared_cases and swift_unported_fails (section 79, docs/design/libraries.md).
 // The Swift library gives the shared answers of the process core and its runs (editor spec §34), as JavaScript and
 // Python do. Every case runs; a case naming a function not ported yet fails the run.
 import XCTest

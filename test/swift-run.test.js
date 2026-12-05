@@ -3,6 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { filesOf } from '../scripts/check-requirements.mjs';
 import { missingToolchain, summaryOf } from '../scripts/swift-run.mjs';
 
 describe('the Swift check', () => {
@@ -47,5 +48,11 @@ describe('the Swift check', () => {
   test('the pre-push gate runs the Swift tests when the library or the shared cases change', () => {
     const gate = readFileSync(new URL('../scripts/pre-push.mjs', import.meta.url), 'utf8');
     assert.match(gate, /'Swift tests', 'npm', 'run', 'test:swift'/);
+  });
+
+  test('a requirement may name a Swift test file as the proof', () => {
+    assert.deepEqual(filesOf('swift/GraphSpec/Tests/GraphSpecTests/SharedCasesTests.swift'), [
+      'swift/GraphSpec/Tests/GraphSpecTests/SharedCasesTests.swift',
+    ]);
   });
 });

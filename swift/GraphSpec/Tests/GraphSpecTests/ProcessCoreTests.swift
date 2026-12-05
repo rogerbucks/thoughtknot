@@ -1,3 +1,4 @@
+// Requirements: swift_library_exists (section 79, docs/design/libraries.md).
 // What the shared cases rest on, as the Python tests check it: guards, refusals and the log as the truth.
 import Foundation
 import XCTest
