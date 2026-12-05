@@ -58,7 +58,7 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
 - [python/graph_spec/GUIDE.md](../../python/graph_spec/GUIDE.md) — the Python library.
 - Tests mirror the code: `src/zoom.ts` is tested in `test/zoom.test.js`. Tests that span modules sit in the root `test/`
   and are listed in [docs/tests-that-span-modules.md](tests-that-span-modules.md).
-- `scripts/` — tools that run from the command line: the quiet runners, `tests-first.mjs`, `check-classification.mjs`.
+- `scripts/` — tools that run from the command line: the quiet runners, `tests-first.mjs`, `check-classification.mjs`, `check-parse.mjs` (the pre-commit parse check).
 - `test-vault/` — run `scripts/reset-test-vault.mjs` before and after any session in it, to restore it.
 
 ## Files never to read

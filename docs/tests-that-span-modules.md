@@ -725,6 +725,7 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## The repository, its community files and device checks
 
+- `test/check-parse.test.js` — the pre-commit hook refuses a staged JavaScript or TypeScript file that does not parse.
 - `test/classification.test.js` — the content check refuses confidential or personal files.
 - `test/conventions.test.js` — the conventions on this page.
 - `test/history-blobs.test.js` — the history check reads only blobs, a bounded group at a time, so its memory stays
