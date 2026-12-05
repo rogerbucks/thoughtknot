@@ -303,7 +303,7 @@
       "title": "Wave 17a · Held: logic models",
       "held": true,
       "start": "2026-12-08",
-      "end": "2026-12-09",
+      "end": "2026-12-08",
       "estimate": true,
       "workstreams": [
         "LM1"
@@ -312,7 +312,7 @@
     {
       "title": "Wave 18 · Held: intents and the pole view",
       "held": true,
-      "start": "2026-12-08",
+      "start": "2026-12-09",
       "end": "2026-12-09",
       "estimate": true,
       "workstreams": [
