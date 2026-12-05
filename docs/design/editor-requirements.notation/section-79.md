@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 14 rules and 14 tests, with 28 links. A test shared by two sections is listed
+This section holds 20 rules and 20 tests, with 40 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -21,9 +21,33 @@ reuse no host is a Requirement with section: "79", slice: 10, level: must, rule:
 reuse no host -> section 79 : part of
 reuse no host -> test reuse no host : proved by
 
-reuse three packages is a Requirement with section: "79", slice: 10, level: must, rule: "The libraries must ship as three packages: @thoughtknot/graph-spec in JavaScript, with no dependencies and versioned with the spec; the Python graph_spec; and @thoughtknot/core (Roger, 5 Dec 2026; docs/design/libraries.md)."
+reuse three packages is a Requirement with section: "79", slice: 10, level: must, rule: "The libraries must ship as four: @thoughtknot/graph-spec in JavaScript, with no dependencies and versioned with the spec; the Python graph_spec; @thoughtknot/core; and GraphSpec in Swift (Roger, 5 Dec 2026; docs/design/libraries.md)."
 reuse three packages -> section 79 : part of
 reuse three packages -> test reuse three packages : proved by
+
+swift library exists is a Requirement with section: "79", slice: 10, level: must, rule: "A Swift version of the graph-spec library must exist as a package in the repository, starting with the process core: the plain graph, refusals with the JavaScript library's stable codes, and every function of the process core and its runs (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift library exists -> section 79 : part of
+swift library exists -> test swift library exists : proved by
+
+swift shared cases is a Requirement with section: "79", slice: 10, level: must, rule: "The Swift library must give the same answers as the JavaScript and Python libraries on every shared process-core case. The tests read the shared case file directly (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift shared cases -> section 79 : part of
+swift shared cases -> test swift shared cases : proved by
+
+swift unported fails is a Requirement with section: "79", slice: 10, level: must, rule: "A shared case that names a function the Swift library does not have yet must fail the run loudly. It must never be skipped (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift unported fails -> section 79 : part of
+swift unported fails -> test swift unported fails : proved by
+
+swift no deps platforms is a Requirement with section: "79", slice: 10, level: must, rule: "The Swift library must have no outside dependencies and must build for macOS and iOS (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift no deps platforms -> section 79 : part of
+swift no deps platforms -> test swift no deps platforms : proved by
+
+swift checks wired is a Requirement with section: "79", slice: 10, level: must, rule: "The Swift tests must run with ThoughtKnot's own checks: an npm script, the pre-push gate and a macOS CI job. A missing Swift toolchain must fail with a plain message and never be skipped (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift checks wired -> section 79 : part of
+swift checks wired -> test swift checks wired : proved by
+
+swift pinnable release is a Requirement with section: "79", slice: 10, level: should, rule: "The Swift library should get a pinnable release, so another package can depend on a fixed version. This is planned and not yet built (Roger, 5 Dec 2026; docs/design/libraries.md)."
+swift pinnable release -> section 79 : part of
+swift pinnable release -> test swift pinnable release : proved by
 
 reuse core subpaths is a Requirement with section: "79", slice: 10, level: must, rule: "The boundary, sync and web packages must fold into @thoughtknot/core as the subpaths /boundary, /sync and /web. No separate package is published for them. Automerge is an optional peer dependency used only by /sync (Roger, 5 Dec 2026; docs/design/libraries.md)."
 reuse core subpaths -> section 79 : part of
@@ -75,7 +99,13 @@ reuse publish owner -> test reuse publish owner : proved by
 
 // the tests that prove them
 test reuse no host is a Test with proves: a library installed in a throwaway outside project runs with no host present and no file of ThoughtKnot copied or edited, file: test/reuse-no-host.test.js, where: repo, status: planned
-test reuse three packages is a Test with proves: "the repository holds exactly three library packages, and graph-spec in JavaScript has no dependencies and carries the spec version", file: test/reuse-three-packages.test.js, where: repo, status: planned
+test reuse three packages is a Test with proves: "the repository holds exactly four library packages, and graph-spec in JavaScript has no dependencies and carries the spec version", file: test/reuse-three-packages.test.js, where: repo, status: planned
+test swift library exists is a Test with proves: "the Swift package builds and its process-core tests pass, covering every function ported", file: swift/GraphSpec/Tests/GraphSpecTests/ProcessCoreTests.swift, where: repo, status: written
+test swift shared cases is a Test with proves: the Swift library gives the recorded answer on every case of the shared process-core file, file: swift/GraphSpec/Tests/GraphSpecTests/SharedCasesTests.swift, where: repo, status: written
+test swift unported fails is a Test with proves: "a case naming a function not ported fails with a clear message, and every function the cases call is ported", file: swift/GraphSpec/Tests/GraphSpecTests/SharedCasesTests.swift, where: repo, status: written
+test swift no deps platforms is a Test with proves: Package.swift names no outside dependency and lists the macOS and iOS platforms, file: test/swift-run.test.js, where: repo, status: written
+test swift checks wired is a Test with proves: "a missing Swift toolchain is a plain failure, npm run test:swift exists, the pre-push gate runs it, and CI has a macOS job", file: test/swift-run.test.js, where: repo, status: written
+test swift pinnable release is a Test with proves: the Swift library has a release another package can pin by version, file: test/swift-release.test.js, where: repo, status: planned
 test reuse core subpaths is a Test with proves: "core exports /boundary, /sync and /web, no other package is made for them, and core loads without automerge unless /sync is used", file: test/reuse-core-subpaths.test.js, where: repo, status: planned
 test reuse public surface is a Test with proves: "each library lists its public interface in its package exports or __all__, and nothing else is reachable as public", file: test/reuse-public-surface.test.js, where: repo, status: planned
 test reuse subpaths is a Test with proves: every subpath a library exports is listed in its stated public interface and is held to the same versioning rules, file: test/reuse-subpaths.test.js, where: repo, status: planned

@@ -1,0 +1,6 @@
+{
+  "file": "test/swift-run.test.js",
+  "test": "the Swift check > the Swift package has no outside dependency and builds for macOS and iOS",
+  "seen_failing_first": false,
+  "evidence": "It checks Package.swift, which the branch's first commit made. The test was added later, with its requirement, so it passes against that parent."
+}
