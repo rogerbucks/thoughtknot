@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/allowed-places.test.js",
+  "test": "no offered place ever replaces another one waiting",
+  "seen_failing_first": false,
+  "evidence": "The old handle was an 8-digit hash of the place, so a collision needs a crafted second path. The test guards the new rule that a waiting place is never replaced, which a random handle and a place map keep."
+}

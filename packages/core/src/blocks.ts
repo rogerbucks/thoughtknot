@@ -57,7 +57,8 @@ export function firstLine(text: string): string {
   }
 }
 
-const isGraphLine = (text: string) => GRAPH_LINE.test(firstLine(text));
+/** Whether a block starts with a graph line, read with whitespace as GQL names it. */
+export const isGraphLine = (text: string): boolean => GRAPH_LINE.test(firstLine(text));
 
 /**
  * The board a block is (editor spec §45, board_is_text). Its graph line says BOARD. It may say ON and the graph its

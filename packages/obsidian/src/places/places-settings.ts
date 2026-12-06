@@ -28,7 +28,7 @@ const kept = new WeakMap<object, DevicePlaces>();
 export function placesOf(app: Parameters<typeof placesStoreOf>[0]): DevicePlaces {
   let places = kept.get(app);
   if (!places) {
-    places = new DevicePlaces(placesStoreOf(app));
+    places = new DevicePlaces(placesStoreOf(app), (bytes) => crypto.getRandomValues(bytes));
     kept.set(app, places);
   }
   return places;
