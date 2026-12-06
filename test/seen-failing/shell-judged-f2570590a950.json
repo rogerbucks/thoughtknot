@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/shell-judged.test.js",
+  "test": "a fixture is the text of the file it is written to, not a path the command reaches (5 Dec 2026) > the Edit or Write tool writing lookalike paths into a test file is allowed; a Python heredoc is judged whole",
+  "seen_failing_first": false,
+  "evidence": "Pins a route the old code refused by matching the whole command, and an earlier draft of this change let through; it guards the narrowing, so it passes on the parent by design."
+}

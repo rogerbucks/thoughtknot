@@ -16,6 +16,7 @@
 // reach the note are refused, and the refusal points to that tool. For Bash, the note's file name alone counts too.
 import { word } from '@thoughtknot/core';
 import { MOVERS, moverWords } from './mover-words.ts';
+import { judgedText } from './shell-judged.ts';
 
 /** The tools whose target is a file path, and the field that holds it. */
 const FILE_TOOLS: Readonly<Record<string, 'file_path' | 'notebook_path'>> = {
@@ -213,11 +214,18 @@ function names(text: string, needle: string): boolean {
 const PLUGINS_DATA = /(^|[^A-Za-z0-9._-])plugins\/data(?![A-Za-z0-9._-])/i;
 
 /**
+ * A command's text with its quotes and backslashes taken out. One with a line break a backslash escapes is read twice:
+ * with those lines joined, as the shell joins them, and as written. A name either reading holds is matched.
+ */
+export const bothWays = (text: string): string =>
+  (text.includes('\\\n') ? `${text.replace(/\\\n/g, '')}\n${text}` : text).replace(/['"`\\]/g, '');
+
+/**
  * A copy of the command as the shell would read it. Quotes and backslashes are taken out. The home folder is put in for
  * `$HOME`, `${HOME}`, `~` and `~name`. Any named user is taken as the home folder, which only widens the match.
  */
 function plain(command: string, ports: GuardPorts): string {
-  const bare = command.replace(/['"`\\]/g, '');
+  const bare = bothWays(command);
   const home = ports.home?.replace(/\/$/, '');
   if (!home) return bare;
   return bare
@@ -288,12 +296,14 @@ export function namesWord(text: string, name: string): boolean {
 
 async function guardCommand(command: string, kept: Kept, ports: GuardPorts): Promise<string | null> {
   const where = await forms(kept.target, ports);
-  const copy = plain(command, ports);
+  // only the words that can lead to a write: not a step that only reads, nor the text a heredoc writes to a file
+  const text = judgedText(command) ?? command;
+  const copy = plain(text, ports);
   const refusal = kept.refusal;
   if (kept.pluginsData && PLUGINS_DATA.test(copy)) return refusal;
   if (kept.word && namesWord(copy, kept.word)) return refusal;
   const spelt = spellings(where, kept, ports);
-  if (spelt.some((spelling) => names(command, spelling) || names(copy, spelling))) return refusal;
+  if (spelt.some((spelling) => names(text, spelling) || names(copy, spelling))) return refusal;
   const words = copy
     .split(/[\s'"`;|&<>()=,]+/)
     .filter((word) => word.includes('/') || word.startsWith('.') || word.startsWith('~'))

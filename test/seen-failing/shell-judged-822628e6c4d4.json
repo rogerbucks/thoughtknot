@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/shell-judged.test.js",
+  "test": "the routes the review of 6 Dec 2026 found are still refused > a reader run with a variable set for it is judged",
+  "seen_failing_first": false,
+  "evidence": "Pins a route the old code refused by matching the whole command, and an earlier draft of this change let through; it guards the narrowing, so it passes on the parent by design."
+}
