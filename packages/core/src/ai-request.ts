@@ -3,7 +3,16 @@
 // remote services take. It is built here as the exact text sent, so what the user is shown is byte for byte what goes.
 // The answer is read as changes only, never as an edit. The changes are things and links to add, a property to change,
 // a thing or link to remove.
-import { declaresAuthor, declaresProvenance, declaresUnderAuthor } from './author-ban.ts';
+import {
+  declaresAuthor,
+  declaresAuthorName,
+  declaresProvenance,
+  declaresUnderAuthor,
+  declaresUnderAuthorBy,
+  isElementType,
+  renamesToAuthor,
+} from './author-ban.ts';
+import type { KindNames } from './author-ban.ts';
 import type { AiScope } from './ai-scope.ts';
 import type { RuleWrite } from './rule-write.ts';
 import { linkChange, thingChange, valueGql } from './proposals.ts';
@@ -14,6 +23,7 @@ import { word } from './words.ts';
 
 // the one author check, given to the hosts beside the reader that asks it
 export { declaresAuthor, declaresProvenance, declaresUnderAuthor };
+export type { KindNames };
 
 /** The most things the person wrote that one proposal may change or remove, unless they asked for a rewrite. */
 export const REWRITE_MOST = 5;
@@ -167,10 +177,10 @@ export function plainText(s: string): string {
 }
 
 /** One change the answer gives, as a proposal takes it; or why it is not one. */
-function changeOf(c: unknown, n: number): ChangeInput | string {
+function changeOf(c: unknown, n: number, kinds: KindNames): ChangeInput | string {
   const at = { n: String(n) };
   if (!isRecord(c)) return word('ai.change.not-object', at);
-  const shaped = changeShaped(c, at);
+  const shaped = changeShaped(c, at, kinds);
   if (typeof shaped === 'string') return shaped;
   // each change says how sure it is and what it rests on (ai_says_how_sure): one that does not is refused
   const why = typeof c.reason === 'string' ? plainText(c.reason.trim().replace(/[\s\x85]+/g, ' ')) : '';
@@ -179,7 +189,7 @@ function changeOf(c: unknown, n: number): ChangeInput | string {
 }
 
 /** One change of the answer as a proposal takes it, before how sure it is is read; or why it is not one. */
-function changeShaped(c: Record<string, unknown>, at: { n: string }): ChangeInput | string {
+function changeShaped(c: Record<string, unknown>, at: { n: string }, kinds: KindNames): ChangeInput | string {
   const extra = {};
   const props = propertiesOf(c.properties);
   if (props === null) return word('ai.change.properties', at);
@@ -188,18 +198,23 @@ function changeShaped(c: Record<string, unknown>, at: { n: string }): ChangeInpu
       if (!words(c, 'name', 'kind')) return word('ai.change.thing-words', at);
       // a model's own words never declare an author: the editor declares who proposed (proposals-author.ts)
       if (declaresAuthor(c.kind as string)) return word('ai.change.author', at);
+      // nor a kind declared under an author's name: an ElementType named Person
+      if (declaresAuthorName(c.kind as string, props.name)) return word('ai.change.author', at);
       return thingChange(c.name as string, c.kind as string, props, extra);
     case 'add-link':
       if (!words(c, 'from', 'type', 'to')) return word('ai.change.link-words', at);
       // a plan is the engine's, an attribution the editor's, and an association would make a cache ordinary (the graph
       // spec's §24). Nothing a model writes can add one
       if (declaresProvenance(c.type as string)) return word('ai.change.provenance', at);
-      if (declaresUnderAuthor(c.type as string, c.from as string, c.to as string)) return word('ai.change.author', at);
+      if (declaresUnderAuthorBy(kinds, c.type as string, c.from as string, c.to as string))
+        return word('ai.change.author', at);
       return linkChange(c.from as string, c.type as string, c.to as string, props, extra);
     case 'set': {
       const v = c.value;
       if (!words(c, 'thing', 'key') || (typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean'))
         return word('ai.change.set-words', at);
+      // nor an ElementType renamed to an author kind
+      if (renamesToAuthor(kinds, c.thing as string, c.key as string, v)) return word('ai.change.author', at);
       return { op: 'set', thing: c.thing as string, key: c.key as string, value: valueGql(v), ...extra };
     }
     case 'remove-thing':
@@ -223,7 +238,10 @@ const QUESTION_MOST = 500;
  * whole answer is refused if one change cannot be, so nothing is taken from an answer only partly understood. A model
  * unsure what is meant asks one question back instead (edit_ai_expand), which the person answers before anything more.
  */
-export function changesIn(content: string): ChangeInput[] | { unread: string } | { asks: string } {
+export function changesIn(
+  content: string,
+  held?: KindNames,
+): ChangeInput[] | { unread: string } | { asks: string } {
   const from = content.indexOf('{'),
     to = content.lastIndexOf('}');
   if (from === -1 || to < from) return { unread: word('ai.reply.no-json') };
@@ -238,7 +256,13 @@ export function changesIn(content: string): ChangeInput[] | { unread: string } |
   if (asked && (!Array.isArray(list) || !list.length)) return { asks: cut(asked, QUESTION_MOST) };
   if (!Array.isArray(list)) return { unread: word('ai.reply.no-list') };
   if (!list.length) return { unread: word('ai.reply.no-changes') };
-  const changes = list.map((c, i) => changeOf(c, i + 1));
+  // the kinds a link's ends name: those the graph holds (`held`) and those this answer adds
+  const kinds = new Map(held);
+  for (const c of list)
+    if (isRecord(c) && c.op === 'add-thing' && typeof c.name === 'string' && typeof c.kind === 'string')
+      if (isElementType(c.kind))
+        kinds.set(c.name, isRecord(c.properties) && typeof c.properties.name === 'string' ? c.properties.name : '');
+  const changes = list.map((c, i) => changeOf(c, i + 1, kinds));
   const fault = changes.find((c): c is string => typeof c === 'string');
   return fault ? { unread: fault } : (changes as ChangeInput[]);
 }

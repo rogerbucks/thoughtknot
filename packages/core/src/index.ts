@@ -299,6 +299,9 @@ export {
 export type { ClassGrant, Mark, MatrixCell, MatrixInput, MatrixRow, MatrixSwitch } from './ai-matrix.ts';
 export { noteWithProposal } from './ai-answer.ts';
 export { REWRITE_MOST, changesIn, declaresAuthor, declaresProvenance, declaresUnderAuthor } from './ai-request.ts';
+export { declaresUnderAuthorBy, elementTypeNames } from './author-ban.ts';
+export { kindNamesOf } from './kind-names.ts';
+export type { KindNames } from './author-ban.ts';
 export type { ChangeRow, DecideOptions, Person, ProposalShown, Reviewed, Which } from './proposals-shown.ts';
 export { hitAreas, nearby, TapCycle, boundsOf, centres } from './hits.ts';
 export { landingFor, landingSaid, placesFor } from './box-drag.ts';

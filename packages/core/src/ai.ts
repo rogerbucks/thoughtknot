@@ -18,6 +18,7 @@ import { editInstructions, editTooBig } from './ai-edit-size.ts';
 import { aiWaits } from './settings-time-box.ts';
 import { askedText, changesIn } from './ai-request.ts';
 import { gqlSpans } from './blocks.ts';
+import { kindNamesOf } from './kind-names.ts';
 import { readNote } from './drawing.ts';
 import type { AnswerShape, BoardDraft } from './ai-request.ts';
 import { coreAiProvider } from './core-ai.ts';
@@ -335,7 +336,7 @@ export async function sendPrepared(
   // an answer of its own shape is read only by its own reader, held to the things that went
   if (p.answers && !('content' in read)) return cannot(word('ai.reply.no-message'));
   const changes =
-    'content' in read ? (p.answers ? p.answers.read(read.content, p.sent ?? []) : changesIn(read.content)) : read;
+    'content' in read ? (p.answers ? p.answers.read(read.content, p.sent ?? []) : changesIn(read.content, kindNamesOf(p.note, p.graph))) : read;
   if ('asks' in changes) return { record: { ...record, outcome: 'answered' }, asks: changes.asks };
   if ('rule' in changes) return { record: { ...record, outcome: 'answered' }, rule: changes.rule };
   if ('board' in changes) return { record: { ...record, outcome: 'answered' }, board: changes.board };

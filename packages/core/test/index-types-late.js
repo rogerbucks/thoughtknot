@@ -547,4 +547,6 @@ export const TYPES_LATE = [
   'PlaceOffer',
   'PlaceWhy',
   'PlacesStore',
+  // the kinds an ElementType declares, by id, which the author ban judges by name (ES§77), 6 Dec 2026
+  'KindNames',
 ];

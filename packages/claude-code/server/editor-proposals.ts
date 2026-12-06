@@ -15,6 +15,7 @@ import {
   changesIn,
   gqlSpans,
   graphOfBlock,
+  kindNamesOf,
   READ_LIMITS,
   makeProposal,
   noteWithProposal,
@@ -103,12 +104,13 @@ export function proposalInto(note: string, body: string, proposer: string, at: s
   if (long) return no(422, long);
   if (openIn(note) >= MOST_OPEN)
     return no(409, `${MOST_OPEN} proposals are waiting for a decision: they need to be accepted or rejected first.`);
-  const changes = changesIn(JSON.stringify({ changes: given.changes }));
-  if (!Array.isArray(changes))
-    return no(422, `The changes could not be read: ${'unread' in changes ? changes.unread : changes.asks}.`);
   const graph = gqlSpans(note)
     .map((s) => graphOfBlock(s.text))
     .find((g) => g !== null);
+  // the kinds the graph holds are given, so a link between their ids is judged by their names (author_ban_one_check)
+  const changes = changesIn(JSON.stringify({ changes: given.changes }), graph ? kindNamesOf(note, graph) : undefined);
+  if (!Array.isArray(changes))
+    return no(422, `The changes could not be read: ${'unread' in changes ? changes.unread : changes.asks}.`);
   if (!graph) return no(422, 'This note has no graph to propose changes to.');
   const basis = basisOf(note, graph);
   const id = `claude_${sha256(`${basis} ${JSON.stringify(changes)}`).slice(0, 10)}`;

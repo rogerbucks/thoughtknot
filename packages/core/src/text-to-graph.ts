@@ -9,7 +9,8 @@
 // - A thing already in the graph is matched by its name, its text or an alias. It is never added twice
 //   (text_to_graph_merge). Each new thing and link carries the span of text it came from (text_to_graph_sources).
 // - The text goes through the one way anything is sent (ai.ts): within the ceiling, seen and said yes to, recorded.
-import { declaresAuthor, declaresProvenance, declaresUnderAuthor } from './author-ban.ts';
+import { declaresAuthor, declaresAuthorName, declaresProvenance, declaresUnderAuthorBy, isElementType } from './author-ban.ts';
+import { kindNamesIn } from './kind-names.ts';
 import type { SendAsk, SendRefused } from './ai.ts';
 import { askedText, plainText } from './ai-request.ts';
 import type { AnswerShape } from './ai-request.ts';
@@ -194,7 +195,13 @@ function matchOf(known: readonly KnownThing[], names: string[]): { thing: string
 }
 
 /** The things of the answer as changes and matches, by the answer's name for each; or why one cannot be taken. */
-function thingsOf(things: unknown[], f: TextGraphFor, out: TextGraph, names: Map<string, string>): string | null {
+function thingsOf(
+  things: unknown[],
+  f: TextGraphFor,
+  out: TextGraph,
+  names: Map<string, string>,
+  kinds: Map<string, string>,
+): string | null {
   for (const [i, t] of things.entries()) {
     const n = i + 1;
     if (!isRecord(t) || typeof t.name !== 'string' || !WORD.test(t.name) || typeof t.kind !== 'string')
@@ -216,6 +223,9 @@ function thingsOf(things: unknown[], f: TextGraphFor, out: TextGraph, names: Map
     }
     names.set(name, name);
     const said = oneLine(text) || name;
+    // the thing's text is its `name`: an ElementType named as an author kind declares one
+    if (declaresAuthorName(kind, said)) return word('ai.text-graph.author', { n: String(n) });
+    if (isElementType(kind)) kinds.set(name, said);
     const alias = aliases.map(oneLine).filter(Boolean).join(', ');
     out.changes.push(
       thingChange(name, kind, { name: said, ...(alias ? { aliases: alias } : {}) }, { reason: reasonAt(span) }),
@@ -226,7 +236,13 @@ function thingsOf(things: unknown[], f: TextGraphFor, out: TextGraph, names: Map
 }
 
 /** The links of the answer as changes, each joining things it named or the graph has; or why one cannot be taken. */
-function linksOf(links: unknown[], f: TextGraphFor, out: TextGraph, names: Map<string, string>): string | null {
+function linksOf(
+  links: unknown[],
+  f: TextGraphFor,
+  out: TextGraph,
+  names: Map<string, string>,
+  kinds: Map<string, string>,
+): string | null {
   const keys = new Set(f.known.map((k) => k.key));
   const taken = new Set<string>();
   for (const [i, l] of links.entries()) {
@@ -239,7 +255,7 @@ function linksOf(links: unknown[], f: TextGraphFor, out: TextGraph, names: Map<s
     const from = end(a as string),
       to = end(b as string);
     if (!from || !to) return word('ai.text-graph.link-ends', { n: String(n) });
-    if (declaresUnderAuthor(type as string, a as string, b as string, from, to))
+    if (declaresUnderAuthorBy(kinds, type as string, a as string, b as string, from, to))
       return word('ai.text-graph.author', { n: String(n) });
     const span = typeof l.quote === 'string' ? quoteSpan(f.text, l.quote) : null;
     if (!span) return noQuote('link', n);
@@ -266,11 +282,13 @@ export function textGraphIn(content: string, f: TextGraphFor): TextGraph | { unr
   if (!('things' in body)) return body;
   const out: TextGraph = { changes: [], matched: [], spans: [] };
   const names = new Map<string, string>();
-  const fault = thingsOf(body.things, f, out, names) ?? linksOf(body.links, f, out, names);
-  if (fault) return { unread: fault };
-  // a link already in the graph is not proposed again
   const before = readNote([...f.texts]);
   const g = before.world[f.graph];
+  // the kinds the graph holds, and those the answer adds, by id: a link's ends are judged by their names
+  const kinds = new Map(kindNamesIn(g));
+  const fault = thingsOf(body.things, f, out, names, kinds) ?? linksOf(body.links, f, out, names, kinds);
+  if (fault) return { unread: fault };
+  // a link already in the graph is not proposed again
   out.changes = out.changes.filter((c, i) => {
     const hop = c.op === 'add' ? /^\((\w+)\)-\[:(\w+)\]->\((\w+)\)$/.exec(c.gql) : null;
     const had = !!hop && !!g?.edges.some((e) => e[0] === hop[1] && e[1] === hop[2] && e[2] === hop[3]);

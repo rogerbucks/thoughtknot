@@ -12,6 +12,10 @@
 // - Each part of a name with a source prefix is judged, such as `tk:Person`.
 // - A kind declared under an author kind is refused: a SUBKIND_OF link with an author kind at either end. A kind that
 //   the graph already holds under an author kind is found by the `broader` lookup the caller gives.
+// - A kind is declared in a graph by an ElementType, `(t_person:ElementType {name: 'Person'})`, and a link joins the ids,
+//   `(t_emp)-[:SUBKIND_OF]->(t_person)`. So the ElementType's `name` is what is judged, not its id: each caller gives the
+//   names the graph and the addition hold (`KindNames`). A model never adds an ElementType whose name reads as an author
+//   kind, and never renames one to it (author_ban_one_check).
 
 import gs from '@thoughtknot/graph-spec';
 import { blankText } from './block-items.ts';
@@ -107,6 +111,41 @@ export function declaresUnderAuthor(type: string, ...ends: string[]): boolean {
   return isSubkind(type) && ends.some((e) => declaresAuthor(e));
 }
 
+/** The names of the ElementTypes a graph and an addition hold, by the id each is declared under. */
+export type KindNames = ReadonlyMap<string, string>;
+
+/** Whether a kind label is `ElementType`, the kind that declares a kind. */
+export const isElementType = (kind: string): boolean => among(kind, ['elementtype']);
+
+/** The names of the ElementTypes among `things`: those with an ElementType label, by id; a missing name is empty. */
+export function elementTypeNames(
+  things: Iterable<{ id: string; kinds: Iterable<string>; name: unknown }>,
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const t of things)
+    if ([...t.kinds].some(isElementType)) out.set(t.id, typeof t.name === 'string' ? t.name : '');
+  return out;
+}
+
+/** Whether a thing of this kind with this name declares an author kind: an ElementType whose name reads as one. */
+export function declaresAuthorName(kind: string, name: unknown): boolean {
+  return isElementType(kind) && typeof name === 'string' && declaresAuthor(name);
+}
+
+/** Whether setting `key` of `thing` to `value` renames an ElementType, held in `names`, to an author kind. */
+export function renamesToAuthor(names: KindNames | undefined, thing: string, key: string, value: unknown): boolean {
+  return !!names?.has(thing) && key === 'name' && typeof value === 'string' && declaresAuthor(value);
+}
+
+/**
+ * Whether a link of this type joins a kind to an author kind, judging each end by its id and by the name of the
+ * ElementType it is the id of, from `names`. So `(t_emp)-[:SUBKIND_OF]->(t_person)` is judged by `Employee` and `Person`.
+ */
+export function declaresUnderAuthorBy(names: KindNames | undefined, type: string, ...ends: string[]): boolean {
+  const named = ends.flatMap((e) => (names?.has(e) ? [names.get(e) as string] : []));
+  return declaresUnderAuthor(type, ...ends, ...named);
+}
+
 /** A name after a `:`, `&`, `|` or a link's `[`, with whitespace as GQL names it between (GS§3). */
 const AFTER_MARK = new RegExp(`[:&|\\[]${S}*\`?([\\p{L}\\p{N}\\p{M}\\p{Cf}_]+)`, 'gu');
 
@@ -126,12 +165,47 @@ function readerNames(gql: string): string[] {
  * without its colon and a bare value all count. A mark or an invisible format character inside a name stays part of it.
  * That may refuse more than it must, never less.
  */
-export function additionDeclaresAuthor(gql: string): boolean {
+export function additionDeclaresAuthor(gql: string, held?: KindNames): boolean {
   const blanked = blankText(gql.normalize('NFKC'));
   const names = [...readerNames(gql.normalize('NFKC')), ...[...blanked.matchAll(AFTER_MARK)].map((m) => m[1] ?? '')];
   if (names.some((n) => declaresAuthor(n) || declaresProvenance(n))) return true;
-  // a SUBKIND_OF link in the addition: any name in it that reads as an author kind is refused, whichever end it is
+  // an ElementType the addition declares, named as an author kind: `(t:ElementType {name: 'Person'})`
+  const declared = new Map(held);
+  for (const [id, name] of elementTypesDeclared(gql.normalize('NFKC'))) {
+    if (declaresAuthor(name)) return true;
+    declared.set(id, name);
+  }
+  // a SUBKIND_OF link in the addition: any name in it that reads as an author kind is refused, whichever end it is,
+  // and any id in it that an ElementType (of the addition or the graph) names as one
   if (!names.some(isSubkind)) return false;
   const all = blanked.match(/[\p{L}\p{N}\p{M}\p{Cf}_]+/gu) ?? [];
-  return all.some((n) => declaresAuthor(n));
+  return all.some((n) => declaresAuthor(n) || (declared.has(n) && declaresAuthor(declared.get(n) as string)));
+}
+
+/** How far past an ElementType label its `name` is looked for, so the scan stays short on any input. */
+const NAME_REACH = 500;
+
+/** The id written just before a position, in the node `(id:Label …` it is in; empty when there is none. */
+const nodeIdBefore = (gql: string, at: number): string => {
+  const near = gql.slice(Math.max(0, at - NAME_REACH), at);
+  const open = near.lastIndexOf('(');
+  return open < 0 ? '' : (/^\(\s*([\p{L}\p{N}_]+)/u.exec(near.slice(open))?.[1] ?? '');
+};
+
+/** The `name` text just after a label, in the node's `{…}`; null when the node gives none there. */
+const nameAfter = (gql: string, at: number): string | null => {
+  const m = /^[^{}()]*\{[^{}]*?\bname\s*:\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)")/u.exec(
+    gql.slice(at, at + NAME_REACH),
+  );
+  return m ? (m[1] ?? m[2] ?? '') : null;
+};
+
+/** The ElementTypes an addition declares, by id, with their names: `(t_person:ElementType {name: 'Person'})`. */
+function elementTypesDeclared(gql: string): [string, string][] {
+  const out: [string, string][] = [];
+  for (const m of gql.matchAll(/ElementType/g)) {
+    const [id, name] = [nodeIdBefore(gql, m.index), nameAfter(gql, m.index + m[0].length)];
+    if (id && name !== null) out.push([id, name]);
+  }
+  return out;
 }

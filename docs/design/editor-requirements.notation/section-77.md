@@ -137,7 +137,7 @@ tool result is data is a Requirement with section: "77", slice: 10, level: must,
 tool result is data -> section 77 : part of
 tool result is data -> test tool result is data : proved by
 
-author ban one check is a Requirement with section: "77", slice: 10, level: must, layer: semantic layer, rule: "One core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, a DECIDED_BY link included, after name identity, through the kind tree and through any source prefix. Names are judged as the graph reader reads them. Only the editor records who decided (Roger, 5 Dec 2026). (docs/design/semantic-layers.md)."
+author ban one check is a Requirement with section: "77", slice: 10, level: must, layer: semantic layer, rule: "One core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, a DECIDED_BY link included, after name identity, through the kind tree and through any source prefix. Names are judged as the graph reader reads them. A kind is judged by the name of its ElementType, not by its id: a link between ids is judged by the names they stand for, and a model must never add an ElementType whose name reads as an author kind, nor rename one to it. Only the editor records who decided (Roger, 5 Dec 2026). (docs/design/semantic-layers.md)."
 author ban one check -> section 77 : part of
 author ban one check -> test author ban one check : proved by
 
