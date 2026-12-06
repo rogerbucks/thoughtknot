@@ -1,4 +1,4 @@
-// What of a Bash command the guards on named paths judge (spec §26, risks TRUST-1 and TRUST-2). Three things are
+// What of a Bash command the guards on named paths judge (ES§26, risks TRUST-1 and TRUST-2). Three things are
 // guarded in Bash by the words a command holds: the Cowork skill's settings, the vault plug-in's settings and the
 // mod's data folder. A shell cannot be fully parsed, so words are all there is. Until 6 Dec 2026 every word counted.
 // So a grep pattern in brackets was taken for a wildcard, and a fixture's text for a path the command writes.

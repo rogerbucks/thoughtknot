@@ -1,4 +1,4 @@
-// The guards judge what a Bash command writes, not every word it holds (spec §26, risks TRUST-1 and TRUST-2). On
+// The guards judge what a Bash command writes, not every word it holds (ES§26, risks TRUST-1 and TRUST-2). On
 // 5 Dec 2026 they refused commands that only read, and test fixtures whose text looked like a guarded path. A plain
 // command whose steps only read writes nothing, so its words are not judged. Its readers are a short list: cat, grep,
 // find, ls, sed printing and the like. Nor is the text a heredoc hands to `cat` judged: it is the file's text, not a
