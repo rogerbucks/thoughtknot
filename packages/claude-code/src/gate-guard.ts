@@ -16,9 +16,19 @@
 // cannot be read. When the note cannot be read, a call is refused if any text it carries holds a classification line.
 // Bash is judged by gate-shell.ts, which still refuses any change.
 import { classificationOf, matchClass, word } from '@thoughtknot/core';
-import { forms, namesWord, onWindows, pathOf, sessionFolderGoneRefusal, slashed, slashedPorts } from './data-guard.ts';
+import {
+  bothWays,
+  forms,
+  namesWord,
+  onWindows,
+  pathOf,
+  sessionFolderGoneRefusal,
+  slashed,
+  slashedPorts,
+} from './data-guard.ts';
 import type { GuardPorts, ToolInput } from './data-guard.ts';
 import { shellMayRun } from './gate-shell.ts';
+import { judgedText } from './shell-judged.ts';
 
 // The refusals are said when made, in the language set then. Claude Code shows them in the chat, so the person may read them.
 
@@ -228,12 +238,14 @@ export async function guardGateFiles(tool: string, input: ToolInput, ports: Gate
   const note = ports.matrixNote ? vaultPath(ports.matrixNote) : '';
   if (tool === 'Bash') {
     const given = typeof input.command === 'string' ? input.command : '';
-    const command = given.replace(/['"`\\]/g, '');
+    const command = bothWays(given);
     if (note && namesWord(command, note.slice(note.lastIndexOf('/') + 1))) return matrixNoteRefusal();
     // a command that changes a classification is refused for that first: it is the refusal that says what to do
     if (!(await shellMayRun(given, namesWord(command, 'classification'), ports))) return classificationRefusal();
-    if (reachesVaultSettings(command)) return vaultSettingsRefusal();
-    return reachesCoworkSettings(command, ports.cwd) ? coworkSettingsRefusal() : null;
+    // only the words that can lead to a write: not a step that only reads, nor the text a heredoc writes to a file
+    const judged = bothWays(judgedText(given) ?? given);
+    if (reachesVaultSettings(judged)) return vaultSettingsRefusal();
+    return reachesCoworkSettings(judged, ports.cwd) ? coworkSettingsRefusal() : null;
   }
   const path = pathOf(tool, input);
   if (path === null) return null;

@@ -26,6 +26,15 @@ export type Joint = '&&' | '||' | '|' | '&';
 export type ShellStep = {
   words: string[];
   writes: ShellWrite[];
+  /** The files and here-strings it reads from (`< file`, `<<< text`). */
+  reads?: string[];
+  /** The places in `words` of each word the shell may spread into other words or options: see readNext. */
+  spreads?: number[];
+  /**
+   * Whether its heredoc's end word is plain: letters, digits and `_`, bare or in one pair of quotes. Another spelling
+   * (an escape, `$'…'`, a line break) may end the heredoc elsewhere than this reading does.
+   */
+  plainEnd?: boolean;
   body: string | null;
   literal: boolean;
   sub?: true;
@@ -46,8 +55,12 @@ type Reading = {
   step: ShellStep;
   word: string | null;
   quoted: boolean;
+  /** Whether the word holds an unquoted brace, or starts with an unquoted wildcard. */
+  spreads: boolean;
   next: Next;
   waiting: Heredoc | null;
+  /** Where the text after the last redirection's sign starts. */
+  after: number;
 };
 
 const newStep = (): ShellStep => ({ words: [], writes: [], body: null, literal: true });
@@ -134,7 +147,8 @@ function readQuoted(r: Reading): boolean {
     }
     if (c === '\\') {
       const then = r.command.charAt(r.at + 1);
-      r.word += then === '$' ? LITERAL_DOLLAR : then;
+      // a line break escaped in double quotes is taken out, as the shell does
+      if (then !== '\n') r.word += then === '$' ? LITERAL_DOLLAR : then;
       r.at += 2;
       continue;
     }
@@ -152,11 +166,16 @@ function endWord(r: Reading): boolean {
   } else if (r.next === 'heredoc' || r.next === 'heredoc-tabs') {
     if (r.waiting) return false;
     r.waiting = { end: r.word, quoted: r.quoted, tabs: r.next === 'heredoc-tabs', step: r.step };
+    r.step.plainEnd = /^(['"]?)\w+\1$/.test(r.command.slice(r.after, r.at).trim());
+  } else if (r.next === 'read') {
+    (r.step.reads ??= []).push(r.word);
   } else if (r.next === null) {
+    if (r.spreads) (r.step.spreads ??= []).push(r.step.words.length);
     r.step.words.push(r.word);
   }
   r.word = null;
   r.quoted = false;
+  r.spreads = false;
   r.next = null;
   return true;
 }
@@ -184,6 +203,7 @@ function redirect(r: Reading, kind: Next, length: number): boolean {
   if (!endWord(r) || r.next !== null) return false;
   r.next = kind;
   r.at += length;
+  r.after = r.at;
   return true;
 }
 
@@ -265,6 +285,10 @@ function readNext(r: Reading): boolean {
     if (c === ';') return endStep(r);
     return endStep(r, double && c === '&' ? '&&' : double && then === '|' ? '||' : c === '|' ? '|' : '&');
   }
+  // a word may become an option when it starts with a wildcard. So may one that starts with `-` and holds a wildcard,
+  // zsh's extended ones too. A brace anywhere makes words of its own
+  const option = (r.word ?? '').startsWith('-');
+  if (c === '{' || (!r.word && '*?[^'.includes(c)) || (option && '*?[^#~'.includes(c))) r.spreads = true;
   r.word = (r.word ?? '') + c;
   r.at += 1;
   return true;
@@ -279,8 +303,10 @@ export function shellSteps(command: string): ShellStep[] | null {
     step: newStep(),
     word: null,
     quoted: false,
+    spreads: false,
     next: null,
     waiting: null,
+    after: 0,
   };
   while (r.at < command.length) if (!readNext(r)) return null;
   return endStep(r) && !r.waiting ? r.steps : null;
