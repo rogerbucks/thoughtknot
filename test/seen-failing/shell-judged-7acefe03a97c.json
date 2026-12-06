@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/shell-judged.test.js",
+  "test": "a new file that names a classification, run in the same call, is still judged as the command > writing it and running it in one call is refused; writing it alone is allowed",
+  "seen_failing_first": false,
+  "evidence": "Pins a route the old code refused by matching the whole command, and an earlier draft of this change let through; it guards the narrowing, so it passes on the parent by design."
+}
