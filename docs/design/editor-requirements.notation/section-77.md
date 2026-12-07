@@ -149,7 +149,7 @@ outside graph limited is a Requirement with section: "77", slice: 10, level: mus
 outside graph limited -> section 77 : part of
 outside graph limited -> test outside graph limited : proved by
 
-allowed places setting is a Requirement with section: "77", slice: 10, level: must, layer: semantic model, rule: "Each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. (docs/design/semantic-layers.md)."
+allowed places setting is a Requirement with section: "77", slice: 10, level: must, layer: semantic model, rule: "Each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path to a note, the refusal’s words or a model. This device’s own settings row shows the real path before Allow is pressed, and a folder that is the root, a drive root, or holds the person’s home folder or the vault is refused outright, with no Allow, and cannot be typed in either. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. (docs/design/semantic-layers.md)."
 allowed places setting -> section 77 : part of
 allowed places setting -> test allowed places setting : proved by
 

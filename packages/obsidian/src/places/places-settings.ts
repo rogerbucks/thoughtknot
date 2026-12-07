@@ -33,7 +33,7 @@ type PlacesHost = Parameters<typeof placesStoreOf>[0] & { vault?: { adapter?: un
  */
 export function limitsOf(app: PlacesHost): PlaceLimits {
   const base = (app.vault?.adapter as { basePath?: unknown } | undefined)?.basePath;
-  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+  const env = (window as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
   return { home: env.HOME || env.USERPROFILE || null, vault: typeof base === 'string' ? base : null };
 }
 
