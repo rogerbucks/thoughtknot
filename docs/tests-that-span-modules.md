@@ -924,6 +924,9 @@ after a module nor listed here, and on a listed file that is missing.
   and the iPhone check's look for keys (ES§40, android_app).
 - `test/ios-prepare.test.js` — the iPhone build's App Store icons have no alpha channel. Its build number only grows
   along main (ES§40, ios_app).
+- `test/ios-upload.test.js` — `ios-prepare.mjs --upload` sends the built iPhone app to TestFlight with no click. The
+  key is read from 1Password at run time, rebuilt as a PEM, kept in a 0600 temp file only while altool runs, and never
+  on a command line. A missing setting stops before the build (ES§40, ios_app).
 - `test/standalone-app.test.js` — the built desktop app, driven through tauri-driver. It lists, draws and writes
   notes. Its window refuses any other address (spec §41, standalone_app).
 - `test/vscode-plugin.test.js` — the built VS Code extension, against a stand-in for VS Code. Its tab draws a note

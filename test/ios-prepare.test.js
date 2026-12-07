@@ -3,7 +3,7 @@
 // number that only grows.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildNumber, buildPath, flattenPng, readPng, writeRgbPng } from '../scripts/ios-prepare.mjs';
+import { buildNumber, buildPath, flattenPng, readPng, rustupSearchPath, writeRgbPng } from '../scripts/ios-prepare.mjs';
 import { readFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 
@@ -46,9 +46,19 @@ test('buildNumber is a whole number of commits', () => {
   assert.match(buildNumber(), /^[1-9]\d*$/);
 });
 
-test("buildPath puts Apple's /usr/bin, then rustup's Rust, ahead of Homebrew", () => {
-  assert.equal(buildPath('/opt/homebrew/bin:/bin', '/r/bin'), '/usr/bin:/r/bin:/opt/homebrew/bin:/bin');
+test("buildPath puts Apple's /usr/bin, then rustup's Rust, then Cargo's folder, ahead of Homebrew", () => {
+  assert.equal(
+    buildPath('/opt/homebrew/bin:/bin', '/r/bin', '/h/.cargo/bin'),
+    '/usr/bin:/r/bin:/h/.cargo/bin:/opt/homebrew/bin:/bin',
+  );
   assert.equal(buildPath(undefined, '/r/bin'), '/usr/bin:/r/bin');
+});
+
+test('rustup is looked for in Homebrew and Cargo folders as well, so a plain shell finds it', () => {
+  assert.equal(
+    rustupSearchPath('/bin', '/h'),
+    '/opt/homebrew/opt/rustup/bin:/usr/local/opt/rustup/bin:/h/.cargo/bin:/bin',
+  );
 });
 
 test('the privacy manifest gives a reason for each API the built app links', () => {
