@@ -294,8 +294,8 @@ export function checkPlace(
 export const SHOWN_MOST = 200;
 
 /**
- * A place as a settings row shows it. A control or format character (a new line, or U+202E that turns text round) is
- * shown as its code, `\u{202E}`, so a path cannot dress as another. It is cut to `SHOWN_MOST` characters.
+ * A place as a settings row shows it. A control or format character is shown as its code, such as `\u{202E}`, which
+ * turns text round. So a path cannot dress as another. It is cut to `SHOWN_MOST` characters.
  */
 export function placeShown(place: Place | null | undefined): string {
   if (!place) return '';

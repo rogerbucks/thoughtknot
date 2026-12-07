@@ -183,8 +183,8 @@ function unquoted(value: string): string {
 /** Takes back what the code side sends. It is never written: a log is a log, and changes wait in review. */
 export function fromCode(record: ExportRecord, input: FromCode): Returned {
   if (input.kind === 'run-log') return { kind: 'run-log', export: record.id, at: input.at, lines: [...input.lines] };
-  // only the editor declares who made something (author_ban_one_check)
-  // the kinds the export holds, by id, so a link or a rename is judged by the name of the kind it names
+  // only the editor declares who made something (author_ban_one_check).
+  // The kinds the export holds are given by id, so a link or a rename is judged by the kind's name.
   const held = elementTypeNames(
     Object.entries(record.things).map(([id, t]) => ({ id, kinds: t.labels, name: t.props.name })),
   );

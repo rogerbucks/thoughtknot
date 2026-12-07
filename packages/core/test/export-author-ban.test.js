@@ -1,5 +1,6 @@
-// Changes sent back from code are held to the author ban (ES§77, author_ban_one_check), as every path a model writes
-// through is: a kind declared under an author kind, an ElementType renamed to one, or named by an escape.
+// Changes sent back from code are held to the author ban (ES§77, author_ban_one_check). So is every path a model
+// writes through. A kind declared under an author kind is refused. So is an ElementType renamed to one, or named by
+// an escape.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { confirmExport, fromCode, planExport } from '../src/export-code.ts';
