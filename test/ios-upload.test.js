@@ -1,6 +1,6 @@
 // Requirement: ios_app (ES§40).
-// The no-click TestFlight upload (scripts/ios-prepare.mjs --upload): the key from 1Password is rebuilt as a PEM, lives
-// only in a 0600 file in a 0700 temp folder for altool, and is never on a command line. Every command is a fake.
+// The no-click TestFlight upload (scripts/ios-prepare.mjs --upload). The key from 1Password lives only in a 0600 file
+// in a 0700 temp folder for altool. It is never on a command line. Every command is a fake.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
@@ -19,7 +19,7 @@ import {
 // A harmless label: rebuildPem keeps whatever label the key's own BEGIN and END lines carry.
 const BEGIN = '-----BEGIN TEST BLOCK-----';
 const END = '-----END TEST BLOCK-----';
-// An obviously fake key: the base64 of a plain phrase, long enough to wrap at 64 characters.
+// A fake key: the base64 of a plain phrase, long enough to wrap at 64 characters.
 const BODY = Buffer.from('this is not a key, only a plain phrase repeated so it wraps. '.repeat(3)).toString('base64');
 const WRAPPED = `${BEGIN}\n${BODY.match(/.{1,64}/g).join('\n')}\n${END}\n`;
 const ONE_LINE = `${BEGIN} ${BODY} ${END}`;

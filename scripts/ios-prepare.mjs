@@ -210,9 +210,9 @@ function prepareIcons(apple, iconSource) {
 const PEM_BLOCK = /^\s*-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----\s*$/;
 
 /**
- * The key as a standard PEM block, from whatever 1Password gave back (often the whole .p8 on one line): the key's own
- * BEGIN and END lines are kept as they came, and the base64 body between them is rewrapped at 64 characters. Throws,
- * without quoting the text, if the lines are missing or unmatched, or the body is empty or not base64.
+ * The key as a standard PEM block, from what 1Password gave back (often the whole .p8 on one line). Its own BEGIN and
+ * END lines are kept as they came. The base64 body between them is rewrapped at 64 characters. Throws, without quoting
+ * the text, if the lines are missing or unmatched, or the body is empty or not base64.
  */
 export function rebuildPem(text) {
   const block = PEM_BLOCK.exec(String(text));
