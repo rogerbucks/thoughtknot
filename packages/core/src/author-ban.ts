@@ -200,9 +200,22 @@ const nameAfter = (gql: string, at: number): string | null => {
   return m ? (m[1] ?? m[2] ?? '') : null;
 };
 
-/** The ElementTypes an addition declares, by id, with their names: `(t_person:ElementType {name: 'Person'})`. */
+/** The ElementTypes the reader reads in an addition, by id, with their names as it decodes them; none when it cannot. */
+function elementTypesRead(gql: string): [string, string][] {
+  try {
+    const g = Object.values(gs.worldFromStore(gs.read([`// graph: g\n${gql}\n`])))[0];
+    return [...elementTypeNames([...(g?.nodes ?? [])].map(([id, [kinds, props]]) => ({ id, kinds, name: props.name })))];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The ElementTypes an addition declares, by id, with their names: `(t_person:ElementType {name: 'Person'})`. Both the
+ * name as the reader decodes it (so an escape such as `\u006f` is read) and the name as it is written are given.
+ */
 function elementTypesDeclared(gql: string): [string, string][] {
-  const out: [string, string][] = [];
+  const out: [string, string][] = elementTypesRead(gql);
   for (const m of gql.matchAll(/ElementType/g)) {
     const [id, name] = [nodeIdBefore(gql, m.index), nameAfter(gql, m.index + m[0].length)];
     if (id && name !== null) out.push([id, name]);
