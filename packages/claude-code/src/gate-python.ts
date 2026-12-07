@@ -7,6 +7,7 @@
 // Roger ruled on 8 Nov 2026 that a new note made through a Python heredoc may carry a classification, as one made with
 // `cat` may. gate-shell.ts allows the script only when every file it writes is not there yet. Since 23 Nov 2026, a
 // code file that gate-code.ts lets off may be written too.
+import { trimTrailingSlashes } from '@thoughtknot/core';
 
 /** The modules a plain script may import, none of which writes a file but through a handle `open` gave. */
 const MODULES = new Set([
@@ -141,7 +142,7 @@ function callOf(text: string, name: string): string | null {
 
 type Known = { strings: readonly (string | null)[]; names: ReadonlyMap<string, string | null>; home?: string };
 
-const joinPath = (a: string, b: string) => (b.startsWith('/') ? b : `${a.replace(/\/+$/, '')}/${b}`);
+const joinPath = (a: string, b: string) => (b.startsWith('/') ? b : `${trimTrailingSlashes(a)}/${b}`);
 
 function expandUser(path: string | null, home?: string): string | null {
   if (path === null || !(path === '~' || path.startsWith('~/'))) return path;

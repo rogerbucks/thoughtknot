@@ -11,7 +11,7 @@
 // - Only a client that draws MCP Apps' pages is offered `decide`, `answer`, `keep` or a key. No other has a page to press
 //   in (outside_write_needs_press). No note in a hidden folder, such as .trash, opens (host_opens_no_hidden_note).
 // - The drawing and the rules are the core's and claude-present.ts's: the same as the mod (mcp_app_one_core).
-import { claudeGate, pickOut, settingsFrom, word } from '@thoughtknot/core';
+import { claudeGate, pickOut, settingsFrom, trimTrailingSlashes, word } from '@thoughtknot/core';
 import type { DecisionAsk, Palette, PresentStep } from '@thoughtknot/core';
 import { Asking } from './claude-decide.ts';
 import { decideThrough } from './claude-decide.ts';
@@ -195,7 +195,7 @@ export class McpServer {
   async inFolder(given: string): Promise<{ path: string } | { refuse: string }> {
     const out = { refuse: word('mcp.outside', { note: given }) };
     if (!/\.md$/i.test(given) || given.includes('\0')) return out;
-    const top = this.#ports.folder.replace(/\/+$/, '');
+    const top = trimTrailingSlashes(this.#ports.folder);
     const joined = given.startsWith('/') ? given : `${top}/${given}`;
     const hidden = { refuse: word('mcp.hidden', { note: given }) };
     if (joined.startsWith(`${top}/`) && hiddenPart(joined.slice(top.length + 1))) return hidden;
