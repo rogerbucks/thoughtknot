@@ -6,7 +6,8 @@ import {
   basisOf,
   declaresAuthor,
   declaresProvenance,
-  declaresUnderAuthor,
+  declaresUnderAuthorBy,
+  elementTypeNames,
   gqlBlocks,
   holdsGraph,
   linkChange,
@@ -51,6 +52,15 @@ function changesBetween(
   const now = graphIn(after, graph);
   if (!now) return { why: word('cowork.no-graph') };
   const wasNodes = was?.nodes ?? new Map<string, [Set<string>, Record<string, unknown>]>();
+  // the kinds the graph declares, by id: a link's ends are judged by their names, and so is a kind's own name
+  const kinds = elementTypeNames(
+    [...now.nodes].map(([id, [labels, props]]) => ({ id, kinds: labels, name: props.name })),
+  );
+  const wasKinds = elementTypeNames(
+    [...wasNodes].map(([id, [labels, props]]) => ({ id, kinds: labels, name: props.name })),
+  );
+  for (const [id, name] of kinds)
+    if (wasKinds.get(id) !== name && declaresAuthor(name)) return { why: '', author: true };
   const changes: ChangeInput[] = [];
   const adds: ChangeInput[] = [];
   for (const id of wasNodes.keys()) if (!now.nodes.has(id)) changes.push({ op: 'remove-thing', thing: id });
@@ -82,7 +92,7 @@ function changesBetween(
   }
   for (const e of now.edges) {
     if (wasEdges.has(edgeKey(e))) continue;
-    if (declaresProvenance(e[1]) || declaresUnderAuthor(e[1], e[0], e[2])) return { why: '', author: true };
+    if (declaresProvenance(e[1]) || declaresUnderAuthorBy(kinds, e[1], e[0], e[2])) return { why: '', author: true };
     const values = plainValues(e[3]);
     if (!values) return { why: `a value of the ${e[1]} link` };
     adds.push(linkChange(e[0], e[1], e[2], values));

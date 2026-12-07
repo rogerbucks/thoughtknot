@@ -15,7 +15,10 @@ import {
   declaresAuthor,
   declaresProvenance,
   declaresUnderAuthor,
+  declaresUnderAuthorBy,
 } from '../packages/core/src/author-ban.ts';
+import { boardAnswerIn } from '../packages/core/src/board-ai.ts';
+import { kindNamesOf } from '../packages/core/src/kind-names.ts';
 import { changesIn } from '../packages/core/src/ai-request.ts';
 import { textGraphIn } from '../packages/core/src/text-to-graph.ts';
 import { apply, propose } from '../packages/cowork/src/cowork.ts';
@@ -220,5 +223,133 @@ describe('every path a model writes through uses it (author_ban_one_check)', () 
       const text = readFileSync(join(ROOT, f), 'utf8').toLowerCase();
       assert.doesNotMatch(text, /'softwareagent'|'had_plan'/, f);
     }
+  });
+});
+
+// the security review of 5 Dec 2026, M1: a kind is declared by an ElementType, and judged by its name, not its id
+describe('a kind is judged by its ElementType name, not its id (author_ban_one_check)', () => {
+  const NAMES = new Map([
+    ['t_person', 'Person'],
+    ['t_emp', 'Employee'],
+    ['t_staff', 'Staff'],
+  ]);
+  const ET = (id, name) => `(${id}:ElementType {name: '${name}'})`;
+  const BLOCK = `// graph: g\n${ET('t_person', 'Person')},\n${ET('t_emp', 'Employee')},\n(a:Thing {name: 'A'})\n`;
+  const GRAPH = `---\nclassification: Public\n---\n\`\`\`gql\n${BLOCK}\`\`\`\n`;
+
+  test('a SUBKIND_OF link between ids is refused when an end is named as an author kind, and not otherwise', () => {
+    assert.equal(declaresUnderAuthor('SUBKIND_OF', 't_emp', 't_person'), false, 'ids alone say nothing');
+    assert.equal(declaresUnderAuthorBy(NAMES, 'SUBKIND_OF', 't_emp', 't_person'), true);
+    assert.equal(declaresUnderAuthorBy(NAMES, 'SUBKIND_OF', 't_person', 't_emp'), true);
+    assert.equal(declaresUnderAuthorBy(NAMES, 'SUBKIND_OF', 't_emp', 't_staff'), false);
+    assert.equal(declaresUnderAuthorBy(NAMES, 'KNOWS', 't_emp', 't_person'), false);
+    assert.equal(declaresUnderAuthorBy(undefined, 'SUBKIND_OF', 't_emp', 't_person'), false);
+  });
+
+  test('the names a note’s graph holds are read by id', () => {
+    assert.deepEqual(
+      [...kindNamesOf(GRAPH, 'g')],
+      [
+        ['t_person', 'Person'],
+        ['t_emp', 'Employee'],
+      ],
+    );
+    assert.equal(kindNamesOf(GRAPH, 'other').size, 0);
+  });
+
+  test('an AI answer cannot add an ElementType named as an author kind, or rename one to it, or link under it', () => {
+    const add = (name, text) => ({ op: 'add-thing', name, kind: 'ElementType', properties: { name: text } });
+    assert.ok('unread' in aiChange(add('t_p', 'Person')), 'a kind named Person');
+    assert.ok('unread' in aiChange(add('t_p', 'Per_son')), 'folded');
+    assert.ok('unread' in aiChange(add('t_p', 'Pеrson')), 'look-alike');
+    assert.ok('unread' in aiChange(add('t_p', 'tk:Model')), 'a source prefix');
+    assert.ok(Array.isArray(aiChange(add('t_s', 'Staff'))), 'an ordinary kind is not refused');
+    assert.ok(
+      Array.isArray(aiChange({ op: 'add-thing', name: 'n', kind: 'Employee', properties: { name: 'Person' } })),
+    );
+    const held = (c) =>
+      changesIn(JSON.stringify({ changes: [{ certainty: 'likely', reason: 'the text says so', ...c }] }), NAMES);
+    assert.ok('unread' in held({ op: 'set', thing: 't_emp', key: 'name', value: 'Person' }), 'a rename');
+    assert.ok(Array.isArray(held({ op: 'set', thing: 't_emp', key: 'name', value: 'Worker' })));
+    assert.ok(Array.isArray(held({ op: 'set', thing: 'a', key: 'name', value: 'Person' })), 'a thing is not a kind');
+    assert.ok('unread' in held({ op: 'add-link', from: 't_emp', type: 'SUBKIND_OF', to: 't_person' }));
+    assert.ok(Array.isArray(held({ op: 'add-link', from: 't_emp', type: 'SUBKIND_OF', to: 't_staff' })));
+    // the answer's own ElementTypes are held too: one declared, then joined by id under one the graph holds
+    const together = changesIn(
+      JSON.stringify({
+        changes: [
+          { op: 'add-thing', name: 't_x', kind: 'ElementType', properties: { name: 'Employee' } },
+          { op: 'add-link', from: 't_x', type: 'SUBKIND_OF', to: 't_person' },
+        ].map((c) => ({ certainty: 'likely', reason: 'the text says so', ...c })),
+      }),
+      NAMES,
+    );
+    assert.ok('unread' in together, JSON.stringify(together));
+  });
+
+  test('a text graph cannot declare an ElementType named as an author kind, or join one by id', () => {
+    const f = {
+      text: TEXT,
+      graph: 'g',
+      known: [
+        { key: 't_person', names: ['t_person'] },
+        { key: 't_emp', names: ['t_emp'] },
+      ],
+      texts: [BLOCK],
+    };
+    const read = (things, links = []) => textGraphIn(JSON.stringify({ things, links }), f);
+    const quote = 'Alice Smith';
+    const person = read([{ name: 't_p', kind: 'ElementType', text: 'Person', quote }]);
+    assert.ok('unread' in person);
+    // an ordinary kind may be refused for another reason (the graph library), but never for the author wording
+    const staff = read([{ name: 't_s', kind: 'ElementType', text: 'Staff', quote }]);
+    assert.notEqual(staff.unread, person.unread);
+    assert.ok(
+      'unread' in read([], [{ from: 't_emp', type: 'SUBKIND_OF', to: 't_person', quote: 'Alice Smith joined' }]),
+      'a link between ids the graph names',
+    );
+  });
+
+  test('a board answer cannot name an ElementType as an author kind, or join one by id', () => {
+    const basis = { certainty: 'likely', reason: 'why', read: ['s1'] };
+    const board = (things, links = []) => boardAnswerIn(JSON.stringify({ things, links }), ['s1', 's2'], new Set());
+    assert.ok('unread' in board([{ item: 's1', kind: 'ElementType', name: 'Person', ...basis }]));
+    assert.ok(!('unread' in board([{ item: 's1', kind: 'ElementType', name: 'Staff', ...basis }])));
+    const two = [
+      { item: 's1', kind: 'ElementType', name: 'Employee', ...basis },
+      { item: 's2', kind: 'ElementType', name: 'Person', ...basis },
+    ];
+    assert.ok('unread' in board(two), 'one named Person');
+    two[1].name = 'Staff';
+    assert.ok(!('unread' in board(two, [{ from: 's1', to: 's2', type: 'SUBKIND_OF', ...basis }])), 'neither is one');
+  });
+
+  test('the Cowork script writes no ElementType named as an author kind, and no link under one', () => {
+    const done = (note, ask) => {
+      const made = propose(note, ask);
+      return 'approve' in made ? apply(note, ask, made.approve) : made;
+    };
+    assert.ok(!('write' in done(GRAPH, { do: 'link', from: 't_emp', to: 't_person', type: 'SUBKIND_OF' })));
+    assert.ok(!('write' in done(GRAPH, { do: 'link', from: 't_person', to: 't_emp', type: 'SUBKIND_OF' })));
+    assert.ok(!('write' in done(GRAPH, { do: 'new', text: 'Person', kind: 'ElementType' })));
+  });
+
+  test('changes that code sends back are refused when they declare an author kind by its ElementType name', () => {
+    const g = graphOf();
+    const record = confirmExport(planExport('mailer', g), g, CONFIRM);
+    const back = (gql) =>
+      fromCode(record, {
+        kind: 'changes',
+        id: 'from-code-1',
+        at: '2026-11-30T10:00:00Z',
+        changes: [{ op: 'add', gql }],
+      });
+    assert.equal(back(ET('t_person', 'Person')).kind, 'refused');
+    assert.equal(back(ET('t_person', 'Per​son')).kind, 'refused');
+    assert.equal(back(ET('t_staff', 'Staff')).kind, 'proposal');
+    assert.equal(additionDeclaresAuthor('(t_emp)-[:SUBKIND_OF]->(t_person)', NAMES), true);
+    assert.equal(additionDeclaresAuthor('(t_emp)-[:SUBKIND_OF]->(t_person)'), false, 'no name held, none judged');
+    assert.equal(additionDeclaresAuthor('(t_emp)-[:SUBKIND_OF]->(t_staff)', NAMES), false);
+    assert.equal(additionDeclaresAuthor("(n:Employee {name: 'Person'})"), false, 'a name in a thing is not a kind');
   });
 });

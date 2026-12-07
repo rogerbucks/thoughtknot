@@ -4,6 +4,8 @@
 // - Now also the ones the page shows with: how it indents, draws and folds, and what the viewer's aids are.
 // The server reads them back with the core's `settingsFrom`, so a missing one is its default. It answers them to the
 // page read only.
+import { allowedFrom } from '@thoughtknot/core';
+import type { PlaceLimits } from '@thoughtknot/core';
 import type { GateSettings, Settings } from '@thoughtknot/core';
 
 /**
@@ -61,7 +63,13 @@ export function settingsForServer(settings: GateSettings): string {
 }
 
 /** The JSON for `THOUGHTKNOT_EDITOR_SETTINGS`: the gate's own JSON (`gateJson`) with the page's settings beside it. */
-export function settingsEnvironment(settings: LaunchSettings, gateJson: string): string {
-  const shown = Object.fromEntries(SHOWN.filter((k) => settings[k] !== undefined).map((k) => [k, settings[k]]));
+export function settingsEnvironment(settings: LaunchSettings, gateJson: string, limits?: PlaceLimits): string {
+  // the places go only as a well-formed list, read as strictly as the device reads it (allowed_places_setting)
+  const shown = Object.fromEntries(
+    SHOWN.filter((k) => settings[k] !== undefined).map((k) => [
+      k,
+      k === 'places' ? allowedFrom(settings[k], limits) : settings[k],
+    ]),
+  );
   return JSON.stringify({ ...shown, ...(JSON.parse(gateJson) as Record<string, unknown>) });
 }

@@ -69,6 +69,8 @@ export const PLUGINS_SOURCE_WORDS = {
     'A folder outside this vault was refused. To read it, press Allow for place {handle} in this device’s settings. A note cannot allow it.',
   'places.refused.address':
     'A web address was refused. To read it, press Allow for place {handle} in this device’s settings. A note cannot allow it.',
+  'places.refused.broad':
+    'A folder that is the root, a drive, or holds your home folder or this vault was refused. It cannot be allowed.',
   'places.setting.heading': 'Allowed places',
   'places.setting.sentence':
     'A folder or a web address a graph may read, besides this vault. It is kept on this device only, never in a note.',
@@ -76,8 +78,9 @@ export const PLUGINS_SOURCE_WORDS = {
   'places.setting.typed.sentence': 'Type a full folder path or an https address. Nothing else can be allowed.',
   'places.setting.allow': 'Allow',
   'places.setting.waiting': 'Refused place {handle}',
-  'places.setting.waiting.folder': 'A graph asked for a folder. Press to allow it, or leave it refused.',
-  'places.setting.waiting.address': 'A graph asked for a web address. Press to allow it, or leave it refused.',
+  'places.setting.waiting.folder': 'A graph asked for the folder {place}. Press to allow it, or leave it refused.',
+  'places.setting.waiting.address':
+    'A graph asked for the web address {place}. Press to allow it, or leave it refused.',
   'places.setting.none': 'No place is allowed. Only this vault is read.',
   'places.setting.remove': 'Press to take this place off the list.',
   'outside.left.source':

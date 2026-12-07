@@ -281,6 +281,7 @@
       "title": "Wave 16 · rules and looks",
       "released": "2026-12-05",
       "released_by": "Roger",
+      "late_reason": "Released on 5 Dec 2026. Its last items (tool results read as data, and allowed places for the other hosts) follow the security review's fixes.",
       "start": "2026-12-03",
       "end": "2026-12-04",
       "estimate": true,

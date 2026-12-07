@@ -4,7 +4,15 @@
 // history layer keeps each change the plug-in makes to a note. It keeps them as notes in a vault folder, with the name
 // on decisions. It is off until the person turns it on, and nothing is written for it until then.
 import type { App, Plugin, SettingDefinitionItem } from 'obsidian';
-import { deciderName, historyLayer, notePath, notesHistory, settingsFrom, word } from '@thoughtknot/core';
+import {
+  deciderName,
+  historyLayer,
+  notePath,
+  notesHistory,
+  settingsFrom,
+  trimTrailingSlashes,
+  word,
+} from '@thoughtknot/core';
 import type { NoteStorage, StorageLayer } from '@thoughtknot/core';
 import type { SavedStore } from '../recent-visits';
 
@@ -32,7 +40,7 @@ export function keptStorageFrom(saved: unknown): KeptStorage {
 
 /** The folder changes are kept in: the one typed when it is a folder notes can be kept in, else `HISTORY_FOLDER`. */
 export function historyFolderOf(kept: KeptStorage): string {
-  const folder = kept.historyFolder.replace(/^\/+|\/+$/g, '');
+  const folder = trimTrailingSlashes(kept.historyFolder.replace(/^\/+/, ''));
   if (!folder) return HISTORY_FOLDER;
   try {
     notePath(`${folder}/x.md`);

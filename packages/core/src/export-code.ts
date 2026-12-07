@@ -13,7 +13,7 @@ import gs from '@thoughtknot/graph-spec';
 import type { Graph, Value } from '@thoughtknot/graph-spec';
 import { makeProposal, type ChangeInput, type Proposal, type Proposer } from './proposals.ts';
 import { applyBoundary, type CorporateSetting } from './export-boundary.ts';
-import { additionDeclaresAuthor } from './author-ban.ts';
+import { additionDeclaresAuthor, elementTypeNames, renamesToAuthor } from './author-ban.ts';
 import { word } from './words.ts';
 
 /** Why a thing is a gap in an export, as a code a host turns into words. */
@@ -169,12 +169,30 @@ export type Returned =
   | { kind: 'proposal'; export: string; proposal: Proposal; likelihood: 'unlikely' }
   | { kind: 'refused'; reason: string };
 
+/** A set change's value as the reader decodes it, its escapes undone; the text as written when it cannot be read. */
+function unquoted(value: string): string {
+  try {
+    const g = Object.values(gs.worldFromStore(gs.read([`// graph: v\n(v:T {k: ${value}})\n`])))[0];
+    const v = [...(g?.nodes.values() ?? [])][0]?.[1].k;
+    return typeof v === 'string' ? v : value;
+  } catch {
+    return value;
+  }
+}
+
 /** Takes back what the code side sends. It is never written: a log is a log, and changes wait in review. */
 export function fromCode(record: ExportRecord, input: FromCode): Returned {
   if (input.kind === 'run-log') return { kind: 'run-log', export: record.id, at: input.at, lines: [...input.lines] };
-  // only the editor declares who made something (author_ban_one_check)
-  if (input.changes.some((c) => c.op === 'add' && additionDeclaresAuthor(c.gql)))
-    return { kind: 'refused', reason: word('proposing.refused.author') };
+  // only the editor declares who made something (author_ban_one_check).
+  // The kinds the export holds are given by id, so a link or a rename is judged by the kind's name.
+  const held = elementTypeNames(
+    Object.entries(record.things).map(([id, t]) => ({ id, kinds: t.labels, name: t.props.name })),
+  );
+  const writesAuthor = (c: ChangeInput): boolean =>
+    c.op === 'add'
+      ? additionDeclaresAuthor(c.gql, held)
+      : c.op === 'set' && renamesToAuthor(held, c.thing, c.key, unquoted(c.value));
+  if (input.changes.some(writesAuthor)) return { kind: 'refused', reason: word('proposing.refused.author') };
   const made = makeProposal({
     id: input.id,
     graph: record.graph,

@@ -5865,6 +5865,45 @@
         "test/outside-graph-limited.test.js",
         "packages/core/test/allowed-places.test.js"
       ]
+    },
+    {
+      "id": "SEC-38",
+      "role": "Security review",
+      "area": "security",
+      "title": "The author ban judged kind ids, not the kind names an ElementType declares",
+      "risk": "A graph declares a kind as (t_person:ElementType {name: 'Person'}) and joins kinds by id. The author ban judged the ids, so a model could add an ElementType named Person, rename one to it, or put a kind under it with a SUBKIND_OF link between ids, and the kind tree then declared an author.",
+      "evidence": [
+        "packages/core/src/author-ban.ts",
+        "packages/core/src/ai-request.ts",
+        "packages/core/src/text-to-graph.ts",
+        "packages/core/src/board-ai.ts",
+        "packages/cowork/src/waiting-proposal.ts"
+      ],
+      "likelihood": "low",
+      "impact": "medium",
+      "decision": "fix-now",
+      "fix": "Judge the ElementType name, resolving each id through the names the graph and the addition hold. Refuse an ElementType whose name reads as an author kind, whether added or renamed, in every path a model writes through.",
+      "check": "test/author-ban-one-check.test.js gives each path an ElementType named as an author kind, a rename to one, and a link between ids.",
+      "paths": [
+        "packages/core/src/author-ban.ts",
+        "packages/core/src/kind-names.ts",
+        "packages/core/src/ai-request.ts",
+        "packages/core/src/text-to-graph.ts",
+        "packages/core/src/board-ai.ts",
+        "packages/cowork/src/waiting-proposal.ts",
+        "packages/claude-code/server/editor-proposals.ts"
+      ],
+      "effort": "days",
+      "raised": "2026-12-06",
+      "reviewed": {
+        "date": "2026-12-06",
+        "commit": "8ae5c7fd8"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "prevented_by": [
+        "test/author-ban-one-check.test.js"
+      ]
     }
   ]
 }

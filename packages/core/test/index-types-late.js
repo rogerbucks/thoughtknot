@@ -547,4 +547,8 @@ export const TYPES_LATE = [
   'PlaceOffer',
   'PlaceWhy',
   'PlacesStore',
+  // the kinds an ElementType declares, by id, which the author ban judges by name (ES§77), 6 Dec 2026
+  'KindNames',
+  // the home folder, vault root and drives a place may not be (ES§77, allowed_places_setting), 7 Dec 2026
+  'PlaceLimits',
 ];

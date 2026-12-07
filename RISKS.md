@@ -650,7 +650,7 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 
 **Check:** A test in packages/claude-code/test calls decide twice and asserts the second is refused. Another waits past the limit and asserts answer is refused, and edits the note between decide and answer and asserts nothing is written.
 
-## Done or accepted (118)
+## Done or accepted (119)
 
 | Id | Risk | Decision | Closed by |
 | --- | --- | --- | --- |
@@ -772,3 +772,4 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | SEC-35 | Three patterns in the page and contrast checks ran slow | done | pending; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
 | SEC-36 | A pattern that trimmed an allowed address ran slow | done | pending; kept out by `packages/core/test/allowed-places.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
 | SEC-37 | Three new gates could be passed with reader whitespace, escapes and unseen place shapes | done | pending; kept out by `test/author-ban-one-check.test.js`, `test/outside-graph-limited.test.js`, `packages/core/test/allowed-places.test.js` |
+| SEC-38 | The author ban judged kind ids, not the kind names an ElementType declares | done | pending; kept out by `test/author-ban-one-check.test.js` |

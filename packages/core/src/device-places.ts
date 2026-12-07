@@ -4,7 +4,7 @@
 // - What a person types is a folder as an absolute path, or an https address. Anything else is not allowed.
 // - Only this object writes the list. A note, a vault or a model has no way to reach it.
 import { PlaceOffers, checkPlace, readPlaces, withPlace, withoutPlace, writePlaces } from './allowed-places.ts';
-import type { AllowedPlaces, PlacesStore, Place, PlaceCheck, RandomFill } from './allowed-places.ts';
+import type { AllowedPlaces, PlaceLimits, PlacesStore, Place, PlaceCheck, RandomFill } from './allowed-places.ts';
 
 /** What a person typed as a place: an https address, or an absolute folder path. Null when it is neither. */
 export function placeTyped(text: string): Place | null {
@@ -19,16 +19,21 @@ export class DevicePlaces {
   readonly offers: PlaceOffers;
 
   private readonly store: PlacesStore | null;
+  private readonly limits: PlaceLimits;
 
-  /** `fill` is the host's crypto.getRandomValues, for the refused places' handles. */
-  constructor(store: PlacesStore | null, fill: RandomFill) {
+  /**
+   * `fill` is the host's crypto.getRandomValues, for the refused places' handles. `limits` are the home folder and the
+   * vault as the host knows them: no folder that holds either, nor the root, can be allowed.
+   */
+  constructor(store: PlacesStore | null, fill: RandomFill, limits: PlaceLimits) {
     this.store = store;
-    this.offers = new PlaceOffers(fill);
+    this.limits = limits;
+    this.offers = new PlaceOffers(fill, limits);
   }
 
   /** What this device allows now. Read each time, so a change made elsewhere on this device shows at once. */
   list(): AllowedPlaces {
-    return readPlaces(this.store);
+    return readPlaces(this.store, this.limits);
   }
 
   /** Whether a place may be read, for a vault at `vault` (its real path). A refusal carries its offer, never the path. */
@@ -57,7 +62,7 @@ export class DevicePlaces {
 
   private add(place: Place): boolean {
     const now = this.list();
-    const next = withPlace(now, place);
+    const next = withPlace(now, place, this.limits);
     if (next === now || !this.store) return false;
     writePlaces(this.store, next);
     return true;

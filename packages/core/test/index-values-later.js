@@ -52,6 +52,16 @@ export const VALUES_LATER = [
   'writePlaces',
   'declaresProvenance',
   'declaresUnderAuthor',
+  'declaresUnderAuthorBy',
+  'elementTypeNames',
+  'kindNamesOf',
   // the words saying which graph and layer a view reads (ES§77, view_says_layer), 2 Dec 2026
   'viewLabel',
+  // the places a setting may not name, and the slash-trim the settings paths share (ES§77, allowed_places_setting), 7 Dec 2026
+  'tooBroad',
+  'trimTrailingSlashes',
+  // a place as a settings row shows it, escaped and cut, 7 Dec 2026
+  'SHOWN_MOST',
+  'placeShown',
+  'waitingPlaceShown',
 ];

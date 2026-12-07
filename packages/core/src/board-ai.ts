@@ -14,7 +14,13 @@ import { reviewerFor } from './ai-reviewers.ts';
 import type { Reviewer, VaultConsent } from './ai-reviewers.ts';
 import type { AiModel } from './ai-model.ts';
 import { CERTAINTY_WORDS, isCertainty } from './ai-how-sure.ts';
-import { declaresAuthor, declaresProvenance, declaresUnderAuthor } from './author-ban.ts';
+import {
+  declaresAuthor,
+  declaresAuthorName,
+  declaresProvenance,
+  declaresUnderAuthorBy,
+  isElementType,
+} from './author-ban.ts';
 import { idWord, typeWord } from './board-decompose.ts';
 import { readBoard } from './board.ts';
 import { gqlBlocks } from './blocks.ts';
@@ -88,6 +94,8 @@ export function boardAnswerIn(
   if (!Array.isArray(things) || !Array.isArray(links)) return { unread: word('board.ai.no-list') };
   const out: ChangeInput[] = [];
   const idOf = new Map<string, string>();
+  // the kinds the answer adds, by id: a link's ends are judged by their names
+  const kinds = new Map<string, string>();
   for (const [i, s] of things.entries()) {
     const n = String(i + 1);
     if (!isRecord(s)) return { unread: word('board.ai.not-object', { n }) };
@@ -98,6 +106,7 @@ export function boardAnswerIn(
     if (declaresAuthor(kind)) return { unread: word('board.ai.author', { n }) };
     const label = typeof name === 'string' ? plainText(oneLine(name)) : '';
     if (!label || label.length > NAME_MOST) return { unread: word('board.ai.name', { n }) };
+    if (declaresAuthorName(kind, label)) return { unread: word('board.ai.author', { n }) };
     const said = basis(s, i + 1, sent);
     if (!said.startsWith('ok:')) return { unread: said };
     const base = idWord(label);
@@ -106,6 +115,7 @@ export function boardAnswerIn(
     for (let k = 2; taken.has(id); k++) id = `${base}_${k}`;
     taken.add(id);
     idOf.set(item, id);
+    if (isElementType(kind)) kinds.set(id, label);
     out.push(
       thingChange(id, kind, { name: label }, { group: word('board.ai.group-kind', { kind }), reason: said.slice(3) }),
     );
@@ -117,7 +127,7 @@ export function boardAnswerIn(
     const type = typeof s.type === 'string' ? typeWord(s.type) : undefined;
     const [a, b] = [idOf.get(String(s.from)), idOf.get(String(s.to))];
     if (!type || !a || !b || a === b) return { unread: word('board.ai.link', { n }) };
-    if (declaresUnderAuthor(type, a, b, String(s.from), String(s.to)))
+    if (declaresUnderAuthorBy(kinds, type, a, b, String(s.from), String(s.to)))
       return { unread: word('board.ai.author', { n }) };
     const said = basis(s, i + 1, sent);
     if (!said.startsWith('ok:')) return { unread: said };

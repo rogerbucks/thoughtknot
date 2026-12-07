@@ -9,7 +9,7 @@
 // every step only reads, or writes only to new files. Since 23 Nov 2026 it may write code files too (gate-code.ts).
 // What a command changes without naming it, such as cutting the front matter by line numbers, is not seen. GUIDE.md
 // says so.
-import { classificationOf } from '@thoughtknot/core';
+import { classificationOf, trimTrailingSlashes } from '@thoughtknot/core';
 import type { GatePorts } from './gate-guard.ts';
 import { codeFile } from './gate-code.ts';
 import { nodeOnlyMakes } from './gate-node.ts';
@@ -184,7 +184,7 @@ async function copyTargets(args: readonly string[], scope: Scope, ports: GatePor
   // the target is a folder: each file goes into it by its own name
   const sources = named.map((n) => expand(n, scope, ports.home));
   const known = sources.every((s): s is string[] => s !== null && !s.some((v) => PATH_NOT_KNOWN.test(v)));
-  return known ? sources.flat().map((v) => joined(target, v.replace(/\/+$/, '').split('/').pop() ?? '')) : null;
+  return known ? sources.flat().map((v) => joined(target, trimTrailingSlashes(v).split('/').pop() ?? '')) : null;
 }
 
 /** How a step writes a file: its heredoc and whether its text is known, whether it appends, and whether it is `cat`'s. */
