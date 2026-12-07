@@ -19,7 +19,7 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 - **1411 rules**, each with its level, section, slice and words.
 - **1151 tests**, each with its file, place and status.
 - **2999 links**, written under the thing they leave.
-- **43 open questions**, on the [other things](other.md) page.
+- **44 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -126,7 +126,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 
 ### Other
 
-- [Other things](other.md): 43 things no section holds
+- [Other things](other.md): 44 things no section holds
 
 ## Kinds
 
