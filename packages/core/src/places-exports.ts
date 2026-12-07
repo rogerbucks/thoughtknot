@@ -12,6 +12,8 @@ export {
   insideFolder,
   readPlaces,
   redirectAllowed,
+  tooBroad,
+  trimTrailingSlashes,
   withPlace,
   withoutPlace,
   writePlaces,
@@ -22,6 +24,7 @@ export type {
   PlacesStore,
   Place as AllowedPlace,
   PlaceCheck,
+  PlaceLimits,
   PlaceOffer,
   PlaceWhy,
 } from './allowed-places.ts';

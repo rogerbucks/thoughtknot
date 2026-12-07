@@ -6,8 +6,8 @@
 // writes to it (data-guard.ts). The MCP server reads the same file, never one inside the folder it serves.
 // The places the person allows are kept there too, under `places` (ES§77, allowed_places_setting).
 // Pure: no Node, so the mod, the editor server and the MCP process share it.
-import { allowedFrom, withPlace } from '@thoughtknot/core';
-import type { AllowedPlaces, AllowedPlace as Place } from '@thoughtknot/core';
+import { allowedFrom, trimTrailingSlashes, withPlace } from '@thoughtknot/core';
+import type { AllowedPlaces, AllowedPlace as Place, PlaceLimits, PlaceOffers } from '@thoughtknot/core';
 
 /** The key in settings.json that lists the plug-ins turned on on this device: `{ "<file>.js": { "sha": "<hex>" } }`. */
 export const OUTSIDE_KEY = 'outside';
@@ -16,16 +16,16 @@ export const OUTSIDE_KEY = 'outside';
 export function dataFolderFrom(pluginData: string | undefined, home: string | undefined): string | null {
   // an empty variable is unset, as the mod reads it
   if (pluginData) return pluginData;
-  return home ? `${home.replace(/\/+$/, '')}/.claude/plugins/data/thoughtknot` : null;
+  return home ? `${trimTrailingSlashes(home)}/.claude/plugins/data/thoughtknot` : null;
 }
 
 /** Where the device's settings file is, from the data folder; null when there is no data folder. */
 export const deviceSettingsFile = (data: string | null): string | null =>
-  data ? `${data.replace(/\/+$/, '')}/settings.json` : null;
+  data ? `${trimTrailingSlashes(data)}/settings.json` : null;
 
 /** Whether `path` is `folder` or inside it, both as real paths with `/` between their parts. */
 export function within(path: string, folder: string): boolean {
-  const top = folder.replace(/\/+$/, '');
+  const top = trimTrailingSlashes(folder);
   return path === top || path.startsWith(`${top}/`);
 }
 
@@ -74,8 +74,20 @@ export function placesOnHere(saved: unknown): AllowedPlaces {
   return allowedFrom(kept);
 }
 
-/** The saved settings with `place` allowed, for the mod to write back on the person's own Allow press. */
-export function settingsWithPlace(saved: unknown, place: Place): Record<string, unknown> {
+/**
+ * The saved settings with `place` allowed, for the mod to write back on the person's own Allow press. A folder that is
+ * the root, or holds the home folder or the vault (`limits`), is never added.
+ */
+export function settingsWithPlace(saved: unknown, place: Place, limits: PlaceLimits): Record<string, unknown> {
   const own = saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
-  return { ...own, [PLACES_KEY]: withPlace(placesOnHere(own), place) };
+  return { ...own, [PLACES_KEY]: withPlace(placesOnHere(own), place, limits) };
+}
+
+/**
+ * The text this device's own settings row shows for a waiting place, before the person presses Allow: the real folder or
+ * address. Only that row calls it; the refusal's words, a note and a model hold the handle alone. Empty when none waits.
+ */
+export function waitingPlaceShown(offers: PlaceOffers, handle: string): string {
+  const place = offers.placeForSettingsRow(handle);
+  return place ? (place.kind === 'folder' ? place.real : place.url) : '';
 }

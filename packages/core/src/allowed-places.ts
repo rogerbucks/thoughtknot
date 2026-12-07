@@ -7,6 +7,11 @@
 // - Folders are compared by whole parts after Unicode normalising, so /data never allows /data-private.
 // - Web addresses must be https, with no sign-in in them, and are compared by origin and by whole path parts.
 // - Unsure is refused: a path with a `..` part, a relative path, the root folder and an unreadable list allow nothing.
+// - A folder that is the root, a drive's root, or holds the person's home folder or the vault is too broad: it is refused
+//   outright, with no handle to press, and can be neither allowed nor typed in. The host passes the home and vault paths
+//   in as `PlaceLimits`, as the core reaches no global.
+// - The real path of a waiting place is shown to the person, in the host's own settings row, before Allow is pressed
+//   (`PlaceOffers.placeForSettingsRow`). A note, a refusal's words and a model never get it.
 // Pure: no Node, so each host and the MCP process share it.
 import { word } from './words.ts';
 
@@ -23,7 +28,13 @@ export interface AllowedPlaces {
 export type Place = { kind: 'folder'; real: string } | { kind: 'address'; url: string };
 
 /** Why a place is refused. */
-export type PlaceWhy = 'outside' | 'hidden' | 'insecure' | 'unlisted';
+export type PlaceWhy = 'outside' | 'hidden' | 'insecure' | 'unlisted' | 'broad';
+
+/** The real paths a place may never hold, as the host knows them: the person's home folder and the vault. */
+export interface PlaceLimits {
+  home: string | null;
+  vault: string | null;
+}
 
 /** What a refused place offers: a handle to press Allow on, and words that never name the place. */
 export interface PlaceOffer {
@@ -32,8 +43,11 @@ export interface PlaceOffer {
   words: string;
 }
 
-/** The answer to whether a place may be read. */
-export type PlaceCheck = { ok: true } | { ok: false; why: PlaceWhy; offer: PlaceOffer };
+/** The answer to whether a place may be read. A place that is too broad has no offer: it cannot be allowed. */
+export type PlaceCheck =
+  | { ok: true }
+  | { ok: false; why: Exclude<PlaceWhy, 'broad'>; offer: PlaceOffer }
+  | { ok: false; why: 'broad'; offer: null; words: string };
 
 /** The store each host keeps per device: the shape of the browser's Storage, so a window's own store fits as it is. */
 export interface PlacesStore {
@@ -131,11 +145,25 @@ export function trimTrailingSlashes(text: string): string {
 const keyOf = (place: Place): string =>
   place.kind === 'folder' ? `folder ${partsOf(place.real)?.join('/') ?? ''}` : `address ${place.url.normalize('NFC')}`;
 
-/** The list with a place added; the list as it was when the place could not be allowed (relative, `..`, the root). */
-export function withPlace(allowed: AllowedPlaces, place: Place): AllowedPlaces {
+/**
+ * Whether a place is too broad to be allowed: a folder that is the root or a drive's root, or is, or holds, the home
+ * folder or the vault. Compared by whole parts. A folder that cannot be read as an absolute path is too broad too.
+ */
+export function tooBroad(place: Place, limits: PlaceLimits): boolean {
+  if (place.kind !== 'folder') return false;
+  const parts = partsOf(place.real);
+  if (!belowRoot(parts)) return true;
+  return [limits.home, limits.vault].some((own) => !!own && insideFolder(own, place.real));
+}
+
+/**
+ * The list with a place added; the list as it was when the place could not be allowed (relative, `..`, the root, or a
+ * folder that holds the home folder or the vault).
+ */
+export function withPlace(allowed: AllowedPlaces, place: Place, limits: PlaceLimits): AllowedPlaces {
   if (place.kind === 'folder') {
     const parts = partsOf(place.real);
-    if (!belowRoot(parts)) return allowed;
+    if (!belowRoot(parts) || tooBroad(place, limits)) return allowed;
     const folder = `${/^[A-Za-z]:$/.test(parts[0] ?? '') ? '' : '/'}${parts.join('/')}`;
     return allowed.folders.includes(folder) ? allowed : { ...allowed, folders: [...allowed.folders, folder] };
   }
@@ -174,14 +202,17 @@ export class PlaceOffers {
   readonly #kept = new Map<string, { place: Place; key: string }>();
   readonly #handles = new Map<string, string>();
   readonly #fill: RandomFill;
+  readonly #limits: PlaceLimits;
 
-  /** `fill` is the host's crypto.getRandomValues, which makes each handle. */
-  constructor(fill: RandomFill) {
+  /** `fill` is the host's crypto.getRandomValues, which makes each handle. `limits` are the home and vault paths. */
+  constructor(fill: RandomFill, limits: PlaceLimits) {
     this.#fill = fill;
+    this.#limits = limits;
   }
 
-  /** Keeps a refused place and gives its offer. */
-  offer(place: Place): PlaceOffer {
+  /** Keeps a refused place and gives its offer; null for a place too broad to be allowed, which is not kept. */
+  offer(place: Place): PlaceOffer | null {
+    if (tooBroad(place, this.#limits)) return null;
     const key = keyOf(place);
     let handle = this.#handles.get(key);
     while (handle === undefined || (this.#kept.has(handle) && this.#kept.get(handle)?.key !== key))
@@ -197,10 +228,18 @@ export class PlaceOffers {
   allow(handle: string, allowed: AllowedPlaces): AllowedPlaces | null {
     const kept = this.#kept.get(handle);
     if (!kept) return null;
-    const next = withPlace(allowed, kept.place);
+    const next = withPlace(allowed, kept.place, this.#limits);
     if (next === allowed) return null;
     this.#forget(handle);
     return next;
+  }
+
+  /**
+   * The place kept under a handle, for the host's own settings row alone: it shows the person the real path before they
+   * press Allow. Never give it to a note, a refusal's words, a model or any other reader.
+   */
+  placeForSettingsRow(handle: string): Place | null {
+    return this.#kept.get(handle)?.place ?? null;
   }
 
   /** The handles waiting for a press, with the kind of each, never the place. */
@@ -226,7 +265,12 @@ export function checkPlace(
   allowed: AllowedPlaces,
   offers: PlaceOffers,
 ): PlaceCheck {
-  const refuse = (why: PlaceWhy): PlaceCheck => ({ ok: false, why, offer: offers.offer(place) });
+  const refuse = (why: Exclude<PlaceWhy, 'broad'>): PlaceCheck => {
+    const offer = offers.offer(place);
+    return offer
+      ? { ok: false, why, offer }
+      : { ok: false, why: 'broad', offer: null, words: word('places.refused.broad') };
+  };
   if (place.kind === 'address') {
     if (!addressParts(place.url)) return refuse('insecure');
     return addressAllowed(place.url, allowed) ? { ok: true } : refuse('unlisted');
