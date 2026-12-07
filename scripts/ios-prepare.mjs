@@ -14,13 +14,27 @@
 // Usage:
 //   node scripts/ios-prepare.mjs             do steps 1 and 2, and print the build number.
 //   node scripts/ios-prepare.mjs --build     also run `cargo tauri ios build` for app-store-connect with that number.
+//   node scripts/ios-prepare.mjs --upload   also upload the built .ipa to TestFlight with `xcrun altool`. Implies --build.
 //   add --root DIR                           to work on another checkout, such as the main one from a worktree.
 //                                            Only the checkout that ran `ios init` has gen/.
 // --build puts /usr/bin first on PATH, for Apple's rsync, then rustup's Rust. Homebrew's Rust has no iOS targets,
 // so it must not come first. Needs `rustup component add llvm-tools`.
-import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+// --upload reads the App Store Connect API key from 1Password at run time, with the `op` CLI. Set THOUGHTKNOT_ASC_OP_ITEM
+// to an op reference to the item, such as `op://Vault/Item`; its fields `key id`, `issuer id` and `private key` are read.
+// The key is written to a 0600 file in a fresh 0700 temp folder for altool only, and both are deleted afterwards. The key
+// and the IDs are never printed or put in the repo. If the variable is unset, nothing is built.
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -146,25 +160,44 @@ function paths(root) {
   };
 }
 
-/** PATH for the iPhone build: /usr/bin (Apple's rsync), then rustup's toolchain folder, then the rest. */
-export function buildPath(rest, rustupBin) {
-  return ['/usr/bin', rustupBin, rest].filter(Boolean).join(':');
+/**
+ * PATH for the iPhone build: /usr/bin (Apple's rsync), then rustup's toolchain folder, then Cargo's own folder (where
+ * `cargo install tauri-cli` puts `cargo-tauri`), then the rest.
+ */
+export function buildPath(rest, rustupBin, cargoBin) {
+  return ['/usr/bin', rustupBin, cargoBin, rest].filter(Boolean).join(':');
+}
+
+/** Where rustup may be when it is not on PATH: Homebrew on Apple silicon and on Intel, and Cargo's own folder. */
+export function rustupSearchPath(rest, home) {
+  return ['/opt/homebrew/opt/rustup/bin', '/usr/local/opt/rustup/bin', join(home, '.cargo', 'bin'), rest]
+    .filter(Boolean)
+    .join(':');
 }
 
 /** The folder holding rustup's rustc, which has the iOS targets. */
 function rustupBin() {
   try {
-    return dirname(execFileSync('rustup', ['which', 'rustc'], { encoding: 'utf8' }).trim());
+    const env = { ...process.env, PATH: rustupSearchPath(process.env.PATH, homedir()) };
+    return dirname(execFileSync('rustup', ['which', 'rustc'], { encoding: 'utf8', env }).trim());
   } catch {
     throw new Error('rustup is not installed, and the iOS build needs its Rust targets');
   }
+}
+
+/** The environment for every cargo call, so a plain shell finds rustup's Rust and `cargo tauri`. */
+function cargoEnv() {
+  return { ...process.env, PATH: buildPath(process.env.PATH, rustupBin(), join(homedir(), '.cargo', 'bin')) };
 }
 
 function prepareIcons(apple, iconSource) {
   const appIcons = join(apple, 'Assets.xcassets', 'AppIcon.appiconset');
   const out = mkdtempSync(join(tmpdir(), 'ios-icons-'));
   try {
-    execFileSync('cargo', ['tauri', 'icon', iconSource, '-o', out, '--ios-color', '#4b32c3'], { stdio: 'ignore' });
+    execFileSync('cargo', ['tauri', 'icon', iconSource, '-o', out, '--ios-color', '#4b32c3'], {
+      stdio: 'ignore',
+      env: cargoEnv(),
+    });
     const made = readdirSync(join(out, 'ios')).filter((name) => name.endsWith('.png'));
     for (const name of made) writeFileSync(join(appIcons, name), flattenPng(readFileSync(join(out, 'ios', name))));
     return made.length;
@@ -173,23 +206,150 @@ function prepareIcons(apple, iconSource) {
   }
 }
 
-function main(args) {
-  const rootAt = args.indexOf('--root');
-  const root = rootAt === -1 ? HERE : args[rootAt + 1];
-  const { apple, iconSource, privacy } = paths(root);
-  if (!existsSync(apple)) throw new Error(`no iPhone project at ${apple}: run \`cargo tauri ios init\` first`);
-  const icons = prepareIcons(apple, iconSource);
-  copyFileSync(privacy, join(apple, 'thoughtknot-app_iOS', 'PrivacyInfo.xcprivacy'));
-  const build = buildNumber(root);
-  console.log(`ios-prepare: ${icons} icons with no alpha, privacy manifest copied, build number ${build}`);
-  if (args.includes('--build')) {
-    const config = JSON.stringify({ bundle: { iOS: { bundleVersion: build } } });
-    execFileSync('cargo', ['tauri', 'ios', 'build', '--export-method', 'app-store-connect', '--config', config], {
-      cwd: join(root, 'packages', 'app'),
-      env: { ...process.env, PATH: buildPath(process.env.PATH, rustupBin()) },
-      stdio: 'inherit',
-    });
+// A PEM block of any label: its BEGIN line, the body, and an END line with the same label.
+const PEM_BLOCK = /^\s*-----BEGIN ([A-Z0-9 ]+)-----([\s\S]*?)-----END \1-----\s*$/;
+
+/**
+ * The key as a standard PEM block, from what 1Password gave back (often the whole .p8 on one line). Its own BEGIN and
+ * END lines are kept as they came. The base64 body between them is rewrapped at 64 characters. Throws, without quoting
+ * the text, if the lines are missing or unmatched, or the body is empty or not base64.
+ */
+export function rebuildPem(text) {
+  const block = PEM_BLOCK.exec(String(text));
+  if (!block) throw new Error('the private key needs its BEGIN and END lines: paste the whole .p8 file');
+  const [, label, raw] = block;
+  const body = raw.replace(/\s+/g, '');
+  if (!body) throw new Error('the private key is empty');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(body)) throw new Error('the private key is not base64');
+  return `-----BEGIN ${label}-----\n${body.match(/.{1,64}/g).join('\n')}\n-----END ${label}-----\n`;
+}
+
+/** The op reference to the App Store Connect item, from THOUGHTKNOT_ASC_OP_ITEM. Throws a one-line message if unset. */
+export function uploadItem(env) {
+  const ref = (env.THOUGHTKNOT_ASC_OP_ITEM ?? '').trim();
+  if (!ref) throw new Error('--upload needs THOUGHTKNOT_ASC_OP_ITEM set to an op reference such as op://Vault/Item');
+  return ref.replace(/\/+$/, '');
+}
+
+/** Reads the key id, issuer id and private key (as a PEM) from 1Password. `readOp(reference)` returns a field's text. */
+export function readCredentials(ref, readOp) {
+  const field = (name) => {
+    let value;
+    try {
+      value = readOp(`${ref}/${name}`);
+    } catch {
+      throw new Error(`op could not read the "${name}" field of the App Store Connect item`);
+    }
+    return String(value ?? '').trim();
+  };
+  const keyId = field('key id');
+  const issuerId = field('issuer id');
+  const privateKey = rebuildPem(field('private key'));
+  if (!/^[A-Za-z0-9]+$/.test(keyId)) throw new Error('the "key id" field is empty or not a plain key id');
+  if (!issuerId) throw new Error('the "issuer id" field is empty');
+  return { keyId, issuerId, privateKey };
+}
+
+/** The `xcrun` arguments that upload an .ipa. The key is named by file only. */
+export function altoolArgs(ipa, { keyId, issuerId }, keyFile) {
+  return [
+    'altool',
+    '--upload-app',
+    '-f',
+    ipa,
+    '-t',
+    'ios',
+    '--api-key',
+    keyId,
+    '--api-issuer',
+    issuerId,
+    '--p8-file-path',
+    keyFile,
+  ];
+}
+
+/**
+ * Uploads the .ipa with altool. The key goes to `AuthKey_<keyId>.p8` (0600) in a fresh 0700 temp folder, and both are
+ * deleted afterwards whether altool succeeds or not. `run(command, args)` returns the exit code. Throws if it is not 0.
+ */
+export function uploadIpa(ipa, credentials, run, tmp = tmpdir()) {
+  const dir = mkdtempSync(join(tmp, 'ios-upload-'));
+  try {
+    chmodSync(dir, 0o700);
+    const keyFile = join(dir, `AuthKey_${credentials.keyId}.p8`);
+    writeFileSync(keyFile, credentials.privateKey, { mode: 0o600 });
+    chmodSync(keyFile, 0o600);
+    const code = run('xcrun', altoolArgs(ipa, credentials, keyFile));
+    if (code !== 0) throw new Error(`altool failed with exit code ${code}`);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) main(process.argv.slice(2));
+/** Runs a command with its output passed through; returns its exit code (null if it was killed by a signal). */
+function runInherited(command, args, options = {}) {
+  return spawnSync(command, args, { stdio: 'inherit', ...options }).status;
+}
+
+/** Reads one 1Password field. Its stderr is not passed through. */
+function readOpField(reference) {
+  return execFileSync('op', ['read', reference], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+}
+
+function buildApp(root, build) {
+  const config = JSON.stringify({ bundle: { iOS: { bundleVersion: build } } });
+  execFileSync('cargo', ['tauri', 'ios', 'build', '--export-method', 'app-store-connect', '--config', config], {
+    cwd: join(root, 'packages', 'app'),
+    env: cargoEnv(),
+    stdio: 'inherit',
+  });
+}
+
+/** Where `cargo tauri ios build` leaves the .ipa. */
+export function ipaPath(root) {
+  return join(paths(root).apple, 'build', 'arm64', 'ThoughtKnot.ipa');
+}
+
+/** Everything `main` touches outside itself, so a test can swap it. */
+const REAL = {
+  env: process.env,
+  prepare: prepareIcons,
+  copy: copyFileSync,
+  buildNumber,
+  buildApp,
+  readOp: readOpField,
+  run: runInherited,
+  exists: existsSync,
+};
+
+export function main(args, deps = {}) {
+  const d = { ...REAL, ...deps };
+  const upload = args.includes('--upload');
+  // The credentials are checked first, so a missing setting stops the run before anything is built.
+  const ref = upload ? uploadItem(d.env) : undefined;
+  const rootAt = args.indexOf('--root');
+  const root = rootAt === -1 ? HERE : args[rootAt + 1];
+  const { apple, iconSource, privacy } = paths(root);
+  if (!d.exists(apple)) throw new Error(`no iPhone project at ${apple}: run \`cargo tauri ios init\` first`);
+  const credentials = upload ? readCredentials(ref, d.readOp) : undefined;
+  const icons = d.prepare(apple, iconSource);
+  d.copy(privacy, join(apple, 'thoughtknot-app_iOS', 'PrivacyInfo.xcprivacy'));
+  const build = d.buildNumber(root);
+  console.log(`ios-prepare: ${icons} icons with no alpha, privacy manifest copied, build number ${build}`);
+  if (args.includes('--build') || upload) d.buildApp(root, build);
+  if (upload) {
+    const ipa = ipaPath(root);
+    if (!d.exists(ipa)) throw new Error(`the build left no .ipa at ${ipa}`);
+    uploadIpa(ipa, credentials, d.run);
+    console.log('ios-prepare: uploaded to App Store Connect');
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  try {
+    main(process.argv.slice(2));
+  } catch (error) {
+    console.error(`ios-prepare: ${error.message}`);
+    process.exit(1);
+  }
+}
