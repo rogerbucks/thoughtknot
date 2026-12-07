@@ -9,7 +9,13 @@
 // - A thing already in the graph is matched by its name, its text or an alias. It is never added twice
 //   (text_to_graph_merge). Each new thing and link carries the span of text it came from (text_to_graph_sources).
 // - The text goes through the one way anything is sent (ai.ts): within the ceiling, seen and said yes to, recorded.
-import { declaresAuthor, declaresAuthorName, declaresProvenance, declaresUnderAuthorBy, isElementType } from './author-ban.ts';
+import {
+  declaresAuthor,
+  declaresAuthorName,
+  declaresProvenance,
+  declaresUnderAuthorBy,
+  isElementType,
+} from './author-ban.ts';
 import { kindNamesIn } from './kind-names.ts';
 import type { SendAsk, SendRefused } from './ai.ts';
 import { askedText, plainText } from './ai-request.ts';

@@ -122,8 +122,7 @@ export function elementTypeNames(
   things: Iterable<{ id: string; kinds: Iterable<string>; name: unknown }>,
 ): Map<string, string> {
   const out = new Map<string, string>();
-  for (const t of things)
-    if ([...t.kinds].some(isElementType)) out.set(t.id, typeof t.name === 'string' ? t.name : '');
+  for (const t of things) if ([...t.kinds].some(isElementType)) out.set(t.id, typeof t.name === 'string' ? t.name : '');
   return out;
 }
 
@@ -204,7 +203,9 @@ const nameAfter = (gql: string, at: number): string | null => {
 function elementTypesRead(gql: string): [string, string][] {
   try {
     const g = Object.values(gs.worldFromStore(gs.read([`// graph: g\n${gql}\n`])))[0];
-    return [...elementTypeNames([...(g?.nodes ?? [])].map(([id, [kinds, props]]) => ({ id, kinds, name: props.name })))];
+    return [
+      ...elementTypeNames([...(g?.nodes ?? [])].map(([id, [kinds, props]]) => ({ id, kinds, name: props.name }))),
+    ];
   } catch {
     return [];
   }

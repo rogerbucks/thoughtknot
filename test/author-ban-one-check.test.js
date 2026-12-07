@@ -264,7 +264,9 @@ describe('a kind is judged by its ElementType name, not its id (author_ban_one_c
     assert.ok('unread' in aiChange(add('t_p', 'Pеrson')), 'look-alike');
     assert.ok('unread' in aiChange(add('t_p', 'tk:Model')), 'a source prefix');
     assert.ok(Array.isArray(aiChange(add('t_s', 'Staff'))), 'an ordinary kind is not refused');
-    assert.ok(Array.isArray(aiChange({ op: 'add-thing', name: 'n', kind: 'Employee', properties: { name: 'Person' } })));
+    assert.ok(
+      Array.isArray(aiChange({ op: 'add-thing', name: 'n', kind: 'Employee', properties: { name: 'Person' } })),
+    );
     const held = (c) =>
       changesIn(JSON.stringify({ changes: [{ certainty: 'likely', reason: 'the text says so', ...c }] }), NAMES);
     assert.ok('unread' in held({ op: 'set', thing: 't_emp', key: 'name', value: 'Person' }), 'a rename');

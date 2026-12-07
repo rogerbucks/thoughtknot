@@ -114,7 +114,9 @@ export function allowedFrom(saved: unknown, limits?: PlaceLimits): AllowedPlaces
   const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
   return {
     // a folder saved before the limits were known, or by an older version, that is too broad now counts for nothing
-    folders: list(folders).filter((f) => belowRoot(partsOf(f)) && !(limits && tooBroad({ kind: 'folder', real: f }, limits))),
+    folders: list(folders).filter(
+      (f) => belowRoot(partsOf(f)) && !(limits && tooBroad({ kind: 'folder', real: f }, limits)),
+    ),
     addresses: list(addresses).filter((a) => addressParts(a) !== null),
   };
 }
@@ -154,7 +156,10 @@ export function tooBroad(place: Place, limits: PlaceLimits): boolean {
   const parts = partsOf(place.real);
   if (!belowRoot(parts)) return true;
   // compared with case folded: a path is the same folder on a case-insensitive disk, `/users` as `/Users`
-  const folded = (path: string): string => partsOf(path)?.map((p) => p.toLowerCase()).join('/') ?? '';
+  const folded = (path: string): string =>
+    partsOf(path)
+      ?.map((p) => p.toLowerCase())
+      .join('/') ?? '';
   const here = `/${parts.map((p) => p.toLowerCase()).join('/')}`;
   return [limits.home, limits.vault].some((own) => {
     const mine = own ? folded(own) : '';
@@ -301,7 +306,9 @@ export function placeShown(place: Place | null | undefined): string {
   if (!place) return '';
   let out = '';
   for (const c of place.kind === 'folder' ? place.real : place.url) {
-    const piece = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c) ? `\\u{${(c.codePointAt(0) as number).toString(16).toUpperCase()}}` : c;
+    const piece = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c)
+      ? `\\u{${(c.codePointAt(0) as number).toString(16).toUpperCase()}}`
+      : c;
     if (out.length + piece.length > SHOWN_MOST) return `${out}…`;
     out += piece;
   }

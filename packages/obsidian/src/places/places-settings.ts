@@ -66,11 +66,14 @@ export function placesGroup(places: DevicePlaces, allow: () => void, again: () =
       },
       { name: word('places.setting.allow'), action: allow },
       // this row is the one place the real path is shown, before Allow: to the person, on their own device
-      ...places.offers.waiting().map((w) => ({ handle: w.handle, kind: w.kind, shown: waitingPlaceShown(places.offers, w.handle) })).map((w) => ({
-        name: word('places.setting.waiting', { handle: w.handle }),
-        desc: word(`places.setting.waiting.${w.kind}`, { place: w.shown }),
-        action: () => (places.allowOffer(w.handle), again()),
-      })),
+      ...places.offers
+        .waiting()
+        .map((w) => ({ handle: w.handle, kind: w.kind, shown: waitingPlaceShown(places.offers, w.handle) }))
+        .map((w) => ({
+          name: word('places.setting.waiting', { handle: w.handle }),
+          desc: word(`places.setting.waiting.${w.kind}`, { place: w.shown }),
+          action: () => (places.allowOffer(w.handle), again()),
+        })),
       ...(held.length ? [] : [{ name: word('places.setting.none') }]),
       ...held.map((p) => ({
         name: placeShown(p),

@@ -66,7 +66,10 @@ export function settingsForServer(settings: GateSettings): string {
 export function settingsEnvironment(settings: LaunchSettings, gateJson: string, limits?: PlaceLimits): string {
   // the places go only as a well-formed list, read as strictly as the device reads it (allowed_places_setting)
   const shown = Object.fromEntries(
-    SHOWN.filter((k) => settings[k] !== undefined).map((k) => [k, k === 'places' ? allowedFrom(settings[k], limits) : settings[k]]),
+    SHOWN.filter((k) => settings[k] !== undefined).map((k) => [
+      k,
+      k === 'places' ? allowedFrom(settings[k], limits) : settings[k],
+    ]),
   );
   return JSON.stringify({ ...shown, ...(JSON.parse(gateJson) as Record<string, unknown>) });
 }

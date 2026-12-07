@@ -238,10 +238,7 @@ const QUESTION_MOST = 500;
  * whole answer is refused if one change cannot be, so nothing is taken from an answer only partly understood. A model
  * unsure what is meant asks one question back instead (edit_ai_expand), which the person answers before anything more.
  */
-export function changesIn(
-  content: string,
-  held?: KindNames,
-): ChangeInput[] | { unread: string } | { asks: string } {
+export function changesIn(content: string, held?: KindNames): ChangeInput[] | { unread: string } | { asks: string } {
   const from = content.indexOf('{'),
     to = content.lastIndexOf('}');
   if (from === -1 || to < from) return { unread: word('ai.reply.no-json') };

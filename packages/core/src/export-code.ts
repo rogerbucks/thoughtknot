@@ -192,8 +192,7 @@ export function fromCode(record: ExportRecord, input: FromCode): Returned {
     c.op === 'add'
       ? additionDeclaresAuthor(c.gql, held)
       : c.op === 'set' && renamesToAuthor(held, c.thing, c.key, unquoted(c.value));
-  if (input.changes.some(writesAuthor))
-    return { kind: 'refused', reason: word('proposing.refused.author') };
+  if (input.changes.some(writesAuthor)) return { kind: 'refused', reason: word('proposing.refused.author') };
   const made = makeProposal({
     id: input.id,
     graph: record.graph,

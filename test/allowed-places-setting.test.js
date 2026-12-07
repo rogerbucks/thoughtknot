@@ -4,7 +4,13 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getRandomValues } from 'node:crypto';
 import { DevicePlaces, placeTyped } from '../packages/core/src/device-places.ts';
-import { ALLOWED_PLACES_KEY, insideFolder, redirectAllowed, readPlaces, waitingPlaceShown } from '../packages/core/src/allowed-places.ts';
+import {
+  ALLOWED_PLACES_KEY,
+  insideFolder,
+  redirectAllowed,
+  readPlaces,
+  waitingPlaceShown,
+} from '../packages/core/src/allowed-places.ts';
 import { placesStoreOf, placesGroup } from '../packages/obsidian/src/places/places-settings.ts';
 import {
   dataFolderFrom,
