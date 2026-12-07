@@ -8,6 +8,8 @@ import {
   allowedFrom,
   checkPlace,
   insideFolder,
+  placeShown,
+  readPlaces,
   tooBroad,
   trimTrailingSlashes,
   withPlace,
@@ -138,4 +140,32 @@ test('the kept place is given only by the settings-row method, and a handle nobo
   assert.equal(offers.placeForSettingsRow('0000000000000000'), null);
   assert.doesNotMatch(JSON.stringify(offers.waiting()), /srv|data/);
   assert.equal(Object.getOwnPropertyNames(offers).length, 0);
+});
+
+test('a folder that holds the home folder is too broad whatever its case', () => {
+  const folder = (real) => ({ kind: 'folder', real });
+  const limits = { home: '/People/me', vault: null };
+  for (const real of ['/people', '/PEOPLE/Me', '/People/Me', '/People/me'])
+    assert.equal(tooBroad(folder(real), limits), true, real);
+  assert.equal(tooBroad(folder('/people/me/Docs'), limits), false);
+  assert.equal(tooBroad(folder('c:\\people'), { home: 'C:\\People\\me', vault: null }), true, 'a Windows folder too');
+});
+
+test('a saved folder that is too broad no longer counts, where the list is read', () => {
+  const limits = { home: '/people/me', vault: '/srv/vault' };
+  const saved = { folders: ['/people', '/PEOPLE/me', '/srv', '/data'], addresses: [] };
+  assert.deepEqual(allowedFrom(saved, limits).folders, ['/data']);
+  assert.deepEqual(allowedFrom(saved).folders, ['/people', '/PEOPLE/me', '/srv', '/data'], 'no limits, none judged');
+  const store = { getItem: () => JSON.stringify(saved), setItem: () => {} };
+  assert.deepEqual(readPlaces(store, limits).folders, ['/data']);
+});
+
+test('a place is shown with control and bidi characters escaped, and cut to 200 characters', () => {
+  assert.equal(placeShown({ kind: 'folder', real: '/data/a\u202Eb\nc' }), '/data/a\\u{202E}b\\u{A}c');
+  assert.equal(placeShown({ kind: 'address', url: 'https://a.test/x' }), 'https://a.test/x');
+  const long = placeShown({ kind: 'folder', real: `/${'a'.repeat(500)}` });
+  assert.equal(long.length, 201);
+  assert.ok(long.endsWith('…'));
+  assert.equal(placeShown(null), '');
+  assert.equal(placeShown({ kind: 'folder', real: '\u202E'.repeat(300) }).length <= 201, true);
 });

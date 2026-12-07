@@ -108,21 +108,22 @@ export function addressAllowed(url: string, allowed: AllowedPlaces): boolean {
 export const redirectAllowed = (to: string, allowed: AllowedPlaces): boolean => addressAllowed(to, allowed);
 
 /** The saved list, read strictly: anything not a list of strings that could be allowed is dropped, and none is none. */
-export function allowedFrom(saved: unknown): AllowedPlaces {
+export function allowedFrom(saved: unknown, limits?: PlaceLimits): AllowedPlaces {
   if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return NO_PLACES;
   const { folders, addresses } = saved as Record<string, unknown>;
   const list = (x: unknown): string[] => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string') : []);
   return {
-    folders: list(folders).filter((f) => belowRoot(partsOf(f))),
+    // a folder saved before the limits were known, or by an older version, that is too broad now counts for nothing
+    folders: list(folders).filter((f) => belowRoot(partsOf(f)) && !(limits && tooBroad({ kind: 'folder', real: f }, limits))),
     addresses: list(addresses).filter((a) => addressParts(a) !== null),
   };
 }
 
 /** The list a host kept on this device; nothing allowed when none is kept or it cannot be read. */
-export function readPlaces(store: PlacesStore | null | undefined): AllowedPlaces {
+export function readPlaces(store: PlacesStore | null | undefined, limits?: PlaceLimits): AllowedPlaces {
   try {
     const text = store?.getItem(ALLOWED_PLACES_KEY);
-    return text ? allowedFrom(JSON.parse(text) as unknown) : NO_PLACES;
+    return text ? allowedFrom(JSON.parse(text) as unknown, limits) : NO_PLACES;
   } catch {
     return NO_PLACES;
   }
@@ -152,7 +153,13 @@ export function tooBroad(place: Place, limits: PlaceLimits): boolean {
   if (place.kind !== 'folder') return false;
   const parts = partsOf(place.real);
   if (!belowRoot(parts)) return true;
-  return [limits.home, limits.vault].some((own) => !!own && insideFolder(own, place.real));
+  // compared with case folded: a path is the same folder on a case-insensitive disk, `/users` as `/Users`
+  const folded = (path: string): string => partsOf(path)?.map((p) => p.toLowerCase()).join('/') ?? '';
+  const here = `/${parts.map((p) => p.toLowerCase()).join('/')}`;
+  return [limits.home, limits.vault].some((own) => {
+    const mine = own ? folded(own) : '';
+    return !!mine && (`/${mine}`.startsWith(`${here}/`) || `/${mine}` === here);
+  });
 }
 
 /**
@@ -282,3 +289,25 @@ export function checkPlace(
   if (!under.length) return refuse('outside');
   return under.some(hiddenUnder) ? refuse('hidden') : { ok: true };
 }
+
+/** The longest place the settings row shows, in characters; a longer one ends in an ellipsis. */
+export const SHOWN_MOST = 200;
+
+/**
+ * A place as a settings row shows it. A control or format character (a new line, or U+202E that turns text round) is
+ * shown as its code, `\u{202E}`, so a path cannot dress as another. It is cut to `SHOWN_MOST` characters.
+ */
+export function placeShown(place: Place | null | undefined): string {
+  if (!place) return '';
+  let out = '';
+  for (const c of place.kind === 'folder' ? place.real : place.url) {
+    const piece = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(c) ? `\\u{${(c.codePointAt(0) as number).toString(16).toUpperCase()}}` : c;
+    if (out.length + piece.length > SHOWN_MOST) return `${out}…`;
+    out += piece;
+  }
+  return out;
+}
+
+/** What this device's settings row shows for a waiting place before Allow is pressed; empty when none waits. */
+export const waitingPlaceShown = (offers: PlaceOffers, handle: string): string =>
+  placeShown(offers.placeForSettingsRow(handle));

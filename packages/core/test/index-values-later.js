@@ -60,4 +60,8 @@ export const VALUES_LATER = [
   // the places a setting may not name, and the slash-trim the settings paths share (ES§77, allowed_places_setting), 7 Dec 2026
   'tooBroad',
   'trimTrailingSlashes',
+  // a place as a settings row shows it, escaped and cut, 7 Dec 2026
+  'SHOWN_MOST',
+  'placeShown',
+  'waitingPlaceShown',
 ];

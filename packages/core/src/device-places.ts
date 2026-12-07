@@ -33,7 +33,7 @@ export class DevicePlaces {
 
   /** What this device allows now. Read each time, so a change made elsewhere on this device shows at once. */
   list(): AllowedPlaces {
-    return readPlaces(this.store);
+    return readPlaces(this.store, this.limits);
   }
 
   /** Whether a place may be read, for a vault at `vault` (its real path). A refusal carries its offer, never the path. */

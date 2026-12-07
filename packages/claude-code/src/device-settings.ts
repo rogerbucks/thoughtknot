@@ -7,7 +7,7 @@
 // The places the person allows are kept there too, under `places` (ES§77, allowed_places_setting).
 // Pure: no Node, so the mod, the editor server and the MCP process share it.
 import { allowedFrom, trimTrailingSlashes, withPlace } from '@thoughtknot/core';
-import type { AllowedPlaces, AllowedPlace as Place, PlaceLimits, PlaceOffers } from '@thoughtknot/core';
+import type { AllowedPlaces, AllowedPlace as Place, PlaceLimits } from '@thoughtknot/core';
 
 /** The key in settings.json that lists the plug-ins turned on on this device: `{ "<file>.js": { "sha": "<hex>" } }`. */
 export const OUTSIDE_KEY = 'outside';
@@ -69,9 +69,9 @@ export const PLACES_KEY = 'places';
  * The places this device allows, from the saved settings (allowed_places_setting). Anything else in the key, or no key,
  * allows none. A vault never sets it: the file is the device's, and Claude may not write it (data-guard.ts).
  */
-export function placesOnHere(saved: unknown): AllowedPlaces {
+export function placesOnHere(saved: unknown, limits?: PlaceLimits): AllowedPlaces {
   const kept = saved && typeof saved === 'object' ? (saved as Record<string, unknown>)[PLACES_KEY] : undefined;
-  return allowedFrom(kept);
+  return allowedFrom(kept, limits);
 }
 
 /**
@@ -80,14 +80,5 @@ export function placesOnHere(saved: unknown): AllowedPlaces {
  */
 export function settingsWithPlace(saved: unknown, place: Place, limits: PlaceLimits): Record<string, unknown> {
   const own = saved && typeof saved === 'object' && !Array.isArray(saved) ? (saved as Record<string, unknown>) : {};
-  return { ...own, [PLACES_KEY]: withPlace(placesOnHere(own), place, limits) };
-}
-
-/**
- * The text this device's own settings row shows for a waiting place, before the person presses Allow: the real folder or
- * address. Only that row calls it; the refusal's words, a note and a model hold the handle alone. Empty when none waits.
- */
-export function waitingPlaceShown(offers: PlaceOffers, handle: string): string {
-  const place = offers.placeForSettingsRow(handle);
-  return place ? (place.kind === 'folder' ? place.real : place.url) : '';
+  return { ...own, [PLACES_KEY]: withPlace(placesOnHere(own, limits), place, limits) };
 }

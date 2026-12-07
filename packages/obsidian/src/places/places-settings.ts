@@ -1,7 +1,7 @@
 // The allowed places on the settings page (ES§77, allowed_places_setting). A person allows a folder or a web address
 // here. It is kept in Obsidian's local storage, which stays on this device and is never synced with a vault.
 // A place a graph asked for and was refused waits here by its handle, and is allowed by a press, never shown as a path.
-import { DevicePlaces, word } from '@thoughtknot/core';
+import { DevicePlaces, placeShown, waitingPlaceShown, word } from '@thoughtknot/core';
 import type { PlaceLimits, PlacesStore } from '@thoughtknot/core';
 import type { SettingDefinitionItem } from 'obsidian';
 
@@ -66,18 +66,14 @@ export function placesGroup(places: DevicePlaces, allow: () => void, again: () =
       },
       { name: word('places.setting.allow'), action: allow },
       // this row is the one place the real path is shown, before Allow: to the person, on their own device
-      ...places.offers.waiting().map((w) => {
-        const place = places.offers.placeForSettingsRow(w.handle);
-        const shown = place?.kind === 'folder' ? place.real : (place?.url ?? '');
-        return { handle: w.handle, kind: w.kind, shown };
-      }).map((w) => ({
+      ...places.offers.waiting().map((w) => ({ handle: w.handle, kind: w.kind, shown: waitingPlaceShown(places.offers, w.handle) })).map((w) => ({
         name: word('places.setting.waiting', { handle: w.handle }),
         desc: word(`places.setting.waiting.${w.kind}`, { place: w.shown }),
         action: () => (places.allowOffer(w.handle), again()),
       })),
       ...(held.length ? [] : [{ name: word('places.setting.none') }]),
       ...held.map((p) => ({
-        name: p.kind === 'folder' ? p.real : p.url,
+        name: placeShown(p),
         desc: word('places.setting.remove'),
         action: () => (places.forget(p), again()),
       })),

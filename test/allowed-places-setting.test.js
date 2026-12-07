@@ -4,14 +4,13 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { getRandomValues } from 'node:crypto';
 import { DevicePlaces, placeTyped } from '../packages/core/src/device-places.ts';
-import { ALLOWED_PLACES_KEY, insideFolder, redirectAllowed, readPlaces } from '../packages/core/src/allowed-places.ts';
+import { ALLOWED_PLACES_KEY, insideFolder, redirectAllowed, readPlaces, waitingPlaceShown } from '../packages/core/src/allowed-places.ts';
 import { placesStoreOf, placesGroup } from '../packages/obsidian/src/places/places-settings.ts';
 import {
   dataFolderFrom,
   deviceSettingsFile,
   placesOnHere,
   settingsWithPlace,
-  waitingPlaceShown,
   within,
 } from '../packages/claude-code/src/device-settings.ts';
 import { settingsEnvironment } from '../packages/claude-code/src/editor-settings-env.ts';
@@ -125,6 +124,13 @@ describe('what the device reads and shows is held to what a person could allow (
       folders: ['/data'],
       addresses: ['https://a.test'],
     });
+  });
+
+  test('a saved broad folder no longer counts on the device or at the server', () => {
+    const saved = { places: { folders: ['/people', '/data'], addresses: [] } };
+    assert.deepEqual(placesOnHere(saved, LIMITS).folders, ['/data']);
+    const env = JSON.parse(settingsEnvironment(saved, '{}', LIMITS));
+    assert.deepEqual(env.places.folders, ['/data']);
   });
 
   test('a path of 200,000 slashes then a letter is trimmed promptly', { timeout: 10_000 }, () => {
