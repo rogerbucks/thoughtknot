@@ -78,6 +78,9 @@ export function typecheckSteps(
   });
 }
 
+/** A file the Swift library's tests read: the library itself, and the shared cases it is held to. */
+const readBySwift = (f) => f.startsWith('swift/') || f === 'packages/graph-spec/test/process-core-cases.json';
+
 /**
  * What the hook runs for a change to `files`, pushed from `platform` (as process.platform names it), measured from
  * `base`. Each step is [label, command, ...args]. `stages` holds them in the order they run. The steps of one stage do
@@ -93,6 +96,7 @@ export function prePushPlan({ files, platform, base, cargo, whole = false, paths
       : [['tests the change reaches', 'npm', 'run', 'test:changed', '--', '--base', base]],
   ];
   if (whole && files.some((f) => f.startsWith('python/'))) stages.push([['Python tests', 'npm', 'run', 'test:ai:py']]);
+  if (whole && files.some(readBySwift)) stages.push([['Swift tests', 'npm', 'run', 'test:swift']]);
   const warnings = [];
   const desktop = files.some((f) => paths.some((p) => matches(p, f)));
   if (desktop && platform === 'darwin') {

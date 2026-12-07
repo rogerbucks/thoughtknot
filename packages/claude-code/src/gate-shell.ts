@@ -52,9 +52,9 @@ const READERS = new Map<string, RegExp | null>([
   ['which', null],
 ]);
 
-/** What `git` may be asked to do and still only read; an option that writes a file or runs a program is refused. */
+/** What `git` may do and only read. Refused: -O in a flag group, --open-files-in-pager, --output, --ext-diff, shortened. */
 const GIT_READS = new Set(['blame', 'check-ignore', 'diff', 'grep', 'log', 'ls-files', 'rev-parse', 'show', 'status']);
-const GIT_MORE = /^(-O|--open-files-in-pager|--output|--ext-diff)/;
+const GIT_MORE = /^(-[^-]*O|--op|--ou|--ext)/;
 
 /** A sed script that only prints: addresses with p, d, = or q, or a substitution whose flags write and run nothing. */
 const SED_ADDRESS = String.raw`(\d+|\$|/([^/\\]|\\.)*/)`;
@@ -112,7 +112,7 @@ function gitOnlyReads(args: readonly string[]): boolean {
 }
 
 /** Whether a command runs a trusted program, with no argument that would make it write. Redirections are not judged. */
-function programOnlyReads(words: readonly string[]): boolean {
+export function programOnlyReads(words: readonly string[]): boolean {
   const [program = '', ...args] = words;
   if (program === 'sed') return sedOnlyPrints(args);
   if (program === 'git') return gitOnlyReads(args);
@@ -241,7 +241,7 @@ function blocksOf(words: readonly string[]): { loops: number; blocks: number } {
 }
 
 /** The command a step runs: its keywords, a `for`, and the names it sets before the command, taken off. */
-function commandOf(words: readonly string[]): string[] {
+export function commandOf(words: readonly string[]): string[] {
   const { rest } = split(words);
   if (forOf(rest) || (rest.length === 1 && CLOSERS.has(rest[0] ?? ''))) return [];
   let at = 0;

@@ -320,6 +320,25 @@ jobs:
         run: "! uv run --locked --no-default-groups python -c 'import grafeo'"
       - run: node ../../scripts/run-ceiling.mjs uv run --locked --no-default-groups python -m unittest discover -s tests
 
+  # The Swift library (swift/GraphSpec), held to the same shared process-core cases as the JavaScript and Python ones.
+  # It runs on macOS, where the library is used. A pull request that leaves the library and its cases alone skips the
+  # steps; a push to main runs them. It has no outside dependencies, so there is nothing to install.
+  swift:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: reads
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.reads.outputs.run == 'true'
+        run: swift test --package-path swift/GraphSpec
+
   # The libraries' runnable examples (risk API-12), run as a reader runs them: from the release archive's layout, where
   # the JavaScript entry point is the built file. Each one reads a block, checks it and exits non-zero on a failed rule.
   # Every file in examples/js and examples/python is run (test/library-examples.test.js holds this list to the folders).

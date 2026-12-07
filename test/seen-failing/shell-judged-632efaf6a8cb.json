@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/shell-judged.test.js",
+  "test": "a real write to the vault plug-in’s settings is still refused > by redirection, by sed and by a Python heredoc",
+  "seen_failing_first": false,
+  "evidence": "Pins a route the old code refused by matching the whole command, and an earlier draft of this change let through; it guards the narrowing, so it passes on the parent by design."
+}

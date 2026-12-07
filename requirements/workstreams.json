@@ -1106,6 +1106,12 @@
     "requirements": [
       "reuse_no_host",
       "reuse_three_packages",
+      "swift_library_exists",
+      "swift_shared_cases",
+      "swift_unported_fails",
+      "swift_no_deps_platforms",
+      "swift_checks_wired",
+      "swift_pinnable_release",
       "reuse_core_subpaths",
       "reuse_public_surface",
       "reuse_subpaths",

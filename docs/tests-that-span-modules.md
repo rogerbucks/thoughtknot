@@ -995,6 +995,8 @@ after a module nor listed here, and on a listed file that is missing.
   so long, then stops and names the holder.
 - `test/post-merge-tests.test.js` — the tests a merge runs: the whole suite under the ceilings, behind the same lock a
   push takes.
+- `test/swift-run.test.js` — the Swift library's check. A missing Swift toolchain fails with a plain message and is never
+  skipped. `npm run test:swift` runs it under the ceiling, and CI runs it on macOS.
 
 ## The requirements, slices and slice board
 
