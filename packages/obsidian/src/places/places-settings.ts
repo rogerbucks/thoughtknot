@@ -31,9 +31,9 @@ type PlacesHost = Parameters<typeof placesStoreOf>[0] & { vault?: { adapter?: un
  * The home folder and the vault folder of this device, which no allowed place may hold (allowed_places_setting). The core
  * reaches no global, so the host reads them: the vault from its adapter, the home from the environment of this window.
  */
-export function limitsOf(app: PlacesHost): PlaceLimits {
-  const base = (app.vault?.adapter as { basePath?: unknown } | undefined)?.basePath;
-  const env = (window as unknown as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+export function limitsOf(host: PlacesHost): PlaceLimits {
+  const base = (host.vault?.adapter as { basePath?: unknown } | undefined)?.basePath;
+  const env = (window as Window & { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
   return { home: env.HOME || env.USERPROFILE || null, vault: typeof base === 'string' ? base : null };
 }
 

@@ -7,9 +7,8 @@
 // - Folders are compared by whole parts after Unicode normalising, so /data never allows /data-private.
 // - Web addresses must be https, with no sign-in in them, and are compared by origin and by whole path parts.
 // - Unsure is refused: a path with a `..` part, a relative path, the root folder and an unreadable list allow nothing.
-// - A folder that is the root, a drive's root, or holds the person's home folder or the vault is too broad: it is refused
-//   outright, with no handle to press, and can be neither allowed nor typed in. The host passes the home and vault paths
-//   in as `PlaceLimits`, as the core reaches no global.
+// - A folder that is a root, or holds the home folder or the vault, is too broad. It is refused outright, with no handle
+//   to press, and can be neither allowed nor typed in. The host passes the home and vault paths in as `PlaceLimits`.
 // - The real path of a waiting place is shown to the person, in the host's own settings row, before Allow is pressed
 //   (`PlaceOffers.placeForSettingsRow`). A note, a refusal's words and a model never get it.
 // Pure: no Node, so each host and the MCP process share it.
@@ -146,8 +145,8 @@ const keyOf = (place: Place): string =>
   place.kind === 'folder' ? `folder ${partsOf(place.real)?.join('/') ?? ''}` : `address ${place.url.normalize('NFC')}`;
 
 /**
- * Whether a place is too broad to be allowed: a folder that is the root or a drive's root, or is, or holds, the home
- * folder or the vault. Compared by whole parts. A folder that cannot be read as an absolute path is too broad too.
+ * Whether a place is too broad to be allowed. A folder is too broad when it is a root, or is or holds the home folder or
+ * the vault. Compared by whole parts. A folder that is not an absolute path is too broad too.
  */
 export function tooBroad(place: Place, limits: PlaceLimits): boolean {
   if (place.kind !== 'folder') return false;
@@ -157,8 +156,8 @@ export function tooBroad(place: Place, limits: PlaceLimits): boolean {
 }
 
 /**
- * The list with a place added; the list as it was when the place could not be allowed (relative, `..`, the root, or a
- * folder that holds the home folder or the vault).
+ * The list with a place added. Some places leave it as it was.
+ * Those are a relative or `..` path, a root, and a folder with the home folder or the vault in it.
  */
 export function withPlace(allowed: AllowedPlaces, place: Place, limits: PlaceLimits): AllowedPlaces {
   if (place.kind === 'folder') {
