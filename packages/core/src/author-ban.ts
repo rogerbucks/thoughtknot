@@ -138,7 +138,7 @@ export function renamesToAuthor(names: KindNames | undefined, thing: string, key
 }
 
 /**
- * Whether a link of this type joins a kind to an author kind, judging each end by its id and by the name of the
+ * Whether a link of this type joins a kind to an author kind. Each end is judged by its id, and by the name of the
  * ElementType it is the id of, from `names`. So `(t_emp)-[:SUBKIND_OF]->(t_person)` is judged by `Employee` and `Person`.
  */
 export function declaresUnderAuthorBy(names: KindNames | undefined, type: string, ...ends: string[]): boolean {
@@ -175,8 +175,8 @@ export function additionDeclaresAuthor(gql: string, held?: KindNames): boolean {
     if (declaresAuthor(name)) return true;
     declared.set(id, name);
   }
-  // a SUBKIND_OF link in the addition: any name in it that reads as an author kind is refused, whichever end it is,
-  // and any id in it that an ElementType (of the addition or the graph) names as one
+  // a SUBKIND_OF link in the addition is refused when any name in it reads as an author kind, whichever end it is.
+  // It is refused too when any id in it is named as one by an ElementType, of the addition or the graph
   if (!names.some(isSubkind)) return false;
   const all = blanked.match(/[\p{L}\p{N}\p{M}\p{Cf}_]+/gu) ?? [];
   return all.some((n) => declaresAuthor(n) || (declared.has(n) && declaresAuthor(declared.get(n) as string)));
