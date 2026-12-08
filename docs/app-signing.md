@@ -212,6 +212,9 @@ The simulator cannot show two things, so `test_ios_app` stays `partial`:
 - **iOS Data Protection:** on a locked phone, the notes and the key are sealed at rest. The simulator has no Data
   Protection.
 
+"Encrypted" rests on Data Protection alone. The app does not encrypt the notes itself: they are plain files in its own
+folder. So no test on a Mac or a simulator can prove that part.
+
 ## Risks
 
 - The keys are in the build step's environment on main. Any crate's build script that runs in that step could read

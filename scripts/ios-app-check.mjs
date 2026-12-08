@@ -29,6 +29,7 @@ import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, sta
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { cargoEnv } from './ios-prepare.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const KEEPER = join(HERE, 'packages/app/src-tauri/keeper/ios');
@@ -177,6 +178,19 @@ function signed(app, dir, name) {
   cpSync(app, copy, { recursive: true });
   execFileSync('codesign', ['--force', '--sign', '-', '--timestamp=none', copy], { stdio: 'ignore' });
   return copy;
+}
+
+const runShown = (command, args, cwd) => execFileSync(command, args, { cwd, env: cargoEnv(), stdio: 'inherit' });
+
+/**
+ * Builds the app for the simulator and returns where it is. Signing is not skipped: an unsigned app has no Keychain.
+ * The iPhone project is made first when this checkout has none.
+ */
+export function build({ run = runShown, exists = existsSync } = {}) {
+  run('npm', ['run', 'build', '--workspace', 'packages/app'], HERE);
+  if (!exists(join(SRC_TAURI, 'gen/apple'))) run('cargo', ['tauri', 'ios', 'init', '--ci'], SRC_TAURI);
+  run('cargo', ['tauri', 'ios', 'build', '--ci', '--debug', '--target', 'aarch64-sim'], SRC_TAURI);
+  return join(SRC_TAURI, 'gen/apple/build/arm64-sim/ThoughtKnot.app');
 }
 
 /** Launches the app, gives the key a moment to be made beside the start, then stops it. Returns what it logged. */
