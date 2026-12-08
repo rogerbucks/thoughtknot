@@ -1,7 +1,8 @@
 // proves: prompt_pack_current, prompt_pack_instructions_cap, prompt_pack_examples_read.
 //
-// The prompt pack (editor spec §80) lets an assistant with no code access, such as a Microsoft 365 Copilot agent, a
-// Gemini Gem or a custom GPT, read and write graph blocks. Two files are made from the format guide by one script:
+// The prompt pack (editor spec §80) lets an assistant with no code access read and write graph blocks. Such an
+// assistant is a Microsoft 365 Copilot agent, a Gemini Gem or a custom GPT. Two files are made from the format guide
+// by one script:
 // - they are current: making them again gives the files that are committed, each with its do-not-edit banner;
 // - the instructions fit the smallest published limit and say what an assistant that cannot run code must be told;
 // - every graph block in the knowledge file reads through the library with no problem;
