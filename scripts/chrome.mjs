@@ -2,6 +2,10 @@
 // The user guide's screenshots (wiki-screens.mjs) and the checks run in a real browser (spec §41:
 // a11y_targets_reflow_auto) share it. Chrome is the one given, the first of the usual names on the PATH, or where a Mac
 // or a Windows PC installs it.
+//
+// No Chrome is left open (spec §13, capped_test_run). Each call to it has a time limit, and so has its whole life.
+// A call also fails once Chrome is gone. So a hung page fails its check, and the check's `finally` runs. Stopping it
+// ends its helper processes too. So does the end of the process that started it, by exit or by a signal.
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +41,13 @@ export function findChrome(
   if (installed) return installed;
   throw new Error('no Chrome found: give one with --chrome PATH');
 }
+
+/** How long one call to Chrome may go unanswered: 3 minutes, well over the slowest on a busy machine. */
+export const CALL_MS = 180_000;
+/** How long one Chrome may stay open: 10 minutes, twice the slowest file of the suite, and under the run's 20. */
+export const LIFE_MS = 600_000;
+/** How long Chrome has to end when asked, before it is killed. */
+const END_MS = 5_000;
 
 /** How often a start is checked on, 100 ms apart: 30 seconds, as a busy test runner can be slow to start Chrome. */
 const START_TRIES = 300;
@@ -85,16 +96,31 @@ export async function portOf(
 }
 
 /**
- * A DevTools session on Chrome's first page: send(method, params) resolves with the result, or throws its error. on(event,
+ * A DevTools session on Chrome's first page: send(method, params) resolves with the result, or throws its error. It also
+ * throws when no answer comes in `callMs`, and once the connection is closed, with `gone()` as the reason. on(event,
  * handler) hands each event of that name to the handler, with its params.
  */
-async function devtools(port) {
-  const page = await firstPage(() => fetch(`http://127.0.0.1:${port}/json/list`).then((r) => r.json()));
+async function devtools(port, { callMs, gone }) {
+  const list = () => fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(END_MS) });
+  const page = await firstPage(() => list().then((r) => r.json()));
   const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((done, fail) => ((ws.onopen = done), (ws.onerror = fail)));
+  let timer;
+  await new Promise((done, fail) => {
+    timer = setTimeout(() => fail(new Error('Chrome opened no page')), START_TRIES * 100);
+    ws.onopen = done;
+    ws.onerror = fail;
+  }).finally(() => clearTimeout(timer));
   let id = 0;
+  let closed = false;
   const waiting = new Map();
   const handlers = new Map();
+  const close = () => {
+    closed = true;
+    for (const [, fail] of waiting.values()) fail(new Error(gone()));
+    waiting.clear();
+    ws.close();
+  };
+  ws.onclose = close;
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.method) for (const handler of handlers.get(m.method) ?? []) handler(m.params);
@@ -104,13 +130,23 @@ async function devtools(port) {
     if (m.error) fail(new Error(m.error.message));
     else done(m.result);
   };
-  const send = (method, params = {}) =>
-    new Promise((done, fail) => {
-      waiting.set(++id, [done, fail]);
-      ws.send(JSON.stringify({ id, method, params }));
+  const send = (method, params = {}) => {
+    const answer = new Promise((done, fail) => {
+      if (closed) return fail(new Error(gone()));
+      const call = ++id;
+      const late = setTimeout(() => {
+        waiting.delete(call);
+        fail(new Error(`Chrome gave no answer to ${method} in ${callMs / 1000} s`));
+      }, callMs);
+      const settle = (give) => (value) => (clearTimeout(late), give(value));
+      waiting.set(call, [settle(done), settle(fail)]);
+      ws.send(JSON.stringify({ id: call, method, params }));
     });
+    answer.catch(() => {}); // a call nobody waits for must not fail the process when Chrome closes
+    return answer;
+  };
   const on = (event, handler) => handlers.set(event, [...(handlers.get(event) ?? []), handler]);
-  return { send, on, close: () => ws.close() };
+  return { send, on, close };
 }
 
 /** Runs a line of script in the page and gives back its value. */
@@ -130,6 +166,75 @@ export function removeProfile(profile, remove = rmSync) {
   } catch (e) {
     if (e?.code !== 'ENOTEMPTY' && e?.code !== 'EBUSY') throw e;
   }
+}
+
+/** The processes that name `profile`, from the output of `ps -A -ww -o pid=,command=`. */
+export function processesOn(listing, profile) {
+  return listing
+    .split('\n')
+    .filter((line) => line.includes(`--user-data-dir=${profile}`))
+    .map((line) => Number.parseInt(line, 10))
+    .filter((pid) => pid > 0);
+}
+
+/**
+ * Chrome's helpers as they run now. Each names Chrome's profile, so one is found even once Chrome has died and it has no
+ * parent left to name.
+ */
+function helpersOf(profile) {
+  if (process.platform === 'win32') return [];
+  try {
+    const options = { encoding: 'utf8', maxBuffer: 1 << 24 };
+    return processesOn(execFileSync('ps', ['-A', '-ww', '-o', 'pid=,command='], options), profile);
+  } catch {
+    return []; // a sandbox that refuses ps: Chrome itself is still ended
+  }
+}
+
+/** Kills Chrome and its `helpers` at once. */
+function killAll(browser, helpers) {
+  if (browser.exitCode === null && browser.signalCode === null) {
+    try {
+      // Windows keeps no group of Chrome's processes: its tree is ended by name
+      if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(browser.pid)]);
+      else browser.kill('SIGKILL');
+    } catch {
+      // already gone
+    }
+  }
+  for (const pid of helpers)
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      // already gone
+    }
+}
+
+/** Every Chrome this process has open, each as the function that kills it at once. */
+const open = new Set();
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+const killOpen = () => {
+  for (const kill of open) kill();
+  open.clear();
+};
+/** Kills what is open, then lets the signal end the process as it would have, unless something else handles it. */
+const onSignal = (signal) => {
+  killOpen();
+  unwatch();
+  if (!process.listenerCount(signal)) process.kill(process.pid, signal);
+};
+function watch(kill) {
+  if (!open.size) {
+    process.on('exit', killOpen);
+    for (const signal of SIGNALS) process.on(signal, onSignal);
+  }
+  open.add(kill);
+}
+function unwatch(kill) {
+  open.delete(kill);
+  if (open.size) return;
+  process.off('exit', killOpen);
+  for (const signal of SIGNALS) process.off(signal, onSignal);
 }
 
 /**
@@ -237,21 +342,26 @@ export async function takeChromeSlot({
  * - run runs a line of script in the page.
  * - resize sets a new width.
  * - stop ends it all.
- * `flags` are more of Chrome's switches, such as those that let it paint with WebGL and WebGPU in software.
+ * `flags` are more of Chrome's switches, such as those that let it paint with WebGL and WebGPU in software. `callMs`
+ * is how long one call may go unanswered, and `lifeMs` how long this Chrome may stay open. `pid` and `profile` name it.
  */
 export async function startChrome(options) {
   const release = await takeChromeSlot();
   try {
     const started = await startAgainIfStuck(() => startOnce(options));
     let freed = false;
+    const free = () => {
+      if (!freed) release();
+      freed = true;
+    };
+    started.exited.then(free); // a Chrome that ended by itself, or at its time limit, holds no slot
     return {
       ...started,
       stop: async () => {
         try {
           await started.stop();
         } finally {
-          if (!freed) release();
-          freed = true;
+          free();
         }
       },
     };
@@ -268,7 +378,15 @@ export async function startChrome(options) {
 export const SETTLED_MEDIA = [{ name: 'prefers-reduced-motion', value: 'no-preference' }];
 
 /** One try at starting Chrome, as `startChrome` describes. */
-async function startOnce({ chrome, width = 1400, height = 1000, scale = 2, flags = [] } = {}) {
+async function startOnce({
+  chrome,
+  width = 1400,
+  height = 1000,
+  scale = 2,
+  flags = [],
+  callMs = CALL_MS,
+  lifeMs = LIFE_MS,
+} = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'thoughtknot-chrome-'));
   const browser = spawn(
     findChrome(chrome),
@@ -285,22 +403,44 @@ async function startOnce({ chrome, width = 1400, height = 1000, scale = 2, flags
     ],
     { stdio: 'ignore' },
   );
-  const exited = new Promise((done) => browser.once('exit', done));
+  // a Chrome that could not be started says `error` and never `exit`
+  const exited = new Promise((done) => (browser.once('exit', done), browser.once('error', done)));
+  let why = 'Chrome closed';
+  const kill = () => {
+    killAll(browser, helpersOf(profile));
+    removeProfile(profile);
+  };
+  watch(kill);
+  const life = setTimeout(() => {
+    why = `Chrome was stopped: open longer than ${lifeMs / 1000} s`;
+    kill();
+  }, lifeMs);
+  life.unref(); // Chrome itself keeps the process going while it is open
+  exited.then(() => {
+    clearTimeout(life);
+    killAll(browser, helpersOf(profile)); // a Chrome that died by itself can leave a helper running
+  });
   const stop = async () => {
     browser.kill();
+    const stubborn = setTimeout(() => killAll(browser, helpersOf(profile)), END_MS);
     await exited;
+    clearTimeout(stubborn);
     // Chrome's helpers may still write to the profile for a moment after it exits, so its removal is tried again for two
     // seconds. A profile still busy after that is left in the temporary folder, which is no reason to fail a check.
     removeProfile(profile);
+    unwatch(kill);
   };
   try {
-    const { send, on, close } = await devtools(await portOf(profile));
+    const { send, on, close } = await devtools(await portOf(profile), { callMs, gone: () => why });
     await send('Page.enable');
     await send('Emulation.setEmulatedMedia', { features: SETTLED_MEDIA });
     const resize = (w, h = height) =>
       send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: scale, mobile: false });
     await resize(width);
     return {
+      pid: browser.pid,
+      profile,
+      exited,
       send,
       on,
       run: (expression) => run(send, expression),
