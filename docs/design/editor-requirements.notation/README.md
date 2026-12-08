@@ -16,9 +16,9 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **77 sections**, one page each.
-- **1411 rules**, each with its level, section, slice and words.
-- **1151 tests**, each with its file, place and status.
-- **2999 links**, written under the thing they leave.
+- **1414 rules**, each with its level, section, slice and words.
+- **1154 tests**, each with its file, place and status.
+- **3005 links**, written under the thing they leave.
 - **46 open questions**, on the [other things](other.md) page.
 
 ## The forms used
@@ -111,11 +111,11 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§65 Temporal security: what time can undo](section-65.md): 4 rules, 4 tests
 - [ES§66 Security response: spotting and dealing with problems](section-66.md): 5 rules, 5 tests
 - [ES§67 Data formats: files as sources, content and parallel views](section-67.md): 11 rules, 12 tests
-- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 73 rules, 81 tests
+- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 74 rules, 82 tests
 - [ES§69 View presets: by need, saved and safe](section-69.md): 15 rules, 15 tests
 - [ES§70 Drawings on the graph: ink, shapes and notes](section-70.md): 12 rules, 12 tests
 - [ES§71 Exploring from one thing: mind maps in every view](section-71.md): 21 rules, 21 tests
-- [ES§72 Editing in every view](section-72.md): 14 rules, 14 tests
+- [ES§72 Editing in every view](section-72.md): 16 rules, 16 tests
 - [ES§73 Rendering: one way down, built to a spec](section-73.md): 27 rules, 33 tests
 - [ES§74 Ethos rules from the neurodivergence report](section-74.md): 10 rules, 10 tests
 - [ES§75 Ask the graph: filters and highlights from plain words](section-75.md): 11 rules, 11 tests
