@@ -1772,5 +1772,19 @@
       "motion_set_directly",
       "view_motion_safe"
     ]
+  },
+  "LN1": {
+    "title": "The Lenses screen: its first slice",
+    "size": "M",
+    "requirements": [
+      "lenses_screen_opens",
+      "lenses_index_metadata",
+      "lenses_now_home",
+      "lenses_filter_chips",
+      "lenses_list_board",
+      "lenses_card_edit",
+      "lenses_saved_note",
+      "lenses_phone_first"
+    ]
   }
 }

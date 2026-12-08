@@ -177,8 +177,20 @@ Every module is flat in `src/`, one purpose each, named for it. Each opens with 
   it. `writeLens` gives the line of graph text that saves one.
 - `lens-freshness.ts` — how often and how lately each lens ran (editor spec §33, lens_freshness). One unopened for 90
   days is dormant, with its certainty untouched. `recentLenses` gives the five most used, worked out when asked.
-- `lens-source-words.ts` — the names of the ready-made lenses.
+- `lens-source-words.ts` — the names of the ready-made lenses, and the words of the Lenses screen.
 
+#### Lenses over the vault (`src/vault-lenses/`)
+
+The core of the Lenses screen (editor spec §33, lenses_screen_opens and its kin; `docs/design/lenses.md`). A lens here
+is a saved question over the whole vault and a view of its answer. `index-vault-lenses.ts` exports these.
+
+- `vault-lenses/note-index.ts` — each note's facts as the host's cache gives them: properties, tags, links, folder and
+  change time. `NoteIndex` keeps them by path, one note at a time (lenses_index_metadata).
+- `vault-lenses/vault-lens.ts` — the lens: filters by a tag, a folder and one property's value, a sort, and a list or
+  a board (`runLens`, `boardColumns`, `filterChoices`, `withFilter`).
+- `vault-lenses/now-lens.ts` — the Now lens, the home: overdue and soon-due notes, open questions and notes changed
+  since last time, each with why (lenses_now_home). It never calls an AI.
+- `vault-lenses/lens-note.ts` — a lens saved as a small note whose properties hold it, and read back (lenses_saved_note).
 
 #### Altitude
 

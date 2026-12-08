@@ -551,4 +551,13 @@ export const TYPES_LATE = [
   'KindNames',
   // the home folder, vault root and drives a place may not be (ES§77, allowed_places_setting), 7 Dec 2026
   'PlaceLimits',
+  // lenses over the whole vault (ES§33), 8 Dec 2026
+  'BoardColumn',
+  'FilterKind',
+  'LensFilters',
+  'LensView',
+  'NoteFacts',
+  'NowNote',
+  'NowReason',
+  'VaultLens',
 ];
