@@ -20,6 +20,7 @@ const NUMBER = /^\*\*([A-Z]-\d\d)\*\*/;
  */
 export const withoutMarks = (text) =>
   text
+    .replace(/\s*\[Checked by: [^\]]*\]\s*$/, '')
     .replace(/\s*\b(Mac|iPhone|Android)\s✓.*$/s, '')
     .trim()
     .replace(/[:;,]$/, '.');
