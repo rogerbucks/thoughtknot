@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 73 rules and 81 tests, with 154 links. A test shared by two sections is listed
+This section holds 74 rules and 82 tests, with 156 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -317,6 +317,10 @@ view options everywhere is a Requirement with section: "68", slice: 10, level: m
 view options everywhere -> section 68 : part of
 view options everywhere -> test view options everywhere : proved by
 
+move undo its own is a Requirement with section: "68", slice: 10, level: must, rule: "A move's Undo must take back that move alone, never a filter, view or rule saved to the style graph since. Its Redo must write the move again. Each writes the note exactly as it was, and only while the note is still as the other left it; else it says why."
+move undo its own -> section 68 : part of
+move undo its own -> test move undo its own : proved by
+
 // the tests that prove them
 test layout strategy variables is a Test with proves: "rounds, direction, shape and what is pinned are named once with defaults, kept by a view saved as shown, set in the View menu, and each takes effect: more rounds, a wide or tall packing flat and in space, a direction over the best fit, and the selected thing, the middle or nothing kept", file: "packages/core/test/layout-strategy-variables.test.js, packages/obsidian/test/view-switches-spaced.test.js", where: repo, status: written
 test layout routed is a Test with proves: "a routed link leaves each box on the side facing its bends, runs through every bend and points its arrowhead the drawing's way", file: packages/core/test/readability.test.js, where: repo, status: written
@@ -399,4 +403,5 @@ test layout checks gated is a Test with proves: "on the ethos, the requirements 
 test layout pick said is a Test with proves: "the pick is said in plain words, how, why, its parts, loose things and kinds; it rides on the drawing our engine makes; the View menu shows it in the built plugin", file: "packages/core/test/fingerprint.test.js, packages/obsidian/test/layout-said.test.js", where: repo, status: written
 test layout readability is a Test with proves: "the scores count links that cross, pass over a box or run back, and the requirements graph drawn by our engine scores at least as well as Graphviz on crossings, boxes, flow and nearness", file: packages/core/test/readability.test.js, where: repo, status: written
 test layout glide is a Test with proves: "a new layout is lined up with the old (turn, flip, shift) so it neither spins nor jumps; the place is kept by the selected thing, else the things in both; each box starts where it was on the screen and eases to its new spot while the links fade in; in 2.5D and 3D a layout made afresh is turned round the upright onto the last and each thing glides with its links, names and the camera; a reach ends it; with motion to be still, the end shows at once", file: "packages/core/test/layout-glide.test.js, packages/core/test/layout-glide-svg.test.js, packages/core/test/space-glide.test.js, packages/core/test/space-view-glide.test.js, test/space-painters.test.js", where: repo, status: written
+test move undo its own is a Test with proves: "a move's Undo takes back that move alone, its Redo writes it again exactly, and neither writes over a later change to the note", file: packages/obsidian/test/box-drag-view.test.js, where: repo, status: written
 ```
