@@ -186,7 +186,7 @@ function rustupBin() {
 }
 
 /** The environment for every cargo call, so a plain shell finds rustup's Rust and `cargo tauri`. */
-function cargoEnv() {
+export function cargoEnv() {
   return { ...process.env, PATH: buildPath(process.env.PATH, rustupBin(), join(homedir(), '.cargo', 'bin')) };
 }
 

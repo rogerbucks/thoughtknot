@@ -13,7 +13,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { keyMaterialIn, runKeeperTests, scanApp, team } from '../../../scripts/ios-app-check.mjs';
+import { build, keyMaterialIn, runKeeperTests, scanApp, team } from '../../../scripts/ios-app-check.mjs';
 
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
@@ -130,4 +130,21 @@ test('the built iPhone app is looked through in CI, and the simulator run stays 
   const check = read('scripts/ios-app-check.mjs');
   assert.match(check, /node scripts\/ios-app-check\.mjs simulator \[<\.app>\]/);
   assert.equal(team(), '498L23FMB2');
+});
+
+test('with no app given, the simulator check builds one for the simulator, signed so it can use the Keychain', () => {
+  for (const made of [true, false]) {
+    const ran = [];
+    const app = build({
+      run: (command, args, cwd) => ran.push([[command, ...args].join(' '), cwd]),
+      exists: () => made,
+    });
+    const tauri = join(ROOT, 'packages/app/src-tauri');
+    assert.equal(app, join(tauri, 'gen/apple/build/arm64-sim/ThoughtKnot.app'));
+    assert.deepEqual(ran, [
+      ['npm run build --workspace packages/app', join(ROOT, '.')],
+      ...(made ? [] : [['cargo tauri ios init --ci', tauri]]),
+      ['cargo tauri ios build --ci --debug --target aarch64-sim', tauri],
+    ]);
+  }
 });
