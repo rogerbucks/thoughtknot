@@ -943,7 +943,7 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/ai-disclosed.test.js` — the AI use disclosed in the README. Content goes only to models the user sets up, only
   when the user sends it. The one exception to no network use is stated precisely (spec §19, ai_disclosed).
 - `test/private-model-docs.test.js` — the docs page on reaching a private model from a phone. It covers LM Studio,
-  Ollama, `tailscale serve` and the https rule. It names no real machine (spec §19, ai_reach_explained).
+  Ollama, `tailscale serve` and the https rule. It names no real machine (ES§19, ai_reach_explained).
 
 ## Being public, and pull requests
 
