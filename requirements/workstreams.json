@@ -817,7 +817,10 @@
       "cowork_drawing",
       "cowork_ceiling",
       "cowork_no_server",
-      "cowork_released"
+      "cowork_released",
+      "prompt_pack_current",
+      "prompt_pack_instructions_cap",
+      "prompt_pack_examples_read"
     ]
   },
   "X1": {
