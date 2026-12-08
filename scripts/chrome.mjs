@@ -3,13 +3,14 @@
 // a11y_targets_reflow_auto) share it. Chrome is the one given, the first of the usual names on the PATH, or where a Mac
 // or a Windows PC installs it.
 //
-// No Chrome is left open (spec §13, capped_test_run). Each call to it has a time limit, and so has its whole life.
-// A call also fails once Chrome is gone. So a hung page fails its check, and the check's `finally` runs. Stopping it
-// ends its helper processes too. So does the end of the process that started it, by exit or by a signal.
+// No Chrome is left open (ES§13, capped_test_run). Each call to it has a time limit, and so has its whole life. A call
+// also fails once Chrome is gone. So a hung page fails its check, and the check's `finally` runs. How Chrome and its
+// helpers are ended is in chrome-end.mjs.
 import { spawn, execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { endAll, unwatch, watch } from './chrome-end.mjs';
 
 /** Where a Mac or a Windows PC installs Chrome. Neither puts it on the PATH. */
 export const INSTALLED = {
@@ -166,75 +167,6 @@ export function removeProfile(profile, remove = rmSync) {
   } catch (e) {
     if (e?.code !== 'ENOTEMPTY' && e?.code !== 'EBUSY') throw e;
   }
-}
-
-/** The processes that name `profile`, from the output of `ps -A -ww -o pid=,command=`. */
-export function processesOn(listing, profile) {
-  return listing
-    .split('\n')
-    .filter((line) => line.includes(`--user-data-dir=${profile}`))
-    .map((line) => Number.parseInt(line, 10))
-    .filter((pid) => pid > 0);
-}
-
-/**
- * Chrome's helpers as they run now. Each names Chrome's profile, so one is found even once Chrome has died and it has no
- * parent left to name.
- */
-function helpersOf(profile) {
-  if (process.platform === 'win32') return [];
-  try {
-    const options = { encoding: 'utf8', maxBuffer: 1 << 24 };
-    return processesOn(execFileSync('ps', ['-A', '-ww', '-o', 'pid=,command='], options), profile);
-  } catch {
-    return []; // a sandbox that refuses ps: Chrome itself is still ended
-  }
-}
-
-/** Kills Chrome and its `helpers` at once. */
-function killAll(browser, helpers) {
-  if (browser.exitCode === null && browser.signalCode === null) {
-    try {
-      // Windows keeps no group of Chrome's processes: its tree is ended by name
-      if (process.platform === 'win32') execFileSync('taskkill', ['/T', '/F', '/PID', String(browser.pid)]);
-      else browser.kill('SIGKILL');
-    } catch {
-      // already gone
-    }
-  }
-  for (const pid of helpers)
-    try {
-      process.kill(pid, 'SIGKILL');
-    } catch {
-      // already gone
-    }
-}
-
-/** Every Chrome this process has open, each as the function that kills it at once. */
-const open = new Set();
-const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'];
-const killOpen = () => {
-  for (const kill of open) kill();
-  open.clear();
-};
-/** Kills what is open, then lets the signal end the process as it would have, unless something else handles it. */
-const onSignal = (signal) => {
-  killOpen();
-  unwatch();
-  if (!process.listenerCount(signal)) process.kill(process.pid, signal);
-};
-function watch(kill) {
-  if (!open.size) {
-    process.on('exit', killOpen);
-    for (const signal of SIGNALS) process.on(signal, onSignal);
-  }
-  open.add(kill);
-}
-function unwatch(kill) {
-  open.delete(kill);
-  if (open.size) return;
-  process.off('exit', killOpen);
-  for (const signal of SIGNALS) process.off(signal, onSignal);
 }
 
 /**
@@ -407,7 +339,7 @@ async function startOnce({
   const exited = new Promise((done) => (browser.once('exit', done), browser.once('error', done)));
   let why = 'Chrome closed';
   const kill = () => {
-    killAll(browser, helpersOf(profile));
+    endAll(browser, profile);
     removeProfile(profile);
   };
   watch(kill);
@@ -418,11 +350,11 @@ async function startOnce({
   life.unref(); // Chrome itself keeps the process going while it is open
   exited.then(() => {
     clearTimeout(life);
-    killAll(browser, helpersOf(profile)); // a Chrome that died by itself can leave a helper running
+    endAll(browser, profile); // a Chrome that died by itself can leave a helper running
   });
   const stop = async () => {
     browser.kill();
-    const stubborn = setTimeout(() => killAll(browser, helpersOf(profile)), END_MS);
+    const stubborn = setTimeout(() => endAll(browser, profile), END_MS);
     await exited;
     clearTimeout(stubborn);
     // Chrome's helpers may still write to the profile for a moment after it exits, so its removal is tried again for two

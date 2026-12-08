@@ -2139,7 +2139,7 @@
     "s": 2.3,
     "mb": 343
   },
-  "test/chrome-closed.test.js": {
+  "test/chrome-end.test.js": {
     "s": 20,
     "mb": 1200
   },

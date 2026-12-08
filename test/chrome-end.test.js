@@ -1,4 +1,4 @@
-// No check in a real browser leaves Chrome open (spec §13, capped_test_run). A test that hung once left its Chrome
+// No check in a real browser leaves Chrome open (ES§13, capped_test_run). A test that hung once left its Chrome
 // running, and the whole suite waited until Chrome was ended by hand (8 Dec 2026). Each case here makes a check go
 // wrong with a real Chrome, then looks for any process still on its profile.
 import { test, describe } from 'node:test';
@@ -7,7 +7,8 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { findChrome, processesOn, startChrome } from '../scripts/chrome.mjs';
+import { findChrome, startChrome } from '../scripts/chrome.mjs';
+import { endAll, processesOn } from '../scripts/chrome-end.mjs';
 
 const HELPER = new URL('../scripts/chrome.mjs', import.meta.url).href;
 const NEVER = 'new Promise(() => {})';
@@ -34,6 +35,16 @@ describe('the processes of one Chrome', () => {
       '  14 grep thoughtknot-chrome-a',
     ].join('\n');
     assert.deepEqual(processesOn(listing, '/t/thoughtknot-chrome-a'), [11, 12]);
+  });
+
+  test('are looked for after Chrome is killed, and again until none is found', () => {
+    const steps = [];
+    const gone = 999_999_999; // no process has this number
+    const found = [[gone], [gone], []];
+    const browser = { exitCode: null, signalCode: null, kill: (signal) => steps.push(signal), pid: gone };
+    endAll(browser, '/t/none', () => (steps.push('look'), found.shift()));
+    const killed = process.platform === 'win32' ? [] : ['SIGKILL'];
+    assert.deepEqual(steps, [...killed, 'look', 'look', 'look']);
   });
 });
 
