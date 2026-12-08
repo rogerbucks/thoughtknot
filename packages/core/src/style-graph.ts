@@ -114,11 +114,16 @@ export const STYLE_KEYS = {
   Picture: ['property', 'kind', 'thing', 'view'],
   Filter: ['keep', 'view', 'poles'],
   Preset: ['preset'],
-  Render: ['space', 'painter', 'lens', 'view'],
+  Render: ['space', 'painter', 'bend', 'view'],
   Explore: ['centre', 'shown', 'shape', 'per_branch', 'view'],
   NamedFilter: ['name', 'kind', 'when'],
   SavedQuery: ['name', 'filter', 'words', 'show', 'locked', 'join', 'parts'],
 } satisfies Record<string, readonly string[]>;
+/**
+ * Old keys a note may still hold, read as their new names and never offered as a fix. A Render's `lens` is its
+ * `bend` (§77, bends_named_lens_saved), so old notes still read.
+ */
+export const OLD_STYLE_KEYS: Readonly<Record<string, readonly string[]>> = { Render: ['lens'] };
 /** One of the kinds of thing a style graph holds. */
 export type StyleKind = keyof typeof STYLE_KEYS;
 /** The kinds of thing a style graph holds, by label, in the order the keys are listed. */

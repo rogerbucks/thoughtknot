@@ -390,7 +390,7 @@ export const TYPES_LATE = [
   'Space',
   'ViewLayer',
   'ViewLayers',
-  'Lens',
+  'Bend',
   'Radial',
   // where a grid's card dragged goes (§68, projection_grid), 29 Oct 2026
   'GridDrop',

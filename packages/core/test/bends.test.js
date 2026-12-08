@@ -1,21 +1,21 @@
-// Lenses bend whatever a view drew round a focus (editor spec §68: projections_all_on, projection_fisheye): lenses.ts.
+// Bends bend whatever a view drew round a focus (editor spec §68: projections_all_on, projection_fisheye): bends.ts.
 // A fisheye enlarges what is round its focus and shrinks what is nearer its rim. What lies beyond does not move, and
 // nor does the focus. It bends a flat drawing's points and a drawing in space alike, and is chosen by a Render line.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  LENSES,
-  WHOLE_LENSES,
+  BEND_KINDS,
+  WHOLE_BENDS,
   bent,
   bentPoints,
   bentSpace,
   fisheye,
   hyperbolic,
-  lensOf,
+  bendRound,
   spaceSeen,
   sphere,
   unbent,
-} from '../src/lenses.ts';
+} from '../src/bends.ts';
 import { readNote } from '../src/drawing.ts';
 import { readStyle } from '../src/style.ts';
 import { renderFor } from '../src/render-choice.ts';
@@ -24,26 +24,26 @@ import { viewLayers } from '../src/view-layers.ts';
 const near = (a, b, by = 1e-6) => a.every((v, i) => Math.abs(v - b[i]) < by);
 
 describe('a fisheye enlarges round its focus and leaves the rest as drawn (projection_fisheye)', () => {
-  const lens = fisheye([100, 100], 50);
+  const bend = fisheye([100, 100], 50);
 
   // proves: projection_fisheye
   test('the focus stays put and is enlarged most; beyond the reach nothing moves', () => {
-    assert.deepEqual(bent(lens, [100, 100]).at, [100, 100]);
-    assert.ok(bent(lens, [100, 100]).times > 1.5, 'the focus is drawn over one and a half times as large');
-    assert.deepEqual(bent(lens, [200, 100]), { at: [200, 100], times: 1 });
-    assert.deepEqual(bent(lens, [100, 150]), { at: [100, 150], times: 1 }, 'at the rim, as drawn');
+    assert.deepEqual(bent(bend, [100, 100]).at, [100, 100]);
+    assert.ok(bent(bend, [100, 100]).times > 1.5, 'the focus is drawn over one and a half times as large');
+    assert.deepEqual(bent(bend, [200, 100]), { at: [200, 100], times: 1 });
+    assert.deepEqual(bent(bend, [100, 150]), { at: [100, 150], times: 1 }, 'at the rim, as drawn');
   });
 
   // proves: projection_fisheye
   test('near the focus things are pushed apart, in the same order, so none passes another', () => {
-    const out = [1, 5, 10, 20, 30, 40, 49, 50, 60].map((r) => bent(lens, [100 + r, 100]).at[0] - 100);
+    const out = [1, 5, 10, 20, 30, 40, 49, 50, 60].map((r) => bent(bend, [100 + r, 100]).at[0] - 100);
     assert.ok(out[1] > 5 * 2, 'a thing near the focus is moved over twice as far out');
-    assert.ok(out[1] / 5 > bent(lens, [100, 100]).times, 'apart by more than they grow, so neither covers the other');
+    assert.ok(out[1] / 5 > bent(bend, [100, 100]).times, 'apart by more than they grow, so neither covers the other');
     assert.ok(
       out.every((r, i) => i === 0 || r > out[i - 1]),
       'the order of distances is kept',
     );
-    const times = [1, 10, 25, 49].map((r) => bent(lens, [100, 100 + r]).times);
+    const times = [1, 10, 25, 49].map((r) => bent(bend, [100, 100 + r]).times);
     assert.ok(
       times.every((t, i) => t >= 1 && (i === 0 || t < times[i - 1])),
       'larger the nearer the focus',
@@ -51,30 +51,30 @@ describe('a fisheye enlarges round its focus and leaves the rest as drawn (proje
   });
 
   // proves: projection_fisheye
-  test('a point seen through the lens is found where it was drawn, flat and in space', () => {
+  test('a point seen through the bend is found where it was drawn, flat and in space', () => {
     for (const p of [
       [110, 95],
       [130, 130],
       [60, 101],
     ])
-      assert.ok(near(unbent(lens, bent(lens, p).at), p), `${p}`);
+      assert.ok(near(unbent(bend, bent(bend, p).at), p), `${p}`);
     const ball = fisheye([0, 0, 0], 300);
     const p = [40, -70, 90];
     assert.ok(near(unbent(ball, bent(ball, p).at), p));
-    assert.deepEqual(unbent(lens, [500, 500]), [500, 500]);
+    assert.deepEqual(unbent(bend, [500, 500]), [500, 500]);
   });
 
   // proves: projection_fisheye
-  test('no lens, no focus or no reach bends nothing', () => {
-    assert.equal(lensOf('none', [0, 0], 10), null);
-    assert.equal(lensOf(undefined, [0, 0], 10), null);
-    assert.equal(lensOf('fisheye', null, 10), null);
-    assert.equal(lensOf('fisheye', [0, 0], 0), null);
-    assert.ok(lensOf('fisheye', [0, 0], 10));
+  test('no bend, no focus or no reach bends nothing', () => {
+    assert.equal(bendRound('none', [0, 0], 10), null);
+    assert.equal(bendRound(undefined, [0, 0], 10), null);
+    assert.equal(bendRound('fisheye', null, 10), null);
+    assert.equal(bendRound('fisheye', [0, 0], 0), null);
+    assert.ok(bendRound('fisheye', [0, 0], 10));
   });
 });
 
-describe('a lens bends a flat drawing and a drawing in space (projections_all_on)', () => {
+describe('a bend bends a flat drawing and a drawing in space (projections_all_on)', () => {
   // proves: projection_fisheye
   test('each x,y of an SVG path or list of points is moved, and the rest is left as written', () => {
     const d = 'M68.49,-100C90.6,-80.41 115.07,-64.83 141.91,-53.24';
@@ -128,7 +128,7 @@ describe('a lens bends a flat drawing and a drawing in space (projections_all_on
   });
 
   // proves: links_attached_lensed
-  test('in space a link still leaves the face of the ball the lens enlarged', () => {
+  test('in space a link still leaves the face of the ball the bend enlarged', () => {
     for (const reach of [300, 2000]) {
       const seen = bentSpace(space, fisheye([0, 0, 0], reach));
       const [a] = seen.blocks;
@@ -136,8 +136,8 @@ describe('a lens bends a flat drawing and a drawing in space (projections_all_on
     }
   });
 
-  test('how far a lens reaches in space is the drawing’s size, the same wherever in space the drawing sits', () => {
-    // a third ball, nearer than a third of the drawing: just past the lens’s reach, so left as it is
+  test('how far a bend reaches in space is the drawing’s size, the same wherever in space the drawing sits', () => {
+    // a third ball, nearer than a third of the drawing: just past the bend’s reach, so left as it is
     const c = { ...space.blocks[0], of: 'c', x: 390 };
     const moved = (s, dz) => ({
       ...s,
@@ -160,7 +160,7 @@ describe('a lens bends a flat drawing and a drawing in space (projections_all_on
   });
 
   // proves: projections_all_on
-  test('in space the lens follows the picked thing; with no lens, it is as laid out', () => {
+  test('in space the bend follows the picked thing; with no bend, it is as laid out', () => {
     assert.equal(spaceSeen(space, 'none', space.blocks[0]), space);
     assert.ok(spaceSeen(space, 'fisheye', space.blocks[0]).blocks[0].width > 20);
   });
@@ -175,7 +175,7 @@ describe('a lens bends a flat drawing and a drawing in space (projections_all_on
   });
 });
 
-describe('a Render line chooses the lens, for the whole graph or a view (projections_all_on)', () => {
+describe('a Render line chooses the bend, for the whole graph or a view (projections_all_on)', () => {
   const DATA = "// graph: work\n(a:Task {name: 'A'}),\n(b:Task {name: 'B'}),\n(a)-[:NEXT]->(b)";
   const styled = (...lines) => {
     const texts = [DATA, `// graph: work_style · STYLE work\n${lines.join(',\n')}`];
@@ -183,26 +183,26 @@ describe('a Render line chooses the lens, for the whole graph or a view (project
   };
 
   // proves: projections_all_on
-  test("a view's own lens wins over the whole graph's, and is the projection layer's", () => {
-    const { style, problems } = styled("(r1:Render {lens: 'fisheye', view: 'plan'})", "(r2:Render {space: '3d'})");
+  test("a view's own bend wins over the whole graph's, and is the projection layer's", () => {
+    const { style, problems } = styled("(r1:Render {bend: 'fisheye', view: 'plan'})", "(r2:Render {space: '3d'})");
     assert.deepEqual(problems, []);
-    assert.equal(renderFor(style, 'plan').lens, 'fisheye');
-    assert.equal(renderFor(style).lens, 'none');
-    assert.deepEqual(viewLayers(style, 'plan').projection, { type: 'network', space: '3d', lens: 'fisheye' });
+    assert.equal(renderFor(style, 'plan').bend, 'fisheye');
+    assert.equal(renderFor(style).bend, 'none');
+    assert.deepEqual(viewLayers(style, 'plan').projection, { type: 'network', space: '3d', bend: 'fisheye' });
   });
 
   // proves: projections_all_on
-  test('a lens not among ours is a problem that names them', () => {
-    const { style, problems } = styled("(r1:Render {lens: 'fishbowl'})");
+  test('a bend not among ours is a problem that names them', () => {
+    const { style, problems } = styled("(r1:Render {bend: 'fishbowl'})");
     assert.deepEqual(style.renders, []);
     assert.deepEqual(
       problems.map((p) => p.message),
-      ['lens must be none, fisheye, hyperbolic, sphere or semantic'],
+      ['bend must be none, fisheye, hyperbolic, sphere or semantic'],
     );
   });
 });
 
-// The lenses that lay the whole drawing on a disc (projection_hyperbolic, projection_sphere). Each keeps its focus,
+// The bends that lay the whole drawing on a disc (projection_hyperbolic, projection_sphere). Each keeps its focus,
 // enlarges round it and draws the rest nearer its edge, in order. In space each makes a ball.
 const REACH = 1000;
 const distance = (p) => Math.hypot(...p);
@@ -212,32 +212,32 @@ for (const [name, make] of [
   ['sphere', sphere],
 ]) {
   // proves: projection_hyperbolic, projection_sphere
-  test(`a ${name} lens keeps its focus, enlarges round it, and draws the rest nearer its edge in order`, () => {
-    const lens = make([0, 0], REACH);
-    assert.deepEqual(bent(lens, [0, 0]).at, [0, 0], 'the focus stays put');
-    assert.ok(bent(lens, [0, 0]).times > 1.2, 'and is drawn larger');
-    const near = distance(bent(lens, [50, 0]).at),
-      far = distance(bent(lens, [800, 0]).at);
+  test(`a ${name} bend keeps its focus, enlarges round it, and draws the rest nearer its edge in order`, () => {
+    const bend = make([0, 0], REACH);
+    assert.deepEqual(bent(bend, [0, 0]).at, [0, 0], 'the focus stays put');
+    assert.ok(bent(bend, [0, 0]).times > 1.2, 'and is drawn larger');
+    const near = distance(bent(bend, [50, 0]).at),
+      far = distance(bent(bend, [800, 0]).at);
     assert.ok(near > 50, 'near the focus things are pushed apart');
     assert.ok(far > near && far < REACH, 'further out they are drawn nearer the edge, in the same order, inside it');
-    assert.ok(bent(lens, [900, 0]).times < 1, 'near the edge things are drawn smaller');
-    assert.ok(bent(lens, [990, 0]).times >= 0.25, 'but none vanishes');
+    assert.ok(bent(bend, [900, 0]).times < 1, 'near the edge things are drawn smaller');
+    assert.ok(bent(bend, [990, 0]).times >= 0.25, 'but none vanishes');
     for (const p of [
       [120, -40],
       [600, 300],
     ]) {
-      const back = unbent(lens, bent(lens, p).at);
+      const back = unbent(bend, bent(bend, p).at);
       assert.ok(Math.abs(back[0] - p[0]) < 1e-6 && Math.abs(back[1] - p[1]) < 1e-6, `found where ${p} was drawn`);
     }
   });
 }
 
 // proves: projection_hyperbolic, projection_sphere
-test('both are offered as lenses, reach the whole drawing, and lensOf makes each', () => {
-  assert.deepEqual([...LENSES], ['none', 'fisheye', 'hyperbolic', 'sphere', 'semantic']);
-  assert.deepEqual([...WHOLE_LENSES], ['hyperbolic', 'sphere']);
-  const h = lensOf('hyperbolic', [0, 0], REACH),
-    s = lensOf('sphere', [0, 0], REACH);
+test('both are offered as bends, reach the whole drawing, and bendRound makes each', () => {
+  assert.deepEqual([...BEND_KINDS], ['none', 'fisheye', 'hyperbolic', 'sphere', 'semantic']);
+  assert.deepEqual([...WHOLE_BENDS], ['hyperbolic', 'sphere']);
+  const h = bendRound('hyperbolic', [0, 0], REACH),
+    s = bendRound('sphere', [0, 0], REACH);
   assert.equal(h.reach, REACH);
   assert.notEqual(distance(bent(h, [500, 0]).at), distance(bent(s, [500, 0]).at), 'two different discs');
 });

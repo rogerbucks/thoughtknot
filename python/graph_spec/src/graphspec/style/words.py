@@ -129,7 +129,7 @@ STYLE_KEYS = {
     # a graph's own view preset (editor spec §69), checked in preset.py
     "Preset": ("preset",),
     # a graph's or a view's space and painter (editor spec §68), checked in render.py
-    "Render": ("space", "painter", "lens", "view"),
+    "Render": ("space", "painter", "bend", "view"),
     # an exploration saved (editor spec §71): only the plug-in opens it, so it is not checked here
     "Explore": ("centre", "shown", "shape", "per_branch", "view"),
     # a filter saved by name (editor spec §25): only the plug-in picks it, not checked here
@@ -137,6 +137,9 @@ STYLE_KEYS = {
     # a query saved by name (editor spec §75): only the plug-in opens it, not checked here
     "SavedQuery": ("name", "filter", "words", "show", "locked", "join", "parts"),
 }
+# Old keys a note may still hold. Each is read as its new name and never offered as a fix. A
+# Render's `lens` is its `bend` (editor spec §77, bends_named_lens_saved), so old notes still read.
+OLD_STYLE_KEYS = {"Render": ("lens",)}
 
 
 def article(word: str) -> str:
@@ -189,9 +192,10 @@ def unknown_keys(kind: str, written: Sequence[str], graph: str, at: dict) -> lis
     not already write, or, of several equally near, each of them; with none near, the keys to
     choose from."""
     known = STYLE_KEYS[kind]
+    old = OLD_STYLE_KEYS.get(kind, ())
     out = []
     for k in written:
-        if k == "id" or k in known:
+        if k == "id" or k in known or k in old:
             continue
         near = nearest(k, [c for c in known if c not in written])
         by = [] if not near else [near["one"]] if "one" in near else near["several"]

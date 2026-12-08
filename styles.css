@@ -5700,7 +5700,7 @@ img.thoughtknot-picture-hidden,
   .thoughtknot-view-menu :is(.thoughtknot-switch-hint, .thoughtknot-switch-state):not(.thoughtknot-own-hint) {
     display: none;
   }
-  .thoughtknot-view-menu > .thoughtknot-lens-choice,
+  .thoughtknot-view-menu > .thoughtknot-bend-choice,
   .thoughtknot-view-tuning > .thoughtknot-layout-choice {
     display: flex;
     align-items: center;

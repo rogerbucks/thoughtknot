@@ -179,6 +179,7 @@ Every module is flat in `src/`, one purpose each, named for it. Each opens with 
   days is dormant, with its certainty untouched. `recentLenses` gives the five most used, worked out when asked.
 - `lens-source-words.ts` — the names of the ready-made lenses.
 
+
 #### Altitude
 
 - `altitude-index.ts` — the altitude and topic index of a note's graphs (editor spec §32, altitude_topic_index). It is
@@ -974,18 +975,20 @@ never data.
   - The Python library gives the same problems (`graphspec/style/filter_saved.py`), on
     `python/graph_spec/tests/style_cases.json`.
 
-#### Lenses
+#### Bends
 
-- A lens bends whatever a view drew round a focus (§68, projections_all_on), so it works on every view type and layout.
-  `lenses.ts` holds the sums: `fisheye` (projection_fisheye), and `bent` and `unbent` for a point. `bentPoints` bends
-  SVG path data, and `bentSpace` and `spaceSeen` a drawing in space. Each lens is radial, the same in 2D and 3D.
-- `(r1:Render {lens: 'fisheye'})` picks it for the whole graph or a view; the View menu's Lens list picks another, held
-  in `ViewState.lens`. Flat, `display/graph-view/lens-svg.ts` bends the card's SVG round the mouse, else the selection.
-  In space the view bends round the picked thing. The mini-map stays the drawing as laid out.
-- `hyperbolic` (projection_hyperbolic) and `sphere` (projection_sphere) reach the whole drawing (`WHOLE_LENSES`). Its
+- They were called lenses until 8 Dec 2026. A lens now means only a saved question (§77, bends_named_lens_saved).
+- A bend moves whatever a view drew round a focus (§68, projections_all_on), so it works on every view type and layout.
+  `bends.ts` holds the sums: `fisheye` (projection_fisheye), and `bent` and `unbent` for a point. `bentPoints` bends
+  SVG path data, and `bentSpace` and `spaceSeen` a drawing in space. Each bend is radial, the same in 2D and 3D.
+- `(r1:Render {bend: 'fisheye'})` picks it for the whole graph or a view; an old note's `lens` reads the same. The View
+  menu's Bend list picks another, held in `ViewState.bend`. Flat, `display/graph-view/bend-svg.ts` bends the card's
+  SVG round the mouse, else the selection. In space the view bends round the picked thing. The mini-map stays the
+  drawing as laid out.
+- `hyperbolic` (projection_hyperbolic) and `sphere` (projection_sphere) reach the whole drawing (`WHOLE_BENDS`). Its
   farthest box sits just inside the edge (`DISC_ROOM`). Flat, the disc is round the middle of the view, so a drag
   brings a new part there. In space it is a ball round the picked thing, else the drawing's middle.
-- Semantic zoom (`lens: 'semantic'`, projection_semantic_zoom) bends nothing. `semantic-zoom.ts` counts the things on
+- Semantic zoom (`bend: 'semantic'`, projection_semantic_zoom) bends nothing. `semantic-zoom.ts` counts the things on
   screen and picks a rung: the ladder of detail, then every property (`everyProperty`, shown by `ViewState.toRung`).
   `display/graph-view/semantic-zoom-view.ts` steps it once the zoom rests, only the way the person zoomed.
 - A headset (projection_spatial): where the device has one (WebXR), the view in space offers View in headset.

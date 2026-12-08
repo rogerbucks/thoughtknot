@@ -1,6 +1,6 @@
 // What the 3D view of a card's drawing takes as it opens, and what an open one offers (editor spec §53). The view
 // itself is space-view-panel.ts.
-import type { GraphDrawing, Lens, MiniMapSetting, Painter } from '@thoughtknot/core';
+import type { GraphDrawing, Bend, MiniMapSetting, Painter } from '@thoughtknot/core';
 import type { LayoutOptions } from '../../layouts/layout-options.ts';
 import type { SpaceMove } from '../../space-controls.ts';
 import type { Orbit } from '../../space-view.ts';
@@ -22,7 +22,7 @@ export interface SpaceOptions {
   sketch?: () => Sketch | null; // the drawings over the graph as shown now, none while hidden (§70)
   miniMap?: () => MiniMapSetting; // whether its mini-map shows, as the flat drawing's does (space_mini_map)
   painter?: Painter; // the fastest that may paint it, as its style graph's Render says (layout_concept_layers)
-  lens?: () => Lens | undefined; // what it is seen through, round the picked thing (projections_all_on)
+  bend?: () => Bend | undefined; // what it is seen through, round the picked thing (projections_all_on)
   moved?: (orbit: Orbit, screen?: SpaceScreen) => void; // the camera moved: semantic zoom and the levels follow it
   orbit?: Orbit; // drawn again in its card's place, the camera where the last left it (NEURO-7)
 }

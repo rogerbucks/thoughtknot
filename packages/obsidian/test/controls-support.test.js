@@ -46,7 +46,7 @@ describe('the View menu in every view', () => {
       await inCard(view, (el) => {
         assert.ok(menu(el), `${view} has a View menu`);
         assert.ok(el.querySelector('.thoughtknot-view-dock'), `${view} has the View dock`);
-        assert.ok(row(el, 'lens'), `${view} lists the lenses`);
+        assert.ok(row(el, 'bend'), `${view} lists the bends`);
       });
   });
 
@@ -58,9 +58,9 @@ describe('the View menu in every view', () => {
   // proves: view_options_everywhere
   test('Force offers the fisheye and semantic zoom, as a network does', async () => {
     await inCard('force', (el) => {
-      const lens = row(el, 'lens');
-      assert.ok(!lens.classList.contains('is-not-here'));
-      const select = lens.querySelector('select');
+      const bend = row(el, 'bend');
+      assert.ok(!bend.classList.contains('is-not-here'));
+      const select = bend.querySelector('select');
       assert.ok(!select.hasAttribute('disabled'));
       const options = select.querySelectorAll('option');
       assert.ok(!options.find((o) => o.getAttribute('value') === 'fisheye').hasAttribute('disabled'));
@@ -94,14 +94,14 @@ describe('the View menu in every view', () => {
   });
 
   // proves: view_options_everywhere
-  test('Matrix keeps the Lens row, greyed, saying why, never just gone', async () => {
+  test('Matrix keeps the Bend row, greyed, saying why, never just gone', async () => {
     await inCard('matrix', (el) => {
-      const lens = row(el, 'lens');
-      assert.ok(lens.classList.contains('is-not-here'));
-      assert.equal(lens.getAttribute('aria-disabled'), 'true');
-      assert.ok(lens.querySelector('select').hasAttribute('disabled'));
-      assert.match(lens.textContent, /rows and cells/);
-      assert.match(lens.getAttribute('title'), /Zoom in instead/);
+      const bend = row(el, 'bend');
+      assert.ok(bend.classList.contains('is-not-here'));
+      assert.equal(bend.getAttribute('aria-disabled'), 'true');
+      assert.ok(bend.querySelector('select').hasAttribute('disabled'));
+      assert.match(bend.textContent, /rows and cells/);
+      assert.match(bend.getAttribute('title'), /Zoom in instead/);
     });
   });
 

@@ -61,20 +61,22 @@ export {
   type Space,
 } from './render-choice.ts';
 export { VIEW_LAYERS, viewLayers, type ViewLayer, type ViewLayers } from './view-layers.ts';
-// lenses that bend what any view drew round a focus, flat and in space (§68, projections_all_on, projection_fisheye)
+// bends that move what any view drew round a focus, flat and in space (§68, projections_all_on, projection_fisheye;
+// §77, bends_named_lens_saved)
 export {
   FISHEYE_PX,
-  LENSES,
+  BEND_KINDS,
+  WHOLE_BENDS,
   bent,
   bentPoints,
   bentSpace,
+  bendRound,
   fisheye,
-  lensOf,
   spaceSeen,
   unbent,
-  type Lens,
+  type Bend,
   type Radial,
-} from './lenses.ts';
+} from './bends.ts';
 // what the work/personal boundary builds on (§40, packages/boundary): a setting's rules, a block written back, grants
 export { applyBoundary, type Bounded, type CorporateSetting, type Redaction } from './export-boundary.ts';
 export { gqlBlock } from './export-data-gql.ts';

@@ -38,8 +38,8 @@ export function greyNotHere(root: HTMLElement, menu: MenuToGrey, view: string): 
       if (why) greyed(row, why);
     }
     const semantic = off.get('semantic');
-    // semantic zoom is one of the Lens list's choices: greyed alone where the other lenses still work
-    const choice = menu.el.querySelector<HTMLSelectElement>(`[${OPTION_ATTRIBUTE}="lens"] select`);
+    // semantic zoom is one of the Bend list's choices: greyed alone where the other bends still work
+    const choice = menu.el.querySelector<HTMLSelectElement>(`[${OPTION_ATTRIBUTE}="bend"] select`);
     for (const o of semantic ? Array.from(choice?.querySelectorAll('option') ?? []) : [])
       if (o.getAttribute('value') === 'semantic') o.setAttribute('disabled', '');
   };
