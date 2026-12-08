@@ -1419,6 +1419,8 @@
       "edit_quick_line",
       "edit_ai_expand",
       "edit_undo",
+      "undo_button",
+      "undo_groups_moves",
       "edit_delete_asks",
       "edit_gestures"
     ]
