@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/view-support.test.js",
+  "test": "which view takes which option > takes the fisheye and the other bends in every view that draws things apart",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}

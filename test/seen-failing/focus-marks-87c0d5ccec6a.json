@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/focus-marks.test.js",
+  "test": "each change says what changed, and every listener hears it on the one event",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}
