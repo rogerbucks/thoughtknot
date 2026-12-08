@@ -121,7 +121,7 @@ export const STYLE_KEYS = {
 } satisfies Record<string, readonly string[]>;
 /**
  * Old keys a note may still hold, read as their new names and never offered as a fix. A Render's `lens` is its
- * `bend` (§77, bends_named_lens_saved), so old notes still read.
+ * `bend` (ES§77, bends_named_lens_saved), so old notes still read.
  */
 export const OLD_STYLE_KEYS: Readonly<Record<string, readonly string[]>> = { Render: ['lens'] };
 /** One of the kinds of thing a style graph holds. */

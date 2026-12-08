@@ -152,7 +152,7 @@ export function presetOf(raw: RawThing, names: StyledNames, out: Problem[]): Pre
 
 /**
  * The space, painter and bend of the whole graph or a view, checked (§68, layout_concept_layers): one or more. An old
- * note's `lens` is read as its bend (§77, bends_named_lens_saved).
+ * note's `lens` is read as its bend (ES§77, bends_named_lens_saved).
  */
 export function renderOf(raw: RawThing, names: StyledNames, out: Problem[]): Render | null {
   const r = reader(raw, names, out),

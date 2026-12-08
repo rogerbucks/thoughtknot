@@ -19,7 +19,7 @@ export const LENS_SOURCE_WORDS = {
   'trail.path-refused': 'A path needs at least one step, and no step may hold a vertical bar between spaces.',
   'watch.started': '{rule} now matches {things}.',
   'watch.stopped': '{rule} no longer matches {things}.',
-  // the Lenses screen: lenses over the whole vault, in Obsidian (§33, lenses_screen_opens and its kin)
+  // the Lenses screen: lenses over the whole vault, in Obsidian (ES§33, lenses_screen_opens and its kin)
   'lenses.title': 'Lenses',
   'lenses.open': 'Open lenses',
   'lenses.lens': 'Lens',
