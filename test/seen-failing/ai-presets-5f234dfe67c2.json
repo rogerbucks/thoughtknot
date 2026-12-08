@@ -1,0 +1,6 @@
+{
+  "file": "packages/obsidian/test/ai-presets.test.js",
+  "test": "plain http to another machine on the home network is refused, with the reason",
+  "seen_failing_first": false,
+  "evidence": "Pins the existing refusal of plain http to any address but this device, for a home network address, which the new presets rely on."
+}

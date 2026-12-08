@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 29 rules and 16 tests, with 65 links. A test shared by two sections is listed
+This section holds 31 rules and 17 tests, with 69 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -140,6 +140,14 @@ app ai on device is a Requirement with section: "19", slice: 10, level: should, 
 app ai on device -> section 19 : part of
 app ai on device -> test app ai on device : proved by
 
+ai private remote presets is a Requirement with section: "19", slice: 10, level: must, rule: "The model presets must include LM Studio and Ollama on another of the user's machines, each marked private and filled with an example https address the user replaces with their own, such as a Tailscale name. No address or name of any real machine may be built in, and plain http must still be refused for any address but this device (ai_private_is_own) (Roger, 8 Dec 2026)."
+ai private remote presets -> section 19 : part of
+ai private remote presets -> test ai remote presets : proved by
+
+ai reach explained is a Requirement with section: "19", slice: 10, level: must, rule: "Where models are set up, the settings must say in plain words how to make a model on a computer reachable from a phone: a Tailscale name served over https in front of LM Studio or Ollama, with the phone in the same tailnet. A docs page must give the steps, and the test of an address must say plainly whether it answered and send no note (user_models) (Roger, 8 Dec 2026)."
+ai reach explained -> section 19 : part of
+ai reach explained -> test ai remote presets : proved by
+
 // the tests that prove them
 test ai is a Test with proves: "requests go only where and when the user says, within each model ceiling, and come back as proposals", file: "packages/core/test/ai.test.js, packages/core/test/ai-request.test.js, packages/obsidian/test/ai.test.js, test/ai-disclosed.test.js", where: repo, status: written
 test ai matrix is a Test with proves: "where the vault keeps a destination matrix, each model's ceiling defaults to it", file: packages/core/test/ai-matrix.test.js, where: repo, status: written
@@ -157,4 +165,5 @@ test app ai key keychain is a Test with proves: "a model's key is written to the
 test app ai send sheet is a Test with proves: "the send sheet shows exactly what will be sent and to which model, its buttons are 44 by 44, and nothing is sent until Send is tapped", file: packages/app/test/app-ai-send-sheet.test.js, where: repo, status: written
 test app ai record is a Test with proves: "each send on the phone is recorded on the device only, never in the vault or a synced store, and can be read from the More view", file: packages/app/test/app-ai-record.test.js, where: repo, status: written
 test app ai on device is a Test with proves: "an on-device model, where the phone offers one, is listed first and marked private, and where none is offered nothing changes", file: packages/app/test/app-ai-on-device.test.js, where: repo, status: written
+test ai remote presets is a Test with proves: "the presets for LM Studio and Ollama on another machine are private and at an example https address, plain http to another machine is refused, and the settings and docs page say how to reach the model from a phone", file: "packages/obsidian/test/ai-presets.test.js, test/private-model-docs.test.js", where: repo, status: written
 ```
