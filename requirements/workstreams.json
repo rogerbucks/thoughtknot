@@ -1461,6 +1461,8 @@
       "layout_drag_saves",
       "ai_two_reviewers",
       "ai_private_is_own",
+      "ai_private_remote_presets",
+      "ai_reach_explained",
       "ai_private_default",
       "ai_private_gets_note",
       "ai_public_names_only",

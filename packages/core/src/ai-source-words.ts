@@ -100,6 +100,14 @@ export const AI_SOURCE_WORDS = {
   'models.preset.grok': 'Grok',
   'models.preset.chatgpt': 'ChatGPT',
   'models.preset.lmstudio': 'LM Studio (your own, private)',
+  'models.preset.lmstudio-remote': 'LM Studio on another of your machines (private)',
+  'models.preset.ollama-remote': 'Ollama on another of your machines (private)',
+  'models.reach': 'Reach a model on your Mac from your phone',
+  'models.reach.help':
+    'A phone cannot reach localhost on your Mac. Put Tailscale on both devices, and join the same tailnet. ' +
+    'On the Mac, run tailscale serve in front of LM Studio or Ollama, so it answers over https. ' +
+    'Then choose its preset, replace the example address with yours, and press Test connection. ' +
+    'The steps are in docs/private-model-from-phone.md.',
   'models.no-row': 'None: use the ceiling',
   'models.unmatched': ' (flagged: matches no classification)',
   'models.row-gone':
