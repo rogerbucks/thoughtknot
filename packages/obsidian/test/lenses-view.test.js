@@ -62,7 +62,7 @@ describe('the Now lens on the screen (lenses_now_home)', () => {
       const why = screen(env)
         .querySelectorAll('.thoughtknot-lens-why')
         .map((w) => w.textContent);
-      assert.deepEqual(why, ['Overdue', 'Due soon', 'Open question']);
+      assert.deepEqual(why, ['Past its due date', 'Due soon', 'Open question']);
       assert.deepEqual(env.state.requests, [], 'no request of any kind');
     } finally {
       env.uninstall();

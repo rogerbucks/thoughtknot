@@ -10,7 +10,7 @@
 // A bend is radial: a point at a distance from the focus goes to another distance, the same way. So it bends and
 // unbends alike in two dimensions and in three. A tap on a bent drawing is found where it was drawn. Host-free, pure.
 //
-// These were called lenses until 8 Dec 2026 (§77, bends_named_lens_saved). A lens now means only a saved question.
+// These were called lenses until 8 Dec 2026 (ES§77, bends_named_lens_saved). A lens now means only a saved question.
 import { middleOf } from './space-view.ts';
 import type { Block, SpaceMarks, Vec3 } from './space-view.ts';
 

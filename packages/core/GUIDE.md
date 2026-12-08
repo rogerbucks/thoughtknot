@@ -989,7 +989,7 @@ never data.
 
 #### Bends
 
-- They were called lenses until 8 Dec 2026. A lens now means only a saved question (§77, bends_named_lens_saved).
+- They were called lenses until 8 Dec 2026. A lens now means only a saved question (ES§77, bends_named_lens_saved).
 - A bend moves whatever a view drew round a focus (§68, projections_all_on), so it works on every view type and layout.
   `bends.ts` holds the sums: `fisheye` (projection_fisheye), and `bent` and `unbent` for a point. `bentPoints` bends
   SVG path data, and `bentSpace` and `spaceSeen` a drawing in space. Each bend is radial, the same in 2D and 3D.

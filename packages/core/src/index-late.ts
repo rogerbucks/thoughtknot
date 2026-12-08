@@ -1,5 +1,4 @@
-// The newest names the core's entry exports: the lenses (editor spec §33), and what Wave 10 adds after them. Kept apart
-// from index.ts so each file stays short.
+// The newest names the core's entry exports: the lenses (editor spec §33) and Wave 10's. Kept apart from index.ts.
 export {
   acceptLens,
   lensLibrary,
@@ -61,12 +60,10 @@ export {
   type Space,
 } from './render-choice.ts';
 export { VIEW_LAYERS, viewLayers, type ViewLayer, type ViewLayers } from './view-layers.ts';
-// bends that move what any view drew round a focus, flat and in space (§68, projections_all_on, projection_fisheye;
-// §77, bends_named_lens_saved)
+// bends round a focus, flat and in space (§68, projections_all_on; ES§77, bends_named_lens_saved)
 export {
   FISHEYE_PX,
   BEND_KINDS,
-  WHOLE_BENDS,
   bent,
   bentPoints,
   bentSpace,
@@ -100,3 +97,4 @@ export {
 // graphs kept in a GitHub repository (§48)
 export * from './index-repo.ts';
 export * from './index-storage.ts';
+export * from './index-vault-lenses.ts';

@@ -139,6 +139,8 @@ export const KEPT = {
   ],
   // compared with the purpose a person typed for each model in the settings, never shown
   'packages/obsidian/src/ai/model-row.ts': ['Proposing changes'],
+  // a status value written into a note's properties, as the person's own notes write it; data, not the app's words
+  'packages/obsidian/src/lenses/lens-cards.ts': ['in progress'],
   // said once in the console, for a developer
   'packages/obsidian/src/layout-worker/layout-worker.ts': [
     'ThoughtKnot: web workers cannot run here, so graphs are laid out on the main thread, with lower size limits. A slow layout cannot be stopped there.',

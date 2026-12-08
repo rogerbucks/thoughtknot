@@ -1,7 +1,7 @@
 """The space, painter and bend of a graph or a view in the style graph (editor spec §68,
 layout_concept_layers), checked. The core's style-choice-checks.ts renderOf, as far as its
 problems go. graph_svg draws flat and paints SVG, so it uses neither; but a note's Render line
-gets the same problems here as there. An old note's `lens` is read as its bend (§77,
+gets the same problems here as there. An old note's `lens` is read as its bend (editor spec §77,
 bends_named_lens_saved)."""
 
 from __future__ import annotations

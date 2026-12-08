@@ -32,7 +32,7 @@ describe('the fisheye and its kin are bends (bends_named_lens_saved)', () => {
   test('the code names them bends, and lens is left to the saved question', () => {
     assert.ok(existsSync(new URL('../packages/core/src/bends.ts', import.meta.url)), 'bends.ts holds the sums');
     assert.ok(!existsSync(new URL('../packages/core/src/lenses.ts', import.meta.url)), 'lenses.ts is gone');
-    for (const name of ['BEND_KINDS', 'WHOLE_BENDS', 'bendRound']) assert.ok(name in core, `${name} is exported`);
+    for (const name of ['BEND_KINDS', 'bendRound']) assert.ok(name in core, `${name} is exported`);
     for (const name of ['LENSES', 'WHOLE_LENSES', 'lensOf']) assert.ok(!(name in core), `${name} is not`);
     assert.deepEqual([...core.BEND_KINDS], ['none', 'fisheye', 'hyperbolic', 'sphere', 'semantic']);
     assert.equal(typeof core.lensLibrary, 'function', 'a lens is still a saved question');

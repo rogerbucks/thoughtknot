@@ -5927,6 +5927,7 @@ img.thoughtknot-picture-hidden,
 .thoughtknot-lenses-view.is-active {
   background-color: var(--gn-accent);
   color: var(--gn-text-on-accent);
+  font-weight: var(--gn-font-weight-semibold);
 }
 .thoughtknot-lenses-body {
   flex: 1 1 auto;
@@ -6003,9 +6004,11 @@ img.thoughtknot-picture-hidden,
 }
 .thoughtknot-lens-why.is-overdue {
   color: var(--gn-text-error);
+  font-weight: var(--gn-font-weight-semibold);
 }
 .thoughtknot-lens-why.is-due-soon {
   color: var(--gn-text-warning);
+  border-style: dashed;
 }
 .thoughtknot-lens-card-value {
   max-width: 100%;
@@ -6031,10 +6034,8 @@ img.thoughtknot-picture-hidden,
   border-radius: var(--gn-radius-m);
 }
 .thoughtknot-lens-chip-label {
-  max-width: 14em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .thoughtknot-lens-chooser {
   display: flex;
@@ -6059,7 +6060,7 @@ img.thoughtknot-picture-hidden,
   position: absolute;
   bottom: 100%;
   inset-inline-start: var(--gn-space-3);
-  width: min(22em, calc(100% - 2 * var(--gn-space-3)));
+  max-width: min(22em, calc(100% - 2 * var(--gn-space-3)));
   max-height: 50vh;
   overflow-y: auto;
   border-radius: var(--gn-radius-m);

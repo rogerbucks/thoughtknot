@@ -305,7 +305,7 @@
     {
       "title": "Wave 16b · lenses: the first slice of the screen",
       "start": "2026-12-08",
-      "end": "2026-12-10",
+      "end": "2026-12-08",
       "estimate": true,
       "workstreams": [
         "LN1",
@@ -321,12 +321,18 @@
     {
       "title": "Wave 17 · Held: calculated values and the table view",
       "held": true,
-      "start": "2026-12-07",
+      "start": "2026-12-09",
       "end": "2026-12-09",
       "estimate": true,
       "workstreams": [
         "CV1"
-      ]
+      ],
+      "earlier_plan": {
+        "start": "2026-12-07",
+        "end": "2026-12-09",
+        "replaced": "2026-12-08",
+        "why": "Wave 16b, the Lenses screen, took 8 Dec 2026"
+      }
     },
     {
       "title": "Wave 17a · Held: logic models",

@@ -3,10 +3,9 @@
 // person narrows it with chips at the bottom, switches between a list and a board, and changes a note's status on its
 // card. Save lens keeps the question as a small note that syncs. The screen reads the metadata cache only, and never
 // calls an AI (never_in_background). It is a view of the plugin's own, not a Bases view.
-import { ItemView, Notice, Platform, TFile } from 'obsidian';
+import { ItemView, Notice, Platform } from 'obsidian';
 import type { ViewStateResult } from 'obsidian';
 import {
-  LENS_FOLDER,
   LENS_VIEWS,
   blankLens,
   filterChoices,
@@ -21,6 +20,7 @@ import {
 } from '@thoughtknot/core';
 import type { NoteIndex, VaultLens } from '@thoughtknot/core';
 import { writeProperty } from '../reading-view-metadata';
+import { vaultNotes } from '../storage/plugin-notes';
 import { closeChooser, drawChips, openChooser } from './lens-chips';
 import { drawBoard, drawList } from './lens-cards';
 import type { CardsHost, LensItem } from './lens-cards';
@@ -240,14 +240,11 @@ export class LensesView extends ItemView {
 
   /** Saves the lens shown as a note named `name` in the lenses folder, replacing one of that name. */
   private async save(name: string): Promise<void> {
-    const { vault } = this.app;
     const path = lensPath(name),
       text = lensNoteText({ ...this.lens, name }, word('lenses.note-said'));
     try {
-      if (!vault.getFolderByPath(LENS_FOLDER)) await vault.createFolder(LENS_FOLDER);
-      const file = vault.getFileByPath(path);
-      if (file instanceof TFile) await vault.process(file, () => text);
-      else await vault.create(path, text);
+      const done = await vaultNotes(this.app).write(path, text); // the one storage, which makes the folder if need be
+      if (!done.ok) throw new Error(done.reason);
       this.saved = path;
       this.lens = { ...this.lens, name };
       new Notice(word('lenses.saved', { name }));
