@@ -7,7 +7,7 @@ It is one product with several ways in. The Obsidian plugin works now, on deskto
 a VS Code plugin and a JavaScript library come next.
 
 <!-- readme:status -->
-**Status: in development.** It is not in the community plugin directory yet. It is built in ten slices. Slices 1 to 8 are done, and slice 9 is in progress.
+**Status: in development.** It is not in the community plugin directory yet. It is built in ten slices. Slices 1 to 9 are done, and slice 10 is in progress.
 <!-- /readme:status -->
 
 ## At a glance
