@@ -109,3 +109,149 @@ test('every edit undoes in turn, last first, long after the toast; redo does it 
     uninstall();
   }
 });
+
+// proves: undo_button
+test('once the toast has gone, Undo and Redo stay on a drawing that can be written, 44 points on touch', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { fakeDocument, installGlobals } = await import('../../obsidian/test/host/fake-dom.js');
+  const doc = fakeDocument(800),
+    uninstall = installGlobals(doc);
+  const now = Date.now;
+  try {
+    const { MoveUndo, UNDO_MS } = await import('../src/display/graph-view/move-undo.ts');
+    const vp = doc.createElement('div');
+    let writable = true;
+    const u = new MoveUndo(vp, 'kept', () => writable);
+    const toastOf = (el) => el.querySelector('.thoughtknot-undo-toast');
+    const shown = (el, q) => !el.querySelector(q).classList.contains('is-hidden');
+    assert.equal(toastOf(vp), null, 'nothing to undo, no buttons');
+    let undone = 0,
+      redone = 0;
+    u.offer(
+      'Added Risk',
+      () => undone++,
+      () => redone++,
+    );
+    u.forget(); // the toast's time is up
+    const toast = toastOf(vp);
+    assert.ok(!toast.classList.contains('is-hidden'), 'the buttons stay after the toast');
+    assert.ok(toast.classList.contains('is-quiet'), 'without its words');
+    assert.ok(shown(vp, '.thoughtknot-undo'), 'Undo is offered');
+    assert.ok(!shown(vp, '.thoughtknot-redo'), 'no Redo before an undo');
+    toast.querySelector('.thoughtknot-undo').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(undone, 1, 'a tap undoes, with no keyboard');
+    u.forget();
+    assert.ok(!toastOf(vp).classList.contains('is-hidden'));
+    assert.ok(!shown(vp, '.thoughtknot-undo'), 'nothing left to undo');
+    assert.ok(shown(vp, '.thoughtknot-redo'), 'Redo is offered');
+    toastOf(vp).querySelector('.thoughtknot-redo').click();
+    await Promise.resolve();
+    await Promise.resolve();
+    assert.equal(redone, 1);
+    // the card drawn again, long after: its buttons are there from the start
+    Date.now = () => now() + UNDO_MS * 10;
+    const vp2 = doc.createElement('div');
+    new MoveUndo(vp2, 'kept', () => true);
+    assert.ok(toastOf(vp2).classList.contains('is-quiet'));
+    assert.ok(!toastOf(vp2).classList.contains('is-hidden'), 'in the card drawn again');
+    // a card only read shows none, nor does a graph with nothing done
+    const read = doc.createElement('div');
+    new MoveUndo(read, 'kept', () => false);
+    assert.equal(toastOf(read), null, 'none where the card is only read');
+    writable = false;
+    u.forget();
+    assert.ok(toastOf(vp).classList.contains('is-hidden'), 'gone once the card can no longer be written');
+    const none = doc.createElement('div');
+    new MoveUndo(none, 'untouched', () => true);
+    assert.equal(toastOf(none), null);
+    u.forget();
+    // on a touch screen each button is 44 points or more
+    const css = readFileSync(new URL('../../../styles.css', import.meta.url), 'utf8');
+    const touch = css.match(/@media \(pointer: coarse\) \{\s*\.thoughtknot-undo-toast > button \{([^}]*)\}/);
+    assert.ok(touch, 'styles.css sizes the undo buttons for touch');
+    assert.match(touch[1], /min-width: 44px/);
+    assert.match(touch[1], /min-height: 44px/);
+  } finally {
+    Date.now = now;
+    uninstall();
+  }
+});
+
+// proves: undo_groups_moves
+test('moves of one thing a moment apart are one step; other edits, or later ones, are steps of their own', async () => {
+  const { fakeDocument, installGlobals } = await import('../../obsidian/test/host/fake-dom.js');
+  const doc = fakeDocument(800),
+    uninstall = installGlobals(doc);
+  const now = Date.now;
+  try {
+    const { MoveUndo, UNDO_GROUP_MS } = await import('../src/display/graph-view/move-undo.ts');
+    const u = new MoveUndo(doc.createElement('div'), 'burst');
+    // the block's text, written by each edit and put back exactly by its undo
+    const first = "(ann:Person {name: 'Ann'})";
+    let text = first,
+      t = now();
+    Date.now = () => t;
+    const edit = (to, group, after = 300) => {
+      t += after;
+      const was = text;
+      text = to;
+      u.offer(
+        `Moved: ${to}`,
+        async () => {
+          await Promise.resolve();
+          text = was;
+        },
+        async () => {
+          await Promise.resolve();
+          text = to;
+        },
+        group,
+      );
+    };
+    const settle = async () => {
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    };
+    edit('A1', 'move ann');
+    edit('A2', 'move ann');
+    edit('A3', 'move ann');
+    edit('B1', 'move bob');
+    edit('B2', 'move bob', UNDO_GROUP_MS + 1);
+    edit('R1');
+    edit('R2');
+    assert.equal(u.undo(), true);
+    await settle();
+    assert.equal(text, 'R1', 'an edit with no group is a step of its own');
+    u.undo();
+    await settle();
+    assert.equal(text, 'B2');
+    u.undo();
+    await settle();
+    assert.equal(text, 'B1', 'a move long after the last is a step of its own');
+    u.undo();
+    await settle();
+    assert.equal(text, 'A3', 'a move of another thing is a step of its own');
+    u.undo();
+    await settle();
+    assert.equal(text, first, 'one Undo takes back the burst of moves of one thing, to the text exactly');
+    assert.equal(u.undo(), false, 'nothing more');
+    u.redo();
+    await settle();
+    assert.equal(text, 'A3', 'one Redo does the burst again');
+    u.redo();
+    await settle();
+    assert.equal(text, 'B1');
+    // an undone step is never joined by a move after it
+    u.undo();
+    await settle();
+    edit('A4', 'move ann', 10);
+    u.undo();
+    await settle();
+    assert.equal(text, 'A3');
+    u.forget();
+  } finally {
+    Date.now = now;
+    uninstall();
+  }
+});
