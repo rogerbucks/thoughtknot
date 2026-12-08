@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Makes the prompt pack from the format guide (editor spec §80, prompt_pack_current). The pack is for an assistant that
 // cannot run code: a Microsoft 365 Copilot agent, a Gemini Gem or a custom GPT. It is two files:
-// - packages/prompt-pack/instructions.md: pasted into the assistant's instructions box. At most 8,000 characters, the
+// - docs/prompt-pack/instructions.md: pasted into the assistant's instructions box. At most 8,000 characters, the
 //   smallest published limit (wiki/Prompt-pack-for-assistants.md names the sources).
-// - packages/prompt-pack/reference.md: attached as a knowledge file. The format rules and worked examples.
+// - docs/prompt-pack/reference.md: attached as a knowledge file. The format rules and worked examples.
 //
 // The one source of the format is the guide, python/graph_spec/conformance/Standards/How to write a graph note.md.
 // From it this script takes the writing rules, the common failures and the example graph blocks. The framing words are
-// in packages/prompt-pack/templates/. Only the guide and the templates are edited. The two files are made, never
+// in docs/prompt-pack/templates/. Only the guide and the templates are edited. The two files are made, never
 // hand-edited, and each opens with a banner that says so.
 //
 //   node scripts/prompt-pack.mjs            write the two files
@@ -21,12 +21,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const SOURCE = 'python/graph_spec/conformance/Standards/How to write a graph note.md';
 export const GENERATOR = 'scripts/prompt-pack.mjs';
 export const OUTPUTS = {
-  instructions: 'packages/prompt-pack/instructions.md',
-  reference: 'packages/prompt-pack/reference.md',
+  instructions: 'docs/prompt-pack/instructions.md',
+  reference: 'docs/prompt-pack/reference.md',
 };
 export const TEMPLATES = {
-  instructions: 'packages/prompt-pack/templates/instructions.template.md',
-  reference: 'packages/prompt-pack/templates/reference.template.md',
+  instructions: 'docs/prompt-pack/templates/instructions.template.md',
+  reference: 'docs/prompt-pack/templates/reference.template.md',
 };
 export const PAGE = 'wiki/Prompt-pack-for-assistants.md';
 /** The smallest published instruction limit: Microsoft 365 Copilot agents and custom GPTs both allow 8,000 characters. */
@@ -96,7 +96,7 @@ export function guideMistakes(guide) {
 export function banner(guide) {
   const sha = createHash('sha256').update(guide).digest('hex').slice(0, 12);
   const name = SOURCE.split('/').pop();
-  return `<!-- Do not edit: made by ${GENERATOR} from "${name}" (digest ${sha}). Change the guide or packages/prompt-pack/templates/, then run: node ${GENERATOR} -->`;
+  return `<!-- Do not edit: made by ${GENERATOR} from "${name}" (digest ${sha}). Change the guide or docs/prompt-pack/templates/, then run: node ${GENERATOR} -->`;
 }
 
 /** The two files, made from the guide and the templates. */

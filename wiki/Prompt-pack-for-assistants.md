@@ -11,7 +11,7 @@ Microsoft 365 Copilot agent, a Google Gemini Gem and a ChatGPT custom GPT.
 - **`reference.md`** is the knowledge file. It holds the format rules and nine worked examples: reading, writing and
   editing.
 
-Both files are in `packages/prompt-pack/` in the repository. They are made from the one format guide by
+Both files are in `docs/prompt-pack/` in the repository. They are made from the one format guide by
 `scripts/prompt-pack.mjs`. Never edit them by hand. Each opens with a banner that says so. A test fails when they are
 out of date.
 

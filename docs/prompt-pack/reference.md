@@ -1,4 +1,4 @@
-<!-- Do not edit: made by scripts/prompt-pack.mjs from "How to write a graph note.md" (digest 43679a3fda5a). Change the guide or packages/prompt-pack/templates/, then run: node scripts/prompt-pack.mjs -->
+<!-- Do not edit: made by scripts/prompt-pack.mjs from "How to write a graph note.md" (digest 43679a3fda5a). Change the guide or docs/prompt-pack/templates/, then run: node scripts/prompt-pack.mjs -->
 
 # ThoughtKnot graph blocks: rules and worked examples
 
