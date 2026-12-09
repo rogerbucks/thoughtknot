@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/view-support.test.js",
+  "test": "which view takes which option > covers every diagram type with a View menu and every view drawn as marks",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}

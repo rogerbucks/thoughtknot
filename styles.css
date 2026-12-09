@@ -5716,7 +5716,7 @@ img.thoughtknot-picture-hidden,
   .thoughtknot-view-menu :is(.thoughtknot-switch-hint, .thoughtknot-switch-state):not(.thoughtknot-own-hint) {
     display: none;
   }
-  .thoughtknot-view-menu > .thoughtknot-lens-choice,
+  .thoughtknot-view-menu > .thoughtknot-bend-choice,
   .thoughtknot-view-tuning > .thoughtknot-layout-choice {
     display: flex;
     align-items: center;
@@ -5907,4 +5907,191 @@ img.thoughtknot-picture-hidden,
 .cm-line.thoughtknot-ai-group {
   border-inline-start: 2px solid var(--gn-border-hover);
   padding-inline-start: var(--gn-space-2);
+}
+
+/* The Lenses screen (editor spec §33, lenses_phone_first): phone first. Every target is at least 44px, nothing scrolls
+   sideways, and the chips sit at the bottom where a thumb reaches. A desktop gets the same screen with more room. */
+.thoughtknot-lenses {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gn-space-2);
+  overflow-x: hidden;
+  max-width: 100%;
+  padding: var(--gn-space-3);
+  padding-bottom: 0;
+}
+.thoughtknot-lenses button,
+.thoughtknot-lenses select,
+.thoughtknot-lenses input {
+  min-height: 44px;
+  min-width: 44px;
+}
+.thoughtknot-lenses-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gn-space-2);
+}
+.thoughtknot-lenses-pick {
+  flex: 1 1 10em;
+  min-width: 0;
+}
+.thoughtknot-lenses-views {
+  display: flex;
+  gap: var(--gn-space-1);
+}
+.thoughtknot-lenses-view.is-active {
+  background-color: var(--gn-accent);
+  color: var(--gn-text-on-accent);
+  font-weight: var(--gn-font-weight-semibold);
+}
+.thoughtknot-lenses-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.thoughtknot-lenses-count,
+.thoughtknot-lenses-empty {
+  color: var(--gn-text-muted);
+  font-size: var(--gn-font-size-s);
+}
+.thoughtknot-lens-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gn-space-2);
+}
+.thoughtknot-lens-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16em), 1fr));
+  gap: var(--gn-space-3);
+}
+.thoughtknot-lens-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gn-space-2);
+  min-width: 0;
+}
+.thoughtknot-lens-column-head {
+  display: flex;
+  justify-content: space-between;
+  font-weight: var(--gn-font-weight-semibold);
+}
+.thoughtknot-lens-count {
+  color: var(--gn-text-muted);
+}
+.thoughtknot-lens-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gn-space-1) var(--gn-space-2);
+  min-height: 44px;
+  min-width: 0;
+  padding: var(--gn-space-2) var(--gn-space-3);
+  border: 1px solid var(--gn-border);
+  border-radius: var(--gn-radius-m);
+  background-color: var(--gn-bg);
+  cursor: pointer;
+}
+.thoughtknot-lens-card:hover {
+  background-color: var(--gn-bg-hover);
+}
+.thoughtknot-lens-card:focus-visible {
+  outline: 2px solid var(--gn-border-focus);
+}
+.thoughtknot-lens-card-title {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: var(--gn-font-weight-semibold);
+}
+.thoughtknot-lens-card-meta {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  gap: var(--gn-space-1);
+  min-width: 0;
+  color: var(--gn-text-muted);
+  font-size: var(--gn-font-size-s);
+  overflow-wrap: anywhere;
+}
+.thoughtknot-lens-why {
+  padding: 0 var(--gn-space-1);
+  border: 1px solid var(--gn-border);
+  border-radius: var(--gn-radius-s);
+}
+.thoughtknot-lens-why.is-overdue {
+  color: var(--gn-text-error);
+  font-weight: var(--gn-font-weight-semibold);
+}
+.thoughtknot-lens-why.is-due-soon {
+  color: var(--gn-text-warning);
+  border-style: dashed;
+}
+.thoughtknot-lens-card-value {
+  max-width: 100%;
+}
+.thoughtknot-lenses-foot {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * var(--gn-space-3));
+  padding: var(--gn-space-2) var(--gn-space-3);
+  padding-bottom: calc(var(--gn-space-2) + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--gn-border);
+  background-color: var(--gn-bg);
+}
+.thoughtknot-lens-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gn-space-2);
+}
+.thoughtknot-lens-chip.is-applied {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--gn-accent);
+  border-radius: var(--gn-radius-m);
+}
+.thoughtknot-lens-chip-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.thoughtknot-lens-chooser {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gn-space-2);
+  padding: var(--gn-space-3);
+  border: 1px solid var(--gn-border);
+  background-color: var(--gn-bg);
+  box-shadow: var(--gn-shadow-l);
+  z-index: var(--gn-layer-popover);
+}
+.thoughtknot-lens-sheet {
+  position: fixed;
+  inset-inline: 0;
+  bottom: 0;
+  max-height: 70vh;
+  overflow-y: auto;
+  padding-bottom: calc(var(--gn-space-3) + env(safe-area-inset-bottom));
+  border-radius: var(--gn-radius-m) var(--gn-radius-m) 0 0;
+}
+.thoughtknot-lens-popover {
+  position: absolute;
+  bottom: 100%;
+  inset-inline-start: var(--gn-space-3);
+  max-width: min(22em, calc(100% - 2 * var(--gn-space-3)));
+  max-height: 50vh;
+  overflow-y: auto;
+  border-radius: var(--gn-radius-m);
+}
+.thoughtknot-lens-chooser-title {
+  margin: 0;
+  font-size: var(--gn-font-size-l);
+}
+.thoughtknot-lens-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gn-space-1);
+}
+.thoughtknot-lens-choice {
+  justify-content: flex-start;
+  width: 100%;
+  overflow-wrap: anywhere;
 }

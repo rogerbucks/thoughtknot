@@ -1,24 +1,24 @@
-// A card's flat drawing seen through a lens (editor spec §68, projections_all_on, projection_fisheye). The View menu
-// picks the lens, else the style graph's Render. A fisheye follows the mouse; a finger, a pen, the keyboard, and
+// A card's flat drawing seen through a bend (editor spec §68, projections_all_on, projection_fisheye). The View menu
+// picks the bend, else the style graph's Render. A fisheye follows the mouse; a finger, a pen, the keyboard, and
 // motion kept still follow the selection instead. A new focus glides there, unless motion is to be still. Each box
-// moves to where the lens sees its middle, enlarged as the lens enlarges there. Each link, its arrowhead, its words and
+// moves to where the bend sees its middle, enlarged as the bend enlarges there. Each link, its arrowhead, its words and
 // each group's outline are bent point by point. The mini-map stays a copy of the drawing as laid out, so the whole is
-// always in view (ethos principle 8). The sums are in lenses.ts.
+// always in view (ethos principle 8). The sums are in bends.ts.
 //
 // Nothing moves while the drawing is held, or while it glides to a new layout: a box under a finger stays put.
 import {
   DISC_ROOM,
   FISHEYE_PX,
   FISHEYE_SHARE,
-  LENSES,
-  WHOLE_LENSES,
+  BEND_KINDS,
+  WHOLE_BENDS,
   bent,
   bentPoints,
   heldBy,
-  lensOf,
+  bendRound,
   pointsBox,
-} from '../../lenses.ts';
-import type { HeldBox, Lens, Radial } from '../../lenses.ts';
+} from '../../bends.ts';
+import type { HeldBox, Bend, Radial } from '../../bends.ts';
 import { GLIDE_MOST, LAYOUT_GLIDE_MS, easeGlide } from '../../layout-glide.ts';
 import type { ViewState } from '../../view-switches.ts';
 import { word } from '../../words.ts';
@@ -30,36 +30,36 @@ import { changeOf, MARKED, tellChanged } from './focus-marks.ts';
 import { boxIn } from './taps.ts';
 import type { Taps } from './taps.ts';
 
-/** Each card's lens, by its drawing, so the view in space can ask for the drawing as drawn before it reads it. */
-const lenses = new WeakMap<SVGSVGElement, LensSvg>();
+/** Each card's bend, by its drawing, so the view in space can ask for the drawing as drawn before it reads it. */
+const bends = new WeakMap<SVGSVGElement, BendSvg>();
 
 /** The drawing `svg` as drawn, unbent, while the view in space lies over it: that view reads it, and bends itself. */
 export function flatAgain(svg: SVGSVGElement): void {
-  lenses.get(svg)?.putAllBack();
+  bends.get(svg)?.putAllBack();
 }
 
-/** The Lens row names the options it holds, so a view that cannot take one greys it out (view-support.ts). */
-const LENS_ROW = { 'data-option': 'lens' };
+/** The Bend row names the options it holds, so a view that cannot take one greys it out (view-support.ts). */
+const BEND_ROW = { 'data-option': 'bend' };
 
-/** What a lens asks of its card. */
-export interface LensHost {
+/** What a bend asks of its card. */
+export interface BendHost {
   svg: () => SVGSVGElement | null;
   viewport: HTMLElement;
   zoom: () => Zoom;
   taps: Taps;
-  /** The lens the graph's Render sets, if the View menu picks none. */
-  written?: Lens;
-  /** The View menu's state, which holds the lens it picks; none for a card with no View menu. */
+  /** The bend the graph's Render sets, if the View menu picks none. */
+  written?: Bend;
+  /** The View menu's state, which holds the bend it picks; none for a card with no View menu. */
   state?: ViewState;
   /** The key of what is selected, if anything. */
   selected: () => string | null;
-  /** Whether the view drawn can take lens `l`; one it cannot bends nothing. Every lens, when not given. */
-  allowed?: (l: Lens) => boolean;
+  /** Whether the view drawn can take bend `l`; one it cannot bends nothing. Every bend, when not given. */
+  allowed?: (l: Bend) => boolean;
 }
 
-/** The attributes a lens bends: points, and where words and round shapes are. */
+/** The attributes a bend bends: points, and where words and round shapes are. */
 const BENT = ['d', 'points', 'x', 'y', 'cx', 'cy'] as const;
-/** The parts of a drawing a lens bends point by point: each link and each group's outline. */
+/** The parts of a drawing a bend bends point by point: each link and each group's outline. */
 const LINED = 'g.edge, g.cluster';
 
 /** A drawing's top group's scale and shift: a point inside it is at `scale × (p + shift)` in the drawing's units. */
@@ -101,9 +101,9 @@ function arrowHolder(points: string, held: ReturnType<typeof heldBy>): number {
   return -1;
 }
 
-/** A card's lens: what it bends, round which focus, and the drawing's parts as drawn, kept to bend again. */
-export class LensSvg {
-  private readonly host: LensHost;
+/** A card's bend: what it bends, round which focus, and the drawing's parts as drawn, kept to bend again. */
+export class BendSvg {
+  private readonly host: BendHost;
   /** The focus, in the drawing's units, and where it glides from while it moves to a new one. */
   private focus: { x: number; y: number } | null = null;
   private from: { x: number; y: number } | null = null;
@@ -111,31 +111,31 @@ export class LensSvg {
   /** What the focus follows last: the pointer, or the selected thing, by its key. */
   private pointer = false;
   private following: string | null = null;
-  /** Each part's attributes as drawn, before any lens, so each bend starts from the drawing itself. */
+  /** Each part's attributes as drawn, before any bend, so each bend starts from the drawing itself. */
   private drawn = new WeakMap<Element, Map<string, string | null>>();
   /** Each box as drawn, its middle and half size, read once. */
   private middles = new WeakMap<Element, HeldBox | null>();
-  /** The parts bent last time, put back once the lens no longer reaches them. */
+  /** The parts bent last time, put back once the bend no longer reaches them. */
   private bentLast = new Set<Element>();
   private held = false;
   private still = 0;
   private asked = false;
 
-  /** For the card (which owns its listeners) and what the lens asks of it. */
-  constructor(card: Lifecycle, host: LensHost) {
+  /** For the card (which owns its listeners) and what the bend asks of it. */
+  constructor(card: Lifecycle, host: BendHost) {
     this.host = host;
     const vp = host.viewport,
       svg = host.svg();
-    if (svg) lenses.set(svg, this);
-    // the selection changed, or what the focus fades: the lens follows it
-    if (svg) card.registerDomEvent(svg, MARKED, (e: Event) => changeOf(e) !== 'lens' && this.changed()); // not its own
+    if (svg) bends.set(svg, this);
+    // the selection changed, or what the focus fades: the bend follows it
+    if (svg) card.registerDomEvent(svg, MARKED, (e: Event) => changeOf(e) !== 'bend' && this.changed()); // not its own
     card.registerDomEvent(vp, 'pointerdown', () => (this.held = true));
     for (const type of ['pointerup', 'pointercancel'] as const)
       card.registerDomEvent(vp, type, () => ((this.held = false), this.again()));
     card.registerDomEvent(vp, 'pointermove', (e: PointerEvent) => {
-      // a mouse leads the lens; a finger or pen picks, and the lens follows what is picked
+      // a mouse leads the bend; a finger or pen picks, and the bend follows what is picked
       if (e.pointerType !== 'mouse' || e.buttons || this.held || reducedMotion(vp.win) || this.big()) return;
-      if (WHOLE_LENSES.has(this.lens)) return; // a disc stays round the middle of the view: a drag moves it there
+      if (WHOLE_BENDS.has(this.bend)) return; // a disc stays round the middle of the view: a drag moves it there
       const r = vp.getBoundingClientRect(),
         at = host.taps.toDrawing({ x: e.clientX - r.left, y: e.clientY - r.top }, host.zoom().view());
       if (!at) return;
@@ -144,33 +144,33 @@ export class LensSvg {
     });
   }
 
-  /** The lens the drawing is seen through: the View menu's, else the style graph's. */
-  get lens(): Lens {
-    const l = this.host.state?.lens ?? this.host.written ?? 'none';
+  /** The bend the drawing is seen through: the View menu's, else the style graph's. */
+  get bend(): Bend {
+    const l = this.host.state?.bend ?? this.host.written ?? 'none';
     return this.host.allowed?.(l) === false ? 'none' : l; // one the view cannot take bends nothing (view-support.ts)
   }
 
-  /** Picks `lens` in the View menu: the drawing is bent again round the selection, or the middle of the view. */
-  pick(lens: Lens): void {
-    if (this.host.state) this.host.state.lens = lens;
+  /** Picks `bend` in the View menu: the drawing is bent again round the selection, or the middle of the view. */
+  pick(bend: Bend): void {
+    if (this.host.state) this.host.state.bend = bend;
     this.pointer = false;
     this.focus = null;
     this.again();
   }
 
-  /** The drawing was laid out again: its parts are new. It is bent at once, so it glides to where the lens sees it. */
+  /** The drawing was laid out again: its parts are new. It is bent at once, so it glides to where the bend sees it. */
   redrawn(): void {
     this.bentLast.clear();
     this.drawn = new WeakMap();
     this.middles = new WeakMap();
     this.still = Date.now() + LAYOUT_GLIDE_MS;
-    this.bend();
+    this.bendNow();
     this.host.viewport.win.setTimeout(() => this.again(), LAYOUT_GLIDE_MS + 20);
   }
 
-  /** The view moved or zoomed, or the selection changed: the lens reaches as far on the screen, and may follow. */
+  /** The view moved or zoomed, or the selection changed: the bend reaches as far on the screen, and may follow. */
   changed(): void {
-    if (this.lens === 'fisheye' || WHOLE_LENSES.has(this.lens)) this.again();
+    if (this.bend === 'fisheye' || WHOLE_BENDS.has(this.bend)) this.again();
   }
 
   /** Whether the drawing is too big to bend at the speed of a mouse: it follows the selection only. */
@@ -184,11 +184,11 @@ export class LensSvg {
     this.asked = true;
     this.host.viewport.win.requestAnimationFrame(() => {
       this.asked = false;
-      if (!this.held && Date.now() >= this.still) this.bend();
+      if (!this.held && Date.now() >= this.still) this.bendNow();
     });
   }
 
-  /** Where the lens's focus is now: the pointer's, else the selected thing, gliding there, else the view's middle. */
+  /** Where the bend's focus is now: the pointer's, else the selected thing, gliding there, else the view's middle. */
   private focusNow(v: View, svg: SVGSVGElement, { s, tx, ty }: Frame): { x: number; y: number } | null {
     const key = this.host.selected();
     if (!this.pointer || key !== this.following) {
@@ -222,8 +222,8 @@ export class LensSvg {
     this.bentLast.clear();
   }
 
-  /** Bends each part of the drawing through the lens, from the drawing as drawn; with none, puts each part back. */
-  private bend(): void {
+  /** Bends each part of the drawing through the bend, from the drawing as drawn; with none, puts each part back. */
+  private bendNow(): void {
     const svg = this.host.svg();
     if (!svg) return;
     // in space the view there bends itself, from the drawing as drawn (space-view-panel.ts)
@@ -235,28 +235,28 @@ export class LensSvg {
     const origin = this.host.taps.toDrawing({ x: 0, y: 0 }, v),
       room = Math.min(this.host.viewport.clientWidth || Infinity, this.host.viewport.clientHeight || Infinity),
       across = this.host.taps.toDrawing({ x: Math.min(FISHEYE_PX, room * FISHEYE_SHARE), y: 0 }, v);
-    const whole = WHOLE_LENSES.has(this.lens);
+    const whole = WHOLE_BENDS.has(this.bend);
     const middle = whole ? this.host.taps.toDrawing({ x: v.x + v.width / 2, y: v.y + v.height / 2 }, v) : null;
-    const focus = whole ? middle : this.lens !== 'fisheye' ? null : this.focusNow(v, svg, frame);
-    // the lens is worked in the units of the drawing's top group, where its parts are written
+    const focus = whole ? middle : this.bend !== 'fisheye' ? null : this.focusNow(v, svg, frame);
+    // the bend is worked in the units of the drawing's top group, where its parts are written
     const at = focus && [focus.x / s - tx, focus.y / s - ty];
     const boxes = Array.from(svg.querySelectorAll<SVGGElement>('g.node'));
     if (at && whole) for (const g of boxes) if (!this.middles.has(g)) this.middles.set(g, heldOf(g));
     const reach = whole ? this.farthest(boxes, at) : origin && across ? (across.x - origin.x) / s : 0;
-    const lens = lensOf(this.lens, at, reach);
+    const bend = bendRound(this.bend, at, reach);
     const now = new Set<Element>();
     const held: HeldBox[] = [];
     for (const g of boxes) {
-      if (lens && !this.middles.has(g)) this.middles.set(g, heldOf(g));
-      const box = lens && this.middles.get(g);
-      if (lens && box) {
-        this.boxBent(g, lens, box.c, now);
+      if (bend && !this.middles.has(g)) this.middles.set(g, heldOf(g));
+      const box = bend && this.middles.get(g);
+      if (bend && box) {
+        this.boxBent(g, bend, box.c, now);
         held.push(box);
       }
     }
     // a link's ends and arrowhead move with the boxes they meet, so it stays joined (links_attached_lensed)
-    const by = lens && heldBy(lens, held);
-    if (lens && by)
+    const by = bend && heldBy(bend, held);
+    if (bend && by)
       for (const part of Array.from(svg.querySelectorAll<SVGElement>(LINED)))
         for (const el of [part, ...Array.from(part.querySelectorAll<SVGElement>('*'))]) this.pointsBent(el, by, now);
     for (const el of this.bentLast) if (!now.has(el)) this.putBack(el);
@@ -275,12 +275,12 @@ export class LensSvg {
     return far * DISC_ROOM;
   }
 
-  /** A box moved to where `lens` sees its middle `c`, enlarged as the lens enlarges there; left alone beyond its reach. */
-  private boxBent(g: SVGGElement, lens: Radial, c: readonly number[], now: Set<Element>): void {
+  /** A box moved to where `bend` sees its middle `c`, enlarged as the bend enlarges there; left alone beyond its reach. */
+  private boxBent(g: SVGGElement, bend: Radial, c: readonly number[], now: Set<Element>): void {
     const {
       at: [x = 0, y = 0],
       times,
-    } = bent(lens, c);
+    } = bent(bend, c);
     if (times === 1 && x === c[0] && y === c[1]) return;
     const was = this.kept(g).get('transform');
     const t = `translate(${x} ${y}) scale(${times}) translate(${-(c[0] ?? 0)} ${-(c[1] ?? 0)})`;
@@ -289,7 +289,7 @@ export class LensSvg {
   }
 
   /**
-   * A link's or an outline's part with its points, words or middle moved by `held`, if the lens reaches it. An
+   * A link's or an outline's part with its points, words or middle moved by `held`, if the bend reaches it. An
    * arrowhead held by a box moves whole with it, so its tip stays on the box's edge.
    */
   private pointsBent(el: Element, held: ReturnType<typeof heldBy>, now: Set<Element>): void {
@@ -316,7 +316,7 @@ export class LensSvg {
     if (moved || this.bentLast.has(el)) now.add(el);
   }
 
-  /** `el`'s attributes as drawn, read the first time the lens touches it. */
+  /** `el`'s attributes as drawn, read the first time the bend touches it. */
   private kept(el: Element): Map<string, string | null> {
     let as = this.drawn.get(el);
     if (!as) {
@@ -333,29 +333,29 @@ export class LensSvg {
 }
 
 /**
- * The View menu's Lens list, added to `menu` above its status line. Picking a lens bends the drawing at once, and the
+ * The View menu's Bend list, added to `menu` above its status line. Picking a bend bends the drawing at once, and the
  * open view in space too, and `picked` is told. Nothing is written to the note.
  */
-export function renderLensChoice(
+export function renderBendChoice(
   menu: HTMLElement,
-  lens: LensSvg,
+  bend: BendSvg,
   svg: () => SVGSVGElement | null,
   picked?: () => void,
 ): HTMLSelectElement {
   // its hint is its tooltip too, shown only on hover where a pointer hovers (panels_compact)
   const row = menu.createEl('label', {
-      cls: 'thoughtknot-lens-choice',
-      text: word('view.lens'),
-      attr: { ...LENS_ROW, title: word('view.hint.lens') },
+      cls: 'thoughtknot-bend-choice',
+      text: word('view.bend'),
+      attr: { ...BEND_ROW, title: word('view.hint.bend') },
     }),
     input = row.createEl('select');
-  for (const l of LENSES) input.createEl('option', { text: word(`view.lens.${l}` as WordKey), attr: { value: l } });
-  row.createDiv({ cls: 'thoughtknot-switch-hint', text: word('view.hint.lens') });
-  input.value = lens.lens;
+  for (const l of BEND_KINDS) input.createEl('option', { text: word(`view.bend.${l}` as WordKey), attr: { value: l } });
+  row.createDiv({ cls: 'thoughtknot-switch-hint', text: word('view.hint.bend') });
+  input.value = bend.bend;
   input.addEventListener('change', () => {
-    lens.pick(input.value as Lens);
+    bend.pick(input.value as Bend);
     const drawing = svg();
-    if (drawing) tellChanged(drawing, 'lens'); // the view in space, if open, bends with it
+    if (drawing) tellChanged(drawing, 'bend'); // the view in space, if open, bends with it
     picked?.();
   });
   const status = Array.from(menu.children).find((el) => el.getAttribute('role') === 'status');

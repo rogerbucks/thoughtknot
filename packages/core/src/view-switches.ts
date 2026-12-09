@@ -24,7 +24,7 @@ import { EXPLORE_STRATEGY } from './explore-session.ts';
 import { pickLayout } from './layouts/pick.ts';
 import type { ExploreKept } from './explore-session.ts';
 import type { LayoutOptions } from './layouts/layout-options.ts';
-import type { Lens } from './lenses.ts';
+import type { Bend } from './bends.ts';
 import type { SemanticRung } from './semantic-zoom.ts';
 
 /** The switches, in the order the View menu lists them. */
@@ -177,8 +177,8 @@ export class ViewState {
 
   /** How the layout spaces the graph, from the View menu (§53, layout_saved_with_view). */
   layout: LayoutOptions;
-  /** The lens the View menu shows the drawing through (§68, projections_all_on); none picked, its Render's. */
-  lens: Lens | undefined;
+  /** The bend the View menu shows the drawing through (§68, projections_all_on); none picked, its Render's. */
+  bend: Bend | undefined;
   /** Whether each thing shows its properties, the nearest rung of semantic zoom (projection_semantic_zoom). */
   properties = false;
   /** How many things the drawing last folded holds, for semantic zoom to count those on screen. */

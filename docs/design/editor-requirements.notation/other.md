@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 46 in all, with 17 links.
+These are the things no section holds: 47 in all, with 17 links.
 
 ```text
 // graph: spec · format 2
@@ -122,4 +122,6 @@ q 44 work back planning is a Question with num: Q-44, slice: 10, text: "Should T
 q 45 business cases is a Question with num: Q-45, slice: 10, text: "Should ThoughtKnot write a business case for a piece of work from its mission and its work-back plan: why it matters, what it costs, by when and at what risk? If so, is it a derived view the user reads, and what does it need from the mission and the plan?"
 
 q 46 obsidian first is a Question with num: Q-46, slice: 10, text: "With graphs kept as blocks in ordinary Markdown notes that Obsidian reads, should ThoughtKnot keep building its own desktop and phone app, or put Obsidian first?", answer: "Obsidian first. The Obsidian plug-in is the product, on desktop and on the phone. The own app (standalone_app, ios_app, android_app) is frozen: its code stays, but gets no new work. Its own sync gives way to Obsidian Sync. The plug-in is checked in real Obsidian on an iPhone first.", answered: "2026-12-08"
+
+q 47 lenses screen is a Question with num: Q-47, slice: 10, text: "What is a lens to the person, and what is the first slice of a screen for lenses?", answer: "A lens is a way of looking at information: a saved question over the whole vault and a view of its answer. The first slice is a full-screen Lenses view in Obsidian with a Now lens as its home, filter chips, a list and a board, a status changed on a card and lenses saved as notes. The fisheye and its kin are renamed bends with it. Graph-block items, AI and other views come later.", answered: "2026-12-08"
 ```

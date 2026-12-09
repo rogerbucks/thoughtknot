@@ -1458,3 +1458,8 @@ after a module nor listed here, and on a listed file that is missing.
 - `python/graph_spec/tests/test_unread_line_stays.py` — the Python engine reads the lines of a block that read and gives
   the rest as problems. The engine is given only the lines read, and a block whose header is refused still raises
   (ES§77, unread_line_stays).
+
+## Names: bends and lenses
+
+- `test/bends-named-lens-saved.test.js` — the fisheye and its kin are called bends on screen and in the code. A lens
+  means only a saved question. A Render line that still names a lens reads as its bend (ES§77, bends_named_lens_saved).

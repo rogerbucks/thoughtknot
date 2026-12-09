@@ -295,6 +295,7 @@
       "title": "Wave 16a · libraries for other programs",
       "released": "2026-12-05",
       "released_by": "Roger",
+      "late_reason": "Released on 5 Dec 2026. Its library rules are still open, because the Obsidian-first turn (Q-46) and the Lenses screen came first.",
       "start": "2026-12-05",
       "end": "2026-12-06",
       "estimate": true,
@@ -303,14 +304,38 @@
       ]
     },
     {
+      "title": "Wave 16b · lenses: the first slice of the screen",
+      "released": "2026-12-09",
+      "released_by": "Roger",
+      "start": "2026-12-08",
+      "end": "2026-12-08",
+      "estimate": true,
+      "workstreams": [
+        "LN1",
+        "SN15"
+      ],
+      "earlier_plan": {
+        "start": "2027-08-19",
+        "end": "2027-09-01",
+        "replaced": "2026-12-08",
+        "why": "Roger approved the Lenses screen brief on 8 Dec 2026, so the bends rename (once Wave 51, held) is done with it"
+      }
+    },
+    {
       "title": "Wave 17 · Held: calculated values and the table view",
       "held": true,
-      "start": "2026-12-07",
+      "start": "2026-12-09",
       "end": "2026-12-09",
       "estimate": true,
       "workstreams": [
         "CV1"
-      ]
+      ],
+      "earlier_plan": {
+        "start": "2026-12-07",
+        "end": "2026-12-09",
+        "replaced": "2026-12-08",
+        "why": "Wave 16b, the Lenses screen, took 8 Dec 2026"
+      }
     },
     {
       "title": "Wave 17a · Held: logic models",
@@ -749,16 +774,6 @@
       "estimate": true,
       "workstreams": [
         "SN14"
-      ]
-    },
-    {
-      "title": "Wave 51 · Held: fisheye renamed bends",
-      "held": true,
-      "start": "2027-08-19",
-      "end": "2027-09-01",
-      "estimate": true,
-      "workstreams": [
-        "SN15"
       ]
     },
     {

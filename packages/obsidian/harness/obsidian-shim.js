@@ -280,6 +280,10 @@ export class Plugin extends Component {
     return c;
   }
   removeCommand() {}
+  // the page has no ribbon: an icon added to it is made but never shown
+  addRibbonIcon() {
+    return document.createElement('div');
+  }
   async loadData() {
     // settings may be given in the page's address, as ?settings={"newRendering":"on"}, so the scoreboard can turn one on
     const given = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('settings');

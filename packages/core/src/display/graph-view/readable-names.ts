@@ -1,7 +1,7 @@
 // Names readable at any zoom in a 2D drawing (editor spec §3, names_readable_any_zoom), for the graph view's viewer-aids.ts. The view
 // changes, and the names are sized again. Each scales with its thing up to NAME_CEILING pixels. With Hide labels too
 // small to read on, one under SHOWN_LEAST is hidden. One that would then cover another is hidden (readable-words.ts). The drawing's own attributes are left as drawn: a name grows by its style, moves
-// by its own transform, and is hidden by a class. So the lens, hit tests and export still see the drawing as laid out.
+// by its own transform, and is hidden by a class. So the bend, hit tests and export still see the drawing as laid out.
 import { linkLeast, readableWords, type Box, type Shown, type Word } from '../../view-types/readable-words.ts';
 import { make } from './note-callouts.ts';
 
@@ -61,7 +61,7 @@ function wordOf(text: Element, group: string): Word {
   return w;
 }
 
-/** The scale and shift of `svg`'s top group, read as lens-svg.ts's frameOf reads them. A point in the group is at
+/** The scale and shift of `svg`'s top group, read as bend-svg.ts's frameOf reads them. A point in the group is at
  * `s × (p + shift)` in the drawing's units. */
 function frameOf(svg: SVGSVGElement): { s: number; tx: number; ty: number } {
   const t = svg.querySelector('g.graph')?.getAttribute('transform') ?? '';

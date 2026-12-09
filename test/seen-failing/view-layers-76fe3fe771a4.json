@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/view-layers.test.js",
+  "test": "a view is six layers, each set in the style graph (layout_concept_layers) > a view with nothing set is the whole graph: flat, its strategy picked by its shape, painted by the best",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}

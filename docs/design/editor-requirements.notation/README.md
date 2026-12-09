@@ -16,10 +16,10 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **78 sections**, one page each.
-- **1419 rules**, each with its level, section, slice and words.
-- **1158 tests**, each with its file, place and status.
-- **3015 links**, written under the thing they leave.
-- **46 open questions**, on the [other things](other.md) page.
+- **1427 rules**, each with its level, section, slice and words.
+- **1166 tests**, each with its file, place and status.
+- **3031 links**, written under the thing they leave.
+- **47 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -70,7 +70,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§30 Joining the mesh](section-30.md): 3 rules, 3 tests
 - [ES§31 Clusters and centroids](section-31.md): 10 rules, 10 tests
 - [ES§32 Altitude and audience profiles](section-32.md): 9 rules, 9 tests
-- [ES§33 Lenses as graph data](section-33.md): 3 rules, 3 tests
+- [ES§33 Lenses as graph data](section-33.md): 11 rules, 11 tests
 - [ES§34 The process core and its views](section-34.md): 12 rules, 12 tests
 - [ES§35 Runs, tests and the process debugger](section-35.md): 8 rules, 8 tests
 - [ES§36 Certainty in the drawing, and the theme graph](section-36.md): 19 rules, 19 tests
@@ -127,7 +127,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 
 ### Other
 
-- [Other things](other.md): 46 things no section holds
+- [Other things](other.md): 47 things no section holds
 
 ## Kinds
 

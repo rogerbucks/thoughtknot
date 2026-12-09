@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/semantic-zoom-view.test.js",
+  "test": "a new layout gliding in never steps it, and with another bend zooming changes nothing",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}

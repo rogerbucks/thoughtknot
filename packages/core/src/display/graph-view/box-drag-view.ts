@@ -81,7 +81,7 @@ interface Press {
   held: boolean;
   dragging: boolean;
   landing: Drop | null;
-  /** How the box was moved before it was pressed, such as by a lens (lenses.ts): it moves on from there. */
+  /** How the box was moved before it was pressed, such as by a bend (bends.ts): it moves on from there. */
   was: string | null;
 }
 

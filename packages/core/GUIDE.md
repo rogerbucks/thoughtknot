@@ -177,7 +177,20 @@ Every module is flat in `src/`, one purpose each, named for it. Each opens with 
   it. `writeLens` gives the line of graph text that saves one.
 - `lens-freshness.ts` — how often and how lately each lens ran (editor spec §33, lens_freshness). One unopened for 90
   days is dormant, with its certainty untouched. `recentLenses` gives the five most used, worked out when asked.
-- `lens-source-words.ts` — the names of the ready-made lenses.
+- `lens-source-words.ts` — the names of the ready-made lenses, and the words of the Lenses screen.
+
+#### Lenses over the vault (`src/vault-lenses/`)
+
+The core of the Lenses screen (editor spec §33, lenses_screen_opens and its kin; `docs/design/lenses.md`). A lens here
+is a saved question over the whole vault and a view of its answer. `index-vault-lenses.ts` exports these.
+
+- `vault-lenses/note-index.ts` — each note's facts as the host's cache gives them: properties, tags, links, folder and
+  change time. `NoteIndex` keeps them by path, one note at a time (lenses_index_metadata).
+- `vault-lenses/vault-lens.ts` — the lens: filters by a tag, a folder and one property's value, a sort, and a list or
+  a board (`runLens`, `boardColumns`, `filterChoices`, `withFilter`).
+- `vault-lenses/now-lens.ts` — the Now lens, the home: overdue and soon-due notes, open questions and notes changed
+  since last time, each with why (lenses_now_home). It never calls an AI.
+- `vault-lenses/lens-note.ts` — a lens saved as a small note whose properties hold it, and read back (lenses_saved_note).
 
 #### Altitude
 
@@ -974,18 +987,20 @@ never data.
   - The Python library gives the same problems (`graphspec/style/filter_saved.py`), on
     `python/graph_spec/tests/style_cases.json`.
 
-#### Lenses
+#### Bends
 
-- A lens bends whatever a view drew round a focus (§68, projections_all_on), so it works on every view type and layout.
-  `lenses.ts` holds the sums: `fisheye` (projection_fisheye), and `bent` and `unbent` for a point. `bentPoints` bends
-  SVG path data, and `bentSpace` and `spaceSeen` a drawing in space. Each lens is radial, the same in 2D and 3D.
-- `(r1:Render {lens: 'fisheye'})` picks it for the whole graph or a view; the View menu's Lens list picks another, held
-  in `ViewState.lens`. Flat, `display/graph-view/lens-svg.ts` bends the card's SVG round the mouse, else the selection.
-  In space the view bends round the picked thing. The mini-map stays the drawing as laid out.
-- `hyperbolic` (projection_hyperbolic) and `sphere` (projection_sphere) reach the whole drawing (`WHOLE_LENSES`). Its
+- They were called lenses until 8 Dec 2026. A lens now means only a saved question (ES§77, bends_named_lens_saved).
+- A bend moves whatever a view drew round a focus (§68, projections_all_on), so it works on every view type and layout.
+  `bends.ts` holds the sums: `fisheye` (projection_fisheye), and `bent` and `unbent` for a point. `bentPoints` bends
+  SVG path data, and `bentSpace` and `spaceSeen` a drawing in space. Each bend is radial, the same in 2D and 3D.
+- `(r1:Render {bend: 'fisheye'})` picks it for the whole graph or a view; an old note's `lens` reads the same. The View
+  menu's Bend list picks another, held in `ViewState.bend`. Flat, `display/graph-view/bend-svg.ts` bends the card's
+  SVG round the mouse, else the selection. In space the view bends round the picked thing. The mini-map stays the
+  drawing as laid out.
+- `hyperbolic` (projection_hyperbolic) and `sphere` (projection_sphere) reach the whole drawing (`WHOLE_BENDS`). Its
   farthest box sits just inside the edge (`DISC_ROOM`). Flat, the disc is round the middle of the view, so a drag
   brings a new part there. In space it is a ball round the picked thing, else the drawing's middle.
-- Semantic zoom (`lens: 'semantic'`, projection_semantic_zoom) bends nothing. `semantic-zoom.ts` counts the things on
+- Semantic zoom (`bend: 'semantic'`, projection_semantic_zoom) bends nothing. `semantic-zoom.ts` counts the things on
   screen and picks a rung: the ladder of detail, then every property (`everyProperty`, shown by `ViewState.toRung`).
   `display/graph-view/semantic-zoom-view.ts` steps it once the zoom rests, only the way the person zoomed.
 - A headset (projection_spatial): where the device has one (WebXR), the view in space offers View in headset.
