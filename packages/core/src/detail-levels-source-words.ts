@@ -39,6 +39,8 @@ export const DETAIL_LEVELS_SOURCE_WORDS = {
   'move.undone-what': 'Undone: {said}',
   'move.redo': 'Redo',
   'move.redo-label': 'Do the last undone edit again',
+  // a move's own undo or redo, refused as the note changed since (move_undo_its_own)
+  'move.step-changed': 'The note changed since, so the move was left as it is',
   'levels.edit-label': 'Edit {name}',
   'levels.edit-title': 'Edit {name}',
   'levels.rename': 'Rename',

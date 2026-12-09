@@ -15,11 +15,11 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 
 ## What it holds
 
-- **77 sections**, one page each.
-- **1419 rules**, each with its level, section, slice and words.
-- **1159 tests**, each with its file, place and status.
-- **3015 links**, written under the thing they leave.
-- **46 open questions**, on the [other things](other.md) page.
+- **78 sections**, one page each.
+- **1427 rules**, each with its level, section, slice and words.
+- **1166 tests**, each with its file, place and status.
+- **3031 links**, written under the thing they leave.
+- **47 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -55,7 +55,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§16 Export](section-16.md): 15 rules, 2 tests
 - [ES§17 AI proposals — accepted or rejected in the editor](section-17.md): 11 rules, 2 tests
 - [ES§18 Links and attachments](section-18.md): 20 rules, 6 tests
-- [ES§19 Working with an AI — the user in charge](section-19.md): 29 rules, 16 tests
+- [ES§19 Working with an AI — the user in charge](section-19.md): 31 rules, 17 tests
 - [ES§20 Graph sources and graph steps](section-20.md): 12 rules, 10 tests
 
 ### ES§21 to ES§42
@@ -104,18 +104,18 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§61 Contexts: where links may join](section-61.md): 6 rules, 6 tests
 - [ES§62 A picture for readers without ThoughtKnot](section-62.md): 11 rules, 11 tests
 
-### ES§63 to ES§79
+### ES§63 to ES§80
 
 - [ES§63 Connectors: one graph from many sources](section-63.md): 16 rules, 16 tests
 - [ES§64 Axioms: the few laws every graph obeys](section-64.md): 8 rules, 8 tests
 - [ES§65 Temporal security: what time can undo](section-65.md): 4 rules, 4 tests
 - [ES§66 Security response: spotting and dealing with problems](section-66.md): 5 rules, 5 tests
 - [ES§67 Data formats: files as sources, content and parallel views](section-67.md): 11 rules, 12 tests
-- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 73 rules, 81 tests
+- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 74 rules, 82 tests
 - [ES§69 View presets: by need, saved and safe](section-69.md): 15 rules, 15 tests
 - [ES§70 Drawings on the graph: ink, shapes and notes](section-70.md): 12 rules, 12 tests
 - [ES§71 Exploring from one thing: mind maps in every view](section-71.md): 21 rules, 21 tests
-- [ES§72 Editing in every view](section-72.md): 14 rules, 14 tests
+- [ES§72 Editing in every view](section-72.md): 16 rules, 16 tests
 - [ES§73 Rendering: one way down, built to a spec](section-73.md): 27 rules, 33 tests
 - [ES§74 Ethos rules from the neurodivergence report](section-74.md): 10 rules, 10 tests
 - [ES§75 Ask the graph: filters and highlights from plain words](section-75.md): 11 rules, 11 tests
@@ -123,10 +123,11 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 133 rules, 133 tests
 - [ES§78 Logic models: statements that facts are checked against](section-78.md): 12 rules, 12 tests
 - [ES§79 Libraries for other programs: ThoughtKnot reused in outside code](section-79.md): 20 rules, 20 tests
+- [ES§80 A prompt pack for assistants that cannot run code](section-80.md): 3 rules, 3 tests
 
 ### Other
 
-- [Other things](other.md): 46 things no section holds
+- [Other things](other.md): 47 things no section holds
 
 ## Kinds
 

@@ -2,7 +2,7 @@
 
 This note sets out the Lenses screen, part of section 33 of
 [the editor requirements](../../requirements/editor-requirements.md). Its first slice is wave 16b (workstream LN1).
-Roger approved this brief on 8 Dec 2026 (Q-46).
+Roger approved this brief on 8 Dec 2026 (Q-47).
 
 ## The job
 

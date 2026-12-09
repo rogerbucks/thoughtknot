@@ -1,6 +1,7 @@
 // Writing a card's style graph into its note (editor spec §6, §68 move_undo). A style change is written through the
-// note's editor where it is open, else into the file, and confirmed in words. The last one written to each note is
-// kept. So the card's Undo can take it back, while the note is still as that write left it.
+// note's editor where it is open, else into the file, and confirmed in words. Each write gives the note before and
+// after it. So a move's Undo takes back that move alone, and its Redo writes it again (move_undo_its_own). Each is
+// written only while the note is still as the other left it.
 import { styleEdit, word } from '@thoughtknot/core';
 import type { GraphDrawing, NudgeWrite, StyleChange, StyleGraph } from '@thoughtknot/core';
 import type { BoxMoving } from '@thoughtknot/core/display/graph-view/box-drag-view';
@@ -16,9 +17,9 @@ export async function writeStyle(
   graph: string,
   change: StyleChange,
   done: string,
-): Promise<void> {
+): Promise<Written | null> {
   const file = plugin.app.vault.getAbstractFileByPath(path);
-  if (!(file instanceof TFile)) return;
+  if (!(file instanceof TFile)) return null;
   let refused = '';
   const written: { before?: string; after?: string } = {};
   // a thing only suggested in the note as it is now is not styled until its name is written (§4)
@@ -36,34 +37,58 @@ export async function writeStyle(
       next = edit(now);
     if (next !== now) replaceInEditor(cm, next);
   } else await changeVaultNote(plugin.app, file.path, edit);
-  // kept, so the card's Undo can take it back (move_undo)
-  if (written.before !== undefined && written.after !== undefined && written.before !== written.after)
-    lastStyle.set(path, { before: written.before, after: written.after });
   // each write is confirmed in words, as is each refusal
   new Notice(refused ? word('blocks.style-failed', { why: refused }) : done);
+  // given back, so the card's Undo can take this write back (move_undo)
+  const { before, after } = written;
+  return before !== undefined && after !== undefined && before !== after ? { before, after } : null;
 }
 
-/** The last style written to each note, before and after, for its card's Undo (move_undo). */
-const lastStyle = new Map<string, { before: string; after: string }>();
+/** A style write: the note before it and after it. */
+export interface Written {
+  before: string;
+  after: string;
+}
 
 /**
- * Takes the last style written to note `path` back (move_undo), only while the note is still as that write left it.
- * Else nothing is changed. Through its editor where it is open, as it was written.
+ * Writes note `path` as `to`, only while it is still `from`: through its editor where it is open, as it was written.
+ * Resolves to whether it was written.
  */
-export async function undoStyle(plugin: ThoughtKnotPlugin, path: string): Promise<void> {
-  const last = lastStyle.get(path);
-  lastStyle.delete(path);
-  if (!last) return;
+async function swap(plugin: ThoughtKnotPlugin, path: string, from: string, to: string): Promise<boolean> {
   const cm = plugin.editorFor(path);
   if (cm) {
-    if (cm.state.doc.toString() === last.after) replaceInEditor(cm, last.before);
-  } else await changeVaultNote(plugin.app, path, (note) => (note === last.after ? last.before : note));
-  new Notice(word('move.undone'));
+    if (cm.state.doc.toString() !== from) return false;
+    replaceInEditor(cm, to);
+    return true;
+  }
+  let wrote = false;
+  await changeVaultNote(plugin.app, path, (note) => (note === from ? ((wrote = true), to) : note));
+  return wrote;
+}
+
+/**
+ * Takes back the style write that gave `wrote` (move_undo_its_own), or writes it again. Only while the note is still as
+ * the write, or its undo, left it. Else nothing is changed, and why is given for the card's toast.
+ */
+export async function stepStyle(
+  plugin: ThoughtKnotPlugin,
+  path: string,
+  wrote: unknown,
+  which: 'undo' | 'redo',
+): Promise<string | null> {
+  const w = (await wrote) as Written | null | undefined;
+  if (!w) return null;
+  const done =
+    which === 'undo' ? await swap(plugin, path, w.after, w.before) : await swap(plugin, path, w.before, w.after);
+  if (!done) return word('move.step-changed');
+  if (which === 'undo') new Notice(word('move.undone'));
+  return null;
 }
 
 /**
  * How a card's boxes are moved (§6, drag_moves_box). Each place is written as a nudge in the style graph. The card's
- * Undo takes the last one back (move_undo). In a radial drawing, its centre is kept (radial_spoke_order).
+ * Undo takes that one back, and Redo writes it again (move_undo_its_own). In a radial drawing, its centre is kept
+ * (radial_spoke_order).
  */
 export function movingFor(
   plugin: ThoughtKnotPlugin,
@@ -75,7 +100,8 @@ export function movingFor(
   return {
     written: styling.style.nudges,
     ...(drawing.diagram?.type === 'radial' ? { centre: drawing.diagram.centre } : {}),
-    move: (nudge: NudgeWrite, done: string) => void writeStyle(plugin, path, graph, { nudge }, done),
-    undo: () => void undoStyle(plugin, path),
+    move: (nudge: NudgeWrite, done: string) => writeStyle(plugin, path, graph, { nudge }, done),
+    undo: (wrote) => stepStyle(plugin, path, wrote, 'undo'),
+    redo: (wrote) => stepStyle(plugin, path, wrote, 'redo'),
   };
 }

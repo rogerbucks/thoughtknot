@@ -21,10 +21,15 @@ export interface BoxMoving {
   written: readonly WrittenNudge[];
   /** In a radial drawing, the thing at its centre: the others go round it in order (radial_spoke_order). */
   centre?: string;
-  /** Writes the nudge into the style graph, and says `done` once it is written. */
-  move: (nudge: NudgeWrite, done: string) => void;
-  /** Takes the last nudge written back, where the card can (move_undo). */
-  undo?: () => void;
+  /** Writes the nudge into the style graph, and says `done` once it is written. Gives what its undo needs. */
+  move: (nudge: NudgeWrite, done: string) => unknown;
+  /**
+   * Takes back the nudge whose write gave `wrote`, where the card can (move_undo). It may give why it could not.
+   * That write alone, never another written since (move_undo_its_own).
+   */
+  undo?: (wrote?: unknown) => unknown;
+  /** Writes again the nudge whose write gave `wrote`, once it was undone (move_undo_its_own). */
+  redo?: (wrote?: unknown) => unknown;
 }
 
 /** Where a box let go goes: the box it lands by, if one is marked, what that says, and how to write it. */

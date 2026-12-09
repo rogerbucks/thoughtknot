@@ -2954,6 +2954,22 @@ button.thoughtknot-stage-card-pin {
 .thoughtknot-undo-toast > button.is-hidden {
   display: none;
 }
+/* once the toast has gone, its Undo and Redo stay, without words, while there is a step to take (undo_button) */
+.thoughtknot-undo-toast.is-quiet {
+  padding: 2px;
+  box-shadow: none;
+  opacity: 0.85;
+}
+.thoughtknot-undo-toast.is-quiet > .thoughtknot-undo-said {
+  display: none;
+}
+/* on touch, each is a target a finger can find: 44 points or more, so a phone with no keyboard can undo */
+@media (pointer: coarse) {
+  .thoughtknot-undo-toast > button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
 
 /* A whiteboard (editor spec §45). The item the keyboard is on is ringed in the text colour, thicker and dashed, so it
    is told by more than colour. The help, the words said and the outline sit under the board in the note's own type. */

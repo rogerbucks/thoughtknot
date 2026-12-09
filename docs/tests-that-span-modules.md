@@ -644,6 +644,9 @@ after a module nor listed here, and on a listed file that is missing.
   approval (spec §47, text_to_graph_skill). It spans `packages/cowork` and the core's text to graph.
 - `test/text-to-graph-contract.test.js` — the editor and the skill take one prompt and one reader from the library
   (spec §47, text_to_graph_one_contract). It spans the core, `packages/obsidian` and `packages/cowork`.
+- `test/prompt-pack.test.js` — the prompt pack for assistants with no code access (ES§80, prompt_pack_current). It is
+  made from the format guide and fits the smallest instruction limit. Every example reads through the core. It spans
+  `scripts/prompt-pack.mjs`, `docs/prompt-pack` and the core.
 - `test/mcp-app.test.js` — the MCP App: the local server's show, present and decide, its page, the folder it may read
   and the gate (spec §49, workstream Y2). It spans the Claude Code host's tools, its page and the core.
 
@@ -942,6 +945,9 @@ after a module nor listed here, and on a listed file that is missing.
   the tag before anything is installed, and every other job waits for it (editor spec §13, release_from_main).
 - `test/ai-disclosed.test.js` — the AI use disclosed in the README. Content goes only to models the user sets up, only
   when the user sends it. The one exception to no network use is stated precisely (spec §19, ai_disclosed).
+- `test/private-model-docs.test.js` — the docs page on reaching a private model from a phone. It covers LM Studio,
+  Ollama, `tailscale serve` and the https rule. It names no real machine (ES§19, ai_reach_explained).
+
 ## Being public, and pull requests
 
 - `test/settings-export.test.js` — the default branch's whole ruleset and the Pages settings are exported to
@@ -1238,6 +1244,8 @@ after a module nor listed here, and on a listed file that is missing.
 
 - `test/chrome.test.js` — the headless Chrome these checks share (`scripts/chrome.mjs`). It asks Chrome for its
   first page again while the list is empty, as Chrome answers before that page opens.
+- `test/chrome-end.test.js` — no check leaves that Chrome open (`scripts/chrome-end.mjs`, capped_test_run). It makes
+  a real one hang, die, time out and lose its process, then looks for anything left running.
 - `test/a11y-targets-reflow.test.js` — pointer targets and reflow in a real Chrome (spec §41,
   a11y_targets_reflow_auto; SC 2.5.8, 1.4.10).
   - It runs every view of every host. That is the Obsidian harness in the user guide's states, and the browser page
