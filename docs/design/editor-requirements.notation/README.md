@@ -16,10 +16,10 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **78 sections**, one page each.
-- **1427 rules**, each with its level, section, slice and words.
-- **1166 tests**, each with its file, place and status.
-- **3031 links**, written under the thing they leave.
-- **47 open questions**, on the [other things](other.md) page.
+- **1428 rules**, each with its level, section, slice and words.
+- **1167 tests**, each with its file, place and status.
+- **3033 links**, written under the thing they leave.
+- **48 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -63,7 +63,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§21 Settings — strictness and the other options](section-21.md): 7 rules, 1 test
 - [ES§24 Viewer aids and notes on things](section-24.md): 21 rules, 10 tests
 - [ES§25 Finding your way round a large graph](section-25.md): 85 rules, 51 tests
-- [ES§26 The full editor in Claude Code's browser pane](section-26.md): 40 rules, 7 tests
+- [ES§26 The full editor in Claude Code's browser pane](section-26.md): 41 rules, 8 tests
 - [ES§27 Type, instance and the store underneath](section-27.md): 19 rules, 19 tests
 - [ES§28 Certainty and contested links](section-28.md): 6 rules, 6 tests
 - [ES§29 Time and provenance](section-29.md): 3 rules, 3 tests
@@ -127,7 +127,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 
 ### Other
 
-- [Other things](other.md): 47 things no section holds
+- [Other things](other.md): 48 things no section holds
 
 ## Kinds
 
