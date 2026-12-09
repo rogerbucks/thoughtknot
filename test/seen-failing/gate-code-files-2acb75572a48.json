@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/gate-code-files.test.js",
+  "test": "a Bash write to an existing code file (ES§26 cc_gate_code_files) > of a note, a file holding a classification or a settings file is still refused",
+  "seen_failing_first": false,
+  "evidence": "It guards a refusal the old guard already made: the change narrows the guard, and this test proves the narrowing keeps it."
+}
