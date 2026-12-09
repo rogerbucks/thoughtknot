@@ -182,6 +182,27 @@ So a change to the open note is never applied by Claude's own tools while `guard
   - When the note cannot be read, a call is refused if any text it carries holds a classification line.
   - The refusals name no level, path or text of the call.
 
+#### What may be a note
+
+`gate-notes.ts` says which files the classification guard judges (Roger, 9 Dec 2026). The word bound for a file that
+is no note changes no note. So it is not refused there.
+
+- **Judged:** any `.md` file, by its path or its real path, in a vault or not: `/graph` gates any note it opens. Any
+  file whose front matter holds a classification, so a renamed note is still judged. A gate's settings file name. A
+  file with another hard link, or one whose links cannot be counted. A file that cannot be read.
+- **Not judged:** a file not yet made. Any other file, such as a temporary JSON file. A Markdown file is judged by
+  what the call leaves, so one whose text only mentions the word may change.
+- **The path:** its real path is asked of the path as given. So `..` after a link is settled as the system settles it.
+- **Bash that names it** is let off the strict rule below only when it is plainly bound for files that are no notes.
+  Each step must run a program from a short list that touches only the files it names, such as `cat`, `jq`, `tee`,
+  `mkdir` or `cp`. The program must be named bare, never by a folder.
+- **What such Bash must not hold:** a variable, a `$(…)`, a pattern, `cd`, `-r`, or sed beyond printing and
+  substituting. Inline Python, node or perl code keeps the strict rule: code can build a note's name from parts.
+- **Each name it gives** must be a file not there, or one there that is not judged by the rules above. That counts
+  each word and each redirection. A folder counts only for a program that does not reach into it, such as `mkdir`.
+- **What it does not see:** a program on the user's path that is not what its name says. On Windows nothing is
+  narrowed.
+
 #### Bash and the classification line
 
 `gate-shell.ts` judges Bash for `guardGateFiles`.

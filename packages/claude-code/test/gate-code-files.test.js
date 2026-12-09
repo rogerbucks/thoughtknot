@@ -24,6 +24,8 @@ function vault() {
   const top = realpathSync.native(mkdtempSync(join(tmpdir(), 'tk-code-')));
   made.push(top);
   mkdirSync(join(top, 'page'));
+  // a vault: the guard judges only notes under a folder holding `.obsidian`
+  mkdirSync(join(top, '.obsidian'));
   writeFileSync(join(top, 'plan.md'), NOTE);
   writeFileSync(join(top, 'bare.md'), BARE);
   writeFileSync(join(top, 'page', 'host.ts'), "/** The name */\nconst a = 1;\n/** The note's classification */\n");
@@ -63,11 +65,9 @@ describe('a Bash write to an existing code file (ES§26 cc_gate_code_files)', ()
       await allowed(command, v.ports);
   });
 
-  test('of a note, a canvas, an unlisted kind or a settings file is still refused', async () => {
+  test('of a note, a file holding a classification or a settings file is still refused', async () => {
     const v = vault();
-    writeFileSync(join(v.top, 'plan.canvas'), '{"nodes": []}\n');
-    writeFileSync(join(v.top, 'notes.txt'), 'const a = 1;\n');
-    writeFileSync(join(v.top, 'odd.TS'), 'const a = 1;\n');
+    for (const name of ['plan.canvas', 'notes.txt', 'odd.TS']) writeFileSync(join(v.top, name), NOTE);
     for (const name of ['settings.json', 'data.json', 'settings.local.json', 'Settings.JSON'])
       writeFileSync(join(v.top, name), '{"classificationRaises": []}\n');
     writeFileSync(join(v.top, 'front.ts'), NOTE);
