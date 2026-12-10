@@ -1,0 +1,6 @@
+{
+  "file": "test/mobile-phone-pass.test.js",
+  "test": "the checklist says how each item is checked > an item that names a step of the phone pass is listed by that step, and the other way round",
+  "seen_failing_first": false,
+  "evidence": "Reads the checklist and phone pass added in the same commit as the test; no plug-in code changed, so it passed against its parent's code."
+}

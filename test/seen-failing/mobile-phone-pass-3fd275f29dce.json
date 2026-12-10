@@ -1,0 +1,6 @@
+{
+  "file": "test/mobile-phone-pass.test.js",
+  "test": "Obsidian mobile as a phone, touched, in a real browser > a tap beside a box chooses it and opens the details at the foot; Escape closes them",
+  "seen_failing_first": false,
+  "evidence": "The commit fixed the touch handling of this test, which failed at its first commit; the plug-in code did not change, so the corrected test passed against its parent's code."
+}

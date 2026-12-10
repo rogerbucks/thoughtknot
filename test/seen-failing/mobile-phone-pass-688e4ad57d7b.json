@@ -1,0 +1,6 @@
+{
+  "file": "test/mobile-phone-pass.test.js",
+  "test": "the checklist says how each item is checked > the phone pass is short: 16 steps or fewer, and every item it lists is on the checklist",
+  "seen_failing_first": false,
+  "evidence": "The commit raised the limit from 15 to 16 steps for the Lenses step, in the phone pass it reads; no plug-in code changed, so it passed against its parent's code."
+}

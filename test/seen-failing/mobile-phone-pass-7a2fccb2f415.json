@@ -1,0 +1,6 @@
+{
+  "file": "test/mobile-phone-pass.test.js",
+  "test": "Obsidian mobile as a phone, touched, in a real browser > full screen covers the whole window of the phone, and Close leaves it",
+  "seen_failing_first": false,
+  "evidence": "Pins behaviour the plug-in already had (full screen on a phone, and its Close); this commit adds only test code and documents, so the test passed against its parent's code."
+}

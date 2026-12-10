@@ -1,0 +1,6 @@
+{
+  "file": "test/mobile-phone-pass.test.js",
+  "test": "Obsidian mobile as a phone, touched, in a real browser > offline: a page with a card opened asks for nothing from outside the phone",
+  "seen_failing_first": false,
+  "evidence": "Pins behaviour the plug-in already had (no request from outside); this commit adds only test code and documents, so the test passed against its parent's code."
+}
