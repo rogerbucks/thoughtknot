@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/semantic-zoom-view.test.js",
+  "test": "picked in the View menu, it steps at once to the rung that fits",
+  "seen_failing_first": false,
+  "evidence": "Renamed with the bends rename: the code it tests was renamed in the commit before, so only the words of the test changed."
+}

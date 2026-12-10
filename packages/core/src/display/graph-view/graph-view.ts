@@ -212,7 +212,7 @@ export class GraphView extends Lifecycle {
       drawn: () => this.drawn,
       taps: this.taps,
       byKeyboard: () => this.sel.byKeyboard(),
-      lens: { selected: () => this.details.selectedKey(), menu: () => this.switching }, // §68
+      bend: { selected: () => this.details.selectedKey(), menu: () => this.switching }, // §68
       space: this.spaces, // its camera zooms semantic zoom as the flat zoom does
       stage: { open: (key) => this.open({ key }), clear: () => this.sel.clear(), room: (r) => this.details.room(r) },
     });

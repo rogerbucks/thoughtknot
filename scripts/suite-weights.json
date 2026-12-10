@@ -2139,6 +2139,10 @@
     "s": 2.3,
     "mb": 343
   },
+  "test/chrome-end.test.js": {
+    "s": 20,
+    "mb": 1200
+  },
   "test/classification.test.js": {
     "s": 9.9,
     "mb": 242

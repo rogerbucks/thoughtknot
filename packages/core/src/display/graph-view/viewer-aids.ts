@@ -4,7 +4,7 @@
 // - how tall a drawing in a note may be (drawing_height_setting);
 // - the quick-info tooltip;
 // - the view preset, by its id: the graph's own, written in its style graph, else the settings' (§69);
-// - the space a card opens in, its painter and its lens, as its style graph's Render sets them (§68,
+// - the space a card opens in, its painter and its bend, as its style graph's Render sets them (§68,
 //   layout_concept_layers, projections_all_on).
 // A card is given the settings with its other options, the same in a note, the pane and full screen. `Aids` holds the
 // parts a card builds from them.
@@ -15,9 +15,9 @@ import { turnControls } from './stage-turn-keys.ts';
 import { cardWordsOf, cardsControl } from './stage-cards-switch.ts';
 import type { Lifecycle } from '../lifecycle';
 import { presetFor, renderFor, tallestOf } from '@thoughtknot/core';
-import type { Drawn, Lens, MiniMapSetting, Painter, Settings, Space, StyleGraph, View, Zoom } from '@thoughtknot/core';
+import type { Drawn, Bend, MiniMapSetting, Painter, Settings, Space, StyleGraph, View, Zoom } from '@thoughtknot/core';
 import type { DetailsPanel } from './details-panel';
-import { LensSvg, renderLensChoice } from './lens-svg';
+import { BendSvg, renderBendChoice } from './bend-svg';
 import { readableNames } from './readable-names';
 import { levelClouds, levelShown, levelsOf } from './level-clouds-svg.ts';
 import { LevelHints } from './level-hints.ts';
@@ -35,7 +35,7 @@ import { MiniMap } from './mini-map';
 import { QuickInfo } from './quick-info';
 import { SemanticZoom } from './semantic-zoom-view.ts';
 import { greyNotHere } from './controls-support.ts';
-import { lensIn, viewOf } from '../../view-support.ts';
+import { bendIn, viewOf } from '../../view-support.ts';
 import type { SemanticRung } from '../../semantic-zoom.ts';
 import type { Taps } from './taps';
 import { keepSlots, slotCards } from './controls-slots.ts';
@@ -56,15 +56,15 @@ export interface ViewerAids {
   /** The space the card opens in, and what paints it in space or as an overview (render-choice.ts). */
   space?: Space;
   painter?: Painter;
-  /** The lens the card's drawing is seen through until the View menu picks another (lenses.ts). */
-  lens?: Lens;
+  /** The bend the card's drawing is seen through until the View menu picks another (bends.ts). */
+  bend?: Bend;
   /** Whether a graph with levels is drawn by the new rendering, as a preview (render_switch). */
   newRendering?: boolean;
 }
 
 /**
  * The aids the settings give, with the preset the graph's style graph chooses winning over the vault's, and that over theirs.
- * The style graph's Render for `view`, or the whole graph, gives the space, painter and lens.
+ * The style graph's Render for `view`, or the whole graph, gives the space, painter and bend.
  */
 export const aidsOf = (
   s: Settings,
@@ -96,8 +96,8 @@ export interface AidsHost {
   drawn: () => Drawn;
   taps: Taps;
   byKeyboard: () => boolean;
-  /** What a lens follows, the selected thing by its key, and the View menu it is picked in, if the card has one. */
-  lens: { selected: () => string | null; menu: () => LensMenu | null };
+  /** What a bend follows, the selected thing by its key, and the View menu it is picked in, if the card has one. */
+  bend: { selected: () => string | null; menu: () => BendMenu | null };
   /** The view in space, if the card has one: its camera zooms semantic zoom as the flat zoom does. */
   space?: { nearer: () => number; camera: (f: () => void) => void; screen?: () => SpaceScreen | null };
   /** What a click on the new rendering chooses or clears, as a tap on today's drawing does. */
@@ -107,8 +107,8 @@ export interface AidsHost {
 /** The bar's Fit and zoom buttons. */
 type Zooms = { fit: () => void; zoomIn: () => void; zoomOut: () => void };
 
-/** The View menu a lens is picked in, and its ladder, which semantic zoom steps. */
-interface LensMenu {
+/** The View menu a bend is picked in, and its ladder, which semantic zoom steps. */
+interface BendMenu {
   menu: { el: HTMLElement; refresh: () => void };
   step: (r: SemanticRung) => void;
 }
@@ -117,8 +117,8 @@ interface LensMenu {
 export class Aids {
   readonly info: QuickInfo;
   private readonly miniMap: MiniMap | null;
-  /** The lens the drawing is seen through (§68, projections_all_on); none for a table. */
-  private readonly lens: LensSvg | null;
+  /** The bend the drawing is seen through (§68, projections_all_on); none for a table. */
+  private readonly bend: BendSvg | null;
   /** Semantic zoom, stepping the ladder of detail as the person zooms (projection_semantic_zoom). */
   private readonly semantic: SemanticZoom | null;
   private readonly host: AidsHost;
@@ -170,15 +170,15 @@ export class Aids {
       : null;
     const { o, viewport, zoom, taps } = host,
       state = o.switches?.state;
-    // the view the card draws: a lens or semantic zoom it cannot take is greyed, and never bends it (view-support.ts)
+    // the view the card draws: a bend or semantic zoom it cannot take is greyed, and never bends it (view-support.ts)
     const view = viewOf(o.diagram?.choice.drawn, o.diagram?.picture?.type),
-      allowed = (l: Lens) => lensIn(view, l) === l;
-    this.lens = host.svg()
-      ? new LensSvg(card, { svg: host.svg, viewport, zoom, taps, written: o.aids?.lens, state, allowed, ...host.lens })
+      allowed = (l: Bend) => bendIn(view, l) === l;
+    this.bend = host.svg()
+      ? new BendSvg(card, { svg: host.svg, viewport, zoom, taps, written: o.aids?.bend, state, allowed, ...host.bend })
       : null;
-    const menu = host.lens.menu(),
-      written = o.aids?.lens;
-    const step = (r: SemanticRung) => host.lens.menu()?.step(r),
+    const menu = host.bend.menu(),
+      written = o.aids?.bend;
+    const step = (r: SemanticRung) => host.bend.menu()?.step(r),
       nearer = () => host.space?.nearer() ?? 1;
     this.semantic =
       state && menu && allowed('semantic')
@@ -197,12 +197,12 @@ export class Aids {
       this.semantic?.changed();
       this.names();
     });
-    if (this.lens && menu) renderLensChoice(menu.menu.el, this.lens, host.svg, () => this.semantic?.picked());
+    if (this.bend && menu) renderBendChoice(menu.menu.el, this.bend, host.svg, () => this.semantic?.picked());
     if (menu) greyNotHere(host.root, menu.menu, view); // greyed with why, never gone (view_options_everywhere)
     // a view in space takes the pointer and the trackpad's pinch while it shows (Roger, 6 Nov)
     const hands = host.stage && {
       ...host.stage,
-      selected: () => (this.stage ? host.lens.selected() : null), // nothing is chosen while the card is built
+      selected: () => (this.stage ? host.bend.selected() : null), // nothing is chosen while the card is built
       away: () => !!host.space?.screen?.(),
       drawn: () => this.names(),
       own: (key: string) => ownHue(this.legend?.shown() ?? [], key), // no legend yet, no colour picked
@@ -227,19 +227,19 @@ export class Aids {
     return shown;
   }
 
-  /** Laid out again: the mini-map is a copy of the layout as it is now, the lens bends it anew, semantic zoom waits. */
+  /** Laid out again: the mini-map is a copy of the layout as it is now, the bend bends it anew, semantic zoom waits. */
   redrawn(drawn: Drawn): void {
     this.miniMap?.redrawn(drawn);
-    this.lens?.redrawn();
+    this.bend?.redrawn();
     this.semantic?.redrawn();
     this.names();
   }
 
-  /** The view changed: the mini-map outlines the part in view, a tooltip closes, the lens follows, semantic zoom steps. */
+  /** The view changed: the mini-map outlines the part in view, a tooltip closes, the bend follows, semantic zoom steps. */
   viewChanged(v: View): void {
     this.miniMap?.update(v);
     this.info.hide();
-    this.lens?.changed();
+    this.bend?.changed();
     this.semantic?.changed();
     this.names();
   }

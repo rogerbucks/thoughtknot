@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 3 rules and 3 tests, with 6 links. A test shared by two sections is listed
+This section holds 11 rules and 11 tests, with 22 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -29,8 +29,48 @@ lens freshness is a Requirement with section: "33", slice: 7, level: must, rule:
 lens freshness -> section 33 : part of
 lens freshness -> test lens freshness : proved by
 
+lenses screen opens is a Requirement with section: "33", slice: 10, level: must, rule: "A Lenses screen must open full size in Obsidian, from an icon in the ribbon and from a command, and show the one already open. It is a view of the plugin's own, not a Bases view (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses screen opens -> section 33 : part of
+lenses screen opens -> test lenses screen opens : proved by
+
+lenses index metadata is a Requirement with section: "33", slice: 10, level: must, rule: "The Lenses screen must read each note's properties, tags, links, folder and change time from Obsidian's metadata cache. It keeps up as notes change, are renamed or are deleted, one note at a time, so a big vault and a phone stay quick. Items inside graph blocks are not read yet (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses index metadata -> section 33 : part of
+lenses index metadata -> test lenses index metadata : proved by
+
+lenses now home is a Requirement with section: "33", slice: 10, level: must, rule: "The screen must open on a built-in Now lens. It shows notes overdue or due within a week by a due date property, open questions (status open) and notes changed since the person last opened the screen, each saying why. It never calls an AI (never_in_background) (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses now home -> section 33 : part of
+lenses now home -> test lenses now home : proved by
+
+lenses filter chips is a Requirement with section: "33", slice: 10, level: must, rule: "Filters must be chips at the bottom of the screen, in reach of a thumb: a tag, a folder and one property's value. An applied filter shows as a chip that removes it. A chip opens its choices in a sheet from the bottom on a phone and a popover on a desktop (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses filter chips -> section 33 : part of
+lenses filter chips -> test lenses filter chips : proved by
+
+lenses list board is a Requirement with section: "33", slice: 10, level: must, rule: "The same notes must show as a list of cards or as a board grouped by a chosen property, such as status, and the person switches between the two (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses list board -> section 33 : part of
+lenses list board -> test lenses list board : proved by
+
+lenses card edit is a Requirement with section: "33", slice: 10, level: must, rule: "A card must let the person change one property, such as status, in place, through Obsidian's own front matter writer, without opening the note. A tap elsewhere on the card opens the note (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses card edit -> section 33 : part of
+lenses card edit -> test lenses card edit : proved by
+
+lenses saved note is a Requirement with section: "33", slice: 10, level: must, rule: "Save lens must write a small note whose properties hold the filters, the view and the sort, so it syncs and can be linked. Saved lenses are listed on the screen and open again as saved (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses saved note -> section 33 : part of
+lenses saved note -> test lenses saved note : proved by
+
+lenses phone first is a Requirement with section: "33", slice: 10, level: must, rule: "The screen must work in Obsidian's narrow phone pane: every target at least 44 pixels, nothing scrolling sideways and plain words in sentence case. A desktop gets the same screen with more room (Roger, 8 Dec 2026; docs/design/lenses.md)."
+lenses phone first -> section 33 : part of
+lenses phone first -> test lenses phone first : proved by
+
 // the tests that prove them
 test lens is saved query is a Test with proves: "a lens reopened after an edit answers fresh, joins and can be contested, holds no data, and is flagged when a schema it uses changes", file: "packages/graph-spec/test/saved-lenses.test.mjs, python/graph_spec/tests/test_saved_lenses.py, packages/graph-spec/test/saved-lens-cases.json", where: repo, status: written
 test lens library is a Test with proves: "the ready-made lenses are listed, and a lens written by the user or accepted from an AI proposal appears in the list", file: packages/core/test/lens-library.test.js, where: repo, status: written
 test lens freshness is a Test with proves: "a lens unopened for months shows dormant with its certainty unchanged, and the recent view lists the top five by use at query time", file: packages/core/test/lens-freshness.test.js, where: repo, status: written
+test lenses screen opens is a Test with proves: "the ribbon icon and the command open one Lenses tab, full size, which is no Bases view", file: packages/obsidian/test/lenses-view.test.js, where: repo, status: written
+test lenses index metadata is a Test with proves: "facts come from the cache and are kept one note at a time; on screen a note created, renamed and deleted is followed with no note read", file: "packages/core/test/note-index.test.js, packages/obsidian/test/lenses-view.test.js", where: repo, status: written
+test lenses now home is a Test with proves: "overdue, due soon, open and changed notes are listed most pressing first with why, a saved lens never among them, and nothing is requested", file: "packages/core/test/now-lens.test.js, packages/obsidian/test/lenses-view.test.js", where: repo, status: written
+test lenses filter chips is a Test with proves: "a tag, a folder and a property value narrow the notes, applied chips remove them, and a chip opens a sheet on a phone and a popover on a desktop", file: "packages/core/test/vault-lens.test.js, packages/obsidian/test/lens-chips.test.js", where: repo, status: written
+test lenses list board is a Test with proves: "the same notes switch between a sorted list and a board grouped by status or another property, none lost", file: "packages/core/test/vault-lens.test.js, packages/obsidian/test/lenses-view.test.js", where: repo, status: written
+test lenses card edit is a Test with proves: "a card changes its status through processFrontMatter without opening the note, and a tap on the card opens it", file: packages/obsidian/test/lenses-view.test.js, where: repo, status: written
+test lenses saved note is a Test with proves: "Save lens writes a note with the filters, view and sort, which is listed and opens again as saved", file: "packages/core/test/lens-note.test.js, packages/obsidian/test/lenses-view.test.js", where: repo, status: written
+test lenses phone first is a Test with proves: "the styles give every target 44px and no sideways scroll, the phone screen has the desktop parts, and its words are in sentence case", file: packages/obsidian/test/lenses-view-phone.test.js, where: repo, status: written
 ```

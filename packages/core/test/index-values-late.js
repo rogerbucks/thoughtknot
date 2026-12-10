@@ -331,14 +331,14 @@ export const VALUES_LATE = [
   'renderFor',
   'spaceMode',
   'viewLayers',
-  // lenses that bend any view round a focus (§68, projection_fisheye), 28 Oct 2026
+  // bends that move any view round a focus (§68, projection_fisheye), 28 Oct 2026; named bends 8 Dec 2026
   'FISHEYE_PX',
-  'LENSES',
+  'BEND_KINDS',
   'bent',
   'bentPoints',
   'bentSpace',
+  'bendRound',
   'fisheye',
-  'lensOf',
   'spaceSeen',
   'unbent',
   // a card dragged to another column of the grid view (§68, projection_grid), 29 Oct 2026

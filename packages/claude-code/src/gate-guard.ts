@@ -15,6 +15,10 @@
 // credential, say) is left off it. Anything else is refused: a move down, a class not set, none, or one that
 // cannot be read. When the note cannot be read, a call is refused if any text it carries holds a classification line.
 // Bash is judged by gate-shell.ts, which still refuses any change.
+//
+// Only a file that may be a note is judged (Roger, 9 Dec 2026). gate-notes.ts tells which: a `.md` file, one whose
+// front matter holds a classification, a gate's settings file, or one with another hard link. So a JSON file in a
+// temporary folder is not judged, whatever its text. A Bash command plainly bound for such files may name the word.
 import { classificationOf, matchClass, word } from '@thoughtknot/core';
 import {
   bothWays,
@@ -29,6 +33,7 @@ import {
 import type { GuardPorts, ToolInput } from './data-guard.ts';
 import { shellMayRun } from './gate-shell.ts';
 import { judgedText } from './shell-judged.ts';
+import { commandLeavesNotes, mayBeNote } from './gate-notes.ts';
 
 // The refusals are said when made, in the language set then. Claude Code shows them in the chat, so the person may read them.
 
@@ -224,6 +229,8 @@ async function guardClassification(tool: string, path: string, input: Record<str
     // a note not yet made has no classification to change
     if (tool === 'Write') return null;
   }
+  // a file that may be no note carries no classification the gate reads (gate-notes.ts)
+  if (!(await mayBeNote(path, ports, before))) return null;
   const after = before === null ? null : textAfter(tool, input, before);
   if (before !== null && after !== null) return judgeChange(before, after, ports);
   const carried = textsOf({ ...input, file_path: '', notebook_path: '', path: '' });
@@ -240,8 +247,10 @@ export async function guardGateFiles(tool: string, input: ToolInput, ports: Gate
     const given = typeof input.command === 'string' ? input.command : '';
     const command = bothWays(given);
     if (note && namesWord(command, note.slice(note.lastIndexOf('/') + 1))) return matrixNoteRefusal();
-    // a command that changes a classification is refused for that first: it is the refusal that says what to do
-    if (!(await shellMayRun(given, namesWord(command, 'classification'), ports))) return classificationRefusal();
+    // a command that changes a classification is refused for that first: it is the refusal that says what to do.
+    // The word counts unless the command is plainly bound for files that are no notes (gate-notes.ts).
+    const named = namesWord(command, 'classification') && !(await commandLeavesNotes(given, ports));
+    if (!(await shellMayRun(given, named, ports))) return classificationRefusal();
     // only the words that can lead to a write: not a step that only reads, nor the text a heredoc writes to a file
     const judged = bothWays(judgedText(given) ?? given);
     if (reachesVaultSettings(judged)) return vaultSettingsRefusal();

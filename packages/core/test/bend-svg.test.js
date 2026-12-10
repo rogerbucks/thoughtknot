@@ -1,9 +1,9 @@
-// A card's flat drawing seen through a lens (editor spec §68: projections_all_on, projection_fisheye): lens-svg.ts.
-// The View menu picks the lens. Each box moves to where the lens sees its middle, enlarged there, and each link point
+// A card's flat drawing seen through a bend (editor spec §68: projections_all_on, projection_fisheye): bend-svg.ts.
+// The View menu picks the bend. Each box moves to where the bend sees its middle, enlarged there, and each link point
 // by point. Picking none puts the drawing back as drawn, and so does opening the view in space, which bends itself.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LensSvg, flatAgain } from '../src/display/graph-view/lens-svg.ts';
+import { BendSvg, flatAgain } from '../src/display/graph-view/bend-svg.ts';
 import { ViewState } from '../src/view-switches.ts';
 import { Zoom } from '../src/zoom.ts';
 
@@ -46,8 +46,8 @@ function drawingOf() {
   return { svg, taps, a, b, path, words, frame };
 }
 
-/** A lens on that drawing, shown whole in a viewport 400 wide, `a` selected, its frames run at once. */
-function lensOf(d, state = new ViewState({})) {
+/** A bend on that drawing, shown whole in a viewport 400 wide, `a` selected, its frames run at once. */
+function bendRound(d, state = new ViewState({})) {
   const win = {
     requestAnimationFrame: (f) => f(),
     setTimeout: () => 0,
@@ -58,7 +58,7 @@ function lensOf(d, state = new ViewState({})) {
   const zoom = new Zoom({ width: 400, height: 400 }, { width: 400, height: 400 }, 'full');
   const card = { registerDomEvent: () => {} };
   const host = { svg: () => d.svg, viewport, zoom: () => zoom, taps: d.taps, state, selected: () => 'a' };
-  return new LensSvg(card, host);
+  return new BendSvg(card, host);
 }
 
 const scaleOf = (g) => Number(/scale\(([-\d.e]+)\)/.exec(g.getAttribute('transform') ?? '')?.[1] ?? 1);
@@ -67,10 +67,10 @@ const scaleOf = (g) => Number(/scale\(([-\d.e]+)\)/.exec(g.getAttribute('transfo
 test('a fisheye picked in the View menu enlarges the selected box where it is, and bends its link point by point', () => {
   const d = drawingOf(),
     state = new ViewState({});
-  const lens = lensOf(d, state);
-  assert.equal(lens.lens, 'none', 'no lens until one is picked');
-  lens.pick('fisheye');
-  assert.equal(state.lens, 'fisheye', "the card's View menu holds it, so full screen shows it too");
+  const bend = bendRound(d, state);
+  assert.equal(bend.bend, 'none', 'no bend until one is picked');
+  bend.pick('fisheye');
+  assert.equal(state.bend, 'fisheye', "the card's View menu holds it, so full screen shows it too");
   assert.ok(scaleOf(d.a) > 1.5, 'the selected box is over one and a half times as large');
   assert.match(d.a.getAttribute('transform'), /^translate\(200 200\) scale/, 'and stays where it is');
   assert.equal(d.b.getAttribute('transform'), null, 'a box beyond the reach is left as drawn');
@@ -80,45 +80,45 @@ test('a fisheye picked in the View menu enlarges the selected box where it is, a
 });
 
 // proves: projection_fisheye
-test('picking no lens puts the drawing back as drawn', () => {
+test('picking no bend puts the drawing back as drawn', () => {
   const d = drawingOf(),
-    lens = lensOf(d);
-  lens.pick('fisheye');
-  lens.pick('none');
+    bend = bendRound(d);
+  bend.pick('fisheye');
+  bend.pick('none');
   assert.equal(d.a.getAttribute('transform'), null);
   assert.equal(d.path.getAttribute('d'), 'M210,200C250,200 350,200 390,200');
   assert.equal(d.words.getAttribute('x'), '215');
 });
 
 // proves: projections_all_on
-test("the style graph's lens holds until the View menu picks another; the view in space reads the drawing as drawn", () => {
+test("the style graph's bend holds until the View menu picks another; the view in space reads the drawing as drawn", () => {
   const d = drawingOf(),
     state = new ViewState({});
   const card = { registerDomEvent: () => {} };
-  const lens = new LensSvg(card, {
+  const bend = new BendSvg(card, {
     ...{ svg: () => d.svg, taps: d.taps, state, selected: () => 'a', written: 'fisheye' },
     viewport: {
       win: { requestAnimationFrame: (f) => f(), setTimeout: () => 0, matchMedia: () => ({ matches: false }) },
     },
     zoom: () => new Zoom({ width: 400, height: 400 }, { width: 400, height: 400 }, 'full'),
   });
-  assert.equal(lens.lens, 'fisheye');
-  lens.changed();
-  assert.ok(scaleOf(d.a) > 1.5, "bent through the Render's lens");
+  assert.equal(bend.bend, 'fisheye');
+  bend.changed();
+  assert.ok(scaleOf(d.a) > 1.5, "bent through the Render's bend");
   flatAgain(d.svg);
   assert.equal(d.a.getAttribute('transform'), null, 'as drawn before the view in space reads it');
   // while the view in space lies over it, the flat drawing stays as drawn
   d.frame.children = [{ classList: { contains: (c) => c === 'thoughtknot-space-view' } }];
-  lens.changed();
+  bend.changed();
   assert.equal(d.a.getAttribute('transform'), null);
 });
 
 // proves: projection_hyperbolic, projection_sphere
-test('a hyperbolic or sphere lens lays the whole drawing on a disc round the middle of the view', () => {
+test('a hyperbolic or sphere bend lays the whole drawing on a disc round the middle of the view', () => {
   for (const name of ['hyperbolic', 'sphere']) {
     const d = drawingOf(),
-      lens = lensOf(d);
-    lens.pick(name);
+      bend = bendRound(d);
+    bend.pick(name);
     assert.ok(scaleOf(d.a) > 1.2, `${name}: the box at the middle of the view is enlarged`);
     assert.match(d.a.getAttribute('transform'), /^translate\(200 200\) scale/, 'and stays where it is');
     assert.ok(scaleOf(d.b) < 1, 'the far box is drawn smaller, inside the edge');
@@ -133,7 +133,7 @@ const movedBy = (g, [px, py]) => {
 };
 
 // proves: links_attached_lensed
-test('under every lens a link still meets both its boxes, its arrowhead on the edge it points at', () => {
+test('under every bend a link still meets both its boxes, its arrowhead on the edge it points at', () => {
   for (const name of ['fisheye', 'hyperbolic', 'sphere']) {
     const d = drawingOf();
     // a link from a's right edge to b's left edge, its arrowhead's tip there
@@ -142,7 +142,7 @@ test('under every lens a link still meets both its boxes, its arrowhead on the e
     d.path.kids = [];
     const link = d.svg.querySelectorAll('g.edge, g.cluster')[0];
     link.kids.push(head);
-    lensOf(d).pick(name);
+    bendRound(d).pick(name);
     const pairs = (text) => (text.match(/-?[\d.]+,-?[\d.]+/g) ?? []).map((p) => p.split(',').map(Number));
     const near = ([x, y], [u, v], what) =>
       assert.ok(Math.hypot(x - u, y - v) < 0.05, `${name}: ${what} at ${x},${y}, not ${u},${v}`);

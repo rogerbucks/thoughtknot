@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/gate-notes.test.js",
+  "test": "a note’s classification is still guarded (ES§26 cc_gate_notes_only) > lowered by Edit, MultiEdit or Write, it is refused",
+  "seen_failing_first": false,
+  "evidence": "It guards a refusal the old guard already made: the change narrows the guard, and this test proves the narrowing keeps it."
+}

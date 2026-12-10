@@ -9,7 +9,7 @@ import { GLIDE_MOST, LAYOUT_GLIDE_MS, easeGlide, offsetAt, offsetsOf, placeKept 
 import type { Offsets, Pt } from '../../layout-glide.ts';
 import type { Drawn, View, Zoom } from '@thoughtknot/core';
 import { reducedMotion } from './details-nav.ts';
-import { frameOf, middleOf } from './lens-svg.ts';
+import { frameOf, middleOf } from './bend-svg.ts';
 import { LiveHold } from './live-hold.ts';
 import type { Taps } from './taps.ts';
 

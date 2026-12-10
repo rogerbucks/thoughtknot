@@ -242,12 +242,12 @@ export const DRAWING_SOURCE_WORDS = {
   'view.hint.merge': 'Links between the same two groups share one line.',
   'view.hint.lanes': 'Kinds that link in order each get a lane, or a plane in space.',
   'view.hint.own-only': 'Only for a network our own engine lays out. Pick Network to use it.',
-  'view.lens': 'Lens',
-  'view.lens.none': 'None',
-  'view.lens.fisheye': 'Fisheye',
-  'view.lens.hyperbolic': 'Hyperbolic',
-  'view.lens.sphere': 'Sphere',
-  'view.lens.semantic': 'Semantic zoom',
+  'view.bend': 'Bend',
+  'view.bend.none': 'None',
+  'view.bend.fisheye': 'Fisheye',
+  'view.bend.hyperbolic': 'Hyperbolic',
+  'view.bend.sphere': 'Sphere',
+  'view.bend.semantic': 'Semantic zoom',
   // the arc view, a view type drawn as marks (view-types/arc-view.ts, projection_arc)
   'view.arc': 'Arc',
   // the hive and grid views (view-types/hive-view.ts, projection_hive; grid-view.ts, projection_grid)
@@ -275,7 +275,7 @@ export const DRAWING_SOURCE_WORDS = {
   'view.hive.receives': 'Receives',
   'view.hive.unlinked': 'Not linked',
   'view.hive.other': { one: '{count} other kind', other: '{count} other kinds' },
-  'view.hint.lens':
+  'view.hint.bend':
     'A fisheye enlarges what is round the pointer, or the selection. Hyperbolic and sphere lay the whole graph on a disc round the middle of the view: drag to bring a part there. Semantic zoom shows more detail as you zoom in.',
   // the ladder of detail at the top of the View menu (view-switches.ts, cluster_detail_ladder)
   'view.detail': 'Detail',

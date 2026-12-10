@@ -1,0 +1,6 @@
+{
+  "file": "packages/claude-code/test/gate-notes.test.js",
+  "test": "a note’s classification is still guarded (ES§26 cc_gate_notes_only) > a listed program run from a folder, which may be a file Claude made, is refused",
+  "seen_failing_first": false,
+  "evidence": "It guards a refusal the old guard already made: the change narrows the guard, and this test proves the narrowing keeps it."
+}

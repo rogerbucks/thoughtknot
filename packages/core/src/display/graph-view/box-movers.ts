@@ -30,8 +30,10 @@ export function boxMoversFor(
     view: () => host.zoom.view(),
     readOnly: () => !!o.readOnly?.(),
   };
-  // each move written offers its undo, where the card can take one back (move_undo)
-  const undo = new MoveUndo(host.viewport, o.graph);
+  // each move written offers its undo, where the card can take one back (move_undo). Its buttons stay while the card
+  // can be written (undo_button).
+  const writable = () => !o.readOnly?.() && !!(o.moving || o.writeBlock || o.editing?.()?.session);
+  const undo = new MoveUndo(host.viewport, o.graph, writable);
   host.card.register(() => undo.onunload());
   const grid = svg ? gridDrops(o, host.viewport, undo) : null;
   if (grid) return { drag: new BoxDrag({ ...shared, ...grid }), keys: null, undo };
@@ -51,9 +53,15 @@ export function boxMoversFor(
   const moving: BoxMoving = given.undo
     ? {
         ...given,
+        // each move's undo and redo are of that write alone; moves of one thing a moment apart are one step
         move: (nudge, done) => {
-          given.move(nudge, done);
-          undo.offer(done, () => given.undo?.());
+          const wrote = given.move(nudge, done);
+          undo.offer(
+            done,
+            () => given.undo?.(wrote),
+            given.redo ? () => given.redo?.(wrote) : undefined,
+            `move ${nudge.thing ?? done}`,
+          );
         },
       }
     : given;

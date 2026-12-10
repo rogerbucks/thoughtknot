@@ -10,7 +10,9 @@
 // - A hold lifted without moving is the long press it was.
 // - While a box is picked up the page does not scroll.
 // In a radial drawing (radial_spoke_order), a box let go by a thing around the centre goes just before or after it.
-// A move written offers its undo (move_undo): a toast, and Ctrl+Z, take the note back as it was.
+// A move written offers its undo (move_undo): a toast, and Ctrl+Z, take the note back as it was. That undo is of the
+// move alone, and its redo writes it again (move_undo_its_own). Each is written only while the note is as the other
+// left it.
 import { test, describe, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { build, settled, until } from './host/load-plugin.js';
@@ -68,6 +70,44 @@ describe('dragging a box with a mouse', () => {
       await until(() => !/:Nudge /.test(env.state.files.get(PATH)));
       assert.equal(env.state.files.get(PATH), before, 'the note as it was');
       assert.equal(env.state.notices.at(-1), 'Move undone');
+    } finally {
+      env.uninstall();
+    }
+  });
+
+  // proves: move_undo_its_own
+  test("a move's Undo takes back that move alone, its Redo writes it again, and neither writes over a later change", async () => {
+    const before = noteOf(TEAM);
+    const { env, el, vp, boxOf, placeOf, besideOf, at } = await card(before);
+    try {
+      const drop = besideOf('cy');
+      vp.dispatch('pointerdown', mouse(8, boxOf('ann'), at(placeOf('ann').x, placeOf('ann').y)));
+      vp.dispatch('pointermove', mouse(8, vp, drop));
+      vp.dispatch('pointerup', mouse(8, vp, drop));
+      await until(() => /:Nudge /.test(env.state.files.get(PATH)));
+      await settled();
+      const moved = env.state.files.get(PATH);
+      // the drawing as drawn now, found by its undo buttons, which stay while there is a step to take
+      const drawing = () =>
+        el.querySelectorAll('.thoughtknot-undo-toast').find((t) => !t.classList.contains('is-hidden'))?.parentElement;
+      const press = async (key) => {
+        await until(() => drawing());
+        assert.ok(drawing().dispatch('keydown', key).defaultPrevented);
+        await settled();
+      };
+      await press({ key: 'z', ctrlKey: true });
+      await until(() => env.state.files.get(PATH) === before);
+      await press({ key: 'z', ctrlKey: true, shiftKey: true });
+      await until(() => env.state.files.get(PATH) === moved);
+      assert.equal(env.state.files.get(PATH), moved, 'Redo writes the move again, exactly');
+      // the note changed since, by another hand: the move's Undo leaves it and says why
+      const file = env.plugin.app.vault.getFileByPath(PATH);
+      await env.plugin.app.vault.process(file, (note) => `${note}Later words.\n`);
+      await settled();
+      const later = env.state.files.get(PATH);
+      await press({ key: 'z', ctrlKey: true });
+      await until(() => /changed since/.test(drawing()?.querySelector('.thoughtknot-undo-said')?.textContent ?? ''));
+      assert.equal(env.state.files.get(PATH), later, 'nothing written over the later change');
     } finally {
       env.uninstall();
     }

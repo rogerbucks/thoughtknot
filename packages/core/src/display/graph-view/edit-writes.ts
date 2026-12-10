@@ -29,7 +29,12 @@ export class EditWrites {
   undoes(): MoveUndo {
     const vp = this.host.viewport();
     if (this.history?.vp !== vp) {
-      const undo = new MoveUndo(vp, this.host.o().graph);
+      // its buttons stay while the card can be written (undo_button)
+      const writable = () => {
+        const o = this.host.o();
+        return !o.readOnly?.() && (!!o.writeBlock || !!o.editing?.()?.session);
+      };
+      const undo = new MoveUndo(vp, this.host.o().graph, writable);
       this.host.card.register(() => undo.onunload());
       this.history = { vp, undo };
     }

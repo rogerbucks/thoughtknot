@@ -4,7 +4,7 @@
 // anywhere.
 import { nearest } from './estimates.ts';
 import type { Problem } from './note-reading.ts';
-import { STYLE_KEYS, article, orList, styleProblem } from './style-graph.ts';
+import { OLD_STYLE_KEYS, STYLE_KEYS, article, orList, styleProblem } from './style-graph.ts';
 import type { Frame, StyleAt, StyleKind } from './style-graph.ts';
 import { trim } from './whitespace.ts';
 import { word } from './words.ts';
@@ -24,7 +24,7 @@ export function unknownKeys(
 ): Problem[] {
   const known = STYLE_KEYS[kind];
   return written
-    .filter((k) => k !== 'id' && !known.includes(k))
+    .filter((k) => k !== 'id' && !known.includes(k) && !(OLD_STYLE_KEYS[kind] ?? []).includes(k))
     .map((k) => {
       const near = nearest(
           k,

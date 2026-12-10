@@ -203,17 +203,22 @@ cd ~/Dev/thoughtknot && node scripts/ios-app-check.mjs simulator
 - **In CI:** the macOS phone job runs `ios-app-check.mjs keeper` (the keeper's Swift tests, with a fake Keychain) and
   `ios-app-check.mjs scan` on the built app. The normal suite runs both on a Mac (`packages/app/test/ios-app.test.js`).
 
-### Left for a real iPhone (Roger)
+### What a simulator does not show
 
-The simulator cannot show two things, so `test_ios_app` stays `partial`:
+- **A real signing expiry:** the check signs the app again instead. To try it on a phone, update a TestFlight build
+  that has expired, and open a note written before. Never delete the app first: that deletes its notes.
+- **The same key on a phone:** no screen shows it. Only the simulator check reads the Keychain.
 
-- **A real signing expiry:** install a build signed for the team's devices and write a note. Once its signing expires,
-  install a build with a new certificate or profile. The notes should open, with no new key.
-- **iOS Data Protection:** on a locked phone, the notes and the key are sealed at rest. The simulator has no Data
-  Protection.
+### How the notes are protected on a phone
 
-"Encrypted" rests on Data Protection alone. The app does not encrypt the notes itself: they are plain files in its own
-folder. So no test on a Mac or a simulator can prove that part.
+The app does not encrypt the notes itself: they are plain files in its own folder. iOS encrypts them with its default
+class for an app's files, "Protected Until First User Authentication". The phone needs a passcode for this to count.
+
+- **After a restart:** the notes and the key stay sealed until the first unlock.
+- **After that:** locking the screen does not seal them again.
+
+Source: Apple Platform Security, "Data Protection classes". `test_ios_app` does not claim this: it is Apple's work, and
+no test of ours can show it.
 
 ## Risks
 

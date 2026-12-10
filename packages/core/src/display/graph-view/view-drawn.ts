@@ -47,7 +47,7 @@ export interface PictureMenu {
 /**
  * A view of the core's own laid out again by the View menu `menu`. It is drawn again of `drawing` as the menu folds it:
  * its hubs, groups and merged links (view_options_everywhere). A view that lays things out itself, such as Force, is
- * spaced as the menu says too. With no menu, it is the same picture, which a lens bends anew.
+ * spaced as the menu says too. With no menu, it is the same picture, which a bend bends anew.
  */
 export function pictureAgain(
   p?: RedrawnPicture,

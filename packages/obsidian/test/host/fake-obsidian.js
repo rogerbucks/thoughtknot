@@ -129,6 +129,7 @@ export function fakeObsidian(state = {}) {
         files.set(f.path, next);
         (state.writes ??= []).push(f.path);
         listeners.forEach((l) => l(file(f.path)));
+        state.tellCache?.('changed', file(f.path));
       }
       return next;
     },
@@ -296,6 +297,15 @@ export function fakeObsidian(state = {}) {
     addCommand(c) {
       (state.commands ??= []).push(c);
       return c;
+    }
+    // an icon in the ribbon, kept in state.ribbon for a test to read and press
+    addRibbonIcon(icon, title, callback) {
+      const el = globalThis.activeDocument.body.createEl('button', {
+        attr: { 'aria-label': title, 'data-icon': icon },
+      });
+      el.addEventListener('click', callback);
+      (state.ribbon ??= []).push({ icon, title, callback, el });
+      return el;
     }
     // an item of the status bar, kept in state.statusBar for a test to read and press
     addStatusBarItem() {

@@ -24,4 +24,18 @@ export const AI_PRESETS: readonly AiPreset[] = [
   { id: 'chatgpt', name: 'models.preset.chatgpt', endpoint: 'https://api.openai.com/v1/chat/completions' },
   // LM Studio's own address on this device; one on another of the person's machines is typed in its place
   { id: 'lmstudio', name: 'models.preset.lmstudio', endpoint: 'http://localhost:1234/v1', reach: 'private' },
+  // a model on another of the person's machines, reached over https at a name on their own private network (Tailscale).
+  // The address is a placeholder: no machine is built in, and the person types their own (docs/private-model-from-phone.md)
+  {
+    id: 'lmstudio-remote',
+    name: 'models.preset.lmstudio-remote',
+    endpoint: 'https://my-mac.example.ts.net/v1',
+    reach: 'private',
+  },
+  {
+    id: 'ollama-remote',
+    name: 'models.preset.ollama-remote',
+    endpoint: 'https://my-mac.example.ts.net/v1',
+    reach: 'private',
+  },
 ];

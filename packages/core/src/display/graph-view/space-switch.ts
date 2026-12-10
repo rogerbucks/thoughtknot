@@ -17,9 +17,9 @@ import type { SpaceMode, SpaceScreen, SpaceView } from './space-view-options.ts'
 import { fadeOut } from './space-view-pad.ts';
 import { sayWay } from './type-rail';
 import { railTurns } from './space-turn-knob.ts';
-import { flatAgain } from './lens-svg';
-import type { Lens } from '../../lenses.ts';
-import { lensIn, viewOf } from '../../view-support.ts';
+import { flatAgain } from './bend-svg';
+import type { Bend } from '../../bends.ts';
+import { bendIn, viewOf } from '../../view-support.ts';
 import type { ViewOptions } from './view-options';
 
 /** What the card's options say of the view in space: its type, its spacing, and whether its mini-map shows. */
@@ -171,7 +171,7 @@ export class SpaceSwitch {
       layout: () => this.says().switches?.state.layout,
       miniMap: () => this.says().aids?.miniMap ?? 'off',
       painter: this.says().aids?.painter,
-      lens: () => this.lens(), // as the View menu picks it (§68), where the view can take it
+      bend: () => this.bend(), // as the View menu picks it (§68), where the view can take it
       sketch: this.sketch,
       moved: (o, screen) => {
         this.far ||= o.distance;
@@ -204,11 +204,11 @@ export class SpaceSwitch {
     };
   }
 
-  /** The lens the View menu picks, else the Render's; none where the view drawn cannot take it (view-support.ts). */
-  private lens(): Lens | undefined {
+  /** The bend the View menu picks, else the Render's; none where the view drawn cannot take it (view-support.ts). */
+  private bend(): Bend | undefined {
     const { switches, aids, diagram } = this.says(),
-      l = switches?.state.lens ?? aids?.lens;
-    return l && lensIn(viewOf(diagram?.choice.drawn, diagram?.picture?.type), l);
+      l = switches?.state.bend ?? aids?.bend;
+    return l && bendIn(viewOf(diagram?.choice.drawn, diagram?.picture?.type), l);
   }
 
   /**

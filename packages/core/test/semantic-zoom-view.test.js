@@ -1,6 +1,6 @@
-// Semantic zoom on a card (editor spec §68, projection_semantic_zoom): semantic-zoom-view.ts. Picked as the lens, it
+// Semantic zoom on a card (editor spec §68, projection_semantic_zoom): semantic-zoom-view.ts. Picked as the bend, it
 // steps the View menu's ladder once the zoom rests, the way the person zoomed. It never steps while a new layout glides
-// in, so the new picture's size never steps it again. With another lens, zooming changes nothing.
+// in, so the new picture's size never steps it again. With another bend, zooming changes nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SemanticZoom, SEMANTIC_REST_MS } from '../src/display/graph-view/semantic-zoom-view.ts';
@@ -8,9 +8,9 @@ import { onScreen } from '../src/display/graph-view/layout-glide-svg.ts';
 import { ViewState } from '../src/view-switches.ts';
 
 /** A card of 300 things in a viewport 800 × 600, its timers run by hand, and the rungs it was stepped to. */
-function cardOf(lens = 'semantic', nearer = undefined) {
+function cardOf(bend = 'semantic', nearer = undefined) {
   const state = new ViewState({ labels: true, hubs: false, groups: true, merge: true, lanes: true });
-  [state.lens, state.things] = [lens, 300];
+  [state.bend, state.things] = [bend, 300];
   let timers = [];
   const win = {
     setTimeout: (f, ms) => timers.push({ f, ms }) - 1,
@@ -62,7 +62,7 @@ test('zooming in steps the ladder to more detail once the zoom rests, and zoomin
 });
 
 // proves: projection_semantic_zoom
-test('a new layout gliding in never steps it, and with another lens zooming changes nothing', () => {
+test('a new layout gliding in never steps it, and with another bend zooming changes nothing', () => {
   const { zoom, steps, zoomTo } = cardOf();
   zoomTo(0.4);
   zoom.redrawn();
@@ -99,7 +99,7 @@ test('picked in the View menu, it steps at once to the rung that fits', () => {
   const { zoom, state, steps, view } = cardOf('none');
   zoom.picked();
   assert.deepEqual(steps, [], 'no semantic zoom, no step');
-  state.lens = 'semantic';
+  state.bend = 'semantic';
   [state.things, view.scale] = [40, 0.5];
   zoom.picked();
   assert.deepEqual(steps, ['groups'], 'all forty fit in view: each shown, the links bundled');

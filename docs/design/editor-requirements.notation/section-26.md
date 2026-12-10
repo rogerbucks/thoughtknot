@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 40 rules and 7 tests, with 80 links. A test shared by two sections is listed
+This section holds 41 rules and 8 tests, with 82 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -177,9 +177,14 @@ cc gate code files is a Requirement with section: "26", slice: 4, level: must, r
 cc gate code files -> section 26 : part of
 cc gate code files -> test cc gate code files : proved by
 
+cc gate notes only is a Requirement with section: "26", slice: 4, level: must, rule: "The classification guard must judge only a file that may be a note (risk TRUST-1). That is a .md file, a file whose front matter holds a classification, a gate settings file, or a file with another hard link. The word in a Bash command plainly bound for other files, such as JSON in a temporary folder, must not be refused. A note's classification raised past the allowed classes, or lowered, by Edit, Write or Bash, must still be refused (Roger, 9 Dec 2026)."
+cc gate notes only -> section 26 : part of
+cc gate notes only -> test cc gate notes only : proved by
+
 // the tests that prove them
 test cc mod is a Test with proves: "`/graph edit` opens the pane, one server per session, start failure shown, the server stops on every trigger, the classification gate asks or refuses, Claude is the only AI and proposes through the mod, and nothing secret reaches the conversation", file: "packages/claude-code/test/editor-mod.test.js, packages/claude-code/test/editor-mod-claude.test.js, packages/claude-code/test/editor-mod-claude-limits.test.js, packages/claude-code/test/editor-mod-claude-tools.test.js", where: repo, status: written
 test cc gate code files is a Test with proves: "a Python heredoc, cat, echo or printf that names a classification may rewrite an existing code file, and the same rewrite of a note, a canvas, an unlisted kind, the settings file, a link to a note, a code file with a classified front matter, or a path not known is refused", file: packages/claude-code/test/gate-code-files.test.js, where: repo, status: written
+test cc gate notes only is a Test with proves: "a note's classification lowered or raised past the allowed classes by Edit, MultiEdit, Write, sed, a heredoc, Python, node or perl, through a link, a renamed note, a folder, a change of folder, a built name or a program run from a folder, is refused, and a temporary JSON file, a heredoc, sed, jq or tee bound for one, and a Markdown file whose text only mentions the word are not", file: packages/claude-code/test/gate-notes.test.js, where: repo, status: written
 test cc threats is a Test with proves: "against the running server: loopback only, token required and never kept, wrong Host and Origin refused, the content security policy present, oversized bodies refused, and no outgoing request", file: packages/claude-code/test/editor-threats.test.js, where: repo, status: written
 test cc store is a Test with proves: "notes by id only, path and symlink escapes refused, writes atomic and version-checked with a draft kept on conflict, redraw on change, drafts outside the vault, and undo safe", file: packages/claude-code/test/editor-store.test.js, where: repo, status: written
 test cc page is a Test with proves: "the page uses the core and the shared display layer with no Obsidian code, renders text safely with one Markdown renderer, runs layout in a same-origin worker, follows the theme, works from the keyboard, still under reduced motion, offline, with the text version present", file: packages/claude-code/test/editor-page.test.js, where: repo, status: written

@@ -7,6 +7,9 @@
 // - Writing the note draws the card again. So the history is kept here, by graph, not in the card. The card drawn
 //   again offers it too.
 // - An undo that can no longer be written, as the note changed since, says why in the toast, and is let go.
+// - Once the toast has gone, its Undo and Redo buttons stay while there is a step to take (undo_button). That is on
+//   a drawing that can be written. So a phone with no keyboard can still undo. On a touch screen each is 44 points.
+// - Moves of the same box a moment apart are one step (undo_groups_moves): one Undo takes the whole burst back.
 
 import { word } from '../../words.ts';
 
@@ -14,6 +17,8 @@ import { word } from '../../words.ts';
 export const UNDO_MS = 8000;
 /** The most edits kept to undo, in each graph. */
 export const UNDO_MOST = 50;
+/** How close, in milliseconds, two edits of the same group must be to join one step (undo_groups_moves). */
+export const UNDO_GROUP_MS = 2000;
 
 /** What a step written back gives: why it could not be, or nothing when it was. */
 type Step = () => unknown;
@@ -23,6 +28,10 @@ interface Done {
   said: string;
   undo: Step;
   redo?: Step;
+  /** The edits a later one of the same group, made soon after, joins; none, it joins none. */
+  group?: string;
+  /** When it was made, last, in milliseconds. */
+  at: number;
 }
 
 /** The edits of one graph that can be undone, last last; those undone that can be done again; the toast's offer. */
@@ -31,6 +40,14 @@ interface History {
   undone: Done[];
   /** The edit the toast offers, and until when; none once it has gone. */
   shown: { said: string; until: number } | null;
+}
+
+/** The drawing's toast: its words, and its Undo and Redo buttons. */
+interface Toast {
+  el: HTMLElement;
+  said: HTMLElement;
+  undo: HTMLElement;
+  redo: HTMLElement;
 }
 
 const histories = new Map<string, History>();
@@ -43,27 +60,54 @@ const historyOf = (graph: string): History => {
 /** Why a step written back wrote nothing: the words it gave, else none. */
 const refusal = (r: unknown): string | null => (typeof r === 'string' && r ? r : null);
 
+/** Two edits of one group as one step: undone last first, done again first first, stopping at a refusal. */
+function joined(first: Done, then: Done): Done {
+  const both = (a: Step, b: Step) => async () => refusal(await a()) ?? b();
+  return {
+    said: then.said,
+    undo: both(then.undo, first.undo),
+    ...(first.redo && then.redo ? { redo: both(first.redo, then.redo) } : {}),
+    ...(then.group ? { group: then.group } : {}),
+    at: then.at,
+  };
+}
+
 /** The undo history of one card's graph, and the toast that offers it. */
 export class MoveUndo {
   private readonly viewport: HTMLElement;
   private readonly graph: string;
   /** The toast, its words and its Redo button, made the first time an edit is offered. */
-  private toast: { el: HTMLElement; said: HTMLElement; redo: HTMLElement } | null = null;
+  private toast: Toast | null = null;
   private timer: number | null = null;
+  /** Whether the drawing can be written now: only then do the buttons stay once the toast has gone. */
+  private readonly writable: () => boolean;
 
-  /** For the drawing of `graph` in `viewport`. An edit just made in it, before it was drawn again, is offered still. */
-  constructor(viewport: HTMLElement, graph: string) {
+  /**
+   * For the drawing of `graph` in `viewport`. An edit just made in it, before it was drawn again, is offered still.
+   * Where `writable` says the drawing can be written, the Undo and Redo buttons stay after the toast (undo_button).
+   */
+  constructor(viewport: HTMLElement, graph: string, writable: () => boolean = () => false) {
     this.viewport = viewport;
     this.graph = graph;
+    this.writable = writable;
     const shown = histories.get(graph)?.shown;
     const left = shown ? shown.until - Date.now() : 0;
     if (shown && left > 0) this.show(shown.said, left);
+    else this.quiet();
   }
 
-  /** Offers `undo` for the edit just written, which `said` names, and `redo` to write it again. It clears the redos. */
-  offer(said: string, undo: Step, redo?: Step): void {
+  /**
+   * Offers `undo` for the edit just written, which `said` names, and `redo` to write it again. It clears the redos.
+   * An edit of the same `group` as the last, made soon after it, joins its step (undo_groups_moves).
+   */
+  offer(said: string, undo: Step, redo?: Step, group?: string): void {
     const h = historyOf(this.graph);
-    h.done.push({ said, undo, ...(redo ? { redo } : {}) });
+    const at = Date.now(),
+      done: Done = { said, undo, ...(redo ? { redo } : {}), ...(group ? { group } : {}), at };
+    const last = h.done.at(-1);
+    if (group && last?.group === group && at - last.at <= UNDO_GROUP_MS && !h.undone.length)
+      h.done[h.done.length - 1] = joined(last, done);
+    else h.done.push(done);
     if (h.done.length > UNDO_MOST) h.done.shift();
     h.undone = [];
     this.show(said, UNDO_MS);
@@ -107,13 +151,31 @@ export class MoveUndo {
     return k === 'y' && !e.shiftKey && this.redo();
   }
 
-  /** The toast hidden. The history is kept. */
+  /** The toast's words hidden. The history is kept, and its buttons stay where the drawing can be written. */
   forget(): void {
     const h = histories.get(this.graph);
     if (h) h.shown = null;
-    this.toast?.el.classList.add('is-hidden');
     if (this.timer) window.clearTimeout(this.timer);
     this.timer = null;
+    this.quiet();
+  }
+
+  /** Whether there is an edit to take back, and one undone to do again. */
+  private steps(): { undo: boolean; redo: boolean } {
+    const h = histories.get(this.graph);
+    return { undo: !!h?.done.length, redo: !!h?.undone.some((d) => d.redo) };
+  }
+
+  /** The buttons alone, without words, while there is a step to take and the drawing can be written; else nothing. */
+  private quiet(): void {
+    const can = this.steps();
+    if (!(can.undo || can.redo) || !this.writable()) return void this.toast?.el.classList.add('is-hidden');
+    const t = (this.toast ??= this.made());
+    t.said.textContent = '';
+    t.el.classList.add('is-quiet');
+    t.undo.classList.toggle('is-hidden', !can.undo);
+    t.redo.classList.toggle('is-hidden', !can.redo);
+    t.el.classList.remove('is-hidden');
   }
 
   /** The card gone: its timer stopped, and the history kept for the card drawn in its place. */
@@ -127,6 +189,8 @@ export class MoveUndo {
     h.shown = { said, until: Date.now() + ms };
     const t = (this.toast ??= this.made());
     t.said.textContent = said;
+    t.el.classList.remove('is-quiet');
+    t.undo.classList.toggle('is-hidden', !h.done.length);
     t.redo.classList.toggle('is-hidden', !h.undone.some((d) => d.redo));
     t.el.classList.remove('is-hidden');
     if (this.timer) window.clearTimeout(this.timer);
@@ -139,20 +203,21 @@ export class MoveUndo {
   }
 
   /** The drawing's one toast: made here, or the one another undo of the same drawing made, so two never show. */
-  private made(): { el: HTMLElement; said: HTMLElement; redo: HTMLElement } {
+  private made(): Toast {
     const there = Array.from(this.viewport.children).find((c) => c.classList.contains('thoughtknot-undo-toast'));
     const said0 = there?.querySelector<HTMLElement>('.thoughtknot-undo-said'),
+      undo0 = there?.querySelector<HTMLElement>('.thoughtknot-undo'),
       redo0 = there?.querySelector<HTMLElement>('.thoughtknot-redo');
-    if (there && said0 && redo0) return { el: there as HTMLElement, said: said0, redo: redo0 };
+    if (there && said0 && undo0 && redo0) return { el: there as HTMLElement, said: said0, undo: undo0, redo: redo0 };
     const el = this.viewport.createDiv({ cls: 'thoughtknot-undo-toast is-hidden', attr: { role: 'status' } });
     const said = el.createSpan({ cls: 'thoughtknot-undo-said' });
-    const b = el.createEl('button', { text: word('move.undo'), attr: { type: 'button' } });
+    const b = el.createEl('button', { cls: 'thoughtknot-undo', text: word('move.undo'), attr: { type: 'button' } });
     b.setAttribute('aria-label', word('move.undo-label'));
     b.addEventListener('click', () => this.undo());
     const redo = el.createEl('button', { cls: 'thoughtknot-redo is-hidden', text: word('move.redo') });
     redo.setAttribute('type', 'button');
     redo.setAttribute('aria-label', word('move.redo-label'));
     redo.addEventListener('click', () => this.redo());
-    return { el, said, redo };
+    return { el, said, undo: b, redo };
   }
 }

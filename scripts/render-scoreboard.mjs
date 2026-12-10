@@ -131,7 +131,8 @@ export function sheetOf(rows, out, mockups) {
 export async function scoreboard(out, { scenes = Object.keys(SCENES), quick = false, mockups, chrome } = {}) {
   mkdirSync(out, { recursive: true });
   const rows = [];
-  const browser = await startChrome({ chrome });
+  // a measurement run by hand is slow: longer limits than a check's
+  const browser = await startChrome({ chrome, callMs: 15 * 60_000, lifeMs: 60 * 60_000 });
   try {
     for (const scene of scenes) {
       const server = await serve(buildScene(scene));

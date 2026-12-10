@@ -38,6 +38,8 @@ export const ON_DEMAND: Readonly<Record<string, string>> = {
   'thoughtknot-over-panels': 'a panel the bar opens, closed by Escape',
   'thoughtknot-cloud-card': 'a cloud’s card, opened from the cloud, closed by Escape',
   'thoughtknot-bar-more-list': 'the bar’s More list, under its button',
+  'thoughtknot-lens-sheet': 'a filter chip’s choices on the Lenses screen, on a phone, closed by Close or Escape',
+  'thoughtknot-lens-popover': 'a filter chip’s choices on the Lenses screen, over its chip, closed by Close or Escape',
   'thoughtknot-thing-menu': 'a thing’s menu, at the pointer',
   'thoughtknot-quick-info': 'a thing’s quick look, at the pointer',
   'thoughtknot-stage-card': 'a thing’s card in the card view, on the drawing at the thing’s place',

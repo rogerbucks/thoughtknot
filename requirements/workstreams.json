@@ -817,7 +817,10 @@
       "cowork_drawing",
       "cowork_ceiling",
       "cowork_no_server",
-      "cowork_released"
+      "cowork_released",
+      "prompt_pack_current",
+      "prompt_pack_instructions_cap",
+      "prompt_pack_examples_read"
     ]
   },
   "X1": {
@@ -1419,6 +1422,9 @@
       "edit_quick_line",
       "edit_ai_expand",
       "edit_undo",
+      "undo_button",
+      "undo_groups_moves",
+      "move_undo_its_own",
       "edit_delete_asks",
       "edit_gestures"
     ]
@@ -1458,6 +1464,8 @@
       "layout_drag_saves",
       "ai_two_reviewers",
       "ai_private_is_own",
+      "ai_private_remote_presets",
+      "ai_reach_explained",
       "ai_private_default",
       "ai_private_gets_note",
       "ai_public_names_only",
@@ -1771,6 +1779,20 @@
       "history_scrubbed_in_changes",
       "motion_set_directly",
       "view_motion_safe"
+    ]
+  },
+  "LN1": {
+    "title": "The Lenses screen: its first slice",
+    "size": "M",
+    "requirements": [
+      "lenses_screen_opens",
+      "lenses_index_metadata",
+      "lenses_now_home",
+      "lenses_filter_chips",
+      "lenses_list_board",
+      "lenses_card_edit",
+      "lenses_saved_note",
+      "lenses_phone_first"
     ]
   }
 }

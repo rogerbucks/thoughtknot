@@ -9,7 +9,7 @@ import { readStyle } from '../src/style.ts';
 import { styledDrawing } from '../src/style-source.ts';
 import { renderFor } from '../src/render-choice.ts';
 import { ViewState } from '../src/view-switches.ts';
-import { lensOf } from '../src/lenses.ts';
+import { bendRound } from '../src/bends.ts';
 
 describe('how near is told by the things on screen (projection_semantic_zoom)', () => {
   // proves: projection_semantic_zoom
@@ -90,8 +90,8 @@ describe('the rungs are drawn as their own pictures (projection_semantic_zoom)',
 
   // proves: projection_semantic_zoom
   test('a Render line picks semantic zoom; it bends nothing a view drew', () => {
-    const { style } = drawn("(r1:Render {lens: 'semantic'})");
-    assert.equal(renderFor(style).lens, 'semantic');
-    assert.equal(lensOf('semantic', [0, 0], 10), null);
+    const { style } = drawn("(r1:Render {bend: 'semantic'})");
+    assert.equal(renderFor(style).bend, 'semantic');
+    assert.equal(bendRound('semantic', [0, 0], 10), null);
   });
 });

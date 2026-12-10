@@ -208,6 +208,9 @@ async function main(args) {
     height: 800,
     scale: 1,
     flags: o.gpu === 'real' ? REAL : SOFTWARE,
+    // a measurement run by hand is slow: longer limits than a check's
+    callMs: 15 * 60_000,
+    lifeMs: 60 * 60_000,
   });
   try {
     await browser.send('Page.navigate', { url: pathToFileURL(join(folder, 'page.html')).href });

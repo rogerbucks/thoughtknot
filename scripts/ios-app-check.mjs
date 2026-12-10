@@ -23,7 +23,7 @@
 //      one same item: the key was found, not made again.
 //   5. The app is deleted and installed again: the Keychain item is still there, so even a delete loses no key.
 // What it cannot show: a real signing expiry and the phone's own file encryption (Data Protection), which only a real
-// iPhone has. Those are left for Roger (requirements/editor-requirements.md, test_ios_app).
+// iPhone has. docs/app-signing.md says what each means (requirements/editor-requirements.md, test_ios_app).
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

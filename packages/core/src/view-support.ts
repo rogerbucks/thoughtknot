@@ -3,7 +3,7 @@
 // the menu still shows it, greyed, and says why in a line. It never just vanishes. This table is the one place that
 // says so. The menu, the dock and the tests all read it. Host-free and pure.
 import { VIEW_TYPES } from './view-types/view-types.ts';
-import type { Lens } from './lenses.ts';
+import type { Bend } from './bends.ts';
 import type { WordKey } from './words.ts';
 
 /** The options the View menu and the dock offer, alike in every view. */
@@ -18,14 +18,14 @@ export const VIEW_OPTIONS = [
   'layout',
   'spacing',
   'direction',
-  'lens',
+  'bend',
   'semantic',
 ] as const;
 /** One of the View menu's options. */
 export type ViewOption = (typeof VIEW_OPTIONS)[number];
 
 /**
- * Why an option is not offered in a view. `cells`: the view lines things up in rows and cells, so a lens would break
+ * Why an option is not offered in a view. `cells`: the view lines things up in rows and cells, so a bend would break
  * reading across. `no-links`: it draws no links. `own-shape`: its shape is its layout. `fixed-way`: its shape sets
  * which way it runs. `yet`: it could apply, and is still to be built (listed as a gap in view-support.test.js).
  */
@@ -42,7 +42,7 @@ export const SUPPORTED_VIEWS: readonly string[] = [...GRAPH_TYPES, ...VIEW_TYPES
 
 /** The views drawn as marks that line things up in tiles, with no links drawn between them. */
 const TILES = new Set(['matrix', 'treemap', 'density', 'grid', 'plan', 'map']);
-/** The views whose rows and cells a lens would bend out of line. */
+/** The views whose rows and cells a bend would pull out of line. */
 const CELLS = new Set(['matrix', 'density']);
 /** The diagram types whose shape sets which way they run. */
 const FIXED_WAY = new Set(['radial', 'timeline']);
@@ -69,7 +69,7 @@ export function viewSupport(view: string, option: ViewOption): Support {
     if (SHAPE_SETS[view]?.includes(option)) return 'own-shape';
     return 'yes';
   }
-  if (option === 'lens') return CELLS.has(view) ? 'cells' : 'yes';
+  if (option === 'bend') return CELLS.has(view) ? 'cells' : 'yes';
   // Force lays things out itself, so it takes the View menu's spacing and layout: rounds, rows, a plug-in's, its shape
   if (view === 'force' && (option === 'spacing' || option === 'layout')) return 'yes';
   if (LAYOUT_ONLY.includes(option)) return 'own-shape';
@@ -86,8 +86,8 @@ export function viewOf(drawn: string | undefined, picture?: string): string {
 /** The words that say why an option is not offered here. */
 export const notHereSaid = (why: NotHere): WordKey => `view.not-here.${why}`;
 
-/** `lens` as `view` takes it: itself, or none where the view cannot take a lens, or semantic zoom. */
-export function lensIn(view: string, lens: Lens): Lens {
-  if (lens === 'none') return lens;
-  return viewSupport(view, lens === 'semantic' ? 'semantic' : 'lens') === 'yes' ? lens : 'none';
+/** `bend` as `view` takes it: itself, or none where the view cannot take a bend, or semantic zoom. */
+export function bendIn(view: string, bend: Bend): Bend {
+  if (bend === 'none') return bend;
+  return viewSupport(view, bend === 'semantic' ? 'semantic' : 'bend') === 'yes' ? bend : 'none';
 }

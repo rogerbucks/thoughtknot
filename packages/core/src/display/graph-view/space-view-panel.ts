@@ -5,7 +5,7 @@
 // balls sized by their links, floors by group, or things as tall as their links. Moves are on screen
 // (space-controls.ts). 2D and 3D are two views of one graph (Roger, 24 Oct 2026). A first click picks a thing, its
 // details on the card (SPACE_OPEN); another turns to it. A bundle, or a folded group picked again or filling the view,
-// opens (SPACE_UNFOLD). What the card selects or fades is so here (focus_space), and its lens bends it here (lenses.ts).
+// opens (SPACE_UNFOLD). What the card selects or fades is so here (focus_space), and its bend bends it here (bends.ts).
 import { paintersFrom, word } from '@thoughtknot/core';
 import type { DrawMark } from '../../drawing-marks.ts';
 import { centredOn, focusOn, middleOf, orbitFit, spaceMatrix, spaceOf } from '../../space-view.ts';
@@ -18,7 +18,7 @@ import { clusterFilling, farFrame, frameOf, isCluster } from '../../space-cards.
 import type { LabelMemory } from '../../space-cards.ts';
 import { grounded, keptAbove, repaintOnLevel, zoomIn } from './space-view-steady.ts';
 import { spreadSpace } from '../../space-spread.ts';
-import { spaceSeen } from '../../lenses.ts';
+import { spaceSeen } from '../../bends.ts';
 import { PICK_ATTRIBUTE, lanesShown } from '../../layouts/fingerprint.ts';
 import { spotsKept } from '../../space-parts.ts';
 import { screenBoxes, stripTap } from '../../space-outlines.ts';
@@ -132,7 +132,7 @@ export async function openSpaceView(
   const reachOf = () => Math.hypot(space.most[0] - space.least[0], space.most[1] - space.least[1], space.most[2]);
   const matrixNow = () => spaceMatrix(orbit, width / height, reachOf());
   const seen = () =>
-    globe.facing(spaceSeen(glide.shown, more.lens?.(), glide.match(picked), orbit.target), orbit, depth === GLOBE);
+    globe.facing(spaceSeen(glide.shown, more.bend?.(), glide.match(picked), orbit.target), orbit, depth === GLOBE);
   const paint = () => {
     asked = false;
     if (!open) return;
@@ -171,7 +171,7 @@ export async function openSpaceView(
   sizer?.observe(el);
   // the card marked its drawing again: its things are laid out and faded as it shows them, and fitted if others
   const marked = (e: Event) => {
-    if (changeOf(e) === 'lens') return again(); // a new lens only bends it: painted again, so nothing moves
+    if (changeOf(e) === 'bend') return again(); // a new bend only bends it: painted again, so nothing moves
     if ('marks' in from || !open) return;
     const was = space.blocks.map((b) => b.of).join(),
       before = picked && { of: picked.of, at: middleOf(picked) };

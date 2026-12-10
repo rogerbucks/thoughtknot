@@ -1,0 +1,6 @@
+{
+  "file": "packages/obsidian/test/ai-presets.test.js",
+  "test": "no preset names a real machine: every address is localhost, a service, or the example placeholder",
+  "seen_failing_first": false,
+  "evidence": "Pins a rule that already held: no built-in preset names a real machine. It guards the new presets against one."
+}

@@ -1,4 +1,4 @@
-// Semantic zoom on a card (editor spec §68, projection_semantic_zoom). Picked as the lens, it steps the ladder of detail
+// Semantic zoom on a card (editor spec §68, projection_semantic_zoom). Picked as the bend, it steps the ladder of detail
 // as the person zooms. Far out each group is a box with its count, nearer its things, nearest their properties. Each rung
 // is laid out as its own picture, and the layout glide keeps what was in view where it was (r_keep_place). The sums
 // are in semantic-zoom.ts.
@@ -6,7 +6,7 @@
 // It waits until the zoom rests, then steps once, the way the person zoomed. It does not step while a new layout glides
 // in, so the change of size a new picture brings never steps it again.
 import { LAYOUT_GLIDE_MS } from '../../layout-glide.ts';
-import type { Lens } from '../../lenses.ts';
+import type { Bend } from '../../bends.ts';
 import { semanticStep, thingsSeen } from '../../semantic-zoom.ts';
 import type { SemanticRung } from '../../semantic-zoom.ts';
 import type { ViewState } from '../../view-switches.ts';
@@ -18,10 +18,10 @@ export const SEMANTIC_REST_MS = 250;
 /** What semantic zoom asks of its card. */
 export interface SemanticHost {
   win: { setTimeout: (f: () => void, ms: number) => number; clearTimeout: (id: number) => void };
-  /** The View menu's state: the lens it picks, and the rung it stands on. */
+  /** The View menu's state: the bend it picks, and the rung it stands on. */
   state: ViewState;
-  /** The lens the graph's Render sets, if the View menu picks none. */
-  written?: Lens;
+  /** The bend the graph's Render sets, if the View menu picks none. */
+  written?: Bend;
   /** The view as it is now, and the viewport's size on screen. */
   view: () => View;
   size: () => { width: number; height: number };
@@ -44,12 +44,12 @@ export class SemanticZoom {
     this.host = host;
   }
 
-  /** Whether semantic zoom is the lens. */
+  /** Whether semantic zoom is the bend. */
   get on(): boolean {
-    return (this.host.state.lens ?? this.host.written) === 'semantic';
+    return (this.host.state.bend ?? this.host.written) === 'semantic';
   }
 
-  /** The lens was picked: semantic zoom steps to the rung that fits at once, with no margin. */
+  /** The bend was picked: semantic zoom steps to the rung that fits at once, with no margin. */
   picked(): void {
     this.judged = null;
     if (this.on) this.judge(0);

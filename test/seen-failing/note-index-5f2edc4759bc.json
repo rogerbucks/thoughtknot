@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/note-index.test.js",
+  "test": "a note’s facts (lenses_index_metadata) > holds a big vault: twenty thousand notes put, and a change to one note replaces that note alone",
+  "seen_failing_first": false,
+  "evidence": "The time limit was taken out, as no test may assert elapsed time; the index itself did not change."
+}

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 14 rules and 14 tests, with 28 links. A test shared by two sections is listed
+This section holds 16 rules and 16 tests, with 32 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -69,6 +69,14 @@ edit undo is a Requirement with section: "72", slice: 10, level: must, rule: "Ev
 edit undo -> section 72 : part of
 edit undo -> test edit undo : proved by
 
+undo button is a Requirement with section: "72", slice: 10, level: must, rule: "Where a drawing can be written, its Undo button must stay while it has an edit to take back. Its Redo button must stay while it has one to do again. Both stay once the toast has gone, and in the card drawn again. On a touch screen each must be 44 points or more, so a phone with no keyboard can undo (Roger, 8 Dec 2026: make the plug-in solid on his iPhone)."
+undo button -> section 72 : part of
+undo button -> test undo button : proved by
+
+undo groups moves is a Requirement with section: "72", slice: 10, level: must, rule: "In a drawing an engine lays out, moves of the same box made within two seconds of each other must be one step. One Undo takes them all back, to the text as it was, and one Redo does them again. Every other edit stays a step of its own."
+undo groups moves -> section 72 : part of
+undo groups moves -> test undo groups moves : proved by
+
 edit delete asks is a Requirement with section: "72", slice: 10, level: must, rule: "Delete must ask first, in the editor beside the thing and never in a window over the view: it names the thing and how many links go with it. Delete, Enter or the delete key again says yes; Keep or Escape writes nothing and puts the focus back on the thing (Roger, 5 Nov 2026, Q-19)."
 edit delete asks -> section 72 : part of
 edit delete asks -> test edit delete asks : proved by
@@ -87,5 +95,7 @@ test edit quick line is a Test with proves: "a quick line writes the things and 
 test edit ai expand is a Test with proves: "Expand with AI is offered only while AI is on, opens the send dialog with the thing chosen, and a question back is answered before anything is written", file: "packages/obsidian/test/ai.test.js, packages/core/test/ai-request.test.js", where: repo, status: written
 test edit gestures is a Test with proves: "a double click opens a thing's name without recentring, a double click on empty space adds a thing with its name open next, reading view zooms instead, and a box dropped on another links them, each undone by Ctrl+Z; in 2.5D, 3D and on the globe the view asks its card for the same edits, a drag from the picked thing drawing a line to the other", file: "packages/obsidian/test/edit-gestures.test.js, packages/core/test/box-links.test.js, test/space-edit.test.js", where: repo, status: written
 test edit undo is a Test with proves: "edits undo one by one, last first, after the toast has gone and in the card drawn again, and redo by Ctrl+Shift+Z or Ctrl+Y; an undo the note no longer allows says why", file: "packages/core/test/move-undo.test.js, packages/obsidian/test/edit-add.test.js", where: repo, status: written
+test undo button is a Test with proves: "once the toast has gone, Undo and Redo stay on a drawing that can be written, in the card drawn again too, none where it is only read, and each is 44 points on touch", file: packages/core/test/move-undo.test.js, where: repo, status: written
+test undo groups moves is a Test with proves: "moves of one thing a moment apart are one step undone to the text exactly and done again by one Redo; other edits, and later moves, are steps of their own", file: packages/core/test/move-undo.test.js, where: repo, status: written
 test edit delete asks is a Test with proves: "Delete asks in the editor first, naming the thing and its links; Escape or Keep writes nothing", file: packages/obsidian/test/edit-add.test.js, where: repo, status: written
 ```

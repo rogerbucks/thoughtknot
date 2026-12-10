@@ -28,6 +28,8 @@ function vault({ read = true } = {}) {
   const top = realpathSync.native(mkdtempSync(join(tmpdir(), 'tk-gate-')));
   made.push(top);
   mkdirSync(join(top, 'Settings'), { recursive: true });
+  // a vault: the guard judges only notes under a folder holding `.obsidian`
+  mkdirSync(join(top, '.obsidian'));
   const matrix = join(top, 'Settings', 'AI matrix.md');
   const plan = join(top, 'plan.md');
   writeFileSync(matrix, '| Model | public |\n| --- | --- |\n| Claude | yes |\n');
@@ -353,7 +355,7 @@ describe('a note’s classification line', () => {
 
   test('a heredoc is refused when the note cannot be read to judge it', async () => {
     const v = vault({ read: false });
-    const command = `cat > ${v.top}/new.md <<'EOF'\nclassification: own\nEOF`;
+    const command = `cat > ${v.plan} <<'EOF'\nclassification: own\nEOF`;
     refusedWith(await guardGateFiles('Bash', { command }, v.ports), classificationRefusal());
   });
 

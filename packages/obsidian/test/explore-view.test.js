@@ -1,6 +1,6 @@
 // An exploration in every view (editor spec §71, explore_every_view). Roger, 31 Oct 2026: exploring from one thing is not
 // a mind map's alone. Whatever view or diagram type the card draws, it shows only what the exploration has open, and a
-// lens still works on top. The built plugin, loaded against the stand-ins for the page.
+// bend still works on top. The built plugin, loaded against the stand-ins for the page.
 // Requirements: explore_every_view.
 // - From the centre alone to one branch opened, each view draws exactly the things open and no others.
 // - Ending the exploration brings every thing back, in the same view.
@@ -92,7 +92,7 @@ test('every view draws only what an exploration has open, and everything again o
 });
 
 // proves: explore_every_view
-test('a lens picked on top of an exploration leaves what is hidden hidden', async () => {
+test('a bend picked on top of an exploration leaves what is hidden hidden', async () => {
   const wrong = [];
   for (const [name, type] of VIEWS.filter(([n]) => ['network', 'force', 'arc'].includes(n))) {
     const note = noteOf(type);
@@ -105,12 +105,12 @@ test('a lens picked on top of an exploration leaves what is hidden hidden', asyn
       withText(el, 'button', 'Explore from here').click();
       await until(() => /Exploring/.test(el.querySelector('.thoughtknot-untangle')?.textContent ?? ''));
       await settled();
-      const select = el.querySelector('.thoughtknot-lens-choice').querySelector('select');
+      const select = el.querySelector('.thoughtknot-bend-choice').querySelector('select');
       select.value = 'fisheye';
       select.dispatch('change');
       await settled();
-      assert.equal(select.value, 'fisheye', `${name}: the lens is on`);
-      if (drawn(el).join() !== OPEN.join()) wrong.push(`${name} drew ${drawn(el)} under the lens`);
+      assert.equal(select.value, 'fisheye', `${name}: the bend is on`);
+      if (drawn(el).join() !== OPEN.join()) wrong.push(`${name} drew ${drawn(el)} under the bend`);
     } finally {
       env.uninstall();
     }

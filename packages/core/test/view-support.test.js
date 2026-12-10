@@ -7,7 +7,7 @@ import {
   NOT_HERE,
   SUPPORTED_VIEWS,
   VIEW_OPTIONS,
-  lensIn,
+  bendIn,
   notHereSaid,
   viewOf,
   viewSupport,
@@ -52,8 +52,8 @@ describe('which view takes which option', () => {
 
   // proves: view_options_everywhere
   test('says why an option cannot apply, rather than calling it a gap', () => {
-    assert.equal(viewSupport('matrix', 'lens'), 'cells', 'a lens would bend rows and cells out of line');
-    assert.equal(viewSupport('density', 'lens'), 'cells');
+    assert.equal(viewSupport('matrix', 'bend'), 'cells', 'a bend would bend rows and cells out of line');
+    assert.equal(viewSupport('density', 'bend'), 'cells');
     assert.equal(viewSupport('treemap', 'merge'), 'no-links');
     assert.equal(viewSupport('grid', 'labels'), 'no-links');
     assert.equal(viewSupport('chord', 'direction'), 'own-shape');
@@ -62,9 +62,9 @@ describe('which view takes which option', () => {
   });
 
   // proves: view_options_everywhere
-  test('takes the fisheye and the other lenses in every view that draws things apart', () => {
+  test('takes the fisheye and the other bends in every view that draws things apart', () => {
     for (const v of ['network', 'tree', 'flow', 'radial', 'lanes', 'timeline', 'force', 'chord', 'arc', 'treemap'])
-      assert.equal(viewSupport(v, 'lens'), 'yes', v);
+      assert.equal(viewSupport(v, 'bend'), 'yes', v);
     assert.equal(viewSupport('arc', 'labels'), 'yes', 'its link labels hide when small, as a network’s');
   });
 });
@@ -83,11 +83,11 @@ describe('the view a card draws', () => {
   });
 
   // proves: view_options_everywhere
-  test('takes a lens only where the view can', () => {
-    assert.equal(lensIn('network', 'fisheye'), 'fisheye');
-    assert.equal(lensIn('matrix', 'fisheye'), 'none');
-    assert.equal(lensIn('force', 'semantic'), 'semantic', 'semantic zoom folds a view drawn as marks too');
-    assert.equal(lensIn('tree', 'semantic'), 'semantic');
-    assert.equal(lensIn('matrix', 'none'), 'none');
+  test('takes a bend only where the view can', () => {
+    assert.equal(bendIn('network', 'fisheye'), 'fisheye');
+    assert.equal(bendIn('matrix', 'fisheye'), 'none');
+    assert.equal(bendIn('force', 'semantic'), 'semantic', 'semantic zoom folds a view drawn as marks too');
+    assert.equal(bendIn('tree', 'semantic'), 'semantic');
+    assert.equal(bendIn('matrix', 'none'), 'none');
   });
 });

@@ -1,6 +1,6 @@
 // Semantic zoom (editor spec §68, projection_semantic_zoom). Roger, 25 Oct 2026: far out each group is a box with its
 // count, nearer its things show, and nearest their properties. Each step is drawn as its own picture, not only scaled.
-// It is picked as a lens. It moves nothing a view drew, but steps the ladder of detail as the person zooms.
+// It is picked as a bend. It moves nothing a view drew, but steps the ladder of detail as the person zooms.
 //
 // How near is told by how many things fit on screen at the zoom: the screen, over the room a thing takes at that scale.
 // It counts by the scale alone, not by the drawing. So each rung, a picture of its own size, counts the same, and a new

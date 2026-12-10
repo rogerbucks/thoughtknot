@@ -142,6 +142,7 @@ export function presetPicker(): SettingDefinitionItem {
   return {
     type: 'group',
     items: [
+      { name: word('models.reach'), desc: word('models.reach.help') },
       {
         name: word('models.preset'),
         desc: word('models.preset.sentence'),

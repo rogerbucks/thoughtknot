@@ -55,7 +55,7 @@ export class StageMover {
     this.stage = stage;
     this.host = host;
     this.placed = new Set(host.saved.keys());
-    this.undoes = host.graph && host.forget ? new MoveUndo(stage.viewport, host.graph) : null;
+    this.undoes = host.graph && host.forget ? new MoveUndo(stage.viewport, host.graph, () => !!host.place) : null;
     // heard first, so the card's other Ctrl+Z, on the same history, sees it taken and leaves it
     if (this.undoes) stage.viewport.addEventListener('keydown', this.onKey, { capture: true });
   }

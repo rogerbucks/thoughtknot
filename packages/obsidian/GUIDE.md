@@ -185,6 +185,19 @@ plugin supplies (`LinkHost`, `Exporting`, `ImageSource`) are in the layer. `link
   - `watchSource` draws the card again when the source is changed, made, moved or deleted.
 - `source-strip.ts` — the line naming where the data comes from, and Open for a note, as a tap on a link opens it.
 
+### `src/lenses/` — the Lenses screen (ES§33, lenses_screen_opens)
+
+Ways of looking at the whole vault, full screen and phone first (`docs/design/lenses.md`). The core's `vault-lenses/`
+does the sums; this folder puts them on Obsidian's page. It reads the metadata cache only and never calls an AI.
+
+- `lenses.ts` — the view, its icon in the ribbon and the command Open lenses.
+- `lenses-view.ts` — the screen: which lens, list or board, Save lens, the cards and the chips. It opens on the Now
+  lens and draws again a moment after notes change, its place kept.
+- `vault-watch.ts` — the index read from the metadata cache once, then kept up to date one note at a time.
+- `lens-cards.ts` — a card for each note, in a list or on a board. Its status changes in place through
+  `processFrontMatter`; a tap elsewhere opens the note.
+- `lens-chips.ts` — the chips at the bottom, and the sheet (phone) or popover (desktop) each opens.
+
 ### `src/bases/` — the Graph view of Obsidian Bases (ES§20, bases_graph_view)
 
 A .base file picks notes with its filters. The Graph view draws them as a graph, beside Bases' own views.
