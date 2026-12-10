@@ -3,7 +3,7 @@
 This is the scripted check a person runs in Obsidian, on a desktop and on a phone. It covers what the automated tests
 cannot see: how it looks, how the gestures feel, and that it works offline on a real device.
 
-**On the phone, do [phone-pass.md](phone-pass.md) first: about 15 minutes.** It holds only what no test can see.
+**On the phone, do [phone-pass.md](phone-pass.md) first: about 20 minutes.** It holds only what no test can see.
 
 Each item below ends with a `Checked by:` line. It says who checks the item:
 
@@ -901,6 +901,18 @@ motion stays off until K-04 turns it on.
       Markdown and as HTML. Its details show each picture only as a link with its address, and no picture is loaded. A
       note that note embeds is a link too (slice 3, rich_details).
       [Checked by: Tests of the logic only rich-details, remote-images. Phone pass step 15.]
+
+## Lenses — spec §33
+
+- [ ] **N-01** Tap the Lenses icon in the ribbon, or run Open lenses. The Lenses screen fills a tab, with the Now lens
+      first. Each card says why it is shown, such as "Due soon" (slice 10, lenses_screen_opens, lenses_now_home).
+      [Checked by: Tests lenses-view, lenses-view-phone. Phone pass step 16.]
+- [ ] **N-02** Add a Tag, Folder and Property chip, then remove one. The notes shown narrow and widen to match. Switch
+      Show as between List and Board (slice 10, lenses_filter_chips, lenses_list_board).
+      [Checked by: Tests lens-chips, lenses-view. Phone pass step 16.]
+- [ ] **N-03** Change a card's status from its picker, then open its note: the note holds the new value. Press Save
+      lens and name it: a note of that name appears under Lenses/ (slice 10, lenses_card_edit, lenses_saved_note).
+      [Checked by: Tests lenses-view, lens-note. Phone pass step 16.]
 
 ## Result
 

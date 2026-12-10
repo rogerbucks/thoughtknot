@@ -60,7 +60,9 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
     within(LIMIT, async () => {
       await phone.visit(stand, { reading: true });
       const b = await phone.box(`${CARD} g[data-key=large_reader]`);
-      await phone.tap([b.right + 6, b.top + b.height / 2]);
+      // just below it: a link leaves its right side, where the nearest (the link) is chosen, and the rail of buttons
+      // covers its left side
+      await phone.tap([b.left + b.width / 2, b.bottom + 6]);
       const chosen = () =>
         phone.run(`[...document.querySelectorAll('${CARD} g.node.is-selected')].map((g) => g.dataset.key)`);
       assert.deepEqual(await chosen(), ['large_reader'], 'the box beside the tap is chosen');
@@ -138,9 +140,10 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
       for (let i = 0; i < 4; i++) await phone.touch(pinch(20, 150));
       await phone.wait(300);
       const most = await phone.run(wide);
-      const natural = await phone.run(
-        `Number(document.querySelector('${VIEWPORT} svg').getAttribute('viewBox').split(' ')[2])`,
-      );
+      // the viewBox is in points; natural size is in pixels, at 4/3 of a point, as theme's sizeOf reads it
+      const natural =
+        (4 / 3) *
+        (await phone.run(`Number(document.querySelector('${VIEWPORT} svg').getAttribute('viewBox').split(' ')[2])`));
       assert.ok(most.width <= natural * 4 + 0.5, `never past four times: ${most.width} of ${natural}`);
       for (let i = 0; i < 6; i++) await phone.touch(pinch(150, 20));
       await phone.wait(300);
@@ -189,8 +192,8 @@ describe('the checklist says how each item is checked', () => {
       for (const number of numbers) assert.equal(named.get(number), step, `step ${step} lists ${number}`);
   });
 
-  test('the phone pass is short: 15 steps or fewer, and every item it lists is on the checklist', () => {
-    assert.ok(covers.size > 0 && covers.size <= 15, `${covers.size} steps`);
+  test('the phone pass is short: 16 steps or fewer, and every item it lists is on the checklist', () => {
+    assert.ok(covers.size > 0 && covers.size <= 16, `${covers.size} steps`);
     const known = new Set(items.map((i) => i.number));
     for (const numbers of covers.values()) for (const n of numbers) assert.ok(known.has(n), n);
   });

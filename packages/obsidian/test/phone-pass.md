@@ -1,4 +1,4 @@
-# The phone pass: about 15 minutes on an iPhone
+# The phone pass: about 20 minutes on an iPhone
 
 This is the short list for a person with Obsidian on an iPhone. It is all the automated checks cannot do. Obsidian's
 iPhone app cannot run in the iOS Simulator, so no machine here can run the real thing.
@@ -122,3 +122,14 @@ Note the build, the phone, the date and anything that failed. Use the test vault
 - **You should see:** the first draws in under half a second. The big one shows its text and a banner, and the note
   still scrolls.
 - Covers: H-02, H-03, H-05, H-08, H-10, H-12, V-09, V-10, V-11.
+
+## Step 16: Lenses (3 minutes)
+
+- **Do:** tap the Lenses icon in the ribbon. Read the Now lens, then add a Tag chip and remove it.
+- **You should see:** the screen fills the tab in one column. Each card says why it is there. The chip narrows the
+  notes and removing it brings them back.
+- **Do:** switch Show as to Board. Change one card's status, then open its note.
+- **You should see:** the board scrolls sideways with a finger. The note holds the new status.
+- **Do:** press Save lens and give it a name.
+- **You should see:** a note of that name appears under Lenses/.
+- Covers: N-01, N-02, N-03.
