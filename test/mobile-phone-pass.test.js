@@ -1,6 +1,6 @@
 // What a person would otherwise tap through on Obsidian mobile, checked as far as a stand-in can (editor spec §40,
-// mobile_checked). The plug-in is drawn in a headless Chrome 390 by 844, touched, with Obsidian saying it is mobile
-// (the harness, ?mobile), by real touches (DevTools Input.dispatchTouchEvent), not clicks. Each case names the checklist
+// mobile_checked). The plug-in is drawn in a headless Chrome 390 by 844, with Obsidian saying it is mobile (the
+// harness, ?mobile). It is touched by real touches (DevTools Input.dispatchTouchEvent), not clicks. Each case names the checklist
 // items it stands for (packages/obsidian/test/device-checklist.md). What it cannot see is left to the short pass in
 // packages/obsidian/test/phone-pass.md.
 // - Reading view: a tap beside a box chooses it and opens the details sheet at the foot; Escape closes it.

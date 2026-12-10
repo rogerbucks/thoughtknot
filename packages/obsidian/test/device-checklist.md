@@ -20,6 +20,8 @@ is the full walk, for the desktop and for a release.
 Run it on each slice's build, on the desktop and on the phone. Note the build, the device, the date and anything that
 failed. An item that has passed on one device so far carries that device's mark. It is ticked once it passes on both.
 
+### The test note and the numbers
+
 Use a note that holds the graph guide's example: a graph built in steps over several blocks, a query block, and a
 schema written last. Add one link with a misspelt name, and one empty graph block.
 
@@ -240,6 +242,9 @@ Each item after Before has a note in `test-vault/Device checks/` that shows the 
       scrolled to its end. The box stays where it is on screen, and the note's other text with it. Mac ✓ 0.3.0, iPhone ✓
       0.3.0, 9 Oct 2026.
       [Checked by: Tests of the logic only live-preview, inline. Phone pass step 5.]
+
+### Typing in the card
+
 - [ ] **I-05** Typing in the card, character by character, redraws the drawing and never takes the focus from the box.
       The caret, the selection and where it is scrolled stay put.
   - Typing a comma at a line's end keeps the box in its card.
@@ -291,10 +296,10 @@ Each item after Before has a note in `test-vault/Device checks/` that shows the 
       box. Pressing Edit here again, and tapping the box, brings the editable properties back. Details closed before
       Done stay closed.
       [Checked by: Tests details-panel-after-done.]
-- [ ] **I-15** Add a property named `rivals` and choose List. The form says, in one sentence, that the values become things
-      linked by the relationship and that the row is named after it. After Make list the row reads `rivals · HAS_RIVAL`
-      for as long as the editor stays open, and `HAS_RIVAL` alone after Done and a reload. A value typed in as
-      `Reading tablet` is written as `reading_tablet` when the graph's names are snake case, with the words kept as its name.
+- [ ] **I-15** Add a property named `rivals` and choose List. The form says in one sentence that the values become things
+      linked by the relationship, and that the row is named after it. After Make list the row reads `rivals · HAS_RIVAL`
+      while the editor stays open, and `HAS_RIVAL` alone after Done and a reload. A value typed as
+      `Reading tablet` is written as `reading_tablet` when names are snake case, keeping the words as its name.
       [Checked by: Tests properties-list.]
 - [ ] **I-16** Phone and desktop: put the properties lower down the screen, so the icon is near the bottom of the
       window. The property type menu opens above the icon and shows every item down to Remove, Checkbox included. With
@@ -345,10 +350,10 @@ Each item after Before has a note in `test-vault/Device checks/` that shows the 
       one of four words…", and the graph is still drawn (four_nudge_words, nudge_problems). Break the block's text: the
       graph is drawn in the locked style and the problem listed (broken_style_block).
       [Checked by: Tests style-block.]
-- [ ] **S-03** Desktop: drag a box with the mouse to just below another box. It follows the pointer, the other box is
-      outlined, and a line at the top says "Put … beside …". Let go: a notice says "Moved: …" and the two are drawn
-      side by side. Press Escape mid-drag: the box goes back. A short click still opens the box. In the editing view,
-      Cmd+Z (Ctrl+Z) takes the drag back in one press (nudge_preview, drag_moves_box).
+- [ ] **S-03** Desktop: drag a box to just below another box. It follows the pointer, the other box is
+      outlined, and a line at the top says "Put … beside …". Let go: a notice says "Moved: …" and the two sit
+      side by side. Press Escape mid-drag: the box goes back. A short click still opens it. In editing, Cmd+Z (Ctrl+Z)
+      undoes the drag in one press (nudge_preview, drag_moves_box).
       [Checked by: Tests box-drag-view. Desktop pass only.]
 - [ ] **S-04** Phone: hold a finger on a box for a moment. It lifts (a shadow) and its tooltip opens. Drag it to just
       below another box: the page does not scroll, the line says "Put … beside …", and letting go writes the nudge. A
@@ -634,8 +639,8 @@ A note with no classification counts as the most sensitive level. So, by default
 classification of Public in its front matter first, and take it out again afterwards.
 
 - [ ] **U-01** Use AI models is off until you turn it on. With it off, run "Ask an AI model to propose changes" from the
-      command palette. A notice says AI is off, no dialog opens, and nothing is sent. Turn it on with no model set up:
-      the notice says to set one up. Obsidian has no AI of its own. So the dialog offers only the models you set up
+      command palette. A notice says AI is off, no dialog opens, nothing is sent. Turn it on with no model set up:
+      the notice says to set one up. Obsidian has no AI of its own: the dialog offers only your models
       (slice 3, ai_off_until_chosen, host_ai_first).
       [Checked by: Tests ai, settings.]
 - [ ] **U-02** Set up two models. One is on this device by `http://localhost`, for Proposing changes. The other is by
@@ -731,10 +736,10 @@ Run these with the system's reduce-motion setting off, as it is by default, unti
       drawn from its far end too. Each label opens with •. With VoiceOver, a link is read with "a moving dot:" and what
       it means. A view whose Flow is still draws its links still (slice 3, links_show_flow, motion_not_alone).
       [Checked by: Tests flow-marks, link-flow. Phone pass step 13.]
-- [ ] **L-03** Turn the system's reduce-motion setting on, and redraw the notes of L-01 and L-02. The dashes stand
-      still, no dot is drawn, and the icons and the legend stay. Press Play on a path: each step is marked at once, with
-      no pulse and no dot. Open an exported animated SVG in a browser: it is still, every step outlined and numbered.
-      Turn the setting off again afterwards (slice 3, motion_reduced_respected).
+- [ ] **L-03** Turn reduce-motion on, and redraw the notes of L-01 and L-02. The dashes stand
+      still, no dot is drawn, and the icons and legend stay. Press Play on a path: each step is marked at once, with
+      no pulse or dot. Open an exported animated SVG in a browser: it is still, each step outlined and numbered.
+      Turn the setting off afterwards (slice 3, motion_reduced_respected).
       [Checked by: Tests flow-marks, path-play, path-animation. Phone pass step 13.]
 ### Path play and its export
 
@@ -797,8 +802,8 @@ Run these with the system's reduce-motion setting off, as it is by default, unti
 ### The ladder of detail, zoom and planes
 
 - [ ] **M-08** Press View, then Overview: each group is one named box with its count. Press Groups: every thing shows
-      in its group. Zoom in on a folded group until it fills half the view: it opens. Switch to 3D: each group's named
-      card floats on a plane above its things, a stalk down to them. Click a folded group twice in 3D: it opens (slice
+      in its group. Zoom in on a folded group until it fills half the view: it opens. In 3D, each group's named
+      card floats above its things on a stalk. Click a folded group twice in 3D: it opens (slice
       10, cluster_detail_ladder, cluster_opens, cluster_planes).
       [Checked by: Tests of the logic only detail-ladder, cluster-open. Phone pass step 14.]
 
@@ -883,7 +888,7 @@ motion stays off until K-04 turns it on.
       [Checked by: Tests links.]
 - [ ] **H-08** Tap a web address in the details: a dialog shows the site large and says the link leaves Obsidian and
       what it opens; Cancel opens nothing, and Open hands it to the browser. On the Mac, a middle-click asks the same,
-      and right-clicking it offers no menu to open it. A link to a javascript address is shown as text, never as a link,
+      and right-clicking offers no menu to open it. A javascript address is shown as text, never a link,
       and tapping it does nothing (slice 3, safe_to_click).
       [Checked by: Tests links. Phone pass step 15.]
 - [ ] **H-09** On the Mac, open a box's details from the keyboard and press Tab: each link is reached in turn. Return

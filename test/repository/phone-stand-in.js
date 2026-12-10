@@ -1,5 +1,5 @@
 // The stand-in for Obsidian on a phone, for test/mobile-phone-pass.test.js. The plug-in is built as the harness builds it
-// (packages/obsidian/harness) and drawn in a headless Chrome 390 by 844, touched, with Obsidian saying it is mobile.
+// (packages/obsidian/harness). It is drawn in a headless Chrome 390 by 844, with Obsidian saying it is mobile.
 // Test code only: nothing here ships. The Chrome is stopped by `stop`, which the test calls in a hook that runs whether its
 // cases pass, fail or run out of time. Each case has a time limit of its own (`within`).
 import { execFileSync } from 'node:child_process';
