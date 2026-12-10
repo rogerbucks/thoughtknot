@@ -50,6 +50,7 @@ third item of Viewing. The letters are:
 - M The View menu
 - K Animated images
 - H Links and attachments
+- N Lenses
 
 **A number never changes once given**, whatever happens to the item's words or its place. A removed item's number is
 never used again, and **a new item takes the next number in its section**.
@@ -907,7 +908,7 @@ motion stays off until K-04 turns it on.
       note that note embeds is a link too (slice 3, rich_details).
       [Checked by: Tests of the logic only rich-details, remote-images. Phone pass step 15.]
 
-## Lenses — spec §33
+## Lenses — spec ES§33
 
 - [ ] **N-01** Tap the Lenses icon in the ribbon, or run Open lenses. The Lenses screen fills a tab, with the Now lens
       first. Each card says why it is shown, such as "Due soon" (slice 10, lenses_screen_opens, lenses_now_home).

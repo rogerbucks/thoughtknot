@@ -1,6 +1,6 @@
 # Device checks
 
-One note for each check in the device checklist ([the checklist, on GitHub](https://github.com/rogerbucks/thoughtknot/blob/main/packages/obsidian/test/device-checklist.md)): 163 checks in 21 sections, in the checklist's order. Each note opens with the check's number, says what you should see, shows the graph to try it on, and then gives the steps and the checklist line. The Before items are setup and have no note. A note's number never changes, and is the same as in the checklist.
+One note for each check in the device checklist ([the checklist, on GitHub](https://github.com/rogerbucks/thoughtknot/blob/main/packages/obsidian/test/device-checklist.md)): 166 checks in 22 sections, in the checklist's order. Each note opens with the check's number, says what you should see, shows the graph to try it on, and then gives the steps and the checklist line. The Before items are setup and have no note. A note's number never changes, and is the same as in the checklist.
 
 ## 01 Viewing
 
@@ -227,3 +227,9 @@ One note for each check in the device checklist ([the checklist, on GitHub](http
 - [[Device checks/21 Links and attachments/H-10 Rich details|H-10 Rich details]]
 - [[Device checks/21 Links and attachments/H-11 A thing that is a note|H-11 A thing that is a note]]
 - [[Device checks/21 Links and attachments/H-12 No picture loaded from an embed|H-12 No picture loaded from an embed]]
+
+## 22 Lenses
+
+- [[Device checks/22 Lenses/N-01 Lenses screen opens|N-01 Lenses screen opens]]
+- [[Device checks/22 Lenses/N-02 Filter chips and Board|N-02 Filter chips and Board]]
+- [[Device checks/22 Lenses/N-03 Card status and Save lens|N-03 Card status and Save lens]]

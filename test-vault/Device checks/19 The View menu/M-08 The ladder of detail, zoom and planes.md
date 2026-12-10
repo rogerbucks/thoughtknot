@@ -35,6 +35,6 @@
 
 **Checklist line:**
 
-> **M-08** Press View, then Overview: each group is one named box with its count. Press Groups: every thing shows in its group. Zoom in on a folded group until it fills half the view: it opens. Switch to 3D: each group's named card floats on a plane above its things, a stalk down to them. Click a folded group twice in 3D: it opens.
+> **M-08** Press View, then Overview: each group is one named box with its count. Press Groups: every thing shows in its group. Zoom in on a folded group until it fills half the view: it opens. In 3D, each group's named card floats above its things on a stalk. Click a folded group twice in 3D: it opens.
 
 **Back to the checklist:** [M-08 in the device checklist](https://github.com/rogerbucks/thoughtknot/blob/main/packages/obsidian/test/device-checklist.md), on GitHub. Look for M-08 in its list.

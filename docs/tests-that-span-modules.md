@@ -922,7 +922,7 @@ after a module nor listed here, and on a listed file that is missing.
   Node or Electron. The nightly builds the Android app and the iPhone and iPad app (spec §40, mobile_checked).
 - `test/mobile-phone-pass.test.js` — the stand-in for Obsidian on a phone, touched by real fingers. It checks a tap
   beside a box, full screen, double tap, pan and pinch, and no request from outside. It also holds the device checklist to its
-  `Checked by:` lines and to the phone pass (spec §40, mobile_checked).
+  `Checked by:` lines and to the phone pass (spec ES§40, mobile_checked).
 - `packages/app/test/ios-app.test.js` — the iPhone app's vault key is made at first launch and kept in the Keychain,
   and the built app holds no key. It spans the keeper's Swift code and `scripts/ios-app-check.mjs` (ES§40, ios_app).
 - `packages/app/test/android-app.test.js` — the Android app's vault key is made at first launch. A key in the

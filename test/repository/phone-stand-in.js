@@ -12,7 +12,6 @@ import { ROOT } from './repo.js';
 
 export const WIDTH = 390;
 export const HEIGHT = 844;
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Builds the harness page once and serves it; `close` removes both. */
 export async function standIn() {
@@ -56,6 +55,9 @@ export async function startPhone(chrome) {
       source: `document.addEventListener('DOMContentLoaded', () => { if (location.search.includes('reading')) document.getElementById('note').classList.add('markdown-preview-view'); })`,
     });
     let id = 0;
+    /** Waits until the page has drawn two frames, so what a touch or key did has been handled and painted. */
+    const frames = () =>
+      run(browser.send, 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))');
     /** Real fingers: each is a list of [x, y] steps, all moving together, then lifted. */
     const touch = async (fingers) => {
       const first = id;
@@ -69,7 +71,7 @@ export async function startPhone(chrome) {
       await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
       for (let i = 1; i < Math.max(...fingers.map((f) => f.length)); i++) {
         await browser.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i) });
-        await wait(16);
+        await frames();
       }
       await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     };
@@ -77,6 +79,7 @@ export async function startPhone(chrome) {
       run: (expression) => run(browser.send, expression),
       requests,
       touch,
+      frames,
       /** Loads the page afresh, in reading view or not, and waits until it is drawn. */
       visit: async (stand, { reading = false } = {}) => {
         requests.length = 0;
@@ -84,20 +87,29 @@ export async function startPhone(chrome) {
       },
       tap: async (p) => {
         await touch([[p]]);
-        await wait(250);
+        await frames();
       },
       /** Two quick taps, inside the double tap time. */
       doubleTap: async (p) => {
         await touch([[p]]);
-        await wait(40);
         await touch([[p]]);
-        await wait(300);
+        await frames();
       },
-      wait,
+      /** Waits until `expression` is truthy in the page, a frame at a time, and fails once `limit` ms have passed. */
+      until: async (expression, limit = 10_000) => {
+        const end = Date.now() + limit;
+        let value = await run(browser.send, expression);
+        while (!value && Date.now() < end) {
+          await frames();
+          value = await run(browser.send, expression);
+        }
+        if (!value) throw new Error(`the page never showed: ${expression}`);
+        return value;
+      },
       key: async (key, code, windowsVirtualKeyCode) => {
         await browser.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode });
         await browser.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode });
-        await wait(300);
+        await frames();
       },
       box: (selector) =>
         phone.run(`document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`),

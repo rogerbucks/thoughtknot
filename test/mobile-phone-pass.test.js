@@ -19,7 +19,7 @@ import { checklistSections } from './repository/device-checks.js';
 import { HEIGHT, WIDTH, standIn, startPhone, within } from './repository/phone-stand-in.js';
 import { path, read } from './repository/repo.js';
 
-const PASS = 'packages/obsidian/test/phone-pass.md';
+const PHONE_PASS_FILE = 'packages/obsidian/test/phone-pass.md';
 const CARD = '#note .block-language-gql';
 const VIEWPORT = '.thoughtknot-fullscreen .thoughtknot-viewport';
 const FULL = `document.querySelector('${CARD} [aria-label="Full screen"]').click()`;
@@ -80,13 +80,13 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
     within(LIMIT, async () => {
       await phone.visit(stand, { reading: true });
       await phone.run(FULL);
-      await phone.wait(500);
+      await phone.until(`!!document.querySelector('${VIEWPORT} svg')`);
       const full = await phone.run(`(() => { const e = document.querySelector('.thoughtknot-fullscreen');
         const r = e.getBoundingClientRect(); return { position: getComputedStyle(e).position, r: [r.left, r.top, r.width, r.height] }; })()`);
       assert.equal(full.position, 'fixed');
       assert.deepEqual(full.r, [0, 0, WIDTH, HEIGHT]);
       await phone.run(`document.querySelector('.thoughtknot-fullscreen [aria-label="Close full screen"]').click()`);
-      await phone.wait(300);
+      await phone.until(`document.querySelectorAll('.thoughtknot-fullscreen').length === 0`);
       assert.equal(await phone.run(`document.querySelectorAll('.thoughtknot-fullscreen').length`), 0);
     }),
   );
@@ -96,7 +96,7 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
     within(LIMIT, async () => {
       await phone.visit(stand);
       await phone.run(FULL);
-      await phone.wait(500);
+      await phone.until(`!!document.querySelector('${VIEWPORT} svg')`);
       const outside = phone.requests.filter((u) => !/^(http:\/\/127\.0\.0\.1:|data:|blob:)/.test(u));
       assert.deepEqual(outside, []);
     }),
@@ -107,7 +107,7 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
     within(LIMIT, async () => {
       await phone.visit(stand, { reading: true });
       await phone.run(FULL);
-      await phone.wait(500);
+      await phone.until(`!!document.querySelector('${VIEWPORT} svg')`);
       const v = await phone.box(VIEWPORT);
       const empty = [v.left + v.width / 2, v.top + 60];
       const fitted = await phone.run(wide);
@@ -118,7 +118,7 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
       assert.equal(zoomed.touch, 'none', 'zoomed in: a finger is the drawing’s, not the note’s');
       const c = [v.left + v.width / 2, v.top + v.height / 2];
       await phone.touch([[c, [c[0] - 40, c[1] - 10], [c[0] - 80, c[1] - 20]]]);
-      await phone.wait(200);
+      await phone.frames();
       const panned = await phone.run(wide);
       assert.ok(panned.x < zoomed.x - 20, `one finger pans: ${zoomed.x} to ${panned.x}`);
       const pinch = (from, to) => [
@@ -134,11 +134,11 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
         ],
       ];
       await phone.touch(pinch(20, 120));
-      await phone.wait(200);
+      await phone.frames();
       const pinched = await phone.run(wide);
       assert.ok(pinched.width > panned.width, `a pinch out zooms in: ${panned.width} to ${pinched.width}`);
       for (let i = 0; i < 4; i++) await phone.touch(pinch(20, 150));
-      await phone.wait(300);
+      await phone.frames();
       const most = await phone.run(wide);
       // the viewBox is in points; natural size is in pixels, at 4/3 of a point, as theme's sizeOf reads it
       const natural =
@@ -146,7 +146,7 @@ describe('Obsidian mobile as a phone, touched, in a real browser', () => {
         (await phone.run(`Number(document.querySelector('${VIEWPORT} svg').getAttribute('viewBox').split(' ')[2])`));
       assert.ok(most.width <= natural * 4 + 0.5, `never past four times: ${most.width} of ${natural}`);
       for (let i = 0; i < 6; i++) await phone.touch(pinch(150, 20));
-      await phone.wait(300);
+      await phone.frames();
       const least = await phone.run(wide);
       assert.ok(least.width >= fitted.width - 0.5, `never below the fit: ${least.width} of ${fitted.width}`);
     }),
@@ -157,7 +157,7 @@ describe('the checklist says how each item is checked', () => {
   const items = checklistSections().flatMap((s) => s.items);
   const marks = (item) => /\[Checked by: ([^\]]*)\]\s*$/.exec(item.text)?.[1];
   const covers = new Map(
-    [...read(PASS).matchAll(/^## Step (\d+):[\s\S]*?^- Covers: (.+)\.$/gm)].map(([, n, ids]) => [n, ids.split(', ')]),
+    [...read(PHONE_PASS_FILE).matchAll(/^## Step (\d+):[\s\S]*?^- Covers: (.+)\.$/gm)].map(([, n, ids]) => [n, ids.split(', ')]),
   );
 
   test('every item ends with a Checked by line', () => {
