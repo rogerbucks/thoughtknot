@@ -5904,6 +5904,40 @@
       "prevented_by": [
         "test/author-ban-one-check.test.js"
       ]
+    },
+    {
+      "id": "SEC-39",
+      "role": "Security review",
+      "area": "security",
+      "title": "A semver could be slowed by a crafted range",
+      "risk": "Advisory GHSA-rfgr-cjwv-66j6 (medium): node-semver 6.0.0 to before 6.3.2 and 7.0.0 to before 7.8.6 parse ranges with a regular expression that a crafted range makes very slow. Four lint and build tools carried such a copy. It ran on build machines only, never in the shipped plugin.",
+      "evidence": [
+        "package-lock.json"
+      ],
+      "likelihood": "low",
+      "impact": "medium",
+      "decision": "fix-now",
+      "fix": "The lock now holds semver 6.3.2 and 7.8.6, inside the ranges the tools already allow. scripts/lock-floors.mjs lists each flawed range and fails on any locked copy inside one.",
+      "check": "test/lock-floors.test.js fails on a locked semver in either flawed range and on the real lock. npm audit in CI still fails on any new advisory.",
+      "paths": [
+        "package-lock.json",
+        "scripts/lock-floors.mjs"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-16",
+      "reviewed": {
+        "date": "2026-12-16",
+        "commit": "e06d9fa8c"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "alerts": [
+        "npm/GHSA-rfgr-cjwv-66j6"
+      ],
+      "prevented_by": [
+        "test/lock-floors.test.js",
+        "scripts/lock-floors.mjs"
+      ]
     }
   ]
 }
