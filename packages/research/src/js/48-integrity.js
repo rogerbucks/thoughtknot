@@ -9,8 +9,13 @@ var TRUST=['not checked','my link','official'];
 var LONG_FIELDS={text:1,body:1,detail:1,note:1,definition:1,why:1,summary:1,content:1,md:1,result:1};
 function IntegrityError(msg,kind){var e=new Error(msg);e.integrity=kind||'schema';return e}
 /* the source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync' */
-function writeSrc(){return S.writeSrc||'you'}
-function asSrc(src,fn){var was=S.writeSrc;S.writeSrc=src;try{var r=fn();return Promise.resolve(r).then(function(x){S.writeSrc=was;return x},function(e){S.writeSrc=was;throw e})}catch(e){S.writeSrc=was;return Promise.reject(e)}}
+/* Runs can overlap (Claude may call several tools at once), so each run adds its own entry and removes
+ exactly that entry when done; the newest open entry wins. Restoring a saved value instead would leave
+ 'ai' stuck after overlapping runs, and a person's later Confirm would be refused. */
+S.srcRuns=[];
+function writeSrc(){var r=S.srcRuns;return S.writeSrc||(r.length?r[r.length-1].src:'you')}
+function asSrc(src,fn){var me={src:src};S.srcRuns.push(me);var done=function(){var i=S.srcRuns.indexOf(me);if(i>=0)S.srcRuns.splice(i,1)};
+ try{var r=fn();return Promise.resolve(r).then(function(x){done();return x},function(e){done();throw e})}catch(e){done();return Promise.reject(e)}}
 function checkVal(k,v,path){
  if(v===undefined)return;
  if(typeof v==='function'||typeof v==='symbol'||typeof v==='bigint')throw IntegrityError(path+k+' cannot be saved.');
@@ -103,7 +108,7 @@ function recoverJournals(){
 
 /* Claude's tools write as 'ai', so they can never mark anything official (spec/12 security 7) */
 function aiSample(sm){
- var f=function(msgs,o){if(o&&o.tools)o=Object.assign({},o,{tools:o.tools.map(function(t){if(!t||typeof t.execute!=='function')return t;var ex=t.execute;return Object.assign({},t,{execute:function(a){var args=arguments,self=this;return asSrc('ai',function(){return ex.apply(self,args)})}})})});return sm(msgs,o)};
+ var f=function(msgs,o){if(o&&o.tools)o=Object.assign({},o,{tools:o.tools.map(function(t){if(!t||typeof t.execute!=='function')return t;var ex=t.execute;return Object.assign({},t,{execute:function(a){var args=arguments,self=this;return asSrc('ai',function(){return typeof withAct==='function'?withAct('Claude: '+(t.name||'tool'),null,function(){return ex.apply(self,args)}):ex.apply(self,args)})}})})});return sm(msgs,o)};
  Object.keys(sm).forEach(function(k){f[k]=typeof sm[k]==='function'?sm[k].bind(sm):sm[k]});
  return f;
 }

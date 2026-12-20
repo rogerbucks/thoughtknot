@@ -166,3 +166,4 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .inksw.on{outline:3px solid var(--accent);outline-offset:1px}
 .inkprev .row{align-items:center;gap:8px;margin:4px 0}
 .inkprev input[type=text]{flex:1;min-width:10em}
+.provl{list-style:none;padding:0;margin:4px 0}.provl>li{border-top:1px solid var(--line,#ddd);padding:6px 0}

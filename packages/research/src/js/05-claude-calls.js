@@ -58,7 +58,7 @@ function verifyItem(it){
     h('button',{class:'btn',type:'button',text:'Apply source details',onclick:guard(function(){
       var f={};if(str(d.ownerName))f.owner=str(d.ownerName);if(str(d.currentVersion))f.version=str(d.currentVersion);if(str(d.publishedDate))f.asOf=str(d.publishedDate);if(ourl)f.url=ourl;
       f.status='not checked';f.verifiedAt='';
-      return patch('items',it.id,f).then(function(){dlg.close();toast('Details applied. Still not checked until you confirm.')});
+      return withAct('Apply search details',{urls:ourl?[ourl]:[]},function(){return patch('items',it.id,f)}).then(function(){dlg.close();toast('Details applied. Still not checked until you confirm.')});
     })}),
     h('button',{class:'btn primary',type:'button',text:'Review and confirm',onclick:function(){confirmItem(Object.assign({},it,{url:ourl||it.url,owner:str(d.ownerName)||it.owner,version:str(d.currentVersion)||it.version,asOf:str(d.publishedDate)||it.asOf}),it)}})));
  }).catch(function(e){body.replaceChildren(h('p',{text:(e&&e.message)||'The search failed.'}));handleErr(e)});
@@ -71,7 +71,7 @@ function confirmItem(vals,orig){
   if(!v.ok)throw new Error('Tick the box once you have checked the source.');
   if(!v.owner||!v.version||!v.asOf)throw new Error('Owner, version and version date are all required.');
   if(!/^https:\/\//.test(v.url))throw new Error('The source link must start with https://');
-  return patch('items',orig.id,{owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,status:'official',verifiedAt:today()})
+  return patch('items',orig.id,{owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,status:'official',verifiedAt:today(),verifiedBy:S.me||''})
    .then(function(){return addSource(v.url,vals.name,v.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})}).then(function(){toast('Marked official. As-of date set to today.')});
  });
 }

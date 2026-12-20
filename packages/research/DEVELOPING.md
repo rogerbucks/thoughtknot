@@ -44,6 +44,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 48 integrity | Schema check and version number on every save (`guardWrite`), the change journal for multi-record changes (`journaled`, `recoverJournals`), and AI-marked tool writes (`aiSample`). See spec/12. |
 | 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
+| 72 provenance | Per-record change log kept until a person signs off, signed summaries, the History dialog and Changes to sign off (spec/15). Hooks: put, patch and del in 02, runOps and undoOps in 35, partDocs in 33, Claude tools in 48. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

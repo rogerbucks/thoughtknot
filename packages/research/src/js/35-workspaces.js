@@ -40,17 +40,20 @@ function mergePlan(bid){
 }
 /* ---------- carrying out a plan, with a log for Undo ---------- */
 function runOps(ops,label){
- return journaled(label||'workspace change',ops,runOpsNow);
+ var was=S.opsLabel;S.opsLabel=label||'workspace change';
+ return journaled(label||'workspace change',ops,runOpsNow).then(function(x){S.opsLabel=was;return x},function(e){S.opsLabel=was;throw e});
 }
 function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse */
  var log=[];
- return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op)})})
+ return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)})})
   .then(function(){return log},function(e){e.log=log;throw e});
 }
+/* provenance never blocks or breaks a change */
+function provSafe(op,undo){try{if(typeof provOp==='function')provOp(op,undo)}catch(e){if(window.console)console.warn('provenance',e&&e.message)}}
 function undoOps(log){
  var back=log.slice().reverse().map(function(op){return op.undo});
- return inChunks(back,function(u){return u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)});
+ return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(r){provSafe(u,true);return r})});
 }
 function moveOps(list,fromT,toT,toHome,extra){
  var ops=[],dels=[];

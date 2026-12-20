@@ -28,6 +28,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 12 | [Data integrity and security (critical)](spec/12-integrity-and-security.md) | Rules no feature may break: no silent loss, move before delete, validation, protected trust labels, provenance, private by default, no markup from data, safe links, checked messages, least privilege, AI content as data. Cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR. |
 | 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
 | 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
+| 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
 
 ## Keeping this spec current
 

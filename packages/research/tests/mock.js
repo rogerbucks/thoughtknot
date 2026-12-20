@@ -39,6 +39,11 @@ window.__calls = [];
     'pages',
     'containers',
     'comments',
+    'outputs',
+    'decisions',
+    'feedback',
+    'feeds',
+    'provenance',
   ];
   function norm(c) {
     var m = /^data\/users\/u1\/rb\/(.+)$/.exec(c);
