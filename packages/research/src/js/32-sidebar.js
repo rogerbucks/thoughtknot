@@ -36,7 +36,7 @@ function toggleSide(on){if(!on&&sidePinned()){pinSide(false,true);}try{localStor
 /* where you are now, as a list of names: workspace, then page path or view, then the selected element */
 function sideHere(){
  if(!T)return ['No workspace yet'];
- var out=[T.name],lab={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',plan:'.Plan',rules:'.Rules',how:'How it works',settings:'Settings'};
+ var out=[T.name],lab={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',plan:'.Plan',rules:'.Rules',how:'How it works',settings:'Settings',docs:'App docs'};
  if(S.view==='pages'&&S.page){var chain=[],p=PG.find(function(x){return x.id===S.page}),n=0;while(p&&n<8){chain.unshift(p.name);p=p.parent?PG.find(function(x){return x.id===p.parent}):null;n++}out=out.concat(chain.length?chain:['Pages'])}
  else out.push(lab[S.view]||S.view);
  if(S.sel&&(S.view==='map'||S.view==='pages')){var it=I.find(function(i){return i.id===S.sel})||EL.find(function(e){return e.id===S.sel});if(it)out.push(trunc(it.name||it.text||it.label||'',40))}
@@ -64,7 +64,7 @@ function drawSide(){
  var cname=function(id,tid){if(id==='main')return 'Main board';var c=S.cns.find(function(x){return x.id===id&&x.topic===tid});return c?c.name:null};
  var pageKids=function(list,tid,pid,d){return list.filter(function(p){return (p.parent||'')===(pid||'')}).sort(function(a,b){return (a.at||0)-(b.at||0)}).map(function(p){
   var sub=d<6?pageKids(list,tid,p.id,d+1):[];var mine=tid===S.topicId;
-  var cs=(p.containers||[]).map(function(cid){var nm=cname(cid,tid);if(!nm)return null;if(nq&&!navMatch(nq,nm)&&!navMatch(nq,p.name))return null;rows++;return h('li',null,h('div',{class:'trow'},h('span',{class:'caret nc'}),link(nm,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}if(cid==='main')go('map');else openPage(p.id)}),h('span',{class:'small mute',text:' container'})))});
+  var cs=(p.containers||[]).map(function(cid){var nm=cname(cid,tid);if(!nm)return null;if(nq&&!navMatch(nq,nm)&&!navMatch(nq,p.name))return null;rows++;return h('li',null,h('div',{class:'trow'},h('span',{class:'caret nc'}),link(nm,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}if(cid==='main')go('map');else{openPage(p.id);focusOn(cid)}}),h('span',{class:'small mute',text:' container'})))});
   var hit=mine?navMatch(nq,pageText(p)):navMatch(nq,p.name);if(!hit&&!sub.length)return null;
   return node('p:'+p.id,p.name,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}openPage(p.id)},mine&&S.view==='pages'&&S.page===p.id,/^\./.test(p.name)?'internal':null,sub.concat(cs),!!pathIds[p.id])}).filter(Boolean)};
  var ws=S.topics.slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});
@@ -77,6 +77,8 @@ function drawSide(){
    if(pk.length||!nq)kids.push(node('pg:'+t.id,'Pages',function(){go('pages')},S.view==='pages'&&!S.page,pgs.length===1?'1 page':(pgs.length?pgs.length+' pages':'none yet'),pk,S.view==='pages'));
    var loose=allCs().filter(function(c){return c.id!=='main'&&!pagesShowing(c.id).length&&(navMatch(nq,c.name)||(nq&&c.kind!=='kanban'&&elemsOf(c).items.some(function(i){return navMatch(nq,i.name)})))});
    if(loose.length||(!nq&&CN.length))kids.push(node('cs:'+t.id,'Containers',function(){go('containers')},S.view==='containers',loose.length?loose.length+' not on a page':null,loose.map(function(c){return node('c:'+c.id,c.name,function(){go('containers')},false,VIEWKINDS[c.kind]||c.kind)}),S.view==='containers'));
+   var vk=SIDE_VIEWS.filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))}).map(function(v){return node('v:'+v,viewLabel(v),function(){go(v)},S.view===v,v==='plan'&&P.length?P.length+' open':null)});
+   if(vk.length)kids.push(node('vs:'+t.id,'Views',function(){go('overview')},false,null,vk,SIDE_VIEWS.indexOf(S.view)>=0));
   }else kids=pk;
   if(nq&&!cur&&!pk.length&&!navMatch(nq,t.name))return null;
   return node('w:'+t.id,t.name,function(){if(!cur){S.topicId=t.id;save();render()}},cur&&!kids.length,cur?'current':null,kids,cur);
@@ -91,9 +93,17 @@ function drawSide(){
  body.replaceChildren.apply(body,[
   h('h4',{text:'Workspaces'}),tree.length?h('ul',{class:'navl tree stree'},tree):h('p',{class:'small mute',text:'Nothing matches.'}),
   S.sideBig&&!nq?h('p',{class:'small mute',text:'Large tree: only the branch you are on is open. Use the arrows to open more.'}):null,
+  (function(){var ak=APP_VIEWS.filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))});return ak.length?h('div',null,h('h4',{text:'App'}),h('ul',{class:'navl tree stree'},ak.map(function(v){return node('a:'+v,viewLabel(v),function(){go(v)},S.view===v)}))):null})(),
   h('h4',{text:'Board minimap'}),mm?h('div',null,mm):h('p',{class:'small mute',text:'Nothing on the Board yet.'}),
   nq?h('p',{class:'small'},link(nEl+' matching elements: open in Navigator',function(){go('nav')})):null].filter(Boolean));
  if(hereEl&&S.sideHereKey!==sideHere().join('|')){S.sideHereKey=sideHere().join('|');try{hereEl.scrollIntoView({block:'nearest'})}catch(e){}}
 }
 /* pinned: docked and kept open on every screen; a person setting, so it follows them (see 39-settings) */
 function pinSide(on,quiet){if(typeof saveUser!=='function')return;saveUser({pinNav:on}).catch(handleErr);try{localStorage.setItem('rb.side.'+sideMode(),'open')}catch(e){}if(!quiet){sideApply();drawSide()}toast(on?'Navigator pinned open.':'Navigator unpinned.')}
+
+/* ---------- one navigation (stream J): every view is in the side bar, so the top tabs are hidden
+ unless the person turns them back on in Settings (topTabs) ---------- */
+var SIDE_VIEWS=['overview','nav','data','research','claude','review','outputs','decisions','plan','rules'];
+var APP_VIEWS=['docs','how','settings'];
+function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings'};return lab[v]||(a?a.textContent:v)}
+function oneNav(){var b=document.body;if(!b)return;var tabs=typeof userSet==='function'?!!userSet('topTabs'):false;b.classList.toggle('one-nav',!tabs)}

@@ -1,0 +1,19 @@
+element card 1 pin link [ '💬 Scope question' ]
+hover popup true Source?On item "Fluff policy"Someone: Where does this policy come from?Open thre
+popup gone true
+dialog Comments on item "Fluff policy"
+per comment display icon
+now icon 1
+pin dialog Scope question
+reply [["main","Yes, cloud is in scope"]]
+pin moved true true no dialog true
+new pin [["main",true,"number","number"]]
+icons on board 1
+workspace cards 1
+page card [ '💬 This page needs a summary atThis page' ]
+page setting link 1
+page pins 2 [["p1",true,false]]
+focus popup true
+esc true
+long-press popup true dialog false
+errors []

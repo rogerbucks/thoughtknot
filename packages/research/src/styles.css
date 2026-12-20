@@ -94,3 +94,75 @@ body.no-minimap .mmwrap{display:none}
 /* outputs (stream O) */
 .outtext{white-space:pre-wrap;font:inherit;margin:8px 0;background:var(--panel);padding:10px;border-radius:8px}
 .card.out.stale{border-left:4px solid var(--todo)}
+/* app docs (stream I) */
+.doclist{list-style:none;padding:0;margin:.5rem 0;columns:2 18rem}
+.doclist li{margin:.15rem 0;break-inside:avoid}
+.doclist a.here{font-weight:600}
+.doc .doch{margin:1rem 0 .4rem}
+.doc pre{white-space:pre-wrap;overflow-x:auto}
+.fbl li.old{opacity:.6}
+.sendl{list-style:none;padding:0;margin:4px 0}.sendl li{margin:4px 0}
+/* search (stream M) */
+.sqbar input[type=search]{flex:1;min-width:0}
+.sqres li{margin:6px 0}
+.sqres mark{background:#fff1a8;color:inherit;padding:0 1px;border-radius:2px}
+/* .Plan anchors (stream N) */
+.pbd{font:500 11px var(--mono);background:var(--todobg);color:var(--todo);border:0;border-radius:10px;padding:1px 7px;cursor:pointer;vertical-align:middle}
+.pbd.zero{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.pbd:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+g.plb rect{fill:var(--todobg);stroke:var(--todo)}
+g.plb text{fill:var(--todo)}
+.planat{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.planf label{display:inline-flex;gap:4px;align-items:center}
+/* one navigation (stream J): the side bar lists every view; tabs only when asked for */
+body.one-nav #tabs{display:none}
+.focusv .card.focused{padding:12px}
+/* board view controls (stream H) */
+.bstage{position:relative}
+.bbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px;margin-bottom:6px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;width:max-content;max-width:100%}
+.bbar.mini{padding:2px}
+.bbar .bsep{width:1px;height:20px;background:var(--line,#ddd);margin:0 2px}
+.bbar .bz{min-width:3.2em;text-align:center}
+.marq{fill:rgba(37,99,235,.08);stroke:#2563eb;stroke-dasharray:4 3;pointer-events:none}
+.boardwrap.pantool,.boardwrap.pantool svg{cursor:grab}
+.boardwrap.panning,.boardwrap.panning svg{cursor:grabbing}
+.bedge:focus-visible .edge{stroke-width:3}
+.hidnote{margin:0}
+/* images and SVG pictures (stream K) */
+svg .imgbox rect{fill:var(--panel);stroke:var(--line);stroke-width:1}
+svg .imgbox.sel rect{stroke:var(--accent);stroke-width:3}
+svg .imgbox .imgerr{display:none;fill:var(--mute)}
+svg .imgbox.broken .imgerr{display:block}
+svg .imgbox.dim{opacity:.22}
+.imgfocus .imgstage{display:flex;justify-content:center;background:var(--neu);border-radius:8px;padding:10px;margin-bottom:6px}
+.imgfocus .imgpv{max-width:100%;height:auto;touch-action:none;cursor:crosshair}
+.imgfocus .cropsh{fill:rgba(0,0,0,.45)}
+.imgfocus .cropr{fill:none;stroke:#fff;stroke-width:2;stroke-dasharray:6 4}
+.imgfocus input[type=number]{width:5.5em}
+.imgfocus h3{margin:14px 0 6px;font-size:15px}
+.imgfocus .swatches .sw{display:flex;flex-direction:column;align-items:center;gap:2px}
+.imgstrip{margin-top:10px}
+.imgthumb{display:flex;flex-direction:column;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px;cursor:pointer;color:inherit}
+/* comments anywhere (stream L): pinned comments, title links, cards, page strip and the hover / long-press popup */
+svg .cmh{cursor:pointer}svg .cmh:focus{outline:none}svg .cmh:focus-visible rect,svg .cmh:focus-visible circle{stroke:var(--link);stroke-width:2.5}
+svg .cmi circle{fill:var(--accent)}svg .cmi text{fill:var(--bg)}
+svg .cml text{fill:var(--link);text-decoration:underline}
+svg .cmcard rect{fill:var(--panel)!important;stroke:var(--line)!important;stroke-dasharray:none!important}svg .cmcard text{fill:var(--ink)}svg .cmcard .cmn{fill:var(--mute)}
+svg .cmpin.res{opacity:.45}
+.cmstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.cmicon{background:var(--accent);color:var(--bg);border:0;border-radius:999px;padding:3px 10px;cursor:pointer}
+.cmcardh{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;max-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink)}
+#cmpop{position:fixed;z-index:60;max-width:300px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+#cmpop .cmpt,.cm .cmt{font-weight:600}
+.cmti{width:100%;margin-bottom:6px}
+svg .cmb rect{fill:var(--accent)!important;stroke:none!important}svg .cmb text{fill:var(--bg)!important}
+/* freehand drawing (stream Q) */
+svg .inklayer path{pointer-events:none}
+svg .inklayer.live path{pointer-events:stroke}
+svg.board.inking{cursor:crosshair;touch-action:none}
+.inkbar{position:absolute;top:6px;right:10px;z-index:3;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end;max-width:calc(100% - 20px);padding:4px;border-radius:10px;background:color-mix(in srgb,var(--panel) 88%,transparent)}
+.inkbar.on{box-shadow:0 2px 10px rgba(0,0,0,.18)}
+.inksw{width:22px;height:22px;border-radius:50%;border:2px solid var(--line);cursor:pointer;padding:0}
+.inksw.on{outline:3px solid var(--accent);outline-offset:1px}
+.inkprev .row{align-items:center;gap:8px;margin:4px 0}
+.inkprev input[type=text]{flex:1;min-width:10em}

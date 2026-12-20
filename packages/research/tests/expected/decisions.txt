@@ -1,0 +1,6 @@
+claude proposed as open; the person decides | refused: Give at least two options.
+tab true summary 1 open, 0 decided. Each one keeps the options, the arguments and why one was chosen.
+needs why Say why.
+records [["Map to CSF or ISO?","open",null,"claude",2,""],["Which tier for verification?","decided",0,"you",2,"Verification must not miss detail."]]
+chosen row ✓ ComplexAccurateSlower
+errors []

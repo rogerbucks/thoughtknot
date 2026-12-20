@@ -4,11 +4,11 @@
  Workspace settings live on the topic record (topic.settings), so they move with it when it is shared or split.
  App settings are one shared document, app/settings. Everyone reads it; only the app owner can change it here.
  Precedence where two levels set the same thing: workspace, then user, then app, then the built-in default. */
-var USER_DEF={pinNav:true,watch:true,openView:'last',exportFmt:'md',textSize:'normal',motion:'device',contrast:'device',minimap:true};
+var USER_DEF={pinNav:true,watch:true,openView:'last',exportFmt:'md',textSize:'normal',motion:'device',contrast:'device',minimap:true,topTabs:false,boardBar:'open',boardView:{},pageView:{}};
 /* presets are named by need, never by diagnosis; each choice still saves on its own (lesson from the earlier ThoughtKnot) */
 var PRESETS=[['Standard',{textSize:'normal',motion:'device',contrast:'device',minimap:true}],['Easier to read',{textSize:'large',contrast:'more',motion:'device',minimap:true}],['Fewer distractions',{motion:'less',minimap:false,textSize:'normal',contrast:'device'}]];
 var APP_DEF={newUserPinNav:true,newUserView:'overview'};
-var WS_DEF={cap:12,freshDays:30,watch:''};
+var WS_DEF={cap:12,freshDays:30,watch:'',cmDisplay:'icon'};
 var SET={user:null,app:null,started:false};
 function userSet(k){var u=SET.user||{};if(u[k]!=null)return u[k];if(k==='pinNav')return appSet('newUserPinNav');return USER_DEF[k]}
 function appSet(k){var a=SET.app||{};return a[k]!=null?a[k]:APP_DEF[k]}
@@ -29,6 +29,7 @@ function saveWs(f){if(!T)return Promise.resolve();return patch('topics',T.id,{se
 /* apply what the settings change: navigator pin, question cap, freshness, Claude follows the board */
 function settingsApplied(){
  if(typeof sideApply==='function')sideApply();
+ if(typeof oneNav==='function')oneNav();
  var b=document.body;if(!b)return;
  b.classList.toggle('ts-large',userSet('textSize')==='large');b.classList.toggle('ts-larger',userSet('textSize')==='larger');
  b.classList.toggle('less-motion',userSet('motion')==='less');b.classList.toggle('more-contrast',userSet('contrast')==='more');
@@ -51,6 +52,7 @@ VIEWS.settings=function(){
  var num=function(val,min,max,fn){var x=h('input',{type:'number',min:min,max:max,value:val,style:'width:6em'});x.addEventListener('change',function(){var n=Math.max(min,Math.min(max,parseInt(x.value,10)||min));x.value=n;Promise.resolve(fn(n)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
  var views=[['last','Where I left off'],['overview','Overview'],['nav','Navigator'],['map','Board'],['pages','Pages']];
  root.append(sec('Your settings',h('p',{class:'sowhat',text:'These follow you to every device. Nobody else can see them.'}),
+  row('Show the top tabs too',chk(userSet('topTabs'),function(v){return saveUser({topTabs:v})}),'Every view is in the navigator. Turn this on to keep the row of tabs above the page as well.'),
   row('Pin the navigator open',chk(userSet('pinNav'),function(v){return saveUser({pinNav:v})}),'Docked beside the page and stays open. You can still unpin it on any screen.'),
   row('Claude follows the board',chk(userSet('watch'),function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveUser({watch:v}).then(function(){applyWsSettings()})}),'Default for workspaces that do not set their own.'),
   row('Open the app on',sel(userSet('openView'),views,function(v){return saveUser({openView:v})})),
@@ -66,6 +68,7 @@ VIEWS.settings=function(){
   row('Open questions at most',num(wsSet('cap'),1,12,function(n){return saveWs({cap:n})}),'The standard caps the queue at 12. You can set it lower, not higher.'),
   row('As-of date goes stale after (days)',num(wsSet('freshDays'),1,365,function(n){return saveWs({freshDays:n})}),'Used by the sharing gate.'),
   row('Claude follows this board',sel(wsSet('watch'),[['','Use my setting'],['on','On'],['off','Off']],function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveWs({watch:v})})),
+  row('Show comments as',sel(wsSet('cmDisplay'),CMMODES,function(v){return saveWs({cmDisplay:v})}),'An icon, a title link or a card. A page or a single comment can choose its own.'),
   row('Name and scope',btn('Edit topic',editTopic))));
  var own=!!(SH&&SH.owner);
  root.append(sec('App settings',h('p',{class:'sowhat',text:own?'For everyone who opens this copy of the app. Only you, the owner, can change them.':'Set by the app owner. Shown so you know what applies.'}),

@@ -7,6 +7,9 @@ plan [["Break down: \"Thinking about cloud audit evidence, CCM and NIST CSF. Ask
 badge Inbox1 calls 0
 after [["done","voice",94,9]] calls 1
 made {"pages":["Audit evidence"],"items":[["CCM","not checked","F2"],["Evidence","not checked","T1"]],"layout":2,"questions":["Which CCM version is current?"],"plans":[["Review what Claude made from: ","you"],["Ask the auditor for last year'","claude"]],"notes":[["Maybe a page per control family",true]],"official":0}
+anchors ["el",true,[["page",true]]] inbox badge [ '☐ 1' ]
+plan where [ 'Thought "Cloud audit thoughts"Inbox' ]
+page badge ☐ 1
 card [
   'Spoken · (time)',
   'Made: 1 page, 2 items, 1 question, 1 to-do, 1 note.',
@@ -18,4 +21,5 @@ left ["pages:0","items:1","questions:0","boardels:0","layout:0"] original kept t
 external ["done",8,["Review what Claude m"]]
 failed ["failed","Mock failure.","Second thought."]
 no dictation: mic false hint Typing only here. On a phone, use the keyboard’s dictation key in this box.
+saved _home 0
 errors []

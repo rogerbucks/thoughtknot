@@ -23,7 +23,8 @@ export const steady = (out) =>
     .replace(/(?<![0-9a-z])(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{10}(?![0-9a-z])/g, 'ID');
 
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
-// test_research_app_scenarios proves research_app_scenarios.
+// test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
+// research_app_claude_skill.
 describe('the research app', () => {
   test('app/index.html is generated, not committed, and is what src/ builds', () => {
     const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
@@ -46,6 +47,23 @@ describe('the research app', () => {
     assert.equal(xCell('a|b'), 'a\\|b');
     assert.equal(xCell('a\\|b'), 'a\\\\\\|b');
     assert.equal(xCell('one\ntwo'), 'one two');
+  });
+  test('the Claude skill names every collection the app saves, the private store and every field of a capture', () => {
+    const skill = readFileSync(join(HERE, 'skill/thoughtknot-research/SKILL.md'), 'utf8');
+    const js = readdirSync(join(HERE, 'src/js'))
+      .map((f) => readFileSync(join(HERE, 'src/js', f), 'utf8'))
+      .join('\n');
+    const coll = /var COLL=\{([^}]*)\}/.exec(js)[1];
+    const names = [...coll.matchAll(/:'([a-z]+)'/g), ...js.matchAll(/COLL\.[a-z]+='([a-z]+)'/g)].map((m) => m[1]);
+    assert.ok(names.includes('captures'), 'the app saves captures');
+    for (const n of names) assert.match(skill, new RegExp(`^\\| ${n} \\|`, 'm'), `the skill names ${n}`);
+    assert.match(js, /'data\/users\/'\+S\.me\+'\/rb\/'\+c/, 'the app keeps private records where the skill says');
+    assert.ok(skill.includes('data/users/<user id>/rb/captures/<new id>'));
+    for (const field of ['topic', 'text', 'via', 'by', 'state', 'createdAt'])
+      assert.match(skill, new RegExp(`"${field}":`), `a capture has ${field}`);
+    assert.match(skill, /"state": "new"/);
+    assert.match(skill, /"by": "claude"/);
+    assert.match(skill, /Never mark anything official/);
   });
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });

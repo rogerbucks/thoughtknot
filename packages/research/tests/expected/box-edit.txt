@@ -15,4 +15,6 @@ hidden [ 'Policy A' ] Hidden from "Docs table": Policy B. The record is unchange
 undone 2
 moved out 1 2 Moved to the Board as a card pointing to the same record. Hidden from "Docs table".Undo
 stage Doing
+items [["NIST CSF",false,false],["Policy A",true,false],["Policy B",true,false]]
+saved _home 0
 errors []

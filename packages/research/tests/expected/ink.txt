@@ -1,0 +1,13 @@
+strokes 9 pen colour ink
+erased 8 1 stroke erased.Undo
+undo erase 9
+erased again 8
+preview ["Text for B1=Risk register","Text for B2=Controls","Label for L1=feeds","Label for L2="]
+links shown ["new note B1 → new note B2","new note B2 → note \"Existing note\""]
+picture sent ["image/png"] nothing saved yet 1
+refused Links L1, L2 point at a note you unticked. Tick it, or untick the link. 1
+notes [["Risk register",60,60,200,90,2],["Controls (checked)",400,60,180,90,2]]
+links [["Risk register","feeds","Controls (checked)"],["Controls (checked)","","n1"]]
+strokes left 0 Added 2 notes and 2 links from the drawing.Undo
+undo all 1 0 8
+errors none

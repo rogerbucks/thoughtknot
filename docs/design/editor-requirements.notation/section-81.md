@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 3 rules and 2 tests, with 6 links. A test shared by two sections is listed
+This section holds 4 rules and 3 tests, with 8 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -29,7 +29,12 @@ research app scenarios is a Requirement with section: "81", slice: 10, level: mu
 research app scenarios -> section 81 : part of
 research app scenarios -> test research app scenarios : proved by
 
+research app claude skill is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must ship a Claude skill that names every collection the app saves and the capture record the app breaks down, and lets Claude write only new records marked as its own, never official (packages/research/skill)."
+research app claude skill -> section 81 : part of
+research app claude skill -> test research app claude skill : proved by
+
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
+test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
 ```

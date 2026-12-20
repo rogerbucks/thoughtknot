@@ -1,0 +1,11 @@
+tab true
+items [["document","D1","ISO/IEC 27001","ISO 27001","not checked","ISMS standard","The information security management standard.","obsidian://open?vault=MyVault&file=Research%2FStandards%2FISO%2027001"],["term","T1","Access control","","not checked","","Limiting who can use what.","obsidian://open?vault=MyVault&file=Glossary%2FAccess%20control"]]
+links [["ISO/IEC 27001","references","Access control","import"],["ISO/IEC 27001","references","NIST CSF","import"]]
+sources ["https://www.iso.org/standard/27001"]
+props [["ISO/IEC 27001",{"stage":"published","pages":90}]]
+result 2 new, 0 changed, 0 unchanged or already here, 2 links
+undo offered true revs [1,1]
+rerun 0 new, 0 changed, 2 unchanged or already here, 0 links
+http refused Page addresses must start with https://
+web items [["framework","Cloud Controls Matrix","not checked","https://cloudsecurityalliance.org/ccm"],["term","Shared responsibility","not checked","https://cloudsecurityalliance.org/research"]] picks 1
+errors []
