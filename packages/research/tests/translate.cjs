@@ -43,7 +43,10 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
     ];
   };
   const openNote = async (id) => {
-    await p.locator(`#view g.note[data-id="${id}"]`).first().click({ position: { x: 30, y: 8 } });
+    await p
+      .locator(`#view g.note[data-id="${id}"]`)
+      .first()
+      .click({ position: { x: 30, y: 8 } });
     await p.waitForSelector('#trpanel');
   };
   const panel = () =>
@@ -55,14 +58,11 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
       [...document.querySelectorAll('#trpanel > p')].map((x) => x.textContent).join(' | '),
     ]);
   const board = (id) =>
-    p.evaluate(
-      (i) => {
-        const g = document.querySelector(`#view g.note[data-id="${i}"]`);
-        const m = g.querySelector('.trmark');
-        return [g.getAttribute('data-tr'), m ? m.textContent : '', g.textContent.includes('[de]')];
-      },
-      id,
-    );
+    p.evaluate((i) => {
+      const g = document.querySelector(`#view g.note[data-id="${i}"]`);
+      const m = g.querySelector('.trmark');
+      return [g.getAttribute('data-tr'), m ? m.textContent : '', g.textContent.includes('[de]')];
+    }, id);
 
   // 1. translate one note on request: saved as Claude's, auto, not checked, and its language is recorded
   await openNote('n1');
