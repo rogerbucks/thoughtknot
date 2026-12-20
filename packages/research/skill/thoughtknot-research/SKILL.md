@@ -38,6 +38,7 @@ what Claude may write.
 | decisions | Decision records: question, options, status, choice, why |
 | feedback | Reviewer panel notes on an item, link or output |
 | feeds | Data sources the app pulls in: Obsidian, web or a connector |
+| provenance | Each record's change log until a person signs it off: who, when, sources, before and after; written by the app only |
 
 Every record carries `topic` (the workspace id), `createdAt` and `updatedAt`, both in epoch milliseconds.
 

@@ -75,7 +75,7 @@ function upsertRecords(fd,recs,extra){
  var links=0;recs.forEach(function(r){var a=idOf[r.file||r.name];(r.links||[]).forEach(function(t){var b=idOf[t]||(findItem(t)||{}).id;if(!a||!b||a===b)return;if(R.some(function(x){return x.from===a&&x.to===b}))return;links++;jobs.push(opNew('relations',T.id,uid(),{topic:T.id,from:a,to:b,label:'references',status:'my link',note:'linked in the source',why:'The source note links to it.',by:'import',createdAt:now()}))})});
  var cfg=Object.assign({},fd.config||{},extra||{}),cur=(S.feeds||[]).find(function(x){return x.id===fd.id})||fd;
  jobs.push(opUpd('feeds',cur,{lastRun:now(),lastCount:added+changed,config:cfg,lastResult:added+' new, '+changed+' changed, '+same+' unchanged or already here, '+links+' links'}));
- return opsRun(jobs,fd.name+': '+added+' new, '+changed+' changed, '+links+' links. All not checked')
+ return withAct('Import: '+fd.name,{ids:[fd.id]},function(){return opsRun(jobs,fd.name+': '+added+' new, '+changed+' changed, '+links+' links. All not checked')})
 }
 // --- web and app: Claude picks out records from what the source returns ---
 var FEED_SCHEMA='{"items":[{"kind":"one of the workspace kinds","name":"name first","code":"","owner":"","version":"","definition":"plain English, one sentence","aka":["other names"],"url":"https://... where it is stated"}]}';

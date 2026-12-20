@@ -35,6 +35,14 @@ A box offers edit, connect, pick, comments, hide for me and copy text. A note ca
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
+**Navigator actions.** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
+
+A page dropped on another workspace, or moved there, takes its subpages, containers, notes and comments along. A preview names what moves first, and elements shown on those boards leave this workspace too. Copies stay in the open workspace. A copied page gets its own containers, notes, links and positions; elements in Master data are shared, not copied.
+
+The same actions sit in the row's context menu: Open, Rename, New subpage, Cut, Copy, Paste inside, Duplicate, Move to, Copy to, Move up and Move down. A container row also offers Remove from page. Move to and Copy to pick a place from a list, so touch, keyboard and screen reader users need no dragging.
+
+Keys work on a focused row: Ctrl or Cmd with C, X, V, D and Z, F2 to rename, and Alt with an arrow to reorder. Every change saves as one write, or as one journaled change ([spec/12](12-integrity-and-security.md)). Each shows a toast with Undo, and Ctrl+Z undoes the last one. A page cannot go inside itself. Only a workspace's owner can rearrange it.
+
 **Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
@@ -57,22 +65,31 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - Claude's `add_plan` tool takes an optional page (name, with subpages), item (name or code) or workspace flag, and refuses an unknown page or item.
 - Badges are buttons with an accessible name that says the count and place (WAI-ARIA button pattern); on the board they are drawn in the box and the box dialog carries the actions.
 
-## Page modes: whiteboard, outline and graph
+## Page modes: whiteboard, outline, slides and graph
 
-- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Two buttons beside the page title switch
-  to **Outline** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Buttons beside the page title switch
+  to **Outline**, **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
+- **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
+  Outline is the document view with everything on one page; Slides is for reviewing the same content in sequence.
+- Each slide shows the page's place in the tree, its name, and each container with its items, trust labels,
+  definitions and notes in full. Notes keep their Markdown formatting.
+- Previous and Next buttons, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. Focus stays
+  on the slide, and a polite live region says "Slide 2 of 5". Full screen shows the slides alone.
+- The slide reached is kept for each page until the app is reloaded.
 - **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
   sub-pages themselves. The outer ring holds items outside the page that a relation links to.
 - Under the graph, **Links out of this page** lists each such link with the pages the outside item sits on.
 - The mode is a view choice for one person and one page, kept in this browser (`rb.pmode`). It changes no data.
-- Module `50-page-modes` wraps the Pages view. Focus on a container is unchanged.
+- Focus on a container is unchanged.
 
 Standards that apply:
 
 - The mode buttons are toggle buttons with `aria-pressed` (WAI-ARIA Authoring Practices, Button pattern). Exceptions:
   none.
+- Each slide is a group with `aria-roledescription="slide"` and a name that gives its place, as in the WAI-ARIA
+  Authoring Practices Carousel pattern. Exceptions: no auto-rotation, so no rotation control.
 - The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.
