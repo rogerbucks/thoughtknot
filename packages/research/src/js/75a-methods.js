@@ -1,11 +1,11 @@
 /* ---------- methods: standards, frameworks, workflows, processes and procedures used IN the research (spec/24) ----------
  Items of these kinds can be what the research is about. This module covers the other use: the research
- itself follows them. A workspace lists the methods it uses (topic.methods), each with a role:
-  follow  - steps to follow (a procedure, workflow or process),
-  check   - criteria to check against (a standard, policy or control set),
-  lens    - a framework that organises the findings (its parts are the headings).
- Each use holds its steps. Steps come from the method's parts (items linked "is part of" it, or that it
- "contains"), else from a numbered or bulleted list in its note, else Claude drafts them as not checked.
+ itself follows them. A workspace lists the methods it uses (topic.methods). Each has a role.
+ Follow: steps to follow, for a procedure, workflow or process.
+ Check: criteria to check against, for a standard, policy or control set.
+ Lens: a framework whose parts are the headings that organise the findings.
+ Each use holds its steps. Steps come from the method's parts: items linked "is part of" it, or that it
+ "contains". Else they come from a list in its note. Else Claude drafts them as not checked.
  A step is open, done or not applicable, with evidence. Claude may record a step, never confirm it:
  only a person's Confirm makes a step confirmed (spec/01 principle 2, spec/12 integrity rule 5). */
 var METHOD_KINDS=['standard','framework','document','policy','guideline','control','process','procedure','workflow','method'];
