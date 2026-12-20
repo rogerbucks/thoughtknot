@@ -32,6 +32,15 @@ describe('the research app', () => {
     execFileSync('python3', [join(HERE, 'rebuild.py'), '--check'], { stdio: 'pipe' });
   });
 
+  test('a Markdown table cell escapes a backslash before a pipe, so a cell cannot end early', () => {
+    const src = readFileSync(join(HERE, 'src/js/34-export.js'), 'utf8');
+    const def = /function xCell\(t\)\{.*?\}(?=\n|function )/.exec(src)?.[0];
+    assert.ok(def, '34-export.js defines xCell');
+    const xCell = new Function(`${def}; return xCell;`)();
+    assert.equal(xCell('a|b'), 'a\\|b');
+    assert.equal(xCell('a\\|b'), 'a\\\\\\|b');
+    assert.equal(xCell('one\ntwo'), 'one two');
+  });
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });

@@ -28,7 +28,7 @@ function xBlocks(scope){
  return B;
 }
 function xEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
-function xCell(t){return String(t==null?'':t).replace(/\|/g,'\\|').replace(/\n/g,' ')}
+function xCell(t){return String(t==null?'':t).replace(/\\/g,'\\\\').replace(/\|/g,'\\|').replace(/\n/g,' ')}
 function toMd(B){return B.map(function(b){
  if(b.h)return '#'.repeat(b.h)+' '+b.text;if(b.p!=null)return b.p;if(b.ul)return b.ul.map(function(x){return '- '+x}).join('\n');
  if(b.table){var t=b.table;return ['| '+t.head.map(xCell).join(' | ')+' |','| '+t.head.map(function(){return '---'}).join(' | ')+' |'].concat(t.rows.map(function(r){return '| '+r.map(xCell).join(' | ')+' |'})).join('\n')}
