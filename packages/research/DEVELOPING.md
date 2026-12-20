@@ -48,6 +48,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
+| 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
