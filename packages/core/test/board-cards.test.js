@@ -3,7 +3,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readBoard } from '../src/board.ts';
-import { cardOf, cardLines, cardSaid, plainLine } from '../src/board-card.ts';
+import { LINK, cardOf, cardLines, cardSaid, plainLine } from '../src/board-card.ts';
 import { boardSvg, boardOutline } from '../src/board-svg.ts';
 
 const BOARD = `// graph: trip · BOARD
@@ -28,6 +28,14 @@ describe('board_cards_rich', () => {
     assert.equal(plainLine('## Plan'), 'Plan');
     assert.equal(plainLine('- see the **tower**'), 'see the tower');
     assert.equal(plainLine('- [map](https://example.org)'), 'map');
+  });
+
+  test('a link is read in time that grows with the line: each part is bounded and holds no bracket', () => {
+    // every repeat in the pattern has an upper bound, so no part can run on to the line's end from each bracket
+    assert.doesNotMatch(LINK.source.replace(/\\./g, ''), /[*+]|\{\d*,\}/, LINK.source);
+    assert.match(LINK.source, /\[\^\[\\\]\]\{0,\d+\}/, 'the words hold no bracket');
+    assert.equal(plainLine('[a](b'.repeat(3)), '[a](b[a](b[a](b');
+    assert.equal(plainLine('![pic](a.png) and [x](y)'), 'pic and x');
   });
 
   test('the lines run title, body, properties, then attachments and links', () => {
