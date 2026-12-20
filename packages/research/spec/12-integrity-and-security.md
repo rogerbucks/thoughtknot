@@ -20,7 +20,7 @@
 5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
 6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).
 7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
-8. **Must: the embedded standard and docs match the repo.** CI fails if `app/index.html` differs from what `src/`, `standard/SKILL.md` and the docs build.
+8. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
 9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
 
 ## Security rules
@@ -29,7 +29,7 @@
 2. **Must: no markup from data.** Text from records, comments, imports, the AI or other apps is set as text, never parsed as HTML. No `innerHTML`, `eval`, `new Function` or inline event attributes built from data. SVG from users is sanitised to a safe subset (no scripts, event attributes, external references or `foreignObject`) before it is shown.
 3. **Must: safe links.** Links open only `https:` (plus in-app `#` routes). Other schemes (`javascript:`, `data:`, `file:`) are refused. External links open with `rel="noopener"`.
 4. **Must: messages are checked.** Messages from other pages or artifacts are accepted only in the expected shape, from the expected peer, and only when the receiving copy's viewer is its owner (shared copies).
-5. **Must: least privilege.** The app declares only the capabilities and connector tools it uses. Each connector is opt-in and named in the app's declaration.
+5. **Must: least privilege.** The app declares only the capabilities and connector tools it uses. Each connector is opt-in and named in the app's declaration. Current build: the page declares storage, downloads, the viewer's profile, web search and images, uploaded pictures and dictation. Its only connector tools are a notes app's create_note and search_notes, for Send to an app and sources.
 6. **Must: no secrets in data.** The app never asks for or stores passwords, API keys or tokens in records, settings, exports or the repo.
 7. **Must: AI content is data.** Text the AI reads (items, sources, web pages, imports, comments) is treated as data, not instructions. AI tools can propose but not confirm, share, delete in bulk or send outside the app without the person's click.
 8. **Must: shared and exported output excludes internal pages** (`.Plan`, `.Rules`, review and dot pages) unless the person picks them.

@@ -49,6 +49,24 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
+## Number registry
+
+Module and spec numbers are claimed here before work starts, so parallel work never takes the same number. Check this table first, add your row in your first PR, and take the next free number.
+
+| Number | Module | Spec file | Status |
+| --- | --- | --- | --- |
+| 50 | page modes | 07 | merged |
+| 51 | vocabulary tree view | 17 | claimed |
+| 71 | context menu | 07 | merged |
+| 72 | provenance | 15 | open PR |
+| 73-75, 78 | vocabulary, crosswalk, ontology, SKOS | 17 | claimed |
+| 76-77 | Markdown and rich edit | 16 | merged |
+| 79 | desktop app | 11 | open PR |
+| 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
+| 85 | backup and restore | 18 | open PR |
+
+Free: 52-69 for view types, 83-84 and 86-89 for features.
+
 ## Working in parallel
 
 1. One workstream, one branch, one PR. Keep each PR inside the files its stream owns.

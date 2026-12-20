@@ -23,7 +23,7 @@ export const steady = (out) =>
 
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
 // test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
-// research_app_claude_skill.
+// research_app_claude_skill. test_research_app_spec_standalone proves research_app_spec_standalone.
 describe('the research app', () => {
   test('app/index.html is what src/ builds', () => {
     assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
@@ -59,6 +59,25 @@ describe('the research app', () => {
     assert.match(skill, /"by": "claude"/);
     assert.match(skill, /Never mark anything official/);
   });
+  test('the spec stands alone: no work streams, source modules, repository paths or pull requests', () => {
+    const files = ['SPEC.md', ...readdirSync(join(HERE, 'spec')).map((f) => 'spec/' + f)];
+    const banned = [
+      [/\bstreams? [A-Z]\b/, 'a work-stream letter'],
+      [/\b\d\d-[a-z][a-z-]*(\.js|`)/, 'a source module'],
+      [/\b(src|tests?|apps|packages)\/|\b(BACKLOG|DEVELOPING)\.md|check_spec|build\.(py|mjs)/, 'a repository path'],
+      [/\bPR #?\d+|pull request #?\d+/i, 'a pull request'],
+    ];
+    const found = [];
+    for (const f of files) {
+      readFileSync(join(HERE, f), 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          for (const [re, what] of banned) if (re.test(line)) found.push(`${f}:${i + 1} names ${what}`);
+        });
+    }
+    assert.deepEqual(found, []);
+  });
+
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });
