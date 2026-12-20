@@ -1,9 +1,7 @@
 {
   "about": "Drift between requirements/editor-requirements.md and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.",
   "no-test": [],
-  "not-written": [
-    "ci_runs_what_changed"
-  ],
+  "not-written": [],
   "uncited": [
     "test_abuse",
     "test_accessibility",
