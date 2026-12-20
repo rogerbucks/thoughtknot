@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
 export const TARGET = join(HERE, 'app', 'index.html');
+const SRC_JS = join(SRC, 'js');
 
 /** The standard's text as a JSON string, safe inside a script tag. */
 export function standardText() {
@@ -50,6 +51,7 @@ export function docText(path) {
   const text = readFileSync(join(HERE, path), 'utf8');
   if (path === 'SPEC.md') return text.replace('<!-- spec-index -->', () => specIndex());
   if (path === 'spec/09-acceptance-tests.md') return text.replace('<!-- acceptance-tests -->', () => acceptanceTests());
+  if (path === 'DEVELOPING.md') return text.replace('<!-- number-registry -->', () => numberRegistry());
   return text;
 }
 
@@ -79,6 +81,40 @@ export function acceptanceTests() {
       return `| ${f.slice(0, -3)} | ${cell(parts.join('; '))} |`;
     });
   return ['| Test | Proves |', '| --- | --- |', ...rows].join('\n');
+}
+
+/** The numbers a claim covers: `84a` gives one, `73-75` and `89b-89c` give each number in the range. */
+export function claimNumbers(id) {
+  const [from, to] = id.split('-');
+  if (!to) return [from];
+  const [a, b] = [from, to].map((x) => /^(\d\d)([a-z]?)$/.exec(x));
+  if (a[2])
+    return Array.from(
+      { length: b[2].charCodeAt(0) - a[2].charCodeAt(0) + 1 },
+      (_, i) => a[1] + String.fromCharCode(a[2].charCodeAt(0) + i),
+    );
+  return Array.from({ length: Number(b[1]) - Number(a[1]) + 1 }, (_, i) => String(Number(a[1]) + i));
+}
+
+/** The number registry: one row per claim file in numbers/. A claim shows as merged once all its modules exist. */
+export function numberRegistry() {
+  const mods = new Set(readdirSync(SRC_JS).map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1]));
+  const rows = readdirSync(join(HERE, 'numbers'))
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => f.slice(0, -3))
+    .sort((x, y) => x.localeCompare(y, 'en', { numeric: true }))
+    .map((id) => {
+      const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
+      const spec = (/^spec: "(\d\d)"$/m.exec(t) || [, ''])[1];
+      const merged = claimNumbers(id).every((n) => mods.has(n));
+      const status = merged ? 'merged' : (/^status: (.+)$/m.exec(t) || [, 'claimed'])[1];
+      const text = t
+        .replace(/^---\n[\s\S]*?\n---\n/, '')
+        .trim()
+        .replace(/\.$/, '');
+      return `| ${id} | ${cell(text)} | ${spec} | ${status} |`;
+    });
+  return ['| Number | Module | Spec file | Status |', '| --- | --- | --- | --- |', ...rows].join('\n');
 }
 
 const REQS = join(HERE, '..', '..', 'requirements', 'editor-requirements.md');
