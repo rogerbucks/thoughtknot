@@ -1,0 +1,25 @@
+bad label refused true
+file Test topic board.md
+---
+classification: Public
+tk-workspace: "Test topic"
+tk-made: DATE
+---
+# Test topic
+
+Left out: 1 Obsidian record not yet cleared for sharing.
+
+## Main board
+
+```gql
+// graph: Main_board · BOARD
+(i1:Card {x: 100, y: 100, w: 190, h: 56, text: 'NIST CSF\nframework · not checked', style: 'orange', status: 'not checked'}),
+(i2:Card {x: 400, y: 100, w: 220, h: 56, text: 'CSF \'Govern\'\nframework · official', style: 'green', status: 'official'}),
+(n3:Sticky {x: 600, y: 400, w: 190, h: 60, text: 'Ask about\nscope', style: 'cyan', by: 'claude'}),
+(i1)-[:CONNECTS {label: 'maps to'}]->(i2),
+(i1)-[:CONNECTS {label: 'see'}]->(n3)
+```
+
+label remembered Public
+nothing written 3
+errors []
