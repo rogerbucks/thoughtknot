@@ -45,6 +45,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
 | 80 vault core, 81 vault sync, 82 vault privacy | Two-way sync with an Obsidian vault (spec/19). 80 is host-free, so the Obsidian plugin can load it: keep it free of the page, the store and other modules. 81 adds the Data sources section, wraps `VIEWS.feeds` and `importNotes`, and wraps `put` so an item's edit form keeps `vault`, `ext`, `fromFeed` and `obsidian`. 82 holds content from Obsidian back from every route out until the owner clears it: it wraps `xBlocks`, `showReport`, `move`, `topicDocs`, `sendToInstance`, `put` and `patch`. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
+| 73 vocabulary | The vocabulary library (spec/17): vocabularies, concepts with qualifier and clause, home and reference vocabularies with version policies, Upgrades waiting, the term picker, roles, the Obsidian sharing label and `get_vocabulary`. Wraps `chatTools`, `xBlocks` and `guardWrite`. |
 | 72 provenance | Per-record change log kept until a person signs off, signed summaries, the History dialog and Changes to sign off (spec/15). Hooks: put, patch and del in 02, runOps and undoOps in 35, partDocs in 33, Claude tools in 48. |
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
@@ -55,6 +56,40 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
+
+## Number registry
+
+Module and spec numbers are claimed here before work starts, so parallel work never takes the same number. Check this table first, add your row in your first PR, and take the next free number.
+
+| Number | Module | Spec file | Status |
+| --- | --- | --- | --- |
+| 50 | page modes, sub-pages on the whiteboard | 07 | merged |
+| 50a | page canvas: the page as one whiteboard | 07 | in progress |
+| 51 | vocabulary tree view | 17 | claimed |
+| 71 | context menu | 07 | merged |
+| 71a | navigator actions | 07 | open PR |
+| 71b | stage motion | 20 | open PR |
+| 72 | provenance | 15 | open PR |
+| 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
+| 75a | methods: standards, frameworks, processes | 24 | open PR |
+| 75b | vocabulary health check | 25 | open PR |
+| 76-78 | Markdown, rich edit, rich views | 16 | merged |
+| 79 | desktop app | 11 | open PR |
+| 79a | board note for Claude chat and the vault | 23 | open PR |
+| 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
+| 83 | outside-services gate | 12 | open PR |
+| 84 | image analysis | 22 | open PR |
+| 84a | translation | 21 | open PR |
+| 85 | backup and restore | 18 | open PR |
+| 73a | SKOS export | 17 | claimed |
+| 86 | Evidence view | 26 | open PR |
+| 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
+| 89 | grade and gaps | 26 | open PR |
+| 89a | Zotero link (release 3) | 26 | claimed |
+
+Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
+(`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
+because code there runs after start-up. Spec files: next free is 27.
 
 ## Working in parallel
 

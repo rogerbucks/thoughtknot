@@ -49,6 +49,19 @@ Imported records: an item or source brought in by a data source has `fromFeed` (
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
 
+### Vocabulary fields
+
+See spec/17.
+
+- A topic with `vocab` is a vocabulary, and its items are its concepts.
+- `vocab` is {owner, version, source, sourceKind, released, roles}. `sourceKind` is public, own or obsidian.
+- `roles` is {owners, editors, viewers}, each a list of user ids.
+- A concept may carry `qual`, the sense, such as "ISO 27035".
+- It may also carry `clause`, where its definition comes from.
+- `released` marks an Obsidian concept the owner allowed to share.
+- A workspace may hold `vocabs` {home, refs [{id, policy, version, at}]}. The policy is follow, review or fixed.
+- An item may carry `term`, the id of the concept it means.
+
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.
 
 ## Standards that apply

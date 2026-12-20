@@ -197,6 +197,13 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.get_vocabulary && /vocab check/.test(txt))
+      return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
+        function (r) {
+          window.__lastReply = r.join(' | ');
+          return { text: window.__lastReply };
+        },
+      );
     if (tools.get_model && /model check/.test(txt))
       return Promise.all([
         tools.get_model.execute({}),

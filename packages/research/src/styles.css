@@ -85,6 +85,10 @@ body.ts-larger>main,body.ts-larger>header,body.ts-larger>nav,body.ts-larger #sid
 /* browsers without CSS zoom (Firefox before 126): scale the root font instead */
 @supports not (zoom:1){html:has(body.ts-large){font-size:112%}html:has(body.ts-larger){font-size:125%}}
 body.less-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+/* stage motion (spec/20): the words that say a change of stage, and the live region that reads them out */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.stagenote{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11.5px;background:var(--linkbg);color:var(--ink)}
+svg .stagenote{fill:var(--ink);font-weight:600}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.more-contrast{--line:#6b6b6b;--mute:#333}
 @media (prefers-contrast:more){body{--line:#6b6b6b;--mute:#333}}
@@ -194,10 +198,7 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-out circle{fill:var(--todobg);stroke:var(--todo)}
 .pg-node text{font-size:11px;fill:var(--ink)}
 .pg-centre text{font-weight:600}
-/* stage motion (spec/20): the words that say a change of stage, and the live region that reads them out */
-.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.stagenote{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11.5px;background:var(--linkbg);color:var(--ink)}
-svg .stagenote{fill:var(--ink);font-weight:600}
+.vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 /* note languages (84a-translate) */
 .trpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 .trpanel .frow{align-items:center;gap:8px}
