@@ -35,6 +35,14 @@ A box offers edit, connect, pick, comments, hide for me and copy text. A note ca
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
+**Navigator actions (stream X).** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
+
+A page dropped on another workspace, or moved there, takes its subpages, containers, notes and comments along. A preview names what moves first, and elements shown on those boards leave this workspace too. Copies stay in the open workspace. A copied page gets its own containers, notes, links and positions; elements in Master data are shared, not copied.
+
+The same actions sit in the row's context menu: Open, Rename, New subpage, Cut, Copy, Paste inside, Duplicate, Move to, Copy to, Move up and Move down. A container row also offers Remove from page. Move to and Copy to pick a place from a list, so touch, keyboard and screen reader users need no dragging.
+
+Keys work on a focused row: Ctrl or Cmd with C, X, V, D and Z, F2 to rename, and Alt with an arrow to reorder. Every change saves as one write, or as one journaled change ([spec/12](12-integrity-and-security.md)). Each shows a toast with Undo, and Ctrl+Z undoes the last one. A page cannot go inside itself. Only a workspace's owner can rearrange it.
+
 **Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
