@@ -1,0 +1,10 @@
+edit {"n":1,"open":true,"last":["u1","you","edit","impact+owner+version",false],"signed":[]}
+panel "History: NIST CSFCloseEvery change is kept here until a person signs it off. Signing off keeps who made it, the sources and what it came from, and drops the field-by-field detail.1 change waiting for sign-offWHEN · You · editowner: – → NISTversion: – → 2.0impa"
+ai [["items","claude","Claude: add_item"],["relations","claude","Claude: add_relationship"]]
+to sign off Changes to sign off (3)
+confirmed {"n":0,"open":false,"last":null,"signed":[["u1","Confirmed",2,"u1","https://www.nist.gov/cyberframework",false,"u1"]]} verifiedBy u1
+after edit {"n":1,"open":true,"last":["u1","you","edit","note",false],"signed":[["u1","Confirmed",2,"u1","https://www.nist.gov/cyberframework",false,"u1"]]}
+signed {"n":0,"open":false,"last":null,"signed":[["u1","Confirmed",2,"u1","https://www.nist.gov/cyberframework",false,"u1"],["u1","Signed off",3,"u1","https://www.nist.gov/cyberframework",false,"u1"]]}
+import [["Import: Vault",false,true],["Import: Vault",true,true]]
+undo logged {"n":2,"open":true,"last":["u1","you","Undo","aka+code+definition+ext+fromFeed+impact+kind+name+note+owner+props+ref+status+topic+url+version",true],"signed":[]}
+errors []
