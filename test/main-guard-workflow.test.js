@@ -48,13 +48,15 @@ describe('the workflow that checks main after each merge and holds auto-merge wh
     assert.match(run, /\.conclusion == "success" or \.conclusion == "failure"/);
   });
 
-  test('while main is red, holds each auto-merge pull request but one that fixes main, and says so once', () => {
+  test('while main is red, holds each auto-merge pull request but one that fixes main, and says so by a label', () => {
     const run = runCommands(text).join('\n');
     assert.match(run, /"\$state" = failure/);
     assert.match(run, /select\(\.auto_merge != null\)/);
     assert.match(run, /fixes-main/);
     assert.match(run, /gh pr merge "\$n" --repo "\$REPO" --disable-auto/);
     assert.match(run, /labels\[\]=held-main-red/);
+    // a pull request's conversation is locked, so a comment would fail on every one
+    assert.doesNotMatch(run, /issues\/\$n\/comments/);
   });
 
   test('once main passes, turns auto-merge back on for each held pull request, as a merge commit', () => {
