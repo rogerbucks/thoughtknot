@@ -99,7 +99,7 @@ touched tests only is a Requirement with section: "13", slice: 1, level: must, r
 touched tests only -> section 13 : part of
 touched tests only -> test cheap checks : proved by
 
-ci runs what changed is a Requirement with section: "13", slice: 1, level: must, rule: "A pull request's CI, draft or ready, must run only the tests its change reaches, and its fresh clone only when a setup input changes. A pull request labelled ci:full, main, the nightly and the release must run everything; the safety checks must always run, and a failed plan must run everything. The fresh clone alone runs on main only when a setup input changed since the push before, and whole every night main has moved and at the release (24 Oct 2026)."
+ci runs what changed is a Requirement with section: "13", slice: 1, level: must, rule: "A pull request's CI, draft or ready, and a merge to main must run only the tests their change reaches, and the fresh clone only when a setup input changes. A pull request labelled ci:full, the nightly and the release must run everything, so every app is tested in full each night main moved (20 Dec 2026); the safety checks must always run, and a failed plan must run everything. The fresh clone alone runs on main only when a setup input changed since the push before, and whole every night main has moved and at the release (24 Oct 2026)."
 ci runs what changed -> section 13 : part of
 ci runs what changed -> test ci plan : proved by
 ci runs what changed -> test fresh clone : proved by
