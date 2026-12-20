@@ -5,6 +5,9 @@
  retraction and finds a legal free copy. Snapshot: Claude finds an archived copy and the exact
  quote that supports the source. Everything Claude writes is marked 'ai' and stays not checked. */
 var EV={found:[],q:'',busy:''};
+/* outside services only with the person's OK (spec/12): name what Claude will consult before it goes */
+var EV_SVC={find:'Claude will search the web, including OpenAlex and Semantic Scholar.',cite:'Claude will read Crossref (with its Retraction Watch data) and Unpaywall.',snap:'Claude will read the Wayback Machine.'};
+function evGate(k){return typeof svcAllow==='function'?svcAllow('web',EV_SVC[k]):Promise.resolve()}
 /* one key per source: the DOI when known, else the address without case, fragment or end slash */
 function srcKey(o){var d=normDoi(o&&o.doi);if(d)return 'doi:'+d;var u=str(o&&o.url).trim().toLowerCase().replace(/#.*$/,'').replace(/\/+$/,'');return u?'url:'+u:''}
 function normDoi(d){var m=/(10\.\d{4,9}\/\S+)/i.exec(str(d));return m?m[1].replace(/[.,;)]+$/,'').toLowerCase():''}
@@ -15,10 +18,10 @@ function findPrompt(q){return 'Find up to 8 reliable sources for this research q
 function cleanFound(d){var seen={};return arr(d&&d.sources).map(function(x){var u=str(x&&x.url);return {url:/^https:\/\//.test(u)?u:'',title:trunc(str(x&&x.title),300),owner:trunc(str(x&&x.owner),200),doi:normDoi(x&&x.doi),date:trunc(str(x&&x.date),20),type:str(x&&x.type)||'other',why:trunc(str(x&&x.why),400)}}).filter(function(x){var k=srcKey(x);if(!x.url||!k||seen[k])return false;seen[k]=1;return true}).slice(0,8)}
 function findSources(q){
  if(!S.sample)return Promise.reject(new Error('Claude is not available here, so sources cannot be searched.'));
- EV.q=q;EV.busy='find';render();
- return S.sample(findPrompt(q),{webSearch:true,modelTier:'default',cache:false}).then(function(res){EV.found=cleanFound(parseJson(res.text)).map(function(x){x.have=!!srcByKey(srcKey(x));x.pick=!x.have;return x});EV.busy='';render()},function(e){EV.busy='';render();throw e});
+ EV.q=q;
+ return evGate('find').then(function(){EV.busy='find';render();return S.sample(findPrompt(q),{webSearch:true,modelTier:'default',cache:false}).then(function(res){EV.found=cleanFound(parseJson(res.text)).map(function(x){x.have=!!srcByKey(srcKey(x));x.pick=!x.have;return x});EV.busy='';render()})}).catch(function(e){EV.busy='';render();throw e});
 }
-function findForm(){openForm('Find sources',[{id:'q',label:'Search for',type:'textarea',value:EV.q||evQuery(),hint:'Only these words leave the app. Check they hold nothing private.'}],'Search',function(v){if(!v.q)throw new Error('Say what to search for.');dlg.close();guard(function(){return findSources(v.q)})();return false})}
+function findForm(){openForm('Find sources',[{id:'q',label:'Search for',type:'textarea',value:EV.q||evQuery(),hint:'Only these words leave the app. Check they hold nothing private. '+EV_SVC.find}],'Search',function(v){if(!v.q)throw new Error('Say what to search for.');dlg.close();guard(function(){return findSources(v.q)})();return false})}
 /* keep the picked results: one change with one Undo, written as Claude's, never official */
 function keepFound(){var pick=EV.found.filter(function(x){return x.pick&&!x.have});if(!pick.length)return Promise.resolve();
  var ops=pick.map(function(x){return opNew('sources',T.id,uid(),{topic:T.id,url:x.url,title:x.title||x.url,owner:x.owner,how:'search',doi:x.doi,date:x.date,stype:x.type,why:x.why,query:EV.q,by:'claude',status:'not checked',createdAt:now()})});
@@ -30,11 +33,10 @@ function citePrompt(s){return 'Check this source\'s citation.\nSource: '+JSON.st
 function citeFields(d){var oa=str(d&&d.oaUrl);return {doi:normDoi(d&&d.doi),authors:arr(d&&d.authors).map(str).filter(Boolean).slice(0,30),published:trunc(str(d&&d.published),20),publisher:trunc(str(d&&d.publisher),200),ctype:trunc(str(d&&d.type),40),retracted:!!(d&&d.retracted===true),retraction:trunc(str(d&&d.retraction),400),oaUrl:/^https:\/\//.test(oa)?oa:'',citeNote:trunc(str(d&&d.couldNotConfirm),400),citeAt:now()}}
 function checkCite(s){
  if(!S.sample)return Promise.reject(new Error('Claude is not available here, so citations cannot be checked.'));
- EV.busy='cite:'+s.id;render();
- return S.sample(citePrompt(s),{webSearch:true,modelTier:'default',cache:false}).then(function(res){var d=parseJson(res.text);if(!d||d.found===false)throw new Error('Claude could not find this citation. '+str(d&&d.couldNotConfirm));
+ return evGate('cite').then(function(){EV.busy='cite:'+s.id;render();return S.sample(citePrompt(s),{webSearch:true,modelTier:'default',cache:false}).then(function(res){var d=parseJson(res.text);if(!d||d.found===false)throw new Error('Claude could not find this citation. '+str(d&&d.couldNotConfirm));
   var f=citeFields(d),dup=f.doi&&SR.find(function(x){return x.id!==s.id&&normDoi(x.doi)===f.doi});
   return asSrc('ai',function(){return opsRun([opUpd('sources',s,f)],'Claude: citation checked')}).then(function(){EV.busy='';toast(f.retracted?'Retracted: '+(f.retraction||'see the source.'):(dup?'Checked. The same DOI is also "'+(dup.title||dup.url)+'".':'Citation checked. Still not checked by you.'))})
- }).catch(function(e){EV.busy='';render();throw e});
+ })}).catch(function(e){EV.busy='';render();throw e});
 }
 /* ---------- snapshot: archived copy, the quote that matters, and the date seen ---------- */
 var SNAP_SCHEMA='{"archived":true,"snapUrl":"https://web.archive.org/web/...","snapDate":"YYYY-MM-DD","quote":"exact words from the page, at most 300 characters","clause":"section or clause number, or empty"}';
@@ -42,18 +44,19 @@ function snapPrompt(s){return 'Find an archived copy of this page and the words 
 function snapFields(d){var u=str(d&&d.snapUrl);return {snapUrl:/^https:\/\/web\.archive\.org\//.test(u)?u:'',snapDate:trunc(str(d&&d.snapDate),20),quote:trunc(str(d&&d.quote),300),clause:trunc(str(d&&d.clause),60),seenAt:today()}}
 function snapshot(s){
  if(!S.sample)return Promise.reject(new Error('Claude is not available here, so snapshots cannot be found.'));
- EV.busy='snap:'+s.id;render();
- return S.sample(snapPrompt(s),{webSearch:true,modelTier:'default',cache:false}).then(function(res){var f=snapFields(parseJson(res.text)||{});
+ return evGate('snap').then(function(){EV.busy='snap:'+s.id;render();return S.sample(snapPrompt(s),{webSearch:true,modelTier:'default',cache:false}).then(function(res){var f=snapFields(parseJson(res.text)||{});
   return asSrc('ai',function(){return opsRun([opUpd('sources',s,f)],'Claude: snapshot recorded')}).then(function(){EV.busy='';toast(f.snapUrl?'Snapshot recorded.':'No archived copy yet. Use "Save to archive", then try again.')})
- }).catch(function(e){EV.busy='';render();throw e});
+ })}).catch(function(e){EV.busy='';render();throw e});
 }
 function saveLink(s){return 'https://web.archive.org/save/'+s.url}
+/* opening the save page sends the address to the Internet Archive, so it asks first */
+function openArchive(s){return (typeof svcAllow==='function'?svcAllow('site:web.archive.org','Save to archive sends this page\'s address to the Internet Archive.'):Promise.resolve()).then(function(){window.open(saveLink(s),'_blank','noopener')})}
 /* ---------- the Evidence view ---------- */
 function evFlags(s){var o=[];if(s.retracted)o.push(h('span',{class:'pill bad',text:'Retracted'}));if(s.by==='claude')o.push(h('span',{class:'pill todo',text:'Found by Claude'}));if(s.doi)o.push(h('span',{class:'small mute',text:' DOI '+s.doi}));return o}
 function evRow(s){var busy=EV.busy==='cite:'+s.id||EV.busy==='snap:'+s.id;
  return h('tr',{'data-id':s.id},td(ext(s.url,s.title||s.url),h('div',{class:'small mute',text:[s.owner,s.published||s.date,(s.authors||[]).slice(0,3).join('; ')].filter(Boolean).join(' \u00b7 ')}),evFlags(s),s.citeNote?h('div',{class:'small mute',text:'Could not confirm: '+s.citeNote}):null),
   td(s.snapUrl?ext(s.snapUrl,'Archived '+(s.snapDate||'')):h('span',{class:'mute',text:'None'}),s.quote?h('blockquote',{class:'small',text:'\u201c'+s.quote+'\u201d'+(s.clause?' ('+s.clause+')':'')}):null,s.oaUrl?h('div',{class:'small'},ext(s.oaUrl,'Free copy')):null),
-  td(busy?h('span',{class:'mute',text:'Working\u2026'}):h('div',{class:'acts'},btn(s.citeAt?'Check again':'Check citation',guard(function(){return checkCite(s)})),btn('Snapshot',guard(function(){return snapshot(s)})),s.snapUrl?null:ext(saveLink(s),'Save to archive'))))}
+  td(busy?h('span',{class:'mute',text:'Working\u2026'}):h('div',{class:'acts'},h('button',{class:'btn small',type:'button',title:EV_SVC.cite,text:s.citeAt?'Check again':'Check citation',onclick:guard(function(){return checkCite(s)})}),h('button',{class:'btn small',type:'button',title:EV_SVC.snap,text:'Snapshot',onclick:guard(function(){return snapshot(s)})}),s.snapUrl?null:btn('Save to archive',guard(function(){return openArchive(s)})))))}
 function foundSec(){if(EV.busy==='find')return sec('Searching',h('p',{class:'mute',text:'Claude is searching for "'+trunc(EV.q,80)+'". This can take a minute.'}));if(!EV.found.length)return null;
  return sec('Found for "'+trunc(EV.q,80)+'"',h('p',{class:'sowhat',text:'Tick what to keep. Kept sources arrive not checked, marked as found by Claude.'}),
   h('ul',{class:'found'},EV.found.map(function(x){var c=h('input',{type:'checkbox','aria-label':'Keep '+(x.title||x.url)});c.checked=x.pick;c.disabled=x.have;c.onchange=function(){x.pick=c.checked};
