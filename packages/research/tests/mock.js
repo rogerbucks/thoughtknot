@@ -329,6 +329,35 @@ window.__calls = [];
         window.__lastReply = r.join(' | ');
         return { text: window.__lastReply };
       });
+    if (/\[img-analyse\]/.test(txt)) {
+      window.__iaImages = (opts.images || []).map(function (b) {
+        return b.type;
+      });
+      return Promise.resolve({
+        text:
+          'Sure. ' +
+          JSON.stringify({
+            sentiment: {
+              label: 'Positive',
+              tone: 'calm',
+              confidence: 'medium',
+              why: 'Soft colours and a friendly greeting.',
+            },
+            elements: [
+              { name: 'Red panel', where: 'whole picture', box: [0, 0, 100, 100] },
+              { name: 'Greeting', where: 'left middle', box: [5, 40, 60, 140] },
+              { name: 'Bad box', where: 'nowhere', box: ['x', 1, 2, 3] },
+            ],
+            relations: ['The greeting sits on the red panel'],
+            text: 'Hello board',
+            objects: ['panel', '<img src=x onerror=alert(1)>'],
+            data: ['Greeting count: 1'],
+            official: true,
+            status: 'official',
+          }) +
+          ' <script>alert(1)</script>',
+      });
+    }
     if (/\[ink-read\]/.test(txt)) {
       window.__inkImages = (opts.images || []).map(function (b) {
         return b.type;
