@@ -1,4 +1,4 @@
-/* ---------- navigator actions: drag and drop, move, copy, reorder, rename and Undo (stream X, spec/07) ----------
+/* ---------- navigator actions: drag and drop, move, copy, reorder, rename and Undo (stream X, spec/07). It is 71a so it loads after 71's ctxAction ----------
  Rows in the side bar tree carry data-key: w:<workspace>, pg:<workspace> (its Pages group), p:<page>, pc:<page>:<container>.
  Drag a page onto a page to put it inside, or near a row's top or bottom edge to put it before or after.
  Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do.

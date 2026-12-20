@@ -186,7 +186,7 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-out circle{fill:var(--todobg);stroke:var(--todo)}
 .pg-node text{font-size:11px;fill:var(--ink)}
 .pg-centre text{font-weight:600}
-/* navigator drag and drop (83-nav-actions) */
+/* navigator drag and drop (71a-nav-actions) */
 .trow[draggable="true"]{cursor:grab}
 .trow.dragging{opacity:.45}
 .trow.dropin{outline:2px solid var(--accent);outline-offset:-1px;border-radius:4px;background:var(--linkbg)}
