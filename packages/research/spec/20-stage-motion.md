@@ -34,7 +34,8 @@ process views (state machine, workflow, pipeline) add their steps here when they
 4. **A move by the person stops it.** A thing the person dragged does not glide back from where it started. Pressing
    anywhere ends every running glide at its end.
 5. **Not too many at once.** Past 40 changes in one drawing, nothing glides. One note says how many things changed.
-6. **Reduced motion.** When Settings, Motion is "Less motion", or it follows a device that asks for reduced motion, nothing glides. "Full motion" glides whatever the device says.
+6. **Reduced motion.** When Settings, Motion is "Less motion", or it follows a device that asks for reduced
+   motion, nothing glides. "Full motion" glides whatever the device says.
    The new spot shows at once, and the note still shows.
 7. **The words.** Each changed thing gets a short note beside it for 4 seconds. The same words go to the live region.
 8. **View only.** Motion never writes data, never changes sharing and never changes what export shows.
