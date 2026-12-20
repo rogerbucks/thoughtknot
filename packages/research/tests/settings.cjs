@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -58,7 +58,7 @@ const fs = require('fs');
   await p.locator('#view select').nth(1).selectOption('csv');
   await p.waitForTimeout(300);
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(400);
+  await loaded(p);
   await p.click('button:text-is("Export")');
   console.log('export primary', await p.$eval('dialog .btn.primary', (x) => x.textContent));
   // display preset: one click sets several choices, each saved on its own

@@ -416,14 +416,14 @@ describe('kept so, in CI and at every release', () => {
     assert.match(job.join('\n'), /fetch-depth: 0/);
     const text = job.join('\n');
     // A pull request or a queued change clones fresh when a setup input changed since its base. A push to main does
-    // when one changed since the push before. Neither runs the suite in it (the shards did); only the release does.
+    // when one changed since the push before, and a run by hand since the commit before main. Neither runs the suite in it (the shards did); only the release does.
     assert.match(
       text,
       /- if: github\.event_name == 'pull_request' \|\| github\.event_name == 'merge_group'\n\s+env:\n\s+BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.merge_group\.base_sha \}\}\n\s+run: node scripts\/public-readiness\.mjs --history --setup-since "\$BASE" --no-tests\n/,
     );
     assert.match(
       text,
-      /- if: github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\n\s+env:\n\s+BEFORE: \$\{\{ github\.event\.before \}\}\n\s+run: node scripts\/public-readiness\.mjs --history --setup-since "\$BEFORE" --no-tests$/m,
+      /- if: github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\n\s+env:\n\s+BEFORE: \$\{\{ github\.event\.before \|\| 'HEAD~1' \}\}\n\s+run: node scripts\/public-readiness\.mjs --history --setup-since "\$BEFORE" --no-tests$/m,
     );
     assert.doesNotMatch(text, COMMAND);
   });
@@ -448,7 +448,10 @@ describe('kept so, in CI and at every release', () => {
 
   test("a newer push to a pull request cancels CI's run of the older commit; a run on main is never cancelled", () => {
     const concurrency = (block(read('.github/workflows/ci.yml').split('\n'), 'concurrency', 0) ?? []).join('\n');
-    assert.match(concurrency, /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n/);
+    assert.match(
+      concurrency,
+      /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}(\$\{\{ inputs\.whole && '-whole' \|\| '' \}\})?\n/,
+    );
     assert.match(concurrency, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
   });
 

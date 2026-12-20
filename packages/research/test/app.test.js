@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { build, ensureBuilt, appDocs, docText } from '../build.mjs';
+import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry } from '../build.mjs';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -136,6 +136,31 @@ describe('the research app', () => {
       nums.filter((n, i) => nums.indexOf(n) !== i),
       [],
     );
+  });
+
+  test('each module from 50 up has its own claim file, and no two claims share a number', () => {
+    const claims = readdirSync(join(HERE, 'numbers')).map((f) => f.replace(/\.md$/, ''));
+    const taken = claims.flatMap(claimNumbers);
+    assert.deepEqual(
+      taken.filter((n, i) => taken.indexOf(n) !== i),
+      [],
+      'no number is claimed twice',
+    );
+    const mods = readdirSync(join(HERE, 'src/js'))
+      .map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1])
+      .filter((n) => n && n >= '50' && n < '90');
+    assert.deepEqual(
+      mods.filter((n) => !taken.includes(n)),
+      [],
+      'every module from 50 up has a claim',
+    );
+    for (const id of claims) {
+      const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
+      assert.match(t, /^---\nspec: "\d\d"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
+    }
+    assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \|$/m);
+    assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]? \|/m);
+    assert.equal(numberRegistry().split('\n').length, claims.length + 2);
   });
 
   test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {

@@ -1,6 +1,6 @@
 // Desktop app. Outside the Claude desktop app, the header offers Install app.
 // Inside the installed app, the page sets its icon, binds Alt+Shift+N to capture, and adds a menu bar item.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -17,7 +17,7 @@ const fs = require('fs');
     p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(init);
     await p.goto('file://' + OUT + '/index.html#overview');
-    await p.waitForTimeout(400);
+    await loaded(p);
     return p;
   };
   // 1. Outside the app, with install available

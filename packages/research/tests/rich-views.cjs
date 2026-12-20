@@ -1,7 +1,7 @@
 // Notes formatted beyond the board (spec/16). The note dialog edits as it looks. Table and list views show a note's
 // Markdown formatted. The page outline shows its first line without Markdown marks.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -13,11 +13,15 @@ const fs = require('fs');
   const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const p = await b.newPage({ viewport: { width: 1366, height: 1000 } });
   const errs = [];
+  // wait for a condition, not a fixed pause: on a busy runner a pause can end before the app has caught up
+  const settle = (fn) => p.waitForFunction(fn, null, { timeout: 15000 }).catch(() => {});
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => {
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     const S = __store;
     S.containers = { b1: { topic: 't1', name: 'Ideas', kind: 'board', filter: {} } };
@@ -70,8 +74,8 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#map');
   await p.waitForSelector('.drag[data-id="n2"]');
   const openDialog = async () => {
-    const a = await (await p.$('.drag[data-id="n2"]')).boundingBox();
-    await p.mouse.click(a.x + 20, a.y + 20);
+    // the board draws again after a dialog closes: let the click wait until the note is drawn and still
+    await p.locator('.drag[data-id="n2"]').click({ position: { x: 20, y: 20 } });
     await p.waitForSelector('dialog[open] .rich-dlg .inl.rich');
   };
   await openDialog();
@@ -90,7 +94,7 @@ const fs = require('fs');
     ),
   );
   await p.click('dialog button[type="submit"]');
-  await p.waitForTimeout(400);
+  await settle(() => !document.querySelector('dialog').open);
   console.log('unchanged', JSON.stringify(await p.evaluate(() => __store.boardels.n2.text)));
   // 5. Edit in the dialog and save with Ctrl+Enter
   await openDialog();
@@ -101,7 +105,7 @@ const fs = require('fs');
   await p.keyboard.press('Control+I');
   await p.keyboard.type('point');
   await p.keyboard.press('Control+Enter');
-  await p.waitForTimeout(400);
+  await settle(() => !document.querySelector('dialog').open && /point/.test(__store.boardels.n2.text));
   console.log(
     'edited',
     JSON.stringify(await p.evaluate(() => __store.boardels.n2.text)),
@@ -114,7 +118,7 @@ const fs = require('fs');
   await p.keyboard.type('## ');
   await p.keyboard.type('Fresh');
   await p.click('dialog button[type="submit"]');
-  await p.waitForTimeout(400);
+  await settle(() => Object.values(__store.boardels).some((n) => n.text === '## Fresh'));
   console.log(
     'new note',
     JSON.stringify(await p.evaluate(() => Object.values(__store.boardels).filter((n) => n.text === '## Fresh').length)),

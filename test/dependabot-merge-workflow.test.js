@@ -28,14 +28,14 @@ describe('the workflow that turns auto-merge on for a Dependabot pull request', 
     );
   });
 
-  test('defaults to read-only; its one job may merge and write pull requests, checks out no code and runs none', () => {
+  test('defaults to read-only; its one job may read runs, merge and write pull requests, and checks out no code', () => {
     assert.deepEqual(permissionValues(block(lines, 'permissions', 0) ?? []), ['read']);
     assert.deepEqual(Object.keys(jobs(text)), ['merge']);
     const given = (block(jobs(text).merge, 'permissions', 4) ?? [])
       .slice(1)
       .map((l) => stripComment(l).trim())
       .filter(Boolean);
-    assert.deepEqual([...given].sort(), ['contents: write', 'pull-requests: write']);
+    assert.deepEqual([...given].sort(), ['actions: read', 'contents: write', 'pull-requests: write']);
     assert.deepEqual(usesRefs(text), []);
   });
 
@@ -44,6 +44,14 @@ describe('the workflow that turns auto-merge on for a Dependabot pull request', 
     assert.match(run, /gh pr merge --auto --merge "\$PR"/);
     assert.doesNotMatch(run, /--squash|--rebase|--admin/);
     assert.doesNotMatch(run, /\$\{\{/);
+  });
+
+  test('while CI on main is red, holds a pull request that does not fix main instead of turning auto-merge on', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /ci\.yml\/runs\?branch=main&status=completed/);
+    assert.match(run, /"\$state" = failure/);
+    assert.match(run, /fixes-main/);
+    assert.match(run, /labels\[\]=held-main-red/);
   });
 });
 

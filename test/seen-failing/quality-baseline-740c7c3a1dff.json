@@ -1,0 +1,6 @@
+{
+  "file": "test/quality-baseline.test.js",
+  "test": "a baseline committed worse than its parent’s > CI runs it against the base of the change, and the release against the commit before",
+  "seen_failing_first": false,
+  "evidence": "An earlier commit on this branch gave the lint baseline its HEAD~1 fallback; this updates the test that missed it."
+}
