@@ -62,6 +62,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 79 desktop | Install as a Claude desktop app, the app icon, the global Alt+Shift+N capture shortcut and the menu bar item (the `desktop` capability, spec/11). |
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
+| 85 backup | Backup file, daily snapshots in the private store, and a checked, planned, journaled restore with Undo (spec/18). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
