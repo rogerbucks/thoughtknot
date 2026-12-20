@@ -84,6 +84,16 @@ function unzip(buf) {
     'note',
     JSON.stringify(zip[iso].replace(/"tk-(id|workspace)": "[^"]*"|tk-(id|workspace): "[^"]*"/g, '$1')),
   );
+  // The board note: the workspace's boards with their layout, for Claude chat. The vault is the owner's own, so items
+  // from Obsidian stay in it.
+  const board = zip[Object.keys(zip).find((k) => k.endsWith(' board.md'))] || '';
+  console.log(
+    'board note',
+    JSON.stringify(board.split('\n---\n')[0].replace(/tk-made: .*/, 'tk-made: DATE')),
+    board.includes('· BOARD'),
+    board.includes('ISO/IEC 27001'),
+    board.includes('Left out'),
+  );
   console.log(
     'remembered',
     await p.evaluate(() => Object.values(__store.items).filter((i) => i.vault && i.vault.hash).length),
