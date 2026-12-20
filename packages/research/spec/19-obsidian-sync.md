@@ -92,7 +92,7 @@ information added in the app has no such limit.
 
 ## The Obsidian plugin
 
-- The sync core, `80-vault-core.js`, touches no page, store or other module. It turns an item into a note and back,
-  merges three copies and builds the zip. `test/app.test.js` runs it in Node on its own.
-- **Planned:** the Obsidian plugin in `packages/obsidian` loads the same file. It writes and reads the ThoughtKnot
-  folder in place, with the same merge, so no zip is needed. See BACKLOG.md, stream S.
+- The sync core touches no page, store or other part of the app. It turns an item into a note and back, merges three
+  copies and builds the zip. It runs on its own, outside the page, and a test runs it that way.
+- **Planned:** the ThoughtKnot plugin for Obsidian loads the same core. It writes and reads the ThoughtKnot folder in
+  place, with the same merge, so no zip is needed.

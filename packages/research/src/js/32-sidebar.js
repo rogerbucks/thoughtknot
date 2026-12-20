@@ -36,7 +36,7 @@ function toggleSide(on){if(!on&&sidePinned()){pinSide(false,true);}try{localStor
 /* where you are now, as a list of names: workspace, then page path or view, then the selected element */
 function sideHere(){
  if(!T)return ['No workspace yet'];
- var out=[T.name],lab={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',plan:'.Plan',rules:'.Rules',how:'How it works',settings:'Settings',docs:'App docs'};
+ var out=[T.name],lab={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',plan:'.Plan',rules:'.Rules',how:'How it works',settings:'Settings',docs:'App docs',orphans:'Orphans'};
  if(S.view==='pages'&&S.page){var chain=[],p=PG.find(function(x){return x.id===S.page}),n=0;while(p&&n<8){chain.unshift(p.name);p=p.parent?PG.find(function(x){return x.id===p.parent}):null;n++}out=out.concat(chain.length?chain:['Pages'])}
  else out.push(lab[S.view]||S.view);
  if(S.sel&&(S.view==='map'||S.view==='pages')){var it=I.find(function(i){return i.id===S.sel})||EL.find(function(e){return e.id===S.sel});if(it)out.push(trunc(it.name||it.text||it.label||'',40))}
@@ -58,13 +58,13 @@ function drawSide(){
   rows++;kids=(kids||[]).filter(Boolean);
   var isOpen=nq?true:(open[key]!=null?open[key]:onPath||!S.sideBig);
   var caret=kids.length?h('button',{type:'button',class:'caret','aria-expanded':isOpen?'true':'false','aria-label':(isOpen?'Collapse ':'Expand ')+label,onclick:function(){open[key]=!isOpen;drawSide()},text:isOpen?'\u25be':'\u25b8'}):h('span',{class:'caret nc'});
-  return h('li',null,h('div',{class:'trow'},caret,link(label,fn,cur),note?h('span',{class:'small mute',text:' '+note}):null),kids.length&&isOpen?h('ul',null,kids):null);
+  return h('li',null,h('div',{class:'trow','data-key':key},caret,link(label,fn,cur),note?h('span',{class:'small mute',text:' '+note}):null),kids.length&&isOpen?h('ul',null,kids):null);
  };
  var pathIds={};if(S.view==='pages'&&S.page){var pp=PG.find(function(x){return x.id===S.page}),n=0;while(pp&&n<8){pathIds[pp.id]=1;pp=pp.parent?PG.find(function(x){return x.id===pp.parent}):null;n++}}
  var cname=function(id,tid){if(id==='main')return 'Main board';var c=S.cns.find(function(x){return x.id===id&&x.topic===tid});return c?c.name:null};
  var pageKids=function(list,tid,pid,d){return list.filter(function(p){return (p.parent||'')===(pid||'')}).sort(function(a,b){return (a.at||0)-(b.at||0)}).map(function(p){
   var sub=d<6?pageKids(list,tid,p.id,d+1):[];var mine=tid===S.topicId;
-  var cs=(p.containers||[]).map(function(cid){var nm=cname(cid,tid);if(!nm)return null;if(nq&&!navMatch(nq,nm)&&!navMatch(nq,p.name))return null;rows++;return h('li',null,h('div',{class:'trow'},h('span',{class:'caret nc'}),link(nm,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}if(cid==='main')go('map');else{openPage(p.id);focusOn(cid)}}),h('span',{class:'small mute',text:' container'})))});
+  var cs=(p.containers||[]).map(function(cid){var nm=cname(cid,tid);if(!nm)return null;if(nq&&!navMatch(nq,nm)&&!navMatch(nq,p.name))return null;rows++;return h('li',null,h('div',{class:'trow','data-key':'pc:'+p.id+':'+cid},h('span',{class:'caret nc'}),link(nm,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}if(cid==='main')go('map');else{openPage(p.id);focusOn(cid)}}),h('span',{class:'small mute',text:' container'})))});
   var hit=mine?navMatch(nq,pageText(p)):navMatch(nq,p.name);if(!hit&&!sub.length)return null;
   return node('p:'+p.id,p.name,function(){if(tid!==S.topicId){S.topicId=tid;save();pick()}openPage(p.id)},mine&&S.view==='pages'&&S.page===p.id,/^\./.test(p.name)?'internal':null,sub.concat(cs),!!pathIds[p.id])}).filter(Boolean)};
  var ws=S.topics.slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});
@@ -77,7 +77,7 @@ function drawSide(){
    if(pk.length||!nq)kids.push(node('pg:'+t.id,'Pages',function(){go('pages')},S.view==='pages'&&!S.page,pgs.length===1?'1 page':(pgs.length?pgs.length+' pages':'none yet'),pk,S.view==='pages'));
    var loose=allCs().filter(function(c){return c.id!=='main'&&!pagesShowing(c.id).length&&(navMatch(nq,c.name)||(nq&&c.kind!=='kanban'&&elemsOf(c).items.some(function(i){return navMatch(nq,i.name)})))});
    if(loose.length||(!nq&&CN.length))kids.push(node('cs:'+t.id,'Containers',function(){go('containers')},S.view==='containers',loose.length?loose.length+' not on a page':null,loose.map(function(c){return node('c:'+c.id,c.name,function(){go('containers')},false,VIEWKINDS[c.kind]||c.kind)}),S.view==='containers'));
-   var vk=sideViews().filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))}).map(function(v){return node('v:'+v,viewLabel(v),function(){go(v)},S.view===v,v==='plan'&&P.length?P.length+' open':null)});
+   var vk=sideViews().filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))}).map(function(v){return node('v:'+v,viewLabel(v),function(){go(v)},S.view===v,v==='plan'&&P.length?P.length+' open':(v==='orphans'&&typeof orCount==='function'&&orCount()?orCount()+' to review':null))});
    if(vk.length)kids.push(node('vs:'+t.id,'Views',function(){go('overview')},false,null,vk,sideViews().indexOf(S.view)>=0));
   }else kids=pk;
   if(nq&&!cur&&!pk.length&&!navMatch(nq,t.name))return null;
@@ -108,5 +108,5 @@ var TREE_VIEWS=['map','pages','containers'];
 // The side bar is the only navigation, so any view a module adds to VIEWNAMES and no list names still gets a link.
 function sideViews(){return SIDE_VIEWS.concat(VIEWNAMES.filter(function(v){return SIDE_VIEWS.indexOf(v)<0&&APP_VIEWS.indexOf(v)<0&&TREE_VIEWS.indexOf(v)<0}))}
 var APP_VIEWS=['docs','how','settings'];
-function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings',search:'Search',inbox:'Inbox',feeds:'Data sources'};return lab[v]||(a?a.textContent:v)}
+function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings',search:'Search',inbox:'Inbox',feeds:'Data sources',orphans:'Orphans'};return lab[v]||(a?a.textContent:v)}
 function oneNav(){var b=document.body;if(!b)return;var tabs=typeof userSet==='function'?!!userSet('topTabs'):false;b.classList.toggle('one-nav',!tabs)}

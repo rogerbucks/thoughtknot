@@ -1,0 +1,16 @@
+library ["ISO 27000 terms | ISO | 2018 | Public source | 1","NIST glossary | NIST | 1 | Public source | 1","My notes | Alex | – | From Obsidian (private) | 1"]
+vocabs {"home":"v1","refs":[{"id":"v2","policy":"review","version":"1","at":T}]}
+picker ["Incident (ISO 27035) ISO 27000 terms (home)single or a series of unwanted events [3.4]","Incident (NIST) NIST glossaryan occurrence that jeopardizes"]
+means options ["Not linked","Incident (ISO 27035) – ISO 27000 terms (home)","Incident (NIST) – NIST glossary"]
+linked c1 IncidentMeans: Incident (ISO 27035)
+waiting ["Upgrades waiting (1)","NIST glossary: 1 → 2Changed concepts this workspace uses: Incident (NIST)Approve upgrade"]
+approved 2
+policy follow
+claude [{"name":"Incident","qual":"ISO 27035","aka":[],"definition":"single or a series of unwanted events","clause":"3.4","source":"","status":"not checked","vocabulary":"ISO 27000 terms","home":true},{"name":"Incident","qual":"NIST","aka":["Security incident"],"definition":"an occurrence that jeopardizes","clause":"","source":"","status":"not checked","vocabulary":"NIST glossary","home":false}] | [{"vo
+badge true
+export has secret false held line true
+long quote Quote at most 400 characters of someone else's definition, and give the clause.
+concept [["v1","ISO 27000","3.21"]]
+viewer edit You can read this vocabulary but not change it. Ask an owner to make you an editor.
+new [["own",["u1"]]]
+errors []
