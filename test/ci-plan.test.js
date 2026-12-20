@@ -1,7 +1,8 @@
 // What CI runs for a change: scripts/ci-plan.mjs. A pull request runs only what its change reaches; main, everything.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, SHARDS, ciPlan, docReaders, labelsFrom, summary } from '../scripts/ci-plan.mjs';
+import { GUARDS, RESEARCH, SHARDS, ciPlan, docReaders, labelsFrom, summary } from '../scripts/ci-plan.mjs';
+import { COVERAGE_PACKAGES } from '../scripts/quality-spec.mjs';
 import { read } from './repository/repo.js';
 
 const tracked = [
@@ -90,6 +91,25 @@ describe('ci-plan', () => {
     assert.equal(pr(['python/graph_spec/src/graph_spec/zoom.py']).python, true);
     assert.equal(pr(['packages/core/src/zoom.ts']).python, true);
     assert.equal(pr(['scripts/plain-docs.mjs']).python, true);
+  });
+
+  test('a change only to the research app runs neither the Python jobs nor the coverage shards', () => {
+    const board = 'packages/research/src/js/20-board.js';
+    const app = 'packages/research/test/app.test.js';
+    const more = { tracked: [...tracked, board, app], reach: () => [app] };
+    assert.equal(pr([board], more).tier, 'subset');
+    assert.equal(pr([board], more).python, false);
+    assert.equal(pr([board, 'packages/core/src/zoom.ts'], more).python, true);
+    assert.ok(
+      !Object.values(COVERAGE_PACKAGES)
+        .flat()
+        .some((f) => f.startsWith(RESEARCH)),
+      'no figure measures it',
+    );
+    const ci = read('.github/workflows/ci.yml');
+    const filters = ci.match(/git diff --name-only "\$BASE" HEAD \|[^;]*quality\/baseline\)'/g) ?? [];
+    assert.equal(filters.length, 3, 'the plan, the coverage shards and the coverage gate');
+    for (const f of filters) assert.match(f, /grep -v '\^packages\/research\/' \| grep -qE/, f);
   });
 
   test('a subset with only Python tests needs none of the suite machines', () => {

@@ -34,7 +34,9 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
 | 20 | [Stage motion](spec/20-stage-motion.md) | Things that change stage glide to their new place, with the change said in words; reduced motion respected. |
 | 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
+| 22 | [What a picture holds](spec/22-image-analysis.md) | Analysing an image for its likely sentiment, layout, words, things, data and palette, as not-checked properties the person confirms. |
 | 23 | [Board notes](spec/23-board-notes.md) | A board saved as a ThoughtKnot note, so Claude chat draws it as laid out and the vault keeps it; trust words, classification and Obsidian records held back. |
+| 24 | [Methods the research uses](spec/24-methods.md) | Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, steps, evidence, Confirm and Claude's tools. |
 
 ## Keeping this spec current
 

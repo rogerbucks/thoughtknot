@@ -24,7 +24,7 @@ h1,h2,h3{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0}
 a{color:var(--link)}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){body:not(.full-motion),body:not(.full-motion) *,body:not(.full-motion) *::before,body:not(.full-motion) *::after{animation:none!important;transition:none!important}}
 /* ---------- navigation layout (stream B): always-on tree, orientation-aware panels ---------- */
 /* landscape: tree on the left. Wide screens dock it open (260px) or as a rail (44px); narrower ones keep the rail and open as a drawer */
 #side{position:fixed;z-index:30;box-sizing:border-box;background:var(--bg);overflow:auto}
@@ -89,12 +89,24 @@ body.less-motion *{transition:none!important;animation:none!important;scroll-beh
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .stagenote{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11.5px;background:var(--linkbg);color:var(--ink)}
 svg .stagenote{fill:var(--ink);font-weight:600}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){body:not(.full-motion) *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.more-contrast{--line:#6b6b6b;--mute:#333}
-@media (prefers-contrast:more){body{--line:#6b6b6b;--mute:#333}}
+@media (prefers-contrast:more){body:not(.std-contrast){--line:#6b6b6b;--mute:#333}}
 body.no-minimap .mmwrap{display:none}
-@media (prefers-color-scheme:dark){body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}}
-@media (prefers-color-scheme:dark) and (prefers-contrast:more){body{--line:#8a94a6;--mute:#d0d6e0}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}}
+:root[data-theme="dark"] body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}
+@media (prefers-color-scheme:dark) and (prefers-contrast:more){:root:not([data-theme="light"]) body:not(.std-contrast){--line:#8a94a6;--mute:#d0d6e0}}
+@media (prefers-contrast:more){:root[data-theme="dark"] body:not(.std-contrast){--line:#8a94a6;--mute:#d0d6e0}}
+/* the browser's own text size (Follow my device), set by 39-settings as --tz */
+body.ts-zoom>main,body.ts-zoom>header,body.ts-zoom>nav,body.ts-zoom #side,body.ts-zoom dialog{zoom:var(--tz)}
+/* text spacing: WCAG 2.2 SC 1.4.12 values */
+body.wide-spacing main,body.wide-spacing dialog,body.wide-spacing #side{line-height:1.5;letter-spacing:.12em;word-spacing:.16em}
+body.wide-spacing main p,body.wide-spacing dialog p{margin-bottom:2em}
+body.link-lines a{text-decoration:underline!important;text-underline-offset:2px}
+body.strong-focus :focus-visible{outline:4px solid var(--link)!important;outline-offset:3px;box-shadow:0 0 0 7px var(--panel)}
+/* bigger targets: WCAG 2.2 SC 2.5.5 (44 by 44 CSS px) */
+body.big-targets .btn,body.big-targets select,body.big-targets input:not([type=checkbox]):not([type=radio]),body.big-targets #side a,body.big-targets .tabs button{min-height:44px;min-width:44px}
+body.big-targets input[type=checkbox],body.big-targets input[type=radio]{width:24px;height:24px}
 /* outputs (stream O) */
 .outtext{white-space:pre-wrap;font:inherit;margin:8px 0;background:var(--panel);padding:10px;border-radius:8px}
 .card.out.stale{border-left:4px solid var(--todo)}
@@ -181,6 +193,13 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 @media (pointer:coarse){.ctxmenu .ctxi{padding:11px 12px}}
 /* ---------- page modes (50-page-modes): whiteboard, outline, graph ---------- */
 .pmodes{display:flex;gap:6px;flex-wrap:wrap}
+.subpgs{list-style:none;padding:0;margin:0 0 10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.subpg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.subpg-name{font-weight:600}
+.subpg.open{grid-column:1/-1}
+.subpg-head{gap:6px;align-items:center}
+.subpg .card{box-shadow:none}
+.partof{margin:4px 0 0}
 .slnav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .slide{border:1px solid var(--line);border-radius:12px;padding:20px 24px;min-height:320px;background:var(--panel)}
 .slide:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -199,6 +218,7 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-node text{font-size:11px;fill:var(--ink)}
 .pg-centre text{font-weight:600}
 .vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
+.pill.warn{background:#fff3cd;color:#5c4400}.xwarn{border-left:3px solid #b58100;padding:2px 8px;background:#fffbeb}
 /* note languages (84a-translate) */
 .trpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 .trpanel .frow{align-items:center;gap:8px}
@@ -210,3 +230,16 @@ svg .note .trmark{fill:var(--accent)}
 .trow.dropin{outline:2px solid var(--accent);outline-offset:-1px;border-radius:4px;background:var(--linkbg)}
 .trow.dropbefore{box-shadow:inset 0 2px 0 var(--accent)}
 .trow.dropafter{box-shadow:inset 0 -2px 0 var(--accent)}
+/* what a picture holds (spec/22) */
+.imgfocus .iasec{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+.imgfocus .iaprop{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}
+.imgfocus .iaprop .row{align-items:center;gap:6px}
+.imgfocus .iatext{white-space:pre-wrap;margin:4px 0}
+.imgfocus .iaprov{margin:2px 0 0}
+.imgfocus .iapal{gap:10px;flex-wrap:wrap}
+.imgfocus .iasw{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.imgfocus .iasw i{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line)}
+.imgfocus .iaundo{display:flex;align-items:center;gap:8px;margin:6px 0}
+.imgpv .iaboxes rect{fill:none;stroke:#f59e0b;stroke-width:2;stroke-dasharray:5 3}
+.imgpv .iaboxes text{fill:#f59e0b;paint-order:stroke;stroke:#000;stroke-width:2px}
+.vtree ul{list-style:none;padding-left:18px;margin:2px 0}.vtree>div>ul{padding-left:0}.vtree li[aria-expanded]>.tname{cursor:pointer}.vtree li[aria-expanded]>.tname::before{content:"\25BE  "}.vtree li[aria-expanded="false"]>.tname::before{content:"\25B8  "}

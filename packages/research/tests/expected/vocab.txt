@@ -6,7 +6,7 @@ linked c1 IncidentMeans: Incident (ISO 27035)
 waiting ["Upgrades waiting (1)","NIST glossary: 1 → 2Changed concepts this workspace uses: Incident (NIST)Approve upgrade"]
 approved 2
 policy follow
-claude [{"name":"Incident","qual":"ISO 27035","aka":[],"definition":"single or a series of unwanted events","clause":"3.4","source":"","status":"not checked","vocabulary":"ISO 27000 terms","home":true},{"name":"Incident","qual":"NIST","aka":["Security incident"],"definition":"an occurrence that jeopardizes","clause":"","source":"","status":"not checked","vocabulary":"NIST glossary","home":false}] | [{"vo
+claude {"candidates":[{"name":"Incident","qual":"ISO 27035","aka":[],"definition":"single or a series of unwanted events","clause":"3.4","source":"","status":"not checked","vocabulary":"ISO 27000 terms","home":true,"links":[]},{"name":"Incident","qual":"NIST","aka":["Security incident"],"definition":"an occurrence that jeopardizes","clause":"","source":"","status":"not checked","vocabulary":"NIST glossar
 badge true
 export has secret false held line true
 long quote Quote at most 400 characters of someone else's definition, and give the clause.

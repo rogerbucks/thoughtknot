@@ -10,7 +10,7 @@ function stageMap(){var m={};
  (typeof capsHere==='function'?capsHere():[]).forEach(function(c){var st=c.state||'new';m[c.id]=[['state',st,'Now '+((typeof CAP_STATE!=='undefined'&&CAP_STATE[st])||st)]]});
  return m}
 function stageChanged(was,now){if(!was||!now)return '';for(var k=0;k<now.length;k++){var w=was.find(function(x){return x[0]===now[k][0]});if(w&&w[1]!==now[k][1])return now[k][2]}return ''}
-function motionStill(){try{if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return true}catch(e){}return typeof userSet==='function'&&userSet('motion')==='less'}
+function motionStill(){var b=document.body;if(b&&b.classList.contains('less-motion'))return true;if(b&&b.classList.contains('full-motion'))return false;try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch(e){return false}}
 function motionWhere(){return [S.view,S.topicId||'',S.page||'',S.fc||''].join('|')}
 /* where each element with a data-id is on screen; the same id twice (one item in two containers) keeps its order */
 function motionSpots(){var out={},seen={};

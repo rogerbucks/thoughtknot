@@ -1,5 +1,16 @@
 modes ["Whiteboard*","Outline","Slides","Graph"]
 whiteboard shows the container true
+sub-page cards ["Threats"] 1 container, 1 item
+added ["Threats","Suppliers"] "Suppliers" is now a sub-page of "Security".
+undone ["Threats"]
+inline whiteboard Risks ["","Name","Kind"]
+inline row Data breach add row 1
+inline outline ["Threats","Risks (Table)","R1 Data breach"]
+inline slides 1 of 1: Threats
+card again subpg
+sub-page says Part of Security | its cards No sub-pages yet.
+moved up "Threats" moved up a level.
+back under ["Threats"]
 modes ["Whiteboard","Outline*","Slides","Graph"]
 outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
 container sections gone true

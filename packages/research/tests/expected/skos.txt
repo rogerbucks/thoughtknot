@@ -1,0 +1,50 @@
+file Security words.ttl
+toast Saved Security words.ttl: 3 concepts, 1 private held back.
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix isothes: <http://purl.org/iso25964/skos-thes#> .
+@prefix tk: <urn:thoughtknot:terms#> .
+
+# Held back 1 private concept from Obsidian.
+
+<urn:thoughtknot:vocab:v1> a skos:ConceptScheme ;
+  dct:title "Security words" ;
+  dct:creator "Alex" ;
+  owl:versionInfo "3" ;
+  dct:source <https://example.org/words> ;
+  skos:hasTopConcept <urn:thoughtknot:vocab:v1#c1> .
+
+<urn:thoughtknot:vocab:v1#c1> a skos:Concept ;
+  skos:inScheme <urn:thoughtknot:vocab:v1> ;
+  skos:prefLabel "Event"@en ;
+  skos:definition "Something that happens"@en ;
+  skos:notation "EV" ;
+  tk:status "not checked" ;
+  skos:narrower <urn:thoughtknot:vocab:v1#c2> ;
+  isothes:narrowerGeneric <urn:thoughtknot:vocab:v1#c2> ;
+  skos:narrower <urn:thoughtknot:vocab:v1#c3> ;
+  isothes:narrowerPartitive <urn:thoughtknot:vocab:v1#c3> .
+
+<urn:thoughtknot:vocab:v1#c2> a skos:Concept ;
+  skos:inScheme <urn:thoughtknot:vocab:v1> ;
+  skos:prefLabel "Incident"@en ;
+  skos:altLabel "Security incident"@en ;
+  skos:definition "A \"single\" event\nor a series"@en ;
+  tk:qualifier "ISO 27035" ;
+  tk:clause "3.4" ;
+  dct:source <https://www.iso.org/standard/78973.html> ;
+  tk:status "official" ;
+  skos:broader <urn:thoughtknot:vocab:v1#c1> ;
+  isothes:broaderGeneric <urn:thoughtknot:vocab:v1#c1> ;
+  skos:closeMatch <urn:thoughtknot:vocab:v2#n1> ;
+  tk:falseFriendOf <urn:thoughtknot:vocab:v2#n1> .
+
+<urn:thoughtknot:vocab:v1#c3> a skos:Concept ;
+  skos:inScheme <urn:thoughtknot:vocab:v1> ;
+  skos:prefLabel "Log"@en ;
+  tk:status "not checked" ;
+  skos:broader <urn:thoughtknot:vocab:v1#c1> ;
+  isothes:broaderPartitive <urn:thoughtknot:vocab:v1#c1> .
+
+errors []

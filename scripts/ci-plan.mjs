@@ -26,6 +26,8 @@ import { importGraph, testsReaching } from './import-graph.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TEST = /\.test\.(js|mjs)$/;
 const REPOSITORY_TEST = /^test\/[^/]+\.test\.(js|mjs)$/;
+/** The research app: a package that nothing else imports and no coverage figure measures. */
+export const RESEARCH = 'packages/research/';
 
 /** The most machines a subset is spread over, as the whole suite is; and the test files each one is given at least. */
 export const SHARDS = 7;
@@ -96,8 +98,9 @@ export function ciPlan({ event, labels = [], changed, tracked, reach, read }) {
   if (unsafe)
     return whole(`whole suite: the test file name ${JSON.stringify(unsafe)} cannot be passed to the shell as is`);
   const shards = Math.min(SHARDS, Math.ceil(js.length / FILES_PER_SHARD));
-  // the Python tests read the Python library, and through Node the core, the format library and the plugin's code
-  const python = changed.some((f) => /^(python|packages|scripts)\//.test(f));
+  // the Python tests read the Python library, and through Node the core, the format library and the plugin's code.
+  // They never read the research app, which nothing else imports.
+  const python = changed.some((f) => /^(python|packages|scripts)\//.test(f) && !f.startsWith(RESEARCH));
   return { tier: 'subset', reason: `${js.length} test files that the change reaches`, files: js, shards, python };
 }
 
