@@ -197,6 +197,15 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.propose_crosswalk && /crosswalk check/.test(txt))
+      return tools.propose_crosswalk
+        .execute({ from: 'Event (ISO 27000)', to: 'Event (NIST)', link: 'close', why: 'same idea' })
+        .then(function (a) {
+          return Promise.resolve(tools.get_vocabulary.execute({ word: 'incident' })).then(function (b) {
+            window.__lastReply = a + ' | ' + b;
+            return { text: window.__lastReply };
+          });
+        });
     if (tools.get_vocabulary && /vocab check/.test(txt))
       return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
         function (r) {

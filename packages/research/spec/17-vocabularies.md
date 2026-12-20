@@ -7,7 +7,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
-| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | planned |
+| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
 | 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | planned |
 | 4 | Tree views from the graph through container pages | planned |
 | 5 | SKOS export | planned |
@@ -42,9 +42,22 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - They are ordered home vocabulary first, then references in their order.
 - When there is more than one, a picker shows each with its qualifier and definition. A pick by Claude is saved as not checked.
 
+## Crosswalks
+
+- A crosswalk is the set of links between the concepts of two vocabularies.
+- Each link is a `relations` record kept in the first concept's vocabulary. Its ends sit in different vocabularies.
+- "maps to" carries one of the five SKOS strengths.
+- "differs from" marks a false friend: the same word with a different meaning. It needs a reason in `why`.
+- Two concepts in different vocabularies that share a name or other name are a pair to check. Each pair is mapped, a false friend, or not reviewed.
+- One link per pair: a new choice replaces the old link.
+- The Crosswalk, opened from the Library, shows the links between two chosen vocabularies. It lists the pairs to check with Same meaning and Different meaning buttons, and has a form to add any link.
+- The word picker warns when a word has false friends or unreviewed pairs among the workspace's vocabularies.
+- Only someone who may edit the first vocabulary may add or change its links.
+
 ## Claude
 
-- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, home first.
+- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, home first. With a word, each candidate lists its crosswalk links, and the answer carries false-friend warnings.
+- `propose_crosswalk` lets Claude propose a link. It is saved as not checked, with `by: claude`.
 - The chat prompt tells Claude to read it before research and to use the home vocabulary's terms.
 
 ## Sharing label

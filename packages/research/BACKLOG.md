@@ -89,6 +89,33 @@ Both need deep research before they are built. A first-pass design is in place s
 - Seed from public vocabularies (such as the NIST glossary) and Obsidian glossary notes, all not checked.
 - Views: Library and Crosswalk. Still offered as separate layers: "is a kind of" with a Tree view, verb domain and range with sub-kinds, and SKOS export.
 
+### Research kinds for standards and process (decided)
+
+The owner asked on 20 Dec 2026 for these to be first-class kinds used in research: standard, framework, policy, control, guideline, process, procedure and workflow.
+
+- Each kind gets its own typed fields, such as issuer, edition and status for a standard.
+- Link rules say which verbs fit which kinds. For example, a procedure implements a process, and a control satisfies a requirement.
+- Each kind has a concept in the vocabulary library, so its meaning can be mapped across vocabularies.
+- Built with the ontology rules (module 75).
+
+### Vocabulary health check (decided)
+
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps.
+
+| Signal | Suggestion |
+| --- | --- |
+| A word used in notes or findings is not in the glossary | Add term? |
+| One word is used with several meanings | Split and qualify? |
+| Near-duplicate items are not linked | Same as? |
+| A category is overcrowded or empty | Split or retire? |
+| The share of Other or uncategorised items is rising | New category? |
+| "related" or "references" is overused | Use a specific link? |
+| Crosswalk coverage of a reference standard is low | Map these terms? |
+| A source is superseded by a new edition | Feeds Upgrades waiting |
+| A search finds nothing | Missing synonym? |
+
+Every fix is a Claude proposal marked not checked. Only the owner's Confirm applies it.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:
