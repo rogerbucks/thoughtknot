@@ -156,6 +156,23 @@ window.__calls = [];
       tools[t.name] = t;
     });
     var txt = typeof msgs === 'string' ? msgs : msgs[msgs.length - 1].content;
+    // note translation (84a-translate): each note comes back tagged with its target language
+    if (/You translate notes on a research board/.test(txt)) {
+      window.__trCalls = (window.__trCalls || 0) + 1;
+      var langs = JSON.parse(/Target languages \(BCP 47\): (\[.*?\])/.exec(txt)[1]);
+      var notes = JSON.parse(/\nNotes: (\[.*\])\n/.exec(txt)[1]);
+      return Promise.resolve({
+        text: JSON.stringify({
+          notes: notes.map(function (n) {
+            var tr = {};
+            langs.forEach(function (c) {
+              tr[c] = '[' + c + '] ' + n.text;
+            });
+            return { id: n.id, source: 'en', translations: tr };
+          }),
+        }),
+      });
+    }
     if (/You check a rule set/.test(txt))
       return Promise.resolve({
         text: JSON.stringify({
