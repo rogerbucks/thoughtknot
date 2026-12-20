@@ -20,10 +20,10 @@ Notes are stored as Markdown. While a note is edited in place, the Markdown show
 
 ## Safety
 
-Text from the data is never HTML. Data integrity and security are critical for this app, so these rules hold in every build.
+Text from the data is never HTML (spec/12, no markup from data and safe links). These rules carry that out for the editor.
 
 - Markdown is turned into page elements one by one, and all text is set as text. No text from the data is ever parsed as HTML, so a note holding `<script>` or `<img onerror>` shows those characters.
-- A link keeps its address only when it starts with `https://`, `http://` or `mailto:`. Any other address (`javascript:`, `data:`) shows as plain text without a link. Links open in a new tab with `noopener`.
+- A link keeps its address only when it starts with `https://`, `http://` or `mailto:`. Any other address (`javascript:`, `data:`) shows as plain text without a link. In the editor a link shows its address on hover and is never followed.
 - A paste uses only the plain text on the clipboard and reads it as Markdown. HTML on the clipboard is ignored, and so is a drop.
 - While the editor has focus, board keys (arrows, Enter, Delete) do nothing.
 

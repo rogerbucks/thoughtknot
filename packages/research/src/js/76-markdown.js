@@ -1,6 +1,7 @@
 /* ---------- Markdown to safe DOM and back (spec/16) ----------
    Markdown stays the stored format. mdDom builds nodes with createElement and textContent only,
-   so text from data can never become markup. domMd turns an edited DOM back into Markdown,
+   so text from data can never become markup.
+   A link keeps its address in data-href, never href: these elements are for editing and are not followed. domMd turns an edited DOM back into Markdown,
    dropping every tag and attribute it does not know. A single newline is a line break, as in GitHub comments. */
 var MD_SAFE_URL=/^(https?:\/\/|mailto:)[^\s<>"']+$/i;
 function mdSafeUrl(u){u=String(u||'').trim();return MD_SAFE_URL.test(u)?u:''}
@@ -21,9 +22,9 @@ function mdInline(t){var out=[],buf='',i=0;t=String(t||'');
    while((k=closeAt(c,k+1))>0&&(/\s/.test(t[k-1])||t[k+1]===c||(c==='_'&&/[A-Za-z0-9]/.test(t[k+1]||''))));
    if(k>0){flush();out.push(mdEl('em',mdInline(t.slice(i+1,k))));i=k+1;continue}}
   if(c==='['&&(m=/^\[((?:\\.|[^\]\\])+)\]\(\s*([^\s()]+)\s*\)/.exec(r))){var u=mdSafeUrl(m[2]);flush();
-   out.push(u?mdEl('a',mdInline(m[1]),{href:u,rel:'noopener noreferrer',target:'_blank'}):mdEl('span',mdInline(m[1])));i+=m[0].length;continue}
+   out.push(u?mdEl('a',mdInline(m[1]),{'data-href':u,title:u}):mdEl('span',mdInline(m[1])));i+=m[0].length;continue}
   if((c==='h'||c==='m')&&!/[A-Za-z0-9]/.test(t[i-1]||'')&&(m=/^(https?:\/\/|mailto:)[^\s<>"']*[^\s<>"'.,;:!?)]/i.exec(r))){flush();
-   out.push(mdEl('a',[m[0]],{href:m[0],rel:'noopener noreferrer',target:'_blank'}));i+=m[0].length;continue}
+   out.push(mdEl('a',[m[0]],{'data-href':m[0],title:m[0]}));i+=m[0].length;continue}
   buf+=c;i++}
  flush();return out}
 /* ---------- blocks ---------- */
@@ -78,7 +79,7 @@ function mdInlineNode(n,cell){if(n.nodeType===3)return mdEsc(n.nodeValue,cell);i
  if(tg==='STRONG'||tg==='B')return mdWrap('**',inner);
  if(tg==='EM'||tg==='I')return mdWrap('*',inner);
  if(tg==='DEL'||tg==='S'||tg==='STRIKE')return mdWrap('~~',inner);
- if(tg==='A'){var u=mdSafeUrl(n.getAttribute('href'));if(!u)return inner;return n.textContent===u?u:'['+inner+']('+u+')'}
+ if(tg==='A'){var u=mdSafeUrl(n.getAttribute('data-href'));if(!u)return inner;return n.textContent===u?u:'['+inner+']('+u+')'}
  return inner}
 var MD_BLOCK=/^(P|DIV|H[1-6]|UL|OL|LI|BLOCKQUOTE|PRE|HR|TABLE|THEAD|TBODY|TR|SECTION|ARTICLE)$/;
 function mdHasBlock(n){return [].some.call(n.childNodes,function(c){return c.nodeType===1&&MD_BLOCK.test(c.tagName)})}

@@ -58,18 +58,21 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
     }),
   );
   console.log('round trips', trips.join(' '));
-  // 2. Data never becomes markup: tags show as text, unsafe links lose their address
+  // 2. Data never becomes markup: tags show as text, unsafe links lose their address, no link has an href
   const safe = await p.evaluate(() => {
     const d = document.createElement('div');
     d.append(
       __md.mdDom(
-        '<img src=x onerror="window.__bad=1"> <script>window.__bad=2</script>\n\n[x](javascript:alert(1)) [y](data:text/html,1)',
+        '<img src=x onerror="window.__bad=1"> <script>window.__bad=2</script>\n\n[x](javascript:alert(1)) [y](data:text/html,1) [ok](https://example.org)',
       ),
     );
     document.body.append(d);
     const r = [
       d.querySelectorAll('img,script').length,
       d.querySelectorAll('a').length,
+      // a safe link keeps its address as data only: nothing in the editor is ever an href
+      d.querySelectorAll('[href]').length,
+      d.querySelector('a').getAttribute('data-href'),
       d.textContent.includes('<img'),
       window.__bad || 0,
     ];

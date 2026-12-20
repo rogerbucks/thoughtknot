@@ -1,5 +1,5 @@
 round trips ok ok ok ok ok ok ok ok ok ok
-safe [0,0,true,0]
+safe [0,1,0,"https://example.org",true,0]
 board text ["Plan","• first","• second","Name · Count","apples · 2"]
 editor ["Plan",2,"second",2,"right",true]
 saved table "# Plan\n\n- first\n- **second**\n\n| Name | Count | fresh |\n| --- | ---: | --- |\n| apples and pears | 2 |  |\n| figs | 5 |  |"

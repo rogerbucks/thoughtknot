@@ -11,7 +11,7 @@ var RICH_CSS='.rich-wrap{display:flex;flex-direction:column;height:100%;box-sizi
  '.inl.rich h1{font-size:18px}.inl.rich h2{font-size:16px}.inl.rich h3{font-size:14px}.inl.rich h4,.inl.rich h5,.inl.rich h6{font-size:13px}'+
  '.inl.rich ul,.inl.rich ol{margin:0 0 6px;padding-left:20px}.inl.rich blockquote{margin:0 0 6px;padding-left:8px;border-left:3px solid var(--line);color:var(--mute)}'+
  '.inl.rich code{font:12px var(--mono);background:var(--neu);padding:0 3px;border-radius:3px}.inl.rich pre{background:var(--neu);padding:6px;border-radius:5px;margin:0 0 6px;white-space:pre-wrap}'+
- '.inl.rich pre code{background:none;padding:0}.inl.rich a{color:var(--accent)}'+
+ '.inl.rich pre code{background:none;padding:0}.inl.rich a{color:var(--accent);text-decoration:underline}'+
  '.inl.rich table{border-collapse:collapse;margin:0 0 6px;font-size:12px}.inl.rich th,.inl.rich td{border:1px solid var(--line);padding:2px 6px;min-width:30px;vertical-align:top}.inl.rich th{background:var(--neu)}';
 (function(){var st=document.createElement('style');st.textContent=RICH_CSS;document.head.appendChild(st)})();
 /* board notes draw their Markdown as plain lines: no ** or # marks, bullets and table rows kept readable */
@@ -39,7 +39,7 @@ function richLink(ed){var sel=window.getSelection();if(!sel||!sel.rangeCount||!e
   box.addEventListener('keydown',function(e){if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();e.stopPropagation();var v=mdSafeUrl(box.value);box.remove();ed.focus();sel.removeAllRanges();sel.addRange(range);
    if(e.key==='Enter'){if(v)richWrapLink(range,v,txt);else toast('Links need an https, http or mailto address.')}}});return}
  richWrapLink(range,url,txt)}
-function richWrapLink(range,url,txt){var a=document.createElement('a');a.href=url;a.rel='noopener noreferrer';a.target='_blank';
+function richWrapLink(range,url,txt){var a=document.createElement('a');a.setAttribute('data-href',url);a.title=url;
  if(range.collapsed){a.textContent=txt||url;range.insertNode(a)}else{a.append(range.extractContents());range.insertNode(a)}}
 /* Markdown typed at the start of a line becomes formatting as you type */
 function richShortcut(ed){var sel=window.getSelection();if(!sel||!sel.isCollapsed)return false;var n=sel.anchorNode;if(!n||n.nodeType!==3)return false;
