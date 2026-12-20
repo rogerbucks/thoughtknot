@@ -15,7 +15,7 @@ Speak or type a train of thought; the app keeps it raw and breaks it down later.
 - Applying it is one batch (`runOps`, spec 12): every new record and the capture's done state are saved together with an undo for each step, so a failure or a cut-off rolls the whole breakdown back and leaves the capture to run again. Each record a breakdown makes is schema-checked as an AI write, so none can be official; saving your own capture and Undo are checked as your writes.
 - What it makes: an existing page with the same name is reused; a new page gets its own board. Items already in Master data (by name, other name or code) are not made again but are placed on the page's board. Questions stop at the research queue cap. Notes go on the page's board, or the main board. Everything made is `not checked`, carries `cap` (the capture id) and `by: claude`, and is listed in the capture's `made` with the `rev` and `updatedAt` it was saved with. Saving a capture and its to-do is one batch too.
 - When done, the to-do becomes "Review what Claude made from ...". Mark reviewed closes it.
-- Both to-dos are anchored (stream N) to the capture itself: `at: {k: 'el', id: <capture id>}`, shown as Thought "title"; opening it from .Plan goes to the Inbox card, which shows the badge. The Review to-do also lists the pages the breakdown made in `also: [{k: 'page', id}]`, so those pages' badges count it. Undo clears `also`.
+- Both to-dos are anchored to the capture itself: `at: {k: 'el', id: <capture id>}`, shown as Thought "title"; opening it from .Plan goes to the Inbox card, which shows the badge. The Review to-do also lists the pages the breakdown made in `also: [{k: 'page', id}]`, so those pages' badges count it. Undo clears `also`.
 
 ## Undo and failure
 
