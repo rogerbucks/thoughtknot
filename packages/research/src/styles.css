@@ -262,3 +262,25 @@ svg .note .trmark{fill:var(--accent)}
 .quad h3{margin:0 0 4px}
 .quad.qfk{border-left:3px solid var(--bad)}
 .quad.quu{border-left:3px solid var(--gov)}
+/* content first (spec/28): lean hides tools until asked for */
+body.cf-lean .cf-hide{display:none!important}
+body.cf-lean main .sowhat{display:none}
+body.cf-lean.nav-port .cf-tool,body.cf-lean.nav-narrow .cf-tool{display:none!important}
+body.cf-lean header.top{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+body.cf-lean header.top #topicSel{min-width:0;flex:0 1 auto}
+body.cf-lean.nav-port header.top .brand{display:none}
+body.cf-lean.nav-port main,body.cf-lean.nav-narrow main{padding:8px 8px 60px}
+body.cf-lean.nav-port #sidepin,body.cf-lean.nav-narrow #sidepin{display:none}
+body.cf-lean .stack{gap:10px}
+.cfmenu{position:fixed;inset:auto;top:48px;right:8px;margin:0;min-width:12rem;max-width:min(20rem,94vw);padding:6px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.cfmenu .cfitems{display:flex;flex-direction:column;gap:4px}
+.cfmenu .cfitems .btn,.cfmenu .cftools{display:block;width:100%;text-align:left;border-color:transparent}
+.cfmenu .cftools{margin-top:6px;border-top:1px solid var(--line);border-radius:0;padding-top:8px}
+.cf-head h2{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+body.cf-lean.nav-port .pcanvas,body.cf-lean.nav-narrow .pcanvas{padding:4px;border:0;background:transparent}
+body.cf-lean.nav-port .bbar,body.cf-lean.nav-narrow .bbar{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100% - 64px)}
+body.cf-lean.nav-port .pcanvas .boardwrap{height:calc(100dvh - 210px);min-height:260px}
+body.cf-lean.nav-port .pcanvas .boardwrap svg{width:100%;height:100%}
+body.cf-lean main:has(.pcanvas){max-width:none}
+body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap{height:calc(100dvh - 330px);min-height:360px}
+body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap svg{width:100%;height:100%}
