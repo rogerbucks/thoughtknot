@@ -202,6 +202,49 @@ window.__calls = [];
             return { text: window.__lastReply };
           });
         });
+    if (/vocabulary health check as JSON/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          fixes: [
+            {
+              type: 'add_concept',
+              word: 'SIEM',
+              definition: 'Security information and event management.',
+              why: 'Used twice.',
+            },
+            {
+              type: 'define',
+              concept: 'Risk',
+              definition: 'Effect of uncertainty on objectives.',
+              why: 'No definition.',
+            },
+            { type: 'merge', keep: 'Nobody', drop: 'Risk', why: 'Bad target.' },
+          ],
+        }),
+      });
+    if (tools.get_vocabulary_health && /health check/.test(txt))
+      return Promise.resolve(tools.get_vocabulary_health.execute({})).then(function (h) {
+        return tools.propose_vocabulary_fix
+          .execute({
+            fixes: [
+              { type: 'qualify', concept: 'Incident', qual: 'Ops', why: 'Two senses.' },
+              {
+                type: 'split_other',
+                kind: 'document',
+                field: 'Area',
+                value: 'Operations',
+                items: ['D11', 'D12', 'D13'],
+                why: 'All three are about running the service.',
+              },
+              { type: 'qualify', concept: 'No such thing', qual: 'x' },
+            ],
+          })
+          .then(function (r) {
+            var b = JSON.parse(h);
+            window.__lastReply = 'score ' + b.score + ' findings ' + b.findings.length + ' | ' + r;
+            return { text: window.__lastReply };
+          });
+      });
     if (tools.get_vocabulary && /vocab check/.test(txt))
       return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
         function (r) {
