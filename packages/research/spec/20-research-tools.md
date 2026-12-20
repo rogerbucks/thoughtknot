@@ -2,7 +2,7 @@
 
 Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Release 2 grades the evidence and finds gaps. Release 3 is **Planned** (see [BACKLOG.md](../BACKLOG.md), stream R).
 
-Every tool follows spec/12. What Claude finds is written as source `ai`, stays not checked, and is never official. Only words the person approves leave the app.
+Every tool follows spec/12. Each reaches outside the app only after the person allows it (spec/12, outside services). The question names what Claude will consult: the web with OpenAlex and Semantic Scholar to find, Crossref with Retraction Watch and Unpaywall to check, and the Wayback Machine for snapshots. **Save to archive** asks for the Internet Archive on its own, because it sends the page address there. What Claude finds is written as source `ai`, stays not checked, and is never official. Only words the person approves leave the app.
 
 ## The Evidence view
 
@@ -39,7 +39,7 @@ Rules:
 
 - Claude looks up the newest Wayback Machine capture of the page. It quotes the words that matter, exactly and at most 300 characters, with the clause or section.
 - Saved on the source: `snapUrl` (a `https://web.archive.org/` address only), `snapDate`, `quote`, `clause` and `seenAt`.
-- With no capture yet, the row offers **Save to archive**. It opens the Wayback Machine's save page for that address in a new tab. The person starts the capture, so the app sends nothing itself.
+- With no capture yet, the row offers **Save to archive**. After the person allows the Internet Archive, it opens the Wayback Machine's save page for that address in a new tab. The person starts the capture there.
 - Only a quote and its clause are kept, never the whole page.
 
 ## Evidence grades

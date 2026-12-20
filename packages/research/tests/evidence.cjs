@@ -120,7 +120,15 @@ const SNAP = {
   const s = await p.evaluate(() => Object.values(__store.sources).find((s) => s.title === 'Example standard'));
   console.log('snap', JSON.stringify([s.snapUrl, s.snapDate, s.quote, s.clause, !!s.seenAt]));
   console.log('quote shown', await p.$eval('tr:has-text("Example standard") blockquote', (q) => q.textContent));
-  console.log('save link', await p.$eval('tr:has-text("Old") a:text-is("Save to archive")', (a) => a.href));
+  await p.evaluate(() => {
+    window.open = (u) => {
+      window.__opened = u;
+    };
+  });
+  await p.click('tr:has-text("Old") button:text-is("Save to archive")');
+  await p.waitForTimeout(200);
+  console.log('save link', await p.evaluate(() => window.__opened));
+  console.log('services named', await p.$eval('tr:has-text("Old") button:text-is("Check citation")', (x) => x.title));
   console.log(
     'nothing official',
     Object.values(await p.evaluate(() => __store.sources)).every((x) => x.status !== 'official'),
