@@ -1,0 +1,8 @@
+rules [{"level":"strong","why":"2 independent sources, a primary source, one from the last 5 years."},{"level":"weak","why":"Its only source is retracted."},{"level":"moderate","why":"1 independent source, a primary source, one from the last 5 years."}]
+proposed [["d1","strong","rules"],["d2","weak","rules"],["i1","moderate","rules"]]
+after Claude [["d1","strong","claude"],["d2","weak","claude"],["i1","moderate","you"]]
+cap note Looks fine. Capped at weak: a source is retracted.
+gaps [["question","Open question: Which version applies?"],["sources","NIST CSF has one source."],["retracted","Old study rests on a retracted source."],["kind","No terms yet."]]
+plan [["Fill gap: Old study rests on a retracted source.","High",{"k":"el","id":"d2"}]]
+counter query Evidence against or limits of: ISO 27001
+errors []
