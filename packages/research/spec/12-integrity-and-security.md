@@ -2,6 +2,11 @@
 
 **Critical requirement (the owner, 2026-12-20).** Data integrity and security rank with the trust rules in [01](01-purpose-and-invariants.md): no feature ships if it breaks a rule here, and every PR is reviewed against this file. A rebuild must meet every rule marked **Must**. A rule that the current build does not yet meet is listed under [Known gaps](#known-gaps), with its backlog row.
 
+## Capabilities in the current build
+
+The page declares storage, downloads, the viewer's profile, web search and images, uploaded pictures and dictation.
+Its only connector tools are a notes app's create_note and search_notes, for Send to an app and sources.
+
 ## Standards that apply
 
 - **OWASP ASVS 5.0, Level 2** is the security baseline for the app as a web application. Exceptions: no server of its own (the host runtime does authentication, sessions and storage access control), so ASVS chapters on server-side session management, authentication and server configuration apply to the host, not to this app.
@@ -20,7 +25,7 @@
 5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
 6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).  Every change is kept in a per-record log until a person signs it off; see [13](15-provenance.md).
 7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
-8. **Must: the embedded standard and docs match the repo.** CI fails if `app/index.html` differs from what `src/`, `standard/SKILL.md` and the docs build.
+8. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
 9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
 
 ## Security rules
