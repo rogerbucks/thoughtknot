@@ -1,0 +1,9 @@
+table cell ["Bold",2,0]
+list item ["Bold",2,0] Bold start <b>tag</b>
+outline note ["Note: Bold start <b>tag</b>"]
+dialog ["Title",1,true,true]
+unchanged "# Title\n\n* star bullet"
+edited "# Title\n\n- star bullet\n- second *point*" false
+placeholder true
+new note 1
+errors []
