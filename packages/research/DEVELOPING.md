@@ -61,7 +61,7 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
 | 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| (none yet) | Evidence view | 26 | open PR |
+| 50a | page canvas: the page as one whiteboard | 07 | in progress |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
@@ -78,7 +78,11 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | 84 | image analysis | 22 | open PR |
 | 84a | translation | 21 | open PR |
 | 85 | backup and restore | 18 | open PR |
-| 86 | SKOS export | 17 | claimed |
+| 73a | SKOS export | 17 | claimed |
+| 86 | Evidence view | 26 | open PR |
+| 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
+| 89 | grade and gaps | 26 | open PR |
+| 89a | Zotero link (release 3) | 26 | claimed |
 
 Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
 (`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
