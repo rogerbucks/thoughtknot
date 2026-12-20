@@ -52,6 +52,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
+| 86 skos | SKOS export of a vocabulary in Turtle (spec/17), with ISO 25964 generic and partitive links and private concepts held back. Wraps `libraryPanel`. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

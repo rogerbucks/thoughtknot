@@ -10,7 +10,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
 | 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
 | 4 | Tree views from the graph through container pages | built |
-| 5 | SKOS export | planned |
+| 5 | SKOS export | built |
 
 ## A vocabulary is a workspace
 
@@ -92,6 +92,17 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - Items in neither hierarchy are listed as not in a tree.
 - Any container page can show its items as a Tree. The Library shows a vocabulary's tree.
 - `get_tree` gives Claude the same tree as nested names.
+
+## SKOS export
+
+- SKOS export, in the Library, saves one vocabulary as W3C SKOS in Turtle.
+- The vocabulary is a `skos:ConceptScheme` with title, creator, version and source. Its top concepts are those with no parent.
+- Each concept is a `skos:Concept` with preferred and other labels, definition, notation (code) and source.
+- Qualifier, clause and trust status use this app's own properties, as SKOS has none.
+- Kinds and parts both give `skos:broader` and `skos:narrower`. They also give the ISO 25964 generic or partitive form, so the difference survives.
+- Crosswalk matches give the SKOS match property for their strength. A false friend uses this app's own property.
+- Private Obsidian concepts are left out, with a comment saying how many. Links to them are left out too.
+- Each concept's address is a stable URN made from the vocabulary and concept ids.
 
 ## Claude
 
