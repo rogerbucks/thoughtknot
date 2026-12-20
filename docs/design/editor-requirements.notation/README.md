@@ -16,9 +16,9 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **79 sections**, one page each.
-- **1434 rules**, each with its level, section, slice and words.
-- **1172 tests**, each with its file, place and status.
-- **3045 links**, written under the thing they leave.
+- **1435 rules**, each with its level, section, slice and words.
+- **1173 tests**, each with its file, place and status.
+- **3047 links**, written under the thing they leave.
 - **48 open questions**, on the [other things](other.md) page.
 
 ## The forms used
