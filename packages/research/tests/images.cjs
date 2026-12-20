@@ -34,10 +34,8 @@ const PNG = Buffer.from(
     );
   const toastHas = (re) => until((r) => new RegExp(r).test(document.querySelector('#toast').textContent), re);
   const closed = () => until(() => !dlg.open);
-  // the board redraws after each save: wait until the image is drawn and has a size
   const box = async () => {
-    // the board redraws after each save, which replaces the image: take its box once two reads agree
-    // first, the drawing must show what the store holds (position and size), so the page has caught up
+    // First the drawing must show the stored position and size. Then the page has caught up.
     await until(() => {
       const m = Object.values(__store.boardels || {}).find((v) => v.type === 'image');
       const g = m && document.querySelector('.imgbox');
@@ -52,6 +50,7 @@ const PNG = Buffer.from(
         same(r.getAttribute('height'), m.h)
       );
     });
+    // The board redraws after each save and replaces the image. Take its box once two reads agree.
     let last = null;
     for (const end = Date.now() + 20000; Date.now() < end;) {
       const bb = await p
