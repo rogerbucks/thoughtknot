@@ -49,6 +49,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |

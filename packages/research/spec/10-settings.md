@@ -17,6 +17,7 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 - **Open the app on**: where I left off (default), Overview, Navigator, Board or Pages. Used only when the app opens with no address. A new person gets the app setting instead.
 - **Break down captured thoughts in the background** (default on): set from the switch in the Inbox. See [Capture](11-capture.md).
 - **Export format**: Markdown (default), web page or CSV; shown first in the Export dialog.
+- **Show notes in**: as written (default) or a language. The board shows a current translation where one exists. See [Note languages and translation](21-translation.md).
 - **Display**, with presets named by need, never by diagnosis: Standard, Easier to read (large text, more contrast), Fewer distractions (less motion, no board minimap). Each choice also saves on its own: text size (standard, large 112%, larger 125%), motion (follow my device, less), contrast (follow my device, more), board minimap (on, off). A preset shows as selected only while every choice matches it; otherwise the screen says Custom.
 
 ## Workspace settings
@@ -25,6 +26,7 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 - **As-of date goes stale after**: 1 to 365 days (default 30). Used by the sharing gate.
 - **Claude follows this board**: use my setting (default), on, or off.
 - **Show comments as**: Icon (default), Title link or Card. A page or a single comment can choose its own (see 13).
+- **Translate this workspace's notes into**: language codes, empty by default (off). Claude translates new and changed notes by itself, as auto, not checked (see 21).
 - Name and scope: opens Edit topic.
 
 ## App settings
