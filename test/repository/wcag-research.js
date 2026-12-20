@@ -1,11 +1,12 @@
 // The research app's views for test/wcag.test.js. Chrome opens the built page over the mock artifact runtime, so each
 // view is drawn as a person sees it. The drawn page then goes to the same audit as every other host's, through jsdom.
 import { chromium } from 'playwright-core';
-import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pageStyleFor } from './wcag.js';
+import { build } from '../../packages/research/build.mjs';
 
 const APP = fileURLToPath(new URL('../../packages/research/', import.meta.url));
 
@@ -16,7 +17,7 @@ export const RESEARCH_VIEWS = ['overview', 'board', 'research', 'settings'];
 export async function researchViews(chrome, theme) {
   const dir = mkdtempSync(join(tmpdir(), 'research-wcag-'));
   copyFileSync(join(APP, 'tests/mock.js'), join(dir, 'mock.js'));
-  const page = readFileSync(join(APP, 'app/index.html'), 'utf8');
+  const page = build();
   writeFileSync(join(dir, 'index.html'), page.replace('<script>', '<script src="mock.js"></script><script>'));
   const browser = await chromium.launch({ executablePath: chrome });
   try {
