@@ -48,6 +48,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 83 translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
+| 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

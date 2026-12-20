@@ -10,6 +10,9 @@ Notes are stored as Markdown. While a note is edited in place, the Markdown show
 - **Saving.** Ctrl or Cmd+Enter, or clicking away, saves; Escape cancels. The edited page is turned back into Markdown and saved as the note's text.
 - **An unchanged note is not saved.** If the Markdown the editor would save equals the Markdown it opened with, in the editor's own form, nothing is written. So a note whose Markdown was written another way keeps its text exactly.
 - **Board display.** A note on the board shows its Markdown as plain lines, without `**` or `#` marks. List items keep a bullet or number. A table row shows its cells joined by a dot.
+- **The note dialog** (a single click on a note, or Add note) edits with the same surface and toolbar. Save, Cancel and Ctrl or Cmd+Enter work as in any form. An empty new note shows the form's hint as a placeholder. A dialog saved without a change keeps the note's text exactly.
+- **Table and list views** show a note's Markdown formatted, as on the board's editor. Links there show their address on hover and are not followed.
+- **The page outline** shows a note's first line as plain text, without Markdown marks.
 - Item names and group labels keep the one-line field: they are names, not Markdown.
 
 ## The Markdown kept
