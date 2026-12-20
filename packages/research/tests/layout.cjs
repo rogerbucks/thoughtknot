@@ -39,7 +39,7 @@ const fs = require('fs');
     await p.waitForTimeout(600);
     if (name === 'desktop') {
       await p.click('button:text-is("Add note")');
-      await p.fill('dialog textarea', 'Look at ISO 27001 for controls');
+      await p.fill('dialog .inl.rich', 'Look at ISO 27001 for controls');
       await p.click('dialog button[type=submit]');
       await p.waitForTimeout(5500);
       const st = await p.evaluate(() => ({
