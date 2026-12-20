@@ -1,6 +1,6 @@
 // A board saved as a ThoughtKnot board note (spec/23): places, trust words, links, and Obsidian records held back.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -17,8 +17,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
-  await p.waitForSelector('#sidebody a:text-is("Overview")');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     const S = __store;
     S.items.i2 = { topic: 't1', kind: 'framework', name: "CSF 'Govern'", status: 'official' };

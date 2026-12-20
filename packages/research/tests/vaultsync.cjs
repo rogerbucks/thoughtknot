@@ -1,7 +1,7 @@
 // Two-way sync with an Obsidian vault (spec/19). It writes the workspace as a zip of notes and edits them as Obsidian
 // would. Then it reads them back and settles a clash. Run by test/app.test.js; prints what tests/expected/vaultsync.txt holds.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 
@@ -176,7 +176,7 @@ function unzip(buf) {
   );
   const exportMd = async () => {
     await p.goto('file://' + OUT + '/index.html#overview');
-    await p.waitForTimeout(300);
+    await loaded(p);
     await p.click('button:text-is("Export")');
     await p.click('dialog button:text-is("Markdown (.md)")');
     await p.waitForTimeout(400);
