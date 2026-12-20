@@ -38,6 +38,7 @@
     - **What counts:** web search through Claude, each connector, and each other website the app loads from (`site:<host>`).
     - **Asking:** the first call asks, naming the service and what goes there. The person can allow once, always, or not at all. Saying no sends nothing.
     - **One gate:** every route out goes through `svcAllow`, so a new feature cannot skip it. Claude calls without web search and links the person clicks are not asked.
+    - **Linked pictures:** a picture linked from another website shows a placeholder until the person allows that site. Focus offers "Load from <host>", and adding a link asks first. Uploads and SVG text are part of the app, so they show at once.
     - **The list is theirs:** it lives in `data/users/<id>/services`. Settings lists it, and Remove stops a service at once.
 
 ## Known gaps
@@ -48,7 +49,6 @@
 | The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
 | Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
 | The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
-| Pictures linked from other websites load without asking | Security 10 | Images: ask per site with `svcAllow('site:<host>')` |
 
 ## Tests
 

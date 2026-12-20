@@ -11,7 +11,14 @@ function imgsIn(c){c=c||MAIN;return EL.filter(function(e){return isImg(e)&&inC(e
 function imgSafeUrl(u){u=String(u||'');return /^https:\/\//.test(u)||/^\/_blob\//.test(u)||/^blob:/.test(u)?u:''}
 /* stored SVG text may come from another person's copy: it is cleaned again before it is shown */
 var SVG_CLEAN={};function imgSvgClean(t){if(SVG_CLEAN[t]!=null)return SVG_CLEAN[t];var out='';try{out=new XMLSerializer().serializeToString(imgSvgParse(t))}catch(e){out='<svg xmlns="http://www.w3.org/2000/svg"/>'}if(Object.keys(SVG_CLEAN).length>200)SVG_CLEAN={};SVG_CLEAN[t]=out;return out}
-function imgSrc(m){if(m.svg)return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(imgSvgClean(String(m.svg)));if(m.asset)return imgSafeUrl(m.src)||'/_blob/'+encodeURIComponent(m.asset);return imgSafeUrl(m.url)}
+function imgSrc(m){if(m.svg)return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(imgSvgClean(String(m.svg)));if(m.asset)return imgSafeUrl(m.src)||'/_blob/'+encodeURIComponent(m.asset);return imgBlocked(m)?'':imgSafeUrl(m.url)}
+/* a picture linked from another website loads only after the person allows that site (spec/12, 83-services).
+   Uploads and SVG text are part of the app, so they need no question. Allow once lasts until the page reloads. */
+IMG.once={};
+function imgHost(m){if(!m||m.svg||m.asset||!m.url)return '';try{return new URL(m.url).hostname}catch(e){return ''}}
+function imgSiteOk(host){if(!host||typeof svcOk!=='function'||IMG.once[host]||svcOk('site:'+host))return true;svcStart();return false}
+function imgBlocked(m){var host=imgHost(m);return host&&!imgSiteOk(host)?host:''}
+function imgLoadSite(host,why){return svcAllow('site:'+host,why||'To show pictures linked from this website,').then(function(){IMG.once[host]=1})}
 function imgCrop(m){var c=m.crop||{};return {x:+c.x||0,y:+c.y||0,w:+c.w||1,h:+c.h||1}}
 function imgNat(m){return {w:+m.nw||400,h:+m.nh||300}}
 function imgAspect(m,cr){var n=imgNat(m),c=cr||imgCrop(m);return (n.w*c.w)/(n.h*c.h)||1}
@@ -20,6 +27,8 @@ function imgW(m){return Math.max(MINW.image,Math.round(m.w||Math.min(IMG.maxW,im
 function imgH(m){return Math.max(MINH.image,Math.round(m.h||imgW(m)/imgAspect(m)))}
 /* the picture, cropped, fitted inside w x hh (a nested svg clips to its viewBox) */
 function imgPic(m,w,hh,full){var n=imgNat(m),c=full?{x:0,y:0,w:1,h:1}:imgCrop(m);
+ var host=imgBlocked(m);if(host)return s('svg',{class:'imgpic imgask',x:0,y:0,width:w,height:hh},s('rect',{x:0,y:0,width:w,height:hh}),
+  s('text',{x:8,y:18,'font-size':11},'Linked from '+host),s('text',{x:8,y:34,'font-size':11},'Not loaded until you allow it.'));
  var im=s('image',{href:imgSrc(m),x:0,y:0,width:n.w,height:n.h,preserveAspectRatio:'none'});
  im.addEventListener('error',function(){var g=im.closest('.imgbox');if(g)g.classList.add('broken')});
  return s('svg',{class:'imgpic',x:0,y:0,width:w,height:hh,viewBox:(c.x*n.w)+' '+(c.y*n.h)+' '+(c.w*n.w)+' '+(c.h*n.h),preserveAspectRatio:'xMidYMid meet'},im)}
@@ -95,7 +104,7 @@ function imgAddForm(c,replace){
   msg,h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){dlg.close()},text:'Cancel'}),h('button',{class:'btn primary',type:'submit',text:replace?'Replace':'Add'})));
  f.addEventListener('submit',function(e){e.preventDefault();msg.textContent='';var meta={name:nm.value.trim(),alt:alt.value.trim()},fs=[].slice.call(file.files||[]),u=url.value.trim();
   var job=fs.length?imgAddFiles(fs,c,null,meta,replace):u?imgAddLink(u,c,null,meta,replace):Promise.reject(new Error('Choose a file or paste a link.'));
-  job.then(function(){dlg.close()}).catch(function(er){msg.textContent=(er&&er.message)||String(er)})});
+  job.then(function(){dlg.close()}).catch(function(er){var t=(er&&er.message)||String(er);if(f.isConnected)msg.textContent=t;else toast(t)})});
  modal(replace?'Replace image':'Add an image',f);file.focus();
 }
 function imgReadSize(src){return new Promise(function(ok){var im=new Image(),t=setTimeout(function(){ok(null)},8000);im.onload=function(){clearTimeout(t);ok(im.naturalWidth?{w:im.naturalWidth,h:im.naturalHeight}:null)};im.onerror=function(){clearTimeout(t);ok(null)};im.src=src})}
@@ -130,7 +139,8 @@ function imgAddFiles(fs,c,p,meta,replace){meta=meta||{};if(fs.length>IMG.maxFile
   return replace?imgReplace(replace,o,meta):imgSave(o,c,p?{x:p.x+k*24,y:p.y+k*24}:null,meta)})})},Promise.resolve());
 }
 function imgAddLink(u,c,p,meta,replace){if(!/^https:\/\//.test(u))return Promise.reject(new Error('Use a link that starts with https://'));
- return imgReadSize(u).then(function(z){var o={url:u,nw:z?z.w:400,nh:z?z.h:300};if(!meta.name&&!replace)o.name=decodeURIComponent((u.split(/[?#]/)[0].split('/').pop()||'')).replace(/\.[a-z0-9]+$/i,'').slice(0,80);
+ var host;try{host=new URL(u).hostname}catch(e){return Promise.reject(new Error('That link is not a web address.'))}
+ return (imgSiteOk(host)?Promise.resolve():imgLoadSite(host,'To add this picture,')).then(function(){return imgReadSize(u)}).then(function(z){var o={url:u,nw:z?z.w:400,nh:z?z.h:300};if(!meta.name&&!replace)o.name=decodeURIComponent((u.split(/[?#]/)[0].split('/').pop()||'')).replace(/\.[a-z0-9]+$/i,'').slice(0,80);
   if(!z)toast('The image did not load here, so it may not show. It is saved as a link; you can replace it with an upload.');
   return replace?imgReplace(replace,o,meta):imgSave(o,c,p,meta)})}
 function imgSave(o,c,p,meta){c=c||MAIN;imgAllowSvg();var id=uid(),w=Math.min(IMG.maxW,o.nw||IMG.maxW),hh=Math.round(w*(o.nh||300)/(o.nw||400));
@@ -161,6 +171,9 @@ function imgFocus(m){
  var sizeW=h('input',{type:'number',min:MINW.image,value:imgW(m),'aria-label':'Width on the board'}),sizeH=h('input',{type:'number',min:MINH.image,value:imgH(m),'aria-label':'Height on the board'}),keep=h('input',{type:'checkbox',checked:true});
  sizeW.addEventListener('input',function(){if(keep.checked)sizeH.value=Math.round((+sizeW.value||0)/imgAspect(m))});sizeH.addEventListener('input',function(){if(keep.checked)sizeW.value=Math.round((+sizeH.value||0)*imgAspect(m))});
  var nm=h('input',{type:'text',value:m.name||'','aria-label':'Name'}),alt=h('textarea',{rows:2,'aria-label':'Description (alt text)'});alt.value=m.alt||'';
+ var host=imgBlocked(m);
+ if(host)body.append(h('div',{class:'banner imgload'},h('span',{text:'This picture is linked from '+host+'. It is not loaded until you allow that website. '}),
+  btn('Load from '+host,function(){imgLoadSite(host).then(function(){render();imgFocus(imgById(id)||m)},function(e){toast(e.message);imgFocus(imgById(id)||m)})},'primary')));
  body.append(h('div',{class:'imgstage'},pv),
   h('p',{class:'small mute',text:'Drag on the picture to choose what to keep, or type the crop in per cent. Cropping hides the rest; the original stays saved, so Reset brings it back.'}),
   h('div',{class:'row'},h('label',null,'Left ',fx),h('label',null,'Top ',fy),h('label',null,'Width ',fw),h('label',null,'Height ',fh),

@@ -134,6 +134,8 @@ svg .imgbox.sel rect{stroke:var(--accent);stroke-width:3}
 svg .imgbox .imgerr{display:none;fill:var(--mute)}
 svg .imgbox.broken .imgerr{display:block}
 svg .imgbox.dim{opacity:.22}
+svg .imgask text{fill:var(--mute)}
+svg .imgask rect{stroke-dasharray:4 3}
 .imgfocus .imgstage{display:flex;justify-content:center;background:var(--neu);border-radius:8px;padding:10px;margin-bottom:6px}
 .imgfocus .imgpv{max-width:100%;height:auto;touch-action:none;cursor:crosshair}
 .imgfocus .cropsh{fill:rgba(0,0,0,.45)}

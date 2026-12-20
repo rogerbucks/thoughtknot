@@ -103,7 +103,10 @@ window.__calls = [];
   if (!window.__askServices)
     store['data/users/u1'] = {
       services: {
-        allow: ['web', 'mcp:Fastmail', 'mcp:host:none', 'mcp:host:apple-notes'].reduce(function (a, id) {
+        allow: ['web', 'mcp:Fastmail', 'mcp:host:none', 'mcp:host:apple-notes', 'site:example.org'].reduce(function (
+          a,
+          id,
+        ) {
           a[id] = { at: 1, name: id };
           return a;
         }, {}),
