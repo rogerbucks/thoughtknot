@@ -1,5 +1,5 @@
-// Stream K follow-up: what a picture holds. Analyse picture saves sentiment, layout, relations, words, things, data
-// (from Claude) and the palette (counted from the pixels) as not checked, with where each came from. Confirm makes
+// Stream K follow-up: what a picture holds. Analyse picture saves Claude's findings and the page's palette.
+// Each is saved as not checked, with where it came from. Confirm makes
 // one official, Edit makes it the person's own, Analyse again keeps both, Remove has Undo, and a changed picture says so.
 const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
