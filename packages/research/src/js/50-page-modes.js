@@ -1,8 +1,8 @@
-/* ---------- page modes: whiteboard (default), outline, graph ----------
+/* ---------- page modes: whiteboard (default), outline, slides, graph ----------
    Every page opens as its whiteboard. Outline shows the page's contents and its sub-pages as one indented list.
    Graph shows what the page holds, where it links to, and what sits just outside it. Both are built from the
-   page each time and never saved. The mode is a view choice per person and page, kept in this browser. */
-var PMODES=[['whiteboard','Whiteboard'],['outline','Outline'],['graph','Graph']];
+   page each time and never saved. Slides shows the page, then each sub-page in tree order, one at a time. The mode is a view choice per person and page, kept in this browser. */
+var PMODES=[['whiteboard','Whiteboard'],['outline','Outline'],['slides','Slides'],['graph','Graph']];
 function pmodeAll(){try{return JSON.parse(localStorage.getItem('rb.pmode')||'{}')||{}}catch(e){return {}}}
 function pmodeOf(pid){var m=pmodeAll()[pid];return PMODES.some(function(x){return x[0]===m})?m:'whiteboard'}
 function setPmode(pid,m){var all=pmodeAll();if(m==='whiteboard')delete all[pid];else all[pid]=m;try{localStorage.setItem('rb.pmode',JSON.stringify(all))}catch(e){}render()}
@@ -46,9 +46,30 @@ function graphView(pg){var G=pageSphere(pg);
  return sec('Graph',h('p',{class:'sowhat',text:'The page in the middle, what it and its sub-pages hold in the inner ring, and what they link to outside the page in the outer ring.'}),
   h('div',{class:'row small mute'},h('span',{text:'Inside: '+nOf(G.inside.length,'item','items')+', '+nOf(G.subs.length,'sub-page','sub-pages')}),h('span',{text:'Outside, linked: '+nOf(G.out.length,'item','items')})),
   graphPicture(pg,G),h('h3',{text:'Links out of this page'}),list)}
+/* slides: the page, then its sub-pages depth first, one per slide; each shows its containers in full */
+function slidePages(pg){var out=[],walk=function(p,d,trail){out.push({pg:p,trail:trail});if(d<6)kidsOf(p.id).forEach(function(k){walk(k,d+1,trail.concat(p.name))})};walk(pg,0,[]);return out}
+function slideBody(pg){var parts=pageParts(pg);if(!parts.length)return [h('p',{class:'empty',text:'This page shows no containers.'})];
+ return parts.map(function(p){var list=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'),i.definition?h('div',{class:'small mute',text:i.definition}):null)}),
+  p.notes.map(function(n){var t=String(n.text||'');return h('li',{class:'slnote'},t&&typeof mdDom==='function'?mdDom(t):(t||'(empty note)'))}));
+  if(!p.items.length&&!p.notes.length)list.append(h('li',{class:'mute',text:'Empty'}));
+  return h('div',{class:'slpart'},h('h4',{text:p.c.name}),list)})}
+function slideAt(pid,n){S.slideAt=S.slideAt||{};if(n!==undefined)S.slideAt[pid]=n;return S.slideAt[pid]||0}
+function slidesView(pg){
+ var all=slidePages(pg),at=Math.min(slideAt(pg.id),all.length-1),cur=all[at];
+ var go=function(n){if(n<0||n>=all.length)return;slideAt(pg.id,n);render();setTimeout(function(){var d=document.querySelector('.slide');if(d)d.focus()},0)};
+ var slide=h('div',{class:'slide',tabindex:'0',role:'group','aria-roledescription':'slide','aria-label':(at+1)+' of '+all.length+': '+cur.pg.name,
+  onkeydown:function(e){var k=e.key;if(k==='ArrowRight'||k==='PageDown'||k===' '){e.preventDefault();go(at+1)}else if(k==='ArrowLeft'||k==='PageUp'){e.preventDefault();go(at-1)}else if(k==='Home'){e.preventDefault();go(0)}else if(k==='End'){e.preventDefault();go(all.length-1)}}},
+  cur.trail.length?h('div',{class:'small mute',text:cur.trail.join(' \u203a ')}):null,h('h3',{text:cur.pg.name}),slideBody(cur.pg));
+ var full=function(){var el=document.querySelector('.slides');if(!el)return;if(document.fullscreenElement)document.exitFullscreen();else if(el.requestFullscreen)el.requestFullscreen().catch(function(){})};
+ var nav=h('div',{class:'row slnav'},h('button',{type:'button',class:'btn small',text:'\u2190 Previous',disabled:at===0,onclick:function(){go(at-1)}}),
+  h('span',{class:'small','aria-live':'polite',text:'Slide '+(at+1)+' of '+all.length}),
+  h('button',{type:'button',class:'btn small',text:'Next \u2192',disabled:at===all.length-1,onclick:function(){go(at+1)}}),
+  h('button',{type:'button',class:'btn small ghost',text:'Full screen',onclick:full}));
+ var sl=sec('Slides',h('p',{class:'sowhat',text:'This page, then each sub-page in order, one slide at a time. Use the arrow keys, Page Up and Page Down, Home and End.'}),nav,slide);
+ sl.classList.add('slides');return sl}
 (function(){var vP=VIEWS.pages;VIEWS.pages=function(){var root=vP();if(!T||!S.page||S.fc)return root;var pg=pageById(S.page);if(!pg)return root;
  var kids=[].slice.call(root.children),row=kids.find(function(x){return x.classList&&x.classList.contains('row')&&x.querySelector('h2')});if(!row)return root;
  var mode=pmodeOf(pg.id),bar=h('div',{class:'seg pmodes',role:'group','aria-label':'Show this page as'},PMODES.map(function(m){return h('button',{type:'button',class:'btn small'+(m[0]===mode?' primary':''),'aria-pressed':m[0]===mode?'true':'false',onclick:function(){setPmode(pg.id,m[0])},text:m[1]})}));
  row.after(bar);if(mode==='whiteboard')return root;
  kids.slice(kids.indexOf(row)+1).forEach(function(x){if(x.tagName==='SECTION'||(x.classList&&x.classList.contains('empty')))x.remove()});
- root.append(mode==='outline'?outlineView(pg):graphView(pg));return root}})();
+ root.append(mode==='outline'?outlineView(pg):mode==='slides'?slidesView(pg):graphView(pg));return root}})();
