@@ -11,7 +11,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | `src/js/NN-name.js` | One concern per file, joined in name order inside one closure, so every file sees the others' functions. |
 | `standard/SKILL.md` | The standard. The build embeds it, so the app and the repo cannot disagree. |
 | `SPEC.md`, `spec/`, `BACKLOG.md`, `DEVELOPING.md` | Embedded too (App docs view, `46-docs`), so editing any of them changes `app/index.html`: run the build. |
-| `build.mjs` | `node build.mjs` writes `app/index.html`. `--check` fails if it is out of date. |
+| `build.mjs` | `node build.mjs` writes `app/index.html`, which is never committed. `--check` fails if `src/` does not build. |
 | `tests/` | Browser tests against the built app with a mock Claude runtime (`mock.js`). `test/app.test.js` runs each scenario and compares its output with `tests/expected/`. The tests need Playwright and a Chrome: install Playwright, or set `PLAYWRIGHT_PATH` to its folder, and set `CHROME` to the browser's path if Playwright has none of its own. `--update` accepts new output; review the diff before committing it. |
 
 ## Module map (who owns what)
@@ -47,6 +47,8 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
+| 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
+| 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
@@ -59,6 +61,7 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
+| 71b | stage motion | 20 | open PR |
 | 72 | provenance | 15 | open PR |
 | 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
 | 76-78 | Markdown, rich edit, rich views | 16 | merged |
@@ -70,15 +73,15 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | 85 | backup and restore | 18 | open PR |
 | 86 | SKOS export | 17 | claimed |
 
-Free: 52-69 for view types. 70-89 are full, so a new feature module takes a letter after the module it depends on
-(`NNa-name`): the build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
-because code there runs after start-up. Spec files: next free is 20, then 23.
+Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
+(`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
+because code there runs after start-up. Spec files: next free is 23.
 
 ## Working in parallel
 
 1. One workstream, one branch, one PR. Keep each PR inside the files its stream owns.
 2. Shared files (`00`-`04`, `90`, `styles.css`): add new code at the end of the file rather than editing in the middle, so merges stay clean.
-3. `app/index.html` always conflicts between branches. Never merge it by hand: take either side, then run `node build.mjs` and commit.
+3. `app/index.html` is generated and not committed, so branches never conflict on it. Run `node build.mjs` to make it.
 4. Before pushing: `node build.mjs`, then `THOUGHTKNOT_CHROME=<chrome> npm run test:ai -- packages/research/test/app.test.js`, and the repository checks in docs/agents/HANDBOOK.md.
 5. Update the spec in the same PR: `SPEC.md` is the index, `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
 6. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.

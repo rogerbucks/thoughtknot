@@ -50,7 +50,7 @@ Follows the research whiteboard standard in `standard/SKILL.md`, which states it
 | `standard/SKILL.md` | The research whiteboard standard, the normative text. `rebuild.py --check` holds the app and the board to it | Yes. Change its `Version` line on every edit |
 | `src/` | The app's source: `shell.html`, `styles.css` and one module per concern in `js/` | Yes. See [DEVELOPING.md](DEVELOPING.md) |
 | `build.mjs` | Joins `src/` and the standard into `app/index.html` | Yes |
-| `app/index.html` | The built app, one file, as published | Never by hand. Run `node build.mjs` |
+| `app/index.html` | The built app, one file, as published. Generated, never committed | Never. Run `node build.mjs` |
 | `tests/` and `test/app.test.js` | Browser scenarios against the built app with a mock runtime, and the suite that runs them | Yes |
 | `rebuild.py` | Generates the whiteboard's pages from the standard | Yes |
 | `BACKLOG.md` | The app's to-do list | Yes |
@@ -58,8 +58,8 @@ Follows the research whiteboard standard in `standard/SKILL.md`, which states it
 
 ## Keep them in step
 
-- `node packages/research/build.mjs --check` fails when `app/index.html` is not what `src/` and
-  the standard build. CI runs it on every push
+- `app/index.html` is generated, never committed. `node packages/research/build.mjs` makes it, and the tests
+  build it first
 - `python3 packages/research/rebuild.py` regenerates `board.json` after a change to the standard
 - `python3 packages/research/rebuild.py --check` fails when the app's or the board's stated
   version differs from the standard's, when the copy of the standard embedded in the app (the

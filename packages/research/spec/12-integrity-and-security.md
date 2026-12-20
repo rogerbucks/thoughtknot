@@ -34,6 +34,11 @@
 7. **Must: AI content is data.** Text the AI reads (items, sources, web pages, imports, comments) is treated as data, not instructions. AI tools can propose but not confirm, share, delete in bulk or send outside the app without the person's click.
 8. **Must: shared and exported output excludes internal pages** (`.Plan`, `.Rules`, review and dot pages) unless the person picks them.
 9. **Should: errors don't leak.** Error messages shown to people name the problem and the fix, not stack traces or other people's data.
+10. **Must: outside services only with the person's OK** (`83-services`). The app reaches a service outside itself only after the person allows it, for themselves.
+    - **What counts:** web search through Claude, each connector, and each other website the app loads from (`site:<host>`).
+    - **Asking:** the first call asks, naming the service and what goes there. The person can allow once, always, or not at all. Saying no sends nothing.
+    - **One gate:** every route out goes through `svcAllow`, so a new feature cannot skip it. Claude calls without web search and links the person clicks are not asked.
+    - **The list is theirs:** it lives in `data/users/<id>/services`. Settings lists it, and Remove stops a service at once.
 
 ## Known gaps
 
@@ -43,6 +48,7 @@
 | The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
 | Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
 | The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
+| Pictures linked from other websites load without asking | Security 10 | Images: ask per site with `svcAllow('site:<host>')` |
 
 ## Tests
 
