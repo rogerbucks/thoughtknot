@@ -165,7 +165,7 @@ describe('a baseline committed worse than its parent’s', () => {
     const ci = read('.github/workflows/ci.yml');
     assert.match(
       ci,
-      /BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.merge_group\.base_sha \|\| github\.event\.before \}\}/,
+      /BASE: \$\{\{ github\.event\.pull_request\.base\.sha \|\| github\.event\.merge_group\.base_sha \|\| github\.event\.before \|\| 'HEAD~1' \}\}/,
     );
     assert.ok(runCommands(ci).includes('node scripts/quality-check.mjs --baseline-since "$BASE"'));
     const quality = jobs(read('.github/workflows/release.yml')).quality.join('\n');

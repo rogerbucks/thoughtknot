@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -16,6 +16,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     const S = __store;
     S.items.i2 = {

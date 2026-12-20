@@ -1802,5 +1802,12 @@
       "research_app_one_file",
       "research_app_standard_kept"
     ]
+  },
+  "CI1": {
+    "title": "CI tests what changed, every app nightly",
+    "size": "S",
+    "requirements": [
+      "ci_runs_what_changed"
+    ]
   }
 }

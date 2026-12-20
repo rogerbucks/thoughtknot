@@ -1,7 +1,16 @@
 // What CI runs for a change: scripts/ci-plan.mjs. A pull request runs only what its change reaches; main, everything.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { GUARDS, RESEARCH, SHARDS, ciPlan, docReaders, labelsFrom, summary } from '../scripts/ci-plan.mjs';
+import {
+  GUARDS,
+  PARTIAL_EVENTS,
+  RESEARCH,
+  SHARDS,
+  ciPlan,
+  docReaders,
+  labelsFrom,
+  summary,
+} from '../scripts/ci-plan.mjs';
 import { COVERAGE_PACKAGES } from '../scripts/quality-spec.mjs';
 import { read } from './repository/repo.js';
 
@@ -30,9 +39,9 @@ const pr = (changed, more = {}) =>
   });
 
 describe('ci-plan', () => {
-  test('a push, a release and a pull request labelled ci:full run everything', () => {
+  test('a run of everything, a release and a pull request labelled ci:full run everything', () => {
     for (const [event, labels] of [
-      ['push', []],
+      ['workflow_dispatch', []],
       ['release', []],
       ['pull_request', ['agent:claude', 'ci:full']],
     ]) {
@@ -41,6 +50,13 @@ describe('ci-plan', () => {
       assert.equal(plan.shards, SHARDS);
       assert.equal(plan.python, true);
     }
+  });
+
+  test('a merge to main runs only what its change reaches, as a pull request does', () => {
+    const plan = pr(['packages/core/src/zoom.ts'], { event: 'push', reach: () => ['packages/core/test/zoom.test.js'] });
+    assert.equal(plan.tier, 'subset');
+    assert.ok(plan.files.includes('packages/core/test/zoom.test.js'));
+    assert.deepEqual(PARTIAL_EVENTS, ['pull_request', 'push']);
   });
 
   test('a pull request ready for review runs only what its change reaches too', () => {
@@ -159,7 +175,7 @@ describe('ci-plan', () => {
   });
 
   test('the summary says when a run is partial, and how to get the full one', () => {
-    assert.match(summary(pr(['wiki/Home.md'])), /partial run[\s\S]*ci:full[\s\S]*main runs everything/);
+    assert.match(summary(pr(['wiki/Home.md'])), /partial run[\s\S]*ci:full[\s\S]*nightly runs everything/);
     assert.match(summary(pr([])), /everything runs/);
   });
 

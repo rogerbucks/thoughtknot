@@ -844,10 +844,14 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/github-project-workflow.test.js` — the workflow that runs that mirror. It is woken by a push to main alone, and
   `issues: write` is its one write permission. One run goes at a time and none is cancelled. Main is checked out with
   nothing installed, the one command runs, and the project secret is given only to it.
+## The merge workflows
+
 - `test/dependabot-merge-workflow.test.js` — the workflow that turns auto-merge on for a Dependabot pull request, so
   it merges once CI is green like every other.
 - `test/stuck-prs-workflow.test.js` — the workflow that labels an auto-merge pull request stuck on a conflict with
   main, and comments once so its owner wakes.
+- `test/main-guard-workflow.test.js` — the workflow that starts CI on main after a bot merge. While main fails, it
+  holds auto-merge, and it turns auto-merge back on once main passes.
 - `test/idea-to-board-workflow.test.js` — the workflow that puts an issue labelled idea on the requirements board in
   Backlog. A missing token or status is a warning, never a failure.
 - `test/pre-push.test.js` — the laptop checks a push first, and pull requests build no macOS or Windows app on
@@ -967,8 +971,8 @@ after a module nor listed here, and on a listed file that is missing.
   the README's steps do. That is the steps, the npm scripts, the hook or the git settings (spec §13, Delivery).
 - `test/merge-queue.test.js` — the workflows behind the required checks also run in GitHub's merge queue.
 - `test/ci-plan.test.js` — what CI runs for a change. A pull request, draft or ready, runs only the tests its change
-  reaches. The label `ci:full` runs everything from the next push. Main, the nightly and a release run everything, and a
-  failed plan runs everything too (spec §13, touched_tests_only).
+  reaches, and so does a merge to main. The label `ci:full` runs everything from the next push. The nightly and a
+  release run everything, and a failed plan runs everything too (spec §13, touched_tests_only).
 
 ## The quality ratchet and the test runner
 

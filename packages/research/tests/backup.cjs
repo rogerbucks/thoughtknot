@@ -1,6 +1,6 @@
 // Backup and restore: download, parse checks, restore plan, journaled restore with undo, daily snapshots.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -17,6 +17,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     const S = __store;
     S.items.i2 = {
@@ -135,8 +137,8 @@ const fs = require('fs');
   await p.waitForTimeout(200);
   const snaps = await p.evaluate(() => __bk.index());
   console.log('snapshots', snaps.length, snaps[0].count > 0);
-  const loaded = await p.evaluate((s) => __bk.load(s).then((x) => x.collections.items.length), snaps[0]);
-  console.log('snapshot loads items', loaded);
+  const snapItems = await p.evaluate((s) => __bk.load(s).then((x) => x.collections.items.length), snaps[0]);
+  console.log('snapshot loads items', snapItems);
   await p.click('#backupBtn');
   await p.waitForTimeout(300);
   console.log('dialog lists', await p.locator('dialog li').count());
