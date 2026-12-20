@@ -32,9 +32,9 @@ packages/core/test/fixtures/parts-store-contract.json
 docs/design/*.report.html
 # the notation starter page, written by scripts/notation-page.mjs from wiki/Notation-starter.md
 site/notation.html
-# The research app: its built page and generated board, and the two files that open and close the closure that
-# build.mjs joins its modules into, which do not parse on their own
+# The research app: its built page, its generated board, and its sources, kept compact as they came from skillknot
+# until each module is converted to TypeScript (packages/research/GUIDE.md). Two of them open and close the closure
+# that build.mjs joins the modules into, so they do not parse on their own
 packages/research/app/
 packages/research/board.json
-packages/research/src/js/00-core.js
-packages/research/src/js/90-shell.js
+packages/research/src/

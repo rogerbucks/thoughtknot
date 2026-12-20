@@ -92,6 +92,16 @@ because many were weak. Each row is one to-do item: confirm the fit, then build,
 call, not a decision. "Fields" are the metadata a view needs on each item, which feeds stream O (data model layers).
 This app already has: board, table, list, indented list, graph, Kanban and spatial.
 
+### Page views
+
+Every page opens in **whiteboard** view. Two more views of the same page sit one click away:
+
+- **Outline:** the page's contents and its sub-pages as an indented outline, built from the page, never kept apart.
+- **Graph:** where the page links to, and what sits just outside its sphere of influence. It is drawn as a radial or
+  ego view around the page (see Radial and Ego below).
+
+Only one view shows at a time (stream J). The switch sits with the page, not in the navigator.
+
 ### Diagram types (laid out by a layout engine)
 
 | View | What it is | First call on fit | Fields it needs |

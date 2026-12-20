@@ -1,3 +1,4 @@
+# Spec section 81: checks the board generator behind research_app_standard_kept (test_research_app_build).
 import importlib.util
 import json
 import unittest

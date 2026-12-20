@@ -21,6 +21,8 @@ export const steady = (out) =>
     .replace(/\d{13}/g, 'TIME')
     .replace(/(?<![0-9a-z])(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{10}(?![0-9a-z])/g, 'ID');
 
+// Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
+// test_research_app_scenarios proves research_app_scenarios.
 describe('the research app', () => {
   test('app/index.html is what src/ builds', () => {
     assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
