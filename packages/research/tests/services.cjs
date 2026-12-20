@@ -28,12 +28,13 @@ const fs = require('fs'),
         (x) => (window.__r = 'refused: ' + x.message),
       );
     }, expr);
-    // a call that asks opens the dialog; wait for it rather than a fixed pause, which raced busy CI runners
-    if (answer) await p.waitForSelector('dialog[open] h2');
-    else await p.waitForFunction(() => window.__r !== 'pending' || document.querySelector('dialog[open]'));
-    const asked = (await p.isVisible('dialog')) ? await p.textContent('dialog h2') : 'no question';
+    // wait for the question, or for the call to finish without one
+    await p.waitForFunction(() => document.querySelector('dialog.svcdlg[open]') || window.__r !== 'pending');
+    const asked = (await p.isVisible('dialog.svcdlg[open]'))
+      ? await p.textContent('dialog.svcdlg[open] h2')
+      : 'no question';
     if (answer === 'Escape') await p.keyboard.press('Escape');
-    else if (answer) await p.click(`dialog button:text-is("${answer}")`);
+    else if (answer) await p.click(`dialog.svcdlg button:text-is("${answer}")`);
     await p.waitForFunction(() => window.__r !== 'pending');
     console.log(asked, '->', await p.evaluate(() => window.__r));
   };
@@ -51,9 +52,40 @@ const fs = require('fs'),
   const list = await p.$$eval('ul.svcl li', (x) => x.map((y) => y.textContent));
   console.log('settings lists', JSON.stringify(list));
   await p.click('button[aria-label="Remove Web search through Claude"]');
-  await p.waitForFunction(() => !Object.keys(((__store['data/users/u1'] || {}).services || {}).allow || {}).length);
+  await p.waitForFunction(() => !(((__store['data/users/u1'] || {}).services || {}).allow || {}).web);
   console.log('saved after remove', JSON.stringify(await saved()));
   await call('__svc.sample({webSearch:true})', "Don't allow");
+  // two questions at once, over an open dialog: one shows at a time, and the open dialog stays
+  await p.goto('file://' + OUT + '/index.html#overview');
+  await p.waitForTimeout(400);
+  await p.click('button:text-is("Export")');
+  await p.waitForSelector('dialog#dlg[open]');
+  await p.evaluate(() => {
+    window.__two = {};
+    __svc.sample({ webSearch: true }).then(
+      () => (__two.web = 'sent'),
+      () => (__two.web = 'refused'),
+    );
+    __svc.conn('Fastmail').then(
+      () => (__two.conn = 'sent'),
+      (x) => (__two.conn = /not allowed/.test(x.message) ? 'refused' : 'sent'),
+    );
+  });
+  await p.waitForSelector('dialog.svcdlg[open]');
+  console.log('first', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
+  await p.click('dialog.svcdlg button:text-is("Allow once")');
+  await p.waitForFunction(() =>
+    /Fastmail/.test((document.querySelector('dialog.svcdlg[open] h2') || {}).textContent || ''),
+  );
+  console.log('second', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
+  await p.click('dialog.svcdlg button:text-is("Don\'t allow")');
+  await p.waitForFunction(() => __two.web && __two.conn);
+  console.log(
+    'both',
+    JSON.stringify(await p.evaluate(() => __two)),
+    'export still open',
+    await p.isVisible('dialog#dlg[open]'),
+  );
   console.log('errors', errs);
   await b.close();
 })();
