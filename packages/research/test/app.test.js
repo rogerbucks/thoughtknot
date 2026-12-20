@@ -109,6 +109,10 @@ describe('the research app in a real browser', { concurrency: SLOTS }, () => {
         timeout: 170_000,
         maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
+      }).catch((e) => {
+        // A one-line reporter shows only the first line, so lead with the scenario's own error.
+        const why = String(e.stderr || '').match(/^\s*(\w*Error\b.*)$/m);
+        throw new Error(`${name}: ${why ? why[1] : e.message.split('\n')[0]}`, { cause: e });
       });
       const want = join(SCENARIOS, 'expected', `${name}.txt`);
       assert.ok(existsSync(want), `no expected output for ${name}`);
