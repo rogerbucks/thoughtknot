@@ -2,7 +2,7 @@
 
 This spec describes the app well enough that a person or an AI could rebuild it on any platform. It is vendor-neutral: where the current build uses a particular runtime, the requirement comes first and the current binding second ("Current build: ...").
 
-Keep it current: see [Keeping this spec current](#keeping-this-spec-current). Planned work is marked **Planned** and links to BACKLOG.md; everything else describes the app as it is on `main`.
+The spec stands alone. It names no source files, modules or work streams, so it can be copied elsewhere as it is. Lines that start "Current build:" describe how this build meets a rule, and a rebuild may meet it another way. Planned work is marked **Planned** and says what it will do; everything else describes the app as built.
 
 ## Standards first
 
@@ -31,10 +31,12 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
 | 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
+| 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
 
 ## Keeping this spec current
 
-- A PR that changes `src/` must change `SPEC.md` or a file in `spec/` in the same PR. CI enforces it (`check_spec.py`). For a change with no behaviour impact (refactor, typo), put `[spec: no change]` in a commit message on the branch.
+- A change to the app's behaviour changes this spec in the same change. How the repository enforces that is in its developer notes.
 - New behaviour goes in the section it belongs to, with its rules stated so they can be tested.
 - When a planned item is built, replace **Planned** with the behaviour as built.
+- Name behaviour, never code: no file names, module numbers, work-stream letters or pull request numbers.
 - Keep each area file under about 300 lines. Split an area into two files rather than let one grow.
