@@ -7,6 +7,11 @@ window.__calls = [];
     return (x / 2147483647) * 0.27;
   };
 })();
+// Older scenarios expect every tool on screen, so the mock starts with all tools shown. A scenario sets __lean first
+// to see the content-first default.
+try {
+  if (!window.__lean && localStorage.getItem('rb.tools') == null) localStorage.setItem('rb.tools', '1');
+} catch (e) {}
 (function () {
   var store = {},
     subs = {};

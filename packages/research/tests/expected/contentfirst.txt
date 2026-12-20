@@ -1,0 +1,21 @@
+phone lean by default true
+phone header is one row true
+phone content gets 75% of the first screen true
+phone page list and admin hidden true
+phone navigator not pinned open true
+phone More menu holds newTopic shareBtn backupBtn wsBtn
+phone Tools shows page tools true
+phone header actions back in place true
+phone choice kept on this device 1
+phone Tools again hides them true
+desktop lean by default true
+desktop header is one row true
+desktop content gets 75% of the first screen true
+desktop page list and admin hidden true
+desktop navigator not pinned open true
+desktop More menu holds newTopic shareBtn backupBtn wsBtn
+desktop Tools shows page tools true
+desktop header actions back in place true
+desktop choice kept on this device 1
+desktop Tools again hides them true
+errors []

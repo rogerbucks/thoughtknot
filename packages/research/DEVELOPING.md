@@ -71,6 +71,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 88 standards | Standards lookup: the publisher's record beside the element until Use these (stream R release 3, spec/26). |
 | 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
 | 89a zotero | Reference manager link through the person's connector, and CSL-JSON download (stream R release 3, spec/26). |
+| 89d content first | Lean by default: the header's actions move to a More menu, a page hides its page list, admin and container tool rows behind Tools, and small screens do not pin the navigator (spec/28). Wraps `VIEWS.pages`, `sidePinned` and `draw`. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
