@@ -9,9 +9,9 @@ var TRUST=['not checked','my link','official'];
 var LONG_FIELDS={text:1,body:1,detail:1,note:1,definition:1,why:1,summary:1,content:1,md:1,result:1};
 function IntegrityError(msg,kind){var e=new Error(msg);e.integrity=kind||'schema';return e}
 /* the source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync' */
-/* Runs can overlap (Claude may call several tools at once), so each run adds its own entry and removes
- exactly that entry when done; the newest open entry wins. Restoring a saved value instead would leave
- 'ai' stuck after overlapping runs, and a person's later Confirm would be refused. */
+/* Runs can overlap, because Claude may call several tools at once.
+ So each run adds its own entry and removes only that entry when done. The newest open entry wins.
+ Restoring a saved value would leave 'ai' stuck, and a person's later Confirm would be refused. */
 S.srcRuns=[];
 function writeSrc(){var r=S.srcRuns;return S.writeSrc||(r.length?r[r.length-1].src:'you')}
 function asSrc(src,fn){var me={src:src};S.srcRuns.push(me);var done=function(){var i=S.srcRuns.indexOf(me);if(i>=0)S.srcRuns.splice(i,1)};

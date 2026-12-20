@@ -1,11 +1,12 @@
 /* ---------- provenance (spec/15): every change kept until a person signs it off ----------
- One log per record, in the `provenance` collection, id `<collection>~<record id>`, kept in the same store
- (private or shared) as its record so it moves with it. Each saved change appends an entry: when, the
- record version (rev), the agent (the person's user id, claude, sync, import), the activity, what it was
- derived from (record ids and https sources), and each changed field's value before and after.
- A person's sign-off (Confirm, Decide, or Sign off in the History dialog) condenses the entries into a
- signed summary that keeps who created it, every agent, every source and derivation, and the signer;
- only the per-field values are dropped. W3C PROV: entry = prov:Activity, agent = prov:Agent, rev = prov:Entity. */
+ Each record has one log in the `provenance` collection, id `<collection>~<record id>`.
+ The log sits in the same store as its record, so it moves with it.
+ Each change adds an entry: when, the version (rev), the agent and the activity.
+ It also keeps what the change came from, its https sources and each field before and after.
+ A person signs off with Confirm, Decide or Sign off. The entries then become a signed summary.
+ The summary keeps the creator, every agent, source and derivation, and the signer.
+ Only the per-field values are dropped.
+ W3C PROV: entry = prov:Activity, agent = prov:Agent, rev = prov:Entity. */
 var PROV_SKIP={layout:1,presence:1,provenance:1,journal:1};
 var PROV_META={updatedAt:1,rev:1,_home:1,id:1,createdAt:1};
 var PROV_MAX=2000,PROV_KEEP_SIGNED=20;
