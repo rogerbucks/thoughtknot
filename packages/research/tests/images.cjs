@@ -234,9 +234,10 @@ const PNG = Buffer.from(
     };
     ['containers', 'pages', 'boardels'].forEach(__emit);
   });
-  await p.goto('file://' + OUT + '/index.html#pages');
+  // name the page in the address, so which page shows does not depend on timing
+  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.card button:text-is("Add image")');
-  await p.waitForSelector('.imgbox');
+  await until(() => !!document.querySelector('.imgbox[data-id="im9"]'));
   console.log(
     'board container button',
     await p.locator('.card button:text-is("Add image")').count(),
