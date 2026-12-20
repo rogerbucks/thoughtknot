@@ -969,8 +969,8 @@ after a module nor listed here, and on a listed file that is missing.
   the README's steps do. That is the steps, the npm scripts, the hook or the git settings (spec §13, Delivery).
 - `test/merge-queue.test.js` — the workflows behind the required checks also run in GitHub's merge queue.
 - `test/ci-plan.test.js` — what CI runs for a change. A pull request, draft or ready, runs only the tests its change
-  reaches. The label `ci:full` runs everything from the next push. Main, the nightly and a release run everything, and a
-  failed plan runs everything too (spec §13, touched_tests_only).
+  reaches, and so does a merge to main. The label `ci:full` runs everything from the next push. The nightly and a
+  release run everything, and a failed plan runs everything too (spec §13, touched_tests_only).
 
 ## The quality ratchet and the test runner
 

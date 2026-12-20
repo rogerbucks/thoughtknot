@@ -448,7 +448,10 @@ describe('kept so, in CI and at every release', () => {
 
   test("a newer push to a pull request cancels CI's run of the older commit; a run on main is never cancelled", () => {
     const concurrency = (block(read('.github/workflows/ci.yml').split('\n'), 'concurrency', 0) ?? []).join('\n');
-    assert.match(concurrency, /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\n/);
+    assert.match(
+      concurrency,
+      /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}(\$\{\{ inputs\.whole && '-whole' \|\| '' \}\})?\n/,
+    );
     assert.match(concurrency, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
   });
 
