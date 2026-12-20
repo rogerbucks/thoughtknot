@@ -45,6 +45,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
 | 73 vocabulary | The vocabulary library (spec/17): vocabularies, concepts with qualifier and clause, home and reference vocabularies with version policies, Upgrades waiting, the term picker, roles, the Obsidian sharing label and `get_vocabulary`. Wraps `chatTools`, `xBlocks` and `guardWrite`. |
+| 74 crosswalk | Crosswalks between vocabularies (spec/17): `maps to` and `differs from` links across vocabularies, pairs to check, false-friend warnings in the picker, the Crosswalk dialog and `propose_crosswalk`. Wraps `libraryPanel`, `termPicker`, `vocabTool`, `chatTools` and `guardWrite`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
