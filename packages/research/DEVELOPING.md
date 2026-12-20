@@ -46,6 +46,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
+| 79 desktop | Install as a Claude desktop app, the app icon, the global Alt+Shift+N capture shortcut and the menu bar item (the `desktop` capability, spec/11). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

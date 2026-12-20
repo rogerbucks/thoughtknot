@@ -1,0 +1,11 @@
+outside: Install app
+after install: Open app
+opened: 1
+no desktop button: 0
+inside button: 0
+shortcut opens capture: true
+icon data:image/png;base64,
+key Alt+Shift+N
+tray Capture a thought | Open ThoughtKnot
+show
+errors: 0

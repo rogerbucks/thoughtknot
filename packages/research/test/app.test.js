@@ -23,7 +23,7 @@ export const steady = (out) =>
 
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
 // test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
-// research_app_claude_skill.
+// research_app_claude_skill. test_research_app_desktop proves research_app_desktop.
 describe('the research app', () => {
   test('app/index.html is what src/ builds', () => {
     assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
@@ -59,6 +59,15 @@ describe('the research app', () => {
     assert.match(skill, /"by": "claude"/);
     assert.match(skill, /Never mark anything official/);
   });
+  test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {
+    const page = readFileSync(TARGET, 'utf8');
+    const tag = /<script type="application\/json" id="claude-artifacts-manifest">(.*?)<\/script>/.exec(page);
+    assert.ok(tag, 'the page has a claude-artifacts-manifest tag');
+    assert.deepEqual(JSON.parse(tag[1]).permissions.sort(), ['menu-bar', 'shortcuts']);
+    const src = readFileSync(join(HERE, 'src/js/79-desktop.js'), 'utf8');
+    assert.match(src, /var DESK_KEY='Alt\+Shift\+N';/);
+  });
+
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });

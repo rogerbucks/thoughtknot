@@ -27,6 +27,16 @@ Speak or type a train of thought; the app keeps it raw and breaks it down later.
 
 Any route that can write the person's private store can add a capture: a record in `captures` with `topic`, `text`, `via` (`chat` or `claude-app`), `by: claude`, `state: new` and `createdAt`. The app breaks it down the next time that workspace is open. The planned route is a capture tool in the ThoughtKnot connector, so a person can speak to Claude (for example voice mode in the Claude mobile app) and say "capture this".
 
+## Desktop app
+
+The Claude desktop app can install the page as an app of its own (the `desktop` capability).
+
+- Outside that app, the header shows Install app while install is possible, then Open app once it is installed. Where the capability is absent, nothing shows.
+- Inside that app, the page sets its own icon and registers Alt+Shift+N as a global shortcut. The shortcut brings the window forward and opens the capture dialog from anywhere on the computer.
+- A menu bar item offers Capture a thought and Open ThoughtKnot.
+- The page asks only for the `shortcuts` and `menu-bar` permissions. It never asks for file, process or terminal access.
+- If the shortcut is taken or refused, capture still works from the + Thought button and Alt+N in the page.
+
 ## Standards that apply
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
