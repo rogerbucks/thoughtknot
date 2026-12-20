@@ -4,7 +4,8 @@
 // runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +78,12 @@ describe('the research app', () => {
   });
 });
 
-describe('the research app in a real browser', () => {
+const run = promisify(execFile);
+// Each scenario drives its own page over its own mock store, so they run side by side, four at a time by default.
+// THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once.
+const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || 4);
+
+describe('the research app in a real browser', { concurrency: SLOTS }, () => {
   let chrome, why;
   try {
     chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
@@ -91,10 +97,11 @@ describe('the research app in a real browser', () => {
     .map((f) => f.slice(0, -4))
     .sort();
   for (const name of names)
-    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, () => {
-      const out = execFileSync(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
+    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, async () => {
+      const { stdout: out } = await run(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
         encoding: 'utf8',
         timeout: 170_000,
+        maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
       });
       const want = join(SCENARIOS, 'expected', `${name}.txt`);
