@@ -69,6 +69,8 @@ below the hosts as it is.
   the note's workspace folder. Guide: [packages/vscode/GUIDE.md](packages/vscode/GUIDE.md).
 - `packages/cowork`: the Copilot Cowork skill. It reads, checks, draws and edits notes kept in Microsoft 365, through the
   core alone. Guide: [packages/cowork/GUIDE.md](packages/cowork/GUIDE.md).
+- `packages/research`: the research app, a single-file Claude artifact. It keeps research workspaces, boards, pages
+  and the research whiteboard standard. Guide: [packages/research/GUIDE.md](packages/research/GUIDE.md).
 
 ## Privacy and network use
 

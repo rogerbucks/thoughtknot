@@ -1,0 +1,18 @@
+# Research, trust and the sharing gate
+
+## 8. Research and trust
+
+- **Run search** (default tier, web search): one question returns a JSON finding with owner, version, date, confidence, what could not be confirmed, sources, candidate items and raised questions. Items arrive `not checked`.
+- **Verify** (strongest tier): checks an item against its owner's source and proposes changes. The person reviews and clicks Confirm, which sets `official` and `verifiedAt`.
+- **Research pass**: runs the open queue (at most 2 rounds), saves items as `not checked`, adds raised questions within the cap.
+- Sources record how they were found (search, confirmed, manual, linked).
+
+## 9. Gate checks
+
+Blocking: no High-impact item still not checked; every official item names owner, version, date and source; as-of date set and under 30 days old; open questions at or under 12; no relationship label implies an order; every relationship joins two existing items; a review newer than the last change. Advisory: names first and codes after; no duplicate names. Each check links to the view that fixes it.
+
+## Standards that apply
+
+Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
+
+- No external standard covers the trust labels or the gate. They come from the research whiteboard standard (`standard/SKILL.md`, sections 5, 13, 14 and 15).

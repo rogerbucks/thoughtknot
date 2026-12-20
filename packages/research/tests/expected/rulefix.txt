@@ -1,0 +1,5 @@
+topic rules [["High","Internal pages appear only in internal navigation."]]
+placed after rule 10 true
+plan [["High","standard/SKILL.md","Proposed"]]
+fixed badge true
+errors []

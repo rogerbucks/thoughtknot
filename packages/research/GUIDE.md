@@ -1,0 +1,30 @@
+# The research app
+
+ThoughtKnot as a Claude artifact: one HTML page that runs inside Claude. It holds research driven by Claude, boards,
+pages and containers, and the research board standard. It is a host in the Apps layer. It does not use the core yet:
+that is Phase 4 of the move (spec section 81).
+
+## How it is built
+
+- **Sources:** `src/shell.html`, `src/styles.css` and the modules in `src/js`. `build.mjs` joins the modules in name
+  order inside one closure. So no module stands alone, and none is linted until it is TypeScript.
+- **The page:** `node packages/research/build.mjs` writes `app/index.html`. `--check` fails when it is stale. Never edit
+  the page by hand. On a merge conflict in it, take either side and build again.
+- **The standard:** `standard/SKILL.md`. The build embeds it word for word. `python3 rebuild.py --check` fails when the
+  app or `board.json` gives another version.
+- **Module numbers** set the load order. `00-core.js` opens the closure and `90-shell.js` closes it. New view modules
+  take 50 to 69.
+
+## How it is tested
+
+- `test/app.test.js` checks the build, the standard and the board generator (`test/test_rebuild.py`).
+- It runs each browser scenario in `tests/*.cjs` over a stand-in for the artifact runtime (`tests/mock.js`). Each
+  prints lines that must match `tests/expected/<name>.txt`.
+- Run it with `THOUGHTKNOT_CHROME=<path to Chrome> npm run test:ai -- packages/research/test/app.test.js`.
+- Keep helpers out of `test/`: every file there runs as a test. They go in `tests/`.
+
+## Where the rest is
+
+- `SPEC.md` and `spec/`: what the app does, in rebuild order.
+- `BACKLOG.md`: planned work, by stream. `DEVELOPING.md`: which stream owns which module.
+- `THOUGHTKNOT-LESSONS.md`: what the earlier ThoughtKnot taught this app.

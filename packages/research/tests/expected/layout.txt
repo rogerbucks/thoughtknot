@@ -1,0 +1,7 @@
+{"items":["NIST CSF","ISO 27001","CCM"],"notes":[["Look at ISO 27001 for controls",274,24,"ID"]],"layout":{"t1_i1":{"topic":"t1","item":"i1","container":"main","x":24,"y":24,"by":"auto"},"t1_ID":{"topic":"t1","item":"ID","container":"main","x":524,"y":24,"by":"claude"},"t1_ID":{"topic":"t1","item":"ID","container":"main","x":754,"y":24,"by":"claude"}},"feed":true}
+after drag [[474,184]]
+calls 1
+desktop horizontal overflow: false
+phone horizontal overflow: false
+tablet horizontal overflow: false
+errors []

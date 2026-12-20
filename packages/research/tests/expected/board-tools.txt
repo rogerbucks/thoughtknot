@@ -1,0 +1,10 @@
+here Here now: Sam
+note label [ 'Sam' ]
+group true
+after group drag [[[494,350],[194,550]]]
+toast Tidied 4 boxes as a hierarchy picture.Undo
+badge 0
+nav NavigatorEverything in one place: workspaces, pages, publishable pages, containers and elements. Type to focus on a set, for example every page that mentions a word.Workspaces (1)● Test topicPages (0)No pages match.Publishable pages (0)None.Containers (1)Main board BoardElements (2)Fluff policy Not
+order ["s2","s1","s3"]
+outline 1
+errors []
