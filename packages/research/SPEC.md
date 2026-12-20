@@ -29,6 +29,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
 | 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
+| 17 | [Vocabularies](spec/17-vocabularies.md) | A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087. |
 
 ## Keeping this spec current
 

@@ -71,6 +71,23 @@ Both need deep research before they are built. A first-pass design is in place s
 
 **Defined terms system.** A glossary of key terms for standards, frameworks and processes that every research run uses. Options: terms per workspace (today; they drift), one app-wide glossary (one meaning cannot fit every context), a core glossary with workspace overrides, or concept-based entries (ISO 704 and ISO 1087). Proposal: a core glossary built the concept way. Each concept has a preferred name, synonyms, and definitions credited to their source (owner, version, clause) with trust labels. A workspace inherits the core, adds its own terms, and overrides by choosing which definition it prefers, never by copying text. Claude reads the glossary before research, links terms in findings, and proposes new terms as not checked. The core glossary is private unless shared.
 
+### Vocabulary library and mappings (decided)
+
+**Decided by the owner on 20 Dec 2026: a vocabulary library joined by mappings.** This replaces the core glossary proposal above, because businesses use the same words in different ways. Not built until the owner says go.
+
+- Library: named vocabularies (SKOS concept schemes), such as one per standard or per business. Each has an owner, a version and a source, and is private unless shared.
+- A workspace has one home vocabulary plus read-only reference vocabularies. The home one wins when a word is in both.
+- Crosswalks reuse "maps to" with the five strengths. Claude drafts them as not checked, and the owner confirms.
+- One word with two meanings is two concepts with a qualifier, such as "Incident (ISO 27035)". Look-alikes get a "false friend" warning. A picker settles ambiguous words, home vocabulary first; Claude's picks are not checked.
+- Definitions are a short quote plus the clause reference, never the full copyrighted text.
+- Versions: no manual pinning. Each referenced vocabulary follows a policy: Follow latest, Upgrade on review (the default) or Fixed. Upgrade on review proposes the new version with an impact list for the owner to approve. The Library shows one "Upgrades waiting" list.
+- An ontology rule break warns while drafting and blocks Confirm until it is fixed or explained.
+- Stored as a graph. Trees are views through container pages, and a concept may have several parents.
+- Roles per vocabulary: owners approve, allowed editors draft, viewers read and comment. Named editors need sharing by named person, which the app does not have yet (sharing is by role).
+- Every term keeps its source, date and who or what imported it. Public sources can be shared freely. Anything from Obsidian is private and blocked from share and export until the owner releases it.
+- Seed from public vocabularies (such as the NIST glossary) and Obsidian glossary notes, all not checked.
+- Views: Library and Crosswalk. Still offered as separate layers: "is a kind of" with a Tree view, verb domain and range with sub-kinds, and SKOS export.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:
