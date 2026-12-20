@@ -156,6 +156,7 @@ Built: module `50-page-modes`, spec 07 "Page modes". Every page opens in **white
 
 - **Outline:** the page's contents and its sub-pages as an indented outline, built from the page, never kept apart.
 - **Sub-pages on the whiteboard:** built (owner's to-do). Each sub-page shows on its parent's whiteboard as a card or in any page mode, editable in place. A sub-page links back to its parent. Adding a page here makes it a sub-page, with Undo.
+- **Page canvas:** built (owner's bug report). Whiteboard mode is one board for the page: its notes plus a card for each other container and sub-page, moved and resized like notes. Next: link cards to notes, and move cards with the keyboard.
 - **Slides:** the page, then each sub-page in order, one slide at a time, to review all content in sequence (owner's ask). Next: slides for a published set of pages (a shared selection), and one slide per container on very full pages.
 - **Graph:** where the page links to, and what sits just outside its sphere of influence. It is drawn as a radial or
   ego view around the page (see Radial and Ego below).

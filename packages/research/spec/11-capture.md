@@ -1,3 +1,7 @@
+---
+covers: "Speak or type a thought, the Inbox, background breakdown, Undo, and other routes in."
+---
+
 # Capture
 
 Speak or type a train of thought; the app keeps it raw and breaks it down later.

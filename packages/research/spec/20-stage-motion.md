@@ -1,3 +1,7 @@
+---
+covers: "Things that change stage glide to their new place, with the change said in words; reduced motion respected."
+---
+
 # 20. Stage motion
 
 Things that move through steps, stages or states show the move. A thing that changes stage glides from where it was

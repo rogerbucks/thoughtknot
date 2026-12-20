@@ -94,10 +94,10 @@ const fs = require('fs'),
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');
   await p.waitForTimeout(500);
-  await p.waitForFunction(() => document.querySelectorAll('select[aria-label="Show as"]').length >= 2);
-  const sels = await p.$$('select[aria-label="Show as"]');
-  console.log('views', JSON.stringify(await sels[1].$$eval('option', (o) => o.map((x) => x.value))));
-  await sels[1].selectOption('tree');
+  // the new table is a card on the page's whiteboard, with its own Show as
+  const sel = await p.waitForSelector('select[aria-label="Show All items as"]');
+  console.log('views', JSON.stringify(await sel.$$eval('option', (o) => o.map((x) => x.value))));
+  await sel.selectOption('tree');
   await p.waitForTimeout(500);
   console.log('page tree', JSON.stringify(await lines()));
   // Claude reads the tree

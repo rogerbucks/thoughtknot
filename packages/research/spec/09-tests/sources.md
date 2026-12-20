@@ -1,0 +1,4 @@
+- An Obsidian vault folder imports only the chosen folders and tags, with aka, definition, code and wikilinks
+- a second run changes nothing
+- an http address is refused
+- a web source brings records in as not checked.

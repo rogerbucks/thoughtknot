@@ -1,3 +1,7 @@
+---
+covers: "Each tab, the Navigator, side bar and responsive layout."
+---
+
 # Views and navigation
 
 | View | Behaviour |
@@ -73,8 +77,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 ## Page modes: whiteboard, outline, slides and graph
 
-- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Buttons beside the page title switch
-  to **Outline**, **Slides** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to **Outline**,
+  **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
 - **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
@@ -100,10 +104,28 @@ Standards that apply:
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.
 
+### The page whiteboard
+
+- In Whiteboard mode the page's first board fills the page as one canvas. Its notes, links, pictures and drawings
+  work as on any board.
+- The page's other containers and its sub-pages sit on the same canvas as cards. A container card shows the container
+  in its chosen view, so a table can be edited on its card. More on a card offers Export, Comments, Edit, Hide for me
+  and Remove from page.
+- Drag a card's title bar to move it. Drag an edge to resize it. Double-click the title, or press Enter on the card,
+  to open it: a container opens in Focus and a sub-page opens as its own page.
+- Each card's place and size are kept for that page and shared like other board content. A card nobody has moved
+  takes a place in rows below the board's notes.
+- Cards cannot be copied or linked yet. Notes inside a card link as usual.
+- A page with no board keeps its parts one after another. **Make a whiteboard**, beside the page title, adds a board
+  as the page's first container, with Undo.
+- The canvas is a group with an accessible name. Each card is a focusable group named for what it holds
+  (WAI-ARIA 1.2 group role). Exceptions: moving and resizing cards need a pointer for now.
+
 ### Sub-pages on the whiteboard
 
-- In Whiteboard mode, each sub-page shows under the page's containers. By default it is a card with its name and
-  counts. Its name opens it. A sub-page shows "Part of" with a link back to its parent.
+- In Whiteboard mode, each sub-page is a card on the page's canvas, or a list under its containers when the page has
+  no board. By default the card shows its name and counts. Open, or its name, opens it. A sub-page shows "Part of"
+  with a link back to its parent.
 - Each sub-page can be shown in place as its own whiteboard, outline, slides or graph. In place, its containers work
   as on the sub-page itself, so it can be edited there. Rename works there too. The choice is kept per person, in
   this browser, for each parent and sub-page.

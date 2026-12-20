@@ -150,6 +150,15 @@ svg .imgbox.sel rect{stroke:var(--accent);stroke-width:3}
 svg .imgbox .imgerr{display:none;fill:var(--mute)}
 svg .imgbox.broken .imgerr{display:block}
 svg .imgbox.dim{opacity:.22}
+svg .pcard>.pcbg{fill:var(--panel);stroke:var(--line);stroke-width:1}
+svg .pcard>.pchead{fill:var(--bg);cursor:grab}
+svg .pcard>.pctitle{fill:var(--ink);pointer-events:none}
+svg .pcard.sel>.pcbg,svg .pcard:focus-visible>.pcbg{stroke:var(--accent);stroke-width:3}
+svg .pcard:focus{outline:none}
+.pcbody{height:100%;overflow:auto;padding:6px 10px 10px;box-sizing:border-box;font-size:13px;color:var(--ink)}
+.pcbody .pcbar{gap:6px;margin-bottom:6px}
+.pcbody .card{box-shadow:none}
+.pcanvas .pcadd{gap:8px;margin-bottom:8px}
 .imgfocus .imgstage{display:flex;justify-content:center;background:var(--neu);border-radius:8px;padding:10px;margin-bottom:6px}
 .imgfocus .imgpv{max-width:100%;height:auto;touch-action:none;cursor:crosshair}
 .imgfocus .cropsh{fill:rgba(0,0,0,.45)}

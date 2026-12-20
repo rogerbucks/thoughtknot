@@ -1,3 +1,7 @@
+---
+covers: "Every collection and field. Build storage from this."
+---
+
 # Data model
 
 All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms). Ids are random, short and opaque.

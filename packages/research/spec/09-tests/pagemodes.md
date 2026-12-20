@@ -1,0 +1,7 @@
+- A page opens as its whiteboard with a card per sub-page, which can show in place as its whiteboard (editable), outline or slides
+- adding a page here and Move up each have Undo
+- a sub-page links to its parent
+- Outline lists the page and its sub-pages
+- Slides steps through the page and its sub-pages with buttons and keys
+- Graph names the inner and outer rings and lists links out
+- the choice is kept per page.

@@ -1,3 +1,7 @@
+---
+covers: "Theses and assumptions with confidence, what each rests on, and verdicts only a person settles. Blind spots: five kinds of knowing, creative lenses and links to new research areas. Cites ICD 203."
+---
+
 # Theses, assumptions and blind spots
 
 Research rests on statements. Some are set out to be proved or disproved. Others are taken as true so the work can go on. Each is held with more or less confidence, and each can rest on others. This file covers those statements, how sure the research can be of each, and how the app looks for what nobody has thought of yet.
