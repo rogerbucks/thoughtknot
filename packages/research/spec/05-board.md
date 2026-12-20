@@ -21,7 +21,7 @@
 - **Modifier keys**, the same in every drag, named in a hint beside the pointer: none = the default for that container (snap; join or leave a group by where the centre lands); Ctrl or Cmd = place exactly: no snapping and no change of group; Option or Alt = force the move (out of a table, see 06); Option+Shift = a real copy, a new note or item marked "copy, not checked" with a "copy of" link back and a warning that it can drift from the original (standard section 19); Shift = add to the selection on click, or keep the drag on one axis. Dragging never deletes data. Every drop that changes membership, copies or hides names the result in a toast with Undo.
 - **Move to another board** (note dialog): changes the owning board; the note keeps its id, comments and links, and its links move with it. A note never leaves its board by dragging: the canvas extends instead.
 
-## View controls (stream H)
+## View controls
 
 - **Toolbar** above the board: Select, Lasso, Pan, Zoom out, the zoom level, Zoom in, Fit, 100% and Minimise. Zoom steps: 25, 33, 50, 67, 80, 100, 125, 150 and 200%. Fit shows every box. Minimise folds the bar to one button; the choice is a user setting (`boardBar`).
 - **Select** (default tool): dragging on empty space picks every box the rectangle touches. **Lasso**: drawing around boxes picks every box whose centre is inside the shape. Shift, Cmd or Ctrl adds to what is already picked. Shift-click still picks one box at a time. The freehand pointer capture (`freehand()`) is shared with freehand drawing.

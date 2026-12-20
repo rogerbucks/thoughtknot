@@ -2,7 +2,10 @@
 function pill(st){var m={'official':['ok','Official'],'my link':['link','My link'],'not checked':['todo','Not checked']}[st||'not checked']||['todo','Not checked'];return h('span',{class:'pill '+m[0],text:m[1]})}
 function stats(){var off=I.filter(function(i){return i.status==='official'}).length,lk=I.filter(function(i){return i.status==='my link'}).length;return {y:I.length,off:off,lk:lk,x:off+lk,nc:I.length-off-lk}}
 function countLine(){var st=stats();return 'Checked '+st.x+' of '+st.y+' items, '+st.nc+' not checked'}
-function itemById(id){return I.find(function(i){return i.id===id})}
+/* lookups by id use a map per list. Lists are rebuilt, never changed in place, so a map stays true for its list */
+var IDX=new WeakMap();
+function idxOf(list,key){var m=IDX.get(list);if(!m){m=new Map();list.forEach(function(o){var k=key?key(o):o.id;if(!m.has(k))m.set(k,o)});IDX.set(list,m)}return m}
+function itemById(id){return idxOf(I).get(id)}
 function openQs(){return Q.filter(function(q){return q.state!=='answered'})}
 function lastChange(){var m=0;I.concat(R,Q).forEach(function(o){if((o.updatedAt||0)>m)m=o.updatedAt});return m}
 function lastReview(){var m=0;RV.forEach(function(r){if((r.ts||0)>m)m=r.ts});return m}
