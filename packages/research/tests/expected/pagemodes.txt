@@ -1,11 +1,17 @@
-modes ["Whiteboard*","Outline","Graph"]
+modes ["Whiteboard*","Outline","Slides","Graph"]
 whiteboard shows the container true
-modes ["Whiteboard","Outline*","Graph"]
+modes ["Whiteboard","Outline*","Slides","Graph"]
 outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
 container sections gone true
 graph says Security: 2 items inside, 1 sub-page, 1 linked item outside
 graph nodes ["C1 Access control","R1 Data breach","Threats","D1 Vendor contract","Security"]
 links out ["C1 Access control → is required by → D1 Vendor contract (on Suppliers)"]
-kept on return ["Whiteboard","Outline","Graph*"]
-back to whiteboard ["Whiteboard*","Outline","Graph"]
+slide 1 of 2: Security previous off true
+slide shows ["Controls"]
+slide 2 of 2: Threats trail Security
+focus stays on the slide slide
+next off at the end true
+home 1 of 2: Security
+kept on return ["Whiteboard","Outline","Slides*","Graph"]
+back to whiteboard ["Whiteboard*","Outline","Slides","Graph"]
 errors none
