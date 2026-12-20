@@ -7,11 +7,21 @@
  workspace setting (topic.settings.cmDisplay), then 'icon'. */
 var CMMODES=[['icon','Icon'],['link','Title link'],['card','Card']];
 function cmModeName(m){var x=CMMODES.find(function(k){return k[0]===m});return x?x[1]:''}
-function pinThread(root){return [root].concat(CM.filter(function(x){return x.parent===root.id}).sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}))}
+function pinThread(root){root=CM.find(function(x){return x.id===root.id})||root;return [root].concat(CM.filter(function(x){return x.parent===root.id}).sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}))}
 function pinsOn(target,all){return CM.filter(function(x){return x.pin&&x.target===target&&(all||!x.resolved)}).sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)})}
 function cmPage(){return S.view==='pages'&&S.page?PG.find(function(p){return p.id===S.page}):null}
 function cmMode(root,pg){var m=root&&root.display;if(!m&&pg)m=pg.cmDisplay;if(!m)m=wsSet('cmDisplay');return cmModeName(m)?m:'icon'}
 function cmTitle(root){var t=String(root&&root.title||'').trim();if(t)return t;var w=String(root&&root.text||'').trim().split(/\s+/);return trunc(w.slice(0,6).join(' '),48)||'Comment'}
+/* changes to more than one comment run as one journaled change (spec 12): all or nothing, with Undo */
+function cmSetResolved(list,on){
+ function f(x){return on?{resolved:true,resolvedBy:S.me||'',resolvedAt:now()}:{resolved:false}}
+ if(list.length<2)return Promise.all(list.map(function(x){return patch('comments',x.id,f(x))}));
+ return runOps(patchOps(list.map(function(x){return {k:'cms',o:x,f:Object.assign(f(x),{rev:(x.rev||0)+1})}})),on?'resolve a comment thread':'reopen a comment thread');
+}
+function cmDelete(list){
+ if(list.length<2)return Promise.all(list.map(function(x){return del('comments',x.id)}));
+ return runOps(dropOps(list.map(function(x){return {k:'cms',o:x}})),'delete a comment thread').then(function(log){toastUndo('Comment thread deleted.',function(){return undoOps(log)})});
+}
 function cmWho(x){return x.by==='claude'?'Claude':whoName(x.uid)}
 function cmOpen(spec){
  if(spec.pin){var p=CM.find(function(x){return x.id===spec.pin});if(p)modal(cmTitle(p),commentsUI(p.target,'comment on '+cmLabel(p.target),p));return}
@@ -109,14 +119,14 @@ function cmShow(node){
   th.length>shown.length?h('div',{class:'small mute',text:'+'+(th.length-shown.length)+' more'}):null,
   open.length?null:h('div',{class:'small mute',text:'Resolved'}),
   h('div',{class:'frow'},h('button',{class:'btn small primary',type:'button',onclick:function(){cmHide();cmOpen(spec)},text:'Open thread'}),
-   open.length?h('button',{class:'btn small',type:'button',onclick:function(){Promise.all(open.map(function(x){return patch('comments',x.id,{resolved:true,resolvedBy:S.me||'',resolvedAt:now()})})).then(function(){bev('You resolved a comment thread on '+cmLabel(root.target))}).catch(handleErr);cmHide()},text:'Resolve'}):null));
+   open.length?h('button',{class:'btn small',type:'button',onclick:function(){cmSetResolved(open,true).then(function(){bev('You resolved a comment thread on '+cmLabel(root.target))}).catch(handleErr);cmHide()},text:'Resolve'}):null));
  document.body.append(pop);CMP.el=pop;CMP.node=node;
  var r=node.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight,left=Math.max(8,Math.min(r.left,innerWidth-pw-8)),top=r.bottom+6;
  if(top+ph>innerHeight-8)top=Math.max(8,r.top-ph-6);pop.style.left=left+'px';pop.style.top=top+'px';
 }
 function cmNode(t){return t&&t.closest?t.closest('.cmh'):null}
 /* a badge can sit over a box's resize edge, so look under the pointer too */
-function cmAt(e){var n=cmNode(e.target);if(n||!document.elementsFromPoint)return n;var l=document.elementsFromPoint(e.clientX,e.clientY);for(var i=0;i<l.length&&i<6;i++){n=cmNode(l[i]);if(n)return n}return null}
+function cmAt(e){var n=cmNode(e.target);if(n||!document.elementsFromPoint||!isFinite(e.clientX)||!isFinite(e.clientY))return n;var l=document.elementsFromPoint(e.clientX,e.clientY);for(var i=0;i<l.length&&i<6;i++){n=cmNode(l[i]);if(n)return n}return null}
 function cmInPop(t){return !!(t&&t.closest&&t.closest('#cmpop'))}
 document.addEventListener('pointerover',function(e){if(e.pointerType!=='mouse')return;var n=cmAt(e);if(n){clearTimeout(CMP.hideT);clearTimeout(CMP.showT);CMP.showT=setTimeout(function(){if(n.isConnected)cmShow(n)},220)}else if(cmInPop(e.target))clearTimeout(CMP.hideT)});
 document.addEventListener('pointerout',function(e){if(e.pointerType!=='mouse')return;if(!cmAt(e)&&!cmInPop(e.target))return;var to=e.relatedTarget;if(cmInPop(to)||(to&&CMP.node&&CMP.node.contains(to)))return;clearTimeout(CMP.showT);CMP.hideT=setTimeout(cmHide,320)});
