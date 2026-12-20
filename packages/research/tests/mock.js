@@ -630,7 +630,9 @@ window.__calls = [];
                       ? sample
                       : n === 'assets'
                         ? assets
-                        : null,
+                        : n === 'desktop'
+                          ? window.__desktop || null
+                          : null,
       );
     },
   };

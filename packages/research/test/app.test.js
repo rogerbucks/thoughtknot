@@ -26,6 +26,7 @@ export const steady = (out) =>
 // test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
 // research_app_claude_skill. test_research_app_own_requirements proves research_app_own_requirements.
 // test_research_app_spec_standalone proves research_app_spec_standalone.
+// test_research_app_desktop proves research_app_desktop.
 describe('the research app', () => {
   test('app/index.html is generated, not committed, and is what src/ builds', () => {
     const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
@@ -72,7 +73,8 @@ describe('the research app', () => {
     assert.ok(ids.length >= 5, 'section 81 has its requirements');
     const doc = JSON.parse(appDocs()).find((d) => d.path === 'REQUIREMENTS.md');
     assert.ok(doc, 'the app docs carry REQUIREMENTS.md');
-    for (const id of ids) assert.match(doc.text, new RegExp(`^\\| \`${id}\` \\| must \\| .+ \\| \`test_`, 'm'), id);
+    for (const id of ids)
+      assert.match(doc.text, new RegExp(`^\\| \`${id}\` \\| (must|should|may) \\| .+ \\| \`test_`, 'm'), id);
     assert.match(doc.text, /\| written \|$/m);
     assert.ok(
       doc.text.includes('https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor-requirements.md'),
@@ -96,6 +98,15 @@ describe('the research app', () => {
         });
     }
     assert.deepEqual(found, []);
+  });
+
+  test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {
+    const page = build();
+    const tag = /<script type="application\/json" id="claude-artifacts-manifest">(.*?)<\/script>/.exec(page);
+    assert.ok(tag, 'the page has a claude-artifacts-manifest tag');
+    assert.deepEqual(JSON.parse(tag[1]).permissions.sort(), ['menu-bar', 'shortcuts']);
+    const src = readFileSync(join(HERE, 'src/js/79-desktop.js'), 'utf8');
+    assert.match(src, /var DESK_KEY='Alt\+Shift\+N';/);
   });
 
   test('the Obsidian sync core runs on its own, so the Obsidian plugin can load the same file', () => {
