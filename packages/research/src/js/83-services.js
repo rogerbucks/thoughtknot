@@ -3,7 +3,7 @@
  Services are web search through Claude, each connector, and each other site the app loads from.
  The list is private: data/users/<id>/services. Removing a service there stops it at once.
  One gate wraps every route out (aiSample, connCall), so a new feature cannot skip it. */
-var SVC={allow:{},ready:null,live:false,asking:{},queue:Promise.resolve()};
+var SVC={allow:{},saved:{},ready:null,live:false,asking:{},queue:Promise.resolve()};
 var SVC_INFO={web:{name:'Web search through Claude',sends:'Your question and the words Claude searches for. Claude reads the pages it finds.'}};
 function svcPath(){return 'data/users/'+S.me+'/services'}
 function svcInfo(id){
@@ -17,14 +17,14 @@ function svcOk(id){return !!(SVC.allow[id]&&SVC.allow[id].at)}
 function svcStart(){
  if(SVC.ready)return SVC.ready;
  if(!S.me||typeof SH==='undefined'||!SH.raw)return Promise.resolve();
- var path=svcPath(),take=function(sn){SVC.allow=(sn&&sn.exists&&(sn.data()||{}).allow)||{}};
+ var path=svcPath(),take=function(sn){SVC.allow=SVC.saved=(sn&&sn.exists&&(sn.data()||{}).allow)||{}};
  /* a failed read asks again (safe), and the next call tries the read again */
  SVC.ready=SH.raw.doc(path).get().then(take,function(){SVC.ready=null});
  if(!SVC.live){SVC.live=true;try{SH.raw.doc(path).onSnapshot(function(sn){take(sn);render()},function(){})}catch(e){}}
  return SVC.ready;
 }
-/* the list in memory changes only with the stored one: a failed save puts the old list back */
-function svcSave(allow){var prev=SVC.allow;SVC.allow=allow;return SH.raw.doc(svcPath()).set({allow:allow,updatedAt:now()}).catch(function(e){if(SVC.allow===allow)SVC.allow=prev;throw e})}
+/* a failed save puts back the last list the store confirmed, never one that was only in memory */
+function svcSave(allow){SVC.allow=allow;return SH.raw.doc(svcPath()).set({allow:allow,updatedAt:now()}).then(function(){SVC.saved=allow},function(e){if(SVC.allow===allow)SVC.allow=SVC.saved;throw e})}
 function svcRemember(id){var a=Object.assign({},SVC.allow);a[id]={at:now(),name:svcInfo(id).name};return svcSave(a)}
 function svcForget(id){var a=Object.assign({},SVC.allow);delete a[id];return svcSave(a)}
 /* resolves once the person allows the service; rejects if they say no or close the question */
