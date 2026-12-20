@@ -23,7 +23,8 @@ function svcStart(){
  if(!SVC.live){SVC.live=true;try{SH.raw.doc(path).onSnapshot(function(sn){take(sn);render()},function(){})}catch(e){}}
  return SVC.ready;
 }
-function svcSave(allow){SVC.allow=allow;return SH.raw.doc(svcPath()).set({allow:allow,updatedAt:now()})}
+/* the list in memory changes only with the stored one: a failed save puts the old list back */
+function svcSave(allow){var prev=SVC.allow;SVC.allow=allow;return SH.raw.doc(svcPath()).set({allow:allow,updatedAt:now()}).catch(function(e){if(SVC.allow===allow)SVC.allow=prev;throw e})}
 function svcRemember(id){var a=Object.assign({},SVC.allow);a[id]={at:now(),name:svcInfo(id).name};return svcSave(a)}
 function svcForget(id){var a=Object.assign({},SVC.allow);delete a[id];return svcSave(a)}
 /* resolves once the person allows the service; rejects if they say no or close the question */
