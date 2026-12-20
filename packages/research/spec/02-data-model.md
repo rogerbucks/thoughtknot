@@ -43,6 +43,8 @@ Properties: any item may carry `props` {key: value}, free metadata written in th
 
 Multi-record changes: a data-source run (its items, sources, links and the source's last result) and Make a field (the model and every item's values) are each one change through runOps: every write carries its undo, records get `updatedAt` and the next `rev`, a run that fails part way is rolled back, and a finished one offers Undo.
 
+Vault sync: an item written to an Obsidian vault has `vault` {path, hash, base (the synced fields), at, readAt, clash {field: the vault's value}}. An item with content from Obsidian has `obsidian` {at, fields, shareOk {by, at} once the owner clears it for sharing} (see 19).
+
 Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
