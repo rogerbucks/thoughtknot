@@ -1,0 +1,14 @@
+keys ["url:https://a.org/x","doi:10.5555/ab",""]
+query Test topic
+sent only approved words true
+found [["Cloud controls study",true,false],["Example standard",true,false],["Already here",false,true]]
+kept [["Cloud controls study","search","claude","not checked","10.1000/xyz123","cloud control reviews"],["Example standard","search","claude","not checked","","cloud control reviews"],["Old","manual","","","",""]]
+cited ["10.1000/xyz123",["Res, J","Ear, C"],"2024-03-01",true,"Retracted 2025-01 for data errors.","https://repo.example.edu/paper.pdf",true]
+retracted first true
+snap ["https://web.archive.org/web/20250101/https://example.org/std/","2025-01-01","Controls shall be reviewed yearly.","5.2",true]
+quote shown “Controls shall be reviewed yearly.” (5.2)
+asks first [true,true]
+save link https://web.archive.org/save/https://example.net/old/
+services named Claude will read Crossref (with its Retraction Watch data) and Unpaywall.
+nothing official true
+errors []
