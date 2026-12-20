@@ -24,7 +24,7 @@ h1,h2,h3{font-family:var(--display);line-height:1.2;text-wrap:balance;margin:0}
 a{color:var(--link)}
 button,select,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--link);outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){body:not(.full-motion),body:not(.full-motion) *,body:not(.full-motion) *::before,body:not(.full-motion) *::after{animation:none!important;transition:none!important}}
 /* ---------- navigation layout (stream B): always-on tree, orientation-aware panels ---------- */
 /* landscape: tree on the left. Wide screens dock it open (260px) or as a rail (44px); narrower ones keep the rail and open as a drawer */
 #side{position:fixed;z-index:30;box-sizing:border-box;background:var(--bg);overflow:auto}
@@ -85,12 +85,24 @@ body.ts-larger>main,body.ts-larger>header,body.ts-larger>nav,body.ts-larger #sid
 /* browsers without CSS zoom (Firefox before 126): scale the root font instead */
 @supports not (zoom:1){html:has(body.ts-large){font-size:112%}html:has(body.ts-larger){font-size:125%}}
 body.less-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (prefers-reduced-motion:reduce){body:not(.full-motion) *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.more-contrast{--line:#6b6b6b;--mute:#333}
-@media (prefers-contrast:more){body{--line:#6b6b6b;--mute:#333}}
+@media (prefers-contrast:more){body:not(.std-contrast){--line:#6b6b6b;--mute:#333}}
 body.no-minimap .mmwrap{display:none}
-@media (prefers-color-scheme:dark){body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}}
-@media (prefers-color-scheme:dark) and (prefers-contrast:more){body{--line:#8a94a6;--mute:#d0d6e0}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}}
+:root[data-theme="dark"] body.more-contrast{--line:#8a94a6;--mute:#d0d6e0}
+@media (prefers-color-scheme:dark) and (prefers-contrast:more){:root:not([data-theme="light"]) body:not(.std-contrast){--line:#8a94a6;--mute:#d0d6e0}}
+@media (prefers-contrast:more){:root[data-theme="dark"] body:not(.std-contrast){--line:#8a94a6;--mute:#d0d6e0}}
+/* the browser's own text size (Follow my device), set by 39-settings as --tz */
+body.ts-zoom>main,body.ts-zoom>header,body.ts-zoom>nav,body.ts-zoom #side,body.ts-zoom dialog{zoom:var(--tz)}
+/* text spacing: WCAG 2.2 SC 1.4.12 values */
+body.wide-spacing main,body.wide-spacing dialog,body.wide-spacing #side{line-height:1.5;letter-spacing:.12em;word-spacing:.16em}
+body.wide-spacing main p,body.wide-spacing dialog p{margin-bottom:2em}
+body.link-lines a{text-decoration:underline!important;text-underline-offset:2px}
+body.strong-focus :focus-visible{outline:4px solid var(--link)!important;outline-offset:3px;box-shadow:0 0 0 7px var(--panel)}
+/* bigger targets: WCAG 2.2 SC 2.5.5 (44 by 44 CSS px) */
+body.big-targets .btn,body.big-targets select,body.big-targets input:not([type=checkbox]):not([type=radio]),body.big-targets #side a,body.big-targets .tabs button{min-height:44px;min-width:44px}
+body.big-targets input[type=checkbox],body.big-targets input[type=radio]{width:24px;height:24px}
 /* outputs (stream O) */
 .outtext{white-space:pre-wrap;font:inherit;margin:8px 0;background:var(--panel);padding:10px;border-radius:8px}
 .card.out.stale{border-left:4px solid var(--todo)}
@@ -194,6 +206,12 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-out circle{fill:var(--todobg);stroke:var(--todo)}
 .pg-node text{font-size:11px;fill:var(--ink)}
 .pg-centre text{font-weight:600}
+.vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
+/* note languages (84a-translate) */
+.trpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.trpanel .frow{align-items:center;gap:8px}
+.trorig{white-space:pre-wrap;border-left:3px solid var(--line);padding:6px 10px;margin:4px 0 12px}
+svg .note .trmark{fill:var(--accent)}
 /* navigator drag and drop (71a-nav-actions) */
 .trow[draggable="true"]{cursor:grab}
 .trow.dragging{opacity:.45}
