@@ -1,3 +1,7 @@
+---
+covers: "Backup file, daily snapshots, and a checked, planned, journaled restore with Undo that never restores trust."
+---
+
 # Backup and restore
 
 A person can save all their data to one file, and the app keeps daily snapshots. Restore puts data back without breaking the integrity rules in [12](12-integrity-and-security.md).

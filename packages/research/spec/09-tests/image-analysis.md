@@ -1,0 +1,7 @@
+- Analyse picture sends one PNG and saves sentiment, layout with boxes, relations, words, things and data from Claude
+- it saves the palette from the pixels, all not checked, with where they came from
+- it ignores keys Claude was not asked for and shows its strings as text
+- Confirm, Edit and Remove with Undo inside Focus
+- Analyse again keeps confirmed and edited findings
+- a changed crop marks findings
+- a linked picture that does not load saves nothing.

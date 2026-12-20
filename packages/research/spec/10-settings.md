@@ -1,3 +1,7 @@
+---
+covers: "User, workspace and app settings, display presets, precedence and what is deliberately not a setting."
+---
+
 # Settings
 
 Settings is a view of its own (tab "Settings"). Three levels, each saved where it belongs:

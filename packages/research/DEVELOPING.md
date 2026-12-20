@@ -105,8 +105,9 @@ because code there runs after start-up. Spec files: next free is 27.
 2. Shared files (`00`-`04`, `90`, `styles.css`): add new code at the end of the file rather than editing in the middle, so merges stay clean.
 3. `app/index.html` is generated and not committed, so branches never conflict on it. Run `node build.mjs` to make it.
 4. Before pushing: `node build.mjs`, then `THOUGHTKNOT_CHROME=<chrome> npm run test:ai -- packages/research/test/app.test.js`, and the repository checks in docs/agents/HANDBOOK.md.
-5. Update the spec in the same PR: `SPEC.md` is the index, `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
-6. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
+5. Update the spec in the same PR: `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
+6. Never add rows to a shared table. A new area file starts with a `covers` line in its frontmatter. A new browser scenario gets `spec/09-tests/<name>.md`, one short point per line. The build makes the index and the tests table from them. `test/app.test.js` checks that every scenario has its file.
+7. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
 
 ## Where the data lives
 

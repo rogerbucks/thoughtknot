@@ -33,9 +33,52 @@ export function appDocs() {
     .map((f) => `spec/${f}`);
   const paths = ['SPEC.md', ...spec, 'BACKLOG.md', 'DEVELOPING.md'].filter((p) => existsSync(join(HERE, p)));
   const own = ownRequirements();
-  const items = paths.map((p) => `{"path": ${pyJson(p)}, "text": ${pyJson(readFileSync(join(HERE, p), 'utf8'))}}`);
+  const items = paths.map((p) => `{"path": ${pyJson(p)}, "text": ${pyJson(docText(p))}}`);
   if (own) items.splice(1, 0, `{"path": "REQUIREMENTS.md", "text": ${pyJson(own)}}`);
   return `[${items.join(', ')}]`;
+}
+
+/** A spec file's `covers` line, from its frontmatter. */
+function covers(text) {
+  const m = /^---\n(?:.*\n)*?covers: (".*")\n(?:.*\n)*?---\n/.exec(text);
+  return m ? JSON.parse(m[1]) : '';
+}
+
+/** One doc's text as the app shows it. The spec index and the acceptance tests are built from one file per entry.
+ * So parallel work adds a file instead of a row, and never conflicts on a shared table. */
+export function docText(path) {
+  const text = readFileSync(join(HERE, path), 'utf8');
+  if (path === 'SPEC.md') return text.replace('<!-- spec-index -->', () => specIndex());
+  if (path === 'spec/09-acceptance-tests.md') return text.replace('<!-- acceptance-tests -->', () => acceptanceTests());
+  return text;
+}
+
+/** The spec index table: number, title and `covers` line of each area file. */
+export function specIndex() {
+  const rows = readdirSync(join(HERE, 'spec'))
+    .filter((f) => /^\d\d-.*\.md$/.test(f))
+    .sort()
+    .map((f) => {
+      const t = readFileSync(join(HERE, 'spec', f), 'utf8');
+      const title = (/^# (.+)$/m.exec(t) || [, f])[1];
+      return `| ${f.slice(0, 2)} | [${cell(title)}](spec/${f}) | ${cell(covers(t))} |`;
+    });
+  return ['| # | File | What it covers |', '| --- | --- | --- |', ...rows].join('\n');
+}
+
+/** The automated acceptance tests table: one row per file in spec/09-tests, named after its browser scenario. Each
+ * file lists what the test proves, one short point per line. */
+export function acceptanceTests() {
+  const dir = join(HERE, 'spec', '09-tests');
+  const rows = readdirSync(dir)
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((f) => {
+      const lines = readFileSync(join(dir, f), 'utf8').split('\n');
+      const parts = lines.map((l) => l.replace(/^- /, '').trim()).filter(Boolean);
+      return `| ${f.slice(0, -3)} | ${cell(parts.join('; '))} |`;
+    });
+  return ['| Test | Proves |', '| --- | --- |', ...rows].join('\n');
 }
 
 const REQS = join(HERE, '..', '..', 'requirements', 'editor-requirements.md');

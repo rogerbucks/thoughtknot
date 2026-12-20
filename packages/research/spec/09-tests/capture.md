@@ -1,0 +1,8 @@
+- Speak fills the box from dictation and Save keeps the words with a Break down to-do
+- background off waits
+- background on breaks it down into a page with its board, not-checked items, a question, a to-do and a note on the page's board
+- an existing item is placed, not duplicated
+- Undo keeps the item you changed and removes the rest
+- a capture written by another route is picked up
+- a failure keeps the words
+- without dictation the box is for typing.

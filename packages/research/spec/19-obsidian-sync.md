@@ -1,3 +1,7 @@
+---
+covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it. The core the Obsidian plugin shares."
+---
+
 # Two-way sync with Obsidian
 
 A workspace can live in an Obsidian vault as well as in the app. The app writes one note per item. The owner edits the

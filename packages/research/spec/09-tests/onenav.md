@@ -1,0 +1,8 @@
+- Top tabs hidden by default
+- the side bar lists every view and the App group
+- a side bar view link opens the view and is marked as here
+- a container in the tree opens focused (`-f` in the address, one card)
+- Back to page
+- the Focus button
+- browser Back leaves Focus and Forward returns
+- the Show the top tabs too setting brings the tabs back.
