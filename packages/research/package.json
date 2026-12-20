@@ -1,0 +1,11 @@
+{
+  "name": "@thoughtknot/research",
+  "version": "0.10.0",
+  "private": true,
+  "description": "The research app: ThoughtKnot as a Claude artifact. One HTML file, with Claude-driven research, boards, pages and the research board standard built in.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  }
+}

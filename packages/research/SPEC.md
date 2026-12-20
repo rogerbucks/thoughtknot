@@ -1,0 +1,33 @@
+# ThoughtKnot (research board app): product specification
+
+This spec describes the app well enough that a person or an AI could rebuild it on any platform. It is vendor-neutral: where the current build uses a particular runtime, the requirement comes first and the current binding second ("Current build: ...").
+
+Keep it current: see [Keeping this spec current](#keeping-this-spec-current). Planned work is marked **Planned** and links to BACKLOG.md; everything else describes the app as it is on `main`.
+
+## Standards first
+
+Where a published standard already covers a behaviour (WCAG, WAI-ARIA, SKOS, W3C PROV, Pointer Events, platform conventions, file formats), each area file cites it under "Standards that apply" and lists only the exceptions. A rebuild follows the cited standard except where an exception says otherwise. New behaviour does the same: cite the standard if one applies, and spell out only what differs.
+
+## Read in this order
+
+Load only what the task needs. Files 01 and 02 are needed for any rebuild; the rest are one area each.
+
+| # | File | What it covers |
+| --- | --- | --- |
+| 01 | [Purpose, principles and concepts](spec/01-purpose-and-invariants.md) | Read first. What the app is for, the rules no build may break, and the vocabulary. |
+| 02 | [Data model](spec/02-data-model.md) | Every collection and field. Build storage from this. |
+| 03 | [Research, trust and the sharing gate](spec/03-research-and-trust.md) | Trust labels in practice, the research loop and the gate checks. |
+| 04 | [AI interactions](spec/04-ai.md) | Tools the AI may use, model tiers, rule check and fix, comment replies. |
+| 05 | [Board behaviour](spec/05-board.md) | The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing and the drag modifier keys. |
+| 06 | [Pages, containers and views](spec/06-pages-and-containers.md) | How pages show containers, view kinds, Kanban and the spatial view. |
+| 07 | [Views and navigation](spec/07-views-and-navigation.md) | Each tab, the Navigator, side bar and responsive layout. |
+| 08 | [Privacy, sharing and export](spec/08-privacy-sharing-export.md) | Private storage, sharing in the app and through shared copies, moving old data; splitting and merging workspaces; planned export. |
+| 09 | [Acceptance tests](spec/09-acceptance-tests.md) | Automated and manual tests a rebuild must pass. |
+| 10 | [Settings](spec/10-settings.md) | User, workspace and app settings, display presets, precedence and what is deliberately not a setting. |
+
+## Keeping this spec current
+
+- A PR that changes `src/` must change `SPEC.md` or a file in `spec/` in the same PR. CI enforces it (`check_spec.py`). For a change with no behaviour impact (refactor, typo), put `[spec: no change]` in a commit message on the branch.
+- New behaviour goes in the section it belongs to, with its rules stated so they can be tested.
+- When a planned item is built, replace **Planned** with the behaviour as built.
+- Keep each area file under about 300 lines. Split an area into two files rather than let one grow.

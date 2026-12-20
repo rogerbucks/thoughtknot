@@ -1,0 +1,62 @@
+// The research app's own checks (packages/research). The built page must be what src/ builds. The standard, the app
+// and the board must agree (rebuild.py --check), and the generator's unit tests must pass. Each browser scenario in
+// tests/ must print what tests/expected/ holds. The scenarios drive the built page over a mock of the artifact
+// runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build, TARGET } from '../build.mjs';
+import { findChrome } from '../../../scripts/chrome.mjs';
+
+const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SCENARIOS = join(HERE, 'tests');
+
+/** A scenario's printout with what changes from run to run (trailing spaces, times, generated ids) made constant. */
+export const steady = (out) =>
+  out
+    .replace(/[ \t]+$/gm, '')
+    .replace(/\d{13}/g, 'TIME')
+    .replace(/(?<![0-9a-z])(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{10}(?![0-9a-z])/g, 'ID');
+
+describe('the research app', () => {
+  test('app/index.html is what src/ builds', () => {
+    assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
+  });
+
+  test('the standard, the app and the board agree (rebuild.py --check)', () => {
+    execFileSync('python3', [join(HERE, 'rebuild.py'), '--check'], { stdio: 'pipe' });
+  });
+
+  test("the board generator's unit tests pass", () => {
+    execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
+  });
+});
+
+describe('the research app in a real browser', () => {
+  let chrome, why;
+  try {
+    chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
+  } catch {
+    why = 'no Chrome found here (set THOUGHTKNOT_CHROME): the scenarios run in CI';
+    if (process.env.GITHUB_ACTIONS) throw new Error('CI must run the research app scenarios, and found no Chrome');
+    console.warn(why);
+  }
+  const names = readdirSync(SCENARIOS)
+    .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
+    .map((f) => f.slice(0, -4))
+    .sort();
+  for (const name of names)
+    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, () => {
+      const out = execFileSync(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
+        encoding: 'utf8',
+        timeout: 170_000,
+        env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
+      });
+      const want = join(SCENARIOS, 'expected', `${name}.txt`);
+      assert.ok(existsSync(want), `no expected output for ${name}`);
+      assert.equal(steady(out), readFileSync(want, 'utf8'));
+    });
+});

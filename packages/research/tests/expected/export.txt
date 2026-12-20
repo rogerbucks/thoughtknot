@@ -1,0 +1,10 @@
+files ["Test topic.md","Test topic.html","Test topic.csv"]
+md has count line true
+md escapes pipe true
+md version once true
+snapshot leaves out plan and internal page true
+html escaped true
+csv quoted "Policy, ""draft"" | v2 (P1)",document,official,"Acme, v2"
+page file Summary.md true
+copy box SUMMARY
+errors []

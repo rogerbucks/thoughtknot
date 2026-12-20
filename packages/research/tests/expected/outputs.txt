@@ -1,0 +1,10 @@
+tab true
+audiences [["Executive","brief",false,true],["Auditor","full",true,false]]
+outputs [["Auditor brief",2,false],["Executive brief",1,true]] writes 2
+summary All 2 current.
+after change 1 of 2 out of date. Rebuild touches only those. | [
+  'Facts 1 changed since it was written.',
+  'Why this shape: Status first.'
+]
+after rebuild All 2 current. writes 3 outputs 2
+errors []

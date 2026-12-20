@@ -32,6 +32,9 @@ export default defineConfig([
       'packages/claude-code/mod/',
       // the desktop app's Rust build, with the scripts Tauri writes into it
       'packages/app/src-tauri/',
+      // the research app's modules are joined into one closure by its build, so none parses alone as a module. They are
+      // linted once each is converted to TypeScript (packages/research/GUIDE.md); its tests and build run in Node
+      'packages/research/',
     ],
   },
   ...obsidianmd.configs.recommended,

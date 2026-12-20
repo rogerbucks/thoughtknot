@@ -1,0 +1,12 @@
+legacy banner true
+after move: private topics old1,t1 legacy | banner ""
+label Private
+part: shared items i1 stub {"name":"Test topic","stub":true,"sharedBy":"u1","createdAt":1,"updatedAt":TIME} private items oi
+label Partly shared
+unshared: shared items "" stubs "" private items i1,oi
+shared: topics t1 items i1 private topics old1 sharedBy u1
+label Shared
+private again: topics old1,t1 shared "|"
+copy saved tx|ix ack [{"rb":"ack","seq":0,"ok":true,"count":2}]
+copy resync Sent topic v2| topic shown Sent topic v2,Test topic
+errors []

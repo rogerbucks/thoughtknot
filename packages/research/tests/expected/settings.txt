@@ -1,0 +1,17 @@
+new user wide side-on side-pin opens on #overview-tt1
+new user narrow side-on side-pin
+click away keeps it side-on side-pin
+after unpin side-on Pin
+unpinned closes on click away side-mini
+saved false
+sections [
+  'Your settings',
+  'Display',
+  'Workspace settings: Test topic',
+  'App settings'
+]
+workspace cap saved 5
+queue says 0 of 5 open
+export primary Table (.csv)
+preset large more true true view still #settings
+errors []
