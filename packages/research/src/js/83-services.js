@@ -3,7 +3,7 @@
  Services are web search through Claude, each connector, and each other site the app loads from.
  The list is private: data/users/<id>/services. Removing a service there stops it at once.
  One gate wraps every route out (aiSample, connCall), so a new feature cannot skip it. */
-var SVC={allow:{},ready:null,asking:{}};
+var SVC={allow:{},ready:null,live:false,asking:{},queue:Promise.resolve()};
 var SVC_INFO={web:{name:'Web search through Claude',sends:'Your question and the words Claude searches for. Claude reads the pages it finds.'}};
 function svcPath(){return 'data/users/'+S.me+'/services'}
 function svcInfo(id){
@@ -18,8 +18,9 @@ function svcStart(){
  if(SVC.ready)return SVC.ready;
  if(!S.me||typeof SH==='undefined'||!SH.raw)return Promise.resolve();
  var path=svcPath(),take=function(sn){SVC.allow=(sn&&sn.exists&&(sn.data()||{}).allow)||{}};
- SVC.ready=SH.raw.doc(path).get().then(take,function(){});
- try{SH.raw.doc(path).onSnapshot(function(sn){take(sn);render()},function(){})}catch(e){}
+ /* a failed read asks again (safe), and the next call tries the read again */
+ SVC.ready=SH.raw.doc(path).get().then(take,function(){SVC.ready=null});
+ if(!SVC.live){SVC.live=true;try{SH.raw.doc(path).onSnapshot(function(sn){take(sn);render()},function(){})}catch(e){}}
  return SVC.ready;
 }
 function svcSave(allow){SVC.allow=allow;return SH.raw.doc(svcPath()).set({allow:allow,updatedAt:now()})}
@@ -29,25 +30,32 @@ function svcForget(id){var a=Object.assign({},SVC.allow);delete a[id];return svc
 function svcAllow(id,why){
  return svcStart().then(function(){return svcOk(id)?null:svcAsk(id,why)});
 }
+/* questions show one at a time, in their own dialog, so they never replace or close another dialog */
 function svcAsk(id,why){
  if(SVC.asking[id])return SVC.asking[id];
+ var p=SVC.queue.then(function(){return svcOk(id)?null:svcShow(id,why)});
+ SVC.queue=p.catch(function(){});
+ SVC.asking[id]=p;
+ var clear=function(){delete SVC.asking[id]};p.then(clear,clear);
+ return p;
+}
+function svcShow(id,why){
  var info=svcInfo(id);
- var p=new Promise(function(ok,no){
-  var done=false,end=function(yes,keep){if(done)return;done=true;dlg.removeEventListener('close',onClose);if(dlg.open)dlg.close();
+ return new Promise(function(ok,no){
+  var d=h('dialog',{class:'svcdlg','aria-label':'Allow '+info.name+'?'}),done=false;
+  var end=function(yes,keep){if(done)return;done=true;if(d.open)d.close();d.remove();
    if(!yes)return no(new Error(info.name+' was not allowed, so nothing was sent.'));
-   (keep?svcRemember(id).catch(function(){}):Promise.resolve()).then(function(){ok()})};
-  var onClose=function(){end(false)};
+   if(!keep)return ok();
+   svcRemember(id).catch(function(){toast('Allowed this time, but your choice was not saved. It will ask again.')}).then(function(){ok()})};
   var b=function(t,cls,fn){return h('button',{class:'btn'+(cls?' '+cls:''),type:'button',text:t,onclick:fn})};
-  modal('Allow '+info.name+'?',h('div',{class:'svcask'},
+  d.append(h('div',{class:'dbox'},h('div',{class:'dhead'},h('h2',{text:'Allow '+info.name+'?'})),
    h('p',{text:(why?why+' ':'')+'This reaches '+info.name+', outside ThoughtKnot.'}),
    info.sends?h('p',{class:'small mute',text:'What goes there: '+info.sends}):null,
    h('p',{class:'small mute',text:'Only you can allow this, for yourself. You can remove it any time in Settings.'}),
    h('div',{class:'frow'},b("Don't allow",'',function(){end(false)}),b('Allow once','',function(){end(true,false)}),b('Always allow','primary',function(){end(true,true)}))));
-  dlg.addEventListener('close',onClose);
+  d.addEventListener('close',function(){end(false)});
+  document.body.append(d);d.showModal();
  });
- SVC.asking[id]=p;
- var clear=function(){delete SVC.asking[id]};p.then(clear,clear);
- return p;
 }
 /* every Claude call that searches the web asks first */
 var svcAiSample=aiSample;
