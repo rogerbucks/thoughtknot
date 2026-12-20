@@ -342,8 +342,8 @@ add it.
 
 #### The board tool
 
-- `board` draws a whiteboard kept in a note, with every item where it was put (mcp_app_board). Such a whiteboard is a
-  gql block whose graph line says `BOARD`.
+- `src/mcp-board.ts` — `board` draws a whiteboard kept in a note, with every item where it was put
+  (mcp_app_board). Such a whiteboard is a gql block whose graph line says `BOARD`.
 - It passes the same gate and writes nothing. It picks a board by name when a note holds several.
 - The model is told the board's outline, fenced as data. The page draws it as it draws `show`.
 - The research app's Export writes such a note ("Board note for Claude chat").

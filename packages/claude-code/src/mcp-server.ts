@@ -11,22 +11,12 @@
 // - Only a client that draws MCP Apps' pages is offered `decide`, `answer`, `keep` or a key. No other has a page to press
 //   in (outside_write_needs_press). No note in a hidden folder, such as .trash, opens (host_opens_no_hidden_note).
 // - The drawing and the rules are the core's and claude-present.ts's: the same as the mod (mcp_app_one_core).
-import {
-  boardOf,
-  boardOutline,
-  boardSvg,
-  claudeGate,
-  gqlBlocks,
-  pickOut,
-  readBoard,
-  settingsFrom,
-  trimTrailingSlashes,
-  word,
-} from '@thoughtknot/core';
+import { claudeGate, pickOut, settingsFrom, trimTrailingSlashes, word } from '@thoughtknot/core';
 import type { DecisionAsk, Palette, PresentStep } from '@thoughtknot/core';
 import { Asking } from './claude-decide.ts';
 import { decideThrough } from './claude-decide.ts';
-import { firstDrawing, gated, noteData, pickedView, presentThrough, showThrough } from './claude-present.ts';
+import { firstDrawing, pickedView, presentThrough, showThrough } from './claude-present.ts';
+import { boardThrough } from './mcp-board.ts';
 import type { StagePorts } from './claude-present.ts';
 import { recordInto } from './claude-record.ts';
 import type { Laid } from './graphviz-process.ts';
@@ -142,15 +132,8 @@ export const TOOLS = [
   },
   {
     name: 'board',
-    description:
-      'Draw a whiteboard kept in a note (a gql block whose graph line says BOARD) in the chat, every item where it ' +
-      'was put. Name the board when the note holds more than one. Nothing in the note changes. A note above your ' +
-      'level is refused with the reason.',
-    inputSchema: {
-      type: 'object',
-      properties: { note: NOTE, board: { type: 'string', description: 'The board, by its graph name.' } },
-      required: ['note'],
-    },
+    description: 'Draw a whiteboard kept in a note (a BOARD block) as laid out; name one when there are several.',
+    inputSchema: { type: 'object', properties: { note: NOTE, board: { type: 'string' } }, required: ['note'] },
     _meta: LINK,
   },
   {
@@ -277,8 +260,11 @@ export class McpServer {
     // with no page to press in, nothing can be the person's own answer or keep: the call is refused with the reason
     if (typeof name === 'string' && PAGE_TOOLS.includes(name) && !this.#showsPage)
       return text(word('mcp.needs-page', { name }), true);
-    if (name === 'show') {
-      const shown = await showThrough(this.#stage(), args);
+    if (name === 'show' || name === 'board') {
+      // a board is drawn as laid out, a graph by the layout; each comes back as the same kind of view
+      const shown = await (name === 'show'
+        ? showThrough(this.#stage(), args)
+        : boardThrough(this.#stage(), args, this.#ports.palette));
       if (!shown.view) return text(shown.text, true);
       return this.#forPage({ ...text(shown.text), structuredContent: { kind: 'show', view: shown.view } });
     }
@@ -331,11 +317,6 @@ export class McpServer {
         structuredContent: { kind: 'decide', view: shown.view, question: got.ask.question, options: got.ask.options },
         _meta: { [KEY_META]: key },
       };
-    }
-    if (name === 'board') {
-      const drawn = await boardThrough(this.#stage(), args, this.#ports.palette);
-      if (!drawn.view) return text(drawn.text, true);
-      return this.#forPage({ ...text(drawn.text), structuredContent: { kind: 'show', view: drawn.view } });
     }
     if (name === 'answer' || name === 'keep') return this.#fromPage(name, args);
     return text(word('mcp.no-tool', { name: String(name) }), true);
@@ -415,56 +396,4 @@ export class McpServer {
         return { jsonrpc: '2.0', id, error: { code: -32601, message: 'No such method.' } };
     }
   }
-}
-
-/** The view a board is drawn as on the page: the same shape as a graph's, so the page draws it the same way. */
-export interface BoardView {
-  title: string;
-  svg: string;
-  alt: string;
-  lines: string[];
-  label: string;
-}
-
-/**
- * `board` (mcp_app_board): a note's board, past the same gate as every note, drawn as laid out. It moves nothing and
- * writes nothing. What reaches the model is the board's outline, fenced as data (tool_result_is_data).
- */
-export async function boardThrough(
-  ports: StagePorts,
-  input: unknown,
-  palette: Palette,
-): Promise<{ text: string; view?: BoardView }> {
-  const i = (input ?? {}) as Record<string, unknown>;
-  if (typeof i.note !== 'string' || !i.note.trim()) return { text: word('cc.usage') };
-  const path = i.note.trim();
-  const got = await gated(ports, path);
-  if ('text' in got) return got;
-  const boards = gqlBlocks(got.note)
-    .map((b) => ({ text: b.text, head: boardOf(b.text) }))
-    .filter((b): b is { text: string; head: { name: string; on: string | null } } => b.head !== null);
-  if (!boards.length) return { text: word('mcp.no-board', { note: path }) };
-  const names = boards.map((b) => b.head.name);
-  const wanted = typeof i.board === 'string' && i.board.trim() ? i.board.trim() : null;
-  const picked = wanted === null ? boards[0] : boards.find((b) => b.head.name === wanted);
-  if (!picked)
-    return { text: word('mcp.no-such-board', { note: path, board: wanted ?? '', boards: names.join(', ') }) };
-  const read = readBoard(picked.text);
-  const board = read.board;
-  const lines = boardOutline(board).map((l) => `${'  '.repeat(l.depth)}${l.said}`);
-  const label = word('board.title', { name: board.name });
-  const said = [
-    word('mcp.board-shown', {
-      board: board.name,
-      items: board.items.length,
-      links: board.connectors.length,
-      data: noteData(lines.join('\n')),
-    }),
-    read.problems.length ? word('mcp.board-problems', { count: read.problems.length }) : '',
-    names.length > 1 ? word('mcp.board-others', { boards: names.filter((n) => n !== board.name).join(', ') }) : '',
-  ];
-  return {
-    text: said.filter(Boolean).join(' '),
-    view: { title: board.name, svg: boardSvg(board, palette), alt: lines.join('. '), lines, label },
-  };
 }
