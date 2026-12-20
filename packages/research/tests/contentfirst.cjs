@@ -21,6 +21,17 @@ const fs = require('fs');
       return Math.round(((Math.min(navTop, innerHeight) - top) / innerHeight) * 100) >= 75;
     });
   const shown = (p, sel) => p.$$eval(sel, (x) => x.filter((e) => e.getBoundingClientRect().height > 0).length);
+  // open the page; the app's own first address change can undo an early one, so ask again until the page shows
+  const openPage = (p) =>
+    p.waitForFunction(
+      () => {
+        if (document.querySelector('#view .cf-head')) return true;
+        location.hash = '#pages-tt1-pp1';
+        return false;
+      },
+      null,
+      { polling: 500 },
+    );
   const run = async (name, viewport, touch) => {
     const ctx = await b.newContext({ viewport, hasTouch: touch, isMobile: touch });
     const p = await ctx.newPage();
@@ -38,9 +49,8 @@ const fs = require('fs');
       S.containers = { k1: { topic: 't1', name: 'Notes', kind: 'board', filter: {} } };
       S.pages = { p1: { topic: 't1', name: 'Market sizing', containers: ['k1'], at: 1 } };
       ['containers', 'pages'].forEach(__emit);
-      location.hash = '#pages-tt1-pp1';
     });
-    await p.waitForSelector('#view .cf-head');
+    await openPage(p);
     console.log(name, 'lean by default', await p.evaluate(() => document.body.classList.contains('cf-lean')));
     console.log(name, 'header is one row', await p.$eval('header.top', (e) => e.getBoundingClientRect().height <= 60));
     console.log(name, 'content gets 75% of the first screen', await share(p));
@@ -89,9 +99,8 @@ const fs = require('fs');
     __store.containers = { k1: { topic: 't1', name: 'Notes', kind: 'board', filter: {} } };
     __store.pages = { p1: { topic: 't1', name: 'Market sizing', containers: ['k1'], at: 1 } };
     ['containers', 'pages'].forEach(__emit);
-    location.hash = '#pages-tt1-pp1';
   });
-  await p.waitForSelector('#view .cf-toolbtn');
+  await openPage(p);
   await p.click('#view .cf-toolbtn');
   await p.waitForFunction(() => !document.body.classList.contains('cf-lean'));
   console.log('storage blocked: Tools still shows page tools', (await shown(p, '#view .cf-hide')) > 0);
