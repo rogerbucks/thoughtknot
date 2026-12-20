@@ -59,6 +59,9 @@ See spec/17.
 - `released` marks an Obsidian concept the owner allowed to share.
 - A workspace may hold `vocabs` {home, refs [{id, policy, version, at}]}. The policy is follow, review or fixed.
 - An item may carry `term`, the id of the concept it means.
+- A link may carry `ontoWhy`, a person's reason for an exception to a link rule.
+- A model kind may carry `parent`, the kind it is a sub-kind of.
+- A concept in the Research kinds vocabulary carries `kindId`, the kind it describes.
 - A crosswalk link is a `relations` record with label `maps to` or `differs from`, joining concepts in two vocabularies.
 
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.
