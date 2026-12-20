@@ -94,7 +94,7 @@ This app already has: board, table, list, indented list, graph, Kanban and spati
 
 ### Page views
 
-Every page opens in **whiteboard** view. Two more views of the same page sit one click away:
+Built: module `50-page-modes`, spec 07 "Page modes". Every page opens in **whiteboard** view. Two more views of the same page sit one click away:
 
 - **Outline:** the page's contents and its sub-pages as an indented outline, built from the page, never kept apart.
 - **Graph:** where the page links to, and what sits just outside its sphere of influence. It is drawn as a radial or

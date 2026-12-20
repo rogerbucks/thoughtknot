@@ -77,8 +77,8 @@ function drawSide(){
    if(pk.length||!nq)kids.push(node('pg:'+t.id,'Pages',function(){go('pages')},S.view==='pages'&&!S.page,pgs.length===1?'1 page':(pgs.length?pgs.length+' pages':'none yet'),pk,S.view==='pages'));
    var loose=allCs().filter(function(c){return c.id!=='main'&&!pagesShowing(c.id).length&&(navMatch(nq,c.name)||(nq&&c.kind!=='kanban'&&elemsOf(c).items.some(function(i){return navMatch(nq,i.name)})))});
    if(loose.length||(!nq&&CN.length))kids.push(node('cs:'+t.id,'Containers',function(){go('containers')},S.view==='containers',loose.length?loose.length+' not on a page':null,loose.map(function(c){return node('c:'+c.id,c.name,function(){go('containers')},false,VIEWKINDS[c.kind]||c.kind)}),S.view==='containers'));
-   var vk=SIDE_VIEWS.filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))}).map(function(v){return node('v:'+v,viewLabel(v),function(){go(v)},S.view===v,v==='plan'&&P.length?P.length+' open':null)});
-   if(vk.length)kids.push(node('vs:'+t.id,'Views',function(){go('overview')},false,null,vk,SIDE_VIEWS.indexOf(S.view)>=0));
+   var vk=sideViews().filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))}).map(function(v){return node('v:'+v,viewLabel(v),function(){go(v)},S.view===v,v==='plan'&&P.length?P.length+' open':null)});
+   if(vk.length)kids.push(node('vs:'+t.id,'Views',function(){go('overview')},false,null,vk,sideViews().indexOf(S.view)>=0));
   }else kids=pk;
   if(nq&&!cur&&!pk.length&&!navMatch(nq,t.name))return null;
   return node('w:'+t.id,t.name,function(){if(!cur){S.topicId=t.id;save();render()}},cur&&!kids.length,cur?'current':null,kids,cur);
@@ -103,7 +103,10 @@ function pinSide(on,quiet){if(typeof saveUser!=='function')return;saveUser({pinN
 
 /* ---------- one navigation (stream J): every view is in the side bar, so the top tabs are hidden
  unless the person turns them back on in Settings (topTabs) ---------- */
-var SIDE_VIEWS=['overview','nav','data','research','claude','review','outputs','decisions','plan','rules'];
+var SIDE_VIEWS=['overview','inbox','nav','search','data','feeds','research','claude','review','outputs','decisions','plan','rules'];
+var TREE_VIEWS=['map','pages','containers'];
+// The side bar is the only navigation, so any view a module adds to VIEWNAMES and no list names still gets a link.
+function sideViews(){return SIDE_VIEWS.concat(VIEWNAMES.filter(function(v){return SIDE_VIEWS.indexOf(v)<0&&APP_VIEWS.indexOf(v)<0&&TREE_VIEWS.indexOf(v)<0}))}
 var APP_VIEWS=['docs','how','settings'];
-function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings'};return lab[v]||(a?a.textContent:v)}
+function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings',search:'Search',inbox:'Inbox',feeds:'Data sources'};return lab[v]||(a?a.textContent:v)}
 function oneNav(){var b=document.body;if(!b)return;var tabs=typeof userSet==='function'?!!userSet('topTabs'):false;b.classList.toggle('one-nav',!tabs)}

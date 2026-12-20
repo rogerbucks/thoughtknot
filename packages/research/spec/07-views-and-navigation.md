@@ -19,15 +19,21 @@
 | Inbox | Captured thoughts for this workspace, newest first, with state (waiting, breaking down, broken down, failed, undone, reviewed), what each breakdown made and skipped, the original words, and actions: Mark reviewed, Undo breakdown, Break down again, Delete. A switch turns background breakdown on or off (a user setting). The tab badge counts thoughts waiting. **+ Thought** in the header and Alt+N open the capture dialog from any view. |
 | .Rules | Standard rules plus workspace rules, reading order, contradiction check, one-click fix. |
 | How it works | The full standard, searchable. |
-| App docs | The app's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes (DEVELOPING.md), embedded at build time so they match the repo for this version. Read-only. A search box narrows the list of docs and, inside the open doc, the table rows that match. Relative `.md` links open the linked doc in place. |
+| App docs | The app's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes (DEVELOPING.md), embedded at build time so they match the repo for this version. Read-only. Requirements lists the app's own requirements (spec section 81 of the repository's requirements) with the tests that prove each one and their status, and links to GitHub to propose a change. A search box narrows the list of docs and, inside the open doc, the table rows that match. Relative `.md` links open the linked doc in place. |
 
 Table containers add a column for each typed field and property their rows use (fields first, at most 8).
 
 A side bar (Navigator) shows on wide screens and as a drawer on narrow ones: filter, Focus (dims non-matching boxes on the board), workspaces, a board minimap (click to jump), page tree, containers. **Planned (stream B):** always-on tree, auto-minimise, orientation-aware placement. Browser Back and Forward move through views, workspaces, pages and the selected element: the address fragment records them as `view-t<topic>-p<page>-s<selected>` (letters, digits and hyphens only, the form Claude artifacts pass on). A move you make adds a history entry; a default the app fills in (the workspace or page picked when none was named) replaces the current entry. Back closes an open dialog. Old links such as `#map` still work.
 
-**One navigation (stream J).** The side bar is the app's only navigation. Under the current workspace it lists Board, Pages (with each page's containers), Containers and a Views group (Overview, Navigator, Master data, Research, Ask Claude, Review, Outputs, Decisions when present, .Plan with its open count, .Rules). An App group lists App docs, How it works and Settings. The top tabs are hidden; the user setting "Show the top tabs too" (`topTabs`, default off) brings them back. The main area shows one view at a time.
+**One navigation (stream J).** The side bar is the app's only navigation. Under the current workspace it lists Board, Pages (with each page's containers), Containers and a Views group (Overview, Inbox, Navigator, Search, Master data, Data sources, Research, Ask Claude, Review, Outputs, Decisions when present, .Plan with its open count, .Rules). A view a module adds that no list names joins the Views group. So every view stays reachable with the top tabs hidden. An App group lists App docs, How it works and Settings. The top tabs are hidden; the user setting "Show the top tabs too" (`topTabs`, default off) brings them back. The main area shows one view at a time.
 
 **Focus.** Every container on a page has a Focus button. Focus shows that container alone in the main area with a Back to page button, its Show as choice, Export, Comments and Edit. The address records it (`-f<container>`), so browser Back leaves Focus and Forward returns. Clicking a container in the side bar tree opens it focused. Inline editing on the page keeps working without Focus.
+
+**Context menu.** A menu of actions that fit what was pressed opens on right-click. On touch, a long-press of about half a second opens it. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
+
+A box offers edit, connect, pick, comments, hide for me and copy text. A note can also be deleted. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
+
+A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
 **Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
 
@@ -50,3 +56,23 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - With a Navigator filter typed, the Pages section offers **Add action for these n pages**, which saves the filter on the action.
 - Claude's `add_plan` tool takes an optional page (name, with subpages), item (name or code) or workspace flag, and refuses an unknown page or item.
 - Badges are buttons with an accessible name that says the count and place (WAI-ARIA button pattern); on the board they are drawn in the box and the box dialog carries the actions.
+
+## Page modes: whiteboard, outline and graph
+
+- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Two buttons beside the page title switch
+  to **Outline** or **Graph**. One mode shows at a time.
+- **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
+  It is built from the page every time and never saved apart from it.
+- **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
+  sub-pages themselves. The outer ring holds items outside the page that a relation links to.
+- Under the graph, **Links out of this page** lists each such link with the pages the outside item sits on.
+- The mode is a view choice for one person and one page, kept in this browser (`rb.pmode`). It changes no data.
+- Module `50-page-modes` wraps the Pages view. Focus on a container is unchanged.
+
+Standards that apply:
+
+- The mode buttons are toggle buttons with `aria-pressed` (WAI-ARIA Authoring Practices, Button pattern). Exceptions:
+  none.
+- The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
+  same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
+  is complete.

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 4 rules and 3 tests, with 8 links. A test shared by two sections is listed
+This section holds 5 rules and 4 tests, with 10 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -17,7 +17,7 @@ in the first.
 // Things is the knowledge graph: the things and the links between them.
 section 81 is a Section with num: "81", title: "The research app: ThoughtKnot inside Claude"
 
-research app one file is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must be built from packages/research/src into one HTML page that runs as a Claude artifact, and the page kept in the repository must be the one its sources build (packages/research/SPEC.md)."
+research app one file is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must be built from packages/research/src into one HTML page that runs as a Claude artifact, and that page must be generated from its sources, never committed, so it cannot differ from them (packages/research/SPEC.md)."
 research app one file -> section 81 : part of
 research app one file -> test research app build : proved by
 
@@ -33,8 +33,13 @@ research app claude skill is a Requirement with section: "81", slice: 10, level:
 research app claude skill -> section 81 : part of
 research app claude skill -> test research app claude skill : proved by
 
+research app own requirements is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must show its own requirements, from this file at build time, each with the tests that prove it and their status, and link to where a change is proposed (packages/research/SPEC.md)."
+research app own requirements -> section 81 : part of
+research app own requirements -> test research app own requirements : proved by
+
 // the tests that prove them
-test research app build is a Test with proves: "the research app page in the repository is what its sources build, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: written
+test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
+test research app own requirements is a Test with proves: "the research app embeds every section 81 requirement with its tests, their status and a link to propose a change", file: packages/research/test/app.test.js, where: repo, status: written
 ```
