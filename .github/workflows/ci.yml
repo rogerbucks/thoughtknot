@@ -49,12 +49,13 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
         run: node scripts/ci-plan.mjs --base "$BASE"
       # Whether the coverage shards below will run the whole suite: they do when a package (or the coverage ratchet)
-      # changed. They are told the same way, so this must read the same files as theirs.
+      # changed. They are told the same way, so this must read the same files as theirs. The research app is left out:
+      # no coverage figure measures it, and nothing measured imports it, so its own tests are enough there.
       - id: coverage
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
 
   # The suite, its test files split over six machines that run at once, so a run takes about a minute, not five. Each
   # prints only its failures; the full report of a failed one is kept as the run's artifact. The test job below stands
@@ -200,7 +201,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
       - if: steps.touched.outputs.run == 'true'
         run: npm ci
       # each share gets the same 8 GB ceiling the suite's shards get
@@ -238,7 +239,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
       - if: steps.touched.outputs.run == 'true' && needs.coverage-shard.result != 'success'
         run: |
           echo "A share of the suite failed or did not finish, so its coverage means nothing."

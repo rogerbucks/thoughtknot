@@ -1,3 +1,7 @@
+---
+covers: "Notes edited as they look, Markdown kept as the stored form, and what keeps it safe."
+---
+
 # WYSIWYG note editing
 
 Notes are stored as Markdown. While a note is edited in place, the Markdown shows formatted and is edited as it looks.

@@ -1,0 +1,15 @@
+- Master data shows Vocabulary health with the score
+- the panel scores each vocabulary
+- it lists a term not in any vocabulary, an acronym used twice and a concept with no definition
+- it lists one word with two meanings and an unreviewed shared word
+- it lists a name written two ways, near-identical definitions and two items meaning one concept
+- it lists a growing Other bucket
+- Suggest fix saves a proposal and changes nothing
+- Claude reads the check, its proposals are saved not checked, and a bad target is refused
+- a Claude write that removes proposals is refused
+- Ask Claude for fixes adds its proposals
+- Confirm merges two concepts (names and links, no journal left), moves Other items to a new choice, and adds a concept by Claude, not checked
+- the score rises
+- Dismiss hides a finding
+- Reject changes nothing
+- a viewer's Confirm is refused.

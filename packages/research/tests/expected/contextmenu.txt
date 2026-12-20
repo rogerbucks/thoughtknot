@@ -1,4 +1,4 @@
-item Edit item | Connect to… | Pick (add to selection) | Comments | Hide for me | Copy text
+item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Add an assumption this rests on | Comments | Hide for me | Copy text
 focus on first Edit item
 arrow moves to Connect to…
 escape closes true

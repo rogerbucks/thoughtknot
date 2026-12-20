@@ -12,33 +12,15 @@ Where a published standard already covers a behaviour (WCAG, WAI-ARIA, SKOS, W3C
 
 Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; the rest are one area each. File 12 is a critical requirement: every PR is checked against it.
 
-| # | File | What it covers |
-| --- | --- | --- |
-| 01 | [Purpose, principles and concepts](spec/01-purpose-and-invariants.md) | Read first. What the app is for, the rules no build may break, and the vocabulary. |
-| 02 | [Data model](spec/02-data-model.md) | Every collection and field. Build storage from this. |
-| 03 | [Research, trust and the sharing gate](spec/03-research-and-trust.md) | Trust labels in practice, the research loop and the gate checks. |
-| 04 | [AI interactions](spec/04-ai.md) | Tools the AI may use, model tiers, rule check and fix, comment replies. |
-| 05 | [Board behaviour](spec/05-board.md) | The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing, the drag modifier keys, and images and SVG pictures. |
-| 06 | [Pages, containers and views](spec/06-pages-and-containers.md) | How pages show containers, view kinds, Kanban and the spatial view. |
-| 07 | [Views and navigation](spec/07-views-and-navigation.md) | Each tab, the Navigator, side bar and responsive layout. |
-| 08 | [Privacy, sharing and export](spec/08-privacy-sharing-export.md) | Private storage, sharing in the app and through shared copies, moving old data; splitting and merging workspaces; planned export. |
-| 09 | [Acceptance tests](spec/09-acceptance-tests.md) | Automated and manual tests a rebuild must pass. |
-| 10 | [Settings](spec/10-settings.md) | User, workspace and app settings, display presets, precedence and what is deliberately not a setting. |
-| 11 | [Capture](spec/11-capture.md) | Speak or type a thought, the Inbox, background breakdown, Undo, and other routes in. |
-| 12 | [Data integrity and security (critical)](spec/12-integrity-and-security.md) | Rules no feature may break: no silent loss, move before delete, validation, protected trust labels, provenance, private by default, no markup from data, safe links, checked messages, least privilege, AI content as data. Cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR. |
-| 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
-| 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
-| 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
-| 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
-| 17 | [Vocabularies](spec/17-vocabularies.md) | A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087. |
-| 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
-| 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
-| 23 | [Board notes](spec/23-board-notes.md) | A board saved as a ThoughtKnot note, so Claude chat draws it as laid out and the vault keeps it; trust words, classification and Obsidian records held back. |
+Each area file is named by its number and starts with a `covers` line saying what it holds. The app's docs view lists them all here as one table, so adding an area never touches this file.
+
+<!-- spec-index -->
 
 ## Keeping this spec current
 
 - A change to the app's behaviour changes this spec in the same change. How the repository enforces that is in its developer notes.
 - New behaviour goes in the section it belongs to, with its rules stated so they can be tested.
+- A new area file starts with its own `covers` line. A new automated test gets its own file in the 09-tests folder.
 - When a planned item is built, replace **Planned** with the behaviour as built.
 - Name behaviour, never code: no file names, module numbers, work-stream letters or pull request numbers.
 - Keep each area file under about 300 lines. Split an area into two files rather than let one grow.

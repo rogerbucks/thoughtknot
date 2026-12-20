@@ -1,0 +1,6 @@
+- A page's whiteboard is one canvas: its notes plus a card per other container and sub-page
+- the table works inside its card
+- dragging a card's title saves its place for that page
+- a sub-page card can show as an outline
+- double-click opens a container in Focus and Enter opens a sub-page
+- a page with no board stays stacked and Make a whiteboard turns it into a canvas.

@@ -1,0 +1,7 @@
+- A Kanban card moved by its button glides to its new column, and the note says Moved to Next
+- other cards do not glide, and the glide ends
+- a change made elsewhere glides too, and a save with no stage change does not
+- an item that changes trust label glides in the spatial view
+- a card the person drags does not glide, but the note still says the move
+- with reduced motion nothing glides and the note still shows
+- the stored records are left untouched.

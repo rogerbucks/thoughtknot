@@ -16,6 +16,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
+  await p.waitForSelector('#sidebody a:text-is("Overview")');
   await p.evaluate(() => {
     __store.containers = { c1: { topic: 't1', name: 'Loose table', kind: 'table', filter: {} } };
     __emit('containers');

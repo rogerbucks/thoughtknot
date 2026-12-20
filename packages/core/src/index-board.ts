@@ -35,3 +35,6 @@ export { BOARD_PICTURE_FORMATS, boardPicturesOf, pictureSize, slidePicturesOf } 
 export type { BoardPicture, BoardPictureFormat } from './board-pictures.ts';
 export { picturesPdf } from './board-pdf.ts';
 export type { PdfPage } from './board-pdf.ts';
+// A board read from its block and drawn as one picture, with its outline as words: the MCP App's board tool.
+export { boardOf, readBoard } from './board.ts';
+export { boardOutline, boardSvg } from './board-svg.ts';

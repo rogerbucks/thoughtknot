@@ -1,0 +1,9 @@
+pack {"kinds":["standard:S","policy:P","control:C","guideline:G","process:R","procedure:E","workflow:W"],"control":["ctype=select","cmode=select","frequency=text"],"framework":["issuer","scope"],"vocab":"Research kinds","concepts":["Standard","Framework","Policy","Control","Guideline","Process","Procedure","Workflow"],"ref":true,"toast":"Added the research kinds and their fields."}
+buttons ["Add document","Add framework","Add term","Add standard","Add policy","Add control","Add guideline","Add process","Add procedure","Add workflow"]
+issues ["Login governs Onboarding | \"governs\" starts from a policy, standard, framework, guideline, document, not a term.","Onboarding is a kind of Access policy | \"is a kind of\" joins things of one kind. A process is not a kind of policy: use \"is part of\" or another verb.","Part A is part of Part B | This makes a loop: something would end up part of itself.","Part B is part of Part A | This makes a loop: something would end up part of itself."]
+blocked A link to this item breaks a link rule: "governs" starts from a policy, standard, framework, guideline, document, not a term. Fix it, or explain why in Link rules, before you confirm it. not checked
+explained Login rules govern onboarding in this organisation.
+confirmed official
+sub-kind [{"id":"isostandard","label":"ISO standard","prefix":"I","meaning":"","parent":"standard"}] issues now 4
+claude implements,satisfies,governs,is implemented by,is satisfied by,is governed by | issues 4 | added as my link. Model warning: "satisfies" starts from a control, procedure, process, policy, workflow, not a term.
+errors []

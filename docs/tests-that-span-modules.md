@@ -649,6 +649,8 @@ after a module nor listed here, and on a listed file that is missing.
   `scripts/prompt-pack.mjs`, `docs/prompt-pack` and the core.
 - `test/mcp-app.test.js` — the MCP App: the local server's show, present and decide, its page, the folder it may read
   and the gate (spec §49, workstream Y2). It spans the Claude Code host's tools, its page and the core.
+- `test/mcp-board.test.js` — the MCP App's board tool: a note's whiteboard drawn as laid out. It spans the
+  server, its page and the core (mcp_app_board).
 
 ## The outside hosts' gates
 

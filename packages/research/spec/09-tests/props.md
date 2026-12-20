@@ -1,0 +1,6 @@
+- Properties in YAML: a line that is not key: value, a key with its own box and a repeated key are refused
+- a key naming a typed choice field is checked
+- numbers, true or false, flow and block lists and quoted text keep their type and round-trip
+- Make a field turns a property into a number field and moves its value
+- a table container shows field and property columns
+- Obsidian frontmatter becomes properties.

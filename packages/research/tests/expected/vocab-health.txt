@@ -1,0 +1,26 @@
+button Vocabulary health (55)
+score Workspace score 55 / 100
+vocabs ["Team glossary | 55 | 7 | 3 | 2 | 3 | 1","NIST glossary | 96 | 1 | 0 | 1 | 0 | 0"]
+missing ["\"Asset\" is a term here, but no vocabulary this workspace reads has it.","\"SIEM\" is used in 2 places, but no vocabulary this workspace reads defines it.","Risk in Team glossary has no definition."]
+two ["\"incident\" names 2 concepts in Team glossary that a reader cannot tell apart. Give each a qualifier, or merge them.","Risk and Risk (NIST) share the word \"risk\", and nobody has said whether they mean the same. Check the Crosswalk."]
+syn ["Data breach and Data-breaches in Team glossary are the same word written two ways.","Threat and Hazard in Team glossary have nearly the same definition.","\"Breach\" and \"Data loss\" in this workspace all mean Data breach. Use one name, or add the others as other names of it."]
+other ["\"Other\" holds 3 of 5 Documents and standards (60%) in Area, and its share is growing. A new choice may name what they have in common."]
+growing true
+proposed ["Merge Data-breaches into Data breach: its names become other names of Data breach, and its links and uses move there"]
+c4 still there true
+claude score 55 findings 9 | proposed 2, not checked; the person confirms each. Refused: Not found: No such thing. Read get_vocabulary_health first.
+fixes [["merge","check","not checked"],["qualify","claude","not checked"],["split_other","claude","not checked"]]
+claude removes Claude can only propose vocabulary fixes. A person confirms, rejects or dismisses them.
+incident qual [null,null]
+toast Claude proposed 2 fixes. Confirm the ones you agree with.
+waiting ["Merge Data-breaches into Data breach: its names become other names of Data breach, and its links and uses move there","Qualify Incident as \"Ops\"","Move 3 items to a new choice \"Operations\" in Area","Add \"SIEM\" to Team glossary: Security information and event management.","Define Risk: Effect of uncertainty on objectives."]
+merged [false,["Data-breaches","Leak"],"c3",0]
+split [["Operations","Operations","Operations","Security"],["Security","Privacy","Other","Operations"]]
+added [["v1","T8","not checked","claude"]]
+score after Workspace score 73 / 100
+applied Applied fixes (3)
+dismissed 1 true
+risk def ""
+viewer You can read Team glossary but not change it. Ask an owner to make you an editor.
+incident qual after ""
+errors []
