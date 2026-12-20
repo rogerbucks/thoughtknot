@@ -15,7 +15,7 @@
 | Decisions | Open and decided decisions (IBIS: question, options, pros and cons, choice and why). Decide needs a why; Supersede links the new decision. |
 | Data sources | Sources that feed the workspace: an Obsidian vault folder (chosen with a folder picker, filtered by folders, excluded folders, tags and words), web pages, or a connector tool. Run brings in records as not checked; running again changes only what changed. Wikilinks become references links. |
 | Search | One box, two modes, four scopes (stream M, `44-search`). **Scope:** Whole app (every workspace the viewer can see), This workspace, A page, or A page and its subpages; for the two page scopes an **Include linked pages** tick adds pages one hop away: a page that shows a container also on the scope's pages, a page that shows an item related to an item on them, or a page an in-app address in one of their notes points to (`-p<id>`). A page's records are the page, its containers, the notes, groups and items they show, and comments on those. **Exact** is deterministic: every word must appear, a "quoted phrase" matches as written, case and accents are ignored, results rank by where the words fall (whole label, label start, label, text) then alphabetically, with the words highlighted. **Ask Claude** answers by meaning (section 04). Each result names its kind and trust status, and in the whole-app scope its workspace; opening one switches workspace if needed. A page's **Search this page** button opens Search on that page and its subpages. Mode, scope and the linked tick are remembered per browser. |
-| Evidence | The workspace's sources with citation details, retractions, snapshots and quotes, and Find sources (spec/20). |
+| Evidence | The workspace's sources with citation details, retractions, snapshots and quotes, and Find sources (spec/26). |
 | .Plan | The work queue; table and Kanban. Each action can be attached to a place (workspace, page or subpage with or without its subpages, element, table or list row, range of pages, saved page filter; data model `plans.at`). The Where cell names the place and opens it. Filters: where (kind of place, or not attached), status (open and proposed by default, open, proposed, or done on the Kanban), owner, priority and words; a line counts open actions by kind of place. Filters except the place are remembered on the device. Editing an action keeps its Kanban stage. |
 | Inbox | Captured thoughts for this workspace, newest first, with state (waiting, breaking down, broken down, failed, undone, reviewed), what each breakdown made and skipped, the original words, and actions: Mark reviewed, Undo breakdown, Break down again, Delete. A switch turns background breakdown on or off (a user setting). The tab badge counts thoughts waiting. **+ Thought** in the header and Alt+N open the capture dialog from any view. |
 | .Rules | Standard rules plus workspace rules, reading order, contradiction check, one-click fix. |
@@ -58,22 +58,31 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - Claude's `add_plan` tool takes an optional page (name, with subpages), item (name or code) or workspace flag, and refuses an unknown page or item.
 - Badges are buttons with an accessible name that says the count and place (WAI-ARIA button pattern); on the board they are drawn in the box and the box dialog carries the actions.
 
-## Page modes: whiteboard, outline and graph
+## Page modes: whiteboard, outline, slides and graph
 
-- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Two buttons beside the page title switch
-  to **Outline** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Buttons beside the page title switch
+  to **Outline**, **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
+- **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
+  Outline is the document view with everything on one page; Slides is for reviewing the same content in sequence.
+- Each slide shows the page's place in the tree, its name, and each container with its items, trust labels,
+  definitions and notes in full. Notes keep their Markdown formatting.
+- Previous and Next buttons, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. Focus stays
+  on the slide, and a polite live region says "Slide 2 of 5". Full screen shows the slides alone.
+- The slide reached is kept for each page until the app is reloaded.
 - **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
   sub-pages themselves. The outer ring holds items outside the page that a relation links to.
 - Under the graph, **Links out of this page** lists each such link with the pages the outside item sits on.
 - The mode is a view choice for one person and one page, kept in this browser (`rb.pmode`). It changes no data.
-- Module `50-page-modes` wraps the Pages view. Focus on a container is unchanged.
+- Focus on a container is unchanged.
 
 Standards that apply:
 
 - The mode buttons are toggle buttons with `aria-pressed` (WAI-ARIA Authoring Practices, Button pattern). Exceptions:
   none.
+- Each slide is a group with `aria-roledescription="slide"` and a name that gives its place, as in the WAI-ARIA
+  Authoring Practices Carousel pattern. Exceptions: no auto-rotation, so no rotation control.
 - The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.

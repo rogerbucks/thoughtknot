@@ -43,14 +43,16 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 15 view plan, 45 plan anchors | The .Plan view and its filters; actions attached to places (`plans.at`), badges with open counts and adding an action from a place (stream N). 45 decorates other modules' views by wrapping functions they call by name (commentsUI, cmBadge, rowActs, pageTree, navResults, VIEWS.pages, chatTools), so those files stay untouched; keep those signatures stable. |
 | 48 integrity | Schema check and version number on every save (`guardWrite`), the change journal for multi-record changes (`journaled`, `recoverJournals`), and AI-marked tool writes (`aiSample`). See spec/12. |
 | 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
+| 80 vault core, 81 vault sync, 82 vault privacy | Two-way sync with an Obsidian vault (spec/19). 80 is host-free, so the Obsidian plugin can load it: keep it free of the page, the store and other modules. 81 adds the Data sources section, wraps `VIEWS.feeds` and `importNotes`, and wraps `put` so an item's edit form keeps `vault`, `ext`, `fromFeed` and `obsidian`. 82 holds content from Obsidian back from every route out until the owner clears it: it wraps `xBlocks`, `showReport`, `move`, `topicDocs`, `sendToInstance`, `put` and `patch`. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
+| 72 provenance | Per-record change log kept until a person signs off, signed summaries, the History dialog and Changes to sign off (spec/15). Hooks: put, patch and del in 02, runOps and undoOps in 35, partDocs in 33, Claude tools in 48. |
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
-| 86 evidence | The Evidence view and research tools (stream R, spec/20): find sources with approved words, check citations and retractions, snapshots with their quote. 87 and 88 are kept for release 1 growth; 89 holds release 2. |
-| 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/20). |
+| 86 evidence | The Evidence view and research tools (stream R, spec/26): find sources with approved words, check citations and retractions, snapshots with their quote. 87 and 88 are kept for release 1 growth; 89 holds release 2. |
+| 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel
