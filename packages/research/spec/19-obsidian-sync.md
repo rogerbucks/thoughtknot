@@ -19,8 +19,8 @@ app's own records and their notes in step.
 
 - **Path:** `ThoughtKnot/<workspace>/<kind label>/<item name>.md`. A name is cleaned of the characters that Obsidian,
   macOS or Windows refuse. Two items with one name get " 2", " 3" and so on.
-- **Properties the app owns:** `tk-id` (the item's id), `tk-workspace` (the workspace id), `tk-sync` (a fingerprint
-  of the fields as written) and `tk-status` (the trust label, shown and never read back).
+- **Properties the app owns:** `tk-id` is the item's id, and `tk-workspace` the workspace's. `tk-sync` is a
+  fingerprint of the fields as written. `tk-status` shows the trust label, and is never read back.
 - **Properties for fields:** `name`, `kind`, `code`, `owner`, `version`, `aliases` (aka) and `source` (url). Every
   other property is one of the item's properties (`props`).
 - **Body:** the definition first. Then `## Note` with the note, and `## Links` with one line per link from the item:
@@ -40,8 +40,8 @@ app's own records and their notes in step.
   workspace, or for an item no longer in the app, is counted and left alone. Notes without an id are left for a data
   source.
 - A note whose fields still match its own `tk-sync` was not edited in Obsidian, so it brings nothing.
-- Otherwise the app merges three copies of each field: the base (what the app last wrote or read for that note), the
-  app's value now and the vault's value now. Each property is its own field.
+- Otherwise the app merges three copies of each field. The base is what the app last wrote or read for that note. The
+  other two are the app's value now and the vault's value now. Each property is its own field.
   - Only the vault changed it: the vault's value comes in.
   - Only the app changed it, or both made the same change: the app's value stays.
   - Both changed it, differently: a **clash**. The app's value stays, and the vault's value waits in `vault.clash`.
@@ -49,7 +49,7 @@ app's own records and their notes in step.
 - A `kind` the workspace does not have is a clash, never taken. An empty name is never taken.
 - A link line naming an item in this workspace adds that link when the two are not yet linked. It is saved as
   `my link`, with `by: 'vault'`. A link line removed in the vault removes nothing.
-- An official item that takes any value from the vault goes back to `not checked`, and the result says it needs the
+- An official item that takes any value from the vault goes back to `not checked`. The result says it needs the
   owner's Confirm again (01, principle 2).
 - After a read, the note as read becomes the base. So reading the same vault again brings nothing new, and keeps
   waiting clashes.

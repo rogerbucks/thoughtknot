@@ -1,7 +1,7 @@
-/* ---------- what came from Obsidian stays inside until the owner clears it (spec/19) ----------
+/* ---------- content from Obsidian stays inside (spec/19) ----------
  The owner's rule: content from an Obsidian vault is never shared outside without the owner's say-so. Public
  information has no such limit. An item is "from Obsidian" when a data source imported it from a vault, or a vault
- read changed it. It keeps that mark (item.obsidian, its provenance) and is held back from every route out: the
+ read changed it. It keeps that mark (item.obsidian, its provenance). It is held back from every route out: the
  shared store, the shared copy, Export, Send to an app and Copy report. Only the app owner's own click clears it. */
 function vpFrom(i){return !!(i&&((i.obsidian&&i.obsidian.at)||(i.ext&&/^obsidian:/.test(String(i.ext.ref||'')))))}
 function vpHeld(i){return vpFrom(i)&&!(i.obsidian&&i.obsidian.shareOk)}

@@ -1,6 +1,6 @@
 /* ---------- Obsidian sync core (spec/19) ----------
- Host-free: no page, no store, no other module. The app loads it inside its closure, and the Obsidian plugin can load
- the same file on its own (test/app.test.js runs it in Node). It turns a record into a Markdown note and back, merges
+ Host-free: no page, no store, no other module. The app loads it inside its closure. The Obsidian plugin can load the
+ same file on its own, and test/app.test.js runs it in Node. It turns a record into a Markdown note and back, merges
  three copies field by field, and packs notes into a zip. Every value read from a note is data, never markup. */
 var VT_FIELDS=['name','kind','code','owner','version','definition','aka','url','note','props'];
 var VT_KEYS={name:'name',kind:'kind',code:'code',owner:'owner',version:'version',aka:'aliases',url:'source'};
