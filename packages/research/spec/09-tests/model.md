@@ -1,0 +1,5 @@
+- get_model lists kinds, verbs and the five match strengths
+- a same-kind-only verb across kinds and maps to with no strength save with a model warning
+- an item added with aka and a definition is found by its aka and code
+- strength, why, source and made-by are saved and shown on the map and in Master data
+- the Data model panel adds a workspace kind and verb, refuses an order word, and the new kind gets its own Add button.

@@ -1,3 +1,7 @@
+---
+covers: "Trust labels in practice, the research loop and the gate checks."
+---
+
 # Research, trust and the sharing gate
 
 ## 8. Research and trust

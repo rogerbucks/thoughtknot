@@ -1,0 +1,7 @@
+- .Plan actions attached to the workspace, a page with subpages, an element, a row, a page range and a saved filter
+- Where cells
+- where, owner and status filters
+- badges in the Pages tree, page header, table rows, Navigator and board
+- adding an action from a page, from filtered pages and as a range
+- editing keeps the Kanban stage
+- Claude's add_plan attaches to a page or item and refuses an unknown page.

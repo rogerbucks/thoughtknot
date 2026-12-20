@@ -13,8 +13,11 @@ function vsSave(name,data){var C=window.claude;
  return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){if(!D||!D.save)throw new Error('Saving files is not available here, so the vault zip cannot be written.');
   return D.save({filename:name,data:data}).then(function(){return true},function(e){if(e&&e.code==='declined')return false;throw new Error('The zip could not be saved ('+((e&&e.code)||'error')+').')})})}
 /* writing the zip; each item then remembers what the vault holds */
-function vsWrite(){var N=vsNotes();if(!N.length)throw new Error('This workspace has no items to write yet.');
- return vsSave(vtFile(T.name)+' - Obsidian.zip',vtZip(N)).then(function(ok){if(!ok)return;
+/* the workspace's boards as one note with their layout, for Claude chat. The vault is the owner's own: nothing is held. */
+function vsBoard(){if(typeof bnText!=='function'||typeof bnBoards!=='function')return null;var got=bnBoards({kind:'workspace'},{keepHeld:true});
+ return got&&got.boards&&got.boards.length?{path:'ThoughtKnot/'+vtFile(T.name)+'/'+vtFile(T.name)+' board.md',text:bnText(got,{classification:'Private'})}:null}
+function vsWrite(){var N=vsNotes();if(!N.length)throw new Error('This workspace has no items to write yet.');var B=vsBoard();
+ return vsSave(vtFile(T.name)+' - Obsidian.zip',vtZip(B?N.concat([B]):N)).then(function(ok){if(!ok)return;
   var ops=N.map(function(n){var f=vtFields(n.it);return opUpd('items',n.it,{vault:{path:n.path,hash:vtHash(f),base:f,at:now()}})});
   return asSrc('sync',function(){return opsRun(ops,'Wrote '+N.length+' notes for Obsidian')}).then(function(){vsNote('Wrote '+N.length+' notes. Unpack the zip into your vault; the ThoughtKnot folder is replaced note by note.',true)})})}
 /* the outcome stays under the buttons; a toast only when there is no Undo toast to keep */
@@ -66,10 +69,10 @@ function vsSection(){var cl=vsClashes(),w=vsItems().filter(function(i){return i.
   cl.length?h('div',null,h('h3',{text:'Clashes to choose ('+cl.length+')'}),tbl(['Item','Field','In the app','In Obsidian',''],cl)):null)}
 var vsFeeds=VIEWS.feeds;
 VIEWS.feeds=function(){var root=vsFeeds.apply(this,arguments);if(T&&root&&root.append)root.append(vsSection());return root};
-/* a data source run over the vault merges ThoughtKnot's own notes, so they never come back as new items */
+/* a data source run over the vault merges ThoughtKnot's own notes, so they never come back as new items; the board note is skipped */
 var vsImport=importNotes;
 importNotes=function(fd,files){var self=this,args=arguments;
- return Promise.all(files.map(function(f){return /\.md$/i.test(f.name)?f.text().then(function(t){return !!vtRead(t)}):false})).then(function(own){
+ return Promise.all(files.map(function(f){return /\.md$/i.test(f.name)?f.text().then(function(t){var F=vtFront(t);return !!(F&&F.fm['tk-workspace'])}):false})).then(function(own){
   var mine=files.filter(function(f,i){return own[i]}),rest=files.filter(function(f,i){return !own[i]});
   return (mine.length?vsRead(mine):Promise.resolve()).then(function(){return rest.length||!mine.length?vsImport.apply(self,[fd,rest].concat([].slice.call(args,2))):null})})};
 /* an edit form saves the whole item; it keeps what the vault holds, and where the item came from */

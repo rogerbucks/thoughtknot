@@ -1,0 +1,5 @@
+- New person starts with the navigator pinned (wide and narrow), click-away keeps it, Unpin then click-away closes it, the choice saves
+- Settings shows user, display, workspace and app sections
+- a workspace question cap of 5 shows in the Research queue
+- the export format setting picks the Export dialog's first button
+- a display preset sets several choices without moving the page.

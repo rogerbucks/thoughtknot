@@ -1,0 +1,16 @@
+tab Methods | None yet. Pick a standard, framework, process, procedure or workflow this research follows or checks against.
+lens parts ["ID Identify0 linked","PR Protect0 linked"]
+default role follow
+procedure steps ["Collect the contract","Check where data is kept","Sign off"]
+progress 1 of 3 done, 1 confirmed
+ai no evidence refused: Give the evidence that shows this step is done.
+ai with evidence recorded as done, not checked
+ai changes confirmed refused: A person confirmed this step. Ask them before changing it.
+ai confirm refused: Only a person can confirm a step.
+ai use in use with 0 steps
+ai draft drafted 2 steps as not checked
+ai draft again refused: This method already has steps. The person edits them.
+get_methods [["NIST CSF","lens",0,2,0],["Vendor review","follow",2,3,1],["Onboarding","follow",0,2,0]]
+claude pill Claude: not checked Confirm
+in use ["NIST CSF","Vendor review"]
+errors []

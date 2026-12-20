@@ -1,0 +1,9 @@
+- Extract matches a proposal to an element by other name and adds the names
+- it makes new elements as Claude's with the source, drops a repeat and maps an unknown kind to term
+- a shared other name shows as a duplicate, and Not the same hides it
+- Look up keeps the record beside the element until Use these copies it in
+- the library search drops results with no address and blocks one already here
+- import keeps the key, DOI and authors
+- Send fills the add tool
+- CSL-JSON downloads
+- nothing is official.

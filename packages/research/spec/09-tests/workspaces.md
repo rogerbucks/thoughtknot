@@ -1,0 +1,3 @@
+- Split a page (with its container, note, placed item and comment) into a new workspace, with a crossing relationship brought along and one dropped
+- merge another workspace in, flagging a look-alike item and adding a .Plan row
+- Undo restores every record exactly after each.
