@@ -28,8 +28,11 @@ const fs = require('fs'),
         (x) => (window.__r = 'refused: ' + x.message),
       );
     }, expr);
-    await p.waitForTimeout(200);
-    const asked = (await p.isVisible('dialog.svcdlg')) ? await p.textContent('dialog.svcdlg h2') : 'no question';
+    // wait for the question, or for the call to finish without one
+    await p.waitForFunction(() => document.querySelector('dialog.svcdlg[open]') || window.__r !== 'pending');
+    const asked = (await p.isVisible('dialog.svcdlg[open]'))
+      ? await p.textContent('dialog.svcdlg[open] h2')
+      : 'no question';
     if (answer === 'Escape') await p.keyboard.press('Escape');
     else if (answer) await p.click(`dialog.svcdlg button:text-is("${answer}")`);
     await p.waitForFunction(() => window.__r !== 'pending');
@@ -45,11 +48,11 @@ const fs = require('fs'),
   await call('__svc.sample({webSearch:true})');
   await call("__svc.conn('Fastmail')", 'Escape');
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
+  await p.waitForSelector('ul.svcl li');
   const list = await p.$$eval('ul.svcl li', (x) => x.map((y) => y.textContent));
   console.log('settings lists', JSON.stringify(list));
   await p.click('button[aria-label="Remove Web search through Claude"]');
-  await p.waitForTimeout(300);
+  await p.waitForFunction(() => !(((__store['data/users/u1'] || {}).services || {}).allow || {}).web);
   console.log('saved after remove', JSON.stringify(await saved()));
   await call('__svc.sample({webSearch:true})', "Don't allow");
   // two questions at once, over an open dialog: one shows at a time, and the open dialog stays
@@ -71,7 +74,9 @@ const fs = require('fs'),
   await p.waitForSelector('dialog.svcdlg[open]');
   console.log('first', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
   await p.click('dialog.svcdlg button:text-is("Allow once")');
-  await p.waitForTimeout(200);
+  await p.waitForFunction(() =>
+    /Fastmail/.test((document.querySelector('dialog.svcdlg[open] h2') || {}).textContent || ''),
+  );
   console.log('second', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
   await p.click('dialog.svcdlg button:text-is("Don\'t allow")');
   await p.waitForFunction(() => __two.web && __two.conn);
