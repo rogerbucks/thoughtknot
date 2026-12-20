@@ -111,7 +111,8 @@ const fs = require('fs'),
     ['containers', 'pages'].forEach(__emit);
   });
   await p.goto('file://' + OUT + '/index.html#pages');
-  await p.waitForTimeout(600);
+  // wait for the row itself: a fixed pause raced the first render on a busy CI runner
+  await p.waitForSelector('.tview tr:has-text("NIST CSF") td');
   console.log('heads', JSON.stringify(await p.$$eval('.tview th', (x) => x.map((t) => t.textContent))));
   console.log(
     'cells',

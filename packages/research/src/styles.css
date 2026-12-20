@@ -166,6 +166,7 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .inksw.on{outline:3px solid var(--accent);outline-offset:1px}
 .inkprev .row{align-items:center;gap:8px;margin:4px 0}
 .inkprev input[type=text]{flex:1;min-width:10em}
+.provl{list-style:none;padding:0;margin:4px 0}.provl>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 /* context menu (right-click or long-press) */
 .ctxmenu{position:fixed;z-index:50;min-width:12rem;max-width:20rem;padding:4px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
 .ctxmenu .ctxi{all:unset;box-sizing:border-box;padding:7px 10px;border-radius:5px;cursor:pointer;font:inherit}
