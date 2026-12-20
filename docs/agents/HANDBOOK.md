@@ -56,6 +56,7 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   [packages/claude-code/GUIDE.md](../../packages/claude-code/GUIDE.md), [packages/app/GUIDE.md](../../packages/app/GUIDE.md),
   [packages/vscode/GUIDE.md](../../packages/vscode/GUIDE.md).
 - [packages/cowork/GUIDE.md](../../packages/cowork/GUIDE.md) — the Copilot Cowork skill.
+- [packages/research/GUIDE.md](../../packages/research/GUIDE.md) — the research app, a single-file Claude artifact.
 - [python/graph_spec/GUIDE.md](../../python/graph_spec/GUIDE.md) — the Python library.
 - Tests mirror the code: `src/zoom.ts` is tested in `test/zoom.test.js`. Tests that span modules sit in the root `test/`
   and are listed in [docs/tests-that-span-modules.md](tests-that-span-modules.md).
