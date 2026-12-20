@@ -67,6 +67,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
 | 85 backup | Backup file, daily snapshots in the private store, and a checked, planned, journaled restore with Undo (spec/18). |
 | 86 evidence | The Evidence view and research tools (stream R, spec/26): find sources with approved words, check citations and retractions, snapshots with their quote. 87 and 88 are kept for release 1 growth; 89 holds release 2. |
+| 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry

@@ -1,10 +1,10 @@
 ---
-covers: "The Evidence view: find sources with words you approve, check citations and retractions, and keep snapshots with their quote."
+covers: "The Evidence view: find sources with words you approve, check citations and retractions, keep snapshots, grade the evidence and find gaps."
 ---
 
 # Research tools
 
-Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Grading evidence, finding gaps, extracting entities, looking up standards and a reference manager link are **Planned**.
+Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Release 2 grades the evidence and finds gaps. Extracting entities, looking up standards and a reference manager link are **Planned**.
 
 Every tool follows spec/12. Each reaches outside the app only after the person allows it (spec/12, outside services). The question names what Claude will consult:
 
@@ -52,11 +52,39 @@ Rules:
 - With no capture yet, the row offers **Save to archive**. After the person allows the Internet Archive, it opens the Wayback Machine's save page for that address in a new tab. The person starts the capture there.
 - Only a quote and its clause are kept, never the whole page.
 
+## Evidence grades
+
+- Each element gets one of four grades: strong, moderate, weak or unknown.
+- An element's sources are its own link and the source links of relationships that touch it, matched by source key.
+- **Propose from the rules** grades every element the person has not accepted, as one change with one Undo. The rules are fixed:
+  - No source: unknown.
+  - Only retracted sources: weak.
+  - Two or more independent owners, a primary source (paper, standard, regulator or a DOI) and one from the last 5 years: strong.
+  - Two or more owners, or a primary source: moderate. Otherwise weak.
+  - Any retracted source caps the grade at weak.
+- **Ask Claude to grade** sends up to 20 ungraded elements that have sources, with each source's title, owner, type, date, retraction and quote. A reply naming an unknown element or level is dropped. The retraction cap still applies.
+- A grade records its level, reason, who proposed it (`rules`, `claude` or `you`) and when, in the element's `grade`.
+- **Accept** makes a grade the person's. Proposals never replace an accepted grade.
+- **Find counter-evidence** opens Find sources with "Evidence against or limits of" and the element's name.
+
+## Gaps
+
+The Evidence view lists what the workspace is missing:
+
+- open research questions;
+- elements resting on a retracted source;
+- elements with no source or one source;
+- terms with no definition;
+- kinds with no elements.
+
+**Add to .Plan** adds an open action for a gap, anchored to its element or the workspace. A retraction gap is High priority; the rest are Medium.
+
 ## Standards that apply
 
 - Citation data: the Crossref REST API and the DOI system (ISO 26324). Authors keep Crossref's "Family, Given" order.
 - Retractions: Crossref update types (`retraction`, `correction`), which include the Retraction Watch data.
 - Archived copies: the Memento framework (RFC 7089), as the Wayback Machine serves it.
+- Grades: a plain-language take on GRADE certainty levels (high, moderate, low, very low). Exception: the grade is about sources, not study design, and the person decides.
 - Provenance: W3C PROV-O, as in spec/02. A found source is a `prov:Entity` attributed to the AI until the person confirms it.
 
 Exceptions: the app calls none of these services itself. Claude reads them through its web tools, so the app needs no extra network access.
