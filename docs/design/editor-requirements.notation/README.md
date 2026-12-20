@@ -16,9 +16,9 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **79 sections**, one page each.
-- **1436 rules**, each with its level, section, slice and words.
-- **1174 tests**, each with its file, place and status.
-- **3049 links**, written under the thing they leave.
+- **1435 rules**, each with its level, section, slice and words.
+- **1173 tests**, each with its file, place and status.
+- **3047 links**, written under the thing they leave.
 - **48 open questions**, on the [other things](other.md) page.
 
 ## The forms used
@@ -124,7 +124,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§78 Logic models: statements that facts are checked against](section-78.md): 12 rules, 12 tests
 - [ES§79 Libraries for other programs: ThoughtKnot reused in outside code](section-79.md): 20 rules, 20 tests
 - [ES§80 A prompt pack for assistants that cannot run code](section-80.md): 3 rules, 3 tests
-- [ES§81 The research app: ThoughtKnot inside Claude](section-81.md): 7 rules, 6 tests
+- [ES§81 The research app: ThoughtKnot inside Claude](section-81.md): 6 rules, 5 tests
 
 ### Other
 
