@@ -11,7 +11,7 @@ All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms)
 | plans | pri, action, why, where (free-text note), owner (a person's name, free text), when, status (Open, Proposed), stage (Backlog, Next, Doing, Blocked, Done), note, at (the place it is attached to, optional): `{k:'ws'}` workspace; `{k:'page', id, sub}` a page or subpage, `sub: true` covers its subpages too; `{k:'el', id}` an item, note, group or container; `{k:'row', c, id}` a row (item or note id) in table or list container `c`; `{k:'range', from, to}` pages between two pages in page-tree order, both ends included; `{k:'filter', q, name}` a saved page filter, covering every page the Navigator filter `q` matches now or later. Rows without `at` are unattached; the old `where` text stays as a note. An action is open until its stage is Done. |
 | sources | url, title, owner, how (search, confirmed, manual, linked), kind (Claude artifact, Claude Doc, GitHub, Web page), why |
 | reviews | ts, summary, findings [{severity, text, test, where, kind}] |
-| boardels | type: note {text, x, y, w, h (optional size), by (you or claude), uid, itemId or itemIds, url, container, copyOf}; link {from, to, label, container}; group {label, members [ids, may include group ids], container, minW, minH (minimum frame size set by hand)}; image {name, alt, x, y, w, h, nw, nh (the picture's own size), crop {x, y, w, h as fractions, or none}, exactly one of svg (text, up to 100 KB), asset + src (asset store id and its address) or url (https link), container, by, uid, copyOf}; ink {pts [x0, y0, x1, y1, ...], col (ink, blue, red or green), w, container, by, uid}. Notes and links made from a drawing carry `fromInk` [stroke ids] |
+| boardels | type: note {text, x, y, w, h (optional size), by (you or claude), uid, itemId or itemIds, url, container, copyOf, lang (BCP 47 code it is written in), tr {code: {text, state (auto, edited or verified), by, uid, src (fingerprint of the note text it was made from), at, vBy, vAt}} (spec/21)}; link {from, to, label, container}; group {label, members [ids, may include group ids], container, minW, minH (minimum frame size set by hand)}; image {name, alt, x, y, w, h, nw, nh (the picture's own size), crop {x, y, w, h as fractions, or none}, exactly one of svg (text, up to 100 KB), asset + src (asset store id and its address) or url (https link), container, by, uid, copyOf}; ink {pts [x0, y0, x1, y1, ...], col (ink, blue, red or green), w, container, by, uid}. Notes and links made from a drawing carry `fromInk` [stroke ids] |
 | layout | key `<topic>_<item>` or `<topic>_<container>_<item>`; item, container, x, y, w, h (optional size), by (you, auto, claude) |
 | pages | name (leading `.` means internal), parent, at (order), containers [ids], views {containerId: view kind} |
 | containers | name, kind (board, table, list, kanban, spatial), filter {kind, status}; order [row ids], hidden [row ids], tsize {w, h}; spatial: sp {x, y, flipX, flipY, zoom} (an old `swap: true` is read as the two fields swapped), pins {itemId: {x, y}} |
@@ -48,6 +48,19 @@ Vault sync: an item written to an Obsidian vault has `vault` {path, hash, base (
 Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
+
+### Vocabulary fields
+
+See spec/17.
+
+- A topic with `vocab` is a vocabulary, and its items are its concepts.
+- `vocab` is {owner, version, source, sourceKind, released, roles}. `sourceKind` is public, own or obsidian.
+- `roles` is {owners, editors, viewers}, each a list of user ids.
+- A concept may carry `qual`, the sense, such as "ISO 27035".
+- It may also carry `clause`, where its definition comes from.
+- `released` marks an Obsidian concept the owner allowed to share.
+- A workspace may hold `vocabs` {home, refs [{id, policy, version, at}]}. The policy is follow, review or fixed.
+- An item may carry `term`, the id of the concept it means.
 
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.
 

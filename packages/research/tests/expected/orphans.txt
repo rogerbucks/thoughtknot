@@ -1,0 +1,20 @@
+Orphans:
+Broken records (4): Board link "see" one end is gone / Relationship "cites" one end is gone / Position of a deleted element its element is gone / Comment "Old remark" what it was on is gone
+Containers on no page (1): Old board Board, 1 note
+Elements on no page (3): Lonely Not checked no relationships, 1 comment / Partner Not checked 1 relationship / Related Not checked 2 relationships
+side bar Orphans 5 to review
+confirm This deletes 4 records. Undo puts everything back.
+after delete relations:r1 layout:t1_c1_i1 boardels:n1 comments:m2
+after undo relations:r1,r2 layout:t1_c1_i1,t1_c1_ix boardels:k1,n1 comments:m1,m2
+confirm element This deletes 1 record, and 2 links, positions or comments that hang off them. Undo puts everything back.
+element deleted i1,i3,i4
+element back i1,i2,i3,i4 r1,r2
+place to Main page › Page board
+placed true
+page shows c1,c2
+Orphans:
+Broken records (4): Board link "see" one end is gone / Relationship "cites" one end is gone / Position of a deleted element its element is gone / Comment "Old remark" what it was on is gone
+Containers on no page (0):
+Elements on no page (2): Partner Not checked 1 relationship / Related Not checked 2 relationships
+row menu Delete with its links…
+errors []
