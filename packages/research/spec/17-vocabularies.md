@@ -15,6 +15,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
 | 4 | Tree views from the graph through container pages | built |
 | 5 | SKOS export | built |
+| 6 | Health check: gaps, a score per vocabulary, proposed fixes (spec/25) | built |
 
 ## A vocabulary is a workspace
 
