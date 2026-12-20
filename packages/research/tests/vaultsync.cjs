@@ -149,7 +149,9 @@ function unzip(buf) {
 
   // The owner's rule: what came from Obsidian stays inside until the owner clears it.
   const held = () =>
-    p.$$eval('section:has(h2:text-is("From Obsidian: kept inside")) tbody tr b', (x) => x.map((b) => b.textContent));
+    p.$$eval('section:has(h2:text-is("From Obsidian: kept inside")) tbody tr b', (x) =>
+      x.map((b) => b.textContent).sort(),
+    );
   console.log('held', JSON.stringify(await held()));
   console.log(
     'provenance',
@@ -157,7 +159,8 @@ function unzip(buf) {
       await p.evaluate(() =>
         Object.values(__store.items)
           .filter((i) => i.obsidian)
-          .map((i) => [i.name, i.obsidian.fields, i.obsidian.shareOk]),
+          .map((i) => [i.name, i.obsidian.fields, i.obsidian.shareOk])
+          .sort(),
       ),
     ),
   );
