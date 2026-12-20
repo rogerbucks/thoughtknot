@@ -30,6 +30,6 @@ research app scenarios -> section 81 : part of
 research app scenarios -> test research app scenarios : proved by
 
 // the tests that prove them
-test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: written
+test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 ```
