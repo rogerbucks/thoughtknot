@@ -28,8 +28,10 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 12 | [Data integrity and security (critical)](spec/12-integrity-and-security.md) | Rules no feature may break: no silent loss, move before delete, validation, protected trust labels, provenance, private by default, no markup from data, safe links, checked messages, least privilege, AI content as data. Cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR. |
 | 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
 | 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
+| 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
 | 17 | [Vocabularies](spec/17-vocabularies.md) | A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087. |
+| 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
 | 23 | [Vocabulary health check](spec/23-vocabulary-health.md) | Missing terms, one word with two meanings, hidden synonyms and growing Other buckets; a score per vocabulary; fixes proposed, applied only by Confirm. |
 
 ## Keeping this spec current
