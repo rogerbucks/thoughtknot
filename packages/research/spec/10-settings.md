@@ -15,6 +15,7 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 - **Pin the navigator open** (default: the app setting for new people, which defaults to on). See [Views and navigation](07-views-and-navigation.md).
 - **Claude follows the board** (default on): the default for workspaces that do not set their own. The Board's own checkbox is a per-device override; changing this setting clears it.
 - **Open the app on**: where I left off (default), Overview, Navigator, Board or Pages. Used only when the app opens with no address. A new person gets the app setting instead.
+- **Break down captured thoughts in the background** (default on): set from the switch in the Inbox. See [Capture](11-capture.md).
 - **Export format**: Markdown (default), web page or CSV; shown first in the Export dialog.
 - **Display**, with presets named by need, never by diagnosis: Standard, Easier to read (large text, more contrast), Fewer distractions (less motion, no board minimap). Each choice also saves on its own: text size (standard, large 112%, larger 125%), motion (follow my device, less), contrast (follow my device, more), board minimap (on, off). A preset shows as selected only while every choice matches it; otherwise the screen says Custom.
 

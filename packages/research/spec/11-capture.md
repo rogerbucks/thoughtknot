@@ -1,0 +1,33 @@
+# Capture
+
+Speak or type a train of thought; the app keeps it raw and breaks it down later.
+
+## Capturing a thought
+
+- **+ Thought** in the header, Alt+N, or the Inbox button opens one text box. **Speak** appears only where the `dictation` capability is available (Chromium browsers and the main window of the Claude desktop app). It starts from the click, shows the live guess under the box and appends each settled phrase. Elsewhere (Safari, Firefox, the Claude mobile apps) the box is for typing, and the hint points to the phone keyboard's own dictation key.
+- **Save to Inbox** saves the words exactly as written, in the person's private store, with a `.Plan` to-do "Break down" (where: Inbox). The words are saved before anything else, so a later failure never loses them. At most 60,000 characters per capture.
+
+## Background breakdown
+
+- While the app is open on that workspace and Claude is available, a queue takes one waiting capture at a time. It runs only on the person's own captures (or ones Claude wrote for them), and only in the workspace that is open. Switching workspace stops a run; Break down again finishes it.
+- A lease (tab id and time, 5 minutes) stops two open copies of the app from breaking down the same capture.
+- Claude (complex tier) gets the workspace's scope, page names, item names, kinds and other workspace names, and the captured text marked as data. It returns JSON: title, summary, pages (at most 4 new), items (12), questions (6), to-dos (6), notes (12) and a better-fitting workspace if any. Every value is type-checked and length-capped before use; unknown kinds become document.
+- Applying it: an existing page with the same name is reused; a new page gets its own board. Items already in Master data (by name, other name or code) are not made again but are placed on the page's board. Questions stop at the research queue cap. Notes go on the page's board, or the main board. Everything made is `not checked`, carries `cap` (the capture id) and `by: claude`, and is listed in the capture's `made` with the `updatedAt` it was saved with.
+- When done, the to-do becomes "Review what Claude made from ...". Mark reviewed closes it.
+
+## Undo and failure
+
+- Undo breakdown deletes only records still exactly as the breakdown saved them (same `updatedAt`). Records the person changed are kept and counted in the message.
+- Break down again first undoes what an earlier run made, so nothing is made twice.
+- A failure saves the error on the capture and keeps everything else; nothing is official at any point. Delete removes the capture and its to-do, never the records it made.
+
+## Other routes in
+
+Any route that can write the person's private store can add a capture: a record in `captures` with `topic`, `text`, `via` (`chat` or `claude-app`), `by: claude`, `state: new` and `createdAt`. The app breaks it down the next time that workspace is open. The planned route is a capture tool in the ThoughtKnot connector, so a person can speak to Claude (for example voice mode in the Claude mobile app) and say "capture this".
+
+## Standards that apply
+
+Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
+
+- AI answers that feed data are JSON, as in [AI interactions](04-ai.md). The captured text is passed inside a `<thought>` block with an instruction to treat it as data (OWASP Top 10 for LLM Applications, LLM01 prompt injection). Exceptions: none.
+- The mic button is a toggle button with `aria-pressed` (WAI-ARIA Authoring Practices, Button pattern); the live guess is an `aria-live="polite"` region.

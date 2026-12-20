@@ -35,6 +35,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 39 settings | User, workspace and app settings, presets, the pinned navigator default. |
 | 40 actions | Claude actions. |
 | 41-46 (planned) | 41 sources (G), 42 images (K), 43 comment views (L), 44 search (M), 45 plan anchors (N), 46 app docs (I). View-type modules take 50-69. |
+| 47 capture | Capture a thought by voice (the `dictation` capability) or typing, the Inbox view, the background breakdown queue and its Undo (stream V). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

@@ -12,7 +12,7 @@
     "packages/research/spec/05-board.md": 15,
     "packages/research/spec/06-pages-and-containers.md": 7,
     "packages/research/spec/07-views-and-navigation.md": 7,
-    "packages/research/spec/08-privacy-sharing-export.md": 15,
+    "packages/research/spec/08-privacy-sharing-export.md": 16,
     "packages/research/spec/09-acceptance-tests.md": 1,
     "packages/research/spec/10-settings.md": 1,
     "packages/research/src/js/22-minimap-tidy.js": 1,
@@ -30,6 +30,9 @@
     "python/graph_spec/conformance/Standards/Graph spec requirements.md": 6,
     "python/graph_spec/conformance/Standards/How to write a graph note.md": 17,
     "python/graph_spec/conformance/Standards/Join test schemas.md": 1,
-    "python/graph_spec/conformance/Standards/Lending demo graph data.md": 3
+    "python/graph_spec/conformance/Standards/Lending demo graph data.md": 3,
+    "packages/research/tests/capture.cjs": 1,
+    "packages/research/spec/11-capture.md": 4,
+    "packages/research/src/js/47-capture.js": 1
   }
 }

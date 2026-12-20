@@ -245,6 +245,35 @@ window.__calls = [];
             r[3],
         };
       });
+    if (/You take apart a person/.test(txt)) {
+      window.__caps = (window.__caps || 0) + 1;
+      if (window.__capFail) return Promise.reject(new Error('Mock failure.'));
+      return Promise.resolve({
+        text: JSON.stringify(
+          window.__capReply || {
+            title: 'Cloud audit thoughts',
+            summary: 'Audit evidence and mapping.',
+            pages: [{ name: 'Audit evidence', under: '', why: 'A theme you named' }],
+            items: [
+              {
+                kind: 'framework',
+                name: 'CCM',
+                code: 'CCM',
+                definition: 'Cloud controls matrix.',
+                aka: ['Cloud Controls Matrix'],
+                page: 'Audit evidence',
+              },
+              { kind: 'framework', name: 'NIST CSF', page: 'Audit evidence' },
+              { kind: 'term', name: 'Evidence', page: '' },
+            ],
+            questions: [{ text: 'Which CCM version is current?', why: 'Versions change' }],
+            todos: [{ action: "Ask the auditor for last year's report", why: 'You said so', priority: 'High' }],
+            notes: [{ text: 'Maybe a page per control family', page: 'Audit evidence' }],
+            otherWorkspace: '',
+          },
+        ),
+      });
+    }
     var au = /Write for this AUDIENCE: ([^.]+)\./.exec(txt);
     if (au) {
       window.__writes = (window.__writes || 0) + 1;
@@ -299,10 +328,75 @@ window.__calls = [];
       return Promise.resolve({ status: 'saved' });
     },
   };
+  // dictation: tests say words with __dictSay(text); window.__noDict before load makes it unavailable
+  var dl = { p: [], f: [], s: [] },
+    dst = 'idle';
+  function dset(x, r) {
+    dst = x;
+    dl.s.forEach(function (f) {
+      f(r ? { state: x, reason: r } : { state: x });
+    });
+  }
+  var dictation = {
+    start: function () {
+      dset('listening');
+      return Promise.resolve();
+    },
+    stop: function () {
+      if (dst !== 'idle') dset('idle', 'stopped');
+      return Promise.resolve();
+    },
+    active: function () {
+      return dst !== 'idle';
+    },
+    onPartial: function (f) {
+      dl.p.push(f);
+      return function () {
+        dl.p.splice(dl.p.indexOf(f), 1);
+      };
+    },
+    onFinal: function (f) {
+      dl.f.push(f);
+      return function () {
+        dl.f.splice(dl.f.indexOf(f), 1);
+      };
+    },
+    onState: function (f) {
+      dl.s.push(f);
+      return function () {
+        dl.s.splice(dl.s.indexOf(f), 1);
+      };
+    },
+  };
+  window.__dictSay = function (t) {
+    dl.p.forEach(function (f) {
+      f({ text: t });
+    });
+    dl.p.forEach(function (f) {
+      f({ text: '' });
+    });
+    dl.f.forEach(function (f) {
+      f({ text: t });
+    });
+  };
   window.claude = {
     use: function (n) {
       return Promise.resolve(
-        n === 'db' ? db : n === 'user' ? user : n === 'embed' ? embed : n === 'downloads' ? downloads : sample,
+        n === 'dictation'
+          ? window.__noDict
+            ? null
+            : dictation
+          : n === 'db'
+            ? db
+            : n === 'user'
+              ? user
+              : n === 'embed'
+                ? embed
+                : n === 'downloads'
+                  ? downloads
+                  : n === 'sample'
+                    ? sample
+                    : null,
       );
     },
   };

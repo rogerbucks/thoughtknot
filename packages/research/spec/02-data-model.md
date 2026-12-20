@@ -17,6 +17,7 @@ All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms)
 | containers | name, kind (board, table, list, kanban, spatial), filter {kind, status}; order [row ids], hidden [row ids], tsize {w, h}; spatial: sp {x, y, flipX, flipY, zoom} (an old `swap: true` is read as the two fields swapped), pins {itemId: {x, y}} |
 | comments | target (element id), text, by, uid, mentions [user ids or `claude`], resolved, resolvedBy, resolvedAt |
 | outputs | audience (id), name, text, why, builtFrom {items {id: updatedAt}, rels {id: updatedAt}}, audSig (the audience settings it was written for), builtAt, by, publishable |
+| captures | text (the words as captured, never changed), via (voice, typed, chat, claude-app), by, uid, state (new, working, done, failed, undone, reviewed), plan (to-do id), lease {uid, tab, t}, title, summary, other (better-fitting workspace), made [{c (collection), id, at (updatedAt when saved)}], skipped [text], err, doneAt, reviewedAt, undoneAt. Records a breakdown makes carry `cap` (capture id) and `by: claude`; its to-dos carry `capture` |
 | presence | per user: topic, view, at |
 
 Sharing fields: `sharedBy` (user id) and `sharedAt` on records in the shared store; a topic shared in part has a name-only stub there (`stub: true`). A topic may hold `instance {url, at, sentAt}`, the link to its shared copy for named people. Records in a shared copy carry `syncedAt`.
