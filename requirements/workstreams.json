@@ -1794,5 +1794,13 @@
       "lenses_saved_note",
       "lenses_phone_first"
     ]
+  },
+  "RA1": {
+    "title": "Research app: generated page",
+    "size": "S",
+    "requirements": [
+      "research_app_one_file",
+      "research_app_standard_kept"
+    ]
   }
 }
