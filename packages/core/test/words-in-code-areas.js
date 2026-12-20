@@ -177,7 +177,7 @@ export const KEPT = {
   // what the MCP server's tools are and its protocol's errors, which only Claude and its host read (§49); the person's
   // words come from the catalogue
   'packages/claude-code/src/mcp-server.ts': '*',
-  // the board tool's description, which only Claude reads (§49)
+  // the board tool's description, which only Claude reads (ES§49)
   'packages/claude-code/src/mcp-board.ts': [
     'Draw a whiteboard kept in a note (a BOARD block) as laid out; name one when there are several.',
     'The note, as a path inside the folder.',
