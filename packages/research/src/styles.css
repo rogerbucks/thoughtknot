@@ -196,6 +196,11 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-centre text{font-weight:600}
 .vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 .pill.warn{background:#fff3cd;color:#5c4400}.xwarn{border-left:3px solid #b58100;padding:2px 8px;background:#fffbeb}
+/* note languages (84a-translate) */
+.trpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.trpanel .frow{align-items:center;gap:8px}
+.trorig{white-space:pre-wrap;border-left:3px solid var(--line);padding:6px 10px;margin:4px 0 12px}
+svg .note .trmark{fill:var(--accent)}
 /* navigator drag and drop (71a-nav-actions) */
 .trow[draggable="true"]{cursor:grab}
 .trow.dragging{opacity:.45}
