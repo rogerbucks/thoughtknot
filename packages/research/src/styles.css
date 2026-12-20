@@ -82,6 +82,8 @@ body.side-pin.nav-port>main{padding-bottom:42vh}
 /* display settings (38-settings); the device's own settings always win */
 body.ts-large>main,body.ts-large>header,body.ts-large>nav,body.ts-large #side,body.ts-large dialog{zoom:1.12}
 body.ts-larger>main,body.ts-larger>header,body.ts-larger>nav,body.ts-larger #side,body.ts-larger dialog{zoom:1.25}
+/* browsers without CSS zoom (Firefox before 126): scale the root font instead */
+@supports not (zoom:1){html:has(body.ts-large){font-size:112%}html:has(body.ts-larger){font-size:125%}}
 body.less-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.more-contrast{--line:#6b6b6b;--mute:#333}

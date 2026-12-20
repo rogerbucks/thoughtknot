@@ -22,5 +22,5 @@
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
 - Export formats: Markdown as GitHub Flavored Markdown (tables with `|` escaped), CSV as RFC 4180 (CRLF line ends; fields with a comma, quote or line break are quoted), HTML as the HTML Living Standard. Share sheet: W3C Web Share API Level 2 (text only, no files yet). Exception: the HTML export embeds a small style block so it reads well on its own.
-- Privacy: no formal standard. The model follows data minimisation (GDPR Article 25, data protection by default): private by default, sharing is explicit and per item.
+- Privacy: no formal standard. The model follows data minimisation (GDPR Article 5(1)(c)) and data protection by default (GDPR Article 25): private by default, sharing is explicit and per item.
 - Embedding the shared copy: the Claude artifact embed contract (input, onInput, emit). Exception: delivery is acknowledged per batch by the app itself, since the contract does not confirm delivery.

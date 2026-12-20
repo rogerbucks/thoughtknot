@@ -51,12 +51,12 @@ const fs = require('fs');
     await p.evaluate(() => __store.topics.t1.settings && __store.topics.t1.settings.cap),
   );
   await p.goto('file://' + OUT + '/index.html#research');
-  await p.waitForTimeout(400);
+  await p.waitForFunction(() => /\d+ of \d+ open/.test(document.querySelector('#view').textContent));
   console.log('queue says', (await p.textContent('#view')).match(/\d+ of \d+ open/)[0]);
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
-  const sels = await p.$$('#view select');
-  await sels[1].selectOption('csv');
+  await p.waitForSelector('#view select');
+  // a locator retries if the view renders again before the pick
+  await p.locator('#view select').nth(1).selectOption('csv');
   await p.waitForTimeout(300);
   await p.goto('file://' + OUT + '/index.html#overview');
   await p.waitForTimeout(400);
@@ -64,7 +64,7 @@ const fs = require('fs');
   console.log('export primary', await p.$eval('dialog .btn.primary', (x) => x.textContent));
   // display preset: one click sets several choices, each saved on its own
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
+  await p.waitForSelector('#view select');
   await p.click('button:text-is("Easier to read")');
   await p.waitForTimeout(300);
   console.log(

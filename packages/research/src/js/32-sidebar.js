@@ -32,7 +32,7 @@ function initSide(){
  document.addEventListener('pointerdown',function(e){if(!sideOpen()||sidePinned()||S.sideMode==='wide'||(dlg&&dlg.open))return;var t=e.target;if(t.closest&&(t.closest('#side')||t.closest('#sideToggle')))return;toggleSide(false)});
  sideApply();
 }
-function toggleSide(on){if(!on&&sidePinned()){pinSide(false);}try{localStorage.setItem('rb.side.'+sideMode(),on?'open':'mini')}catch(e){}sideApply();drawSide()}
+function toggleSide(on){if(!on&&sidePinned()){pinSide(false,true);}try{localStorage.setItem('rb.side.'+sideMode(),on?'open':'mini')}catch(e){}sideApply();drawSide()}
 /* where you are now, as a list of names: workspace, then page path or view, then the selected element */
 function sideHere(){
  if(!T)return ['No workspace yet'];
@@ -95,5 +95,5 @@ function drawSide(){
   nq?h('p',{class:'small'},link(nEl+' matching elements: open in Navigator',function(){go('nav')})):null].filter(Boolean));
  if(hereEl&&S.sideHereKey!==sideHere().join('|')){S.sideHereKey=sideHere().join('|');try{hereEl.scrollIntoView({block:'nearest'})}catch(e){}}
 }
-/* pinned: docked and kept open on every screen; a person setting, so it follows them (see 38-settings) */
-function pinSide(on){if(typeof saveUser!=='function')return;saveUser({pinNav:on}).catch(handleErr);try{localStorage.setItem('rb.side.'+sideMode(),'open')}catch(e){}sideApply();drawSide();toast(on?'Navigator pinned open.':'Navigator unpinned.')}
+/* pinned: docked and kept open on every screen; a person setting, so it follows them (see 39-settings) */
+function pinSide(on,quiet){if(typeof saveUser!=='function')return;saveUser({pinNav:on}).catch(handleErr);try{localStorage.setItem('rb.side.'+sideMode(),'open')}catch(e){}if(!quiet){sideApply();drawSide()}toast(on?'Navigator pinned open.':'Navigator unpinned.')}

@@ -32,6 +32,9 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 36 model | The data model as data: kinds, verbs with meanings and inverses, mapping strengths, the get_model tool and relationship warnings (stream O). |
 | 37 box edit | Box sizes, snap magnets, resize, fit to content, inline editing, drag modifier keys, Undo toasts, table, list and Kanban editing (stream D). |
 | 38 outputs | Audiences per workspace and the Outputs view: writing per audience, built-from tracking, stale badges, rebuild only what is stale (stream O). |
+| 39 settings | User, workspace and app settings, presets, the pinned navigator default. |
+| 40 actions | Claude actions. |
+| 41-46 (planned) | 41 sources (G), 42 images (K), 43 comment views (L), 44 search (M), 45 plan anchors (N), 46 app docs (I). View-type modules take 50-69. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel
