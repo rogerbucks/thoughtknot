@@ -32,6 +32,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
 | 17 | [Vocabularies](spec/17-vocabularies.md) | A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087. |
 | 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
+| 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
 
 ## Keeping this spec current
 
