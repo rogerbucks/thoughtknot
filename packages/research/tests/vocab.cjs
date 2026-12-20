@@ -171,7 +171,12 @@ const fs = require('fs'),
   await p.click('dialog button:has-text("Markdown")');
   await p.waitForTimeout(400);
   const md = await p.evaluate(() => window.__saved.slice(-1)[0].data);
-  console.log('export has secret', /Secret note/.test(md), 'held line', /Held back 1 private record/.test(md));
+  console.log(
+    'export has secret',
+    /Secret note/.test(md),
+    'held line',
+    /Held back 1 private record|1 item from Obsidian left out/.test(md),
+  );
   // a vocabulary's own concepts: qualifier, clause and the quote limit
   await p.goto('file://' + OUT + '/index.html#data');
   await p.waitForTimeout(300);
