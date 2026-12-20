@@ -12,12 +12,14 @@ Speak or type a train of thought; the app keeps it raw and breaks it down later.
 - While the app is open on that workspace and Claude is available, a queue takes one waiting capture at a time. It runs only on the person's own captures (or ones Claude wrote for them), and only in the workspace that is open. Switching workspace stops a run; Break down again finishes it.
 - A lease (tab id and time, 5 minutes) stops two open copies of the app from breaking down the same capture.
 - Claude (complex tier) gets the workspace's scope, page names, item names, kinds and other workspace names, and the captured text marked as data. It returns JSON: title, summary, pages (at most 4 new), items (12), questions (6), to-dos (6), notes (12) and a better-fitting workspace if any. Every value is type-checked and length-capped before use; unknown kinds become document.
-- Applying it: an existing page with the same name is reused; a new page gets its own board. Items already in Master data (by name, other name or code) are not made again but are placed on the page's board. Questions stop at the research queue cap. Notes go on the page's board, or the main board. Everything made is `not checked`, carries `cap` (the capture id) and `by: claude`, and is listed in the capture's `made` with the `updatedAt` it was saved with.
+- Applying it is one batch (`runOps`, spec 12): every new record and the capture's done state are saved together with an undo for each step, so a failure or a cut-off rolls the whole breakdown back and leaves the capture to run again. Each record a breakdown makes is schema-checked as an AI write, so none can be official; saving your own capture and Undo are checked as your writes.
+- What it makes: an existing page with the same name is reused; a new page gets its own board. Items already in Master data (by name, other name or code) are not made again but are placed on the page's board. Questions stop at the research queue cap. Notes go on the page's board, or the main board. Everything made is `not checked`, carries `cap` (the capture id) and `by: claude`, and is listed in the capture's `made` with the `rev` and `updatedAt` it was saved with. Saving a capture and its to-do is one batch too.
 - When done, the to-do becomes "Review what Claude made from ...". Mark reviewed closes it.
+- Both to-dos are anchored (stream N) to the capture itself: `at: {k: 'el', id: <capture id>}`, shown as Thought "title"; opening it from .Plan goes to the Inbox card, which shows the badge. The Review to-do also lists the pages the breakdown made in `also: [{k: 'page', id}]`, so those pages' badges count it. Undo clears `also`.
 
 ## Undo and failure
 
-- Undo breakdown deletes only records still exactly as the breakdown saved them (same `updatedAt`). Records the person changed are kept and counted in the message.
+- Undo breakdown deletes only records still exactly as the breakdown saved them (same `rev` and `updatedAt`), in one batch with the capture's new state. Records the person changed are kept and counted in the message.
 - Break down again first undoes what an earlier run made, so nothing is made twice.
 - A failure saves the error on the capture and keeps everything else; nothing is official at any point. Delete removes the capture and its to-do, never the records it made.
 

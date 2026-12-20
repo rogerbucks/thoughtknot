@@ -1,0 +1,23 @@
+svg added diagram A red box that says hello 200 100 200 100 true true
+script and handlers stripped true external links stripped true internal ref kept true
+entities refused That SVG file uses entities, which are not allowed.
+on board 1
+moved true true
+resized true true
+fitted true Image fitted to its picture.Undo
+focus open true diagram
+svg fields 1 2
+svg edited true true true true SVG saved.Undo
+enter opens focus true
+cropped {"x":0,"y":0,"w":0.5,"h":1} true
+crop fields 25 50
+dragged crop {"x":0.25,"y":0.25,"w":0.5,"h":0.5}
+undo crop {"x":0,"y":0,"w":0.5,"h":1}
+png as1 2 1 true [{"id":"as1","type":"image/png","size":75}]
+http refused Use a link that starts with https://
+board container button 1 boxes 1
+table strip 1 Images (1)
+thumb focus Pinned chart 0 true
+deleted true
+restored Pinned chart
+errors none

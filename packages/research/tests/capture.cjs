@@ -82,6 +82,37 @@ const fs = require('fs');
     };
   });
   console.log('made', JSON.stringify(st));
+  // .Plan anchors: the to-do points at the capture; the review also covers the pages it made
+  console.log(
+    'anchors',
+    JSON.stringify(
+      await p.evaluate(() => {
+        const s = __store,
+          pg = Object.keys(s.pages).find((k) => s.pages[k].cap),
+          r = Object.values(s.plans).find((x) => x.capture);
+        return [r.at.k, r.at.id === Object.keys(s.captures)[0], (r.also || []).map((a) => [a.k, a.id === pg])];
+      }),
+    ),
+    'inbox badge',
+    await p.$$eval('section.cap .pbd', (x) => x.map((y) => y.textContent)),
+  );
+  await p.goto('file://' + OUT + '/index.html#plan');
+  await p.waitForTimeout(500);
+  console.log(
+    'plan where',
+    await p.$$eval('#view td', (x) => x.map((y) => y.textContent).filter((t) => /Thought|Inbox/.test(t))),
+  );
+  await p.goto('file://' + OUT + '/index.html#nav');
+  await p.waitForTimeout(500);
+  console.log(
+    'page badge',
+    await p.evaluate(() => {
+      const b = [...document.querySelectorAll('#view li')].find((li) => /Audit evidence/.test(li.textContent));
+      return b && b.querySelector('.pbd') ? b.querySelector('.pbd').textContent : 'none';
+    }),
+  );
+  await p.goto('file://' + OUT + '/index.html#inbox');
+  await p.waitForTimeout(500);
   console.log(
     'card',
     await p.$$eval('section.cap p.small', (x) => x.map((y) => y.textContent.replace(/ · .*/, ' · (time)'))),
@@ -174,6 +205,16 @@ const fs = require('fs');
     await p2.isVisible('#capMic'),
     'hint',
     await p2.textContent('#dlg p.small.mute:not(#capLive)'),
+  );
+  // no store-only field (_home) is ever saved into a record, Undo restores included
+  console.log(
+    'saved _home',
+    await p.evaluate(() =>
+      Object.keys(__store).reduce(
+        (n, c) => n + Object.values(__store[c]).filter((o) => o && typeof o === 'object' && '_home' in o).length,
+        0,
+      ),
+    ),
   );
   console.log('errors', JSON.stringify(errs));
   await b.close();

@@ -39,10 +39,13 @@ function mergePlan(bid){
  return {moves:moves,dups:dups};
 }
 /* ---------- carrying out a plan, with a log for Undo ---------- */
-function runOps(ops){
+function runOps(ops,label){
+ return journaled(label||'workspace change',ops,runOpsNow);
+}
+function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse */
  var log=[];
- return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op)})})
+ return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op)})})
   .then(function(){return log},function(e){e.log=log;throw e});
 }
 function undoOps(log){

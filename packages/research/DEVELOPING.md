@@ -10,6 +10,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | `src/styles.css` | All styles. |
 | `src/js/NN-name.js` | One concern per file, joined in name order inside one closure, so every file sees the others' functions. |
 | `standard/SKILL.md` | The standard. The build embeds it, so the app and the repo cannot disagree. |
+| `SPEC.md`, `spec/`, `BACKLOG.md`, `DEVELOPING.md` | Embedded too (App docs view, `46-docs`), so editing any of them changes `app/index.html`: run the build. |
 | `build.mjs` | `node build.mjs` writes `app/index.html`. `--check` fails if it is out of date. |
 | `tests/` | Browser tests against the built app with a mock Claude runtime (`mock.js`). `test/app.test.js` runs each scenario and compares its output with `tests/expected/`. The tests need Playwright and a Chrome: install Playwright, or set `PLAYWRIGHT_PATH` to its folder, and set `CHROME` to the browser's path if Playwright has none of its own. `--update` accepts new output; review the diff before committing it. |
 
@@ -23,19 +24,26 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 06 pictures, 10-17 views | Overview, Master data, Research, Review, .Plan, .Rules, How it works. |
 | 20 board, 22 minimap and tidy, 23 groups | The interactive Board. |
 | 21 pages and containers, 25 page views, 30 spatial | Pages, containers and their views. |
-| 24 comments, 28 people | Comments, mentions, presence. |
+| 24 comments, 43 comment views, 28 people | Comments, mentions, presence; how comments show (icon, title link, card), pinned comments on boards and pages, and the hover and long-press preview (stream L). |
 | 26 navigator, 32 sidebar | Navigator tab and the side bar. |
 | 27 rules tools | Rule order, contradiction check, one-click fix. |
 | 31 links | Links to other Claude artifacts, Docs and pages. |
 | 33 sharing | Private storage per person, the Share dialog, moving old shared data, and the shared copy for named people. |
 | 35 workspaces | Split part of a workspace into a new one, merge workspaces, with preview and Undo (stream F). |
-| 36 model | The data model as data: kinds, verbs with meanings and inverses, mapping strengths, the get_model tool and relationship warnings (stream O). |
+| 36 model | The data model as data: kinds, verbs with meanings and inverses, mapping strengths, the get_model tool, relationship warnings, typed field sets per kind, element properties (YAML-style, with table columns through tableCols in 37) and decision records (stream O). |
 | 37 box edit | Box sizes, snap magnets, resize, fit to content, inline editing, drag modifier keys, Undo toasts, table, list and Kanban editing (stream D). |
-| 38 outputs | Audiences per workspace and the Outputs view: writing per audience, built-from tracking, stale badges, rebuild only what is stale (stream O). |
+| 38 outputs | Audiences per workspace and the Outputs view: writing per audience, built-from tracking, stale badges, rebuild only what is stale, and the reviewer panel's feedback (stream O). |
 | 39 settings | User, workspace and app settings, presets, the pinned navigator default. |
 | 40 actions | Claude actions. |
-| 41-46 (planned) | 41 sources (G), 42 images (K), 43 comment views (L), 44 search (M), 45 plan anchors (N), 46 app docs (I). View-type modules take 50-69. |
+| 41 sources | Data sources (Obsidian vault folders, web pages, connector tools) feeding the workspace, and the shared connector layer that Export's Send to an app uses (streams G and E). |
+| 44 search | The Search view: whole app, workspace, page, page and subpages, optional linked pages; Exact and Ask Claude modes (stream M). |
+| 42 images | Images and SVG pictures on boards: add (upload, link, drop, paste), Focus with crop, size, description and SVG text and colour editing, image thumbnails under non-board views (stream K). Wraps the board's entry points (`boxOf`, `boardSvg`, `clickBox`, `inlineEdit`, `resizeTo`, `fitBox`, `copyBox`, `boardState`); 21 and 25 hold one wrapper each at the end. |
+| 46 app docs | The App docs view (stream I). View-type modules take 50-69. |
 | 47 capture | Capture a thought by voice (the `dictation` capability) or typing, the Inbox view, the background breakdown queue and its Undo (stream V). |
+| 15 view plan, 45 plan anchors | The .Plan view and its filters; actions attached to places (`plans.at`), badges with open counts and adding an action from a place (stream N). 45 decorates other modules' views by wrapping functions they call by name (commentsUI, cmBadge, rowActs, pageTree, navResults, VIEWS.pages, chatTools), so those files stay untouched; keep those signatures stable. |
+| 48 integrity | Schema check and version number on every save (`guardWrite`), the change journal for multi-record changes (`journaled`, `recoverJournals`), and AI-marked tool writes (`aiSample`). See spec/12. |
+| 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
+| 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

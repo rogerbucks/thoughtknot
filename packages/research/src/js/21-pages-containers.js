@@ -44,7 +44,7 @@ function cBody(c){
  if(c.kind==='board'){
   return h('div',null,h('div',{class:'row'},
    h('button',{class:'btn small',type:'button',onclick:function(){var p=freeSlot(allBoxes(null,ctx),null);noteForm(null,p.x,p.y,ctx)},text:'Add note'}),
-   h('button',{class:'btn small'+(S.connect?' primary':''),type:'button',onclick:function(){S.connect=!S.connect;S.from='';render()},text:S.connect?'Click two boxes':'Connect'}),bringSel(ctx),tidyBar(ctx)),boardSvg(ctx));
+   h('button',{class:'btn small'+(S.connect?' primary':''),type:'button',onclick:function(){S.connect=!S.connect;S.from='';render()},text:S.connect?'Click two boxes':'Connect'}),cmAddBtn(ctx),bringSel(ctx),tidyBar(ctx)),boardSvg(ctx));
  }
  if(c.kind==='spatial')return spatialBody(c);
  if(c.kind==='kanban'){
@@ -65,18 +65,23 @@ VIEWS.pages=function(){
  if(!S.page&&PG.length)S.page=kidsOf('')[0]?kidsOf('')[0].id:PG[0].id;
  var pg=PG.find(function(p){return p.id===S.page});
  var root=h('div',{class:'stack'});
+ if(pg&&S.fc&&(pg.containers||[]).indexOf(S.fc)>=0&&cById(S.fc))return focusView(pg,cById(S.fc));
+ if(S.fc)S.fc='';
  root.append(sec('Pages',h('p',{class:'sowhat',text:'Pages are your threads of thought. Each page shows containers (boards, tables, lists, a Kanban), and a container can appear on several pages without copying anything.'}),
   PG.length?h('ul',{class:'tree'},pageTree('',0)):h('p',{class:'empty',text:'No pages yet. Start a thread of thought.'}),
-  h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:function(){pageForm()},text:'New page'}),pg?h('button',{class:'btn',type:'button',onclick:function(){pageForm(pg)},text:'Rename or move this page'}):null,pg?h('button',{class:'btn',type:'button',onclick:function(){exportDialog({kind:'page',id:pg.id})},text:'Export page'}):null)));
+  h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:function(){pageForm()},text:'New page'}),pg?h('button',{class:'btn',type:'button',onclick:function(){pageForm(pg)},text:'Rename or move this page'}):null,pg?h('button',{class:'btn',type:'button',onclick:function(){exportDialog({kind:'page',id:pg.id})},text:'Export page'}):null,pg?h('button',{class:'btn',type:'button',onclick:function(){searchFrom('tree',pg.id)},text:'Search this page'}):null)));
  if(pg){
   var ids=pg.containers||[],avail=allCs().filter(function(c){return ids.indexOf(c.id)<0});
   var addSel=h('select',{'aria-label':'Show a container on this page'},h('option',{value:'',text:'Show an existing container\u2026'}),avail.map(function(c){return h('option',{value:c.id,text:c.name})}));
   addSel.addEventListener('change',function(){if(addSel.value)guard(showOn)(pg,addSel.value)});
   root.append(h('div',{class:'row'},h('h2',{text:pg.name,style:'margin:0'}),/^\./.test(pg.name)?pill('my link'):null,h('span',{class:'sp'}),addSel,h('button',{class:'btn',type:'button',onclick:function(){cForm(null,pg)},text:'New container'})));
-  ids.forEach(function(cid){var c=cById(cid);if(!c)return;
+  var hiddenHere=ids.filter(function(cid){return pHidden(pg.id,cid)});
+  if(hiddenHere.length)root.append(h('p',{class:'small mute hidnote'},hiddenHere.length+' hidden from your view: ',h('button',{class:'btn small',type:'button',onclick:function(){savePview(pg.id,{hidden:[]})},text:'Show'}),' (others still see them)'));
+  root.append(cmPageStrip(pg));
+  ids.forEach(function(cid){var c=cById(cid);if(!c||pHidden(pg.id,cid))return;var folded=pCollapsed(pg.id,cid);
    var vsel=h('select',{'aria-label':'Show as','class':'small'},viewsFor(c).map(function(v){return h('option',{value:v,text:'Show as: '+VIEWKINDS[v]})}));vsel.value=viewOf(pg,c);vsel.addEventListener('change',function(){var vs=Object.assign({},pg.views||{});vs[cid]=vsel.value;patch('pages',pg.id,{views:vs}).catch(handleErr)});
-   root.append(sec(c.name,h('div',{class:'row small mute',style:'margin-bottom:8px'},(c.kind==='board'?'Board, owns its notes':CKINDS.filter(function(k){return k[0]===c.kind})[0][1])+(pagesShowing(cid).length>1?' \u00b7 also on '+pagesShowing(cid).filter(function(p){return p.id!==pg.id}).map(function(p){return p.name}).join(', '):''),h('span',{class:'sp'}),
-     vsel,btn('Export',function(){exportDialog({kind:'container',id:c.id})}),btn('Comments ('+cmFor(c.id).length+')',function(){modal(c.name,commentsUI(c.id,'container "'+c.name+'"'))}),c.builtin?null:btn('Edit',function(){cForm(c)}),ids.length>1?btn('\u2191',function(){moveBlock(pg,cid,-1)}):null,ids.length>1?btn('\u2193',function(){moveBlock(pg,cid,1)}):null,btn('Hide from page',function(){hideBlock(pg,cid)})),renderView(c,viewOf(pg,c))));
+   root.append(sec(c.name,h('div',{class:'row small mute',style:'margin-bottom:8px'},h('button',{type:'button',class:'caret','aria-expanded':folded?'false':'true','aria-label':(folded?'Expand ':'Collapse ')+c.name,onclick:function(){savePview(pg.id,{collapsed:toggleIn(pview(pg.id).collapsed,cid)})},text:folded?'\u25b8':'\u25be'}),(c.kind==='board'?'Board, owns its notes':CKINDS.filter(function(k){return k[0]===c.kind})[0][1])+(pagesShowing(cid).length>1?' \u00b7 also on '+pagesShowing(cid).filter(function(p){return p.id!==pg.id}).map(function(p){return p.name}).join(', '):''),h('span',{class:'sp'}),
+     vsel,btn('Focus',function(){focusOn(cid)}),btn('Export',function(){exportDialog({kind:'container',id:c.id})}),btn('Comments ('+cmFor(c.id).length+')',function(){modal(c.name,commentsUI(c.id,'container "'+c.name+'"'))}),c.builtin?null:btn('Edit',function(){cForm(c)}),ids.length>1?btn('\u2191',function(){moveBlock(pg,cid,-1)}):null,ids.length>1?btn('\u2193',function(){moveBlock(pg,cid,1)}):null,btn('Hide for me',function(){savePview(pg.id,{hidden:toggleIn(pview(pg.id).hidden,cid)})}),btn('Remove from page',function(){hideBlock(pg,cid)})),folded?null:renderView(c,viewOf(pg,c))));
   });
   if(!ids.length)root.append(h('p',{class:'empty',text:'This page shows no containers yet.'}));
  }
@@ -95,3 +100,16 @@ function bringSel(ctx){var here={};itemsIn(ctx).forEach(function(i){here[i.id]=1
  var sel=h('select',{'aria-label':'Bring an item onto this board'},h('option',{value:'',text:'Bring an item here\u2026'}),rest.map(function(i){return h('option',{value:i.id,text:nameCode(i)})}));
  sel.addEventListener('change',function(){var id=sel.value;if(!id)return;var p=freeSlot(allBoxes(null,ctx),null),k=lkey(id,ctx);S.tmpPos[k]=p;put('layout',k,{topic:T.id,item:id,container:ctx.cid,x:p.x,y:p.y,by:'you'}).then(function(){bev('You brought '+nameCode(itemById(id))+' onto board "'+cName(ctx.cid)+'"')}).catch(handleErr)});
  return sel}
+
+/* ---------- Focus (stream J): one element fills the single view; Back returns to the page ---------- */
+function focusOn(cid){S.fc=cid;S.sel='';draw();window.scrollTo(0,0)}
+function focusView(pg,c){
+ var back=h('button',{class:'btn',type:'button',onclick:function(){S.fc='';draw()},text:'\u2190 Back to '+pg.name});
+ var vsel=h('select',{'aria-label':'Show as','class':'small'},viewsFor(c).map(function(v){return h('option',{value:v,text:'Show as: '+VIEWKINDS[v]})}));vsel.value=viewOf(pg,c);vsel.addEventListener('change',function(){var vs=Object.assign({},pg.views||{});vs[c.id]=vsel.value;patch('pages',pg.id,{views:vs}).catch(handleErr)});
+ return h('div',{class:'stack focusv'},
+  h('div',{class:'row'},back,h('span',{class:'small mute',text:pg.name+' \u203a '}),h('h2',{text:c.name,style:'margin:0'}),h('span',{class:'sp'}),vsel,
+   btn('Export',function(){exportDialog({kind:'container',id:c.id})}),btn('Comments ('+cmFor(c.id).length+')',function(){modal(c.name,commentsUI(c.id,'container "'+c.name+'"'))}),c.builtin?null:btn('Edit',function(){cForm(c)})),
+  h('section',{class:'card focused'},renderView(c,viewOf(pg,c))));
+}
+/* images (stream K, 42-images): a board container gets an Add image button next to Add note */
+var _imgCBody=cBody;cBody=function(c){var el=_imgCBody(c);if(c.kind==='board'){var row=el.querySelector('.row');if(row)row.insertBefore(imgAddBtn({cid:c.id,filter:{}}),row.children[1]||null)}return el};

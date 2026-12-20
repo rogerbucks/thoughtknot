@@ -1,0 +1,10 @@
+empty hint true
+apple preset host:apple-notes |
+needs tool Name, connector and tool are all needed.
+bad json The arguments are not valid JSON.
+saved [["Fastmail note","Fastmail","create_note"]]
+call Fastmail create_note title,body string true
+toast "host:none" is not connected for you. Local servers only work in the Claude desktop app.
+removed [["Fastmail note","Fastmail","create_note"]]
+feed call ["Fastmail","search_notes",{"q":"iso"}]
+errors []

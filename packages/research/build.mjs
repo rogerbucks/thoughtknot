@@ -1,5 +1,6 @@
 // Builds app/index.html, the one-file Claude artifact, from src/. The files in src/js are joined in name order inside
 // one closure, with the styles. The standard's text from standard/SKILL.md goes in as JSON, frontmatter dropped. So the app can never carry a standard other than the one in the repository.
+// The app's own docs (SPEC.md, spec/, BACKLOG.md, DEVELOPING.md) go in the same way, for its App docs view.
 //   node build.mjs          write app/index.html
 //   node build.mjs --check  fail if app/index.html is not what src/ builds
 import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
@@ -17,6 +18,23 @@ export function standardText() {
   return JSON.stringify(t).replaceAll('<', '\\u003c');
 }
 
+/** JSON as Python's json.dumps writes it (", " and ": ", non-ASCII escaped), safe inside a script tag. */
+const pyJson = (v) =>
+  JSON.stringify(v)
+    .replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`)
+    .replaceAll('<', '\\u003c');
+
+/** The app's own spec, to-do list and developer notes, as JSON: [{path, text}] in a fixed order. */
+export function appDocs() {
+  const spec = readdirSync(join(HERE, 'spec'))
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((f) => `spec/${f}`);
+  const paths = ['SPEC.md', ...spec, 'BACKLOG.md', 'DEVELOPING.md'].filter((p) => existsSync(join(HERE, p)));
+  const items = paths.map((p) => `{"path": ${pyJson(p)}, "text": ${pyJson(readFileSync(join(HERE, p), 'utf8'))}}`);
+  return `[${items.join(', ')}]`;
+}
+
 /** The whole app page, as src/ builds it. */
 export function build() {
   const dir = join(SRC, 'js');
@@ -25,13 +43,14 @@ export function build() {
     .sort();
   const js = files.map((f) => readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')).join('\n');
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
-  for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '/*@JS@*/'])
+  for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '<!--@DOCS@-->', '/*@JS@*/'])
     if (shell.split(mark).length !== 2) throw new Error(`shell.html must hold ${mark} once`);
   const css = readFileSync(join(SRC, 'styles.css'), 'utf8');
   const std = `<script type="application/json" id="standard-text">${standardText()}</script>`;
   return shell
     .replace('/*@CSS@*/', () => css)
     .replace('<!--@STANDARD@-->', () => std)
+    .replace('<!--@DOCS@-->', () => `<script type="application/json" id="app-docs">${appDocs()}</script>`)
     .replace('/*@JS@*/', () => js);
 }
 

@@ -10,7 +10,7 @@ Where a published standard already covers a behaviour (WCAG, WAI-ARIA, SKOS, W3C
 
 ## Read in this order
 
-Load only what the task needs. Files 01 and 02 are needed for any rebuild; the rest are one area each.
+Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; the rest are one area each. File 12 is a critical requirement: every PR is checked against it.
 
 | # | File | What it covers |
 | --- | --- | --- |
@@ -18,13 +18,16 @@ Load only what the task needs. Files 01 and 02 are needed for any rebuild; the r
 | 02 | [Data model](spec/02-data-model.md) | Every collection and field. Build storage from this. |
 | 03 | [Research, trust and the sharing gate](spec/03-research-and-trust.md) | Trust labels in practice, the research loop and the gate checks. |
 | 04 | [AI interactions](spec/04-ai.md) | Tools the AI may use, model tiers, rule check and fix, comment replies. |
-| 05 | [Board behaviour](spec/05-board.md) | The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing and the drag modifier keys. |
+| 05 | [Board behaviour](spec/05-board.md) | The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing, the drag modifier keys, and images and SVG pictures. |
 | 06 | [Pages, containers and views](spec/06-pages-and-containers.md) | How pages show containers, view kinds, Kanban and the spatial view. |
 | 07 | [Views and navigation](spec/07-views-and-navigation.md) | Each tab, the Navigator, side bar and responsive layout. |
 | 08 | [Privacy, sharing and export](spec/08-privacy-sharing-export.md) | Private storage, sharing in the app and through shared copies, moving old data; splitting and merging workspaces; planned export. |
 | 09 | [Acceptance tests](spec/09-acceptance-tests.md) | Automated and manual tests a rebuild must pass. |
 | 10 | [Settings](spec/10-settings.md) | User, workspace and app settings, display presets, precedence and what is deliberately not a setting. |
 | 11 | [Capture](spec/11-capture.md) | Speak or type a thought, the Inbox, background breakdown, Undo, and other routes in. |
+| 12 | [Data integrity and security (critical)](spec/12-integrity-and-security.md) | Rules no feature may break: no silent loss, move before delete, validation, protected trust labels, provenance, private by default, no markup from data, safe links, checked messages, least privilege, AI content as data. Cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR. |
+| 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
+| 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
 
 ## Keeping this spec current
 

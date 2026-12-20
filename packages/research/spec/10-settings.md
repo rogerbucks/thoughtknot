@@ -24,6 +24,7 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 - **Open questions at most**: 1 to 12 (default 12). It can only lower the standard's cap of 12.
 - **As-of date goes stale after**: 1 to 365 days (default 30). Used by the sharing gate.
 - **Claude follows this board**: use my setting (default), on, or off.
+- **Show comments as**: Icon (default), Title link or Card. A page or a single comment can choose its own (see 13).
 - Name and scope: opens Edit topic.
 
 ## App settings

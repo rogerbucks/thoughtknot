@@ -1,0 +1,10 @@
+top tabs hidden true
+side bar views true
+side bar opens a view #data marked here Master data
+container in tree opens focused #pages-pp1-fc1 | one card 1
+back to page #pages-pp1
+Focus button #pages-pp1-fc1
+browser Back leaves focus #pages-pp1
+Forward returns to focus true
+setting brings tabs back true
+errors []

@@ -1,5 +1,5 @@
 wide nav-land side-on side 0,0,260,900 main left 260
-tree Workspaces▾Test topic currentBoard▾Pages 2 pages▾Parent page▾Child pageMain board containerSpace container▾Containers 1 not on a pageLoose table Table▾Other topicFar page
+tree Workspaces▾Test topic currentBoard▾Pages 2 pages▾Parent page▾Child pageMain board containerSpace container▾Containers 1 not on a pageLoose table Table▾ViewsOverviewNaviga
 here Board
 after open page: here Child page | crumb You are here: Test topic › Parent page › Child page
 collapsed parent hides child true
@@ -7,7 +7,7 @@ minimised nav-land side-mini side 0,0,44,900 crumb visible true main left 44
 remembered after reload nav-land side-mini
 crumb reopens nav-land side-on
 landscape dialog 886,0,480,900
-big tree note true rows 5
+big tree note true rows 9
 narrow nav-land nav-narrow side-mini side 0,0,44,700
 narrow open nav-land nav-narrow side-on side 0,0,300,700 main left 44
 escape nav-land nav-narrow side-mini
