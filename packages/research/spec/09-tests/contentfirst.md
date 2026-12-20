@@ -5,4 +5,5 @@
 - the navigator is not pinned open on a phone
 - the More menu holds the header actions
 - Tools shows every tool, puts header actions back, and is kept on this device
-- Tools again hides them.
+- Tools again hides them
+- where storage is blocked, Tools still shows the tools for the visit.
