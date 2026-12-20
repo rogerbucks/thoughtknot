@@ -48,6 +48,51 @@ const fs = require('fs');
     );
   console.log('modes', JSON.stringify(await modes()));
   console.log('whiteboard shows the container', await p.isVisible('section h2:text-is("Controls")'));
+  const cards = () => p.$$eval('.subpg .subpg-name', (x) => x.map((t) => t.textContent));
+  console.log('sub-page cards', JSON.stringify(await cards()), await p.textContent('.subpg > .small'));
+  await p.selectOption('select[aria-label="Add an existing page here as a sub-page"]', { label: 'Suppliers' });
+  await p.waitForFunction(() => document.querySelectorAll('.subpg').length === 2);
+  console.log('added', JSON.stringify(await cards()), await p.textContent('#toast span'));
+  await p.click('#toast button:text-is("Undo")');
+  await p.waitForFunction(() => document.querySelectorAll('.subpg').length === 1);
+  console.log('undone', JSON.stringify(await cards()));
+  const fmt = (v) => p.selectOption('select[aria-label="Show Threats here as"]', v);
+  await fmt('whiteboard');
+  await p.waitForSelector('.subpg .subc h4');
+  console.log(
+    'inline whiteboard',
+    await p.textContent('.subpg .subc h4'),
+    JSON.stringify(await p.$$eval('.subpg .subc th', (x) => x.map((t) => t.textContent).slice(0, 3))),
+  );
+  console.log(
+    'inline row',
+    await p.textContent('.subpg .subc td:nth-child(2)'),
+    'add row',
+    await p.locator('.subpg .subc button:text-is("Add row")').count(),
+  );
+  await fmt('outline');
+  await p.waitForSelector('.subpg .pagetree');
+  console.log(
+    'inline outline',
+    JSON.stringify(await p.$$eval('.subpg .pagetree li', (x) => x.map((li) => li.firstChild.textContent))),
+  );
+  await fmt('slides');
+  await p.waitForSelector('.subpg .slide');
+  console.log('inline slides', await p.getAttribute('.subpg .slide', 'aria-label'));
+  await fmt('card');
+  await p.waitForFunction(() => !document.querySelector('.subpg .slide'));
+  console.log('card again', await p.$eval('.subpg', (e) => e.className));
+  await p.click('.subpg-name:text-is("Threats")');
+  await p.waitForSelector('.partof');
+  console.log('sub-page says', await p.textContent('.partof'), '| its cards', await p.textContent('.subpgsec .empty'));
+  await p.click('.partof a');
+  await p.waitForSelector('.subpg');
+  await p.click('.subpg button:text-is("Move up")');
+  await p.waitForFunction(() => !document.querySelector('.subpg'));
+  console.log('moved up', await p.textContent('#toast span'));
+  await p.click('#toast button:text-is("Undo")');
+  await p.waitForSelector('.subpg');
+  console.log('back under', JSON.stringify(await cards()));
   await p.click('.pmodes button:text-is("Outline")');
   await p.waitForSelector('.pagetree');
   console.log('modes', JSON.stringify(await modes()));
