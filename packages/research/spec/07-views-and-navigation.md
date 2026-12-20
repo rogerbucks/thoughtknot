@@ -29,6 +29,12 @@ A side bar (Navigator) shows on wide screens and as a drawer on narrow ones: fil
 
 **Focus.** Every container on a page has a Focus button. Focus shows that container alone in the main area with a Back to page button, its Show as choice, Export, Comments and Edit. The address records it (`-f<container>`), so browser Back leaves Focus and Forward returns. Clicking a container in the side bar tree opens it focused. Inline editing on the page keeps working without Focus.
 
+**Context menu.** A menu of actions that fit what was pressed opens on right-click. On touch, a long-press of about half a second opens it. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
+
+A box offers edit, connect, pick, comments, hide for me and copy text. A note can also be deleted. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
+
+A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
+
 **Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
