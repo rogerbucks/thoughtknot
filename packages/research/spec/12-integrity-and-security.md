@@ -1,3 +1,7 @@
+---
+covers: "Rules no feature may break. No silent loss, move before delete, validation, protected trust labels, provenance and private by default. No markup from data, safe links, checked messages, least privilege, AI content as data. It cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR."
+---
+
 # Data integrity and security (critical)
 
 **Critical requirement (the owner, 2026-12-20).** Data integrity and security rank with the trust rules in [01](01-purpose-and-invariants.md): no feature ships if it breaks a rule here, and every PR is reviewed against this file. A rebuild must meet every rule marked **Must**. A rule that the current build does not yet meet is listed under [Known gaps](#known-gaps), with its backlog row.

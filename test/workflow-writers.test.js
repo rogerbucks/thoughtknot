@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { block, jobs, permissionValues, read, stripComment, workflowFiles } from './repository/repo.js';
 
 describe('GitHub Actions writers', () => {
-  test('only these jobs may write: the failure reports and the token watch, the release, the nightly, its draft check and its wave-end call, the lock, the stuck pull request flag, Dependabot’s auto-merge, the build status comment, the mirror’s issues, the review, Sara’s two working group replies, the wiki, its review issue, the risk panel’s issue, the home page, the security issue and the security fixes', () => {
+  test('only these jobs may write: the failure reports and the token watch, the release, the nightly, its draft check, its run of everything and its wave-end call, the lock, the stuck pull request flag, the main guard, Dependabot’s auto-merge, the build status comment, the mirror’s issues, the review, Sara’s two working group replies, the wiki, its review issue, the risk panel’s issue, the home page, the security issue and the security fixes', () => {
     for (const f of workflowFiles()) {
       for (const [name, lines] of Object.entries(jobs(read(f)))) {
         const perms = block(lines, 'permissions', 4);
@@ -28,7 +28,12 @@ describe('GitHub Actions writers', () => {
         const dependabot =
           f.endsWith('/dependabot-merge.yml') &&
           name === 'merge' &&
-          [...given].sort().join() === 'contents: write,pull-requests: write';
+          [...given].sort().join() === 'actions: read,contents: write,pull-requests: write';
+        // CI started on an untested main, and auto-merge held while main is red (test/main-guard-workflow.test.js)
+        const guard =
+          f.endsWith('/main-guard.yml') &&
+          name === 'guard' &&
+          [...given].sort().join() === 'actions: write,contents: write,pull-requests: write';
         const comment =
           f.endsWith('/build-status.yml') &&
           name === 'update' &&
@@ -46,11 +51,13 @@ describe('GitHub Actions writers', () => {
         const nightly =
           only('/nightly.yml', 'publish', 'attestations: write,contents: write,id-token: write') ||
           only('/nightly.yml', 'drafts', 'contents: write') ||
+          // it starts main's CI run of everything, and reads it: no code of the repository runs there
+          only('/nightly.yml', 'tests-passed', 'actions: write') ||
           // a wave's end calls the nightly, handing it the most its own jobs ask for (test/wave-nightly-workflow.test.js)
           only(
             '/wave-nightly.yml',
             'wave-nightly',
-            'actions: read,attestations: write,contents: write,id-token: write,issues: write,security-events: read',
+            'actions: write,attestations: write,contents: write,id-token: write,issues: write,security-events: read',
           );
         // the risk panel's issue, the security issue and Claude's security branches: security-workflow.test.js
         const panel = only('/risk-panel.yml', 'report', 'issues: write');
@@ -65,6 +72,7 @@ describe('GitHub Actions writers', () => {
           release ||
             lock ||
             stuck ||
+            guard ||
             dependabot ||
             comment ||
             mirror ||

@@ -1,0 +1,7 @@
+- Rule grades for strong, retracted-only and one-source elements
+- Propose grades every element
+- Accept keeps a grade the person's when Claude proposes
+- Claude's unknown refs and levels are dropped, and a retracted source caps its grade at weak
+- gaps list an open question, one source, a retraction and an empty kind
+- Add to .Plan anchors to the element at High
+- Find counter-evidence fills the search.

@@ -1,0 +1,6 @@
+{
+  "file": "test/public-readiness.test.js",
+  "test": "kept so, in CI and at every release > CI runs the history and setup checks in a job of their own, from the whole history",
+  "seen_failing_first": false,
+  "evidence": "An earlier commit on this branch gave the fresh clone its HEAD~1 fallback; this updates the test that missed it."
+}

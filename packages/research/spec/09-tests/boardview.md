@@ -1,0 +1,10 @@
+- The board toolbar lists Select, Lasso, Pan, zoom, Fit, 100% and Minimise
+- a rectangle drag picks the two boxes it touches
+- a lasso picks the one box inside it
+- Hide removes the box from view but keeps its data, and Show brings it back
+- zoom out shows 80% and narrows the board, 100% resets
+- Pan scrolls the board
+- double-click relabels a link
+- Enter on a link and Split adds a note between two links with the same label and removes the old one, leaving no journal
+- Minimise leaves one button and is saved
+- on a page, Collapse hides the block's view and Hide for me hides the block, with a Show note, while the page's data is unchanged.

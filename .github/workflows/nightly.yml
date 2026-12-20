@@ -6,8 +6,8 @@ name: Nightly
 #
 # Seven jobs, so no code runs beside the write. `check` asks GitHub, read only, whether main moved since the last
 # nightly. `security` stops the night on an open high or critical security alert. `build` checks out main, installs and runs main's own code with read access only: the content check and the build.
-# `tests-passed` does not run the suite again: it asks GitHub whether main's own CI passed it on this
-# commit, and `publish` waits for that, so a nightly is published only when every test passed. `build` uploads the same assets a release
+# `tests-passed` starts main's CI with `whole` on this commit, the one run of every app's tests, and waits for
+# it, and `publish` waits for that, so a nightly is published only when every test passed. `build` uploads the same assets a release
 # carries, with the nightly version (scripts/nightly-version.mjs) in their manifest. `desktop` builds the desktop app's
 # installers at the same commit, by the Desktop app workflow: a .dmg, an NSIS .exe and a .deb. Each is signed where
 # its keys are set, and unsigned where they are not (Roger, 23 Oct 2026: private nightlies only, unsigned if there is
@@ -111,40 +111,43 @@ jobs:
         with:
           version: 0.12.17
           enable-cache: false
-      # not the README's `npm test` line: main's CI ran the suite on this commit (tests-passed), and not again here
+      # not the README's `npm test` line: main's CI runs the suite on this commit (tests-passed), and not again here
       - run: node scripts/public-readiness.mjs --history --setup --no-tests
 
-  # The tests are not run a second time (Roger, 25 Oct 2026). Main's own CI ran the whole suite on this commit when it
-  # merged (a push to main is never cancelled: ci.yml), so the nightly asks GitHub whether that run's `test` check
-  # passed, and waits for it if it is still going. It reads only, with gh alone: no checkout, no install.
+  # The nightly runs main's whole CI once, on this commit. A merge to main runs only what it reached, so this is where
+  # every app is checked in full (Roger, 20 Dec 2026: test only the apps a change touches, and every app overnight). It
+  # starts ci.yml by hand with `whole`, then waits for that run's `test` check. It reads and starts runs, with gh alone:
+  # no checkout, no install.
   tests-passed:
     needs: check
     if: needs.check.outputs.moved == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
-      actions: read
+      actions: write
     steps:
-      - name: The CI run of this commit on main passed the whole suite
+      - name: A run of everything on this commit of main passed the whole suite
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ needs.check.outputs.sha }}
         run: |
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$SHA is not a commit"; exit 1; }
-          for attempt in $(seq 1 60); do
-            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event push --commit "$SHA" --json databaseId --jq '.[0].databaseId // empty')
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run ci.yml --repo "$GITHUB_REPOSITORY" --ref main -f whole=true
+          for attempt in $(seq 1 70); do
+            sleep 30
+            id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --event workflow_dispatch --commit "$SHA" --json databaseId,createdAt --jq "[.[] | select(.createdAt >= \"$since\")] | sort_by(.createdAt) | .[0].databaseId // empty")
             state=""
             if [ -n "$id" ]; then
               state=$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json jobs --jq '[.jobs[] | select(.name == "test")][0] | if . == null then "" else .status + " " + (.conclusion // "") end')
             fi
             echo "Try $attempt: CI run ${id:-none}, test check: ${state:-not started}"
             case "$state" in
-              "completed success") echo "The suite passed on $SHA in main's CI, so it is not run again."; exit 0 ;;
-              "completed "*) echo "::error::The suite did not pass on $SHA in main's CI ($state). See run $id."; exit 1 ;;
+              "completed success") echo "The whole suite passed on $SHA."; exit 0 ;;
+              "completed "*) echo "::error::The whole suite did not pass on $SHA ($state). See run $id."; exit 1 ;;
             esac
-            sleep 30
           done
-          echo "::error::Main's CI had not finished the suite on $SHA after 30 minutes."
+          echo "::error::The run of everything had not finished on $SHA after 35 minutes. If main moved since, the next night tests it."
           exit 1
 
   build:

@@ -1,0 +1,66 @@
+name: Main after merge
+
+# A merge the bot makes with the workflow token starts no workflow, so CI never ran on main after it. A merge could
+# then break main, and only the next pull request found out. Every ten minutes this starts CI on main's commit when that
+# commit has no CI run of its own. It also reads main's state from its newest finished CI run. While that run failed,
+# it turns auto-merge off on each waiting pull request and labels it held-main-red. A pull request labelled fixes-main
+# keeps its auto-merge, so the fix can land. Once main passes again, each held pull request gets its auto-merge back.
+# It checks nothing out and runs no code from a pull request. Pull requests still merge side by side: this catches a
+# broken main and stops the line; it does not queue them.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, and a run is never cancelled; a newer one waits.
+concurrency:
+  group: main-guard
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Start CI on an untested main, then hold or release auto-merge by main's last result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sha=$(gh api "repos/$REPO/commits/main" --jq '.sha')
+          runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
+          if [ "$runs" = 0 ]; then
+            gh workflow run ci.yml --repo "$REPO" --ref main
+            echo "started CI on main at $sha"
+          fi
+          # main's state: its newest finished CI run that passed or failed; a cancelled run says nothing
+          state=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and (.conclusion == "success" or .conclusion == "failure"))][0].conclusion // "none"')
+          echo "main is $state"
+          if [ "$state" = failure ]; then
+            for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | select(.auto_merge != null) | .number'); do
+              fix=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "fixes-main")') || { echo "could not read #$n"; continue; }
+              if [ "$fix" = true ]; then continue; fi
+              # one pull request that fails must not stop the others, so each call carries on past an error. The label
+              # alone says it is held, as each conversation is locked (lock-conversations.yml) and takes no comment.
+              gh pr merge "$n" --repo "$REPO" --disable-auto || { echo "could not hold #$n"; continue; }
+              gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=held-main-red' --silent || echo "could not label #$n"
+              echo "held #$n"
+            done
+          elif [ "$state" = success ]; then
+            for n in $(gh api "repos/$REPO/issues?labels=held-main-red&state=open&per_page=100" --jq '.[] | select(.pull_request) | .number'); do
+              # the label stays until auto-merge is back on, so a failed release is tried again next run
+              draft=$(gh api "repos/$REPO/pulls/$n" --jq '.draft') || { echo "could not read #$n"; continue; }
+              if [ "$draft" = false ]; then
+                gh pr merge "$n" --repo "$REPO" --auto --merge || { echo "could not release #$n"; continue; }
+              fi
+              gh api -X DELETE "repos/$REPO/issues/$n/labels/held-main-red" --silent || echo "could not unlabel #$n"
+              echo "released #$n"
+            done
+          fi

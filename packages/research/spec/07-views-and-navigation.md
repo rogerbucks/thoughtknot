@@ -1,3 +1,7 @@
+---
+covers: "Each tab, the Navigator, side bar and responsive layout."
+---
+
 # Views and navigation
 
 | View | Behaviour |
@@ -15,6 +19,7 @@
 | Decisions | Open and decided decisions (IBIS: question, options, pros and cons, choice and why). Decide needs a why; Supersede links the new decision. |
 | Data sources | Sources that feed the workspace: an Obsidian vault folder (chosen with a folder picker, filtered by folders, excluded folders, tags and words), web pages, or a connector tool. Run brings in records as not checked; running again changes only what changed. Wikilinks become references links. |
 | Search | One box, two modes, four scopes. **Scope:** Whole app (every workspace the viewer can see), This workspace, A page, or A page and its subpages; for the two page scopes an **Include linked pages** tick adds pages one hop away: a page that shows a container also on the scope's pages, a page that shows an item related to an item on them, or a page an in-app address in one of their notes points to (`-p<id>`). A page's records are the page, its containers, the notes, groups and items they show, and comments on those. **Exact** is deterministic: every word must appear, a "quoted phrase" matches as written, case and accents are ignored, results rank by where the words fall (whole label, label start, label, text) then alphabetically, with the words highlighted. **Ask Claude** answers by meaning (section 04). Each result names its kind and trust status, and in the whole-app scope its workspace; opening one switches workspace if needed. A page's **Search this page** button opens Search on that page and its subpages. Mode, scope and the linked tick are remembered per browser. |
+| Evidence | The workspace's sources with citation details, retractions, snapshots and quotes, and Find sources (spec/26). |
 | .Plan | The work queue; table and Kanban. Each action can be attached to a place (workspace, page or subpage with or without its subpages, element, table or list row, range of pages, saved page filter; data model `plans.at`). The Where cell names the place and opens it. Filters: where (kind of place, or not attached), status (open and proposed by default, open, proposed, or done on the Kanban), owner, priority and words; a line counts open actions by kind of place. Filters except the place are remembered on the device. Editing an action keeps its Kanban stage. |
 | Inbox | Captured thoughts for this workspace, newest first, with state (waiting, breaking down, broken down, failed, undone, reviewed), what each breakdown made and skipped, the original words, and actions: Mark reviewed, Undo breakdown, Break down again, Delete. A switch turns background breakdown on or off (a user setting). The tab badge counts thoughts waiting. **+ Thought** in the header and Alt+N open the capture dialog from any view. |
 | .Rules | Standard rules plus workspace rules, reading order, contradiction check, one-click fix. |
@@ -38,6 +43,8 @@ A block on a page offers Focus, collapse, hide for me, export and comments. A si
 **Orphans.** The Orphans view, in the side bar's Views group with a count to review, lists three groups for the open workspace. Broken records are links, relationships, positions and comments whose other end was deleted. Containers on no page come with their note count. Elements on no page are those placed on no page's board; ones with no relationships and no comments come first.
 
 Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
+
+**Theses and Blind spots.** The Theses view lists open theses, assumptions held and settled claims, with a Weak ground list on top. The Blind spots view shows the five kinds of knowing, proposals to review and links that might open new research areas. Both are in the side bar's Views group ([27](27-theses-and-blind-spots.md)).
 
 **Navigator actions.** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
 

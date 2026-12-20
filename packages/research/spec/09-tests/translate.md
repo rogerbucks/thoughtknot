@@ -1,0 +1,8 @@
+- Translate a note into German: saved as Claude's, auto, not checked, with the note's language
+- a reader set to German sees it on the board with DE
+- Confirm needs the tick, then saves verified with who and when, and the board shows a tick
+- Claude cannot save anything but auto, nobody verifies without Confirm, a sync keeps a checked one, an unknown state is refused
+- a bad language code is refused
+- a change to the note puts the translation out of date and the board shows the original
+- the workspace's French setting translates both notes in one call
+- a hand edit saves as edited, not checked.

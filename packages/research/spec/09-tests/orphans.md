@@ -1,0 +1,7 @@
+- The Orphans view lists broken records, containers on no page and elements on no page, and the side bar shows its count
+- deleting picked broken records and Undo put them back
+- deleting an element takes its relationships and comments along, and Undo restores them
+- Place on a page adds a position on that page's board
+- Show on a page adds a loose container to the page
+- a row's menu offers Delete
+- no page errors.

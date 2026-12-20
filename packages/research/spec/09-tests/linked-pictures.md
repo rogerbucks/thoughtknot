@@ -1,0 +1,5 @@
+- a linked picture shows a placeholder, and nothing reaches its website until the person allows it
+- Analyse picture waits until that website is allowed
+- Don't allow keeps it out, and Allow once loads it for this visit
+- adding a link from a new website asks first, and Don't allow adds nothing
+- Always allow keeps the website in the person's list.

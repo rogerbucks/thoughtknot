@@ -1,3 +1,7 @@
+---
+covers: "Every collection and field. Build storage from this."
+---
+
 # Data model
 
 All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms). Ids are random, short and opaque.
@@ -9,7 +13,7 @@ All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms)
 | relations | from, to (item ids), label, status, note, strength (for maps to: exact, close, broader, narrower, related), why (the reason for the link), sourceUrl (https source that backs it), by (you or claude) |
 | questions | text, why, state (open, answered, dropped), result {finding, owner, version, date, confidence, couldNot, sources, items, newQuestions}, fstatus |
 | plans | pri, action, why, where (free-text note), owner (a person's name, free text), when, status (Open, Proposed), stage (Backlog, Next, Doing, Blocked, Done), note, at (the place it is attached to, optional): `{k:'ws'}` workspace; `{k:'page', id, sub}` a page or subpage, `sub: true` covers its subpages too; `{k:'el', id}` an item, note, group or container; `{k:'row', c, id}` a row (item or note id) in table or list container `c`; `{k:'range', from, to}` pages between two pages in page-tree order, both ends included; `{k:'filter', q, name}` a saved page filter, covering every page the Navigator filter `q` matches now or later. Rows without `at` are unattached; the old `where` text stays as a note. An action is open until its stage is Done. |
-| sources | url, title, owner, how (search, confirmed, manual, linked), kind (Claude artifact, Claude Doc, GitHub, Web page), why |
+| sources | url, title, owner, how (search, confirmed, manual, linked), kind (Claude artifact, Claude Doc, GitHub, Web page), why. Research tools (spec/26) add: by (`claude` when Claude found it), status (`not checked`), query, stype, date, doi, authors, published, publisher, ctype, retracted, retraction, oaUrl, citeNote, citeAt, snapUrl, snapDate, quote, clause, seenAt. Items gain grade {level (strong, moderate, weak, unknown), why, by (rules, claude, you), at}, by and fromSource (when extracted from a source), notDup (ids of elements marked as not the same) and std {title, code, status, edition, published, committee, url, supersededBy, note, by, at, used}. Sources from a reference manager add zkey; zSent records a send |
 | reviews | ts, summary, findings [{severity, text, test, where, kind}] |
 | boardels | type: note {text, x, y, w, h (optional size), by (you or claude), uid, itemId or itemIds, url, container, copyOf, lang (BCP 47 code it is written in), tr {code: {text, state (auto, edited or verified), by, uid, src (fingerprint of the note text it was made from), at, vBy, vAt}} (spec/21)}; link {from, to, label, container}; group {label, members [ids, may include group ids], container, minW, minH (minimum frame size set by hand)}; image {name, alt, x, y, w, h, nw, nh (the picture's own size), crop {x, y, w, h as fractions, or none}, exactly one of svg (text, up to 100 KB), asset + src (asset store id and its address) or url (https link), container, by, uid, copyOf, props and propInfo (findings about the picture, spec/22), layoutBoxes}; ink {pts [x0, y0, x1, y1, ...], col (ink, blue, red or green), w, container, by, uid}. Notes and links made from a drawing carry `fromInk` [stroke ids] |
 | layout | key `<topic>_<item>` or `<topic>_<container>_<item>`; item, container, x, y, w, h (optional size), by (you, auto, claude) |
@@ -48,6 +52,19 @@ Vault sync: an item written to an Obsidian vault has `vault` {path, hash, base (
 Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
+
+### Theses and assumptions
+
+See [27](27-theses-and-blind-spots.md).
+
+- An item of kind `thesis` or `assumption` has `conf` and `verdict`.
+- `conf` is {level, why, by, at}. The level is certain, high, medium, low or guess.
+- `verdict` is {state, why, evidence, by, at, checkedBy, checkedAt, proposal}.
+- `proposal` is Claude's suggested {state, why, evidence, at}.
+- A topic may hold `probes`, at most 60 proposals from the blind-spot lenses.
+- Each probe is {id, lens, type, quad, text, why, touches, key, state, by, at, made}.
+- type is question, thesis, assumption, area or bridge. quad is uk, uu or fk.
+- state is new, accepted or dismissed. `made` {c, id} names the record an Accept made.
 
 ### Vocabulary fields
 

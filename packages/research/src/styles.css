@@ -254,3 +254,11 @@ svg .note .trmark{fill:var(--accent)}
 .imgpv .iaboxes rect{fill:none;stroke:#f59e0b;stroke-width:2;stroke-dasharray:5 3}
 .imgpv .iaboxes text{fill:#f59e0b;paint-order:stroke;stroke:#000;stroke-width:2px}
 .vtree ul{list-style:none;padding-left:18px;margin:2px 0}.vtree>div>ul{padding-left:0}.vtree li[aria-expanded]>.tname{cursor:pointer}.vtree li[aria-expanded]>.tname::before{content:"\25BE  "}.vtree li[aria-expanded="false"]>.tname::before{content:"\25B8  "}
+/* theses, assumptions and blind spots (spec/27) */
+.cwarn{border-left:3px solid var(--bad);padding:4px 10px;margin:6px 0;background:var(--badbg)}
+.cwarn ul{margin:4px 0 0 18px}
+.claim .cprop{margin-top:4px}
+.quads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.quad h3{margin:0 0 4px}
+.quad.qfk{border-left:3px solid var(--bad)}
+.quad.quu{border-left:3px solid var(--gov)}

@@ -1,0 +1,8 @@
+- Markdown round trips through the editor
+- tags and unsafe link addresses in data never become markup
+- board notes draw Markdown as plain lines
+- the editor shows headings, lists, bold and an aligned table
+- table cell edits, Tab to a new row and an added column save as Markdown
+- an unchanged note is not rewritten
+- Ctrl+B, line-start shortcuts and a paste that ignores HTML
+- Escape cancels.

@@ -10,7 +10,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { build, ensureBuilt, appDocs } from '../build.mjs';
+import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry } from '../build.mjs';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -83,7 +83,13 @@ describe('the research app', () => {
     assert.match(readFileSync(join(HERE, 'src/js/46-docs.js'), 'utf8'), /'REQUIREMENTS\.md':'Requirements'/);
   });
   test('the spec stands alone: no work streams, source modules, repository paths or pull requests', () => {
-    const files = ['SPEC.md', ...readdirSync(join(HERE, 'spec')).map((f) => 'spec/' + f)];
+    const files = [
+      'SPEC.md',
+      ...readdirSync(join(HERE, 'spec'))
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => 'spec/' + f),
+      ...readdirSync(join(HERE, 'spec/09-tests')).map((f) => 'spec/09-tests/' + f),
+    ];
     const banned = [
       [/\bstreams? [A-Z]\b/, 'a work-stream letter'],
       [/\b\d\d-[a-z][a-z-]*(\.js|`)/, 'a source module'],
@@ -99,6 +105,62 @@ describe('the research app', () => {
         });
     }
     assert.deepEqual(found, []);
+  });
+
+  test('each spec area and each test is its own file, so parallel work never edits a shared table', () => {
+    const spec = readdirSync(join(HERE, 'spec')).filter((f) => f.endsWith('.md'));
+    const nums = spec.map((f) => f.slice(0, 2));
+    assert.deepEqual(
+      nums.filter((n, i) => nums.indexOf(n) !== i),
+      [],
+      'no two spec files share a number',
+    );
+    const index = docText('SPEC.md');
+    for (const f of spec) {
+      assert.match(readFileSync(join(HERE, 'spec', f), 'utf8'), /^---\ncovers: ".+"\n---\n/, `${f} starts with covers`);
+      assert.ok(index.includes(`](spec/${f}) | `), `the index lists ${f}`);
+    }
+    assert.doesNotMatch(readFileSync(join(HERE, 'SPEC.md'), 'utf8'), /^\| \d\d \|/m, 'SPEC.md keeps no hand-made rows');
+    const scenarios = readdirSync(SCENARIOS)
+      .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
+      .map((f) => f.slice(0, -4));
+    const proofs = readdirSync(join(HERE, 'spec/09-tests')).map((f) => f.replace(/\.md$/, ''));
+    assert.deepEqual(proofs.sort(), scenarios.sort(), 'one proof file per browser scenario');
+    const tests = docText('spec/09-acceptance-tests.md');
+    for (const n of scenarios) assert.match(tests, new RegExp(`^\\| ${n} \\| .+ \\|$`, 'm'), n);
+  });
+
+  test('no two source modules share a number, so their load order is never left to chance', () => {
+    const nums = readdirSync(join(HERE, 'src/js')).map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1] ?? f);
+    assert.deepEqual(
+      nums.filter((n, i) => nums.indexOf(n) !== i),
+      [],
+    );
+  });
+
+  test('each module from 50 up has its own claim file, and no two claims share a number', () => {
+    const claims = readdirSync(join(HERE, 'numbers')).map((f) => f.replace(/\.md$/, ''));
+    const taken = claims.flatMap(claimNumbers);
+    assert.deepEqual(
+      taken.filter((n, i) => taken.indexOf(n) !== i),
+      [],
+      'no number is claimed twice',
+    );
+    const mods = readdirSync(join(HERE, 'src/js'))
+      .map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1])
+      .filter((n) => n && n >= '50' && n < '90');
+    assert.deepEqual(
+      mods.filter((n) => !taken.includes(n)),
+      [],
+      'every module from 50 up has a claim',
+    );
+    for (const id of claims) {
+      const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
+      assert.match(t, /^---\nspec: "\d\d"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
+    }
+    assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \|$/m);
+    assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]? \|/m);
+    assert.equal(numberRegistry().split('\n').length, claims.length + 2);
   });
 
   test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {

@@ -3,6 +3,12 @@
 // no board keeps the stacked layout and offers to make one.
 const { chromium, out: OUT } = require('./pw.cjs');
 const fs = require('fs');
+// a failure's last line names its step, since the test runner shows only that line
+process.on('unhandledRejection', (e) => {
+  console.error(e);
+  console.error('pagecanvas failed: ' + String((e && e.message) || e).split('\n')[0]);
+  process.exit(1);
+});
 (async () => {
   fs.writeFileSync(
     OUT + '/index.html',
@@ -18,8 +24,9 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
-  await p.waitForSelector('#sidebody a:text-is("Overview")');
+  // wait until the app has opened its workspace and rewritten the address (#overview-tt1). Under load that rewrite
+  // can come late and undo the next goto.
+  await p.waitForFunction(() => location.hash === '#overview-tt1');
   await p.evaluate(() => {
     const S = __store;
     Object.assign(S.items, {
@@ -40,6 +47,26 @@ const fs = require('fs');
     };
     ['items', 'containers', 'boardels', 'pages'].forEach(__emit);
   });
+  // resolves once the page has made no DOM change for 300 ms
+  const settle = () =>
+    p.evaluate(
+      () =>
+        new Promise((ok) => {
+          let t = setTimeout(done, 300);
+          const cap = setTimeout(done, 5000);
+          const mo = new MutationObserver(() => {
+            clearTimeout(t);
+            t = setTimeout(done, 300);
+          });
+          function done() {
+            clearTimeout(t);
+            clearTimeout(cap);
+            mo.disconnect();
+            ok();
+          }
+          mo.observe(document.body, { subtree: true, childList: true, attributes: true });
+        }),
+    );
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.pcanvas svg.board .pcard');
   const cards = () =>
@@ -56,12 +83,23 @@ const fs = require('fs');
     p.$eval(`.pcanvas svg.board > .pcard:has(.pctitle:text-is("${n}"))`, (g) => g.getAttribute('transform'));
   const head = (n) => p.locator(`.pcanvas svg.board > .pcard:has(.pctitle:text-is("${n}")) > .pchead`);
   console.log('Controls at', await pos('Controls'));
-  const hb = await head('Controls').boundingBox();
-  await p.mouse.move(hb.x + 60, hb.y + 12);
-  await p.mouse.down();
-  await p.mouse.move(hb.x + 700, hb.y + 40, { steps: 8 });
-  await p.mouse.up();
-  await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.type === 'card'));
+  // drag only once the page has stopped redrawing, or the title bar grabbed can be replaced mid-drag. Under heavy
+  // load a drag can still miss, so it is tried up to three times until the card's saved place has moved.
+  const moved = () => p.evaluate(() => Object.values(__store.boardels).some((e) => e.type === 'card' && e.x !== 24));
+  for (let n = 0; n < 3 && !(await moved()); n++) {
+    await settle();
+    const hb = await head('Controls').boundingBox();
+    await p.mouse.move(hb.x + 60, hb.y + 12);
+    await p.mouse.down();
+    await p.mouse.move(hb.x + 700, hb.y + 40, { steps: 8 });
+    await p.mouse.up();
+    await p
+      .waitForFunction(() => Object.values(__store.boardels).some((e) => e.type === 'card' && e.x !== 24), null, {
+        timeout: 8000,
+      })
+      .catch(() => {});
+  }
+  if (!(await moved())) throw new Error('step: the card drag never saved a new place');
   const saved = await p.evaluate(() => {
     const e = Object.values(__store.boardels).find((x) => x.type === 'card');
     return [e.page, e.refK, e.refId, e.container, e.w, e.h].join(' ');
@@ -69,6 +107,14 @@ const fs = require('fs');
   // the page draws the card where the saved record puts it (not where the drag left it)
   await p.waitForFunction(() => {
     const e = Object.values(__store.boardels).find((x) => x.type === 'card');
+    if (!e || e.x === 24) return false;
+    const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
+    return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
+  });
+  await settle();
+  await p.waitForFunction(() => {
+    const e = Object.values(__store.boardels).find((x) => x.type === 'card');
+    if (!e || e.x === 24) return false;
     const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
     return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
   });

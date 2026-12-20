@@ -1,0 +1,3 @@
+- Outside the desktop app the header offers Install app, then Open app
+- with no desktop support nothing shows
+- inside the app the icon is set, Alt+Shift+N opens capture and the menu bar item lists its two actions.

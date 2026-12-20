@@ -31,11 +31,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: write
       pull-requests: write
     steps:
+      # While CI on main fails, a pull request waits, labelled held-main-red, unless it is labelled fixes-main. The
+      # Main after merge workflow turns its auto-merge on once main passes again.
       - name: Turn auto-merge on, as a merge commit, so the pull request merges when CI is green
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.html_url }}
-        run: gh pr merge --auto --merge "$PR"
+          N: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          state=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and (.conclusion == "success" or .conclusion == "failure"))][0].conclusion // "none"')
+          fix=$(gh api "repos/$REPO/issues/$N/labels" --jq 'any(.[]; .name == "fixes-main")')
+          if [ "$state" = failure ] && [ "$fix" = false ]; then
+            gh api -X POST "repos/$REPO/issues/$N/labels" -f 'labels[]=held-main-red' --silent
+            echo "CI on main is failing, so this pull request waits"
+            exit 0
+          fi
+          gh pr merge --auto --merge "$PR"

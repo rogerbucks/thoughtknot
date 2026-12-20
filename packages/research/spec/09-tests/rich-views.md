@@ -1,0 +1,4 @@
+- Table and list views show a note's Markdown formatted, with tags left as text
+- the page outline drops Markdown marks
+- the note dialog shows the note formatted and keeps an unchanged note exactly
+- it saves an edit with Ctrl+Enter, and a new note from a heading shortcut.

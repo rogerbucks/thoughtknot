@@ -50,10 +50,12 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 73a skos                                           | SKOS export of a vocabulary in Turtle (spec/17), with ISO 25964 generic and partitive links and private concepts held back. Wraps `libraryPanel`.                                                                                                                                                                                                                                                                                                                                                           |
 | 74 crosswalk | Crosswalks between vocabularies (spec/17): `maps to` and `differs from` links across vocabularies, pairs to check, false-friend warnings in the picker, the Crosswalk dialog and `propose_crosswalk`. Wraps `libraryPanel`, `termPicker`, `vocabTool`, `chatTools` and `guardWrite`. |
 | 75 ontology | Link rules (spec/17): verb domain and range, sub-kinds, is a kind of versus is part of, loops; warn in draft and block Confirm until fixed or explained (`ontoWhy`); the research kinds pack and its vocabulary. Wraps `relCheck`, `guardWrite` and `dataModel`. |
+| 75b vocab health | The vocabulary health check (spec/25): missing terms, one word with two meanings, hidden synonyms, growing Other buckets, scores, fixes proposed by Claude or the check and applied only by a person's Confirm (`topic.vhealth`), `get_vocabulary_health` and `propose_vocabulary_fix`. Must load after 73 to 75. Wraps `VIEWS.data`, `libraryPanel`, `chatTools` and `guardWrite`. |
 | 72 provenance | Per-record change log kept until a person signs off, signed summaries, the History dialog and Changes to sign off (spec/15). Hooks: put, patch and del in 02, runOps and undoOps in 35, partDocs in 33, Claude tools in 48. |
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 89b reasoning, 89c blind spots | Theses and assumptions with confidence, what each rests on, working confidence, verdicts only a person settles, and the Theses view; the Blind spots view with five kinds of knowing, Claude's creative lenses as proposals, and links that might open new research areas (spec/27). Each wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`; 89c uses 89b's functions. |
 | 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
@@ -64,42 +66,24 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
 | 85 backup | Backup file, daily snapshots in the private store, and a checked, planned, journaled restore with Undo (spec/18). |
+| 86 evidence | The Evidence view and research tools (stream R, spec/26): find sources with approved words, check citations and retractions, snapshots with their quote. 87 and 88 are kept for release 1 growth; 89 holds release 2. |
+| 87 extract | Extract elements from a source, matched by name, code and other names; possible duplicates (stream R release 3, spec/26). |
+| 88 standards | Standards lookup: the publisher's record beside the element until Use these (stream R release 3, spec/26). |
+| 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
+| 89a zotero | Reference manager link through the person's connector, and CSL-JSON download (stream R release 3, spec/26). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
 
-Module and spec numbers are claimed here before work starts, so parallel work never takes the same number. Check this table first, add your row in your first PR, and take the next free number.
+Module and spec numbers are claimed before work starts, so parallel work never takes the same number. Each claim is its own file in `numbers/`, named by the number or range (`84a.md`, `73-75.md`). Its frontmatter gives the spec file and `status: claimed` or `open PR`, and its text says what the module does.
 
-| Number | Module | Spec file | Status |
-| --- | --- | --- | --- |
-| 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| 50a | page canvas: the page as one whiteboard | 07 | open PR |
-| 51 | vocabulary tree view | 17 | claimed |
-| 71 | context menu | 07 | merged |
-| 71a | navigator actions | 07 | open PR |
-| 71b | orphans view | 07 | merged |
-| 71c | stage motion | 20 | open PR |
-| 72 | provenance | 15 | open PR |
-| 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
-| 75a | methods: standards, frameworks, processes | 24 | open PR |
-| 75b | vocabulary health check | 25 | open PR |
-| 76-78 | Markdown, rich edit, rich views | 16 | merged |
-| 79 | desktop app | 11 | open PR |
-| 79a | board note for Claude chat and the vault | 23 | open PR |
-| 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
-| 83 | outside-services gate | 12 | open PR |
-| 84 | image analysis | 22 | open PR |
-| 84a | translation | 21 | open PR |
-| 85 | backup and restore | 18 | open PR |
-| 73a | SKOS export | 17 | claimed |
-| 86 | Evidence view | 26 | open PR |
-| 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
-| 89 | grade and gaps | 26 | open PR |
-| 89a | Zotero link (release 3) | 26 | claimed |
+A claim whose modules are all in `src/js` shows as merged. Check the table, add your file in your first PR, and take the next free number. `test/app.test.js` fails if a module from 50 up has no claim.
+
+<!-- number-registry -->
 
 Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
 (`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
-because code there runs after start-up. Spec files: next free is 27.
+because code there runs after start-up. Spec files: take the number after the highest one in `spec/` or in a claim.
 
 ## Working in parallel
 
@@ -107,8 +91,9 @@ because code there runs after start-up. Spec files: next free is 27.
 2. Shared files (`00`-`04`, `90`, `styles.css`): add new code at the end of the file rather than editing in the middle, so merges stay clean.
 3. `app/index.html` is generated and not committed, so branches never conflict on it. Run `node build.mjs` to make it.
 4. Before pushing: `node build.mjs`, then `THOUGHTKNOT_CHROME=<chrome> npm run test:ai -- packages/research/test/app.test.js`, and the repository checks in docs/agents/HANDBOOK.md.
-5. Update the spec in the same PR: `SPEC.md` is the index, `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
-6. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
+5. Update the spec in the same PR: `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
+6. Never add rows to a shared table. A new area file starts with a `covers` line in its frontmatter. A new browser scenario gets `spec/09-tests/<name>.md`, one short point per line. The build makes the index and the tests table from them. `test/app.test.js` checks that every scenario has its file.
+7. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
 
 ## Where the data lives
 

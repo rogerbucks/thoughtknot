@@ -1,0 +1,4 @@
+- A vocabulary's tree shows kinds nested, a concept with two parents under both with "also under", a loop marked once and the loose concepts listed
+- a branch collapses
+- a container page offers Tree and shows parts nested
+- Claude's get_tree returns the same nesting.
