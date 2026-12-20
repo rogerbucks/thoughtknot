@@ -1,6 +1,6 @@
-/* ---------- research tools, release 3: standards lookup (spec/26) ----------
- For a standard or framework with a code, Claude looks up the publisher's own record: the official
- title, status, edition, date, committee and what replaced it. The answer is kept beside the
+/* ---------- research tools, release 3: standards lookup (spec/26). ---------- */
+/* Claude looks up the publisher's record of a standard or framework that has a code.
+ It finds the title, status, edition, date, committee and what replaced it. The answer is kept beside the
  element as a proposal. Only the person's "Use these" copies it into the element's own fields. */
 var STD_SVC='Claude will read ISO Open Data, the NIST catalogue or the publisher\'s own page.';
 var STD_STATUS=['published','withdrawn','under development','confirmed','unknown'];

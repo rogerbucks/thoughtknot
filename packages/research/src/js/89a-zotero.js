@@ -1,5 +1,5 @@
-/* ---------- research tools, release 3: reference manager link (spec/26) ----------
- Zotero (or another reference manager) is reached only through the person's own connector, so
+/* ---------- research tools, release 3: reference manager link (spec/26). ---------- */
+/* Zotero (or another reference manager) is reached only through the person's own connector, so
  the shared connector layer asks first and uses their sign-in. Import searches their library and
  keeps picked results as sources. Send adds a source to their library. CSL-JSON downloads all
  sources for any reference manager, and sends nothing anywhere. */

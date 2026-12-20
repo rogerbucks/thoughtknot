@@ -1,6 +1,6 @@
-// Research tools, release 3 (spec/26): extract elements from a source and match them to what exists, list possible
-// duplicates, look up a standard and copy its record in, and search, import, send and download through a reference
-// manager connector.
+// Research tools, release 3 (spec/26). Extract elements from a source and match them to what exists.
+// List possible duplicates. Look up a standard and copy its record in.
+// Search, import, send and download through a reference manager connector.
 const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
 const fs = require('fs'),

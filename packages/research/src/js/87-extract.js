@@ -1,5 +1,5 @@
-/* ---------- research tools, release 3: extract and dedupe (spec/26) ----------
- Extract reads one source and proposes the people, organisations, standards and terms it names.
+/* ---------- research tools, release 3: extract and dedupe (spec/26). ---------- */
+/* Extract reads one source and proposes the people, organisations, standards and terms it names.
  Each proposal is matched against the workspace by name, code and other names. A match is offered
  as "add this name to the existing element", never as a second copy. Kept elements are Claude's,
  not checked, and link back to the source. Duplicates lists elements that look like the same thing. */
