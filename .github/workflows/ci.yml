@@ -7,6 +7,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   # GitHub's merge queue, when Roger turns it on: the queued change runs everything, as main does
   merge_group:
+  # Main after merge starts this on main when a bot merge started nothing. It runs as a push to main does.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -42,7 +44,7 @@ jobs:
       # the plan reads only the repository's files and git, so it needs no install
       - id: plan
         env:
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && 'push' || github.event_name }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.sha }}
         run: node scripts/ci-plan.mjs --base "$BASE"
@@ -66,7 +68,7 @@ jobs:
     # below run the whole suite there (a push has no base, so coverage is never skipped) and the coverage job gates it.
     # Not on a pull request that changes a package either: the coverage shards run the whole suite there too, so this
     # partial run would be a second, smaller one (21 Nov 2026)
-    if: ${{ !cancelled() && github.event_name != 'push' && needs.plan.outputs.coverage != 'true' }}
+    if: ${{ !cancelled() && github.event_name != 'push' && github.event_name != 'workflow_dispatch' && needs.plan.outputs.coverage != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,7 +123,7 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           TIER: ${{ needs.plan.outputs.tier }}
           RESULT: ${{ needs.suite.result }}
-          EVENT: ${{ github.event_name }}
+          EVENT: ${{ github.event_name == 'workflow_dispatch' && 'push' || github.event_name }}
           COVERAGE: ${{ needs.plan.outputs.coverage }}
           SHARES: ${{ needs.coverage-shard.result }}
         run: |
@@ -156,7 +158,7 @@ jobs:
       - run: npm run bench:scale
       # a baseline committed worse than the base's needs a reason in quality/accepted.json, as a measured run does
       - env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
         run: node scripts/quality-check.mjs --baseline-since "$BASE"
       - run: npm run typecheck
       # the requirements graph is edited here, but a pull request never moves a test back or removes a proved one
@@ -391,7 +393,7 @@ jobs:
         working-directory: python/graph_spec
       - name: Replay each new commit's tests against its parent's code
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: |
           commits=$(git rev-list --no-merges "$BASE..$HEAD")
@@ -465,5 +467,5 @@ jobs:
         run: node scripts/public-readiness.mjs --history --setup-since "$BASE" --no-tests
       - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         env:
-          BEFORE: ${{ github.event.before }}
+          BEFORE: ${{ github.event.before || 'HEAD~1' }}
         run: node scripts/public-readiness.mjs --history --setup-since "$BEFORE" --no-tests

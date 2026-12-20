@@ -18,8 +18,9 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
-  await p.waitForSelector('#sidebody a:text-is("Overview")');
+  // wait until the app has opened its workspace and rewritten the address (#overview-tt1). Under load that rewrite
+  // can come late and undo the next goto.
+  await p.waitForFunction(() => location.hash === '#overview-tt1');
   await p.evaluate(() => {
     const S = __store;
     Object.assign(S.items, {
@@ -40,6 +41,23 @@ const fs = require('fs');
     };
     ['items', 'containers', 'boardels', 'pages'].forEach(__emit);
   });
+  // resolves once the page has made no DOM change for 300 ms
+  const settle = () =>
+    p.evaluate(
+      () =>
+        new Promise((ok) => {
+          let t = setTimeout(done, 300);
+          const mo = new MutationObserver(() => {
+            clearTimeout(t);
+            t = setTimeout(done, 300);
+          });
+          function done() {
+            mo.disconnect();
+            ok();
+          }
+          mo.observe(document.body, { subtree: true, childList: true, attributes: true });
+        }),
+    );
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.pcanvas svg.board .pcard');
   const cards = () =>
@@ -56,6 +74,8 @@ const fs = require('fs');
     p.$eval(`.pcanvas svg.board > .pcard:has(.pctitle:text-is("${n}"))`, (g) => g.getAttribute('transform'));
   const head = (n) => p.locator(`.pcanvas svg.board > .pcard:has(.pctitle:text-is("${n}")) > .pchead`);
   console.log('Controls at', await pos('Controls'));
+  // drag only once the page has stopped redrawing, or the title bar grabbed can be replaced mid-drag
+  await settle();
   const hb = await head('Controls').boundingBox();
   await p.mouse.move(hb.x + 60, hb.y + 12);
   await p.mouse.down();
@@ -69,6 +89,14 @@ const fs = require('fs');
   // the page draws the card where the saved record puts it (not where the drag left it)
   await p.waitForFunction(() => {
     const e = Object.values(__store.boardels).find((x) => x.type === 'card');
+    if (!e || e.x === 24) return false;
+    const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
+    return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
+  });
+  await settle();
+  await p.waitForFunction(() => {
+    const e = Object.values(__store.boardels).find((x) => x.type === 'card');
+    if (!e || e.x === 24) return false;
     const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
     return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
   });

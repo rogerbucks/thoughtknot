@@ -71,39 +71,15 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 
 ## Number registry
 
-Module and spec numbers are claimed here before work starts, so parallel work never takes the same number. Check this table first, add your row in your first PR, and take the next free number.
+Module and spec numbers are claimed before work starts, so parallel work never takes the same number. Each claim is its own file in `numbers/`, named by the number or range (`84a.md`, `73-75.md`). Its frontmatter gives the spec file and `status: claimed` or `open PR`, and its text says what the module does.
 
-| Number | Module | Spec file | Status |
-| --- | --- | --- | --- |
-| 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| 50a | page canvas: the page as one whiteboard | 07 | open PR |
-| 51 | vocabulary tree view | 17 | claimed |
-| 71 | context menu | 07 | merged |
-| 71a | navigator actions | 07 | open PR |
-| 71b | orphans view | 07 | merged |
-| 71c | stage motion | 20 | open PR |
-| 72 | provenance | 15 | open PR |
-| 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
-| 75a | methods: standards, frameworks, processes | 24 | open PR |
-| 75b | vocabulary health check | 25 | open PR |
-| 76-78 | Markdown, rich edit, rich views | 16 | merged |
-| 79 | desktop app | 11 | open PR |
-| 79a | board note for Claude chat and the vault | 23 | open PR |
-| 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
-| 83 | outside-services gate | 12 | open PR |
-| 84 | image analysis | 22 | open PR |
-| 84a | translation | 21 | open PR |
-| 85 | backup and restore | 18 | open PR |
-| 73a | SKOS export | 17 | claimed |
-| 86 | Evidence view | 26 | open PR |
-| 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
-| 89 | grade and gaps | 26 | open PR |
-| 89a | Zotero link (release 3) | 26 | claimed |
-| 89b-89c | theses, assumptions and confidence; blind spots and new-area links | 27 | open PR |
+A claim whose modules are all in `src/js` shows as merged. Check the table, add your file in your first PR, and take the next free number. `test/app.test.js` fails if a module from 50 up has no claim.
+
+<!-- number-registry -->
 
 Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
 (`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
-because code there runs after start-up. Spec files: next free is 28.
+because code there runs after start-up. Spec files: take the number after the highest one in `spec/` or in a claim.
 
 ## Working in parallel
 

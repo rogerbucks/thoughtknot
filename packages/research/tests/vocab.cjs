@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -166,7 +166,7 @@ const fs = require('fs'),
   await p.waitForTimeout(400);
   console.log('badge', await p.isVisible('tr:has-text("Secret note") .pill:text("private: Obsidian")'));
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(400);
+  await loaded(p);
   await p.click('button:text-is("Export")');
   await p.click('dialog button:has-text("Markdown")');
   await p.waitForTimeout(400);

@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(500);
+  await loaded(p);
   const openX = async () => {
     if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
     await p.click('button:text-is("Export")');
