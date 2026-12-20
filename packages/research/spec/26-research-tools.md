@@ -1,10 +1,10 @@
 ---
-covers: "The Evidence view: find sources with words you approve, check citations and retractions, keep snapshots, grade the evidence and find gaps."
+covers: "The Evidence view: find, check, archive and grade sources, find gaps, extract elements, look up standards, and link a reference manager."
 ---
 
 # Research tools
 
-Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Release 2 grades the evidence and finds gaps. Extracting entities, looking up standards and a reference manager link are **Planned**.
+Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Release 2 grades the evidence and finds gaps. Release 3 extracts elements from sources, looks up standards and links a reference manager.
 
 Every tool follows spec/12. Each reaches outside the app only after the person allows it (spec/12, outside services). The question names what Claude will consult:
 
@@ -79,10 +79,38 @@ The Evidence view lists what the workspace is missing:
 
 **Add to .Plan** adds an open action for a gap, anchored to its element or the workspace. A retraction gap is High priority; the rest are Medium.
 
+## Extract and dedupe
+
+- **Extract** on a source asks Claude for the people, organisations, standards, frameworks and terms the page names, at most 25, each with an exact quote.
+- A proposal with an unknown kind becomes a term. Two proposals with the same name are one.
+- Names match when they are equal after ignoring case, accents, punctuation and extra spaces. A proposal matches an element when its name, code or other names match the element's.
+- The list shows each proposal as new, or as "already here as" the element it matches.
+- **Keep ticked** saves the ticked ones as one change with one Undo. A match adds the new names to the element's other names; it never makes a copy. A new element is Claude's, not checked, with the source's address and the quote in its note.
+- **Possible duplicates** lists pairs of elements of one kind that share a name, code or other name. **Add to .Plan** adds an action to merge or tell them apart. **Not the same** hides the pair for good.
+
+## Standards lookup
+
+- The Standards section lists documents and frameworks that have a code.
+- **Look up** asks Claude for the publisher's own record: official title and code, status, edition, date, committee, page and what replaced it. It uses ISO Open Data for ISO and IEC, the NIST catalogue for NIST, and otherwise the publisher's site.
+- The record is kept beside the element as Claude's. The element itself does not change.
+- A withdrawn standard says so at once, with what replaced it.
+- Where the record differs from the element, the row lists the differences and offers **Use these**. That copies the title, edition, date and page in, and the committee as owner when the element has none. Trust does not change.
+
+## Reference manager
+
+- The person names their reference manager's connector and its search and add tools, with Zotero's names as the default. The setting is theirs alone.
+- **Search my library** sends the words the person approves to that connector. Results without a web address are dropped; a DOI alone makes a `https://doi.org/` address. A result already here cannot be ticked.
+- **Keep ticked** saves the results as linked sources, with their library key, DOI, date and authors, as one change.
+- **Send to** on a source calls the add tool with its DOI, address and title, filled into the person's template as text only.
+- **Download CSL-JSON** saves every source in the format reference managers import. It sends nothing anywhere.
+- Every connector call goes through the shared connector layer, which asks the person first.
+
 ## Standards that apply
 
 - Citation data: the Crossref REST API and the DOI system (ISO 26324). Authors keep Crossref's "Family, Given" order.
 - Retractions: Crossref update types (`retraction`, `correction`), which include the Retraction Watch data.
+- Reference data: CSL-JSON (Citation Style Language 1.0.2) for export; Zotero's item fields for import.
+- Standards metadata: ISO Open Data (ODC-By 1.0), with ISO credited.
 - Archived copies: the Memento framework (RFC 7089), as the Wayback Machine serves it.
 - Grades: a plain-language take on GRADE certainty levels (high, moderate, low, very low). Exception: the grade is about sources, not study design, and the person decides.
 - Provenance: W3C PROV-O, as in spec/02. A found source is a `prov:Entity` attributed to the AI until the person confirms it.
