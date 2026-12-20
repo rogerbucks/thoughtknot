@@ -1,4 +1,4 @@
-/* ---------- research tools, release 2: evidence grades and gaps (stream R, spec/20) ----------
+/* ---------- research tools, release 2: evidence grades and gaps (stream R, spec/26) ----------
  Evidence grade: each element gets strong, moderate, weak or unknown, from the sources behind it.
  The app proposes a grade from fixed rules; Claude may propose one with reasons; only the person's
  Accept makes a grade theirs. A retracted source caps a grade at weak, whoever proposes it.

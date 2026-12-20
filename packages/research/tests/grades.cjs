@@ -1,4 +1,4 @@
-// Research tools, release 2 (spec/20): evidence grades from fixed rules and from Claude, a retraction caps a grade,
+// Research tools, release 2 (spec/26): evidence grades from fixed rules and from Claude, a retraction caps a grade,
 // Accept makes a grade the person's, and the gap finder lists gaps that go to .Plan.
 const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
