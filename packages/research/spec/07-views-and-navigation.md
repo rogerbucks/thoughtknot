@@ -35,6 +35,10 @@ A box offers edit, connect, pick, comments, hide for me and copy text. A note ca
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
+**Orphans.** The Orphans view, in the side bar's Views group with a count to review, lists three groups for the open workspace. Broken records are links, relationships, positions and comments whose other end was deleted. Containers on no page come with their note count. Elements on no page are those placed on no page's board; ones with no relationships and no comments come first.
+
+Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
+
 **Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
