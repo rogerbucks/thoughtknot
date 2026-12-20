@@ -54,6 +54,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
@@ -72,11 +73,12 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
 | 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| 50a | page canvas: the page as one whiteboard | 07 | in progress |
+| 50a | page canvas: the page as one whiteboard | 07 | open PR |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
-| 71b | stage motion | 20 | open PR |
+| 71b | orphans view | 07 | merged |
+| 71c | stage motion | 20 | open PR |
 | 72 | provenance | 15 | open PR |
 | 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
 | 75a | methods: standards, frameworks, processes | 24 | open PR |
