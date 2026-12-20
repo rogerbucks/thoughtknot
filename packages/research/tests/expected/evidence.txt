@@ -7,7 +7,7 @@ cited ["10.1000/xyz123",["Res, J","Ear, C"],"2024-03-01",true,"Retracted 2025-01
 retracted first true
 snap ["https://web.archive.org/web/20250101/https://example.org/std/","2025-01-01","Controls shall be reviewed yearly.","5.2",true]
 quote shown “Controls shall be reviewed yearly.” (5.2)
-asks first [ true, true ]
+asks first [true,true]
 save link https://web.archive.org/save/https://example.net/old/
 services named Claude will read Crossref (with its Retraction Watch data) and Unpaywall.
 nothing official true

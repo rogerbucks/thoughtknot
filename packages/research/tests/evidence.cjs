@@ -126,8 +126,16 @@ const SNAP = {
     };
   });
   await p.click('tr:has-text("Old") button:text-is("Save to archive")');
-  await p.waitForTimeout(200);
-  console.log('asks first', await p.evaluate(() => [!window.__opened, /Internet Archive/.test(dlg.textContent)]));
+  await p.waitForSelector('dialog[open] button:text-is("Allow once")');
+  console.log(
+    'asks first',
+    JSON.stringify(
+      await p.evaluate(() => [
+        !window.__opened,
+        /Internet Archive/.test(document.querySelector('dialog[open]').textContent),
+      ]),
+    ),
+  );
   await p.click('dialog button:text-is("Allow once")');
   await p.waitForTimeout(200);
   console.log('save link', await p.evaluate(() => window.__opened));
