@@ -29,6 +29,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 13 | [Comments anywhere](spec/13-comments.md) | Comments on the board, pages and elements; icon, title link or card; hover and long-press preview. |
 | 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
+| 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
 
 ## Keeping this spec current
 
