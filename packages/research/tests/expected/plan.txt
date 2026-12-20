@@ -1,0 +1,24 @@
+queue ["Whole workspace check","Beta and below","Row work","Check the policy","Range work","Fluff pages","Old free text"]
+where cells ["Workspace","Page Beta and its subpages","Row Fluff policy in Docs table","Fluff policy","Pages Alpha to Beta (2)","Filter \"Fluff\" (fluff, 1 page)","somewhere"]
+where=range ["Range work"]
+where=none ["Old free text"]
+owner=Sam ["Check the policy"]
+status=Done ["Finished"]
+saved filter {}
+tree badges ["● Alpha ☐ 2","Beta ☐ 2","Beta child ☐ 1","Delta"]
+page header ☐ .Plan 1
+place dialog ["Beta and below"]
+picker kind page page pc
+added {"at":{"k":"page","id":"pc","sub":false},"owner":"Alex"}
+row acts ☐ 2↑↓Hide+ action
+row dialog ["Check the policy","Row work"]
+nav workspaces ● Test topic ☐ 1
+nav pages Alpha ☐ 2Beta ☐ 2Beta child ☐ 2Delta
+nav elements NIST CSF (CSF) Not checkedFluff policy Official ☐ 2
+filter picker filter beta
+range saved {"k":"range","from":"pc","to":"pd"}
+board badge ☐2 none on i1 0
+edit picker page pb true
+stage kept Doing
+claude add_plan added at Page Delta | added at Fluff policy | refused: No page named Nowhere.
+errors []

@@ -97,7 +97,9 @@ function dragHint(e,mode,extra){var el=document.getElementById('draghint');if(!e
 function toastUndo(msg,fn){var t=$('#toast');clearTimeout(toastT);
  t.replaceChildren(h('span',{text:msg}),h('button',{class:'btn small',type:'button',style:'margin-left:10px',onclick:function(){t.textContent='';clearTimeout(toastT);Promise.resolve().then(fn).then(function(){toast('Undone.');render()}).catch(handleErr)},text:'Undo'}));
  toastT=setTimeout(function(){t.textContent=''},9000)}
-function bare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;return c}
+/* a copy starts fresh: no id, store, save time or version of the original (named apart from 33's bare,
+ which this used to replace for the whole app because both live in one closure) */
+function copyBare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;delete c._home;delete c.rev;return c}
 /* ---------- board: resize, fit, inline edit, copy, move to ---------- */
 function resizeTo(id,c,r,edge){var b=boxOf(id,c);if(!b)return Promise.resolve();r={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)};
  /* keep a side the user did not drag automatic: a width drag leaves the height following the text */
@@ -145,7 +147,7 @@ function copyBox(b,x,y,c){
  return Promise.resolve();
 }
 function copyItem(it,c,p){var k=it.kind,kd=KINDS.filter(function(y){return y[0]===k})[0]||KINDS[0],num=I.filter(function(i){return i.kind===k}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).slice(1),10)||0)},0)+1,id=uid(),lid=uid();
- var o=bare(it);o.ref=kd[2]+num;o.name=it.name+' (copy)';o.status='not checked';o.verifiedAt='';o.key=false;o.copyOf=it.id;o.note='Copy of '+nameCode(it)+'. Not checked: it can drift from the original (standard section 19).'+(it.note?' '+it.note:'');o.createdAt=now();delete o.fromNote;
+ var o=copyBare(it);o.ref=kd[2]+num;o.name=it.name+' (copy)';o.status='not checked';o.verifiedAt='';o.key=false;o.copyOf=it.id;o.note='Copy of '+nameCode(it)+'. Not checked: it can drift from the original (standard section 19).'+(it.note?' '+it.note:'');o.createdAt=now();delete o.fromNote;
  var lk=lkey(id,c);S.tmpPos[lk]={x:p.x,y:p.y};
  return put('items',id,o).then(function(){return put('layout',lk,{topic:T.id,item:id,container:c.cid,x:p.x,y:p.y,by:'you'})}).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:it.id,label:'copy of',by:'you',createdAt:now()})})
   .then(function(){bev('You copied '+nameCode(it)+' as a new item, not checked');return {id:id,undo:function(){return Promise.all([del('boardels',lid),del('layout',lk)]).then(function(){return del('items',id)})}}})}
@@ -197,10 +199,10 @@ function rowDrag(c,vis,r,handle,wrap){
 function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Hide',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
 function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Show hidden ('+nh+')',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows show again.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the board.'}):null)}
 function tableView(c,its,ns){
- var rows=orderRows(c,its.concat(ns||[])),wrap=h('div',{class:'tview'}),ts=c.tsize||{};if(ts.h)wrap.style.height=ts.h+'px';if(ts.w)wrap.style.width=ts.w+'px';
- var body=rows.length?rows.map(function(r,k){var hd=h('span',{class:'rh',title:'Drag to reorder','aria-hidden':'true',text:'\u2807'}),tr=h('tr',{'data-row':r.id},td(canEditView(c)?hd:null),td(r.type==='note'?r.text:nameCode(r)),td(r.type==='note'?'note':r.kind),td(r.type==='note'?'':pill(r.status)),td(rowActs(c,rows,r,k)));rowDrag(c,rows,r,hd,wrap);return tr})
-  :[h('tr',null,h('td',{colspan:5,class:'empty',text:'No rows yet.'}))];
- wrap.append(h('table',null,h('thead',null,h('tr',null,['','Name','Kind','Status',''].map(function(x){return h('th',{text:x})}))),h('tbody',null,body)));
+ var rows=orderRows(c,its.concat(ns||[])),pc=typeof tableCols==='function'?tableCols(rows):[],wrap=h('div',{class:'tview'}),ts=c.tsize||{};if(ts.h)wrap.style.height=ts.h+'px';if(ts.w)wrap.style.width=ts.w+'px';
+ var body=rows.length?rows.map(function(r,k){var hd=h('span',{class:'rh',title:'Drag to reorder','aria-hidden':'true',text:'\u2807'}),tr=h('tr',{'data-row':r.id},[td(canEditView(c)?hd:null),td(r.type==='note'?r.text:nameCode(r)),td(r.type==='note'?'note':r.kind),td(r.type==='note'?'':pill(r.status))].concat(pc.map(function(x){return td(r.type==='note'?'':x.get(r))}),[td(rowActs(c,rows,r,k))]));rowDrag(c,rows,r,hd,wrap);return tr})
+  :[h('tr',null,h('td',{colspan:5+pc.length,class:'empty',text:'No rows yet.'}))];
+ wrap.append(h('table',null,h('thead',null,h('tr',null,['','Name','Kind','Status'].concat(pc.map(function(x){return x.label}),['']).map(function(x){return h('th',{text:x})}))),h('tbody',null,body)));
  if(canEditView(c)&&window.ResizeObserver){var first=true,tm=0,ro=new ResizeObserver(function(){if(first){first=false;return}clearTimeout(tm);tm=setTimeout(function(){if(!wrap.isConnected){ro.disconnect();return}var nh={w:Math.round(wrap.offsetWidth),h:Math.round(wrap.offsetHeight)};if(nh.h!==ts.h||nh.w!==ts.w)patch('containers',c.id,{tsize:nh}).catch(handleErr)},700)});ro.observe(wrap)}
  return h('div',null,wrap,viewFoot(c));
 }

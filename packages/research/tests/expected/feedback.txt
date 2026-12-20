@@ -1,0 +1,7 @@
+panel [["Sam","a1"],["Kim",""]]
+needs text Say what is wrong or missing.
+in dialog Wrong SamVersion is 2.0, not 1.1.Add to Plan
+plan [["High","Feedback on NIST CSF: Version is 2.0, not 1.1."]]
+badge Disputed (1) status kept not checked
+after edit badge 0
+errors []

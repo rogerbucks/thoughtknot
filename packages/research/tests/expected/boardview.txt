@@ -1,0 +1,15 @@
+toolbar Select | Lasso | Pan | Zoom out | Zoom in | Fit everything on screen | Actual size | Minimise the toolbar
+rectangle picks i1,i2
+lasso picks i3
+hidden from view true data kept true show button 1 hidden, show
+shown again true
+zoom 80% 888px
+actual 100%
+pan scrolls true
+relabelled depends on
+split true true 2 journal cleared 0
+minimised 1 remembered mini
+collapsed true false
+hidden note 1 hidden from your view: Show (others still see them) page data kept c1
+shown true
+errors []

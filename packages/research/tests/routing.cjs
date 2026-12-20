@@ -11,6 +11,9 @@ const fs = require('fs');
   const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const errs = [];
   const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  /* this test drives the top tabs, which are a setting since stream J */ await p.addInitScript(() => {
+    if (!localStorage.getItem('rb.user')) localStorage.setItem('rb.user', JSON.stringify({ topTabs: true }));
+  });
   p.on('pageerror', (e) => errs.push(e.message));
   const seed = () =>
     p.evaluate(() => {

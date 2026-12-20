@@ -202,6 +202,21 @@ const fs = require('fs');
   await p.mouse.up();
   await p.waitForTimeout(400);
   console.log('stage', await p.evaluate(() => __store.plans.pl1.stage));
+  console.log(
+    'items',
+    await p.evaluate(() =>
+      JSON.stringify(Object.values(__store.items).map((o) => [o.name, 'updatedAt' in o, '_home' in o])),
+    ),
+  );
+  console.log(
+    'saved _home',
+    await p.evaluate(() =>
+      Object.keys(__store).reduce(
+        (n, c) => n + Object.values(__store[c]).filter((o) => o && typeof o === 'object' && '_home' in o).length,
+        0,
+      ),
+    ),
+  );
   console.log('errors', errs);
   await b.close();
 })();

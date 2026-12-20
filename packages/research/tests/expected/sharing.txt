@@ -7,6 +7,6 @@ unshared: shared items "" stubs "" private items i1,oi
 shared: topics t1 items i1 private topics old1 sharedBy u1
 label Shared
 private again: topics old1,t1 shared "|"
-copy saved tx|ix ack [{"rb":"ack","seq":0,"ok":true,"count":2}]
+copy saved tx|ix ack [{"rb":"ack","seq":0,"ok":true,"count":2,"rejected":1}]
 copy resync Sent topic v2| topic shown Sent topic v2,Test topic
 errors []

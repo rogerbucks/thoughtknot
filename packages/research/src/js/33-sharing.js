@@ -69,17 +69,22 @@ function inChunks(list,fn){var i=0;function next(){if(i>=list.length)return Prom
 function moveLegacy(){
  var jobs=[];Object.keys(SH.legacy).forEach(function(k){SH.legacy[k].forEach(function(d){jobs.push({c:COLL[k],id:d.id,o:d.data()||{}})})});
  var done=0;SH.moving='Moving '+jobs.length+' records to your private storage…';render();
- return inChunks(jobs,function(j){return SH.raw.doc(pPath(j.c)+'/'+j.id).set(j.o).then(function(){return SH.raw.doc(j.c+'/'+j.id).delete()}).then(function(){done++})})
+ /* copy and read back first, then delete; journaled so a cut-off move is rolled back (spec/12) */
+ var ops=[];jobs.forEach(function(j){ops.push({set:pPath(j.c)+'/'+j.id,data:j.o,check:true,undo:{del:pPath(j.c)+'/'+j.id}})});jobs.forEach(function(j){ops.push({del:j.c+'/'+j.id,undo:{set:j.c+'/'+j.id,data:j.o}})});
+ return runOps(ops,'move to private storage').then(function(){done=jobs.length})
   .then(function(){SH.moving='';toast('Moved '+done+' records. Your workspaces are now private to you.');render()},function(e){SH.moving='';render();throw e});
 }
 /* ---------- moving documents between stores ---------- */
 function move(list,to){
- /* list: [{c,o}] ; to: 's' or 'p'. Write the new copy first, then delete the old one. */
- return inChunks(list.filter(function(x){return x.o._home!==to}),function(x){
+ /* list: [{c,o}] ; to: 's' or 'p'. Every new copy is written and read back first, then the old ones
+ are deleted, as one journaled change: cut off midway, it is rolled back (spec/12). */
+ var sets=[],dels=[];
+ list.filter(function(x){return x.o._home!==to}).forEach(function(x){
   var data=bare(x.o);if(to==='s'){data.sharedBy=data.sharedBy||S.me;data.sharedAt=now()}else{delete data.sharedBy;delete data.sharedAt}
   var from=(x.o._home==='s'?sPath(x.c):pPath(x.c))+'/'+x.o.id,dest=(to==='s'?sPath(x.c):pPath(x.c))+'/'+x.o.id;
-  return SH.raw.doc(dest).set(data).then(function(){return SH.raw.doc(from).delete()});
+  sets.push({set:dest,data:data,check:true,undo:{del:dest}});dels.push({del:from,undo:{set:from,data:bare(x.o)}});
  });
+ return runOps(sets.concat(dels),to==='s'?'share':'make private');
 }
 function topicDocs(tid){var out=[];Object.keys(COLL).forEach(function(k){if(k==='topics')return;(S[k]||[]).forEach(function(o){if(o.topic===tid)out.push({c:COLL[k],o:o})})});return out}
 /* what goes with a part: a page takes its containers; a container its boxes, notes and placed items; comments follow their targets */
@@ -169,7 +174,10 @@ function receive(m){
  var E=SH.embed;function reply(o){try{E.emit&&E.emit(o)}catch(e){}}
  if(!m||m.rb!=='sync'||!Array.isArray(m.docs))return;
  if(!SH.owner){reply({rb:'ack',seq:m.seq,ok:false,err:'only the owner of the shared copy can send to it'});return}
- var docs=m.docs.filter(function(d){return d&&KEYOF[d.c]&&typeof d.id==='string'&&/^[\w-]{1,80}$/.test(d.id)&&d.data&&typeof d.data==='object'});
+ var bad=0,docs=m.docs.filter(function(d){if(!(d&&KEYOF[d.c]&&typeof d.id==='string'&&/^[\w-]{1,80}$/.test(d.id)&&d.data&&typeof d.data==='object'))return (bad++,false);
+  /* checked against the schema as a sync write before anything is saved (spec/12) */
+  try{var was=S.writeSrc;S.writeSrc='sync';validateRec(d.c,Object.assign({},d.data,d.c==='topics'?{}:{topic:m.topic}),false);S.writeSrc=was;return true}catch(e){S.writeSrc=was;bad++;return false}});
+ if(bad&&!docs.length&&m.docs.length){reply({rb:'ack',seq:m.seq,ok:false,err:bad+' records failed the schema check'});return}
  inChunks(docs,function(d){var o=Object.assign({},d.data);delete o._home;o.syncedAt=now();if(d.c!=='topics')o.topic=m.topic;return SH.raw.doc(sPath(d.c)+'/'+d.id).set(o)})
   .then(function(){
    if(!m.last||!m.ids)return;
@@ -177,7 +185,7 @@ function receive(m){
    var gone=[];Object.keys(COLL).forEach(function(k){var c=COLL[k],keep={};(m.ids[c]||[]).forEach(function(i){keep[i]=1});(SH.s[k]||[]).forEach(function(o){var mine=c==='topics'?o.id===m.topic:o.topic===m.topic;if(mine&&!keep[o.id])gone.push(sPath(c)+'/'+o.id)})});
    return inChunks(gone,function(p){return SH.raw.doc(p).delete()});
   })
-  .then(function(){reply({rb:'ack',seq:m.seq,ok:true,count:docs.length})},function(e){reply({rb:'ack',seq:m.seq,ok:false,err:(e&&e.message)||String(e)})});
+  .then(function(){reply({rb:'ack',seq:m.seq,ok:true,count:docs.length,rejected:bad})},function(e){reply({rb:'ack',seq:m.seq,ok:false,err:(e&&e.message)||String(e)})});
 }
 /* header control: shows where the current workspace lives and opens the Share dialog */
 (function(){var b=h('button',{class:'btn',id:'shareBtn',type:'button',onclick:shareDialog,text:'Share'});var nt=$('#newTopic');if(nt)nt.after(document.createTextNode(' '),b)})();

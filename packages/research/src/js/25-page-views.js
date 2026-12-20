@@ -24,3 +24,5 @@ function renderView(c,view){
  if(view==='list')return h('ul',null,its.map(function(i){return h('li',null,nameCode(i),' ',pill(i.status))}),ns.map(function(n){return h('li',{class:'mute',text:'Note: '+n.text})}));
  return tbl(['Name','Kind','Status'],its.map(function(i){return h('tr',null,td(nameCode(i)),td(i.kind),td(pill(i.status)))}).concat(ns.map(function(n){return h('tr',null,td(n.text),td('note'),td(''))})));
 }
+/* images (stream K, 42-images): a board shown as a table, list, outline or graph lists its images below, each opening in Focus */
+var _imgRenderView=renderView;renderView=function(c,view){var out=_imgRenderView(c,view);if(c.kind!=='board'||view==='board')return out;var ims=imgsIn({cid:c.id,filter:{}});return ims.length?h('div',null,out,imgStrip(ims)):out};

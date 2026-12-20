@@ -274,6 +274,35 @@ window.__calls = [];
         ),
       });
     }
+    if (tools.add_plan && /plan check/.test(txt))
+      return Promise.all([
+        tools.add_plan.execute({ action: 'Claude page task', page: 'delta', owner: 'Alex' }),
+        tools.add_plan.execute({ action: 'Claude item task', item: 'Fluff policy' }),
+        Promise.resolve()
+          .then(function () {
+            return tools.add_plan.execute({ action: 'x', page: 'Nowhere' });
+          })
+          .catch(function (e) {
+            return 'refused: ' + e.message;
+          }),
+      ]).then(function (r) {
+        window.__lastReply = r.join(' | ');
+        return { text: window.__lastReply };
+      });
+    if (/\[ink-read\]/.test(txt)) {
+      window.__inkImages = (opts.images || []).map(function (b) {
+        return b.type;
+      });
+      var words = { B: ['Risk register', 'Controls', 'Owners'], T: ['Ask Alex'], L: ['feeds', 'checks'] },
+        o = {};
+      /Tags: ([^.]*)\./
+        .exec(txt)[1]
+        .split(', ')
+        .forEach(function (k) {
+          o[k] = (words[k[0]] || [])[+k.slice(1) - 1] || '';
+        });
+      return Promise.resolve({ text: 'Here you go: ' + JSON.stringify(o) + ' <script>' });
+    }
     var au = /Write for this AUDIENCE: ([^.]+)\./.exec(txt);
     if (au) {
       window.__writes = (window.__writes || 0) + 1;
@@ -282,6 +311,80 @@ window.__calls = [];
           title: au[1] + ' brief',
           text: 'For ' + au[1] + ': NIST CSF (CSF) is not checked.',
           why: 'Status first.',
+        }),
+      });
+    }
+    if (tools.add_decision && /decision check/.test(txt))
+      return Promise.resolve()
+        .then(function () {
+          return tools.add_decision.execute({
+            question: 'Map to CSF or ISO?',
+            context: 'Two candidate spines.',
+            options: [
+              { text: 'CSF', for: 'Free', against: 'US-centric' },
+              { text: 'ISO 27001', for: 'Certifiable', against: 'Paid' },
+            ],
+          });
+        })
+        .then(function (r) {
+          return Promise.resolve()
+            .then(function () {
+              return tools.add_decision.execute({ question: 'One option only', options: [{ text: 'A' }] });
+            })
+            .catch(function (e) {
+              return r + ' | refused: ' + e.message;
+            });
+        })
+        .then(function (t) {
+          window.__lastReply = t;
+          return { text: t };
+        });
+    if (tools.get_model && /fields check/.test(txt))
+      return Promise.resolve(tools.get_model.execute({})).then(function (j) {
+        var m = JSON.parse(j);
+        window.__lastReply = JSON.stringify({
+          extra: m.extraFields,
+          plan: m.viewNeeds.filter(function (v) {
+            return v.view === 'Project plan' || v.view === 'Map';
+          }),
+        });
+        return { text: window.__lastReply };
+      });
+    if (/^Pick out /.test(txt)) {
+      window.__picks = (window.__picks || 0) + 1;
+      return Promise.resolve({
+        text: JSON.stringify({
+          items: [
+            {
+              kind: 'framework',
+              name: 'Cloud Controls Matrix',
+              code: 'CCM',
+              owner: 'CSA',
+              definition: 'Cloud security controls.',
+              url: 'https://cloudsecurityalliance.org/ccm',
+            },
+            { kind: 'term', name: 'Shared responsibility', definition: 'Who secures what in the cloud.' },
+          ],
+        }),
+      });
+    }
+    if (/You search a research workspace/.test(txt)) {
+      window.__searchPrompt = txt;
+      var refs = (txt.match(/^r\d+ \| [^\n]*/gm) || [])
+        .filter(function (l) {
+          return /logging/i.test(l);
+        })
+        .map(function (l) {
+          return l.split(' ')[0];
+        });
+      return Promise.resolve({
+        text: JSON.stringify({
+          answer: 'Two records cover logging.',
+          hits: refs
+            .map(function (r) {
+              return { ref: r, why: 'Mentions logging.' };
+            })
+            .concat([{ ref: 'r999', why: 'Made up.' }]),
         }),
       });
     }
@@ -326,6 +429,18 @@ window.__calls = [];
     save: function (r) {
       window.__saved.push({ filename: r.filename, data: String(r.data) });
       return Promise.resolve({ status: 'saved' });
+    },
+  };
+  window.__mcp = [];
+  var mcp = {
+    callTool: function (sv, tl, a) {
+      window.__mcp.push([sv, tl, a]);
+      if (sv === 'host:none') {
+        var e = new Error('not connected');
+        e.code = 'server_not_connected';
+        return Promise.reject(e);
+      }
+      return Promise.resolve({ payload: window.__mcpReply || { ok: true } });
     },
   };
   // dictation: tests say words with __dictSay(text); window.__noDict before load makes it unavailable
@@ -379,6 +494,20 @@ window.__calls = [];
       f({ text: t });
     });
   };
+  // assets: uploads become blob: URLs; tests read __uploads
+  window.__uploads = [];
+  var assets = {
+    upload: function (b) {
+      var id = 'as' + (window.__uploads.length + 1);
+      window.__uploads.push({ id: id, type: b.type, size: b.size });
+      return Promise.resolve({ id: id, url: URL.createObjectURL(b), sizeBytes: b.size, contentType: b.type });
+    },
+  };
+  // limits only when a test asks (window.__limits set by an init script), so other tests keep their timing
+  if (window.__limits)
+    sample.limits = function () {
+      return Promise.resolve(window.__limits);
+    };
   window.claude = {
     use: function (n) {
       return Promise.resolve(
@@ -394,9 +523,13 @@ window.__calls = [];
                 ? embed
                 : n === 'downloads'
                   ? downloads
-                  : n === 'sample'
-                    ? sample
-                    : null,
+                  : n === 'mcp'
+                    ? mcp
+                    : n === 'sample'
+                      ? sample
+                      : n === 'assets'
+                        ? assets
+                        : null,
       );
     },
   };

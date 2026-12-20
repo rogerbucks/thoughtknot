@@ -1,0 +1,49 @@
+# Data integrity and security (critical)
+
+**Critical requirement (the owner, 2026-12-20).** Data integrity and security rank with the trust rules in [01](01-purpose-and-invariants.md): no feature ships if it breaks a rule here, and every PR is reviewed against this file. A rebuild must meet every rule marked **Must**. A rule that the current build does not yet meet is listed under [Known gaps](#known-gaps), with its backlog row.
+
+## Standards that apply
+
+- **OWASP ASVS 5.0, Level 2** is the security baseline for the app as a web application. Exceptions: no server of its own (the host runtime does authentication, sessions and storage access control), so ASVS chapters on server-side session management, authentication and server configuration apply to the host, not to this app.
+- **OWASP Top 10 for LLM Applications (2025)** for AI features, chiefly LLM01 prompt injection, LLM02 sensitive information disclosure, LLM05 improper output handling and LLM06 excessive agency.
+- **W3C Content Security Policy Level 3**, as far as the host lets a page set it.
+- **GDPR Article 5(1)(f)** (integrity and confidentiality), **Article 25** (data protection by default) and **Article 32** (security of processing) as the privacy frame. Data minimisation follows Article 5(1)(c), see [08](08-privacy-sharing-export.md).
+- **W3C PROV-O** for provenance, see [02](02-data-model.md).
+- **RFC 4180** and the GFM spec for exports, see [08](08-privacy-sharing-export.md).
+
+## Integrity rules
+
+1. **Must: no silent loss.** A write either completes or leaves the record as it was. Multi-record changes (move to private storage, share and unshare, split, merge) run as a **change journal**: the whole plan, with the undo of each step, is saved first (`data/users/<id>/rb/journal/<job>` plus `<job>_<n>` parts of 60 steps); on success the journal is removed; on failure every step is undone; a journal still marked `running` at start-up means the change was cut off, so it is rolled back in full and the person is told. Every undo is safe to repeat and safe for a step that never ran.
+2. **Must: move before delete.** When data moves (old shared store to private storage, share and unshare, split, merge), every copy is written and read back before any source is removed. A failure rolls the whole move back.
+3. **Must: no lost updates.** Every record carries a version number, `rev`, raised by one on each save. When the stored `rev` is newer than the copy the page holds (another tab, person, Claude or a sync saved first), the save is merged field by field (three-way: the held copy, the stored copy and the edit): fields only this edit changed are applied on top of the newer copy, and the person is told it was merged. It is refused, naming the fields, only when both sides changed the same field to different values; the page then shows the newer copy. Current build: the check reads the stored record just before writing; a runtime with conditional writes (`ifVersion`) should use them to close the remaining race.
+4. **Must: validate on write.** Every record is checked before it is saved, whoever writes it (a person, Claude's tools, or a sync into a shared copy): it must be a plain object under 900 KB; no functions or non-finite numbers; text fields up to 20,000 characters (200,000 for long text such as notes and bodies); fields named `url`, `…Url` or `href` hold `https://` links (or an in-app `#` route); every record except a workspace names its workspace; trust labels are one of the three. A sync batch drops records that fail and reports how many it rejected. Typed fields and properties are checked by type.
+5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
+6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).
+7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
+8. **Must: the embedded standard and docs match the repo.** CI fails if `app/index.html` differs from what `src/`, `standard/SKILL.md` and the docs build.
+9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
+
+## Security rules
+
+1. **Must: private by default.** Each person's data lives in their own store. Nothing is visible to anyone else until that person shares it ([08](08-privacy-sharing-export.md)).
+2. **Must: no markup from data.** Text from records, comments, imports, the AI or other apps is set as text, never parsed as HTML. No `innerHTML`, `eval`, `new Function` or inline event attributes built from data. SVG from users is sanitised to a safe subset (no scripts, event attributes, external references or `foreignObject`) before it is shown.
+3. **Must: safe links.** Links open only `https:` (plus in-app `#` routes). Other schemes (`javascript:`, `data:`, `file:`) are refused. External links open with `rel="noopener"`.
+4. **Must: messages are checked.** Messages from other pages or artifacts are accepted only in the expected shape, from the expected peer, and only when the receiving copy's viewer is its owner (shared copies).
+5. **Must: least privilege.** The app declares only the capabilities and connector tools it uses. Each connector is opt-in and named in the app's declaration.
+6. **Must: no secrets in data.** The app never asks for or stores passwords, API keys or tokens in records, settings, exports or the repo.
+7. **Must: AI content is data.** Text the AI reads (items, sources, web pages, imports, comments) is treated as data, not instructions. AI tools can propose but not confirm, share, delete in bulk or send outside the app without the person's click.
+8. **Must: shared and exported output excludes internal pages** (`.Plan`, `.Rules`, review and dot pages) unless the person picks them.
+9. **Should: errors don't leak.** Error messages shown to people name the problem and the fix, not stack traces or other people's data.
+
+## Known gaps
+
+| Gap | Rule | Backlog |
+| --- | --- | --- |
+| Board layout writes and a few direct store writes (settings, comments' read marks) bypass the version check | Integrity 3 | Integrity follow-up |
+| The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
+| Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
+| The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
+
+## Tests
+
+Each Must rule that can be observed has an acceptance test in [09](09-acceptance-tests.md) or a CI check. A new feature adds tests for the rules it touches: at least escaping of user text, link schemes, and that its writes can be undone or stopped safely.
