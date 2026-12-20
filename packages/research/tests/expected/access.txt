@@ -1,10 +1,4 @@
-sections [
-  'Your settings',
-  'Display and accessibility',
-  'Workspace settings: Test topic',
-  'App settings',
-  'Outside services'
-]
+section Display and accessibility
 motion options [ 'Follow my device (now: less motion)', 'Less motion', 'Full motion' ]
 device default transition 0s | theme device | bg rgb(15, 20, 28) | - | button undefined
 own choices transition 1s | theme light | bg rgb(244, 246, 249) | wide-spacing link-lines strong-focus big-targets | button Aa My display

@@ -52,7 +52,8 @@ const fs = require('fs');
     await p.waitForTimeout(300);
   };
   await go('#settings');
-  console.log('sections', await p.$$eval('#view h2', (x) => x.map((y) => y.textContent)));
+  // only this section's own heading, so new sections elsewhere in Settings do not change this output
+  console.log('section', await p.$$eval('#view h2', (x) => x.map((y) => y.textContent).find((t) => /Display/.test(t))));
   console.log(
     'motion options',
     await p.$$eval('#view .setrow:has(b:text-is("Motion")) option', (x) => x.map((o) => o.textContent)),
