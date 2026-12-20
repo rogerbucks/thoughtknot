@@ -12,8 +12,8 @@
 :root{
  /* layout: header, tab bar, one column of cards; every view opens with a picture, then detail */
  --bg:#f4f6f9;--panel:#ffffff;--ink:#141b27;--mute:#586377;--line:#dde2ea;--accent:#1c2f57;
- --ok:#1b8a4b;--okbg:#e3f4ea;--link:#2a63d4;--linkbg:#e5edfb;--todo:#c75f0a;--todobg:#fdebd9;
- --bad:#c23a3a;--badbg:#fbe5e5;--gov:#6d49b8;--govbg:#ece6f8;--neu:#eef1f5;
+ --ok:#157a40;--okbg:#e3f4ea;--link:#2a63d4;--linkbg:#e5edfb;--todo:#a34d06;--todobg:#fdebd9;
+ --bad:#b03030;--badbg:#fbe5e5;--gov:#6d49b8;--govbg:#ece6f8;--neu:#eef1f5;
  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
@@ -2406,7 +2406,7 @@ function firstView(){var v=SET.user?userSet('openView'):appSet('newUserView');re
 VIEWNAMES.push('settings');
 VIEWS.settings=function(){
  var root=h('div',{class:'stack'});
- var row=function(label,ctrl,hint){return h('div',{class:'setrow'},h('label',{class:'setlab'},h('b',{text:label}),hint?h('span',{class:'small mute',text:hint}):null),ctrl)};
+ var rowN=0,row=function(label,ctrl,hint){var f=ctrl&&ctrl.matches&&ctrl.matches('input,select,textarea')?ctrl:ctrl&&ctrl.querySelector&&ctrl.querySelector('input,select,textarea');if(f&&!f.id)f.id='set-'+(++rowN);return h('div',{class:'setrow'},h('label',f?{class:'setlab',for:f.id}:{class:'setlab'},h('b',{text:label}),hint?h('span',{class:'small mute',text:hint}):null),ctrl)};
  var chk=function(val,fn){var c=h('input',{type:'checkbox'});c.checked=!!val;c.addEventListener('change',function(){Promise.resolve(fn(c.checked)).then(function(){toast('Saved.')}).catch(handleErr)});return c};
  var sel=function(val,opts,fn){var x=h('select',null,opts.map(function(o){return h('option',{value:o[0],text:o[1],selected:String(o[0])===String(val)})}));x.addEventListener('change',function(){Promise.resolve(fn(x.value)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
  var num=function(val,min,max,fn){var x=h('input',{type:'number',min:min,max:max,value:val,style:'width:6em'});x.addEventListener('change',function(){var n=Math.max(min,Math.min(max,parseInt(x.value,10)||min));x.value=n;Promise.resolve(fn(n)).then(function(){toast('Saved.')}).catch(handleErr)});return x};

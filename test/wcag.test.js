@@ -41,6 +41,8 @@ import {
   openVscodeTab,
 } from '../packages/vscode/test/vscode-window.js';
 import { OBSIDIAN } from './repository/views-obsidian.js';
+import { RESEARCH_VIEWS, researchPage, researchViews } from './repository/wcag-research.js';
+import { findChrome } from '../scripts/chrome.mjs';
 import { pageStates } from './repository/views-page.js';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
@@ -275,6 +277,29 @@ describe('the web layer: its page, in both themes', () => {
     });
 });
 
+describe('the research app: its views, in both themes', () => {
+  let chrome;
+  try {
+    chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
+  } catch {
+    if (process.env.GITHUB_ACTIONS) throw new Error('CI must check the research app, and found no Chrome');
+  }
+  for (const theme of THEMES)
+    test(
+      `each research app view meets WCAG 2.2 AA in the ${theme} theme`,
+      { skip: !chrome && 'no Chrome here' },
+      async () => {
+        const drawn = await researchViews(chrome, theme);
+        for (const view of RESEARCH_VIEWS) {
+          const { page, background } = researchPage(drawn[view], theme);
+          const result = await audit(openWindow(page), theme, background);
+          assert.ok(result.rules >= 5, `the check ran its rules on ${view}`);
+          assert.deepEqual(found(result), [], view);
+        }
+      },
+    );
+});
+
 describe('every host', () => {
   /** The packages that are hosts, which draw an interface: the others are libraries with none. */
   const LIBRARIES = ['boundary', 'core', 'cowork', 'graph-spec', 'sync'];
@@ -285,6 +310,7 @@ describe('every host', () => {
     app: ['the first page', 'the editor in the app'],
     vscode: ['the editor in its VS Code tab'],
     web: ['the page of a shared note'],
+    research: RESEARCH_VIEWS,
   };
 
   test('has its views checked here before it can be released: a new host with no entry fails', () => {

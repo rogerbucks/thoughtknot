@@ -45,7 +45,7 @@ function firstView(){var v=SET.user?userSet('openView'):appSet('newUserView');re
 VIEWNAMES.push('settings');
 VIEWS.settings=function(){
  var root=h('div',{class:'stack'});
- var row=function(label,ctrl,hint){return h('div',{class:'setrow'},h('label',{class:'setlab'},h('b',{text:label}),hint?h('span',{class:'small mute',text:hint}):null),ctrl)};
+ var rowN=0,row=function(label,ctrl,hint){var f=ctrl&&ctrl.matches&&ctrl.matches('input,select,textarea')?ctrl:ctrl&&ctrl.querySelector&&ctrl.querySelector('input,select,textarea');if(f&&!f.id)f.id='set-'+(++rowN);return h('div',{class:'setrow'},h('label',f?{class:'setlab',for:f.id}:{class:'setlab'},h('b',{text:label}),hint?h('span',{class:'small mute',text:hint}):null),ctrl)};
  var chk=function(val,fn){var c=h('input',{type:'checkbox'});c.checked=!!val;c.addEventListener('change',function(){Promise.resolve(fn(c.checked)).then(function(){toast('Saved.')}).catch(handleErr)});return c};
  var sel=function(val,opts,fn){var x=h('select',null,opts.map(function(o){return h('option',{value:o[0],text:o[1],selected:String(o[0])===String(val)})}));x.addEventListener('change',function(){Promise.resolve(fn(x.value)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
  var num=function(val,min,max,fn){var x=h('input',{type:'number',min:min,max:max,value:val,style:'width:6em'});x.addEventListener('change',function(){var n=Math.max(min,Math.min(max,parseInt(x.value,10)||min));x.value=n;Promise.resolve(fn(n)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
