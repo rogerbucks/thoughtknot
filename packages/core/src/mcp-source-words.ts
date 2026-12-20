@@ -14,4 +14,9 @@ export const MCP_SOURCE_WORDS = {
   'mcp.needs-page':
     'Refused: {name} needs the person’s own page to press in, and this client did not say it shows one. Only the person answers a question or keeps a presentation.',
   'mcp.failed': 'The server could not answer that call.',
+  'mcp.no-board': 'Not drawn: {note} holds no board. A board is a gql block whose graph line says BOARD.',
+  'mcp.no-such-board': 'Not drawn: {note} has no board named {board}. Its boards: {boards}.',
+  'mcp.board-shown': 'Board {board} is drawn in the chat as it is laid out, {items} items and {links} links. {data}',
+  'mcp.board-others': 'The note’s other boards: {boards}.',
+  'mcp.board-problems': 'Parts of the board could not be read and are not drawn: {count}.',
 } as const;

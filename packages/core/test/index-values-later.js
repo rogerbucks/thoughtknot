@@ -86,4 +86,9 @@ export const VALUES_LATER = [
   'titleOf',
   'valueSaid',
   'withFilter',
+  // a board read from its block and drawn as laid out, for the MCP App's board tool (mcp_app_board), 20 Dec 2026
+  'boardOf',
+  'boardOutline',
+  'boardSvg',
+  'readBoard',
 ];

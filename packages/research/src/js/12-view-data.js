@@ -2,7 +2,7 @@ VIEWS.data=function(){
  if(!T)return noTopic();
  var st=stats(),root=h('div',{class:'stack'});
  root.append(sec('Master data',statusBar(st),h('p',{class:'sowhat',text:countLine()+'. One fact lives here once. Other views point back to it.'}),
-  h('div',{class:'row',style:'margin-top:10px'},KINDS.map(function(k){return h('button',{class:'btn',type:'button',onclick:function(){itemForm(k[0])},text:'Add '+k[1].split(' ')[0].toLowerCase().replace(/(ies|sses|s)$/,function(m){return m==='ies'?'y':m==='sses'?'ss':''})})}),h('span',{class:'sp'}),btn('Vocabularies',libraryPanel),btn('Link rules'+(openIssues().length?' ('+openIssues().length+')':''),ontoPanel),btn('Changes to sign off ('+provOpen().length+')',provList),btn('Data model',modelPanel),legend())));
+  h('div',{class:'row',style:'margin-top:10px'},KINDS.map(function(k){return h('button',{class:'btn',type:'button',onclick:function(){itemForm(k[0])},text:'Add '+k[1].split(' ')[0].toLowerCase().replace(/(ies|sses|s)$/,function(m){return m==='ies'?'y':m==='sses'?'ss':''})})}),h('span',{class:'sp'}),btn('Changes to sign off ('+provOpen().length+')',provList),btn('Vocabularies',libraryPanel),btn('Link rules'+(openIssues().length?' ('+openIssues().length+')':''),ontoPanel),btn('Data model',modelPanel),legend())));
  KINDS.forEach(function(k){
   var list=I.filter(function(i){return i.kind===k[0]}).sort(function(a,b){return String(a.ref).localeCompare(String(b.ref),undefined,{numeric:true})});
   root.append(sec(k[1],list.length?tbl(['Ref','Name (code)','Owner','Version','As of','Impact','Status','Source',''],list.map(function(i){

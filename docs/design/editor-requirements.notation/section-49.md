@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 11 tests, with 22 links. A test shared by two sections is listed
+This section holds 12 rules and 12 tests, with 24 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -61,6 +61,10 @@ mcp app remote is a Requirement with section: "49", slice: 10, level: should, ru
 mcp app remote -> section 49 : part of
 mcp app remote -> test mcp app remote : proved by
 
+mcp app board is a Requirement with section: "49", slice: 10, level: must, rule: "The MCP App must draw a whiteboard kept in a note (a BOARD block) in the chat with every item where it was put, through the same gate as every note, writing nothing, and telling the model only the board's outline fenced as data."
+mcp app board -> section 49 : part of
+mcp app board -> test mcp app board : proved by
+
 // the tests that prove them
 test claude shows is a Test with proves: "Claude opens a note in the pane and turns it to the things, path or lens it names, a note above the ceiling is asked about or refused as /graph does, and the note is left byte for byte unchanged", file: packages/claude-code/test/claude-present.test.js, where: repo, status: written
 test claude presents is a Test with proves: "a presentation steps forward and back by button and key, each step picks out its things and links with its caption, and a step naming something not in the graph is reported", file: packages/claude-code/test/claude-present.test.js, where: repo, status: written
@@ -73,4 +77,5 @@ test mcp app one core is a Test with proves: "the page imports the core and the 
 test mcp app local is a Test with proves: "the server reads only inside the named folder, makes no network call, and a note above the ceiling or at the highest classification is refused with the reason", file: test/mcp-app.test.js, where: repo, status: written
 test mcp app page bounded is a Test with proves: "a page call that skips the gate or writes outright is refused, and the context the page adds holds only the pick and what is shown within the ceiling", file: test/mcp-app.test.js, where: repo, status: written
 test mcp app remote is a Test with proves: no remote connector is built or named until a security review approving one is recorded, file: test/mcp-app.test.js, where: repo, status: written
+test mcp app board is a Test with proves: "a note's board is drawn as laid out for the page, a board is picked by name, a note above the ceiling, unlabelled, hidden or outside the folder is refused, nothing is written, and the model is told only the fenced outline", file: test/mcp-board.test.js, where: repo, status: written
 ```
