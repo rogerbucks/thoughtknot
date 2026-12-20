@@ -117,6 +117,30 @@ const fs = require('fs');
   console.log('focus from menu', await p.evaluate(() => location.hash.replace(/-t\w+/, '')));
   await p.click('#sidebody a:text-is("Master data")', { button: 'right' });
   console.log('side bar link', await menu());
+  // In the dark theme the menu must be dark with light text, as WCAG 1.4.3 needs 4.5:1.
+  await p.keyboard.press('Escape');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await p.click('#sidebody a:text-is("Master data")', { button: 'right' });
+  console.log(
+    'dark menu readable',
+    await p.evaluate(() => {
+      const rgb = (c) =>
+        c
+          .match(/[\d.]+/g)
+          .slice(0, 3)
+          .map(Number);
+      const lum = (c) => {
+        const [r, g, b] = rgb(c).map((v) => {
+          v /= 255;
+          return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      const fg = lum(getComputedStyle(document.querySelector('#ctxmenu .ctxi')).color);
+      const bg = lum(getComputedStyle(document.querySelector('#ctxmenu')).backgroundColor);
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05) >= 4.5;
+    }),
+  );
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();
