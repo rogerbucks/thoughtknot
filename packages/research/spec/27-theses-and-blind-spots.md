@@ -24,7 +24,7 @@ Current build: the Theses view and the Blind spots view. Theses and assumptions 
 1. **Must:** a claim's working confidence is the lowest of its own level and the working confidence of everything it rests on. It is computed, never stored.
 2. A settled true claim counts as certain. A settled false claim counts as broken ground. Any other item counts as certain when official, else medium.
 3. **Must:** a claim that rests, at any depth, on broken ground is **shaken**. The Theses view names what broke.
-4. The **Weak ground** list shows claims that are shaken, claims surer than their ground, sure claims with nothing behind them, and pairs held as sure that contradict.
+4. The **Weak ground** list shows four groups. They are shaken claims, claims surer than their ground, sure claims with nothing behind them, and sure pairs that contradict.
 
 ## Five kinds of knowing
 
