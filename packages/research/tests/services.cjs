@@ -28,7 +28,9 @@ const fs = require('fs'),
         (x) => (window.__r = 'refused: ' + x.message),
       );
     }, expr);
-    await p.waitForTimeout(200);
+    // a call that asks opens the dialog; wait for it rather than a fixed pause, which raced busy CI runners
+    if (answer) await p.waitForSelector('dialog[open] h2');
+    else await p.waitForFunction(() => window.__r !== 'pending' || document.querySelector('dialog[open]'));
     const asked = (await p.isVisible('dialog')) ? await p.textContent('dialog h2') : 'no question';
     if (answer === 'Escape') await p.keyboard.press('Escape');
     else if (answer) await p.click(`dialog button:text-is("${answer}")`);
@@ -45,11 +47,11 @@ const fs = require('fs'),
   await call('__svc.sample({webSearch:true})');
   await call("__svc.conn('Fastmail')", 'Escape');
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
+  await p.waitForSelector('ul.svcl li');
   const list = await p.$$eval('ul.svcl li', (x) => x.map((y) => y.textContent));
   console.log('settings lists', JSON.stringify(list));
   await p.click('button[aria-label="Remove Web search through Claude"]');
-  await p.waitForTimeout(300);
+  await p.waitForFunction(() => !Object.keys(((__store['data/users/u1'] || {}).services || {}).allow || {}).length);
   console.log('saved after remove', JSON.stringify(await saved()));
   await call('__svc.sample({webSearch:true})', "Don't allow");
   console.log('errors', errs);
