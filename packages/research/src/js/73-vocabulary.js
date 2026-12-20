@@ -21,7 +21,7 @@ function termCandidates(word,t){var out=[],home=vocabsOf(t||T).home;vocabOrder(t
 /* sharing label: Obsidian content is private until the owner releases it */
 function feedType(id){var f=(S.feeds||[]).find(function(x){return x.id===id});return f?f.type:''}
 function fromObsidian(i){return !!(i&&i.ext&&feedType(i.ext.feed)==='obsidian')}
-function shareBlocked(i){if(!i||i.released)return false;var vt=vocabById(i.topic);if(vt&&vt.vocab.sourceKind==='obsidian'&&!vt.vocab.released)return true;return fromObsidian(i)}
+function shareBlocked(i){if(!i||i.released||(i.obsidian&&i.obsidian.shareOk))return false;var vt=vocabById(i.topic);if(vt&&vt.vocab.sourceKind==='obsidian'&&!vt.vocab.released)return true;return fromObsidian(i)}
 function srcLabel(t){var k=(t&&t.vocab&&t.vocab.sourceKind)||'own';return (VSRC.filter(function(x){return x[0]===k})[0]||VSRC[1])[1]+(k==='obsidian'&&t.vocab.released?', released':'')}
 /* version policies: what a reference holds and whether an upgrade waits */
 function refState(r){var vt=vocabById(r.id);if(!vt)return {gone:true};var cur=vt.vocab.version||'';var pol=r.policy||'review';
