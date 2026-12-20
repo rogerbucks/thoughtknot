@@ -55,13 +55,16 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
 | 89b reasoning, 89c blind spots | Theses and assumptions with confidence, what each rests on, working confidence, verdicts only a person settles, and the Theses view; the Blind spots view with five kinds of knowing, Claude's creative lenses as proposals, and links that might open new research areas (spec/27). Each wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`; 89c uses 89b's functions. |
+| 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
+| 79 desktop | Install as a Claude desktop app, the app icon, the global Alt+Shift+N capture shortcut and the menu bar item (the `desktop` capability, spec/11). |
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
+| 85 backup | Backup file, daily snapshots in the private store, and a checked, planned, journaled restore with Undo (spec/18). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
@@ -75,7 +78,8 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
-| 71b | stage motion | 20 | open PR |
+| 71b | orphans view | 07 | merged |
+| 71c | stage motion | 20 | open PR |
 | 72 | provenance | 15 | open PR |
 | 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
 | 75a | methods: standards, frameworks, processes | 24 | open PR |

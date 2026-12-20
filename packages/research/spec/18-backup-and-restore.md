@@ -1,0 +1,28 @@
+# Backup and restore
+
+A person can save all their data to one file, and the app keeps daily snapshots. Restore puts data back without breaking the integrity rules in [12](12-integrity-and-security.md).
+
+## Backup
+
+- **Must: one file.** The Backup button in the header downloads one JSON file (`format: thoughtknot-backup`, `version: 1`).
+- It holds every record the person can read, with its store (private or shared) and its `rev`. The person may pick private records only.
+- The `provenance` collection is included, so the change log survives a restore.
+
+## Snapshots
+
+- **Must: daily snapshots.** The app keeps a snapshot of the private store in `data/users/<id>/rb/backup`, the newest seven.
+- It skips a day when nothing changed. A snapshot is split into parts of at most 350 KB.
+
+## Restore
+
+- **Must: restore is checked.** A file is parsed as data. Unknown collections, bad ids and records that fail the write checks are skipped and counted.
+- **Must: only your own backup.** A backup from another person is refused.
+- **Must: restore is planned.** Before anything is written, the person sees how many records will be added, put back, kept and skipped.
+- **Must: restore is one change.** It runs through the change journal as source `restore`. It completes or rolls back, and one Undo takes it back.
+- **Must: no stale overwrite.** Each restored record gets the next `rev`, so an older open tab cannot overwrite it.
+- **Must: trust is never restored.** A restored item keeps `official` only with the `verifiedAt` stamp of the person's Confirm. Otherwise it comes back as not checked.
+- **Should: remove newer.** An option, off by default, removes records made since the backup. It only ever removes the person's own records.
+
+## Tests
+
+A browser scenario checks the download, the checks on a bad file, the plan, the journaled restore and its Undo, and the snapshots.
