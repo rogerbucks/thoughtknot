@@ -45,18 +45,22 @@ jobs:
           echo "main is $state"
           if [ "$state" = failure ]; then
             for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | select(.auto_merge != null) | .number'); do
-              fix=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "fixes-main")')
+              fix=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "fixes-main")') || { echo "could not read #$n"; continue; }
               if [ "$fix" = true ]; then continue; fi
-              gh pr merge "$n" --repo "$REPO" --disable-auto
-              gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=held-main-red' --silent
-              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="CI on main is failing, so this pull request's auto-merge is off until main passes again. It comes back on by itself then. A pull request that fixes main: add the label fixes-main and push."
+              # one pull request that fails must not stop the others, so each call carries on past an error
+              gh pr merge "$n" --repo "$REPO" --disable-auto || { echo "could not hold #$n"; continue; }
+              gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=held-main-red' --silent || echo "could not label #$n"
+              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="CI on main is failing, so this pull request's auto-merge is off until main passes again. It comes back on by itself then. A pull request that fixes main: add the label fixes-main and push." || echo "could not comment on #$n"
               echo "held #$n"
             done
           elif [ "$state" = success ]; then
             for n in $(gh api "repos/$REPO/issues?labels=held-main-red&state=open&per_page=100" --jq '.[] | select(.pull_request) | .number'); do
-              draft=$(gh api "repos/$REPO/pulls/$n" --jq '.draft')
-              if [ "$draft" = false ]; then gh pr merge "$n" --repo "$REPO" --auto --merge; fi
-              gh api -X DELETE "repos/$REPO/issues/$n/labels/held-main-red" --silent
+              # the label stays until auto-merge is back on, so a failed release is tried again next run
+              draft=$(gh api "repos/$REPO/pulls/$n" --jq '.draft') || { echo "could not read #$n"; continue; }
+              if [ "$draft" = false ]; then
+                gh pr merge "$n" --repo "$REPO" --auto --merge || { echo "could not release #$n"; continue; }
+              fi
+              gh api -X DELETE "repos/$REPO/issues/$n/labels/held-main-red" --silent || echo "could not unlabel #$n"
               echo "released #$n"
             done
           fi
