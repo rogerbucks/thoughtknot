@@ -11,16 +11,21 @@ describe('the workflow that turns auto-merge on for a Dependabot pull request', 
   const text = exists(FLOW) ? read(FLOW) : '';
   const lines = text.split('\n');
 
-  test('runs when a pull request opens, reopens or is pushed to, and on nothing else', () => {
+  test('runs when a pull request opens, reopens, is pushed to or leaves draft, and on nothing else', () => {
     const on = block(lines, 'on', 0)?.join('\n') ?? '';
-    assert.match(on, /pull_request:\s*\n\s*types: \[opened, reopened, synchronize\]/);
+    assert.match(on, /pull_request:\s*\n\s*types: \[opened, reopened, synchronize, ready_for_review\]/);
     assert.doesNotMatch(on, /pull_request_target|schedule|push/);
   });
 
-  test('acts only on Dependabot’s own pull requests in this repository, never on a fork’s', () => {
+  test('acts only on Dependabot’s pull requests and the owner’s out of draft, in this repository, never a fork’s', () => {
     const job = jobs(text).merge?.join('\n') ?? '';
-    assert.match(job, /if: github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'/);
     assert.match(job, /github\.repository == 'rogerbucks\/thoughtknot'/);
+    assert.match(job, /github\.event\.pull_request\.head\.repo\.full_name == github\.repository/);
+    assert.match(job, /github\.event\.pull_request\.user\.login == 'dependabot\[bot\]'/);
+    assert.match(
+      job,
+      /github\.event\.pull_request\.user\.login == github\.repository_owner && !github\.event\.pull_request\.draft/,
+    );
   });
 
   test('defaults to read-only; its one job may merge and write pull requests, checks out no code and runs none', () => {
