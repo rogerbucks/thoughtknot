@@ -22,13 +22,6 @@
 7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
 8. **Must: the embedded standard and docs match the repo.** CI fails if `app/index.html` differs from what `src/`, `standard/SKILL.md` and the docs build.
 9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
-10. **Must: backup and restore** (`71-backup`).
-    - **Backup:** one JSON file (`format: thoughtknot-backup`, `version: 1`) holds every record the person can read, with its store and `rev`.
-    - **Snapshots:** the app keeps a daily snapshot of the private store in `data/users/<id>/rb_backup`, the newest seven. It skips a day when nothing changed.
-    - **Restore is checked:** a file is parsed as data. Unknown collections, bad ids and records that fail the write checks are skipped and counted. A backup from another person is refused.
-    - **Restore is planned:** the person sees what will be added, put back and removed before anything is written.
-    - **Restore is one change:** it runs through the change journal, so it completes or rolls back, and Undo takes it back.
-    - **Trust:** a restored item keeps `official` only with the `verifiedAt` stamp of the person's Confirm.
 
 ## Security rules
 

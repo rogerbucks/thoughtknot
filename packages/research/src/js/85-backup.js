@@ -1,10 +1,10 @@
-/* ---------- backup and restore (spec/12, integrity 10). ----------
+/* ---------- backup and restore (spec/18). ----------
  A backup is one JSON file with every record the person can read: their private store and the shared store.
- The app also keeps a daily snapshot of the private store in data/users/<id>/rb_backup, the newest seven.
+ The app also keeps a daily snapshot of the private store in data/users/<id>/rb/backup, the newest seven.
  Restore compares the backup with what is stored now and shows the plan first. It runs as one journaled
  change, so it completes or is rolled back, and it can be undone. Every record is checked before it is written. */
 var BK={format:'thoughtknot-backup',version:1,keep:7,part:350000,max:60*1024*1024,busy:false};
-function bkPath(id){return 'data/users/'+S.me+'/rb_backup/'+id}
+function bkPath(id){return 'data/users/'+S.me+'/rb/backup/'+id}
 function bkId(id){return typeof id==='string'&&/^[\w~.-]{1,160}$/.test(id)}
 /* every record this page holds, by collection, with the store it lives in */
 function bkCollect(privateOnly){
