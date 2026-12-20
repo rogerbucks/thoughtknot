@@ -94,8 +94,8 @@ describe('every host: the first-run journey, its counts held', () => {
   test('every host has its journey: a new host with none fails', () => {
     // the packages that are libraries draw no interface of their own (as test/wcag.test.js reads them). The web layer
     // draws a page, but only to read: it has nothing to edit, fix or export, so it has no first-run journey. The
-    // research app is a Claude artifact over its own research workspaces, not a graph note: its first run is held by
-    // its own browser scenarios (packages/research/tests), until it gains a counted journey of its own
+    // research app works on research workspaces, not graph notes. Its own browser scenarios hold its first run
+    // (packages/research/tests) until it gains a counted journey
     const hosts = readdirSync(`${ROOT}/packages`).filter(
       (p) => !p.startsWith('.') && !['boundary', 'core', 'cowork', 'graph-spec', 'sync', 'web', 'research'].includes(p),
     );
