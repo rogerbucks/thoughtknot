@@ -31,6 +31,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
 | 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
+| 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
 | 24 | [Methods the research uses](spec/24-methods.md) | Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, steps, evidence, Confirm and Claude's tools. |
 
 ## Keeping this spec current

@@ -2,7 +2,7 @@ item Edit item | Connect to… | Pick (add to selection) | Use as a method in th
 focus on first Edit item
 arrow moves to Connect to…
 escape closes true
-note Edit note | Connect to… | Pick (add to selection) | Comments | Hide for me | Copy text | Delete note
+note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Comments | Hide for me | Copy text | Delete note
 link Edit label or split… | Delete link
 empty board Add note here | Pick everything | Fit to screen
 picked i1,n1
@@ -10,7 +10,7 @@ picked note offers Hide 2 for me
 hidden by menu 0
 shown by menu 2
 text field menu left alone true
-long-press Edit note | Connect to… | Pick (add to selection) | Comments | Hide for me | Copy text | Delete note
+long-press Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Comments | Hide for me | Copy text | Delete note
 no dialog after long-press true
 page block Focus | Collapse | Hide for me | Export… | Comments
 focus from menu #pages-pp1-fc1
