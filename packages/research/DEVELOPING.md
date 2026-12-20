@@ -54,6 +54,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 89b reasoning, 89c blind spots | Theses and assumptions with confidence, what each rests on, working confidence, verdicts only a person settles, and the Theses view; the Blind spots view with five kinds of knowing, Claude's creative lenses as proposals, and links that might open new research areas (spec/27). Each wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`; 89c uses 89b's functions. |
 | 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
@@ -96,10 +97,11 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
 | 89 | grade and gaps | 26 | open PR |
 | 89a | Zotero link (release 3) | 26 | claimed |
+| 89b-89c | theses, assumptions and confidence; blind spots and new-area links | 27 | open PR |
 
 Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
 (`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
-because code there runs after start-up. Spec files: next free is 27.
+because code there runs after start-up. Spec files: next free is 28.
 
 ## Working in parallel
 

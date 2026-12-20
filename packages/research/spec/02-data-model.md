@@ -53,6 +53,19 @@ Imported records: an item or source brought in by a data source has `fromFeed` (
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
 
+### Theses and assumptions
+
+See [27](27-theses-and-blind-spots.md).
+
+- An item of kind `thesis` or `assumption` has `conf` and `verdict`.
+- `conf` is {level, why, by, at}. The level is certain, high, medium, low or guess.
+- `verdict` is {state, why, evidence, by, at, checkedBy, checkedAt, proposal}.
+- `proposal` is Claude's suggested {state, why, evidence, at}.
+- A topic may hold `probes`, at most 60 proposals from the blind-spot lenses.
+- Each probe is {id, lens, type, quad, text, why, touches, key, state, by, at, made}.
+- type is question, thesis, assumption, area or bridge. quad is uk, uu or fk.
+- state is new, accepted or dismissed. `made` {c, id} names the record an Accept made.
+
 ### Vocabulary fields
 
 See spec/17.

@@ -117,6 +117,18 @@ The owner approved this on 20 Dec 2026, to build after the library and glossary 
 
 Every fix is a Claude proposal marked not checked. Only the owner's Confirm applies it.
 
+### Theses, assumptions and blind spots (built)
+
+The owner asked for this on 20 Dec 2026. Spec 27 holds the design.
+
+- Theses are proved or disproved; assumptions are held, confirmed or broken. Only the owner settles one.
+- Each claim has a confidence and rests on others. Working confidence is the weakest link; broken ground shakes what sits on it.
+- The Blind spots view: known knowns, known unknowns, unknown knowns, unknown unknowns and false knowns.
+- Creative lenses (inversion, pre-mortem, another field and more) give proposals the owner accepts or turns down.
+- Links that might open new research areas: separate clusters that share words, and shared neighbours with no link.
+
+Next: bridges across the owner's workspaces; confidence and shaken marks on board notes.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:

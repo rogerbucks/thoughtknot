@@ -43,6 +43,8 @@ A block on a page offers Focus, collapse, hide for me, export and comments. A si
 
 Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
 
+**Theses and Blind spots.** The Theses view lists open theses, assumptions held and settled claims, with a Weak ground list on top. The Blind spots view shows the five kinds of knowing, proposals to review and links that might open new research areas. Both are in the side bar's Views group ([27](27-theses-and-blind-spots.md)).
+
 **Navigator actions.** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
 
 A page dropped on another workspace, or moved there, takes its subpages, containers, notes and comments along. A preview names what moves first, and elements shown on those boards leave this workspace too. Copies stay in the open workspace. A copied page gets its own containers, notes, links and positions; elements in Master data are shared, not copied.

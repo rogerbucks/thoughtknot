@@ -173,6 +173,54 @@ window.__calls = [];
         }),
       });
     }
+    // blind-spot lenses (89c-blind-spots): one find per kind of answer, plus one repeat that must be dropped
+    if (/You look for blind spots in a piece of research/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          probes: [
+            {
+              lens: 'inversion',
+              type: 'thesis',
+              quad: 'uu',
+              text: 'Cloud data is safer on premises',
+              why: 'The opposite of T-H1',
+              touches: ['NIST CSF'],
+            },
+            {
+              lens: 'hidden',
+              type: 'assumption',
+              quad: 'uk',
+              text: 'Vendors report breaches on time',
+              why: 'Nobody wrote it down',
+              touches: ['Vendor policy'],
+            },
+            {
+              lens: 'areas',
+              type: 'area',
+              quad: 'uu',
+              text: 'Supply-chain insurance',
+              why: 'Links risk and vendors',
+              touches: [],
+            },
+            {
+              lens: 'nope',
+              type: 'question',
+              quad: 'fk',
+              text: 'Is the 2019 audit still valid?',
+              why: 'Old evidence',
+              touches: ['Nobody'],
+            },
+            {
+              lens: 'hidden',
+              type: 'question',
+              quad: 'uu',
+              text: 'Is the 2019 audit still valid?',
+              why: 'repeat',
+              touches: [],
+            },
+          ],
+        }),
+      });
     if (/You check a rule set/.test(txt))
       return Promise.resolve({
         text: JSON.stringify({
