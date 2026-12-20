@@ -4,12 +4,13 @@
  Workspace settings live on the topic record (topic.settings), so they move with it when it is shared or split.
  App settings are one shared document, app/settings. Everyone reads it; only the app owner can change it here.
  Precedence where two levels set the same thing: workspace, then user, then app, then the built-in default. */
-var USER_DEF={pinNav:true,watch:true,openView:'last',exportFmt:'md',textSize:'normal',motion:'device',contrast:'device',minimap:true,topTabs:false,boardBar:'open',boardView:{},pageView:{}};
+var USER_DEF={pinNav:true,watch:true,openView:'last',exportFmt:'md',textSize:'device',motion:'device',contrast:'device',theme:'device',spacing:'normal',links:'plain',focus:'normal',targets:'normal',minimap:true,topTabs:false,boardBar:'open',boardView:{},pageView:{}};
 /* presets are named by need, never by diagnosis; each choice still saves on its own (lesson from the earlier ThoughtKnot) */
-var PRESETS=[['Standard',{textSize:'normal',motion:'device',contrast:'device',minimap:true}],['Easier to read',{textSize:'large',contrast:'more',motion:'device',minimap:true}],['Fewer distractions',{motion:'less',minimap:false,textSize:'normal',contrast:'device'}]];
+var PRESETS=[['Standard',{textSize:'device',motion:'device',contrast:'device',theme:'device',spacing:'normal',links:'plain',focus:'normal',targets:'normal',minimap:true}],['Easier to read',{textSize:'large',contrast:'more',motion:'device',spacing:'wide',links:'underline',focus:'strong',minimap:true}],['Fewer distractions',{motion:'less',minimap:false,textSize:'device',contrast:'device'}]];
 var APP_DEF={newUserPinNav:true,newUserView:'overview'};
 var WS_DEF={cap:12,freshDays:30,watch:'',cmDisplay:'icon'};
 var SET={user:null,app:null,started:false};
+var DISP_LABEL={textSize:'Text size',motion:'Motion',contrast:'Contrast',theme:'Light or dark',spacing:'Text spacing',links:'Links',focus:'Keyboard focus',targets:'Click and tap targets'};
 function userSet(k){var u=SET.user||{};if(u[k]!=null)return u[k];if(k==='pinNav')return appSet('newUserPinNav');return USER_DEF[k]}
 function appSet(k){var a=SET.app||{};return a[k]!=null?a[k]:APP_DEF[k]}
 function wsSet(k){var s=(T&&T.settings)||{};return s[k]!=null&&s[k]!==''?s[k]:WS_DEF[k]}
@@ -31,10 +32,50 @@ function settingsApplied(){
  if(typeof sideApply==='function')sideApply();
  if(typeof oneNav==='function')oneNav();
  var b=document.body;if(!b)return;
- b.classList.toggle('ts-large',userSet('textSize')==='large');b.classList.toggle('ts-larger',userSet('textSize')==='larger');
- b.classList.toggle('less-motion',userSet('motion')==='less');b.classList.toggle('more-contrast',userSet('contrast')==='more');
- b.classList.toggle('no-minimap',userSet('minimap')===false);
+ displayApplied(b);
 }
+/* ---------- display and accessibility choices ----------
+ Each choice can follow the device or browser: text size, motion, contrast, light or dark, touch targets.
+ It can also be set on or off for this app. So a device-wide setting need not apply here all the time.
+ Pause sets every choice back to the device, on this device only, and keeps them.
+ Alt+Shift+A, the header's Display button or the Settings switch pauses. It lives in localStorage rb.dispPause.
+ Only the device's own media queries are read: nothing guesses a condition from how a person uses the app. */
+var DISP_KEYS=['textSize','motion','contrast','theme','spacing','links','focus','targets'];
+function dispPaused(){try{return localStorage.getItem('rb.dispPause')==='1'}catch(e){return false}}
+function dispSet(k){return dispPaused()?USER_DEF[k]:userSet(k)}
+function dispCustom(){return DISP_KEYS.some(function(k){return userSet(k)!==USER_DEF[k]})||userSet('minimap')===false}
+function devMq(q){try{return !!(window.matchMedia&&window.matchMedia(q).matches)}catch(e){return false}}
+/* the browser's default text size, as a scale of 16px. The styles are in pixels, so they do not follow it by themselves. */
+function devTextScale(){var f=16;try{f=parseFloat(getComputedStyle(document.documentElement).fontSize)||16}catch(e){}var z=Math.round(f/16*100)/100;return z>1.02?Math.min(z,2):1}
+function displayApplied(b){
+ b=b||document.body;if(!b)return;
+ var ts=dispSet('textSize'),z=ts==='device'?devTextScale():1;
+ b.classList.toggle('ts-large',ts==='large');b.classList.toggle('ts-larger',ts==='larger');
+ b.classList.toggle('ts-zoom',z!==1);if(z!==1)b.style.setProperty('--tz',String(z));else b.style.removeProperty('--tz');
+ var mo=dispSet('motion'),co=dispSet('contrast'),th=dispSet('theme'),tg=dispSet('targets');
+ b.classList.toggle('less-motion',mo==='less');b.classList.toggle('full-motion',mo==='full');
+ b.classList.toggle('more-contrast',co==='more');b.classList.toggle('std-contrast',co==='normal');
+ if(th==='light'||th==='dark')document.documentElement.setAttribute('data-theme',th);else document.documentElement.removeAttribute('data-theme');
+ b.classList.toggle('wide-spacing',dispSet('spacing')==='wide');b.classList.toggle('link-lines',dispSet('links')==='underline');
+ b.classList.toggle('strong-focus',dispSet('focus')==='strong');
+ b.classList.toggle('big-targets',tg==='large'||(tg==='device'&&devMq('(pointer:coarse)')));
+ b.classList.toggle('no-minimap',!dispPaused()&&userSet('minimap')===false);
+ b.classList.toggle('disp-paused',dispPaused());
+ dispButton();
+}
+/* the header's Display button: shown only once the person has made a choice of their own, so there is something to pause */
+function dispButton(){
+ var hd=document.querySelector('header.top');if(!hd)return;var bt=document.getElementById('dispToggle');
+ if(!dispCustom()){if(bt)bt.remove();return}
+ if(!bt){bt=h('button',{class:'btn small',id:'dispToggle',type:'button',onclick:function(){dispPause(!dispPaused())}});var at=document.getElementById('hereNow');hd.insertBefore(bt,at||null)}
+ var on=!dispPaused();bt.textContent=on?'Aa My display':'Aa Device display';bt.setAttribute('aria-pressed',on?'true':'false');
+ bt.title=on?'Your display choices are on. Click, or press Alt+Shift+A, to use this device\'s settings only.':'Paused on this device. Click, or press Alt+Shift+A, to turn your display choices back on.';
+}
+function dispPause(v){try{if(v)localStorage.setItem('rb.dispPause','1');else localStorage.removeItem('rb.dispPause')}catch(e){}displayApplied();toast(v?'Display choices paused on this device.':'Display choices back on.');if(S.view==='settings')render()}
+document.addEventListener('keydown',function(e){if(e.altKey&&e.shiftKey&&!e.ctrlKey&&!e.metaKey&&e.code==='KeyA'){e.preventDefault();dispPause(!dispPaused())}});
+/* follow the device live: a change in its settings applies at once when a choice says Follow my device */
+['(prefers-reduced-motion:reduce)','(prefers-contrast:more)','(prefers-color-scheme:dark)','(pointer:coarse)'].forEach(function(q){try{var m=window.matchMedia&&window.matchMedia(q);if(m&&m.addEventListener)m.addEventListener('change',function(){displayApplied();if(S.view==='settings')render()})}catch(e){}});
+try{window.addEventListener('resize',function(){if(dispSet('textSize')==='device')displayApplied()})}catch(e){}
 function applyWsSettings(){
  CAP=Math.max(1,Math.min(12,parseInt(wsSet('cap'),10)||12));
  FRESH_DAYS=Math.max(1,Math.min(365,parseInt(wsSet('freshDays'),10)||30));
@@ -58,11 +99,22 @@ VIEWS.settings=function(){
   row('Open the app on',sel(userSet('openView'),views,function(v){return saveUser({openView:v})})),
   row('Export format',sel(userSet('exportFmt'),[['md','Markdown'],['html','Web page'],['csv','Table (CSV)']],function(v){return saveUser({exportFmt:v})}),'Highlighted first in the Export dialog.')));
  var cur=PRESETS.find(function(pr){return Object.keys(pr[1]).every(function(k){return userSet(k)===pr[1][k]})});
- root.append(sec('Display',h('p',{class:'sowhat',text:'Pick a preset, or set each choice on its own. Your device\'s own settings (reduce motion, more contrast, text size) always win. Changing these never moves your place.'}),
+ var dv=function(q,yes,no){return devMq(q)?yes:no},paused=dispPaused();
+ var follow=function(now){return 'Follow my device (now: '+now+')'};
+ var dsel=function(k,opts,hint){var r=row(DISP_LABEL[k],sel(userSet(k),opts,function(v){var f={};f[k]=v;return saveUser(f).then(function(){if(dispCustom()&&!dispPaused())dispButton();render()})}),hint);return r};
+ var tz=devTextScale();
+ root.append(sec('Display and accessibility',h('p',{class:'sowhat',text:'Each choice can follow your device or browser, or be set on or off just for this app, so a device setting does not have to apply here all the time. Pick a preset, or set each choice on its own. Changing these never moves your place.'}),
+  row('Use my display choices on this device',(function(){var c=h('input',{type:'checkbox'});c.checked=!paused;c.addEventListener('change',function(){dispPause(!c.checked)});return c})(),'Turn off to use this device\'s own settings for now. Your choices are kept. Shortcut: Alt+Shift+A.'),
+  paused?h('p',{class:'small mute',text:'Paused on this device: the app follows the device\'s settings until you turn your choices back on.'}):null,
   row('Preset',h('div',{class:'row'},PRESETS.map(function(pr){return h('button',{class:'btn small'+(cur&&cur[0]===pr[0]?' primary':''),type:'button','aria-pressed':cur&&cur[0]===pr[0]?'true':'false',onclick:function(){saveUser(pr[1]).then(function(){toast(pr[0]+' applied.');render()}).catch(handleErr)},text:pr[0]})})),cur?'':'Custom: your own mix.'),
-  row('Text size',sel(userSet('textSize'),[['normal','Standard'],['large','Large'],['larger','Larger']],function(v){return saveUser({textSize:v})})),
-  row('Motion',sel(userSet('motion'),[['device','Follow my device'],['less','Less motion']],function(v){return saveUser({motion:v})})),
-  row('Contrast',sel(userSet('contrast'),[['device','Follow my device'],['more','More contrast']],function(v){return saveUser({contrast:v})})),
+  dsel('textSize',[['device',follow(tz===1?'standard':Math.round(tz*100)+'%')],['normal','Standard'],['large','Large (112%)'],['larger','Larger (125%)']],'Follows your browser\'s default text size.'),
+  dsel('motion',[['device',follow(dv('(prefers-reduced-motion:reduce)','less motion','full motion'))],['less','Less motion'],['full','Full motion']]),
+  dsel('contrast',[['device',follow(dv('(prefers-contrast:more)','more contrast','standard'))],['more','More contrast'],['normal','Standard contrast']]),
+  dsel('theme',[['device',follow(dv('(prefers-color-scheme:dark)','dark','light'))],['light','Light'],['dark','Dark']]),
+  dsel('spacing',[['normal','Standard'],['wide','Wider (lines, letters and words)']],'More room between lines, letters and words.'),
+  dsel('links',[['plain','Only where they stand out'],['underline','Always underline']]),
+  dsel('focus',[['normal','Standard'],['strong','Thick and easy to spot']],'The outline that shows where the keyboard is.'),
+  dsel('targets',[['normal','Standard'],['device',follow(dv('(pointer:coarse)','touch, bigger','mouse, standard'))],['large','Bigger (44 px)']],'Buttons and boxes you click or tap.'),
   row('Board minimap',chk(userSet('minimap'),function(v){return saveUser({minimap:v})}))));
  if(T)root.append(sec('Workspace settings: '+T.name,h('p',{class:'sowhat',text:'These belong to this workspace and travel with it when it is shared, split or merged.'}),
   row('Open questions at most',num(wsSet('cap'),1,12,function(n){return saveWs({cap:n})}),'The standard caps the queue at 12. You can set it lower, not higher.'),
