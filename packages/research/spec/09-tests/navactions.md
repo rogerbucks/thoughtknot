@@ -1,0 +1,10 @@
+- Side bar page rows can be dragged
+- dropping before a row, inside a page, and with the copy key reorders, nests and copies
+- a copy gets its own board and notes
+- Undo and Ctrl+Z put pages back
+- a page cannot drop on itself
+- Alt+Down, Ctrl+X and Ctrl+V reorder and move
+- the page and container row menus list their actions
+- Move to another workspace previews then moves
+- a container row dropped on a page moves there
+- no page errors.

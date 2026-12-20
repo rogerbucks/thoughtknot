@@ -1,0 +1,25 @@
+tab Theses | None yet. A thesis is a statement to prove or disprove. An assumption is taken as true until it is checked.
+kinds added ["thesis:H","assumption:A"]
+thesis row ["H1","Cloud data is safer with vendors","high","Low, held back by Vendors encrypt data at rest","A1 Vendors encrypt data at rest · Held","Open"]
+weak ground ["More sure than what they rest on (1)"]
+loop That already rests on this one, so the two would hold each other up.
+ai add added as not checked
+ai bad kind refused: kind is thesis or assumption.
+ai no evidence refused: Give the evidence.
+ai propose proposed; the person settles it
+ai settle refused: Only a person can settle a thesis or assumption.
+proposal shown Claude proposes Broken: Two vendors store backups in clear text Review
+thesis row ["H1","Cloud data is safer with vendors","high","Shaken: Vendors encrypt data at rest broke","A1 Vendors encrypt data at rest · Broken","Open"]
+weak ground ["Shaken: they rest on something that broke (1)"]
+settled ["A1","Vendors encrypt data at rest","Broken"]
+get_reasoning [["H1","Broken ground","Vendors encrypt data at rest","open"],["A1","Broken ground","","broken"],["H2","Medium","","open"]]
+quads ["kk 1","ku 2","uk 0","uu 1","fk 1"]
+false knowns ["Cloud data is safer with vendors: rests on something that broke"]
+bridges ["Contract ↔ Audit report","NIST CSF ↔ Vendor policy","Vendor policy ↔ Data residency"]
+proposals ["Inversion | Cloud data is safer on premises | thesis","Hidden assumptions | Vendors report breaches on time | assumption","New research areas | Supply-chain insurance | New area","Hidden assumptions | Is the 2019 audit still valid? | question"]
+ai accept refused: Only a person can accept or dismiss a proposal.
+left ["Vendors report breaches on time"]
+questions ["How does Contract relate to Audit report, and does that open a new area?","New area: Supply-chain insurance"]
+quads ["kk 1","ku 5","uk 1","uu 1","fk 1"]
+get_blind_spots [1,1,3]
+errors []

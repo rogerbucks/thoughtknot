@@ -1,0 +1,5 @@
+- App docs lists the spec index, every spec file, the to-do list and developer notes
+- the to-do list shows the current streams
+- search narrows the list and the table rows
+- a relative link opens the linked spec file
+- embedded text cannot close its script tag.

@@ -1,0 +1,2 @@
+- With the top tabs hidden, the side bar has a link for Search, Inbox and Data sources, and for every view the top tabs list
+- Search and Inbox each open their view and are marked as here.

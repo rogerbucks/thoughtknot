@@ -1,3 +1,7 @@
+---
+covers: "The Evidence view: find sources with words you approve, check citations and retractions, keep snapshots, grade the evidence and find gaps."
+---
+
 # Research tools
 
 Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Release 2 grades the evidence and finds gaps. Extracting entities, looking up standards and a reference manager link are **Planned**.

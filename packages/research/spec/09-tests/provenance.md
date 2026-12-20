@@ -1,0 +1,7 @@
+- A person's edit logs the changed fields with before and after
+- Claude's tool writes are logged as Claude with the tool's name, even when tools overlap
+- Changes to sign off counts open logs
+- Confirm signs off with the signer and condenses to a summary with the source
+- a later edit opens a new log and Sign off condenses again
+- import steps are logged with the import and the note's address
+- an Undo is logged as a tombstone.

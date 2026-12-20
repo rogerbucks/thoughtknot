@@ -1,0 +1,6 @@
+- A workspace writes one note per item into an Obsidian vault and reads changes back field by field
+- a field changed on both sides is a clash the person settles
+- Undo is offered
+- a second run changes nothing
+- changes from the vault keep their provenance
+- content from Obsidian stays out of exports until the owner clears it.

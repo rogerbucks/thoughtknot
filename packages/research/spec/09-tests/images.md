@@ -1,0 +1,9 @@
+- Add an SVG file with a description (scripts and handlers stripped)
+- move, edge resize, double-click an edge to fit
+- double-click and Enter open Focus
+- edit SVG text and one colour
+- crop by typing and by dragging, Undo
+- a PNG goes to the asset store
+- an http link is refused
+- a board container has Add image and, shown as a table, lists its images
+- delete from Focus and Undo.
