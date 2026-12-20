@@ -54,6 +54,7 @@ function boardSvg(c){
  if(S.fit&&boxes.length){var x0=1e9,y0=1e9,x1=0,y1=0;boxes.forEach(function(q){x0=Math.min(x0,q.x);y0=Math.min(y0,q.y);x1=Math.max(x1,q.x+q.w);y1=Math.max(y1,q.y+q.h)});x0=Math.max(0,x0-16);y0=Math.max(0,y0-16);vb=x0+' '+y0+' '+Math.max(380,x1-x0+16)+' '+(y1-y0+140)}
  var svg=s('svg',{class:'board',width:maxX,height:maxY,viewBox:vb,role:'img','aria-label':'Research board. Double-click to add a note. Drag anything to move it.'});
  svg.append(s('defs',null,s('marker',{id:'ahb',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))));
+ svg.setAttribute('data-cid',(c&&c.cid)||'main');
  var gl=s('g',null);svg.append(gl);
  groupsIn(c).map(function(gr){return {gr:gr,gb:groupBox(gr,c)}}).filter(function(x){return x.gb}).sort(function(a,b){return b.gb.w*b.gb.h-a.gb.w*a.gb.h}).forEach(function(x){var gr=x.gr,gb=x.gb;if(!gb)return;gl.append(s('g',{class:'grp drag'+(S.sel===gr.id?' sel':''),'data-id':gr.id,transform:'translate('+gb.x+' '+gb.y+')'},s('rect',{x:0,y:0,width:gb.w,height:gb.h,rx:12}),s('text',{x:12,y:20,'font-size':12.5,'font-weight':600},truncPx(gr.label,gb.w-40,12.5,true)),cmBadge(gr.id,gb.w),edgeHandles(gb.w,gb.h,'group')))});
  var eg=s('g',null);svg.append(eg);
@@ -68,11 +69,12 @@ function boardSvg(c){
  var drag=null;
  function others(d){var skip={};skip[d.id]=1;(d.mem||[]).forEach(function(m){skip[m.id]=1});return boardBoxes(c).concat(groupsIn(c).map(function(gr){return groupBox(gr,c)})).filter(function(x){return x&&!skip[x.o.id]})}
  svg.addEventListener('pointerdown',function(e){
+  if(e.button&&e.button!==0)return; /* right-click is the context menu */
   if(e.target.closest('foreignObject'))return;
   var g=e.target.closest('.drag');if(!g){if(!e.target.closest('.bedge'))bgDown(svg,e,c);return}var id=g.getAttribute('data-id'),b=boxOf(id,c),p=svgPt(svg,e),hz=e.target.closest('.rsz');
   drag={id:id,g:g,b:b,p0:p,dx:p.x-b.x,dy:p.y-b.y,x:b.x,y:b.y,moved:false,edge:hz?hz.getAttribute('data-edge'):'',tol:SNAP*svgScale(svg)};
   if(!drag.edge&&b.kind==='group')drag.mem=leaves(b.o).concat(subGroups(b.o).map(function(x){return x.id})).map(function(m){var mb=boxOf(m,c),mg=svg.querySelector('.drag[data-id="'+m+'"]');return mb&&mg?{id:m,kind:mb.kind,x:mb.x,y:mb.y,g:mg}:null}).filter(Boolean);
-  drag.oth=others(drag);S.dragging=true;svg.setPointerCapture(e.pointerId);
+  drag.oth=others(drag);S.dragging=true;try{svg.setPointerCapture(e.pointerId)}catch(x){}
  });
  svg.addEventListener('pointermove',function(e){if(!drag)return;var d=drag,p=svgPt(svg,e),mode=dragMode(e),ddx=p.x-d.p0.x,ddy=p.y-d.p0.y;if(Math.abs(ddx)+Math.abs(ddy)>3)d.moved=true;if(!d.moved)return;
   var b=d.b,r,res;
@@ -88,7 +90,8 @@ function boardSvg(c){
   drawGuides(svg,res.guides,mode==='free'||mode==='copy'?[]:previewFrames(d.id,{x:x,y:y,w:b.w,h:b.h},c));dragHint(e,mode);
  });
  svg.addEventListener('pointerup',function(e){
-  if(!drag)return;var d=drag;drag=null;S.dragging=false;clearGuides(svg);dragHint(null);if(d.moved)S.skipClick=true;
+  if(!drag)return;if(S.ctxTouch){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);return} /* a long-press opened the context menu */
+  var d=drag;drag=null;S.dragging=false;clearGuides(svg);dragHint(null);if(d.moved)S.skipClick=true;
   if(!d.moved){S.skipClick=true;if(e.shiftKey||e.metaKey||e.ctrlKey){var mi=S.multi.indexOf(d.id);if(mi>=0)S.multi.splice(mi,1);else S.multi.push(d.id);render();return}
    if(S.connect){clickBox(d.id,c);return}
    var t=now(),lt=S.lastTap;clearTimeout(S.tapT);
