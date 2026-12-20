@@ -1,0 +1,9 @@
+- A C-level summary made by Claude from a long note: a new note beside it, linked derived from, not checked
+- the board marks it with its recipe
+- a template recipe (first sentence) makes one with no AI
+- Confirm needs the tick, then saves checked with who and when, and the board shows a tick
+- Claude cannot save one checked, nobody checks without Confirm, a sync keeps a checked one, no sources or an unknown state is refused
+- a change to the source puts it out of date on the board and in the Outputs view
+- Rebuild makes it again as not checked
+- a hand edit is left alone by Rebuild all
+- a template with an unknown placeholder is refused, and a workspace recipe is saved and listed.
