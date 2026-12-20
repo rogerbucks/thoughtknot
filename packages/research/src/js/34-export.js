@@ -1,10 +1,10 @@
 /* ---------- export: files, share sheet, copy (stream E) ---------- */
 /* One block model, three renderers, so Markdown, HTML and text always say the same thing. */
 function xBlocks(scope){
- var B=[],I2=I.slice(),stamp='Exported '+today()+(T.asOf?' \u00b7 as of '+T.asOf:'')+' \u00b7 research board standard '+STD_VERSION;
+ var B=[],open=function(i){return !(typeof shareBlocked==='function'&&shareBlocked(i))},held=I.filter(function(i){return !open(i)}).length,I2=I.filter(open),stamp='Exported '+today()+(T.asOf?' \u00b7 as of '+T.asOf:'')+' \u00b7 research board standard '+STD_VERSION;
  var itemRows=function(its){return its.map(function(i){return [i.name+(i.code?' ('+i.code+')':''),i.kind,i.status||'not checked',[i.owner,i.version&&ver(i.version),i.asOf].filter(Boolean).join(', ')]})};
- var itemsTable=function(its){return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)}}:{p:'No items.'}};
- var relList=function(its){var ids={};its.forEach(function(i){ids[i.id]=1});var rs=R.filter(function(r){return ids[r.from]&&ids[r.to]});
+ var itemsTable=function(its){its=its.filter(open);return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)}}:{p:'No items.'}};
+ var relList=function(its){its=its.filter(open);var ids={};its.forEach(function(i){ids[i.id]=1});var rs=R.filter(function(r){return ids[r.from]&&ids[r.to]});
   return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' \u2192 '+itemById(r.to).name+' ('+(r.status||'my link')+')'})}:null};
  if(scope.kind==='page'){var pg=PG.find(function(p){return p.id===scope.id});if(!pg)return B;
   B.push({h:1,text:pg.name},{p:T.name+' \u00b7 '+stamp});

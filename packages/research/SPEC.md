@@ -30,6 +30,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 14 | [Freehand drawing](spec/14-freehand-drawing.md) | Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links. |
 | 15 | [Provenance until sign-off](spec/15-provenance.md) | Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O. |
 | 16 | [WYSIWYG note editing](spec/16-rich-edit.md) | Notes edited as they look, Markdown kept as the stored form, and what keeps it safe. |
+| 17 | [Vocabularies](spec/17-vocabularies.md) | A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087. |
 | 19 | [Two-way sync with Obsidian](spec/19-obsidian-sync.md) | One note per item in a vault, read back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it, and the core the Obsidian plugin shares. |
 | 21 | [Note languages and translation](spec/21-translation.md) | Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified. |
 | 23 | [Board notes](spec/23-board-notes.md) | A board saved as a ThoughtKnot note, so Claude chat draws it as laid out and the vault keeps it; trust words, classification and Obsidian records held back. |

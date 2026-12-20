@@ -194,6 +194,7 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-out circle{fill:var(--todobg);stroke:var(--todo)}
 .pg-node text{font-size:11px;fill:var(--ink)}
 .pg-centre text{font-weight:600}
+.vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 /* note languages (84a-translate) */
 .trpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
 .trpanel .frow{align-items:center;gap:8px}
