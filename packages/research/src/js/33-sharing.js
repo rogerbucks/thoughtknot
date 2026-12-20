@@ -99,6 +99,8 @@ function partDocs(kind,id){
  else if(kind==='link')addDoc('srcs',byId('srcs',id));
  var ids={};out.forEach(function(x){ids[x.o.id]=1});
  (S.cms||[]).forEach(function(cm){if(ids[cm.target]&&cm.topic===T.id)addDoc('cms',cm)});
+ /* each record's provenance log travels with it (spec/15) */
+ out.slice().forEach(function(x){addDoc('prov',(S.prov||[]).find(function(d){return d.id===x.c+'~'+x.o.id}))});
  return out;
 }
 function ensureStub(){var has=(SH.s.topics||[]).some(function(t){return t.id===T.id});if(has||T._home==='s')return Promise.resolve();return SH.raw.doc(sPath('topics')+'/'+T.id).set({name:T.name,stub:true,sharedBy:S.me,createdAt:T.createdAt||now(),updatedAt:now()})}

@@ -8,7 +8,8 @@ sections [
   'Your settings',
   'Display',
   'Workspace settings: Test topic',
-  'App settings'
+  'App settings',
+  'Outside services'
 ]
 workspace cap saved 5
 queue says 0 of 5 open

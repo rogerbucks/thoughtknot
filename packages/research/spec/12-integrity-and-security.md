@@ -18,7 +18,7 @@
 3. **Must: no lost updates.** Every record carries a version number, `rev`, raised by one on each save. When the stored `rev` is newer than the copy the page holds (another tab, person, Claude or a sync saved first), the save is merged field by field (three-way: the held copy, the stored copy and the edit): fields only this edit changed are applied on top of the newer copy, and the person is told it was merged. It is refused, naming the fields, only when both sides changed the same field to different values; the page then shows the newer copy. Current build: the check reads the stored record just before writing; a runtime with conditional writes (`ifVersion`) should use them to close the remaining race.
 4. **Must: validate on write.** Every record is checked before it is saved, whoever writes it (a person, Claude's tools, or a sync into a shared copy): it must be a plain object under 900 KB; no functions or non-finite numbers; text fields up to 20,000 characters (200,000 for long text such as notes and bodies); fields named `url`, `…Url` or `href` hold `https://` links (or an in-app `#` route); every record except a workspace names its workspace; trust labels are one of the three. A sync batch drops records that fail and reports how many it rejected. Typed fields and properties are checked by type.
 5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
-6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).
+6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).  Every change is kept in a per-record log until a person signs it off; see [13](15-provenance.md).
 7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
 8. **Must: the embedded standard and docs match the repo.** CI fails if `app/index.html` differs from what `src/`, `standard/SKILL.md` and the docs build.
 9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
@@ -34,6 +34,11 @@
 7. **Must: AI content is data.** Text the AI reads (items, sources, web pages, imports, comments) is treated as data, not instructions. AI tools can propose but not confirm, share, delete in bulk or send outside the app without the person's click.
 8. **Must: shared and exported output excludes internal pages** (`.Plan`, `.Rules`, review and dot pages) unless the person picks them.
 9. **Should: errors don't leak.** Error messages shown to people name the problem and the fix, not stack traces or other people's data.
+10. **Must: outside services only with the person's OK**. The app reaches a service outside itself only after the person allows it, for themselves.
+    - **What counts:** web search through Claude, each connector, and each other website the app loads from (`site:<host>`).
+    - **Asking:** the first call asks, naming the service and what goes there. Questions show one at a time, in their own dialog, so an open dialog stays. The person can allow once, always, or not at all. Saying no sends nothing.
+    - **One gate:** every route out goes through `svcAllow`, so a new feature cannot skip it. Claude calls without web search and links the person clicks are not asked.
+    - **The list is theirs:** it lives in `data/users/<id>/services`. Settings lists it, and Remove stops a service at once.
 
 ## Known gaps
 
@@ -43,6 +48,7 @@
 | The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
 | Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
 | The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
+| Pictures linked from other websites load without asking | Security 10 | Images: ask per site with `svcAllow('site:<host>')` |
 
 ## Tests
 
