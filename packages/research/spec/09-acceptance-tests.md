@@ -1,6 +1,6 @@
 # Acceptance tests
 
-Automated (`tests/`, run by `test/app.test.js`; outputs compared with `tests/expected/`):
+Automated. Each test drives the built app in a real browser over a stand-in for the runtime. It compares what it prints with the output it is known to give. Current build: one browser scenario per row below.
 
 | Test | Proves |
 | --- | --- |
@@ -10,7 +10,7 @@ Automated (`tests/`, run by `test/app.test.js`; outputs compared with `tests/exp
 | box-edit | Snap to a neighbour's edge and Ctrl to place freely; edge resize keeps the other side automatic; double-click an edge fits; inline edit grows the box and restores the set size; Option+Shift copy with link back; item size survives a move; table headers with no rows, Add row, reorder, Hide and Undo, Option-drag a row out to the Board; Kanban drag between columns. |
 | rich-edit | Markdown round trips through the editor; tags and unsafe link addresses in data never become markup; board notes draw Markdown as plain lines; the editor shows headings, lists, bold and an aligned table; table cell edits, Tab to a new row and an added column save as Markdown; an unchanged note is not rewritten; Ctrl+B, line-start shortcuts and a paste that ignores HTML; Escape cancels. |
 | rich-views | Table and list views show a note's Markdown formatted, with tags left as text; the page outline drops Markdown marks; the note dialog shows the note formatted, keeps an unchanged note exactly, saves an edit with Ctrl+Enter, and a new note from a heading shortcut. |
-| navlayout | Always-on tree and orientation-aware layout (stream B). |
+| navlayout | Always-on tree and orientation-aware layout. |
 | routing | Back and Forward through views, pages, the selected element and workspace changes; a deep link opens the named page. |
 | sharing | Old data moves to private storage; sharing one element makes a stub and moves it; unsharing removes both; sharing and unsharing a whole workspace; a shared copy saves a sync from its owner, acknowledges it and drops what the source removed. |
 | workspaces | Split a page (with its container, note, placed item and comment) into a new workspace, with a crossing relationship brought along and one dropped; merge another workspace in, flagging a look-alike item and adding a .Plan row; Undo restores every record exactly after each. |
