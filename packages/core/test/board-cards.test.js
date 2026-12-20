@@ -30,6 +30,15 @@ describe('board_cards_rich', () => {
     assert.equal(plainLine('- [map](https://example.org)'), 'map');
   });
 
+  test('a line of many brackets is read in time that grows with its length', () => {
+    for (const hostile of ['[]('.repeat(100000), '['.repeat(100000), '[a](b'.repeat(100000)]) {
+      const start = performance.now();
+      plainLine(hostile);
+      assert.ok(performance.now() - start < 1000, `${hostile.slice(0, 6)}… took too long`);
+    }
+    assert.equal(plainLine('![pic](a.png) and [x](y)'), 'pic and x');
+  });
+
   test('the lines run title, body, properties, then attachments and links', () => {
     assert.deepEqual(
       cardLines(card).map((l) => l.role),

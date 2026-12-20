@@ -44,10 +44,14 @@ export function cardOf(item: BoardItem): Card {
   };
 }
 
-/** One line of Markdown as plain words: no heading, list, emphasis or code marks, and a link shown by its words. */
+/**
+ * One line of Markdown as plain words: no heading, list, emphasis or code marks, and a link shown by its words. A link's
+ * words hold no bracket and its address no parenthesis, each of bounded length. So a line of many brackets is read in
+ * time that grows with its length, not with its square (CodeQL js/polynomial-redos).
+ */
 export function plainLine(line: string): string {
   return line
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!?\[([^[\]]{0,1000})\]\([^()]{0,2000}\)/g, '$1')
     .replace(/^\s{0,3}(#{1,6}\s+|>\s?|[-*+]\s+|\d+[.)]\s+)/, '')
     .replace(/(\*\*|__|\*|_|`|~~)/g, '')
     .trim();
