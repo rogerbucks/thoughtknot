@@ -1,4 +1,4 @@
-// Stage motion (spec/17): a thing that changes stage glides to its new place, and a note says the change in words.
+// Stage motion (spec/20): a thing that changes stage glides to its new place, and a note says the change in words.
 // Reduced motion shows the end at once, a drag by hand does not glide back, and other redraws move nothing.
 const { chromium, out: OUT } = require('./pw.cjs');
 const fs = require('fs');

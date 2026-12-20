@@ -1,4 +1,4 @@
-/* ---------- stage motion (stream W, spec/17). ----------
+/* ---------- stage motion (stream W, spec/20). ----------
  A thing that changes stage glides from where it was to where it goes, and a short note says the change.
  It wraps draw(): before drawing it notes where each element with a data-id sits; after, it glides changed ones home.
  View only: nothing here writes data. Reduced motion (device or Settings) shows the end at once. */

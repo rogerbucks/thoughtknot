@@ -1,7 +1,7 @@
-# 17. Stage motion
+# 20. Stage motion
 
 Things that move through steps, stages or states show the move. A thing that changes stage glides from where it was
-to where it goes. A short note says the change in words. Backlog: stream W. Module `73-motion`.
+to where it goes. A short note says the change in words. Backlog: stream W. Module `71a-motion`.
 
 ## Standards that apply
 
@@ -40,7 +40,7 @@ process views (state machine, workflow, pipeline) add their steps here when they
 7. **The words.** Each changed thing gets a short note beside it for 4 seconds. The same words go to the live region.
 8. **View only.** Motion never writes data, never changes sharing and never changes what export shows.
 
-Current build: `73-motion` wraps `draw()`. It notes the spot of each element with a `data-id` before drawing. After
+Current build: `71a-motion` wraps `draw()`. It notes the spot of each element with a `data-id` before drawing. After
 drawing, it moves changed ones back and glides them home. HTML uses the Web Animations API. SVG boxes tween their
 `transform` attribute.
 
