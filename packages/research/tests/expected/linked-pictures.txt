@@ -1,0 +1,11 @@
+board 1 0 Linked from pics.example.netNot loaded until you allow it. {}
+focus This picture is linked from pics.example.net. It is not loaded until you allow that website.  Load from pics.example.net
+analyse Load the picture from pics.example.net first. {}
+asked Allow The website pics.example.net?
+refused The website pics.example.net was not allowed, so nothing was sent. 1 {}
+once 0 true []
+board after 0
+add asked Allow The website pics2.example.net?
+add refused The website pics2.example.net was not allowed, so nothing was sent. true {"pics.example.net":1}
+add allowed true true ["site:pics2.example.net"] true false
+errors none
