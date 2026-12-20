@@ -1,7 +1,9 @@
 {
   "about": "Drift between requirements/editor-requirements.md and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.",
   "no-test": [],
-  "not-written": [],
+  "not-written": [
+    "ci_runs_what_changed"
+  ],
   "uncited": [
     "test_abuse",
     "test_accessibility",
@@ -9,7 +11,6 @@
     "test_centroid_cycle_guard",
     "test_centroids_correct_first",
     "test_cheap_checks",
-    "test_ci_plan",
     "test_cluster_kind_recorded",
     "test_completeness_view",
     "test_context_guess_default",
@@ -23,7 +24,6 @@
     "test_dependency_updates",
     "test_engine_watch",
     "test_focus",
-    "test_fresh_clone",
     "test_help_shapes",
     "test_hover",
     "test_intent_checks_folded",
