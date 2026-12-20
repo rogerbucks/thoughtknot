@@ -1,7 +1,7 @@
 # 20. Stage motion
 
 Things that move through steps, stages or states show the move. A thing that changes stage glides from where it was
-to where it goes. A short note says the change in words. Backlog: stream W. Module `71b-motion`.
+to where it goes. A short note says the change in words.
 
 ## Standards that apply
 
@@ -10,8 +10,7 @@ to where it goes. A short note says the change in words. Backlog: stream W. Modu
 - WCAG 2.2, 1.3.3 and 1.4.1: the change is said in words as well, so motion is never the only sign.
 - WCAG 2.2, 4.1.3 Status Messages: the words are read out by a polite live region, without moving focus.
 - CSS Media Queries 5, `prefers-reduced-motion`.
-- The ThoughtKnot ethos rule on gliding (`requirements/ethos.gql`, `r_glide`): glide, never jump. A move by the
-  person stops the glide.
+- The ThoughtKnot ethos rule on gliding: glide, never jump. A move by the person stops the glide.
 
 ## What has a stage
 
@@ -40,12 +39,12 @@ process views (state machine, workflow, pipeline) add their steps here when they
 7. **The words.** Each changed thing gets a short note beside it for 4 seconds. The same words go to the live region.
 8. **View only.** Motion never writes data, never changes sharing and never changes what export shows.
 
-Current build: `71b-motion` wraps `draw()`. It notes the spot of each element with a `data-id` before drawing. After
+Current build: the motion layer wraps the main drawing step. It notes the spot of each element with a `data-id` before drawing. After
 drawing, it moves changed ones back and glides them home. HTML uses the Web Animations API. SVG boxes tween their
 `transform` attribute.
 
 ## Planned
 
 - In state machine, workflow and pipeline views, a dot runs once along the transition taken, and the new state
-  pulses (stream W, step 2).
-- Replay steps through one thing's stage history from the journal and provenance (stream W, step 3).
+  pulses.
+- Replay steps through one thing's stage history from the journal and provenance.
