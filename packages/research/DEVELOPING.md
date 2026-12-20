@@ -45,7 +45,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
-| 83 translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
+| 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |

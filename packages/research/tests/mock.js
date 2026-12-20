@@ -140,7 +140,7 @@ window.__calls = [];
       tools[t.name] = t;
     });
     var txt = typeof msgs === 'string' ? msgs : msgs[msgs.length - 1].content;
-    // note translation (83-translate): each note comes back tagged with its target language
+    // note translation (84a-translate): each note comes back tagged with its target language
     if (/You translate notes on a research board/.test(txt)) {
       window.__trCalls = (window.__trCalls || 0) + 1;
       var langs = JSON.parse(/Target languages \(BCP 47\): (\[.*?\])/.exec(txt)[1]);

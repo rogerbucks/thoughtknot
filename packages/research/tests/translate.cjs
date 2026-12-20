@@ -4,7 +4,7 @@ const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
 const fs = require('fs');
 const path = require('path');
-const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '83-translate.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-translate.js'), 'utf8');
 (async () => {
   fs.writeFileSync(
     OUT + '/index.html',
