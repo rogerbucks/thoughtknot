@@ -89,7 +89,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§46 A Copilot Cowork skill: graph notes in Microsoft 365](section-46.md): 7 rules, 7 tests
 - [ES§47 Text to graph: an AI breaks prose into a graph](section-47.md): 12 rules, 12 tests
 - [ES§48 Graphs kept in a GitHub repository](section-48.md): 4 rules, 4 tests
-- [ES§49 Claude presents a graph and takes decisions](section-49.md): 11 rules, 11 tests
+- [ES§49 Claude presents a graph and takes decisions](section-49.md): 12 rules, 12 tests
 - [ES§50 Known risks: the register the release waits on](section-50.md): 9 rules, 6 tests
 - [ES§51 The graph spec: checked, versioned and complete](section-51.md): 30 rules, 30 tests
 - [ES§52 Data tables and cubes, from outside sources too](section-52.md): 6 rules, 6 tests
