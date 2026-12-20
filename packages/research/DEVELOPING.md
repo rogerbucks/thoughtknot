@@ -48,6 +48,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
+| 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel
