@@ -1,0 +1,54 @@
+/* ---------- page modes: whiteboard (default), outline, graph ----------
+   Every page opens as its whiteboard. Outline shows the page's contents and its sub-pages as one indented list.
+   Graph shows what the page holds, where it links to, and what sits just outside it. Both are built from the
+   page each time and never saved. The mode is a view choice per person and page, kept in this browser. */
+var PMODES=[['whiteboard','Whiteboard'],['outline','Outline'],['graph','Graph']];
+function pmodeAll(){try{return JSON.parse(localStorage.getItem('rb.pmode')||'{}')||{}}catch(e){return {}}}
+function pmodeOf(pid){var m=pmodeAll()[pid];return PMODES.some(function(x){return x[0]===m})?m:'whiteboard'}
+function setPmode(pid,m){var all=pmodeAll();if(m==='whiteboard')delete all[pid];else all[pid]=m;try{localStorage.setItem('rb.pmode',JSON.stringify(all))}catch(e){}render()}
+/* what a page holds: each shown container with its items and notes */
+function pageParts(pg){return (pg.containers||[]).filter(function(cid){return cById(cid)&&!pHidden(pg.id,cid)}).map(function(cid){var c=cById(cid),E=elemsOf(c);
+ return {c:c,items:E.items,notes:E.notes}})}
+function pageItemIds(pg,deep){var ids={};pageParts(pg).forEach(function(p){p.items.forEach(function(i){ids[i.id]=1});p.notes.forEach(function(n){(n.itemIds||(n.itemId?[n.itemId]:[])).forEach(function(x){ids[x]=1})})});
+ if(deep)kidsOf(pg.id).forEach(function(k){Object.assign(ids,pageItemIds(k,true))});return ids}
+function noteText(n){return String(n.text||'').split('\n')[0].slice(0,80)||'(empty note)'}
+function itemLabel(i){return (i.ref?i.ref+' ':'')+i.name}
+function outlineOf(pg,depth){
+ var li=h('li',null,h(depth?'b':'strong',{text:pg.name}));var ul=h('ul',null);
+ pageParts(pg).forEach(function(p){var inner=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'))}),p.notes.map(function(n){return h('li',{class:'mute'},'Note: '+noteText(n))}));
+  if(!p.items.length&&!p.notes.length)inner.append(h('li',{class:'mute',text:'Empty'}));
+  ul.append(h('li',null,h('span',{text:p.c.name+' ('+(VIEWKINDS[p.c.kind]||p.c.kind)+')'}),inner))});
+ if(depth<6)kidsOf(pg.id).forEach(function(k){ul.append(outlineOf(k,depth+1))});
+ if(ul.children.length)li.append(ul);return li}
+function outlineView(pg){return sec('Outline',h('p',{class:'sowhat',text:'This page and its sub-pages as one list: each container with what it holds. Built from the page, so it is always current.'}),h('ul',{class:'tree pagetree'},outlineOf(pg,0)))}
+/* the sphere: what the page and its sub-pages hold; the links that leave it, and where they land */
+function pageSphere(pg){
+ var inside=pageItemIds(pg,true),out={},links=[];
+ R.forEach(function(r){var a=inside[r.from],b=inside[r.to];if(a===b)return;var o=a?r.to:r.from,i=a?r.from:r.to;var oi=I.find(function(x){return x.id===o}),ii=I.find(function(x){return x.id===i});
+  if(!oi||!ii)return;out[o]=oi;links.push({from:ii,to:oi,label:r.label||'links to',outward:!!a})});
+ var where=function(id){return PG.filter(function(p){return p.id!==pg.id&&pageItemIds(p,false)[id]}).map(function(p){return p.name})};
+ return {inside:I.filter(function(i){return inside[i.id]}),subs:kidsOf(pg.id),out:Object.keys(out).map(function(k){return out[k]}),links:links,where:where}}
+function ring(list,r,cx,cy,max){var shown=list.slice(0,max);return shown.map(function(x,k){var a=-Math.PI/2+2*Math.PI*k/Math.max(1,shown.length);return {x:x,px:cx+r*Math.cos(a),py:cy+r*Math.sin(a)}})}
+function nOf(n,one,many){return n+' '+(n===1?one:many)}
+function svgEl(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
+function graphPicture(pg,G){
+ var W=640,H=480,cx=W/2,cy=H/2,svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,class:'pgraph',role:'img','aria-label':pg.name+': '+nOf(G.inside.length,'item','items')+' inside, '+nOf(G.subs.length,'sub-page','sub-pages')+', '+nOf(G.out.length,'linked item','linked items')+' outside'});
+ var r1=ring(G.inside.map(function(i){return {id:i.id,t:itemLabel(i),k:'in'}}).concat(G.subs.map(function(s){return {id:'p'+s.id,t:s.name,k:'sub'}})),120,cx,cy,16),r2=ring(G.out.map(function(i){return {id:i.id,t:itemLabel(i),k:'out'}}),210,cx,cy,20),at={};
+ r1.concat(r2).forEach(function(n){at[n.x.id]=n});
+ svg.append(svgEl('circle',{cx:cx,cy:cy,r:165,class:'pg-edge'}));
+ G.links.forEach(function(l){var a=at[l.from.id],b=at[l.to.id];if(a&&b)svg.append(svgEl('line',{x1:a.px,y1:a.py,x2:b.px,y2:b.py,class:'pg-link'}))});
+ r1.forEach(function(n){if(n.x.k==='sub'||at[n.x.id])svg.append(svgEl('line',{x1:cx,y1:cy,x2:n.px,y2:n.py,class:'pg-spoke'}))});
+ var node=function(x,y,t,cls){var g=svgEl('g',{class:'pg-node '+cls});g.append(svgEl('circle',{cx:x,cy:y,r:cls==='pg-centre'?14:7}));var tx=svgEl('text',{x:x,y:y+(cls==='pg-centre'?30:20),'text-anchor':'middle'});tx.textContent=t.length>22?t.slice(0,21)+'\u2026':t;g.append(tx);return g};
+ r1.concat(r2).forEach(function(n){svg.append(node(n.px,n.py,n.x.t,'pg-'+n.x.k))});
+ svg.append(node(cx,cy,pg.name,'pg-centre'));return svg}
+function graphView(pg){var G=pageSphere(pg);
+ var list=G.links.length?h('ul',null,G.links.map(function(l){var w=G.where(l.to.id);return h('li',null,itemLabel(l.from)+' '+(l.outward?'\u2192':'\u2190')+' '+l.label+' '+(l.outward?'\u2192':'\u2190')+' '+itemLabel(l.to),w.length?h('span',{class:'small mute',text:' (on '+w.join(', ')+')'}):h('span',{class:'small mute',text:' (on no other page)'}))})):h('p',{class:'empty',text:'Nothing on this page links outside it yet.'});
+ return sec('Graph',h('p',{class:'sowhat',text:'The page in the middle, what it and its sub-pages hold in the inner ring, and what they link to outside the page in the outer ring.'}),
+  h('div',{class:'row small mute'},h('span',{text:'Inside: '+nOf(G.inside.length,'item','items')+', '+nOf(G.subs.length,'sub-page','sub-pages')}),h('span',{text:'Outside, linked: '+nOf(G.out.length,'item','items')})),
+  graphPicture(pg,G),h('h3',{text:'Links out of this page'}),list)}
+(function(){var vP=VIEWS.pages;VIEWS.pages=function(){var root=vP();if(!T||!S.page||S.fc)return root;var pg=pageById(S.page);if(!pg)return root;
+ var kids=[].slice.call(root.children),row=kids.find(function(x){return x.classList&&x.classList.contains('row')&&x.querySelector('h2')});if(!row)return root;
+ var mode=pmodeOf(pg.id),bar=h('div',{class:'seg pmodes',role:'group','aria-label':'Show this page as'},PMODES.map(function(m){return h('button',{type:'button',class:'btn small'+(m[0]===mode?' primary':''),'aria-pressed':m[0]===mode?'true':'false',onclick:function(){setPmode(pg.id,m[0])},text:m[1]})}));
+ row.after(bar);if(mode==='whiteboard')return root;
+ kids.slice(kids.indexOf(row)+1).forEach(function(x){if(x.tagName==='SECTION'||(x.classList&&x.classList.contains('empty')))x.remove()});
+ root.append(mode==='outline'?outlineView(pg):graphView(pg));return root}})();
