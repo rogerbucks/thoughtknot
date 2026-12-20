@@ -1,0 +1,87 @@
+// The workflow that checks main after each merge and holds auto-merge while main is red. A merge the bot makes with
+// the workflow token starts no workflow, so nothing tested main after it. This starts CI on any untested main commit.
+// While CI on main fails, it turns auto-merge off on each waiting pull request, except one labelled fixes-main.
+// Once main passes again, it turns auto-merge back on. Read as text, by indentation, as policy.test.js reads the others.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { block, exists, jobs, permissionValues, read, runCommands, usesRefs } from './repository/repo.js';
+
+const GUARD = '.github/workflows/main-guard.yml';
+
+describe('the workflow that checks main after each merge and holds auto-merge while main is red', () => {
+  const text = exists(GUARD) ? read(GUARD) : '';
+  const lines = text.split('\n');
+
+  test('runs every ten minutes and by hand, never on a pull request’s own event', () => {
+    const on = block(lines, 'on', 0)?.join('\n') ?? '';
+    assert.match(on, /cron: '\*\/10 \* \* \* \*'/);
+    assert.match(on, /workflow_dispatch:/);
+    assert.doesNotMatch(on, /pull_request/);
+  });
+
+  test('runs one at a time, and never cancels a run', () => {
+    const group = block(lines, 'concurrency', 0)?.join('\n') ?? '';
+    assert.match(group, /group: main-guard/);
+    assert.match(group, /cancel-in-progress: false/);
+  });
+
+  test('may start workflows and turn auto-merge off and on, and checks out no code', () => {
+    assert.deepEqual(permissionValues(block(lines, 'permissions', 0) ?? []), ['read']);
+    assert.deepEqual(Object.keys(jobs(text)), ['guard']);
+    const given = (block(jobs(text).guard, 'permissions', 4) ?? []).slice(1).map((l) => l.trim());
+    assert.deepEqual([...given].sort(), ['actions: write', 'contents: write', 'pull-requests: write']);
+    assert.deepEqual(usesRefs(text), []);
+  });
+
+  test('starts CI on main when main’s commit has no CI run of its own', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /actions\/workflows\/ci\.yml\/runs\?head_sha=\$sha/);
+    assert.match(run, /gh workflow run ci\.yml --repo "\$REPO" --ref main/);
+    assert.doesNotMatch(run, /\$\{\{/);
+  });
+
+  test('reads main’s state from its newest finished CI run that passed or failed', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /ci\.yml\/runs\?branch=main&status=completed/);
+    assert.match(run, /\.event == "push" or \.event == "workflow_dispatch"/);
+    assert.match(run, /\.conclusion == "success" or \.conclusion == "failure"/);
+  });
+
+  test('while main is red, holds each auto-merge pull request but one that fixes main, and says so once', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /"\$state" = failure/);
+    assert.match(run, /select\(\.auto_merge != null\)/);
+    assert.match(run, /fixes-main/);
+    assert.match(run, /gh pr merge "\$n" --repo "\$REPO" --disable-auto/);
+    assert.match(run, /labels\[\]=held-main-red/);
+  });
+
+  test('once main passes, turns auto-merge back on for each held pull request, as a merge commit', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /"\$state" = success/);
+    assert.match(run, /labels=held-main-red/);
+    assert.match(run, /gh pr merge "\$n" --repo "\$REPO" --auto --merge/);
+    assert.match(run, /-X DELETE "repos\/\$REPO\/issues\/\$n\/labels\/held-main-red"/);
+    assert.doesNotMatch(run, /--squash|--rebase|--admin/);
+    assert.doesNotMatch(run, /update-branch/, 'a push with the workflow token starts no check');
+  });
+});
+
+describe('CI started by hand', () => {
+  const text = read('.github/workflows/ci.yml');
+
+  test('can be started by hand, so the guard can test main after a bot merge', () => {
+    const on = text.slice(text.indexOf('\non:\n'), text.search(/\n(permissions|concurrency|jobs):/));
+    assert.match(on, /\n {2}workflow_dispatch:\n/);
+  });
+
+  test('runs as a push to main does: everything, once, in the coverage shards', () => {
+    const asPush = /EVENT: \$\{\{ github\.event_name == 'workflow_dispatch' && 'push' \|\| github\.event_name \}\}/g;
+    assert.equal(text.match(asPush)?.length, 2, 'the plan and the test job each read it as a push');
+    assert.match(text, /github\.event_name != 'push' && github\.event_name != 'workflow_dispatch'/);
+  });
+
+  test('a run by hand has no push before it, so the fresh clone compares with the commit before main', () => {
+    assert.match(text, /BEFORE: \$\{\{ github\.event\.before \|\| 'HEAD~1' \}\}/);
+  });
+});
