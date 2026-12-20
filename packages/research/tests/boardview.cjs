@@ -104,17 +104,24 @@ const fs = require('fs');
   console.log('actual', await p.textContent('.bbar .bz'));
   await p.click('.bbar button[aria-label^="Pan"]');
   await p.waitForTimeout(300);
-  const wrap = await p.$('.boardwrap');
-  await p.evaluate(() => {
-    document.querySelector('svg.board').style.width = '3000px';
-  });
-  [x0, y0] = at(900, 300);
-  await p.mouse.move(x0, y0);
-  await p.mouse.down();
-  await p.mouse.move(x0 - 200, y0, { steps: 5 });
-  await p.mouse.up();
-  await p.waitForTimeout(300);
-  console.log('pan scrolls', await wrap.evaluate((w) => w.scrollLeft > 0));
+  // A late redraw can replace the board while the test widens it, so each try reads the current board again.
+  const panOnce = async () => {
+    await p.evaluate(() => {
+      document.querySelector('svg.board').style.width = '3000px';
+    });
+    [x0, y0] = at(900, 300);
+    await p.mouse.move(x0, y0);
+    await p.mouse.down();
+    await p.mouse.move(x0 - 200, y0, { steps: 5 });
+    await p.mouse.up();
+    return p
+      .waitForFunction(() => document.querySelector('.boardwrap').scrollLeft > 0, null, { timeout: 2000 })
+      .then(() => true)
+      .catch(() => false);
+  };
+  let panned = false;
+  for (let i = 0; i < 3 && !panned; i++) panned = await panOnce();
+  console.log('pan scrolls', panned);
   // edge: double-click the link label to relabel it, then split it
   await p.click('.bbar button[aria-label^="Select"]');
   await p.dispatchEvent('g.bedge[data-id="l:k1"]', 'dblclick');
