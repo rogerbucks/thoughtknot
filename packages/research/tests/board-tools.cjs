@@ -31,6 +31,7 @@ const fs = require('fs');
     ['items', 'layout', 'boardels', 'relations', 'presence'].forEach(__emit);
   });
   await p.waitForTimeout(800);
+  await p.waitForFunction(() => document.querySelectorAll('g.nd').length >= 2 && document.querySelector('g.note'));
   console.log('here', await p.textContent('#hereNow'));
   console.log('note label', await p.$$eval('g.note text.code', (x) => x.map((y) => y.textContent)));
   // shift-select i1,i2 and group
@@ -49,6 +50,7 @@ const fs = require('fs');
   await p.fill('#f_label', 'NIST');
   await p.click('dialog button[type=submit]');
   await p.waitForTimeout(500);
+  await p.waitForSelector('g.grp');
   const gr = await p.$('g.grp');
   const gb = await gr.boundingBox();
   console.log('group', !!gr);
@@ -66,6 +68,7 @@ const fs = require('fs');
   // tidy whole board (hierarchy expected)
   await p.click('button:text-is("Tidy up")');
   await p.waitForTimeout(500);
+  await p.waitForSelector('g.note');
   console.log('toast', await p.textContent('#toast'));
   // comment on note
   const nn = await p.$('g.note');
@@ -105,6 +108,7 @@ const fs = require('fs');
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');
   await p.waitForTimeout(500);
+  await p.waitForFunction(() => document.querySelectorAll('select[aria-label="Show as"]').length >= 2);
   const sels = await p.$$('select[aria-label="Show as"]');
   await sels[1].selectOption('outline');
   await p.waitForTimeout(500);
