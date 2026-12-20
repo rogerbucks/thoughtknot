@@ -1,6 +1,6 @@
 # Backup and restore
 
-A person can save all their data to one file, and the app keeps daily snapshots. Restore puts data back without breaking the integrity rules in [12](12-integrity-and-security.md). Module `85-backup`.
+A person can save all their data to one file, and the app keeps daily snapshots. Restore puts data back without breaking the integrity rules in [12](12-integrity-and-security.md).
 
 ## Backup
 
@@ -25,4 +25,4 @@ A person can save all their data to one file, and the app keeps daily snapshots.
 
 ## Tests
 
-`tests/backup.cjs` checks the download, the checks on a bad file, the plan, the journaled restore and its Undo, and the snapshots.
+A browser scenario checks the download, the checks on a bad file, the plan, the journaled restore and its Undo, and the snapshots.
