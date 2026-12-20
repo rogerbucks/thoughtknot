@@ -29,9 +29,9 @@ const fs = require('fs'),
       );
     }, expr);
     await p.waitForTimeout(200);
-    const asked = (await p.isVisible('dialog')) ? await p.textContent('dialog h2') : 'no question';
+    const asked = (await p.isVisible('dialog.svcdlg')) ? await p.textContent('dialog.svcdlg h2') : 'no question';
     if (answer === 'Escape') await p.keyboard.press('Escape');
-    else if (answer) await p.click(`dialog button:text-is("${answer}")`);
+    else if (answer) await p.click(`dialog.svcdlg button:text-is("${answer}")`);
     await p.waitForFunction(() => window.__r !== 'pending');
     console.log(asked, '->', await p.evaluate(() => window.__r));
   };
@@ -52,6 +52,35 @@ const fs = require('fs'),
   await p.waitForTimeout(300);
   console.log('saved after remove', JSON.stringify(await saved()));
   await call('__svc.sample({webSearch:true})', "Don't allow");
+  // two questions at once, over an open dialog: one shows at a time, and the open dialog stays
+  await p.goto('file://' + OUT + '/index.html#overview');
+  await p.waitForTimeout(400);
+  await p.click('button:text-is("Export")');
+  await p.waitForSelector('dialog#dlg[open]');
+  await p.evaluate(() => {
+    window.__two = {};
+    __svc.sample({ webSearch: true }).then(
+      () => (__two.web = 'sent'),
+      () => (__two.web = 'refused'),
+    );
+    __svc.conn('Fastmail').then(
+      () => (__two.conn = 'sent'),
+      (x) => (__two.conn = /not allowed/.test(x.message) ? 'refused' : 'sent'),
+    );
+  });
+  await p.waitForSelector('dialog.svcdlg[open]');
+  console.log('first', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
+  await p.click('dialog.svcdlg button:text-is("Allow once")');
+  await p.waitForTimeout(200);
+  console.log('second', await p.$$eval('dialog.svcdlg[open]', (x) => x.map((d) => d.querySelector('h2').textContent)));
+  await p.click('dialog.svcdlg button:text-is("Don\'t allow")');
+  await p.waitForFunction(() => __two.web && __two.conn);
+  console.log(
+    'both',
+    JSON.stringify(await p.evaluate(() => __two)),
+    'export still open',
+    await p.isVisible('dialog#dlg[open]'),
+  );
   console.log('errors', errs);
   await b.close();
 })();
