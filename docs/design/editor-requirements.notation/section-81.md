@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 5 rules and 4 tests, with 10 links. A test shared by two sections is listed
+This section holds 6 rules and 5 tests, with 12 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -25,6 +25,10 @@ research app standard kept is a Requirement with section: "81", slice: 10, level
 research app standard kept -> section 81 : part of
 research app standard kept -> test research app build : proved by
 
+research app desktop is a Requirement with section: "81", slice: 10, level: should, rule: "The research app should offer to install itself as a Claude desktop app, and once installed it should open capture from a global Alt+Shift+N shortcut and a menu bar item, asking only for the shortcuts and menu-bar permissions."
+research app desktop -> section 81 : part of
+research app desktop -> test research app desktop : proved by
+
 research app scenarios is a Requirement with section: "81", slice: 10, level: must, rule: "Each of the research app's features must be checked in a real browser, over a stand-in for the Claude artifact runtime, against the output it is known to give (packages/research/SPEC.md)."
 research app scenarios -> section 81 : part of
 research app scenarios -> test research app scenarios : proved by
@@ -39,6 +43,7 @@ research app own requirements -> test research app own requirements : proved by
 
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
+test research app desktop is a Test with proves: "the research app page asks for only the shortcuts and menu-bar desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: written
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
 test research app own requirements is a Test with proves: "the research app embeds every section 81 requirement with its tests, their status and a link to propose a change", file: packages/research/test/app.test.js, where: repo, status: written
