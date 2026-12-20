@@ -74,5 +74,5 @@ VIEWS.evidence=function(){
  return root;
 };
 if(window.__calls&&window.__store)window.__ev={srcKey:srcKey,normDoi:normDoi,cleanFound:cleanFound};
-/* tab label: the shell reads window.VIEWLABELS once lazy loading adds it */
-(window.VIEWLABELS=window.VIEWLABELS||{}).evidence='Evidence';
+/* the view's name in the side bar and tabs */
+(function(){var vl=viewLabel;viewLabel=function(v){return v==='evidence'?'Evidence':vl.apply(this,arguments)}})();
