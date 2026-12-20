@@ -1,6 +1,6 @@
-/* ---------- notes formatted beyond the board (spec/16) ----------
-   The note dialog edits with the same surface as the board, behind the form's own textarea, so saving,
-   Cancel and comments work as before. Table and list views show a note's Markdown formatted, and the
+/* ---------- notes formatted beyond the board (spec/16) ---------- */
+/* The note dialog edits with the board's surface, behind the form's own textarea.
+   So Save, Cancel and comments work as before. Table and list views show a note's Markdown formatted, and the
    page outline shows its first line as plain text. Everything is built by 76-markdown, never from HTML. */
 var MDV_CSS=(function(){var x=['p{margin:0 0 4px}','p:last-child{margin-bottom:0}','h1,.md h2,.md h3,.md h4,.md h5,.md h6{font-size:14px;margin:0 0 4px}',
  'ul,.md ol{margin:0 0 4px;padding-left:18px}','blockquote{margin:0 0 4px;padding-left:8px;border-left:3px solid var(--line);color:var(--mute)}',

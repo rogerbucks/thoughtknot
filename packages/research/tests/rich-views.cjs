@@ -1,5 +1,5 @@
-// Notes formatted beyond the board (spec/16): the note dialog edits as it looks, table and list views show a note's
-// Markdown formatted, and the page outline shows its first line without Markdown marks.
+// Notes formatted beyond the board (spec/16). The note dialog edits as it looks. Table and list views show a note's
+// Markdown formatted. The page outline shows its first line without Markdown marks.
 const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
 const fs = require('fs');
