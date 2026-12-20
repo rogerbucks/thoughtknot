@@ -1,5 +1,5 @@
 // The side bar is the only navigation: every view the app has must be reachable from it, Search and Inbox included.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -16,8 +16,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
-  await p.waitForSelector('#sidebody a:text-is("Overview")');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     __store.containers = { c1: { topic: 't1', name: 'Loose table', kind: 'table', filter: {} } };
     __emit('containers');
