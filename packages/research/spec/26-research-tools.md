@@ -1,5 +1,5 @@
 ---
-covers: "The Evidence view: find sources with words you approve, check citations and retractions, keep snapshots, grade the evidence, find gaps, extract elements, look up standards and link a reference manager."
+covers: "The Evidence view: find, check, archive and grade sources, find gaps, extract elements, look up standards, and link a reference manager."
 ---
 
 # Research tools
