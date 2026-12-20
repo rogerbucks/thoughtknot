@@ -21,7 +21,12 @@ function termCandidates(word,t){var out=[],home=vocabsOf(t||T).home;vocabOrder(t
 /* sharing label: Obsidian content is private until the owner releases it */
 function feedType(id){var f=(S.feeds||[]).find(function(x){return x.id===id});return f?f.type:''}
 function fromObsidian(i){return !!(i&&i.ext&&feedType(i.ext.feed)==='obsidian')}
-function shareBlocked(i){if(!i||i.released||(i.obsidian&&i.obsidian.shareOk))return false;var vt=vocabById(i.topic);if(vt&&vt.vocab.sourceKind==='obsidian'&&!vt.vocab.released)return true;return fromObsidian(i)}
+// Items read from a vault follow the vault privacy rule (vpHeld, cleared item by item). Others are held when
+// their vocabulary is from Obsidian and not released, or a data source brought them from Obsidian.
+function shareBlocked(i){if(!i||i.released)return false;var vt=vocabById(i.topic);if(vt&&vt.vocab.sourceKind==='obsidian'&&!vt.vocab.released)return true;
+ if(typeof vpFrom==='function'&&vpFrom(i))return vpHeld(i);return fromObsidian(i)}
+// held here and not already reported by the vault privacy rule
+function vocabHeld(i){return shareBlocked(i)&&!(typeof vpHeld==='function'&&vpHeld(i))}
 function srcLabel(t){var k=(t&&t.vocab&&t.vocab.sourceKind)||'own';return (VSRC.filter(function(x){return x[0]===k})[0]||VSRC[1])[1]+(k==='obsidian'&&t.vocab.released?', released':'')}
 /* version policies: what a reference holds and whether an upgrade waits */
 function refState(r){var vt=vocabById(r.id);if(!vt)return {gone:true};var cur=vt.vocab.version||'';var pol=r.policy||'review';
@@ -84,7 +89,7 @@ function vocabTool(){return {name:'get_vocabulary',description:'Read this worksp
 (function(){var cT=chatTools;chatTools=function(){return cT().concat([vocabTool()])}})();
 CHAT_PRE+=' Before research, call get_vocabulary and use the home vocabulary\'s terms; when a word has several meanings, pick the home one unless the text clearly means another, and say which.';
 /* exports say what they held back, so nothing private leaves silently */
-(function(){var xb=xBlocks;xBlocks=function(scope){var B=xb(scope),n=I.filter(shareBlocked).length;if(n)B.push({p:'Held back '+n+' private record'+(n===1?'':'s')+' from Obsidian. The owner can release them in Vocabularies.'});return B}})();
+(function(){var xb=xBlocks;xBlocks=function(scope){var B=xb(scope),n=I.filter(vocabHeld).length;if(n)B.push({p:'Held back '+n+' private record'+(n===1?'':'s')+' from Obsidian. The owner can release them in Vocabularies.'});return B}})();
 /* roles per vocabulary: owners approve (version, release, roles), editors draft concepts, viewers read and comment.
  Checked on every save through guardWrite, so a Claude or sync write cannot step round them.
  Named people are a recorded intention: the store still shares by role (spec/17). */
