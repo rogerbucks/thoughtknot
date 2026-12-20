@@ -65,7 +65,7 @@ function findCard(q){
   h('div',{class:'row'},ok?null:btn('Confirm checked',function(){
     openForm('Confirm finding',[{id:'url',label:'Owner\'s source link',type:'url',value:(r.sources&&r.sources[0]&&r.sources[0].url)||'',hint:'Must start with https://'},{id:'ok',type:'check',label:'I opened this page today and it supports the finding and is the owner\'s own source.'}],'Mark official',function(v){
      if(!v.ok)throw new Error('Tick the box once you have checked.');if(!/^https:\/\//.test(v.url))throw new Error('The link must start with https://');
-     return patch('questions',q.id,{fstatus:'official',verifiedAt:today()}).then(function(){return addSource(v.url,trunc(q.text,60),r.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})})})}),
+     return patch('questions',q.id,{fstatus:'official',verifiedAt:today(),verifiedBy:S.me||''}).then(function(){return addSource(v.url,trunc(q.text,60),r.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})})})}),
    btn('Back to queue',guard(function(){if(openQs().length>=CAP){toast('The queue is full.');return}return patch('questions',q.id,{state:'open'})})),
    btn('Delete',function(){askConfirm('Delete finding','Delete this finding?','Delete',function(){return del('questions',q.id)})},'danger')));
 }
