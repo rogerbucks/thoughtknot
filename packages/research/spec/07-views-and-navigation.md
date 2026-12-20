@@ -1,3 +1,7 @@
+---
+covers: "Each tab, the Navigator, side bar and responsive layout."
+---
+
 # Views and navigation
 
 | View | Behaviour |

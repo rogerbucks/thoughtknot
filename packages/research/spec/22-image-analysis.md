@@ -1,3 +1,7 @@
+---
+covers: "Analysing an image for its likely sentiment, layout, words, things, data and palette, as not-checked properties the person confirms."
+---
+
 # What a picture holds
 
 An image on a board can be analysed. The analysis finds its likely sentiment and where its parts sit. It also finds the

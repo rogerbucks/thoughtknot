@@ -1,0 +1,8 @@
+- On a device that asks for less motion and dark: each display choice starts on Follow my device and says what the device asks for
+- Full motion, Light, wider text spacing, underlined links, strong focus and 44 px targets apply and save
+- Alt+Shift+A pauses them on this device only: the device's settings apply again, and the choices stay saved
+- the header's Display button turns them back on
+- the pause survives a reload
+- the Standard preset puts every choice back on the device
+- a 20 px browser text size gives 125%
+- no page errors.

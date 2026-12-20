@@ -1,0 +1,7 @@
+- A shared word in two vocabularies shows a not-reviewed warning in the picker
+- the Crosswalk lists the pair
+- Different meaning needs a reason and saves a `differs from` link
+- the picker then names them false friends
+- Claude sees the links and warnings and its proposed link is saved not checked
+- Same meaning replaces Claude's link with one exact link
+- a viewer's link is refused.

@@ -1,3 +1,7 @@
+---
+covers: "Read first. What the app is for, the rules no build may break, and the vocabulary."
+---
+
 # Purpose, principles and concepts
 
 ## 1. Purpose

@@ -1,3 +1,7 @@
+---
+covers: "How pages show containers, view kinds, Kanban and the spatial view."
+---
+
 # Pages, containers and views
 
 - A container can show on several pages; a page can show several containers.
