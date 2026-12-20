@@ -166,3 +166,15 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .inksw.on{outline:3px solid var(--accent);outline-offset:1px}
 .inkprev .row{align-items:center;gap:8px;margin:4px 0}
 .inkprev input[type=text]{flex:1;min-width:10em}
+/* ---------- page modes (50-page-modes): whiteboard, outline, graph ---------- */
+.pmodes{display:flex;gap:6px;flex-wrap:wrap}
+.pgraph{display:block;width:100%;max-width:640px;height:auto;margin:8px auto}
+.pg-edge{fill:none;stroke:var(--line);stroke-dasharray:4 4}
+.pg-link{stroke:var(--link);stroke-width:1.5}
+.pg-spoke{stroke:var(--line)}
+.pg-node circle{fill:var(--panel);stroke:var(--ink)}
+.pg-centre circle{fill:var(--accent);stroke:var(--accent)}
+.pg-sub circle{fill:var(--linkbg);stroke:var(--link)}
+.pg-out circle{fill:var(--todobg);stroke:var(--todo)}
+.pg-node text{font-size:11px;fill:var(--ink)}
+.pg-centre text{font-weight:600}

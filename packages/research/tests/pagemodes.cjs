@@ -1,0 +1,73 @@
+// Page modes: a page opens as its whiteboard; Outline lists the page and its sub-pages; Graph shows what the page
+// holds and what it links to outside itself. The choice is kept per page in this browser.
+const { chromium, out: OUT } = require('./pw.cjs');
+const fs = require('fs');
+(async () => {
+  fs.writeFileSync(
+    OUT + '/index.html',
+    fs
+      .readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'), 'utf8')
+      .replace('<script>', '<script src="mock.js"></script><script>'),
+  );
+  const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
+  const errs = [];
+  const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  p.on('pageerror', (e) => errs.push(e.message));
+  p.on('console', (m) => {
+    if (m.type() === 'error') errs.push(m.text());
+  });
+  await p.goto('file://' + OUT + '/index.html#overview');
+  await p.evaluate(() => {
+    const S = __store;
+    Object.assign(S.items, {
+      i2: { topic: 't1', kind: 'control', ref: 'C1', name: 'Access control', status: 'not checked' },
+      i3: { topic: 't1', kind: 'risk', ref: 'R1', name: 'Data breach', status: 'not checked' },
+      i4: { topic: 't1', kind: 'document', ref: 'D1', name: 'Vendor contract', status: 'not checked' },
+    });
+    S.relations = {
+      r1: { topic: 't1', from: 'i2', to: 'i3', label: 'reduces' },
+      r2: { topic: 't1', from: 'i2', to: 'i4', label: 'is required by' },
+    };
+    S.containers = {
+      c1: { topic: 't1', name: 'Controls', kind: 'table', filter: { kind: 'control' } },
+      c2: { topic: 't1', name: 'Risks', kind: 'table', filter: { kind: 'risk' } },
+      c3: { topic: 't1', name: 'Contracts', kind: 'table', filter: { kind: 'document' } },
+    };
+    S.pages = {
+      p1: { topic: 't1', name: 'Security', containers: ['c1'], at: 1 },
+      p2: { topic: 't1', name: 'Threats', parent: 'p1', containers: ['c2'], at: 1 },
+      p3: { topic: 't1', name: 'Suppliers', containers: ['c3'], at: 2 },
+    };
+    ['items', 'relations', 'containers', 'pages'].forEach(__emit);
+  });
+  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
+  await p.waitForSelector('.pmodes');
+  const modes = () =>
+    p.$$eval('.pmodes button', (x) =>
+      x.map((b) => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
+    );
+  console.log('modes', JSON.stringify(await modes()));
+  console.log('whiteboard shows the container', await p.isVisible('section h2:text-is("Controls")'));
+  await p.click('.pmodes button:text-is("Outline")');
+  await p.waitForSelector('.pagetree');
+  console.log('modes', JSON.stringify(await modes()));
+  console.log(
+    'outline',
+    JSON.stringify(await p.$$eval('.pagetree li', (x) => x.map((li) => li.firstChild.textContent))),
+  );
+  console.log('container sections gone', !(await p.isVisible('section h2:text-is("Controls")')));
+  await p.click('.pmodes button:text-is("Graph")');
+  await p.waitForSelector('svg.pgraph');
+  console.log('graph says', await p.getAttribute('svg.pgraph', 'aria-label'));
+  console.log('graph nodes', JSON.stringify(await p.$$eval('svg.pgraph text', (x) => x.map((t) => t.textContent))));
+  console.log('links out', JSON.stringify(await p.$$eval('.card h3 + ul li', (x) => x.map((li) => li.textContent))));
+  await p.click('#sidebody a:text-is("Overview")');
+  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
+  await p.waitForSelector('.pmodes');
+  console.log('kept on return', JSON.stringify(await modes()));
+  await p.click('.pmodes button:text-is("Whiteboard")');
+  await p.waitForSelector('section h2:text-is("Controls")');
+  console.log('back to whiteboard', JSON.stringify(await modes()));
+  console.log('errors', errs.length ? errs : 'none');
+  await b.close();
+})();
