@@ -163,6 +163,44 @@ const fs = require('fs');
   console.log('focus popup', await p.isVisible('#cmpop'));
   await p.keyboard.press('Escape');
   console.log('esc', !(await p.$('#cmpop')));
+  // two-record changes run as one journaled change: resolve and reopen a pinned thread, delete a pin with its reply
+  await p.goto('file://' + OUT + '/index.html#map');
+  await p.waitForTimeout(600);
+  await p.click('g.cmpin[data-cmp="c2"]');
+  await p.waitForTimeout(400);
+  await p.click('dialog button:text-is("Resolve thread")');
+  await p.waitForTimeout(600);
+  const c2thread = () =>
+    p.evaluate(() =>
+      Object.entries(__store.comments)
+        .filter(([k, c]) => k === 'c2' || c.parent === 'c2')
+        .map(([, c]) => !!c.resolved),
+    );
+  console.log('thread resolved', JSON.stringify(await c2thread()));
+  await p.click('dialog button:text-is("Reopen thread")');
+  await p.waitForTimeout(600);
+  console.log('thread reopened', JSON.stringify(await c2thread()));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(300);
+  const mine = await p.evaluate(() =>
+    Object.keys(__store.comments).find((k) => __store.comments[k].title === 'Check dates'),
+  );
+  await p.click('g.cmpin[data-cmp="' + mine + '"]');
+  await p.waitForTimeout(400);
+  await p.fill('dialog .cmbox textarea', 'And sources');
+  await p.click('dialog .cmbox button.primary');
+  await p.waitForTimeout(500);
+  await p.click('dialog .cm button:text-is("Delete")');
+  await p.waitForTimeout(600);
+  console.log(
+    'pin and reply deleted',
+    await p.evaluate(
+      (m) => Object.entries(__store.comments).filter(([k, c]) => k === m || c.parent === m).length,
+      mine,
+    ),
+    'undo offered',
+    (await p.textContent('#toast')).includes('Undo'),
+  );
   // phone: long-press shows the popup and opens nothing
   const ph = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   ph.on('pageerror', (e) => errs.push('phone ' + e.message));
