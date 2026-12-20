@@ -62,7 +62,7 @@ const fs = require('fs');
       },
       tray: {
         set: (t) => {
-          window.__log.push('tray ' + t.menu.map((m) => m.label).join(' | '));
+          window.__log.push('tray ' + t.menu.map((m) => m.label).join(' | ') + ' / tip: ' + t.toolTip);
           window.__menu = t.menu;
           return Promise.resolve();
         },

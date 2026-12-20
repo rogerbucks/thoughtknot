@@ -23,7 +23,8 @@ function deskOutside(D){
  var I=D.install;if(!I||!I.state)return;
  Promise.resolve(I.state()).then(function(st){
   if(st==='available')deskButton('Install app','Install ThoughtKnot as a desktop app',function(){
-   Promise.resolve(I.request()).then(function(){deskOutside(D)},function(){toast('The app was not installed.')});
+   /* install.request asks the Claude app to install; it sends nothing over the network */
+   Promise.resolve(I.request.call(I)).then(function(){deskOutside(D)},function(){toast('The app was not installed.')});
   });
   else if(st==='installed'&&I.open)deskButton('Open app','Open the ThoughtKnot desktop app',function(){I.open()});
  },function(){});
@@ -38,7 +39,7 @@ function deskInside(D){
   },function(){S.desktop.key=''});
  }
  if(D.tray&&D.tray.set){
-  try{Promise.resolve(D.tray.set({icon:icon,tooltip:'ThoughtKnot',menu:[
+  try{Promise.resolve(D.tray.set({icon:icon,iconIsTemplate:false,toolTip:'Capture a thought or open the app',menu:[
    {label:'Capture a thought',click:function(){deskCapture(D)}},
    {label:'Open ThoughtKnot',click:function(){if(D.window&&D.window.show)D.window.show()}}
   ]})).catch(function(){})}catch(e){}
