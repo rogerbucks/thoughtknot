@@ -1,3 +1,7 @@
+---
+covers: "Private storage, sharing in the app and through shared copies, moving old data; splitting and merging workspaces; planned export."
+---
+
 # Privacy, sharing and export
 
 - **Private by default.** Each person's records live in their own private store, which nobody else can read, the app owner included. Copy report leaves out .Plan, .Rules and Review. Pages whose names start with `.` are internal.

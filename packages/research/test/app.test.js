@@ -8,8 +8,9 @@ import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { build, ensureBuilt, appDocs } from '../build.mjs';
+import { build, ensureBuilt, appDocs, docText } from '../build.mjs';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,7 +83,13 @@ describe('the research app', () => {
     assert.match(readFileSync(join(HERE, 'src/js/46-docs.js'), 'utf8'), /'REQUIREMENTS\.md':'Requirements'/);
   });
   test('the spec stands alone: no work streams, source modules, repository paths or pull requests', () => {
-    const files = ['SPEC.md', ...readdirSync(join(HERE, 'spec')).map((f) => 'spec/' + f)];
+    const files = [
+      'SPEC.md',
+      ...readdirSync(join(HERE, 'spec'))
+        .filter((f) => f.endsWith('.md'))
+        .map((f) => 'spec/' + f),
+      ...readdirSync(join(HERE, 'spec/09-tests')).map((f) => 'spec/09-tests/' + f),
+    ];
     const banned = [
       [/\bstreams? [A-Z]\b/, 'a work-stream letter'],
       [/\b\d\d-[a-z][a-z-]*(\.js|`)/, 'a source module'],
@@ -98,6 +105,37 @@ describe('the research app', () => {
         });
     }
     assert.deepEqual(found, []);
+  });
+
+  test('each spec area and each test is its own file, so parallel work never edits a shared table', () => {
+    const spec = readdirSync(join(HERE, 'spec')).filter((f) => f.endsWith('.md'));
+    const nums = spec.map((f) => f.slice(0, 2));
+    assert.deepEqual(
+      nums.filter((n, i) => nums.indexOf(n) !== i),
+      [],
+      'no two spec files share a number',
+    );
+    const index = docText('SPEC.md');
+    for (const f of spec) {
+      assert.match(readFileSync(join(HERE, 'spec', f), 'utf8'), /^---\ncovers: ".+"\n---\n/, `${f} starts with covers`);
+      assert.ok(index.includes(`](spec/${f}) | `), `the index lists ${f}`);
+    }
+    assert.doesNotMatch(readFileSync(join(HERE, 'SPEC.md'), 'utf8'), /^\| \d\d \|/m, 'SPEC.md keeps no hand-made rows');
+    const scenarios = readdirSync(SCENARIOS)
+      .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
+      .map((f) => f.slice(0, -4));
+    const proofs = readdirSync(join(HERE, 'spec/09-tests')).map((f) => f.replace(/\.md$/, ''));
+    assert.deepEqual(proofs.sort(), scenarios.sort(), 'one proof file per browser scenario');
+    const tests = docText('spec/09-acceptance-tests.md');
+    for (const n of scenarios) assert.match(tests, new RegExp(`^\\| ${n} \\| .+ \\|$`, 'm'), n);
+  });
+
+  test('no two source modules share a number, so their load order is never left to chance', () => {
+    const nums = readdirSync(join(HERE, 'src/js')).map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1] ?? f);
+    assert.deepEqual(
+      nums.filter((n, i) => nums.indexOf(n) !== i),
+      [],
+    );
   });
 
   test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {
@@ -154,9 +192,10 @@ describe('the research app', () => {
 });
 
 const run = promisify(execFile);
-// Each scenario drives its own page over its own mock store, so they run side by side, four at a time by default.
-// THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once.
-const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || 4);
+// Each scenario drives its own page over its own mock store, so they run side by side, on half the cores by default.
+// THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once. The default is half the cores, as other test files share them.
+// Many scenarios still pause for a fixed time, so a crowded machine can outrun them.
+const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || Math.floor(availableParallelism() / 2));
 
 describe('the research app in a real browser', { concurrency: SLOTS }, () => {
   ensureBuilt();
@@ -181,8 +220,17 @@ describe('the research app in a real browser', { concurrency: SLOTS }, () => {
         env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
       }).catch((e) => {
         // A one-line reporter shows only the first line, so lead with the scenario's own error.
-        const why = String(e.stderr || '').match(/^\s*(\w*Error\b.*)$/m);
-        throw new Error(`${name}: ${why ? why[1] : e.message.split('\n')[0]}`, { cause: e });
+        const err = String(e.stderr || ''),
+          why = err.match(/^\s*(\w*Error\b.*)$/m) || String(e.stdout || '').match(/^CRASH (.*)$/m),
+          last = err.trim().split('\n').pop();
+        const said = e.killed
+          ? `stopped at the time limit (${e.signal || 'killed'})`
+          : why
+            ? why[1]
+            : last || e.message.split('\n')[0];
+        // the whole error output goes to the log, so a failure in CI can be read there
+        if (err) console.error(`--- ${name} error output ---\n${err}`);
+        throw new Error(`${name}: ${said}`, { cause: e });
       });
       const want = join(SCENARIOS, 'expected', `${name}.txt`);
       assert.ok(existsSync(want), `no expected output for ${name}`);

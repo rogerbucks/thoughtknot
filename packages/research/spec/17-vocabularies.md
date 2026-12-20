@@ -1,3 +1,7 @@
+---
+covers: "A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087."
+---
+
 # Vocabularies: library, crosswalks and ontology rules
 
 The owner decided on 20 Dec 2026 that workspaces share terms through a library of vocabularies joined by mappings. Businesses and standards use the same words in different ways, so no single glossary can serve them all.

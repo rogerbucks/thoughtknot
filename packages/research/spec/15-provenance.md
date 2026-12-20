@@ -1,3 +1,7 @@
+---
+covers: "Every change keeps who, what, when, from where and the values before and after until a person signs it off; then a signed summary. Cites W3C PROV-O."
+---
+
 # Provenance until sign-off
 
 The owner's rule: every change keeps its provenance until a person reviews it and signs it off.

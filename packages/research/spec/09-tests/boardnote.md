@@ -1,0 +1,4 @@
+- A board saves as one Markdown note with its sharing label, each box where the person put it, trust words and board links
+- a bad label is refused
+- records from Obsidian not cleared for sharing are left out and named
+- the label is remembered.

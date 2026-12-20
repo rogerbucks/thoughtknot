@@ -108,13 +108,12 @@ const fs = require('fs');
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');
   await p.waitForTimeout(500);
-  await p.waitForFunction(() => document.querySelectorAll('select[aria-label="Show as"]').length >= 2);
-  const sels = await p.$$('select[aria-label="Show as"]');
-  await sels[1].selectOption('outline');
+  // the new table is a card on the page's whiteboard, with its own Show as
+  await p.waitForSelector('select[aria-label="Show All items as"]');
+  await p.selectOption('select[aria-label="Show All items as"]', 'outline');
   await p.waitForTimeout(500);
   console.log('outline', await p.$$eval('ul.outline', (x) => x.length));
-  const sels2 = await p.$$('select[aria-label="Show as"]');
-  await sels2[1].selectOption('graph');
+  await p.selectOption('select[aria-label="Show All items as"]', 'graph');
   await p.waitForTimeout(500);
   await p.screenshot({ path: OUT + '/views.png', fullPage: true });
   await p.goto('file://' + OUT + '/index.html#map');

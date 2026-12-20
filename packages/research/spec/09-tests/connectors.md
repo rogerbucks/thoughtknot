@@ -1,0 +1,4 @@
+- Export sends to a saved app target (Apple Notes and Fastmail presets, or any connector) with title and text filled in as JSON strings
+- bad JSON and missing tool are refused
+- a server that is not connected says so
+- a connector data source calls through the same layer.

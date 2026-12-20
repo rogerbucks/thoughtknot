@@ -1,0 +1,7 @@
+- Nested groups and drag into a group
+- side bar filter and Focus
+- For you and Other workspaces in the Navigator
+- spatial placement, swap and pin
+- resolving a comment thread
+- linking a Claude artifact
+- phone layout and drawer.

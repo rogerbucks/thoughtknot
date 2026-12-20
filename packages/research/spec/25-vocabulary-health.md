@@ -1,3 +1,7 @@
+---
+covers: "Missing terms, one word with two meanings, hidden synonyms and growing Other buckets; a score per vocabulary; fixes proposed, applied only by Confirm."
+---
+
 # Vocabulary health check
 
 The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and approved a health check that finds the gaps. It looks at the vocabularies a workspace reads (spec/17) and at how the workspace uses them.

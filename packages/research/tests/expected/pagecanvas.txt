@@ -1,0 +1,14 @@
+one canvas 1 cards ["Controls","▤ Threats"]
+note on the same board 1
+stacked blocks gone 0
+table inside its card Access control
+board says Whiteboard for page Security: notes, links and cards. Double-click empty space to add a note. Drag anything to move it.
+Controls at translate(24 131)
+moved to translate(776 164) | saved p1 c c1 c0 520 360
+sub-page as outline in its card 1
+double-click opens Controls
+Enter opens the sub-page Part of Security
+no board yet Make a whiteboard | This page has no board, so its parts show one after another. Make one to lay them out as cards.
+still stacked 1
+made ["Contracts"] | Made a whiteboard for "Suppliers".
+errors none

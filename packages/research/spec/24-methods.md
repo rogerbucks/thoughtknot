@@ -1,3 +1,7 @@
+---
+covers: "Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, steps, evidence, Confirm and Claude's tools."
+---
+
 # Methods the research uses
 
 Standards, frameworks, policies, guidelines, controls, processes, procedures and workflows are often what research is about: items in Master data with a trust label. They are also often how the research is done. A security review follows a vendor review procedure, checks findings against ISO/IEC 27001, and files what it finds under the NIST CSF functions. This file covers that second use.

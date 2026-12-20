@@ -55,6 +55,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
 | 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
@@ -73,11 +74,12 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
 | 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| 50a | page canvas: the page as one whiteboard | 07 | in progress |
+| 50a | page canvas: the page as one whiteboard | 07 | open PR |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
-| 71b | stage motion | 20 | open PR |
+| 71b | orphans view | 07 | merged |
+| 71c | stage motion | 20 | open PR |
 | 72 | provenance | 15 | open PR |
 | 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
 | 75a | methods: standards, frameworks, processes | 24 | open PR |
@@ -106,8 +108,9 @@ because code there runs after start-up. Spec files: next free is 27.
 2. Shared files (`00`-`04`, `90`, `styles.css`): add new code at the end of the file rather than editing in the middle, so merges stay clean.
 3. `app/index.html` is generated and not committed, so branches never conflict on it. Run `node build.mjs` to make it.
 4. Before pushing: `node build.mjs`, then `THOUGHTKNOT_CHROME=<chrome> npm run test:ai -- packages/research/test/app.test.js`, and the repository checks in docs/agents/HANDBOOK.md.
-5. Update the spec in the same PR: `SPEC.md` is the index, `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
-6. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
+5. Update the spec in the same PR: `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
+6. Never add rows to a shared table. A new area file starts with a `covers` line in its frontmatter. A new browser scenario gets `spec/09-tests/<name>.md`, one short point per line. The build makes the index and the tests table from them. `test/app.test.js` checks that every scenario has its file.
+7. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
 
 ## Where the data lives
 

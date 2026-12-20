@@ -1,0 +1,6 @@
+- Nothing outside the app is called without the person's OK: no question when no outside service is used
+- Don't allow refuses and sends nothing
+- Allow once is not saved
+- Always allow is saved and Settings can remove it
+- a connector asks separately
+- two questions at once show one at a time over an open dialog.

@@ -1,3 +1,7 @@
+---
+covers: "Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links."
+---
+
 # Freehand drawing
 
 Draw on any board with a mouse, pen or finger, then turn the drawing into notes and board links. The page finds the structure; Claude only reads the words; the person checks everything before it is saved.
