@@ -2,7 +2,7 @@
    build.py embeds SPEC.md, spec/*.md, BACKLOG.md and DEVELOPING.md as script#app-docs,
    so what the app shows is exactly what GitHub holds for this version. Read-only. */
 var APP_DOCS=(function(){var e=document.getElementById('app-docs');try{return e?JSON.parse(e.textContent):[]}catch(x){return []}})();
-var DOC_TITLES={'SPEC.md':'Spec index','BACKLOG.md':'To-do list','DEVELOPING.md':'Developer notes'};
+var DOC_TITLES={'SPEC.md':'Spec index','REQUIREMENTS.md':'Requirements','BACKLOG.md':'To-do list','DEVELOPING.md':'Developer notes'};
 function docTitle(d){if(DOC_TITLES[d.path])return DOC_TITLES[d.path];var m=/^#\s+(.+)$/m.exec(d.text);return m?m[1]:d.path}
 function docByPath(p){return APP_DOCS.find(function(d){return d.path===p})}
 /* resolve a relative .md link against the doc it appears in */
