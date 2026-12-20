@@ -1,9 +1,10 @@
 // Builds app/index.html, the one-file Claude artifact, from src/. The files in src/js are joined in name order inside
 // one closure, with the styles. The standard's text from standard/SKILL.md goes in as JSON, frontmatter dropped. So the app can never carry a standard other than the one in the repository.
 // The app's own docs (SPEC.md, spec/, BACKLOG.md, DEVELOPING.md) go in the same way, for its App docs view.
+// app/index.html is generated, never committed, so branches never conflict on it. Tests call ensureBuilt() first.
 //   node build.mjs          write app/index.html
-//   node build.mjs --check  fail if app/index.html is not what src/ builds
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
+//   node build.mjs --check  fail if src/ does not build
+import { mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,8 +32,54 @@ export function appDocs() {
     .sort()
     .map((f) => `spec/${f}`);
   const paths = ['SPEC.md', ...spec, 'BACKLOG.md', 'DEVELOPING.md'].filter((p) => existsSync(join(HERE, p)));
+  const own = ownRequirements();
   const items = paths.map((p) => `{"path": ${pyJson(p)}, "text": ${pyJson(readFileSync(join(HERE, p), 'utf8'))}}`);
+  if (own) items.splice(1, 0, `{"path": "REQUIREMENTS.md", "text": ${pyJson(own)}}`);
   return `[${items.join(', ')}]`;
+}
+
+const REQS = join(HERE, '..', '..', 'requirements', 'editor-requirements.md');
+const EDIT = 'https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor-requirements.md';
+const cell = (t) => String(t).replaceAll('|', '\\|');
+
+/** The fields of one GQL record line: {key: text}, with \' read as a quote. */
+function fields(body) {
+  const out = {};
+  for (const m of body.matchAll(/(\w+): (?:'((?:[^'\\]|\\.)*)'|(\d+))/g))
+    out[m[1]] = m[2] != null ? m[2].replace(/\\(.)/g, '$1') : m[3];
+  return out;
+}
+
+/** The app's own requirements (spec section 81) with the tests that prove them and their status, as Markdown. */
+export function ownRequirements() {
+  if (!existsSync(REQS)) return null;
+  const text = readFileSync(REQS, 'utf8'),
+    reqs = [],
+    tests = {},
+    proved = {};
+  for (const m of text.matchAll(/^\((\w+):Requirement \{(.*)\}\),?$/gm)) {
+    const f = fields(m[2]);
+    if (f.section === '81') reqs.push({ id: m[1], ...f });
+  }
+  for (const m of text.matchAll(/^\((\w+):Test \{(.*)\}\),?$/gm)) tests[m[1]] = fields(m[2]);
+  for (const m of text.matchAll(/^\((\w+)\)-\[:PROVED_BY\]->\((\w+)\),?$/gm)) (proved[m[1]] ||= []).push(m[2]);
+  const rows = reqs.map((r) => {
+    const ts = (proved[r.id] || []).filter((t) => tests[t]);
+    const status = ts.length ? ts.map((t) => tests[t].status || 'unknown').join(', ') : 'no test yet';
+    const by = ts.length ? ts.map((t) => `\`${t}\`: ${tests[t].proves}`).join('; ') : '';
+    return `| \`${r.id}\` | ${r.level || ''} | ${cell(r.rule || '')} | ${cell(by)} | ${status} |`;
+  });
+  return [
+    '# Requirements',
+    '',
+    "ThoughtKnot's own requirements for this app (spec section 81), each with the tests that prove it and their status.",
+    `They come from the repository at build time. To change one, propose an edit on GitHub: [edit the requirements](${EDIT}).`,
+    '',
+    '| Requirement | Level | Rule | Proved by | Status |',
+    '| --- | --- | --- | --- | --- |',
+    ...rows,
+    '',
+  ].join('\n');
 }
 
 /** The whole app page, as src/ builds it. */
@@ -54,17 +101,23 @@ export function build() {
     .replace('/*@JS@*/', () => js);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Writes app/index.html when it is missing or stale, and returns its path. The write goes through a temporary file
+ * and a rename, so a test in another process never reads half a page. */
+export function ensureBuilt() {
   const out = build();
+  if (existsSync(TARGET) && readFileSync(TARGET, 'utf8') === out) return TARGET;
+  mkdirSync(dirname(TARGET), { recursive: true });
+  const tmp = `${TARGET}.${process.pid}.tmp`;
+  writeFileSync(tmp, out);
+  renameSync(tmp, TARGET);
+  return TARGET;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
-    if (!existsSync(TARGET) || readFileSync(TARGET, 'utf8') !== out) {
-      console.error('app/index.html is out of date: run node packages/research/build.mjs and commit the result.');
-      process.exit(1);
-    }
-    console.log('app/index.html matches src/');
+    console.log(`src/ builds (${Buffer.byteLength(build())} bytes)`);
   } else {
-    mkdirSync(dirname(TARGET), { recursive: true });
-    writeFileSync(TARGET, out);
-    console.log(`wrote app/index.html (${Buffer.byteLength(out)} bytes)`);
+    ensureBuilt();
+    console.log(`wrote app/index.html (${Buffer.byteLength(readFileSync(TARGET))} bytes)`);
   }
 }

@@ -1,14 +1,15 @@
-// The research app's own checks (packages/research). The built page must be what src/ builds. The standard, the app
+// The research app's own checks (packages/research). The built page is generated, never committed. The standard, the app
 // and the board must agree (rebuild.py --check), and the generator's unit tests must pass. Each browser scenario in
 // tests/ must print what tests/expected/ holds. The scenarios drive the built page over a mock of the artifact
 // runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, TARGET } from '../build.mjs';
+import { build, ensureBuilt, appDocs } from '../build.mjs';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,13 +24,18 @@ export const steady = (out) =>
 
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
 // test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
-// research_app_claude_skill.
+// research_app_claude_skill. test_research_app_own_requirements proves research_app_own_requirements.
 describe('the research app', () => {
-  test('app/index.html is what src/ builds', () => {
-    assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
+  test('app/index.html is generated, not committed, and is what src/ builds', () => {
+    const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
+    assert.equal(tracked.trim(), '', 'app/index.html is generated: git rm --cached it');
+    const page = readFileSync(ensureBuilt(), 'utf8');
+    assert.equal(page, build(), 'the same sources build the same page');
+    assert.doesNotMatch(page, /<script[^>]*\ssrc=/i, 'one page: no script is loaded from elsewhere');
   });
 
   test('the standard, the app and the board agree (rebuild.py --check)', () => {
+    ensureBuilt();
     execFileSync('python3', [join(HERE, 'rebuild.py'), '--check'], { stdio: 'pipe' });
   });
 
@@ -59,12 +65,31 @@ describe('the research app', () => {
     assert.match(skill, /"by": "claude"/);
     assert.match(skill, /Never mark anything official/);
   });
+  test('the app shows its own requirements with their tests, status and where to propose a change', () => {
+    const reqs = readFileSync(join(HERE, '../../requirements/editor-requirements.md'), 'utf8');
+    const ids = [...reqs.matchAll(/^\((\w+):Requirement \{section: '81'/gm)].map((m) => m[1]);
+    assert.ok(ids.length >= 5, 'section 81 has its requirements');
+    const doc = JSON.parse(appDocs()).find((d) => d.path === 'REQUIREMENTS.md');
+    assert.ok(doc, 'the app docs carry REQUIREMENTS.md');
+    for (const id of ids) assert.match(doc.text, new RegExp(`^\\| \`${id}\` \\| must \\| .+ \\| \`test_`, 'm'), id);
+    assert.match(doc.text, /\| written \|$/m);
+    assert.ok(
+      doc.text.includes('https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor-requirements.md'),
+    );
+    assert.match(readFileSync(join(HERE, 'src/js/46-docs.js'), 'utf8'), /'REQUIREMENTS\.md':'Requirements'/);
+  });
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });
 });
 
-describe('the research app in a real browser', () => {
+const run = promisify(execFile);
+// Each scenario drives its own page over its own mock store, so they run side by side, four at a time by default.
+// THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once.
+const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || 4);
+
+describe('the research app in a real browser', { concurrency: SLOTS }, () => {
+  ensureBuilt();
   let chrome, why;
   try {
     chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
@@ -78,11 +103,16 @@ describe('the research app in a real browser', () => {
     .map((f) => f.slice(0, -4))
     .sort();
   for (const name of names)
-    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, () => {
-      const out = execFileSync(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
+    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, async () => {
+      const { stdout: out } = await run(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
         encoding: 'utf8',
         timeout: 170_000,
+        maxBuffer: 16 * 1024 * 1024,
         env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
+      }).catch((e) => {
+        // A one-line reporter shows only the first line, so lead with the scenario's own error.
+        const why = String(e.stderr || '').match(/^\s*(\w*Error\b.*)$/m);
+        throw new Error(`${name}: ${why ? why[1] : e.message.split('\n')[0]}`, { cause: e });
       });
       const want = join(SCENARIOS, 'expected', `${name}.txt`);
       assert.ok(existsSync(want), `no expected output for ${name}`);
