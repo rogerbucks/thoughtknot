@@ -3,7 +3,7 @@ var NW=190,NH=56,TW=190;
 function wrapText(t,n,max){var w=String(t||'').split(/\s+/),L=[],c='';w.forEach(function(x){if((c+' '+x).trim().length>n){if(c)L.push(c);c=x}else c=(c+' '+x).trim()});if(c)L.push(c);if(L.length>max){L=L.slice(0,max);L[max-1]=trunc(L[max-1]+' \u2026',n)}return L}
 function noteH(n){return noteBoxH(n)}
 function lkey(id,c){return c&&c.cid!=='main'?T.id+'_'+c.cid+'_'+id:T.id+'_'+id}
-function layOf(id,c){var k=lkey(id,c);return LY.find(function(l){return l.id===k})}
+function layOf(id,c){return idxOf(LY).get(lkey(id,c))}
 function inC(e,c){return (e.container||'main')===(c?c.cid:'main')}
 function itemsIn(c){var f=c&&c.filter||{};if(!c||c.view||c.cid==='main'||!c.cid||f.kind||f.status)return I.filter(function(i){return matchF(i,f)});
  return I.filter(function(i){return layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]||(i.fromNote&&EL.some(function(e){return e.id===i.fromNote&&inC(e,c)}))})}
