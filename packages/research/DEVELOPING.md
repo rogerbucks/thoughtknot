@@ -49,6 +49,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 79 desktop | Install as a Claude desktop app, the app icon, the global Alt+Shift+N capture shortcut and the menu bar item (the `desktop` capability, spec/11). |
+| 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel

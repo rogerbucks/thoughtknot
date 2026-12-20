@@ -98,6 +98,17 @@ window.__calls = [];
   window.__store = store;
   window.__emit = emit;
   store.topics = { t1: { name: 'Test topic', createdAt: 1, w5: {} } };
+  // The person has already allowed the outside services the scenarios use (83-services).
+  // A scenario that tests the question itself sets window.__askServices first.
+  if (!window.__askServices)
+    store['data/users/u1'] = {
+      services: {
+        allow: ['web', 'mcp:Fastmail', 'mcp:host:none', 'mcp:host:apple-notes'].reduce(function (a, id) {
+          a[id] = { at: 1, name: id };
+          return a;
+        }, {}),
+      },
+    };
   store.items = {
     i1: { topic: 't1', kind: 'framework', ref: 'F1', name: 'NIST CSF', code: 'CSF', status: 'not checked' },
   };
