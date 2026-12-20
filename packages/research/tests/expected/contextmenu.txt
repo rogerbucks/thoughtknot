@@ -15,4 +15,5 @@ no dialog after long-press true
 page block Focus | Collapse | Hide for me | Export… | Comments
 focus from menu #pages-pp1-fc1
 side bar link Open | Copy link to here
-errors ["Failed to execute 'elementsFromPoint' on 'Document': The provided double value is non-finite."]
+dark menu readable true
+errors []
