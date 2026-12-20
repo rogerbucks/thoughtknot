@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 6 rules and 5 tests, with 12 links. A test shared by two sections is listed
+This section holds 7 rules and 6 tests, with 14 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -24,6 +24,10 @@ research app one file -> test research app build : proved by
 research app standard kept is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must carry the research board standard word for word from packages/research/standard/SKILL.md, and the app, its generated board and the standard must give the same version (packages/research/SPEC.md)."
 research app standard kept -> section 81 : part of
 research app standard kept -> test research app build : proved by
+
+research app spec standalone is a Requirement with section: "81", slice: 10, level: must, rule: "The research app spec must stand alone, so it can be imported elsewhere: it names behaviour, never source files, modules, work-stream letters or pull requests."
+research app spec standalone -> section 81 : part of
+research app spec standalone -> test research app spec standalone : proved by
 
 research app desktop is a Requirement with section: "81", slice: 10, level: should, rule: "The research app should offer to install itself as a Claude desktop app, and once installed it should open capture from a global Alt+Shift+N shortcut and a menu bar item, asking only for the shortcuts and menu-bar permissions."
 research app desktop -> section 81 : part of
@@ -43,6 +47,7 @@ research app own requirements -> test research app own requirements : proved by
 
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
+test research app spec standalone is a Test with proves: "no file of the research app spec names a work stream, a source module, a repository path or a pull request", file: packages/research/test/app.test.js, where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts and menu-bar desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: written
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
