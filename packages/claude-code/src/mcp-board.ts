@@ -2,9 +2,23 @@
 // every item where it was put. It passes the same gate as every note and writes nothing. The model is told only the
 // board's outline, fenced as data (tool_result_is_data).
 import { boardOf, boardOutline, boardSvg, gqlBlocks, readBoard, word } from '@thoughtknot/core';
-import type { Palette } from '@thoughtknot/core';
 import { gated, noteData } from './claude-present.ts';
 import type { StagePorts } from './claude-present.ts';
+
+/** The tool as the model is offered it, linked to the one page. */
+export const BOARD_TOOL = {
+  name: 'board',
+  description: 'Draw a whiteboard kept in a note (a BOARD block) as laid out; name one when there are several.',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      note: { type: 'string', description: 'The note, as a path inside the folder.' },
+      board: { type: 'string' },
+    },
+    required: ['note'],
+  },
+  _meta: { ui: { resourceUri: 'ui://thoughtknot/stage.html' } },
+} as const;
 
 /** The view a board is drawn as on the page: the same shape as a graph's, so the page draws it the same way. */
 export interface BoardView {
@@ -19,11 +33,7 @@ export interface BoardView {
  * `board` (mcp_app_board): a note's board, past the same gate as every note, drawn as laid out. It moves nothing and
  * writes nothing. What reaches the model is the board's outline, fenced as data (tool_result_is_data).
  */
-export async function boardThrough(
-  ports: StagePorts,
-  input: unknown,
-  palette: Palette,
-): Promise<{ text: string; view?: BoardView }> {
+export async function boardThrough(ports: StagePorts, input: unknown): Promise<{ text: string; view?: BoardView }> {
   const i = (input ?? {}) as Record<string, unknown>;
   if (typeof i.note !== 'string' || !i.note.trim()) return { text: word('cc.usage') };
   const path = i.note.trim();
@@ -54,6 +64,6 @@ export async function boardThrough(
   ];
   return {
     text: said.filter(Boolean).join(' '),
-    view: { title: board.name, svg: boardSvg(board, palette), alt: lines.join('. '), lines, label },
+    view: { title: board.name, svg: boardSvg(board, ports.palette), alt: lines.join('. '), lines, label },
   };
 }
