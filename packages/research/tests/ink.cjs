@@ -115,7 +115,8 @@ const fs = require('fs');
   await p.click('button:text-is("Eraser")');
   // turn into notes: preview first
   await p.click('button:has-text("Turn drawing into notes")');
-  await p.waitForTimeout(900);
+  await p.waitForSelector('.inkprev input[type=text]');
+  await p.waitForTimeout(300);
   const vals = await p.$$eval('.inkprev input[type=text]', (a) =>
     a.map((i) => i.getAttribute('aria-label') + '=' + i.value),
   );

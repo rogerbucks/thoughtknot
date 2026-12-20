@@ -3654,7 +3654,7 @@ function docInline(t,from){var parts=[],re=/(\*\*[^*]+\*\*|`[^`]+`|\[[^\]]+\]\([
    else parts.push(h('span',{text:label}))}
   last=m.index+x.length}
  if(last<t.length)parts.push(t.slice(last));return parts}
-function docCells(l){return l.trim().replace(/^\|/,'').replace(/\|$/,'').split(/(?<!\\)\|/).map(function(c){return c.trim().replace(/\\\|/g,'|')})}
+function docCells(l){return l.trim().replace(/^\|/,'').replace(/\|$/,'').replace(/\\\|/g,'\u0000').split('|').map(function(c){return c.trim().replace(/\u0000/g,'|')})}
 /* small Markdown subset used by the repo docs: headings, paragraphs, lists, tables, fenced code */
 function docRender(d,q){var out=[],lines=d.text.split('\n'),i=0,list=null,kind='';
  if(lines[0]==='---'){i=1;while(i<lines.length&&lines[i]!=='---')i++;i++}
