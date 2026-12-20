@@ -262,6 +262,12 @@ svg .note .trmark{fill:var(--accent)}
 .quad h3{margin:0 0 4px}
 .quad.qfk{border-left:3px solid var(--bad)}
 .quad.quu{border-left:3px solid var(--gov)}
+/* derived notes (84b-derived) */
+.derpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.derpanel .frow{align-items:center;gap:8px}
+.derorig,.derout{white-space:pre-wrap;border-left:3px solid var(--line);padding:6px 10px;margin:4px 0 12px}
+svg .note .dermark{fill:var(--accent)}
+svg .note .dermark.old{fill:var(--todo)}
 /* content first (spec/28): lean hides tools until asked for */
 body.cf-lean .cf-hide{display:none!important}
 body.cf-lean main .sowhat{display:none}
