@@ -54,7 +54,10 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
 | 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
 | 86 evidence | The Evidence view and research tools (stream R, spec/26): find sources with approved words, check citations and retractions, snapshots with their quote. 87 and 88 are kept for release 1 growth; 89 holds release 2. |
+| 87 extract | Extract elements from a source, matched by name, code and other names; possible duplicates (stream R release 3, spec/26). |
+| 88 standards | Standards lookup: the publisher's record beside the element until Use these (stream R release 3, spec/26). |
 | 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
+| 89a zotero | Reference manager link through the person's connector, and CSL-JSON download (stream R release 3, spec/26). |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry

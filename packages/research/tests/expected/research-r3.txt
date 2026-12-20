@@ -1,0 +1,13 @@
+extracted [["nist csf","1"],["Least privilege","0"],["Zero trust","0"]]
+items [["D1","ISO 27001","document","not checked","","",""],["F1","NIST CSF","framework","not checked","Cybersecurity Framework","",""],["T1","Access control","term","not checked","AC","",""],["T2","A.C.","term","not checked","","",""],["T3","Least privilege","term","not checked","","claude","https://example.org/guide"],["T4","Zero trust","term","not checked","","claude","https://example.org/guide"]]
+duplicates [["Access control","A.C.","ac"]]
+after not the same []
+std row ISO/IEC 27001 ISO 27001 published ISO/IEC JTC 1/SC 27 · 2022-10-25 Differs. Title: Information security management systems; Edition: 3; Date: 2022-10-25 Publisher's page Look up again Use these
+name unchanged ISO 27001
+used ["Information security management systems","3","2022-10-25","https://www.iso.org/standard/27001","ISO/IEC JTC 1/SC 27","not checked"]
+library [["Zero trust paper",false],["Guide again",true]]
+imported ["Zero trust paper","https://doi.org/10.1234/zt","10.1234/zt",["Lee, A"],"linked","K1"]
+mcp calls [["Zotero","search_items",{"query":"zero trust"}],["Zotero","add_item",{"doi":"","url":"https://example.org/guide","title":"Guide"}]]
+csl Test topic.csl.json {"id":"ID","type":"article-journal","title":"Zero trust paper","URL":"https://doi.org/10.1234/zt","DOI":"10.1234/zt","author":[{"family":"Lee","given":"A"}],"issued":{"date-parts":[[2023]]}}
+nothing official true
+errors []
