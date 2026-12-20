@@ -28,7 +28,9 @@ describe('the research app', () => {
   test('app/index.html is generated, not committed, and is what src/ builds', () => {
     const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
     assert.equal(tracked.trim(), '', 'app/index.html is generated: git rm --cached it');
-    assert.equal(readFileSync(ensureBuilt(), 'utf8'), build());
+    const page = readFileSync(ensureBuilt(), 'utf8');
+    assert.equal(page, build(), 'the same sources build the same page');
+    assert.doesNotMatch(page, /<script[^>]*\ssrc=/i, 'one page: no script is loaded from elsewhere');
   });
 
   test('the standard, the app and the board agree (rebuild.py --check)', () => {
