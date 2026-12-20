@@ -46,13 +46,13 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 51 vocab tree | Tree views from the graph (spec/17): kinds and parts hierarchies, several parents, loops, a Tree view for container pages, the Library tree and `get_tree`. Exposes `vocabTree(vocabId, rootId, mode)`. Wraps `viewsFor`, `renderView`, `libraryPanel` and `chatTools`. |
 | 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
 | 73 vocabulary | The vocabulary library (spec/17): vocabularies, concepts with qualifier and clause, home and reference vocabularies with version policies, Upgrades waiting, the term picker, roles, the Obsidian sharing label and `get_vocabulary`. Wraps `chatTools`, `xBlocks` and `guardWrite`. |
+| 73a skos | SKOS export of a vocabulary in Turtle (spec/17), with ISO 25964 generic and partitive links and private concepts held back. Wraps `libraryPanel`. |
 | 74 crosswalk | Crosswalks between vocabularies (spec/17): `maps to` and `differs from` links across vocabularies, pairs to check, false-friend warnings in the picker, the Crosswalk dialog and `propose_crosswalk`. Wraps `libraryPanel`, `termPicker`, `vocabTool`, `chatTools` and `guardWrite`. |
 | 75 ontology | Link rules (spec/17): verb domain and range, sub-kinds, is a kind of versus is part of, loops; warn in draft and block Confirm until fixed or explained (`ontoWhy`); the research kinds pack and its vocabulary. Wraps `relCheck`, `guardWrite` and `dataModel`. |
 | 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
 | 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
-| 86 skos | SKOS export of a vocabulary in Turtle (spec/17), with ISO 25964 generic and partitive links and private concepts held back. Wraps `libraryPanel`. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Working in parallel
