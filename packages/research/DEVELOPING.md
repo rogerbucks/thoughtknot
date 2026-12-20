@@ -61,12 +61,15 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
 | 50 | page modes, sub-pages on the whiteboard | 07 | merged |
+| (none yet) | Evidence view | 26 | open PR |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
 | 71b | stage motion | 20 | open PR |
 | 72 | provenance | 15 | open PR |
 | 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
+| 75a | methods: standards, frameworks, processes | 24 | open PR |
+| 75b | vocabulary health check | 25 | open PR |
 | 76-78 | Markdown, rich edit, rich views | 16 | merged |
 | 79 | desktop app | 11 | open PR |
 | 79a | board note for Claude chat and the vault | 23 | open PR |
@@ -79,7 +82,7 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 
 Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
 (`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
-because code there runs after start-up. Spec files: next free is 24.
+because code there runs after start-up. Spec files: next free is 27.
 
 ## Working in parallel
 
