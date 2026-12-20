@@ -19,7 +19,7 @@
 | Inbox | Captured thoughts for this workspace, newest first, with state (waiting, breaking down, broken down, failed, undone, reviewed), what each breakdown made and skipped, the original words, and actions: Mark reviewed, Undo breakdown, Break down again, Delete. A switch turns background breakdown on or off (a user setting). The tab badge counts thoughts waiting. **+ Thought** in the header and Alt+N open the capture dialog from any view. |
 | .Rules | Standard rules plus workspace rules, reading order, contradiction check, one-click fix. |
 | How it works | The full standard, searchable. |
-| App docs | The app's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes (DEVELOPING.md), embedded at build time so they match the repo for this version. Read-only. A search box narrows the list of docs and, inside the open doc, the table rows that match. Relative `.md` links open the linked doc in place. |
+| App docs | The app's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes (DEVELOPING.md), embedded at build time so they match the repo for this version. Read-only. Requirements lists the app's own requirements (spec section 81 of the repository's requirements) with the tests that prove each one and their status, and links to GitHub to propose a change. A search box narrows the list of docs and, inside the open doc, the table rows that match. Relative `.md` links open the linked doc in place. |
 
 Table containers add a column for each typed field and property their rows use (fields first, at most 8).
 
