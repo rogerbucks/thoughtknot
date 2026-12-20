@@ -1,11 +1,11 @@
 tools offered ["get_standard","get_model"]
-reply kinds 3; verbs 7; strengths exact,close,broader,narrower,related | added as my link. Model warning: "supersedes" joins things of the same kind, but this joins a framework to a document. | added as my link. Model warning: "maps to" should say how close the match is: exact, close, broader, narrower, related. | no-why refused: Give why: one sentence on the reason for this link. | added as my link
+reply kinds 3; verbs 14; strengths exact,close,broader,narrower,related | added as my link. Model warning: "supersedes" joins things of the same kind, but this joins a framework to a document. | added as my link. Model warning: "maps to" should say how close the match is: exact, close, broader, narrower, related. | no-why refused: Give why: one sentence on the reason for this link. | added as my link
 relations ["supersedes:my link::claude:Test.:","maps to:my link::claude:Test.:","maps to:my link:close:claude:Both cover who may use systems.:https://example.org/map"]
 term [["Access control",["AC","access management"],"Limiting who can use what."]]
 data view aka true definition true
 map strength label true why true
-topic model {"kinds":[{"id":"regulation","label":"Regulations","prefix":"R","meaning":"A law or rule set by a regulator."}],"verbs":[{"verb":"is governed by","inverse":"governs","meaning":"","sameKind":false}],"fields":{}}
-panel rows 13
+topic model {"kinds":[{"id":"regulation","label":"Regulations","prefix":"R","meaning":"A law or rule set by a regulator."}],"verbs":[{"verb":"is enforced by","inverse":"enforces","meaning":"","sameKind":false}],"fields":{}}
+panel rows 20
 order word refused That implies an order. Use a neutral verb.
 add regulation button true
 errors []

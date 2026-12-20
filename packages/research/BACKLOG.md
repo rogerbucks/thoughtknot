@@ -12,6 +12,8 @@ the owner's to-do list. Done rows are removed. Last updated 20 December 2026, st
 | Medium | Split and merge workspaces: live check inside Claude. Built: Split or merge button, preview, crossing-relationship choices, duplicate flags (dupOf plus a .Plan row) and Undo | Built and tested against a mock runtime only | Open (stream F, built; needs the live check) |
 | Medium | Workspace data sources: connect Obsidian vaults, web pages and third-party apps as the foundation of a research workspace, with saved views, search filters and sub-folders choosing what comes in. Imported records keep a link to where they came from and start as not checked | A workspace should start from what the owner already has, not a blank page | Open (stream G) |
 | Medium | Live check in Chrome of this release: groups in groups, spatial view, mentions, rule fix, side bar, live artifact embeds | Built and tested against a mock runtime; embeds only run inside Claude | Open (stream C) |
+| Medium | Animate things as they move through stages. When an element changes step or state (a .Plan row from Proposed to Open to Done, an item from not checked to official, a capture from new to broken down, a step in a workflow or state machine), it glides to its new column, band or state, and the transition it took lights up. Replay plays one thing's path through its stages. Plan: stream W below | Movement shows what changed and where it went, instead of a silent jump. The ethos rule: glide, never jump, and respect reduced motion | Partly done: glide and words built (stream W steps 1 and 4). Next: transition pulse, Replay |
+| Medium | Methods the research uses: live check in Chrome. Built: standards, frameworks, policies, processes, procedures and workflows used as steps to follow, criteria to check against or a lens, with steps, evidence, Confirm and Claude's method tools (spec/24). Next: methods per page, evidence by picker, board badges | The owner asked for these as items used as part of research, not only items researched | Built, live check open |
 | Low | Browser test for the one-click rule fix | The fix runs after a Claude check, which the mock does not return yet | Open (stream C) |
 
 ## Data model layers (stream O)
@@ -71,6 +73,50 @@ Both need deep research before they are built. A first-pass design is in place s
 
 **Defined terms system.** A glossary of key terms for standards, frameworks and processes that every research run uses. Options: terms per workspace (today; they drift), one app-wide glossary (one meaning cannot fit every context), a core glossary with workspace overrides, or concept-based entries (ISO 704 and ISO 1087). Proposal: a core glossary built the concept way. Each concept has a preferred name, synonyms, and definitions credited to their source (owner, version, clause) with trust labels. A workspace inherits the core, adds its own terms, and overrides by choosing which definition it prefers, never by copying text. Claude reads the glossary before research, links terms in findings, and proposes new terms as not checked. The core glossary is private unless shared.
 
+### Vocabulary library and mappings (decided)
+
+**Decided by the owner on 20 Dec 2026: a vocabulary library joined by mappings.** This replaces the core glossary proposal above, because businesses use the same words in different ways. Not built until the owner says go.
+
+- Library: named vocabularies (SKOS concept schemes), such as one per standard or per business. Each has an owner, a version and a source, and is private unless shared.
+- A workspace has one home vocabulary plus read-only reference vocabularies. The home one wins when a word is in both.
+- Crosswalks reuse "maps to" with the five strengths. Claude drafts them as not checked, and the owner confirms.
+- One word with two meanings is two concepts with a qualifier, such as "Incident (ISO 27035)". Look-alikes get a "false friend" warning. A picker settles ambiguous words, home vocabulary first; Claude's picks are not checked.
+- Definitions are a short quote plus the clause reference, never the full copyrighted text.
+- Versions: no manual pinning. Each referenced vocabulary follows a policy: Follow latest, Upgrade on review (the default) or Fixed. Upgrade on review proposes the new version with an impact list for the owner to approve. The Library shows one "Upgrades waiting" list.
+- An ontology rule break warns while drafting and blocks Confirm until it is fixed or explained.
+- Stored as a graph. Trees are views through container pages, and a concept may have several parents.
+- Roles per vocabulary: owners approve, allowed editors draft, viewers read and comment. Named editors need sharing by named person, which the app does not have yet (sharing is by role).
+- Every term keeps its source, date and who or what imported it. Public sources can be shared freely. Anything from Obsidian is private and blocked from share and export until the owner releases it.
+- Seed from public vocabularies (such as the NIST glossary) and Obsidian glossary notes, all not checked.
+- Views: Library and Crosswalk. Still offered as separate layers: "is a kind of" with a Tree view, verb domain and range with sub-kinds, and SKOS export.
+
+### Research kinds for standards and process (decided)
+
+The owner asked on 20 Dec 2026 for these to be first-class kinds used in research: standard, framework, policy, control, guideline, process, procedure and workflow.
+
+- Each kind gets its own typed fields, such as issuer, edition and status for a standard.
+- Link rules say which verbs fit which kinds. For example, a procedure implements a process, and a control satisfies a requirement.
+- Each kind has a concept in the vocabulary library, so its meaning can be mapped across vocabularies.
+- Built with the ontology rules (module 75).
+
+### Vocabulary health check (decided)
+
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps.
+
+| Signal | Suggestion |
+| --- | --- |
+| A word used in notes or findings is not in the glossary | Add term? |
+| One word is used with several meanings | Split and qualify? |
+| Near-duplicate items are not linked | Same as? |
+| A category is overcrowded or empty | Split or retire? |
+| The share of Other or uncategorised items is rising | New category? |
+| "related" or "references" is overused | Use a specific link? |
+| Crosswalk coverage of a reference standard is low | Map these terms? |
+| A source is superseded by a new edition | Feeds Upgrades waiting |
+| A search finds nothing | Missing synonym? |
+
+Every fix is a Claude proposal marked not checked. Only the owner's Confirm applies it.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:
@@ -97,6 +143,8 @@ This app already has: board, table, list, indented list, graph, Kanban and spati
 Built: module `50-page-modes`, spec 07 "Page modes". Every page opens in **whiteboard** view. Two more views of the same page sit one click away:
 
 - **Outline:** the page's contents and its sub-pages as an indented outline, built from the page, never kept apart.
+- **Sub-pages on the whiteboard:** built (owner's to-do). Each sub-page shows on its parent's whiteboard as a card or in any page mode, editable in place. A sub-page links back to its parent. Adding a page here makes it a sub-page, with Undo.
+- **Page canvas:** built (owner's bug report). Whiteboard mode is one board for the page: its notes plus a card for each other container and sub-page, moved and resized like notes. Next: link cards to notes, and move cards with the keyboard.
 - **Slides:** the page, then each sub-page in order, one slide at a time, to review all content in sequence (owner's ask). Next: slides for a published set of pages (a shared selection), and one slide per container on very full pages.
 - **Graph:** where the page links to, and what sits just outside its sphere of influence. It is drawn as a radial or
   ego view around the page (see Radial and Ego below).
@@ -181,7 +229,9 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | G. Workspace data sources | Source connectors (Obsidian vault folder or saved search, web page or feed, third-party apps through the viewer's connectors), filters and sub-folder choice, scheduled or on-demand refresh, import as not checked. Links: uses stream O's source and provenance model (each imported claim tied to its source record), and shares connector plumbing with stream E (one connector layer for import and export). Private by default under stream P | new `39-sources` (38 is settings), O's source records, E's connector layer | After O's source model |
 | M. Scoped search | Built: Search view over the whole app, a workspace, a page, or a page and its subpages, with optional linked pages; Exact (deterministic) and Ask Claude (by meaning) modes; reads only what the viewer can see. Rules as built: spec/07-views-and-navigation.md, spec/04-ai.md. Follow-ups: search inside linked Claude artifacts and Docs (today only their title and address), and a Claude chat tool that runs the same search | new `44-search`, a button in `21-pages-containers`, label and focus guard in `90-shell` | Any |
 | V. Capture thoughts | Built: speak or type a train of thought from anywhere (+ Thought, Alt+N). The words are kept as they were in a private Inbox record with a .Plan to-do. While the app is open, Claude breaks each one down in the background into pages, items, questions, to-dos and notes, all not checked, with Undo. Next: a capture tool in the ThoughtKnot connector so Claude chat and the Claude mobile app can add captures; anchor the to-do with stream N's `at` once N merges; declare `dictation` on the live artifact | new `47-capture`, a mock dictation in `tests/mock.js` | With N; the connector step with the ThoughtKnot move |
+| W. Stage motion | Built: steps 1 and 4 (spec/20-stage-motion.md, Kanban cards, spatial bands, Inbox cards). What moves: anything with a stage. Today that is .Plan status (list and Kanban), item trust status in the spatial view's bands, question state, capture state and stale outputs. Later it is the steps and states of the process views. How: (1) a change of stage glides the thing from its old spot to its new one (FLIP with the Web Animations API, about 420 ms, like core's layout glide). (2) In state machine, workflow and pipeline views, a dot runs once along the transition it took, and the new state pulses. (3) Replay steps through one thing's stage history from the change journal and provenance, with Play, Pause and a pace, like core's path play. (4) A short note says the change in words ("Moved to Done"), so motion is never the only sign. Rules: reduced motion (the device setting, or a Settings switch) shows the end at once. A move by the person stops a glide. Only changes since the person last looked animate, and past a limit the end shows at once. It is a view effect only: it never changes data. Reuse from core: `layout-glide` (alignment, the most things that glide), `path-play` (paces, timer), flow marks (`links_show_flow`, `motion_not_alone`, `view_motion_safe`) | new `71c-motion`, with hooks after drawing in `15-view-plan`, `20-board`, `30-spatial` and the process views; a switch in `39-settings`; `styles.css` | Steps 1 and 4 any time. Step 2 after the process views (state machine, workflow). Step 3 after provenance |
 | X. Navigator actions | Built: drag and drop pages and containers in the side bar tree, with the copy key to copy; Cut, Copy, Paste, Duplicate, Move to, Copy to, reorder and rename from the row menu and keys; Undo on every change. Next: drag elements from the tree onto a board, and multi-select rows | `71a-nav-actions`, row keys in `32-sidebar` | After J and the context menu |
 | S. Obsidian sync | Built: write a workspace as notes (zip), read them back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it (spec/19). Next: the Obsidian plugin in `packages/obsidian` loads `80-vault-core.js` and syncs the ThoughtKnot folder in place, with no zip | `80-vault-core`, `81-vault-sync`, `82-vault-privacy` | All |
+| Y. Orphans | Built: a view listing broken records, containers on no page and elements on no page, to place on a page or delete with Undo. Next: Claude suggests which page an orphan belongs on | `71b-orphans`, a label in `32-sidebar` | After X |
 | C. Live check and test data | Chrome check of this release, rule-fix test, live test topic findings | `tests/`, app data only | A, B |
 | the owner | Share the app for a two-person test (after P); delete the old account skill | none | any time |

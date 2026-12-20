@@ -35,6 +35,10 @@ A box offers edit, connect, pick, comments, hide for me and copy text. A note ca
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
+**Orphans.** The Orphans view, in the side bar's Views group with a count to review, lists three groups for the open workspace. Broken records are links, relationships, positions and comments whose other end was deleted. Containers on no page come with their note count. Elements on no page are those placed on no page's board; ones with no relationships and no comments come first.
+
+Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
+
 **Navigator actions.** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
 
 A page dropped on another workspace, or moved there, takes its subpages, containers, notes and comments along. A preview names what moves first, and elements shown on those boards leave this workspace too. Copies stay in the open workspace. A copied page gets its own containers, notes, links and positions; elements in Master data are shared, not copied.
@@ -67,8 +71,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 ## Page modes: whiteboard, outline, slides and graph
 
-- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Buttons beside the page title switch
-  to **Outline**, **Slides** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to **Outline**,
+  **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
 - **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
@@ -93,3 +97,31 @@ Standards that apply:
 - The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.
+
+### The page whiteboard
+
+- In Whiteboard mode the page's first board fills the page as one canvas. Its notes, links, pictures and drawings
+  work as on any board.
+- The page's other containers and its sub-pages sit on the same canvas as cards. A container card shows the container
+  in its chosen view, so a table can be edited on its card. More on a card offers Export, Comments, Edit, Hide for me
+  and Remove from page.
+- Drag a card's title bar to move it. Drag an edge to resize it. Double-click the title, or press Enter on the card,
+  to open it: a container opens in Focus and a sub-page opens as its own page.
+- Each card's place and size are kept for that page and shared like other board content. A card nobody has moved
+  takes a place in rows below the board's notes.
+- Cards cannot be copied or linked yet. Notes inside a card link as usual.
+- A page with no board keeps its parts one after another. **Make a whiteboard**, beside the page title, adds a board
+  as the page's first container, with Undo.
+- The canvas is a group with an accessible name. Each card is a focusable group named for what it holds
+  (WAI-ARIA 1.2 group role). Exceptions: moving and resizing cards need a pointer for now.
+
+### Sub-pages on the whiteboard
+
+- In Whiteboard mode, each sub-page is a card on the page's canvas, or a list under its containers when the page has
+  no board. By default the card shows its name and counts. Open, or its name, opens it. A sub-page shows "Part of"
+  with a link back to its parent.
+- Each sub-page can be shown in place as its own whiteboard, outline, slides or graph. In place, its containers work
+  as on the sub-page itself, so it can be edited there. Rename works there too. The choice is kept per person, in
+  this browser, for each parent and sub-page.
+- New sub-page, or Add an existing page here, makes a page a sub-page of the one on screen. A page cannot be added
+  under its own sub-pages. Move up on a card puts that page one level higher. Each move has Undo.
