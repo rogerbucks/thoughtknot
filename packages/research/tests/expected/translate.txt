@@ -1,0 +1,18 @@
+empty panel ["Languages",[],"No translations yet. | Claude's translations start as auto, not checked. Only your Confirm marks one verified."]
+translated ["en",["de auto claude [de] Check the access policy false"]]
+panel ["Languages",["de Auto, not checked"],"Claude's translations start as auto, not checked. Only your Confirm marks one verified."]
+board shows ["de:auto","DE",true] untranslated [null,"",false]
+original shown Check the access policy
+no tick Tick the box once you have read both.
+confirmed ["en",["de verified you [de] Check the access policy true"]]
+board verified ["de:verified","✓ DE",true]
+rule ["saved","Claude's translations are saved as auto, not checked.","Claude's translations are saved as auto, not checked.","Only a person's Confirm marks a translation verified.","saved","Only a person's Confirm marks a translation verified.","saved","Unknown translation state: official"]
+bad code Give a language code, such as de or pt-BR.
+board after change [null,"",false]
+panel after change ["Languages",["de Out of date: the note changed"],"Claude's translations start as auto, not checked. Only your Confirm marks one verified."]
+saved list fr
+auto n1 ["en",["de verified you [de] Check the access policy true","fr auto claude [fr] Check the access policy and the audit log false"]]
+auto n2 ["en",["fr auto claude [fr] Ask about retention false"]]
+auto calls 1
+edited ["en",["fr edited you Demander la durée de conservation false"]]
+errors []

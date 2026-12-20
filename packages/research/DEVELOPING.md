@@ -58,6 +58,84 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 78 rich views                                      | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16).                                                                                                                                                                                                                                                                                                                                                                                               |
 | 83 services                                        | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10).                                                                                                                                                                                                                                                                                                                                           |
 | 90 shell                                           | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring.                                                                                                                                                                                                                                                                                                                                                                                                     |
+| Files | Area |
+| --- | --- |
+| 00 core, 02 state, 03 dialogs, 04 derived | Shared plumbing. Change with care: everything depends on them. |
+| 01 standard data, 29 standard text | The standard's rules as data, and the full text view. |
+| 05 Claude calls, 18 view claude, 40 actions | Search, verify, research passes, chat and its tools. |
+| 06 pictures, 10-17 views | Overview, Master data, Research, Review, .Plan, .Rules, How it works. |
+| 20 board, 22 minimap and tidy, 23 groups | The interactive Board. |
+| 21 pages and containers, 25 page views, 30 spatial | Pages, containers and their views. |
+| 24 comments, 43 comment views, 28 people | Comments, mentions, presence; how comments show (icon, title link, card), pinned comments on boards and pages, and the hover and long-press preview (stream L). |
+| 26 navigator, 32 sidebar | Navigator tab and the side bar. |
+| 27 rules tools | Rule order, contradiction check, one-click fix. |
+| 31 links | Links to other Claude artifacts, Docs and pages. |
+| 33 sharing | Private storage per person, the Share dialog, moving old shared data, and the shared copy for named people. |
+| 35 workspaces | Split part of a workspace into a new one, merge workspaces, with preview and Undo (stream F). |
+| 36 model | The data model as data: kinds, verbs with meanings and inverses, mapping strengths, the get_model tool, relationship warnings, typed field sets per kind, element properties (YAML-style, with table columns through tableCols in 37) and decision records (stream O). |
+| 37 box edit | Box sizes, snap magnets, resize, fit to content, inline editing, drag modifier keys, Undo toasts, table, list and Kanban editing (stream D). |
+| 38 outputs | Audiences per workspace and the Outputs view: writing per audience, built-from tracking, stale badges, rebuild only what is stale, and the reviewer panel's feedback (stream O). |
+| 39 settings | User, workspace and app settings, presets, the pinned navigator default. |
+| 40 actions | Claude actions. |
+| 41 sources | Data sources (Obsidian vault folders, web pages, connector tools) feeding the workspace, and the shared connector layer that Export's Send to an app uses (streams G and E). |
+| 44 search | The Search view: whole app, workspace, page, page and subpages, optional linked pages; Exact and Ask Claude modes (stream M). |
+| 42 images | Images and SVG pictures on boards: add (upload, link, drop, paste), Focus with crop, size, description and SVG text and colour editing, image thumbnails under non-board views (stream K). Wraps the board's entry points (`boxOf`, `boardSvg`, `clickBox`, `inlineEdit`, `resizeTo`, `fitBox`, `copyBox`, `boardState`); 21 and 25 hold one wrapper each at the end. |
+| 46 app docs | The App docs view (stream I). View-type modules take 50-69. |
+| 47 capture | Capture a thought by voice (the `dictation` capability) or typing, the Inbox view, the background breakdown queue and its Undo (stream V). |
+| 15 view plan, 45 plan anchors | The .Plan view and its filters; actions attached to places (`plans.at`), badges with open counts and adding an action from a place (stream N). 45 decorates other modules' views by wrapping functions they call by name (commentsUI, cmBadge, rowActs, pageTree, navResults, VIEWS.pages, chatTools), so those files stay untouched; keep those signatures stable. |
+| 48 integrity | Schema check and version number on every save (`guardWrite`), the change journal for multi-record changes (`journaled`, `recoverJournals`), and AI-marked tool writes (`aiSample`). See spec/12. |
+| 49 board tools | Board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show per person, link label edit and split, page collapse and Hide for me (stream H). `freehand()` is the shared pointer capture for lasso and drawing. |
+| 80 vault core, 81 vault sync, 82 vault privacy | Two-way sync with an Obsidian vault (spec/19). 80 is host-free, so the Obsidian plugin can load it: keep it free of the page, the store and other modules. 81 adds the Data sources section, wraps `VIEWS.feeds` and `importNotes`, and wraps `put` so an item's edit form keeps `vault`, `ext`, `fromFeed` and `obsidian`. 82 holds content from Obsidian back from every route out until the owner clears it: it wraps `xBlocks`, `showReport`, `move`, `topicDocs`, `sendToInstance`, `put` and `patch`. |
+| 70 ink | Freehand drawing on boards, the eraser, finding boxes, arrows and writing in a drawing, Claude reading the words, and the checked preview that adds notes and links with one Undo (stream Q). Wraps `boardSvg` and `boardState`. |
+| 73 vocabulary | The vocabulary library (spec/17): vocabularies, concepts with qualifier and clause, home and reference vocabularies with version policies, Upgrades waiting, the term picker, roles, the Obsidian sharing label and `get_vocabulary`. Wraps `chatTools`, `xBlocks` and `guardWrite`. |
+| 74 crosswalk | Crosswalks between vocabularies (spec/17): `maps to` and `differs from` links across vocabularies, pairs to check, false-friend warnings in the picker, the Crosswalk dialog and `propose_crosswalk`. Wraps `libraryPanel`, `termPicker`, `vocabTool`, `chatTools` and `guardWrite`. |
+| 75 ontology | Link rules (spec/17): verb domain and range, sub-kinds, is a kind of versus is part of, loops; warn in draft and block Confirm until fixed or explained (`ontoWhy`); the research kinds pack and its vocabulary. Wraps `relCheck`, `guardWrite` and `dataModel`. |
+| 72 provenance | Per-record change log kept until a person signs off, signed summaries, the History dialog and Changes to sign off (spec/15). Hooks: put, patch and del in 02, runOps and undoOps in 35, partDocs in 33, Claude tools in 48. |
+| 71 context menu | Right-click, long-press and Menu-key actions for whatever was pressed; other modules register with `ctxAction()`; mark a block with `ctxMark(el, kind, id, page)`. |
+| 71a nav actions | The side bar tree's drag and drop, Cut, Copy and Paste, Move to, Copy to, reorder, rename and Undo for pages and their containers (stream X, spec/07). Wraps `drawSide` and reads each row's `data-key`. |
+| 71b orphans | The Orphans view: broken records, containers on no page and elements on no page; place on a page or delete with what hangs off, one journaled change with Undo (stream Y, spec/07). |
+| 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
+| 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
+| 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
+| 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
+| 78 rich views | Notes formatted beyond the board: the note dialog's editor, table and list views, the page outline (spec/16). |
+| 83 services | The one gate to outside services: `svcAllow(id)` asks the person once, keeps their list, and wraps `aiSample` (web search) and `connCall` (spec/12, security 10). |
+| 84 image analysis | What a picture holds: Analyse picture (Claude reads sentiment, layout, words, things and data; the page counts the palette), findings as not-checked image properties with provenance, Confirm, Edit, Remove (spec/22). Wraps `imgFocus` and `boardState`; adds a context menu action. |
+| 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
+
+## Number registry
+
+Module and spec numbers are claimed here before work starts, so parallel work never takes the same number. Check this table first, add your row in your first PR, and take the next free number.
+
+| Number | Module | Spec file | Status |
+| --- | --- | --- | --- |
+| 50 | page modes, sub-pages on the whiteboard | 07 | merged |
+| 50a | page canvas: the page as one whiteboard | 07 | in progress |
+| 51 | vocabulary tree view | 17 | claimed |
+| 71 | context menu | 07 | merged |
+| 71a | navigator actions | 07 | open PR |
+| 71b | stage motion | 20 | open PR |
+| 72 | provenance | 15 | open PR |
+| 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
+| 75a | methods: standards, frameworks, processes | 24 | open PR |
+| 75b | vocabulary health check | 25 | open PR |
+| 76-78 | Markdown, rich edit, rich views | 16 | merged |
+| 79 | desktop app | 11 | open PR |
+| 79a | board note for Claude chat and the vault | 23 | open PR |
+| 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
+| 83 | outside-services gate | 12 | open PR |
+| 84 | image analysis | 22 | open PR |
+| 84a | translation | 21 | open PR |
+| 85 | backup and restore | 18 | open PR |
+| 73a | SKOS export | 17 | claimed |
+| 86 | Evidence view | 26 | open PR |
+| 87-88 | research tools, release 3 (extract and dedupe, standards lookup) | 26 | claimed |
+| 89 | grade and gaps | 26 | open PR |
+| 89a | Zotero link (release 3) | 26 | claimed |
+
+Free: 52-69 for view types. 70-89 are full. A new feature module takes a letter after the module it depends on
+(`NNa-name`). The build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
+because code there runs after start-up. Spec files: next free is 27.
 
 ## Working in parallel
 

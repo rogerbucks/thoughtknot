@@ -6,10 +6,11 @@ unpinned closes on click away side-mini
 saved false
 sections [
   'Your settings',
-  'Display',
+  'Display and accessibility',
   'Workspace settings: Test topic',
   'App settings',
-  'Outside services'
+  'Outside services',
+  'Languages'
 ]
 workspace cap saved 5
 queue says 0 of 5 open
