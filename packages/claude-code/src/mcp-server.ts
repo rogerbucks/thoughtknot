@@ -16,6 +16,7 @@ import type { DecisionAsk, Palette, PresentStep } from '@thoughtknot/core';
 import { Asking } from './claude-decide.ts';
 import { decideThrough } from './claude-decide.ts';
 import { firstDrawing, pickedView, presentThrough, showThrough } from './claude-present.ts';
+import { BOARD_TOOL, boardThrough } from './mcp-board.ts';
 import type { StagePorts } from './claude-present.ts';
 import { recordInto } from './claude-record.ts';
 import type { Laid } from './graphviz-process.ts';
@@ -129,6 +130,7 @@ export const TOOLS = [
     },
     _meta: LINK,
   },
+  BOARD_TOOL,
   {
     name: 'answer',
     description: "The person's answer, from the page alone.",
@@ -155,10 +157,8 @@ type Waiting =
 /** The MCP Apps extension's name, as a client declares it in its capabilities. */
 export const APPS_EXTENSION = 'io.modelcontextprotocol/ui';
 
-/**
- * Whether a client's capabilities, as sent at initialize, say it draws an app's page of our type. Only such a client
- * has a page for the person to press in. So only it is offered `decide`, `answer` and `keep` (outside_write_needs_press).
- */
+/** Whether a client's capabilities, as sent at initialize, say it draws an app's page of our type. Only such a client
+ *  has a page to press in, so only it is offered `decide`, `answer` and `keep` (outside_write_needs_press). */
 export function clientShowsPage(capabilities: unknown): boolean {
   const caps = (capabilities ?? {}) as Record<string, unknown>;
   const pick = (group: unknown) =>
@@ -253,8 +253,8 @@ export class McpServer {
     // with no page to press in, nothing can be the person's own answer or keep: the call is refused with the reason
     if (typeof name === 'string' && PAGE_TOOLS.includes(name) && !this.#showsPage)
       return text(word('mcp.needs-page', { name }), true);
-    if (name === 'show') {
-      const shown = await showThrough(this.#stage(), args);
+    if (name === 'show' || name === 'board') {
+      const shown = await (name === 'show' ? showThrough : boardThrough)(this.#stage(), args);
       if (!shown.view) return text(shown.text, true);
       return this.#forPage({ ...text(shown.text), structuredContent: { kind: 'show', view: shown.view } });
     }
