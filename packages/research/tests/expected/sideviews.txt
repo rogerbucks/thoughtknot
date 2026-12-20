@@ -1,0 +1,7 @@
+side bar has Search true
+side bar has Inbox true
+side bar has Data sources true
+views missing from the side bar []
+Search opens #search marked here Search
+Inbox opens #inbox marked here Inbox
+errors []
