@@ -1,0 +1,11 @@
+button: glides true note Moved to Next
+said Moved to Next.
+other card glides false
+glide ended true
+remote: glides true note Moved to Done
+no stage change glides false
+spatial: glides true note Now my link
+drag: glides false note Moved to Doing
+reduced: glides false note Moved to Blocked
+store untouched [["First task","Done"],["Second task","Blocked"]]
+errors []
