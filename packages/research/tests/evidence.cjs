@@ -1,5 +1,5 @@
-// Research tools, release 1 (spec/26): find sources with approved words, keep the picked ones as Claude's and not
-// checked, check a citation (DOI, retraction, free copy) and record a snapshot with its quote.
+// Research tools, release 1 (spec/26). Find sources with approved words and keep the picked ones as Claude's.
+// Check a citation (DOI, retraction, free copy) and record a snapshot with its quote.
 const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
 const fs = require('fs'),
