@@ -2,7 +2,9 @@
 /* Lean is the default. "Show all tools" brings back every control where it was. The choice is kept per device. */
 var CF_KEEP = ['sideToggle', 'topicSel', 'hereNow', 'saveState', 'capBtn', 'cfMore', 'cfMenu'],
   CF_MARK = new Map();
+var CF_ON = null; // the choice in this page, so Tools still works where storage is blocked
 function cfTools() {
+  if (CF_ON != null) return CF_ON;
   try {
     return localStorage.getItem('rb.tools') === '1';
   } catch (e) {
@@ -10,6 +12,7 @@ function cfTools() {
   }
 }
 function cfSetTools(on) {
+  CF_ON = !!on;
   try {
     localStorage.setItem('rb.tools', on ? '1' : '0');
   } catch (e) {}

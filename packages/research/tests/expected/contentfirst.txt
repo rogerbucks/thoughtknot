@@ -18,4 +18,5 @@ desktop Tools shows page tools true
 desktop header actions back in place true
 desktop choice kept on this device 1
 desktop Tools again hides them true
+storage blocked: Tools still shows page tools true
 errors []

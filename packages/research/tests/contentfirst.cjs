@@ -70,6 +70,32 @@ const fs = require('fs');
   };
   await run('phone', { width: 390, height: 844 }, true);
   await run('desktop', { width: 1440, height: 900 }, false);
+  // where storage is blocked, Tools still turns lean off for this visit
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => errs.push(e.message));
+  await p.addInitScript(() => {
+    window.__lean = true;
+    Storage.prototype.setItem = () => {
+      throw new Error('blocked');
+    };
+    Storage.prototype.getItem = () => {
+      throw new Error('blocked');
+    };
+  });
+  await p.goto('file://' + OUT + '/index.html#overview');
+  await p.waitForFunction(() => /^#overview-t/.test(location.hash));
+  await p.evaluate(() => {
+    __store.containers = { k1: { topic: 't1', name: 'Notes', kind: 'board', filter: {} } };
+    __store.pages = { p1: { topic: 't1', name: 'Market sizing', containers: ['k1'], at: 1 } };
+    ['containers', 'pages'].forEach(__emit);
+    location.hash = '#pages-tt1-pp1';
+  });
+  await p.waitForSelector('#view .cf-toolbtn');
+  await p.click('#view .cf-toolbtn');
+  await p.waitForFunction(() => !document.body.classList.contains('cf-lean'));
+  console.log('storage blocked: Tools still shows page tools', (await shown(p, '#view .cf-hide')) > 0);
+  await ctx.close();
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();
