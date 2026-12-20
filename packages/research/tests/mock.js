@@ -164,6 +164,11 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.get_tree && /tree check/.test(txt))
+      return Promise.resolve(tools.get_tree.execute({ vocabulary: 'Security words', mode: 'kind' })).then(function (r) {
+        window.__lastReply = r;
+        return { text: r };
+      });
     if (tools.get_model && /rules check/.test(txt))
       return Promise.all([
         tools.get_model.execute({}),

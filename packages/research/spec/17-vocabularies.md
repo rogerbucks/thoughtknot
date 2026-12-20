@@ -9,7 +9,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
 | 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
 | 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
-| 4 | Tree views from the graph through container pages | planned |
+| 4 | Tree views from the graph through container pages | built |
 | 5 | SKOS export | planned |
 
 ## A vocabulary is a workspace
@@ -82,6 +82,16 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - Each kind has a one-letter reference prefix (S, F, P, C, G, R, E, W), because item references are one letter and a number.
 - Each kind also has a concept in a shared "Research kinds" vocabulary (`vocab.kit` is `research-kinds`). The workspace reads it as a reference that follows the latest version. So a kind's meaning can be mapped in a crosswalk like any other concept.
 - `get_model` returns the link rules, each kind's parent, and how many links break a rule.
+
+## Trees
+
+- Items and links stay a graph. A tree is only a way to show it.
+- There are two hierarchies: kinds ("is a kind of" and "has kind") and parts ("is part of" and "contains").
+- Something with two parents shows under both, marked "also under".
+- A loop shows once, marked as a loop, and stops there.
+- Items in neither hierarchy are listed as not in a tree.
+- Any container page can show its items as a Tree. The Library shows a vocabulary's tree.
+- `get_tree` gives Claude the same tree as nested names.
 
 ## Claude
 

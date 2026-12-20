@@ -188,3 +188,4 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .pg-centre text{font-weight:600}
 .vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 .pill.warn{background:#fff3cd;color:#5c4400}.xwarn{border-left:3px solid #b58100;padding:2px 8px;background:#fffbeb}
+.vtree ul{list-style:none;padding-left:18px;margin:2px 0}.vtree>div>ul{padding-left:0}.vtree li[aria-expanded]>.tname{cursor:pointer}.vtree li[aria-expanded]>.tname::before{content:"\25BE  "}.vtree li[aria-expanded="false"]>.tname::before{content:"\25B8  "}
