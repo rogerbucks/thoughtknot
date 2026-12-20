@@ -73,7 +73,7 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
 | 50 | page modes, sub-pages on the whiteboard | 07 | merged |
-| 50a | page canvas: the page as one whiteboard | 07 | in progress |
+| 50a | page canvas: the page as one whiteboard | 07 | open PR |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
 | 71a | navigator actions | 07 | open PR |
