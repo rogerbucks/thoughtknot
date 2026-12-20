@@ -99,7 +99,7 @@ The owner asked on 20 Dec 2026 for these to be first-class kinds used in researc
 
 ### Vocabulary health check (first part built)
 
-The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in module 75a (spec/23): missing terms, one word with several meanings, near-duplicates and the rising share of Other. Still to build: overcrowded or empty categories, overused "related", crosswalk coverage, and searches that find nothing.
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in module 75b (spec/25): missing terms, one word with several meanings, near-duplicates and the rising share of Other. Still to build: overcrowded or empty categories, overused "related", crosswalk coverage, and searches that find nothing.
 
 | Signal | Suggestion |
 | --- | --- |

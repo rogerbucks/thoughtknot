@@ -1,4 +1,4 @@
-/* ---------- vocabulary health check (spec/23) ---------- */
+/* ---------- vocabulary health check (spec/25) ---------- */
 /* Looks for gaps in the vocabularies a workspace reads, and in how the workspace uses them.
  It finds missing terms, one word with two meanings, hidden synonyms and growing "Other" buckets.
  It gives each vocabulary a score. Fixes are proposals (Claude's, or the check's own); a
