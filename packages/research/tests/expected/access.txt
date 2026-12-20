@@ -1,0 +1,21 @@
+sections [
+  'Your settings',
+  'Display and accessibility',
+  'Workspace settings: Test topic',
+  'App settings'
+]
+motion options [ 'Follow my device (now: less motion)', 'Less motion', 'Full motion' ]
+device default transition 0s | theme device | bg rgb(15, 20, 28) | - | button undefined
+own choices transition 1s | theme light | bg rgb(244, 246, 249) | wide-spacing link-lines strong-focus big-targets | button Aa My display
+saved full light wide underline strong large
+target height true
+paused transition 0s | theme device | bg rgb(15, 20, 28) | disp-paused | button Aa Device display
+still saved light
+switch false
+pause stored 1 false
+resumed transition 1s | theme light | bg rgb(244, 246, 249) | wide-spacing link-lines strong-focus big-targets | button Aa My display
+pause survives reload transition 0s | theme device | bg rgb(15, 20, 28) | disp-paused | button Aa Device display
+standard transition 0s | theme device | bg rgb(15, 20, 28) | - | button undefined
+browser text 20px true 1.25
+text size option Follow my device (now: 125%)
+errors []

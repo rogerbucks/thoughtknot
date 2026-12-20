@@ -6,7 +6,7 @@ unpinned closes on click away side-mini
 saved false
 sections [
   'Your settings',
-  'Display',
+  'Display and accessibility',
   'Workspace settings: Test topic',
   'App settings'
 ]
