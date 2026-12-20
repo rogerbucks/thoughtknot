@@ -1,0 +1,18 @@
+section true
+zip Test topic - Obsidian.zip ["ThoughtKnot/Test topic/Documents and standards/ISO IEC 27001.md","ThoughtKnot/Test topic/Frameworks and sources/NIST CSF.md","ThoughtKnot/Test topic/Terms/Access control.md"]
+note "---\n\n\ntk-sync: \"03b821d78f5b0359\"\ntk-status: \"official\"\nname: \"ISO/IEC 27001\"\nkind: \"document\"\ncode: \"ISO 27001\"\nowner: \"ISO\"\nversion: \"2022\"\naliases: [\"ISMS standard\"]\nsource: \"https://www.iso.org/standard/27001\"\npages: 90\nstage: \"published\"\n---\nThe information security management standard.\n\n## Note\n\nFrom Obsidian: MyVault/Research/Standards/ISO 27001.md\n\n## Links\n\n- references [[Access control]]\n- references [[NIST CSF]]\n"
+remembered 3
+items [["Access control","not checked","","Limiting who can use which systems.","{}"],["ISO/IEC 27001","not checked","ISO/IEC JTC 1","The information security management standard.","{\"pages\":90,\"review\":2027,\"stage\":\"published\"}"],["NIST CSF","not checked",null,null,"{}"]]
+result 3 items written to the vault so far. 1 changed from the vault, 1 with clashes to choose, 1 unchanged, 1 new link. 1 official item changed, so it needs your Confirm again.
+clashes [["Access control","definition","Limiting who can use which systems.","Who may use what, and how."]]
+links [["Access control","depends on","NIST CSF","my link"]]
+undo offered true
+again Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 3 unchanged, 0 new links.
+settled [["Access control","not checked","","Who may use what, and how.","{}"],["ISO/IEC 27001","not checked","ISO/IEC JTC 1","The information security management standard.","{\"pages\":90,\"review\":2027,\"stage\":\"published\"}"],["NIST CSF","not checked",null,null,"{}"]] false
+held ["Access control","ISO/IEC 27001"]
+provenance [["Access control",["definition"],null],["ISO/IEC 27001",["owner","props.review"],null]]
+export before [false,false,"2 items from Obsidian left out: not cleared for sharing."]
+held after clearing ["ISO/IEC 27001"]
+export after [false,true,"1 item from Obsidian left out: not cleared for sharing."]
+count 3
+errors []

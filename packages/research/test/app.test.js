@@ -89,6 +89,45 @@ describe('the research app', () => {
     assert.match(src, /var DESK_KEY='Alt\+Shift\+N';/);
   });
 
+  test('the Obsidian sync core runs on its own, so the Obsidian plugin can load the same file', () => {
+    const src = readFileSync(join(HERE, 'src/js/80-vault-core.js'), 'utf8');
+    const vt = new Function(`${src}; return { vtNote, vtRead, vtMerge, vtHash, vtFields, vtZip, vtCrc };`)();
+    const rec = {
+      name: 'Access control',
+      kind: 'term',
+      aka: ['AC'],
+      definition: 'Who may use what.',
+      props: { tier: 2 },
+    };
+    const note = vt.vtNote(rec, {
+      id: 'i1',
+      ws: 't1',
+      status: 'official',
+      links: [{ label: 'depends on', name: 'NIST' }],
+    });
+    const back = vt.vtRead(note);
+    assert.deepEqual(back.fields, vt.vtFields(rec), 'a note reads back as the record it was written from');
+    assert.equal(back.sync, vt.vtHash(vt.vtFields(rec)));
+    assert.deepEqual(back.links, [{ label: 'depends on', name: 'NIST' }]);
+    // Obsidian's property editor rewrites a list as a block and drops the quotes; the values still read the same.
+    const edited = note
+      .replace('aliases: ["AC"]', 'aliases:\n  - AC\n  - Access')
+      .replace('name: "Access control"', 'name: Access control');
+    assert.deepEqual(vt.vtRead(edited).fields.aka, ['AC', 'Access']);
+    assert.equal(vt.vtRead(edited).fields.name, 'Access control');
+    assert.equal(vt.vtRead('# no id here'), null);
+    const base = vt.vtFields(rec);
+    const app = vt.vtFields({ ...rec, definition: 'App wording.' });
+    const vault = vt.vtFields({ ...rec, owner: 'NIST', props: { tier: 3 } });
+    assert.deepEqual(vt.vtMerge(base, app, vault), { take: { owner: 'NIST', 'props.tier': 3 }, clash: {} });
+    assert.deepEqual(vt.vtMerge(base, app, { ...vault, definition: 'Vault wording.' }).clash, {
+      definition: 'Vault wording.',
+    });
+    assert.deepEqual(vt.vtMerge(null, app, vault).take, {}, 'with no known base every difference is a clash');
+    assert.equal(vt.vtCrc(new TextEncoder().encode('hello')), 0x3610a686);
+    const zip = vt.vtZip([{ path: 'a.md', text: 'x' }]);
+    assert.deepEqual([...zip.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
+  });
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });
