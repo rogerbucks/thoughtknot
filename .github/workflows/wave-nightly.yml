@@ -45,7 +45,7 @@ jobs:
   wave-nightly:
     needs: gate
     # The most the nightly's own jobs ask for: publish writes contents and attests, security reads alerts, a failure
-    # report writes issues, and tests-passed reads main's CI run. A permission a called job asks for and this grant
+    # report writes issues, and tests-passed starts main's CI run of everything. A permission a called job asks for and this grant
     # leaves out stops the whole run before its first step (GitHub: "nested job requesting ... is not permitted").
     # test/wave-nightly-workflow.test.js checks the grant against every job the nightly has.
     permissions:
@@ -54,7 +54,7 @@ jobs:
       security-events: read
       id-token: write
       attestations: write
-      actions: read
+      actions: write
     uses: ./.github/workflows/nightly.yml
     with:
       wave: true

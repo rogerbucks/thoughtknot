@@ -48,13 +48,15 @@ describe('the workflow that checks main after each merge and holds auto-merge wh
     assert.match(run, /\.conclusion == "success" or \.conclusion == "failure"/);
   });
 
-  test('while main is red, holds each auto-merge pull request but one that fixes main, and says so once', () => {
+  test('while main is red, holds each auto-merge pull request but one that fixes main, and says so by a label', () => {
     const run = runCommands(text).join('\n');
     assert.match(run, /"\$state" = failure/);
     assert.match(run, /select\(\.auto_merge != null\)/);
     assert.match(run, /fixes-main/);
     assert.match(run, /gh pr merge "\$n" --repo "\$REPO" --disable-auto/);
     assert.match(run, /labels\[\]=held-main-red/);
+    // a pull request's conversation is locked, so a comment would fail on every one
+    assert.doesNotMatch(run, /issues\/\$n\/comments/);
   });
 
   test('once main passes, turns auto-merge back on for each held pull request, as a merge commit', () => {
@@ -88,15 +90,31 @@ describe('CI started by hand', () => {
     assert.match(on, /\n {2}workflow_dispatch:\n/);
   });
 
-  test('runs as a push to main does: everything, once, in the coverage shards', () => {
-    const asPush = /EVENT: \$\{\{ github\.event_name == 'workflow_dispatch' && 'push' \|\| github\.event_name \}\}/g;
-    assert.equal(text.match(asPush)?.length, 2, 'the plan and the test job each read it as a push');
-    assert.match(text, /github\.event_name != 'push' && github\.event_name != 'workflow_dispatch'/);
+  test('runs as a push to main does: only what the merge reached, unless asked to run everything', () => {
+    const asPush =
+      /EVENT: \$\{\{ github\.event_name == 'workflow_dispatch' && !inputs\.whole && 'push' \|\| github\.event_name \}\}/;
+    assert.match(text, asPush, 'the plan reads a run by hand as a push, and one with whole as a run of everything');
+    assert.match(text, /\n {6}whole:\n {8}description: [^\n]+\n {8}type: boolean\n {8}default: false\n/);
+    assert.match(text, /if: \$\{\{ !cancelled\(\) && needs\.plan\.outputs\.coverage != 'true' \}\}/);
+    assert.doesNotMatch(text, /"\$EVENT" = push/, 'the test check reads a merge as it reads a pull request');
+  });
+
+  test('a run of everything is in its own group, so a later run of the same commit never cancels it', () => {
+    assert.match(
+      text,
+      /group: ci-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}\$\{\{ inputs\.whole && '-whole' \|\| '' \}\}/,
+    );
+  });
+
+  test('a merge measures coverage and the Swift library only where it changed them; a run of everything always does', () => {
+    const merge =
+      "BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}";
+    assert.equal(text.split(merge).length - 1, 4, 'the plan, the coverage shards, the coverage gate and Swift');
   });
 
   test('a run by hand has no push before it, so each step that compares with it uses the commit before main', () => {
     const before = text.match(/github\.event\.before[^}]*\}\}/g) ?? [];
     assert.ok(before.length >= 3, 'the lint baseline, the tests-first replay and the fresh clone');
-    for (const use of before) assert.match(use, /github\.event\.before \|\| 'HEAD~1' \}\}$/, use);
+    for (const use of before) assert.match(use, /'HEAD~1'/, use);
   });
 });

@@ -47,10 +47,10 @@ jobs:
             for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" --paginate --jq '.[] | select(.auto_merge != null) | .number'); do
               fix=$(gh api "repos/$REPO/issues/$n/labels" --jq 'any(.[]; .name == "fixes-main")') || { echo "could not read #$n"; continue; }
               if [ "$fix" = true ]; then continue; fi
-              # one pull request that fails must not stop the others, so each call carries on past an error
+              # one pull request that fails must not stop the others, so each call carries on past an error. The label
+              # alone says it is held, as each conversation is locked (lock-conversations.yml) and takes no comment.
               gh pr merge "$n" --repo "$REPO" --disable-auto || { echo "could not hold #$n"; continue; }
               gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=held-main-red' --silent || echo "could not label #$n"
-              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="CI on main is failing, so this pull request's auto-merge is off until main passes again. It comes back on by itself then. A pull request that fixes main: add the label fixes-main and push." || echo "could not comment on #$n"
               echo "held #$n"
             done
           elif [ "$state" = success ]; then
