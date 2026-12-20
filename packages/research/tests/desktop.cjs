@@ -1,5 +1,5 @@
-// Desktop app: outside the Claude desktop app the header offers Install app; once installed and opened there, the
-// app sets its icon, registers Alt+Shift+N to open capture from anywhere, and adds a menu bar item.
+// Desktop app. Outside the Claude desktop app, the header offers Install app.
+// Inside the installed app, the page sets its icon, binds Alt+Shift+N to capture, and adds a menu bar item.
 const { chromium, out: OUT } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
