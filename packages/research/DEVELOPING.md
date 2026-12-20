@@ -58,7 +58,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 89b reasoning, 89c blind spots | Theses and assumptions with confidence, what each rests on, working confidence, verdicts only a person settles, and the Theses view; the Blind spots view with five kinds of knowing, Claude's creative lenses as proposals, and links that might open new research areas (spec/27). Each wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`; 89c uses 89b's functions. |
 | 71c motion | Stage motion: a change of stage glides to its new place, with the change said in words (spec/20). |
 | 84a translate | Note languages and translation: the Languages part of the note dialog, Claude's translations on request and by workspace setting, Confirm to verify, the board in the reader's language, and the save rule that only Confirm verifies (spec/21). Wraps `validateRec`, `render`, `noteG`, `noteForm` and `VIEWS.settings`. |
-| 84b derived | Derived notes: recipes (prompt or template), the Derived part of the note dialog, out-of-date and edited states, Confirm to check, Rebuild all in the Outputs view (spec/28). |
+| 84b derived | Derived notes: recipes (prompt or template), the Derived part of the note dialog, out-of-date and edited states, Confirm to check, Rebuild all in the Outputs view (spec/29). |
 | 75a methods | Methods the research itself uses (spec/24): standards, frameworks, policies, processes, procedures and workflows as steps to follow, criteria to check against or a lens; steps, evidence, Confirm, the Methods view, and Claude's `get_methods`, `use_method`, `draft_steps`, `record_step`. Stores `topic.methods`; wraps `guardWrite`, `chatTools`, `viewLabel` and `draw`. Uses `kindLine` and `addResearchKinds` from 75 when present. |
 | 76 markdown | Markdown to safe page elements and back, and Markdown as plain lines for the board (spec/16). |
 | 77 rich edit | WYSIWYG in-place note editing: toolbar, keys, tables, paste as Markdown (spec/16). |
@@ -72,6 +72,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 88 standards | Standards lookup: the publisher's record beside the element until Use these (stream R release 3, spec/26). |
 | 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
 | 89a zotero | Reference manager link through the person's connector, and CSL-JSON download (stream R release 3, spec/26). |
+| 89d content first | Lean by default: the header's actions move to a More menu, a page hides its page list, admin and container tool rows behind Tools, and small screens do not pin the navigator (spec/29). Wraps `VIEWS.pages`, `sidePinned` and `draw`. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry

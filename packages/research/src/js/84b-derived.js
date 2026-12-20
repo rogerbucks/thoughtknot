@@ -1,4 +1,4 @@
-/* ---------- derived notes (spec/28) ----------
+/* ---------- derived notes (spec/29) ----------
  A recipe makes a derived note from one or more source notes. A recipe is a prompt Claude follows,
  such as a C-level summary for a slide, or a template filled in without AI.
  The note keeps der: {from, recipe, rsig, src, out, by, state, at, vBy, vAt}.

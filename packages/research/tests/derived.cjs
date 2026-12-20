@@ -1,4 +1,4 @@
-// Derived notes (spec/28). A recipe makes a new note from a source note, such as a C-level summary for a slide.
+// Derived notes (spec/29). A recipe makes a new note from a source note, such as a C-level summary for a slide.
 // A recipe is a prompt for Claude or a template with no AI. The new note is saved as not checked and follows its source.
 // It goes out of date when the source or the recipe changes. Only a person's Confirm marks it checked.
 const OUT = require('./pw.cjs').out;
