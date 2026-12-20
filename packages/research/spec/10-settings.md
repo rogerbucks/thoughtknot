@@ -44,5 +44,5 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
-- Accessibility: WCAG 2.2 level AA is the floor for every display choice. Device preferences win: CSS Media Queries Level 5 `prefers-reduced-motion` and `prefers-contrast` apply even when the app setting says otherwise. Exception: text size uses CSS `zoom` on the page regions rather than the root font size, because the current styles are in pixels.
-- Settings storage follows data minimisation (GDPR Article 5(1)(c)) and data protection by default (GDPR Article 25): user settings are private to the person.
+- Accessibility: WCAG 2.2 level AA is the floor for every display choice. Device preferences win: CSS Media Queries Level 5 `prefers-reduced-motion` and `prefers-contrast` apply even when the app setting says otherwise. Exception: text size uses CSS `zoom` on the page regions rather than the root font size, because the current styles are in pixels. CSS `zoom` is not supported in Firefox before version 126, so there text size has no effect.
+- Settings storage follows data minimisation (GDPR Article 5(1)(c)): user settings are private to the person and hold only what the app needs.
