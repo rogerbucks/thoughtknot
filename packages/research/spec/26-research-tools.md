@@ -2,7 +2,13 @@
 
 Tools that help a person build a workspace out from outside evidence. Release 1 finds sources and checks them. Grading evidence, finding gaps, extracting entities, looking up standards and a reference manager link are **Planned**.
 
-Every tool follows spec/12. Each reaches outside the app only after the person allows it (spec/12, outside services). The question names what Claude will consult: the web with OpenAlex and Semantic Scholar to find, Crossref with Retraction Watch and Unpaywall to check, and the Wayback Machine for snapshots. **Save to archive** asks for the Internet Archive on its own, because it sends the page address there. What Claude finds is written as source `ai`, stays not checked, and is never official. Only words the person approves leave the app.
+Every tool follows spec/12. Each reaches outside the app only after the person allows it (spec/12, outside services). The question names what Claude will consult:
+
+- the web, with OpenAlex and Semantic Scholar, to find sources;
+- Crossref, with Retraction Watch, and Unpaywall to check them;
+- the Wayback Machine for snapshots.
+
+**Save to archive** asks for the Internet Archive on its own, because it sends the page address there. What Claude finds is written as source `ai`, stays not checked, and is never official. Only words the person approves leave the app.
 
 ## The Evidence view
 
