@@ -18,6 +18,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
+  await p.waitForSelector('#sidebody a:text-is("Overview")');
   await p.evaluate(() => {
     const S = __store;
     Object.assign(S.items, {
@@ -64,9 +66,12 @@ const fs = require('fs');
     const e = Object.values(__store.boardels).find((x) => x.type === 'card');
     return [e.page, e.refK, e.refId, e.container, e.w, e.h].join(' ');
   });
-  await p.waitForFunction(
-    () => !/^translate\(24 /.test(document.querySelector('.pcard[data-id="pc~p1~c~c1"]').getAttribute('transform')),
-  );
+  // the page draws the card where the saved record puts it (not where the drag left it)
+  await p.waitForFunction(() => {
+    const e = Object.values(__store.boardels).find((x) => x.type === 'card');
+    const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
+    return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
+  });
   console.log('moved to', await pos('Controls'), '| saved', saved);
   await p.click('.pcard select[aria-label="Show Threats here as"]');
   await p.selectOption('.pcard select[aria-label="Show Threats here as"]', 'outline');
