@@ -1,4 +1,4 @@
-/* ---------- what a picture holds (spec/17) ----------
+/* ---------- what a picture holds (spec/22) ----------
    Mood, layout, content and palette. Analyse picture (in an image's Focus, or its context menu) asks Claude to look at the picture and
    counts its colours here, from the pixels. Each finding is saved as a property of the image, marked
    not checked, with where it came from; only the person's Confirm makes one official. */
