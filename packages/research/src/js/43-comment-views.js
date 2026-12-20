@@ -126,7 +126,7 @@ function cmShow(node){
 }
 function cmNode(t){return t&&t.closest?t.closest('.cmh'):null}
 /* a badge can sit over a box's resize edge, so look under the pointer too */
-function cmAt(e){var n=cmNode(e.target);if(n||!document.elementsFromPoint)return n;var l=document.elementsFromPoint(e.clientX,e.clientY);for(var i=0;i<l.length&&i<6;i++){n=cmNode(l[i]);if(n)return n}return null}
+function cmAt(e){var n=cmNode(e.target);if(n||!document.elementsFromPoint||!isFinite(e.clientX)||!isFinite(e.clientY))return n;var l=document.elementsFromPoint(e.clientX,e.clientY);for(var i=0;i<l.length&&i<6;i++){n=cmNode(l[i]);if(n)return n}return null}
 function cmInPop(t){return !!(t&&t.closest&&t.closest('#cmpop'))}
 document.addEventListener('pointerover',function(e){if(e.pointerType!=='mouse')return;var n=cmAt(e);if(n){clearTimeout(CMP.hideT);clearTimeout(CMP.showT);CMP.showT=setTimeout(function(){if(n.isConnected)cmShow(n)},220)}else if(cmInPop(e.target))clearTimeout(CMP.hideT)});
 document.addEventListener('pointerout',function(e){if(e.pointerType!=='mouse')return;if(!cmAt(e)&&!cmInPop(e.target))return;var to=e.relatedTarget;if(cmInPop(to)||(to&&CMP.node&&CMP.node.contains(to)))return;clearTimeout(CMP.showT);CMP.hideT=setTimeout(cmHide,320)});
