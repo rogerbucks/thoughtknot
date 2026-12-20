@@ -1,4 +1,4 @@
-/* ---------- research tools, release 1: find and trust sources (stream R, spec/20) ----------
+/* ---------- research tools, release 1: find and trust sources (stream R, spec/26) ----------
  The Evidence view lists the workspace's sources with what is known about each.
  Find sources: you approve the exact search words, Claude searches the web and scholarly indexes,
  and you pick which results to keep. Check citation: Claude reads Crossref for the DOI, flags a
