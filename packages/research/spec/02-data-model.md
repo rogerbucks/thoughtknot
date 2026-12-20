@@ -47,6 +47,8 @@ Vault sync: an item written to an Obsidian vault has `vault` {path, hash, base (
 
 Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
 
+Theses and assumptions ([27](27-theses-and-blind-spots.md)): an item of kind `thesis` or `assumption` has `conf` {level (certain, high, medium, low, guess), why, by, at} and `verdict` {state, why, evidence, by, at, checkedBy, checkedAt, proposal {state, why, evidence, at}}. A topic may hold `probes` [{id, lens, type (question, thesis, assumption, area, bridge), quad (uk, uu, fk), text, why, touches [item names], key (a turned-down bridge), state (new, accepted, dismissed), by, at, made {c, id}}], at most 60.
+
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
 
 ### Vocabulary fields

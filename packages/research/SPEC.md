@@ -36,6 +36,7 @@ Load only what the task needs. Files 01, 02 and 12 are needed for any rebuild; t
 | 22 | [What a picture holds](spec/22-image-analysis.md) | Analysing an image for its likely sentiment, layout, words, things, data and palette, as not-checked properties the person confirms. |
 | 23 | [Board notes](spec/23-board-notes.md) | A board saved as a ThoughtKnot note, so Claude chat draws it as laid out and the vault keeps it; trust words, classification and Obsidian records held back. |
 | 24 | [Methods the research uses](spec/24-methods.md) | Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, steps, evidence, Confirm and Claude's tools. |
+| 27 | [Theses, assumptions and blind spots](spec/27-theses-and-blind-spots.md) | Statements to prove or disprove and things taken as true, with confidence, what each rests on and verdicts only a person settles; five kinds of knowing, creative lenses and links that might open new research areas. Cites ICD 203. |
 
 ## Keeping this spec current
 
