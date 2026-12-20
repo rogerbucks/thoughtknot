@@ -95,11 +95,11 @@ const fs = require('fs');
   await p.waitForTimeout(200);
   console.log(
     'editor open',
-    !!(await p.$('textarea.inl')),
+    !!(await p.$('.inl.rich[contenteditable]')),
     await p.evaluate(() => document.querySelector('dialog').open),
   );
   console.log('grew', await p.evaluate(() => +document.querySelector('g.editing rect').getAttribute('width')));
-  await p.fill('textarea.inl', 'Edited inline, with enough words to need a bigger box while typing');
+  await p.fill('.inl.rich', 'Edited inline, with enough words to need a bigger box while typing');
   await p.keyboard.press('Control+Enter');
   await p.waitForTimeout(400);
   console.log(

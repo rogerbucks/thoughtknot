@@ -3,7 +3,7 @@ ctrl no snap true
 resized [60,60,274,null,"Anchor note"]
 fitted true true Box fitted to its content.Undo
 editor open true false
-grew 280
+grew 320
 after inline [60,60,150,60,"Edited inline, with enough words to need a bigger box while typing"] dialog open false
 keyboard move [68,61]
 copy [["Second note with a few more words in it to wrap","n2"]] link true

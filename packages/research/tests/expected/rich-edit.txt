@@ -1,0 +1,10 @@
+round trips ok ok ok ok ok ok ok ok ok ok
+safe [0,0,true,0]
+board text ["Plan","• first","• second","Name · Count","apples · 2"]
+editor ["Plan",2,"second",2,"right",true]
+saved table "# Plan\n\n- first\n- **second**\n\n| Name | Count | fresh |\n| --- | ---: | --- |\n| apples and pears | 2 |  |\n| figs | 5 |  |"
+unchanged "Plain line one\nline two\n\n\nkept as typed"
+pasted html 0,0
+typed "## Heading\n\nSome **strong** words. pasted *text*\n\n- *item*"
+escape "## Heading\n\nSome **strong** words. pasted *text*\n\n- *item*" false
+errors []
