@@ -55,17 +55,24 @@ Module and spec numbers are claimed here before work starts, so parallel work ne
 
 | Number | Module | Spec file | Status |
 | --- | --- | --- | --- |
-| 50 | page modes | 07 | merged |
+| 50 | page modes, sub-pages on the whiteboard | 07 | merged |
 | 51 | vocabulary tree view | 17 | claimed |
 | 71 | context menu | 07 | merged |
+| 71a | navigator actions | 07 | open PR |
 | 72 | provenance | 15 | open PR |
-| 73-75, 78 | vocabulary, crosswalk, ontology, SKOS | 17 | claimed |
-| 76-77 | Markdown and rich edit | 16 | merged |
+| 73-75 | vocabulary, crosswalk, ontology | 17 | open PRs |
+| 76-78 | Markdown, rich edit, rich views | 16 | merged |
 | 79 | desktop app | 11 | open PR |
 | 80-82 | Obsidian vault core, sync, privacy | 19 | claimed |
+| 83 | outside-services gate | 12 | open PR |
+| 84 | image analysis | 22 | open PR |
+| 84a | translation | 21 | open PR |
 | 85 | backup and restore | 18 | open PR |
+| 86 | SKOS export | 17 | claimed |
 
-Free: 52-69 for view types, 83-84 and 86-89 for features.
+Free: 52-69 for view types. 70-89 are full, so a new feature module takes a letter after the module it depends on
+(`NNa-name`): the build joins files in name order, so `84a-` loads after `84-`. Nothing may sort after `90-shell`,
+because code there runs after start-up. Spec files: next free is 20, then 23.
 
 ## Working in parallel
 
