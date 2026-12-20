@@ -74,4 +74,4 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - Bigger targets use SC 2.5.5's 44 by 44 CSS px.
 - Exception: text size uses CSS `zoom` on the page regions, not the root font size. The current styles are in pixels. So Follow my device reads the browser's default size and zooms by it.
 - Nothing here guesses a condition: only the device's own media queries are read, and presets are named by need (`no_condition_guess`).
-- Settings storage follows data minimisation (GDPR Article 5(1)(c)) and data protection by default (GDPR Article 25): user settings are private to the person.
+- Settings storage follows data minimisation (GDPR Article 5(1)(c)): user settings are private to the person and hold only what the app needs.
