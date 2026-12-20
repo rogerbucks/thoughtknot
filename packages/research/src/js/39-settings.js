@@ -35,17 +35,17 @@ function settingsApplied(){
  displayApplied(b);
 }
 /* ---------- display and accessibility choices ----------
- Each choice starts on "Follow my device" where the device or browser has a matching setting (text size, motion, contrast,
- light or dark), and can be set on or off for this app instead, so a device-wide setting need not apply here all the time.
- Pause (Alt+Shift+A, the header's Display button, or the Settings switch) sets every choice back to the device for this
- device only, without losing them; it is kept in localStorage rb.dispPause, never in the person's settings document.
+ Each choice can follow the device or browser: text size, motion, contrast, light or dark, touch targets.
+ It can also be set on or off for this app. So a device-wide setting need not apply here all the time.
+ Pause sets every choice back to the device, on this device only, and keeps them.
+ Alt+Shift+A, the header's Display button or the Settings switch pauses. It lives in localStorage rb.dispPause.
  Only the device's own media queries are read: nothing guesses a condition from how a person uses the app. */
 var DISP_KEYS=['textSize','motion','contrast','theme','spacing','links','focus','targets'];
 function dispPaused(){try{return localStorage.getItem('rb.dispPause')==='1'}catch(e){return false}}
 function dispSet(k){return dispPaused()?USER_DEF[k]:userSet(k)}
 function dispCustom(){return DISP_KEYS.some(function(k){return userSet(k)!==USER_DEF[k]})||userSet('minimap')===false}
 function devMq(q){try{return !!(window.matchMedia&&window.matchMedia(q).matches)}catch(e){return false}}
-/* the browser's own default text size, as a scale of the 16px the styles assume (the styles are in pixels, so it is not followed by itself) */
+/* the browser's default text size, as a scale of 16px. The styles are in pixels, so they do not follow it by themselves. */
 function devTextScale(){var f=16;try{f=parseFloat(getComputedStyle(document.documentElement).fontSize)||16}catch(e){}var z=Math.round(f/16*100)/100;return z>1.02?Math.min(z,2):1}
 function displayApplied(b){
  b=b||document.body;if(!b)return;

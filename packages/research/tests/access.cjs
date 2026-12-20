@@ -1,5 +1,5 @@
-// Display and accessibility choices: each follows the device by default, can be set on or off for this app, and can be
-// paused on one device without losing them (spec/10).
+// Display and accessibility choices (spec/10). Each follows the device by default and can be set for this app.
+// A pause on one device keeps them.
 const { chromium, out: OUT } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

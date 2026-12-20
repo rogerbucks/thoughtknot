@@ -17,7 +17,13 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 - **Open the app on**: where I left off (default), Overview, Navigator, Board or Pages. Used only when the app opens with no address. A new person gets the app setting instead.
 - **Break down captured thoughts in the background** (default on): set from the switch in the Inbox. See [Capture](11-capture.md).
 - **Export format**: Markdown (default), web page or CSV; shown first in the Export dialog.
-- **Display and accessibility**, with presets named by need, never by diagnosis: Standard (every choice back on the device), Easier to read (large text, more contrast, wider spacing, underlined links, strong focus), Fewer distractions (less motion, no board minimap). A preset shows as selected only while every choice matches it; otherwise the screen says Custom. Each choice also saves on its own. Where the device or browser has a matching setting, the choice starts on **Follow my device** and the option says what the device asks for now; the person can instead set it on or off for this app only, so a device-wide setting need not apply here all the time:
+- **Display and accessibility** has three presets, named by need, never by diagnosis:
+  - Standard puts every choice back on the device.
+  - Easier to read sets large text, more contrast, wider spacing, underlined links and strong focus.
+  - Fewer distractions sets less motion and hides the board minimap.
+- A preset shows as selected only while every choice matches it. Otherwise the screen says Custom.
+- Each choice also saves on its own. Some choices start on **Follow my device**: the device or browser has a matching setting. The option says what the device asks for now.
+- The person can set any choice on or off for this app only. So a device-wide setting need not apply here all the time.
 
   | Choice | Follow my device reads | Own options |
   | --- | --- | --- |
@@ -32,7 +38,10 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
   | Board minimap (default: on) | None | On, Off |
 
   A change in the device's settings applies at once to every choice that follows it.
-- **Pause my display choices on this device**: the switch "Use my display choices on this device", Alt+Shift+A anywhere, or the header's Display button (shown only once the person has a choice of their own) sets every choice back to the device on this device only, until turned back on. The choices stay saved. The pause is kept on the device (`localStorage` `rb.dispPause`), never in the settings document, so other devices are not changed.
+- **Pause my display choices on this device** sets every choice back to the device, on this device only.
+  - Three ways: the switch "Use my display choices on this device", Alt+Shift+A anywhere, or the header's Display button.
+  - The button shows only once the person has a choice of their own.
+  - The choices stay saved. The pause is kept on the device (`localStorage` `rb.dispPause`), never in the settings document. Other devices do not change.
 
 ## Workspace settings
 
@@ -57,6 +66,10 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
-- Accessibility: WCAG 2.2 level AA is the floor for every display choice. The device's preferences (CSS Media Queries Level 5 `prefers-reduced-motion`, `prefers-contrast`, `prefers-color-scheme`; Level 4 `pointer`) are the default; the person's own choice for this app wins over them, and Pause returns to them. Text spacing uses the SC 1.4.12 values (line height 1.5, paragraph spacing 2 em, letter spacing 0.12 em, word spacing 0.16 em). Bigger targets use SC 2.5.5's 44 by 44 CSS px. Exception: text size uses CSS `zoom` on the page regions rather than the root font size, because the current styles are in pixels, so Follow my device reads the browser's default size and zooms by it.
+- Accessibility: WCAG 2.2 level AA is the floor for every display choice.
+- The device's preferences are the default: CSS Media Queries Level 5 `prefers-reduced-motion`, `prefers-contrast` and `prefers-color-scheme`, and Level 4 `pointer`. The person's own choice for this app wins over them. Pause returns to them.
+- Text spacing uses the SC 1.4.12 values. Lines: 1.5. Paragraphs: 2 em. Letters: 0.12 em. Words: 0.16 em.
+- Bigger targets use SC 2.5.5's 44 by 44 CSS px.
+- Exception: text size uses CSS `zoom` on the page regions, not the root font size. The current styles are in pixels. So Follow my device reads the browser's default size and zooms by it.
 - Nothing here guesses a condition: only the device's own media queries are read, and presets are named by need (`no_condition_guess`).
 - Settings storage follows data minimisation (GDPR Article 5(1)(c)) and data protection by default (GDPR Article 25): user settings are private to the person.
