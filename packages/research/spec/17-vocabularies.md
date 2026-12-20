@@ -7,10 +7,10 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | Step | What | State |
 | --- | --- | --- |
 | 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
-| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | planned |
-| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | planned |
-| 4 | Tree views from the graph through container pages | planned |
-| 5 | SKOS export | planned |
+| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
+| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
+| 4 | Tree views from the graph through container pages | built |
+| 5 | SKOS export | built |
 
 ## A vocabulary is a workspace
 
@@ -42,9 +42,72 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - They are ordered home vocabulary first, then references in their order.
 - When there is more than one, a picker shows each with its qualifier and definition. A pick by Claude is saved as not checked.
 
+## Crosswalks
+
+- A crosswalk is the set of links between the concepts of two vocabularies.
+- Each link is a `relations` record kept in the first concept's vocabulary. Its ends sit in different vocabularies.
+- "maps to" carries one of the five SKOS strengths.
+- "differs from" marks a false friend: the same word with a different meaning. It needs a reason in `why`.
+- Two concepts in different vocabularies that share a name or other name are a pair to check. Each pair is mapped, a false friend, or not reviewed.
+- One link per pair: a new choice replaces the old link.
+- The Crosswalk, opened from the Library, shows the links between two chosen vocabularies. It lists the pairs to check with Same meaning and Different meaning buttons, and has a form to add any link.
+- The word picker warns when a word has false friends or unreviewed pairs among the workspace's vocabularies.
+- Only someone who may edit the first vocabulary may add or change its links.
+
+## Link rules
+
+- Each rule says which kinds a verb may join: its domain (from) and range (to).
+- implements: from a policy, control, process, procedure, workflow, guideline, document or standard, to a standard, framework, document, policy, guideline or process.
+- satisfies: from a control, procedure, process, policy or workflow, to a standard, framework, document, policy or guideline.
+- governs: from a policy, standard, framework, guideline or document, to a process, procedure, workflow or control.
+- The reverse verbs (is implemented by, is satisfied by, is governed by) swap the two lists.
+- A rule is checked only when one end is a research kind or a document. Other links are free.
+- A sub-kind counts as its parent kind. A workspace's model kinds may name a `parent`.
+- "is a kind of" is generic: it joins things of one kind (ISO 1087 generic relation; SKOS broaderGeneric).
+- "is part of" is partitive: it may join different kinds.
+- A loop in "is a kind of" or "is part of" breaks a rule. So does linking the same pair with both.
+
+### Warn in draft, block Confirm
+
+- A broken rule is a warning while a link is a draft. Claude's add-link answer names it.
+- Link rules, on Master data, lists each broken rule with its reason.
+- Confirm on a link, or on an item with such a link, is refused until the link is fixed or explained.
+- A person explains an exception in Link rules. It is kept on the link as `ontoWhy`.
+- The check runs in the save check (`guardWrite`), so a Claude tool meets it too.
+
+## Research kinds
+
+- A workspace adds the research kinds in one step from Link rules: standard, framework, policy, control, guideline, process, procedure and workflow.
+- Each kind has a meaning and typed fields. For example, a control has type, mode and how often; a policy has approved by, in force from, next review and state.
+- Each kind has a one-letter reference prefix (S, F, P, C, G, R, E, W), because item references are one letter and a number.
+- Each kind also has a concept in a shared "Research kinds" vocabulary (`vocab.kit` is `research-kinds`). The workspace reads it as a reference that follows the latest version. So a kind's meaning can be mapped in a crosswalk like any other concept.
+- `get_model` returns the link rules, each kind's parent, and how many links break a rule.
+
+## Trees
+
+- Items and links stay a graph. A tree is only a way to show it.
+- There are two hierarchies: kinds ("is a kind of" and "has kind") and parts ("is part of" and "contains").
+- Something with two parents shows under both, marked "also under".
+- A loop shows once, marked as a loop, and stops there.
+- Items in neither hierarchy are listed as not in a tree.
+- Any container page can show its items as a Tree. The Library shows a vocabulary's tree.
+- `get_tree` gives Claude the same tree as nested names.
+
+## SKOS export
+
+- SKOS export, in the Library, saves one vocabulary as W3C SKOS in Turtle.
+- The vocabulary is a `skos:ConceptScheme` with title, creator, version and source. Its top concepts are those with no parent.
+- Each concept is a `skos:Concept` with preferred and other labels, definition, notation (code) and source.
+- Qualifier, clause and trust status use this app's own properties, as SKOS has none.
+- Kinds and parts both give `skos:broader` and `skos:narrower`. They also give the ISO 25964 generic or partitive form, so the difference survives.
+- Crosswalk matches give the SKOS match property for their strength. A false friend uses this app's own property.
+- Private Obsidian concepts are left out, with a comment saying how many. Links to them are left out too.
+- Each concept's address is a stable URN made from the vocabulary and concept ids.
+
 ## Claude
 
-- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, home first.
+- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, home first. With a word, each candidate lists its crosswalk links, and the answer carries false-friend warnings.
+- `propose_crosswalk` lets Claude propose a link. It is saved as not checked, with `by: claude`.
 - The chat prompt tells Claude to read it before research and to use the home vocabulary's terms.
 
 ## Sharing label

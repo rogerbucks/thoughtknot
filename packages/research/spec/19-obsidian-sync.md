@@ -34,6 +34,11 @@ app's own records and their notes in step.
 - When the zip is saved, each item records what it wrote: `vault` {path, hash, base (the fields), at}. This is one
   change through runOps, with Undo. A declined save records nothing.
 
+- When the workspace has a board, the zip also holds `ThoughtKnot/<workspace>/<workspace> board.md`. It is the board
+  note for Claude chat (23), with each board's layout. Its classification is `Private`.
+- The board note keeps items from Obsidian. The vault is the owner's own, so writing to it is not sharing outside.
+- A read, and a data source over the vault, both skip the board note. It never becomes an item.
+
 ## Reading from the vault
 
 - **Read changes from the vault** takes the vault folder. Only notes with a `tk-id` are read. A note for another

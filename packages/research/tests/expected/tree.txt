@@ -1,0 +1,17 @@
+vocab tree [
+ "Event",
+ "  Incident",
+ "    Breach",
+ "      Data breach also under Privacy event",
+ "  Privacy event",
+ "    Data breach also under Breach",
+ "Loop A also under Loop B",
+ "  Loop B",
+ "    Loop A"
+]
+loops 1 loose Not in a tree: Alert
+collapsed false true
+views ["board","table","list","outline","graph","tree"]
+page tree ["ISMS","  Policy set","    Access policy"]
+claude {"mode":"kind","tree":[{"name":"Event","children":[{"name":"Incident","children":[{"name":"Breach","children":[{"name":"Data breach","alsoUnder":["Privacy event"]}]}]},{"name":"Privacy event","children":[{"name":"Data breach","alsoUnder":["Breach"]}]}]},{"name":"Loop A","alsoUnder":["Loop B"],"children":[{"name":"Loop B","children":[{"name":"Loop A","loop":true}]}]}],"notInTree":1}
+errors []

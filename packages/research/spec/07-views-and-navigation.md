@@ -97,3 +97,13 @@ Standards that apply:
 - The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.
+
+### Sub-pages on the whiteboard
+
+- In Whiteboard mode, each sub-page shows under the page's containers. By default it is a card with its name and
+  counts. Its name opens it. A sub-page shows "Part of" with a link back to its parent.
+- Each sub-page can be shown in place as its own whiteboard, outline, slides or graph. In place, its containers work
+  as on the sub-page itself, so it can be edited there. Rename works there too. The choice is kept per person, in
+  this browser, for each parent and sub-page.
+- New sub-page, or Add an existing page here, makes a page a sub-page of the one on screen. A page cannot be added
+  under its own sub-pages. Move up on a card puts that page one level higher. Each move has Undo.

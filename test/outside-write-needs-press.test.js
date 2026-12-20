@@ -66,13 +66,13 @@ async function served(capabilities) {
 }
 
 describe('the MCP server offers the person-only tools only to a client that shows the page (H-26)', () => {
-  test('a client that shows no page is listed show and present only', async () => {
+  test('a client that shows no page is listed show, present and board only', async () => {
     for (const caps of [undefined, {}, { extensions: {} }, { extensions: { 'io.modelcontextprotocol/ui': {} } }]) {
       const { send } = await served(caps);
       const { tools } = await send('tools/list', {});
       assert.deepEqual(
         tools.map((t) => t.name),
-        ['show', 'present'],
+        ['show', 'present', 'board'],
         JSON.stringify(caps),
       );
     }
@@ -96,12 +96,12 @@ describe('the MCP server offers the person-only tools only to a client that show
     assert.equal(readFileSync(join(folder, 'reader.md'), 'utf8'), before);
   });
 
-  test('a client that shows the page is offered all five, and its page may answer', async () => {
+  test('a client that shows the page is offered all six, and its page may answer', async () => {
     const { send, call } = await served(SHOWS_PAGE);
     const { tools } = await send('tools/list', {});
     assert.deepEqual(
       tools.map((t) => t.name),
-      ['show', 'present', 'decide', 'answer', 'keep'],
+      ['show', 'present', 'decide', 'board', 'answer', 'keep'],
     );
     const d = await call('decide', { note: 'reader.md', ...ASK });
     assert.equal(typeof d._meta[KEY_META], 'string');

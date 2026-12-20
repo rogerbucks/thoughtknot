@@ -197,6 +197,38 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.get_tree && /tree check/.test(txt))
+      return Promise.resolve(tools.get_tree.execute({ vocabulary: 'Security words', mode: 'kind' })).then(function (r) {
+        window.__lastReply = r;
+        return { text: r };
+      });
+    if (tools.get_model && /rules check/.test(txt))
+      return Promise.all([
+        tools.get_model.execute({}),
+        tools.add_relationship.execute({ from: 'Login', label: 'satisfies', to: 'Onboarding', why: 'Test.' }),
+      ]).then(function (r) {
+        var m = JSON.parse(r[0]);
+        window.__lastReply =
+          m.linkRules
+            .map(function (x) {
+              return x.verb;
+            })
+            .join(',') +
+          ' | issues ' +
+          m.openRuleIssues +
+          ' | ' +
+          r[1];
+        return { text: window.__lastReply };
+      });
+    if (tools.propose_crosswalk && /crosswalk check/.test(txt))
+      return tools.propose_crosswalk
+        .execute({ from: 'Event (ISO 27000)', to: 'Event (NIST)', link: 'close', why: 'same idea' })
+        .then(function (a) {
+          return Promise.resolve(tools.get_vocabulary.execute({ word: 'incident' })).then(function (b) {
+            window.__lastReply = a + ' | ' + b;
+            return { text: window.__lastReply };
+          });
+        });
     if (tools.get_vocabulary && /vocab check/.test(txt))
       return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
         function (r) {
@@ -329,6 +361,35 @@ window.__calls = [];
         window.__lastReply = r.join(' | ');
         return { text: window.__lastReply };
       });
+    if (/\[img-analyse\]/.test(txt)) {
+      window.__iaImages = (opts.images || []).map(function (b) {
+        return b.type;
+      });
+      return Promise.resolve({
+        text:
+          'Sure. ' +
+          JSON.stringify({
+            sentiment: {
+              label: 'Positive',
+              tone: 'calm',
+              confidence: 'medium',
+              why: 'Soft colours and a friendly greeting.',
+            },
+            elements: [
+              { name: 'Red panel', where: 'whole picture', box: [0, 0, 100, 100] },
+              { name: 'Greeting', where: 'left middle', box: [5, 40, 60, 140] },
+              { name: 'Bad box', where: 'nowhere', box: ['x', 1, 2, 3] },
+            ],
+            relations: ['The greeting sits on the red panel'],
+            text: 'Hello board',
+            objects: ['panel', '<img src=x onerror=alert(1)>'],
+            data: ['Greeting count: 1'],
+            official: true,
+            status: 'official',
+          }) +
+          ' <script>alert(1)</script>',
+      });
+    }
     if (/\[ink-read\]/.test(txt)) {
       window.__inkImages = (opts.images || []).map(function (b) {
         return b.type;

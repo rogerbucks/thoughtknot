@@ -1,0 +1,20 @@
+section What the picture holds Analyse picture
+sent ["image/png"]
+props {"palette":["#ff0000 70%","#0000ff 30%"],"sentiment":"positive (calm)","layout":["Red panel: whole picture","Greeting: left middle","Bad box: nowhere"],"relations":["The greeting sits on the red panel"],"objects":["panel","<img src=x onerror=alert(1)>"],"data":["Greeting count: 1"],"text":"Hello board"}
+info {"palette":"not checked/page","sentiment":"not checked/claude","layout":"not checked/claude","relations":"not checked/claude","objects":"not checked/claude","data":"not checked/claude","text":"not checked/claude"}
+boxes [{"name":"Red panel","b":[0,0,100,100]},{"name":"Greeting","b":[5,40,60,60]}]
+sentiment detail medium Soft colours and a friendly greeting. true
+nothing official true true
+reopened true 7 0
+provenance This page | Counted from the picture's pixels in this page
+layout boxes drawn 2
+confirmed official u1 true
+edited ["red panel","blue band"] my link you
+again kept official ["red panel","blue band"] my link
+toast 5 findings saved as not checked. Kept as you set: Likely sentiment, Things shown.Undo
+removed true
+undo line Information and data removed. Undo
+undo ["Greeting count: 1"]
+stale 1 true
+linked The picture did not load. true
+errors none
