@@ -1,7 +1,7 @@
 /* ---------- Orphans view: elements no page shows, loose containers and broken records (stream Y, spec/07) ----------
- It is 71b so it loads after 71's ctxAction. The view lists three groups for the open workspace:
- broken records (links, relationships, positions and comments whose other end is gone),
- containers on no page with their notes, and elements placed on no page's board.
+ It is 71b so it loads after 71's ctxAction. The view lists three groups for the open workspace.
+ Broken records are links, relationships, positions and comments whose other end is gone.
+ Then come containers on no page, and elements placed on no page's board.
  Each row can be opened, placed on a page or deleted. Deletes run as one journaled change
  with everything that hangs off them (spec/12), and the toast offers Undo. */
 var ORPH={pick:{}};
