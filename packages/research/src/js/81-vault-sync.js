@@ -15,7 +15,7 @@ function vsSave(name,data){var C=window.claude;
 /* writing the zip; each item then remembers what the vault holds */
 /* the workspace's boards as one note with their layout, for Claude chat. The vault is the owner's own: nothing is held. */
 function vsBoard(){if(typeof bnText!=='function'||typeof bnBoards!=='function')return null;var got=bnBoards({kind:'workspace'},{keepHeld:true});
- return got&&got.boards&&got.boards.length?{path:'ThoughtKnot/'+vtFile(T.name)+'/'+vtFile(T.name)+' board.md',text:bnText(got,{classification:'Private'})}:null}
+ return got&&got.boards&&got.boards.length?{path:'ThoughtKnot/'+vtFile(T.name)+'/'+vtFile(T.name)+' board.md',text:bnText(got,{classification:'Confidential'})}:null}
 function vsWrite(){var N=vsNotes();if(!N.length)throw new Error('This workspace has no items to write yet.');var B=vsBoard();
  return vsSave(vtFile(T.name)+' - Obsidian.zip',vtZip(B?N.concat([B]):N)).then(function(ok){if(!ok)return;
   var ops=N.map(function(n){var f=vtFields(n.it);return opUpd('items',n.it,{vault:{path:n.path,hash:vtHash(f),base:f,at:now()}})});
