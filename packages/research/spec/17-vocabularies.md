@@ -52,6 +52,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - Public sources may be shared and exported freely.
 - A concept from Obsidian (`ext.feed` of an Obsidian data source), or any concept in an Obsidian vocabulary, is private. It is held back from export and from sharing until the owner releases it (`vocab.released`, or `released` on the concept).
 - Export says how many records it held back.
+- An item read from an Obsidian vault follows the vault privacy rule instead (spec/19). It is cleared item by item, and Export reports it there.
 
 ## Roles
 
