@@ -1,0 +1,6 @@
+- Draw two boxes, writing, two arrows (one to an existing note) and a stray line
+- the eraser rubs out the stray line, Undo and again
+- the preview names B1, B2, the L1 label and the link to the existing note with the words Claude read from one PNG
+- unticking B2 refuses its links and writes nothing
+- Add to board makes the notes at the drawn place and size and the links, and removes the strokes
+- one Undo takes it all back.

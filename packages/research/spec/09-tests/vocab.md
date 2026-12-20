@@ -1,0 +1,10 @@
+- The Library lists each vocabulary with owner, version, source label and concept count
+- Use as home and Add as reference save `topic.vocabs`
+- the picker puts the home concept first
+- an item's Means links it to a concept
+- a version change waits in Upgrades waiting with the concepts this workspace uses, and Approve takes the new version
+- `get_vocabulary` returns candidates home first
+- an Obsidian concept is labelled private and held back from export
+- a quote over 400 characters is refused
+- a viewer's change is refused
+- a new vocabulary's first owner is its maker.

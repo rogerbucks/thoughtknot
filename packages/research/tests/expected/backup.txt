@@ -1,0 +1,11 @@
+file true format thoughtknot-backup items 4 keeps rev 3
+refused ["That file is not a ThoughtKnot backup.","That file is not a ThoughtKnot backup (it is not JSON).","That backup is from a newer version of the app. Update the app first."]
+filtered [1,3,"items"]
+other user That backup belongs to someone else, so it cannot be restored here.
+plan add,change,remove; with remove [2,1,0,1]
+after restore {"i1":true,"i2":"Policy v2","i2rev":5,"i2status":"official","i3":"official","i4":"not checked","i9":true,"journal":[]}
+after undo false Policy v3
+snapshots 1 true
+snapshot loads items 3
+dialog lists 1
+errors []

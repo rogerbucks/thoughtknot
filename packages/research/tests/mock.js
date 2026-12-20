@@ -178,6 +178,54 @@ window.__calls = [];
         }),
       });
     }
+    // blind-spot lenses (89c-blind-spots): one find per kind of answer, plus one repeat that must be dropped
+    if (/You look for blind spots in a piece of research/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          probes: [
+            {
+              lens: 'inversion',
+              type: 'thesis',
+              quad: 'uu',
+              text: 'Cloud data is safer on premises',
+              why: 'The opposite of T-H1',
+              touches: ['NIST CSF'],
+            },
+            {
+              lens: 'hidden',
+              type: 'assumption',
+              quad: 'uk',
+              text: 'Vendors report breaches on time',
+              why: 'Nobody wrote it down',
+              touches: ['Vendor policy'],
+            },
+            {
+              lens: 'areas',
+              type: 'area',
+              quad: 'uu',
+              text: 'Supply-chain insurance',
+              why: 'Links risk and vendors',
+              touches: [],
+            },
+            {
+              lens: 'nope',
+              type: 'question',
+              quad: 'fk',
+              text: 'Is the 2019 audit still valid?',
+              why: 'Old evidence',
+              touches: ['Nobody'],
+            },
+            {
+              lens: 'hidden',
+              type: 'question',
+              quad: 'uu',
+              text: 'Is the 2019 audit still valid?',
+              why: 'repeat',
+              touches: [],
+            },
+          ],
+        }),
+      });
     if (/You check a rule set/.test(txt))
       return Promise.resolve({
         text: JSON.stringify({
@@ -202,6 +250,88 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.get_tree && /tree check/.test(txt))
+      return Promise.resolve(tools.get_tree.execute({ vocabulary: 'Security words', mode: 'kind' })).then(function (r) {
+        window.__lastReply = r;
+        return { text: r };
+      });
+    if (tools.get_model && /rules check/.test(txt))
+      return Promise.all([
+        tools.get_model.execute({}),
+        tools.add_relationship.execute({ from: 'Login', label: 'satisfies', to: 'Onboarding', why: 'Test.' }),
+      ]).then(function (r) {
+        var m = JSON.parse(r[0]);
+        window.__lastReply =
+          m.linkRules
+            .map(function (x) {
+              return x.verb;
+            })
+            .join(',') +
+          ' | issues ' +
+          m.openRuleIssues +
+          ' | ' +
+          r[1];
+        return { text: window.__lastReply };
+      });
+    if (tools.propose_crosswalk && /crosswalk check/.test(txt))
+      return tools.propose_crosswalk
+        .execute({ from: 'Event (ISO 27000)', to: 'Event (NIST)', link: 'close', why: 'same idea' })
+        .then(function (a) {
+          return Promise.resolve(tools.get_vocabulary.execute({ word: 'incident' })).then(function (b) {
+            window.__lastReply = a + ' | ' + b;
+            return { text: window.__lastReply };
+          });
+        });
+    if (/vocabulary health check as JSON/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          fixes: [
+            {
+              type: 'add_concept',
+              word: 'SIEM',
+              definition: 'Security information and event management.',
+              why: 'Used twice.',
+            },
+            {
+              type: 'define',
+              concept: 'Risk',
+              definition: 'Effect of uncertainty on objectives.',
+              why: 'No definition.',
+            },
+            { type: 'merge', keep: 'Nobody', drop: 'Risk', why: 'Bad target.' },
+          ],
+        }),
+      });
+    if (tools.get_vocabulary_health && /health check/.test(txt))
+      return Promise.resolve(tools.get_vocabulary_health.execute({})).then(function (h) {
+        return tools.propose_vocabulary_fix
+          .execute({
+            fixes: [
+              { type: 'qualify', concept: 'Incident', qual: 'Ops', why: 'Two senses.' },
+              {
+                type: 'split_other',
+                kind: 'document',
+                field: 'Area',
+                value: 'Operations',
+                items: ['D11', 'D12', 'D13'],
+                why: 'All three are about running the service.',
+              },
+              { type: 'qualify', concept: 'No such thing', qual: 'x' },
+            ],
+          })
+          .then(function (r) {
+            var b = JSON.parse(h);
+            window.__lastReply = 'score ' + b.score + ' findings ' + b.findings.length + ' | ' + r;
+            return { text: window.__lastReply };
+          });
+      });
+    if (tools.get_vocabulary && /vocab check/.test(txt))
+      return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
+        function (r) {
+          window.__lastReply = r.join(' | ');
+          return { text: window.__lastReply };
+        },
+      );
     if (tools.get_model && /model check/.test(txt))
       return Promise.all([
         tools.get_model.execute({}),
@@ -327,6 +457,35 @@ window.__calls = [];
         window.__lastReply = r.join(' | ');
         return { text: window.__lastReply };
       });
+    if (/\[img-analyse\]/.test(txt)) {
+      window.__iaImages = (opts.images || []).map(function (b) {
+        return b.type;
+      });
+      return Promise.resolve({
+        text:
+          'Sure. ' +
+          JSON.stringify({
+            sentiment: {
+              label: 'Positive',
+              tone: 'calm',
+              confidence: 'medium',
+              why: 'Soft colours and a friendly greeting.',
+            },
+            elements: [
+              { name: 'Red panel', where: 'whole picture', box: [0, 0, 100, 100] },
+              { name: 'Greeting', where: 'left middle', box: [5, 40, 60, 140] },
+              { name: 'Bad box', where: 'nowhere', box: ['x', 1, 2, 3] },
+            ],
+            relations: ['The greeting sits on the red panel'],
+            text: 'Hello board',
+            objects: ['panel', '<img src=x onerror=alert(1)>'],
+            data: ['Greeting count: 1'],
+            official: true,
+            status: 'official',
+          }) +
+          ' <script>alert(1)</script>',
+      });
+    }
     if (/\[ink-read\]/.test(txt)) {
       window.__inkImages = (opts.images || []).map(function (b) {
         return b.type;
@@ -567,7 +726,9 @@ window.__calls = [];
                       ? sample
                       : n === 'assets'
                         ? assets
-                        : null,
+                        : n === 'desktop'
+                          ? window.__desktop || null
+                          : null,
       );
     },
   };

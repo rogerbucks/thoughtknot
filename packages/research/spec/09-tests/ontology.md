@@ -1,0 +1,7 @@
+- Add research kinds adds the eight kinds with their fields and a Research kinds vocabulary of eight concepts that the workspace reads
+- Master data offers Add for each
+- a link from a term with governs is listed with its reason
+- so are a process that is a kind of a policy, and a loop in is part of
+- Confirm on an item with a broken link is refused until a person explains it, then works
+- a sub-kind of standard meets the satisfies rule
+- Claude reads the rules in get_model and its draft link gets a warning.

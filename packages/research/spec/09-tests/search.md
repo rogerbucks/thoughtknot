@@ -1,0 +1,8 @@
+- Search tab
+- Exact in this workspace with highlights
+- a quoted phrase
+- the whole app adds another workspace's match and never a shared-in-part stub's record
+- page, page and subpages, and linked pages each widen the results as defined
+- Ask Claude sends only in-scope records and drops a made-up ref
+- opening a result in another workspace switches to it
+- Search this page scopes to that page and its subpages.

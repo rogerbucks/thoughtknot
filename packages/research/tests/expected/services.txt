@@ -9,6 +9,9 @@ Allow Your connector "Fastmail"? -> refused: Your connector "Fastmail" was not a
 settings lists ["Web search through Claude Remove"]
 saved after remove []
 Allow Web search through Claude? -> refused: Web search through Claude was not allowed, so nothing was sent.
+Allow Web search through Claude? -> sent
+toast Allowed this time, but your choice was not saved. It will ask again.
+Allow Web search through Claude? -> refused: Web search through Claude was not allowed, so nothing was sent.
 first [ 'Allow Web search through Claude?' ]
 second [ 'Allow Your connector "Fastmail"?' ]
 both {"web":"sent","conn":"refused"} export still open true
