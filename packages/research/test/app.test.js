@@ -26,6 +26,7 @@ export const steady = (out) =>
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
 // test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
 // research_app_claude_skill. test_research_app_own_requirements proves research_app_own_requirements.
+// test_research_app_spec_standalone proves research_app_spec_standalone.
 describe('the research app', () => {
   test('app/index.html is generated, not committed, and is what src/ builds', () => {
     const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
@@ -79,6 +80,25 @@ describe('the research app', () => {
     );
     assert.match(readFileSync(join(HERE, 'src/js/46-docs.js'), 'utf8'), /'REQUIREMENTS\.md':'Requirements'/);
   });
+  test('the spec stands alone: no work streams, source modules, repository paths or pull requests', () => {
+    const files = ['SPEC.md', ...readdirSync(join(HERE, 'spec')).map((f) => 'spec/' + f)];
+    const banned = [
+      [/\bstreams? [A-Z]\b/, 'a work-stream letter'],
+      [/\b\d\d-[a-z][a-z-]*(\.js|`)/, 'a source module'],
+      [/\b(src|tests?|apps|packages)\/|\b(BACKLOG|DEVELOPING)\.md|check_spec|build\.(py|mjs)/, 'a repository path'],
+      [/\bPR #?\d+|pull request #?\d+/i, 'a pull request'],
+    ];
+    const found = [];
+    for (const f of files) {
+      readFileSync(join(HERE, f), 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          for (const [re, what] of banned) if (re.test(line)) found.push(`${f}:${i + 1} names ${what}`);
+        });
+    }
+    assert.deepEqual(found, []);
+  });
+
   test('the Obsidian sync core runs on its own, so the Obsidian plugin can load the same file', () => {
     const src = readFileSync(join(HERE, 'src/js/80-vault-core.js'), 'utf8');
     const vt = new Function(`${src}; return { vtNote, vtRead, vtMerge, vtHash, vtFields, vtZip, vtCrc };`)();

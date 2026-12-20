@@ -77,7 +77,7 @@ const ASK = {
 };
 
 describe('mcp_app: show, present and decide, each linked to its ui:// page', () => {
-  test('the server lists the three tools for the model, each linked to the page, and serves the page', async () => {
+  test('the server lists its tools for the model, each linked to the page, and serves the page', async () => {
     const { server } = await served();
     const init = await server.handle({
       jsonrpc: '2.0',
@@ -90,7 +90,7 @@ describe('mcp_app: show, present and decide, each linked to its ui:// page', () 
     const forModel = tools.filter((t) => !t._meta.ui.visibility);
     assert.deepEqual(
       forModel.map((t) => t.name),
-      ['show', 'present', 'decide'],
+      ['show', 'present', 'decide', 'board'],
     );
     for (const t of tools) assert.equal(t._meta.ui.resourceUri, PAGE_URI);
     const read = (await server.handle({ jsonrpc: '2.0', id: 3, method: 'resources/read', params: { uri: PAGE_URI } }))

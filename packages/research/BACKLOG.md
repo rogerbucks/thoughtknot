@@ -12,6 +12,7 @@ the owner's to-do list. Done rows are removed. Last updated 20 December 2026, st
 | Medium | Split and merge workspaces: live check inside Claude. Built: Split or merge button, preview, crossing-relationship choices, duplicate flags (dupOf plus a .Plan row) and Undo | Built and tested against a mock runtime only | Open (stream F, built; needs the live check) |
 | Medium | Workspace data sources: connect Obsidian vaults, web pages and third-party apps as the foundation of a research workspace, with saved views, search filters and sub-folders choosing what comes in. Imported records keep a link to where they came from and start as not checked | A workspace should start from what the owner already has, not a blank page | Open (stream G) |
 | Medium | Live check in Chrome of this release: groups in groups, spatial view, mentions, rule fix, side bar, live artifact embeds | Built and tested against a mock runtime; embeds only run inside Claude | Open (stream C) |
+| Medium | Methods the research uses: live check in Chrome. Built: standards, frameworks, policies, processes, procedures and workflows used as steps to follow, criteria to check against or a lens, with steps, evidence, Confirm and Claude's method tools (spec/24). Next: methods per page, evidence by picker, board badges | The owner asked for these as items used as part of research, not only items researched | Built, live check open |
 | Low | Browser test for the one-click rule fix | The fix runs after a Claude check, which the mock does not return yet | Open (stream C) |
 
 ## Data model layers (stream O)
@@ -71,6 +72,50 @@ Both need deep research before they are built. A first-pass design is in place s
 
 **Defined terms system.** A glossary of key terms for standards, frameworks and processes that every research run uses. Options: terms per workspace (today; they drift), one app-wide glossary (one meaning cannot fit every context), a core glossary with workspace overrides, or concept-based entries (ISO 704 and ISO 1087). Proposal: a core glossary built the concept way. Each concept has a preferred name, synonyms, and definitions credited to their source (owner, version, clause) with trust labels. A workspace inherits the core, adds its own terms, and overrides by choosing which definition it prefers, never by copying text. Claude reads the glossary before research, links terms in findings, and proposes new terms as not checked. The core glossary is private unless shared.
 
+### Vocabulary library and mappings (decided)
+
+**Decided by the owner on 20 Dec 2026: a vocabulary library joined by mappings.** This replaces the core glossary proposal above, because businesses use the same words in different ways. Not built until the owner says go.
+
+- Library: named vocabularies (SKOS concept schemes), such as one per standard or per business. Each has an owner, a version and a source, and is private unless shared.
+- A workspace has one home vocabulary plus read-only reference vocabularies. The home one wins when a word is in both.
+- Crosswalks reuse "maps to" with the five strengths. Claude drafts them as not checked, and the owner confirms.
+- One word with two meanings is two concepts with a qualifier, such as "Incident (ISO 27035)". Look-alikes get a "false friend" warning. A picker settles ambiguous words, home vocabulary first; Claude's picks are not checked.
+- Definitions are a short quote plus the clause reference, never the full copyrighted text.
+- Versions: no manual pinning. Each referenced vocabulary follows a policy: Follow latest, Upgrade on review (the default) or Fixed. Upgrade on review proposes the new version with an impact list for the owner to approve. The Library shows one "Upgrades waiting" list.
+- An ontology rule break warns while drafting and blocks Confirm until it is fixed or explained.
+- Stored as a graph. Trees are views through container pages, and a concept may have several parents.
+- Roles per vocabulary: owners approve, allowed editors draft, viewers read and comment. Named editors need sharing by named person, which the app does not have yet (sharing is by role).
+- Every term keeps its source, date and who or what imported it. Public sources can be shared freely. Anything from Obsidian is private and blocked from share and export until the owner releases it.
+- Seed from public vocabularies (such as the NIST glossary) and Obsidian glossary notes, all not checked.
+- Views: Library and Crosswalk. Still offered as separate layers: "is a kind of" with a Tree view, verb domain and range with sub-kinds, and SKOS export.
+
+### Research kinds for standards and process (decided)
+
+The owner asked on 20 Dec 2026 for these to be first-class kinds used in research: standard, framework, policy, control, guideline, process, procedure and workflow.
+
+- Each kind gets its own typed fields, such as issuer, edition and status for a standard.
+- Link rules say which verbs fit which kinds. For example, a procedure implements a process, and a control satisfies a requirement.
+- Each kind has a concept in the vocabulary library, so its meaning can be mapped across vocabularies.
+- Built with the ontology rules (module 75).
+
+### Vocabulary health check (decided)
+
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps.
+
+| Signal | Suggestion |
+| --- | --- |
+| A word used in notes or findings is not in the glossary | Add term? |
+| One word is used with several meanings | Split and qualify? |
+| Near-duplicate items are not linked | Same as? |
+| A category is overcrowded or empty | Split or retire? |
+| The share of Other or uncategorised items is rising | New category? |
+| "related" or "references" is overused | Use a specific link? |
+| Crosswalk coverage of a reference standard is low | Map these terms? |
+| A source is superseded by a new edition | Feeds Upgrades waiting |
+| A search finds nothing | Missing synonym? |
+
+Every fix is a Claude proposal marked not checked. Only the owner's Confirm applies it.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:
@@ -97,6 +142,7 @@ This app already has: board, table, list, indented list, graph, Kanban and spati
 Built: module `50-page-modes`, spec 07 "Page modes". Every page opens in **whiteboard** view. Two more views of the same page sit one click away:
 
 - **Outline:** the page's contents and its sub-pages as an indented outline, built from the page, never kept apart.
+- **Sub-pages on the whiteboard:** built (owner's to-do). Each sub-page shows on its parent's whiteboard as a card or in any page mode, editable in place. A sub-page links back to its parent. Adding a page here makes it a sub-page, with Undo.
 - **Slides:** the page, then each sub-page in order, one slide at a time, to review all content in sequence (owner's ask). Next: slides for a published set of pages (a shared selection), and one slide per container on very full pages.
 - **Graph:** where the page links to, and what sits just outside its sphere of influence. It is drawn as a radial or
   ego view around the page (see Radial and Ego below).
@@ -171,6 +217,7 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | I. The app's own docs inside the app | Show ThoughtKnot's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes as read-only pages inside the app, next to How it works. Embed them at build time from the repo, the same way the standard is embedded, so the app and GitHub always agree. Plain links between them, and search through the navigator | `build.py` (embed), a new docs view module, navigator entries in `26-navigator` | After the move to the thoughtknot repo |
 | J. One view at a time, one navigator | The main area shows a single view at a time: a whiteboard, a document, a table and so on. That one view can be a page that embeds other elements and subpages, shown inline as part of the page. Whiteboards and other elements can be embedded in a page. Every element has a built-in Focus action that expands it into the single view to edit (Back returns to the page), and inline editing in the page stays available, as stream D built it. The left navigator becomes the app's one overall navigation: workspaces, pages, containers, content and every view (Overview, Board, Research, Review, Settings and so on). It replaces the top tabs, which go or shrink to a one-line title bar. The minimap stays as a side panel, not a second view | `90-shell` (view routing), `21-pages-containers` (embeds), `20-board` (preview mode), `32-sidebar`, `26-navigator`, top tabs in `shell.html` | After the move; with A's routing and H |
 | K. Images and SVG | Built: upload, link, drop or paste images and SVG onto any board; Focus view with crop, size fields, name and description; edit an SVG's text and colours; thumbnails under a board shown as another view. Rules as built: spec/05-board.md. Follow-ups: images in tidy, the minimap and snapping; images in exports; the live app must declare the `assets` capability for uploads | new `42-images`, one wrapper at the end of `21` and `25`, `styles.css` | Any |
+| K2. What a picture holds | Built: Analyse picture reads likely sentiment, layout (with boxes) and relations, words, things and data through Claude, and counts the palette from the pixels; each finding is an image property marked not checked with provenance, and the owner confirms, edits or removes it. Rules: spec/22-image-analysis.md. Follow-ups: analyse every image on a board in one go; turn found data into items; suggest alt text from the words found | new `84-image-analysis`, `styles.css`, `tests/mock.js` | After K |
 | Q. Freehand drawing to structured data | Built: draw on any board with pen, touch or mouse, erase, clear; Turn drawing into notes finds boxes, arrows and writing from the geometry, Claude reads the words from a picture, and a checked preview adds notes and board links in one step with one Undo and roll-back on failure. Rules as built: spec/14-freehand-drawing.md. Follow-ups: lasso to convert part of a drawing; shapes other than boxes (circles as a different kind); moving strokes with their notes | new `70-ink`, `styles.css` | After K |
 | L. Comments anywhere | Comment on the board, a page, an element or a row. Show each comment as an icon, a title link or a full card, set per comment or for a page or workspace. Icon and link show the comment on hover or long press | `24-comments`, new `43-comment-views` | With H, J |
 | M. Scoped search | Search the whole app, a workspace, a page, a page and its subpages, and optionally linked pages. Exact mode (words and phrases across text, comments and sources, highlighted) and AI mode (Claude answers from the content in scope, each claim linked to its item). Results respect private storage | new `44-search`, a navigator entry | After J |
@@ -182,5 +229,6 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | V. Capture thoughts | Built: speak or type a train of thought from anywhere (+ Thought, Alt+N). The words are kept as they were in a private Inbox record with a .Plan to-do. While the app is open, Claude breaks each one down in the background into pages, items, questions, to-dos and notes, all not checked, with Undo. Next: a capture tool in the ThoughtKnot connector so Claude chat and the Claude mobile app can add captures; anchor the to-do with stream N's `at` once N merges; declare `dictation` on the live artifact | new `47-capture`, a mock dictation in `tests/mock.js` | With N; the connector step with the ThoughtKnot move |
 | X. Navigator actions | Built: drag and drop pages and containers in the side bar tree, with the copy key to copy; Cut, Copy, Paste, Duplicate, Move to, Copy to, reorder and rename from the row menu and keys; Undo on every change. Next: drag elements from the tree onto a board, and multi-select rows | `71a-nav-actions`, row keys in `32-sidebar` | After J and the context menu |
 | S. Obsidian sync | Built: write a workspace as notes (zip), read them back field by field, clashes a person settles, content from Obsidian kept inside until the owner clears it (spec/19). Next: the Obsidian plugin in `packages/obsidian` loads `80-vault-core.js` and syncs the ThoughtKnot folder in place, with no zip | `80-vault-core`, `81-vault-sync`, `82-vault-privacy` | All |
+| Y. Orphans | Built: a view listing broken records, containers on no page and elements on no page, to place on a page or delete with Undo. Next: Claude suggests which page an orphan belongs on | `71b-orphans`, a label in `32-sidebar` | After X |
 | C. Live check and test data | Chrome check of this release, rule-fix test, live test topic findings | `tests/`, app data only | A, B |
 | the owner | Share the app for a two-person test (after P); delete the old account skill | none | any time |
