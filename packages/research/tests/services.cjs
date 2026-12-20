@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -18,7 +18,7 @@ const fs = require('fs'),
   });
   await p.goto('file://' + OUT + '/index.html#overview');
   await p.waitForFunction(() => window.__svc);
-  await p.waitForTimeout(300);
+  await loaded(p);
   // start a call, then answer the question it raises (or none)
   const call = async (expr, answer) => {
     await p.evaluate((e) => {
@@ -73,7 +73,7 @@ const fs = require('fs'),
   await call('__svc.sample({webSearch:true})', "Don't allow");
   // two questions at once, over an open dialog: one shows at a time, and the open dialog stays
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(400);
+  await loaded(p);
   await p.click('button:text-is("Export")');
   await p.waitForSelector('dialog#dlg[open]');
   await p.evaluate(() => {

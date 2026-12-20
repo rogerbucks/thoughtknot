@@ -1,5 +1,5 @@
 // Stream J: one navigation (side bar lists every view, top tabs hidden by default) and Focus.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -16,8 +16,8 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
-  // seed only once the app has loaded its workspace, or its first load can replace the seeded records
-  await p.waitForSelector('#sidebody a:text-is("Overview")');
+  // seed only once the app has loaded its workspace and named it in the address
+  await loaded(p);
   await p.evaluate(() => {
     const S = __store;
     S.containers = { c1: { topic: 't1', name: 'Risk table', kind: 'table', filter: {} } };
