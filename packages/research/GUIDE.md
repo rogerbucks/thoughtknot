@@ -8,8 +8,8 @@ that is Phase 4 of the move (spec section 81).
 
 - **Sources:** `src/shell.html`, `src/styles.css` and the modules in `src/js`. `build.mjs` joins the modules in name
   order inside one closure. So no module stands alone, and none is linted until it is TypeScript.
-- **The page:** `node packages/research/build.mjs` writes `app/index.html`. `--check` fails when it is stale. Never edit
-  the page by hand. On a merge conflict in it, take either side and build again.
+- **The page:** `node packages/research/build.mjs` writes `app/index.html`. It is generated and never committed, so
+  branches never conflict on it. Build it before you publish or run one scenario on its own.
 - **The standard:** `standard/SKILL.md`. The build embeds it word for word. `python3 rebuild.py --check` fails when the
   app or `board.json` gives another version.
 - **Module numbers** set the load order. `00-core.js` opens the closure and `90-shell.js` closes it. New view modules

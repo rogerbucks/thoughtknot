@@ -1,4 +1,4 @@
-// The research app's own checks (packages/research). The built page must be what src/ builds. The standard, the app
+// The research app's own checks (packages/research). The built page is generated, never committed. The standard, the app
 // and the board must agree (rebuild.py --check), and the generator's unit tests must pass. Each browser scenario in
 // tests/ must print what tests/expected/ holds. The scenarios drive the built page over a mock of the artifact
 // runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
@@ -9,7 +9,7 @@ import { promisify } from 'node:util';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build, TARGET } from '../build.mjs';
+import { build, ensureBuilt, TARGET } from '../build.mjs';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -25,11 +25,14 @@ export const steady = (out) =>
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
 // test_research_app_scenarios proves research_app_scenarios.
 describe('the research app', () => {
-  test('app/index.html is what src/ builds', () => {
-    assert.equal(readFileSync(TARGET, 'utf8'), build(), 'run node packages/research/build.mjs');
+  test('app/index.html is generated, not committed, and is what src/ builds', () => {
+    const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
+    assert.equal(tracked.trim(), '', 'app/index.html is generated: git rm --cached it');
+    assert.equal(readFileSync(ensureBuilt(), 'utf8'), build());
   });
 
   test('the standard, the app and the board agree (rebuild.py --check)', () => {
+    ensureBuilt();
     execFileSync('python3', [join(HERE, 'rebuild.py'), '--check'], { stdio: 'pipe' });
   });
 
@@ -53,6 +56,7 @@ const run = promisify(execFile);
 const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || 4);
 
 describe('the research app in a real browser', { concurrency: SLOTS }, () => {
+  ensureBuilt();
   let chrome, why;
   try {
     chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
