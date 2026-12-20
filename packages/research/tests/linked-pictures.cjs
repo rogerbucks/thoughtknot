@@ -46,8 +46,8 @@ const PNG = Buffer.from(
   const saved = () => p.evaluate(() => Object.keys(((__store['data/users/u1'] || {}).services || {}).allow || {}));
   const asked = async (answer) => {
     await p.waitForTimeout(300);
-    const q = (await p.isVisible('dialog .svcask')) ? await p.textContent('dialog h2') : 'no question';
-    if (answer) await p.click(`dialog button:text-is("${answer}")`);
+    const q = (await p.isVisible('dialog.svcdlg')) ? await p.textContent('dialog.svcdlg h2') : 'no question';
+    if (answer) await p.click(`dialog.svcdlg button:text-is("${answer}")`);
     await p.waitForTimeout(400);
     return q;
   };
@@ -95,7 +95,8 @@ const PNG = Buffer.from(
   };
   const before = await count();
   console.log('add asked', await add("Don't allow"));
-  console.log('add refused', await p.textContent('#toast'), (await count()) === before, JSON.stringify(hits));
+  console.log('add refused', await p.textContent('#dlg .ferr'), (await count()) === before, JSON.stringify(hits));
+  await p.click('#dlg button:text-is("Cancel")');
   // 6. Always allow: added, loaded, and kept in the person's list
   await add('Always allow');
   console.log(

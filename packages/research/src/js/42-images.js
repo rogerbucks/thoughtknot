@@ -173,7 +173,7 @@ function imgFocus(m){
  var nm=h('input',{type:'text',value:m.name||'','aria-label':'Name'}),alt=h('textarea',{rows:2,'aria-label':'Description (alt text)'});alt.value=m.alt||'';
  var host=imgBlocked(m);
  if(host)body.append(h('div',{class:'banner imgload'},h('span',{text:'This picture is linked from '+host+'. It is not loaded until you allow that website. '}),
-  btn('Load from '+host,function(){imgLoadSite(host).then(function(){render();imgFocus(imgById(id)||m)},function(e){toast(e.message);imgFocus(imgById(id)||m)})},'primary')));
+  btn('Load from '+host,function(){imgLoadSite(host).then(function(){render();imgFocus(imgById(id)||m)},function(e){toast(e.message)})},'primary')));
  body.append(h('div',{class:'imgstage'},pv),
   h('p',{class:'small mute',text:'Drag on the picture to choose what to keep, or type the crop in per cent. Cropping hides the rest; the original stays saved, so Reset brings it back.'}),
   h('div',{class:'row'},h('label',null,'Left ',fx),h('label',null,'Top ',fy),h('label',null,'Width ',fw),h('label',null,'Height ',fh),
