@@ -197,6 +197,24 @@ window.__calls = [];
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
       });
+    if (tools.get_model && /rules check/.test(txt))
+      return Promise.all([
+        tools.get_model.execute({}),
+        tools.add_relationship.execute({ from: 'Login', label: 'satisfies', to: 'Onboarding', why: 'Test.' }),
+      ]).then(function (r) {
+        var m = JSON.parse(r[0]);
+        window.__lastReply =
+          m.linkRules
+            .map(function (x) {
+              return x.verb;
+            })
+            .join(',') +
+          ' | issues ' +
+          m.openRuleIssues +
+          ' | ' +
+          r[1];
+        return { text: window.__lastReply };
+      });
     if (tools.propose_crosswalk && /crosswalk check/.test(txt))
       return tools.propose_crosswalk
         .execute({ from: 'Event (ISO 27000)', to: 'Event (NIST)', link: 'close', why: 'same idea' })

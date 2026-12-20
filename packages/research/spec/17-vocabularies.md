@@ -8,7 +8,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | --- | --- | --- |
 | 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
 | 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
-| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | planned |
+| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
 | 4 | Tree views from the graph through container pages | planned |
 | 5 | SKOS export | planned |
 
@@ -53,6 +53,35 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - The Crosswalk, opened from the Library, shows the links between two chosen vocabularies. It lists the pairs to check with Same meaning and Different meaning buttons, and has a form to add any link.
 - The word picker warns when a word has false friends or unreviewed pairs among the workspace's vocabularies.
 - Only someone who may edit the first vocabulary may add or change its links.
+
+## Link rules
+
+- Each rule says which kinds a verb may join: its domain (from) and range (to).
+- implements: from a policy, control, process, procedure, workflow, guideline, document or standard, to a standard, framework, document, policy, guideline or process.
+- satisfies: from a control, procedure, process, policy or workflow, to a standard, framework, document, policy or guideline.
+- governs: from a policy, standard, framework, guideline or document, to a process, procedure, workflow or control.
+- The reverse verbs (is implemented by, is satisfied by, is governed by) swap the two lists.
+- A rule is checked only when one end is a research kind or a document. Other links are free.
+- A sub-kind counts as its parent kind. A workspace's model kinds may name a `parent`.
+- "is a kind of" is generic: it joins things of one kind (ISO 1087 generic relation; SKOS broaderGeneric).
+- "is part of" is partitive: it may join different kinds.
+- A loop in "is a kind of" or "is part of" breaks a rule. So does linking the same pair with both.
+
+### Warn in draft, block Confirm
+
+- A broken rule is a warning while a link is a draft. Claude's add-link answer names it.
+- Link rules, on Master data, lists each broken rule with its reason.
+- Confirm on a link, or on an item with such a link, is refused until the link is fixed or explained.
+- A person explains an exception in Link rules. It is kept on the link as `ontoWhy`.
+- The check runs in the save check (`guardWrite`), so a Claude tool meets it too.
+
+## Research kinds
+
+- A workspace adds the research kinds in one step from Link rules: standard, framework, policy, control, guideline, process, procedure and workflow.
+- Each kind has a meaning and typed fields. For example, a control has type, mode and how often; a policy has approved by, in force from, next review and state.
+- Each kind has a one-letter reference prefix (S, F, P, C, G, R, E, W), because item references are one letter and a number.
+- Each kind also has a concept in a shared "Research kinds" vocabulary (`vocab.kit` is `research-kinds`). The workspace reads it as a reference that follows the latest version. So a kind's meaning can be mapped in a crosswalk like any other concept.
+- `get_model` returns the link rules, each kind's parent, and how many links break a rule.
 
 ## Claude
 
