@@ -30,4 +30,4 @@ var RULES=[
 var KINDS=[['document','Documents and standards','D'],['framework','Frameworks and sources','F'],['term','Terms','T']];
 var VERBS=['contains','maps to','implements','supersedes','depends on','references','is part of'];
 var ORDER_WORDS=/\b(then|next|before|after|step|first|second|third|phase|precedes|followed)\b/i;
-var VIEWNAMES=['overview','nav','map','pages','containers','data','research','claude','review','outputs','plan','rules','how'];
+var VIEWNAMES=['overview','nav','map','pages','containers','data','feeds','research','claude','review','outputs','plan','decisions','rules','how'];

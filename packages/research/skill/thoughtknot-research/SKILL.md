@@ -35,6 +35,9 @@ what Claude may write.
 | comments | Comments on any element |
 | outputs | Writing for each audience, with what it was built from |
 | captures | Raw thoughts waiting for the app to break them down |
+| decisions | Decision records: question, options, status, choice, why |
+| feedback | Reviewer panel notes on an item, link or output |
+| feeds | Data sources the app pulls in: Obsidian, web or a connector |
 
 Every record carries `topic` (the workspace id), `createdAt` and `updatedAt`, both in epoch milliseconds.
 

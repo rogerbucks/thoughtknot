@@ -1,0 +1,9 @@
+tab true
+has spec, to-do list, developer notes true spec files true
+opens on Spec index | tables true
+to-do list shows streams true
+search narrows to To-do list
+filtered rows mention it true
+relative link opens a spec file true true
+script tags escaped true
+errors []

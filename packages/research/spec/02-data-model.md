@@ -8,16 +8,19 @@ All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms)
 | items | kind, ref (D1, F2...), name, code, owner, version, asOf, url, impact (High, Medium, Low), status, key (star), own (own suggestion), note, definition (plain-English meaning), aka [other names and acronyms, at most 12], fromNote, verifiedAt, copyOf (when made by copying) |
 | relations | from, to (item ids), label, status, note, strength (for maps to: exact, close, broader, narrower, related), why (the reason for the link), sourceUrl (https source that backs it), by (you or claude) |
 | questions | text, why, state (open, answered, dropped), result {finding, owner, version, date, confidence, couldNot, sources, items, newQuestions}, fstatus |
-| plans | pri, action, why, where, when, status (Open, Proposed), stage (Backlog, Next, Doing, Blocked, Done), note |
+| plans | pri, action, why, where (free-text note), owner (a person's name, free text), when, status (Open, Proposed), stage (Backlog, Next, Doing, Blocked, Done), note, at (the place it is attached to, optional): `{k:'ws'}` workspace; `{k:'page', id, sub}` a page or subpage, `sub: true` covers its subpages too; `{k:'el', id}` an item, note, group or container; `{k:'row', c, id}` a row (item or note id) in table or list container `c`; `{k:'range', from, to}` pages between two pages in page-tree order, both ends included; `{k:'filter', q, name}` a saved page filter, covering every page the Navigator filter `q` matches now or later. Rows without `at` are unattached; the old `where` text stays as a note. An action is open until its stage is Done. |
 | sources | url, title, owner, how (search, confirmed, manual, linked), kind (Claude artifact, Claude Doc, GitHub, Web page), why |
 | reviews | ts, summary, findings [{severity, text, test, where, kind}] |
-| boardels | type: note {text, x, y, w, h (optional size), by (you or claude), uid, itemId or itemIds, url, container, copyOf}; link {from, to, label, container}; group {label, members [ids, may include group ids], container, minW, minH (minimum frame size set by hand)} |
+| boardels | type: note {text, x, y, w, h (optional size), by (you or claude), uid, itemId or itemIds, url, container, copyOf}; link {from, to, label, container}; group {label, members [ids, may include group ids], container, minW, minH (minimum frame size set by hand)}; image {name, alt, x, y, w, h, nw, nh (the picture's own size), crop {x, y, w, h as fractions, or none}, exactly one of svg (text, up to 100 KB), asset + src (asset store id and its address) or url (https link), container, by, uid, copyOf}; ink {pts [x0, y0, x1, y1, ...], col (ink, blue, red or green), w, container, by, uid}. Notes and links made from a drawing carry `fromInk` [stroke ids] |
 | layout | key `<topic>_<item>` or `<topic>_<container>_<item>`; item, container, x, y, w, h (optional size), by (you, auto, claude) |
 | pages | name (leading `.` means internal), parent, at (order), containers [ids], views {containerId: view kind} |
 | containers | name, kind (board, table, list, kanban, spatial), filter {kind, status}; order [row ids], hidden [row ids], tsize {w, h}; spatial: sp {x, y, flipX, flipY, zoom} (an old `swap: true` is read as the two fields swapped), pins {itemId: {x, y}} |
-| comments | target (element id), text, by, uid, mentions [user ids or `claude`], resolved, resolvedBy, resolvedAt |
+| comments | target (element, container, page id, or `main` for the Board tab), text, title?, display? (`icon`, `link`, `card`), pin? (true for a pinned comment), x?, y? (board pins), parent? (root id of a pinned thread), by, uid, mentions [user ids or `claude`], resolved, resolvedBy, resolvedAt. See 13. |
 | outputs | audience (id), name, text, why, builtFrom {items {id: updatedAt}, rels {id: updatedAt}}, audSig (the audience settings it was written for), builtAt, by, publishable |
-| captures | text (the words as captured, never changed), via (voice, typed, chat, claude-app), by, uid, state (new, working, done, failed, undone, reviewed), plan (to-do id), lease {uid, tab, t}, title, summary, other (better-fitting workspace), made [{c (collection), id, at (updatedAt when saved)}], skipped [text], err, doneAt, reviewedAt, undoneAt. Records a breakdown makes carry `cap` (capture id) and `by: claude`; its to-dos carry `capture` |
+| decisions | topic, question, options [{text, pros, cons}], status (open, decided, superseded), choice, why, decidedBy, decidedAt, by (you or claude), supersededBy |
+| feedback | topic, target {type (item, rel or output), id}, targetVer (the target's updatedAt when given), reviewer (panel id), kind (agree, disagree, unclear, missing, wrong), text, at |
+| feeds | topic, name, type (obsidian, web, connector), kind (default kind for what it brings in), filters {folders, exclude, tags, words}, config {urls, ask, server, tool, args}, refresh (manual, daily, weekly), lastRun, lastResult |
+| captures | text (the words as captured, never changed), via (voice, typed, chat, claude-app), by, uid, state (new, working, done, failed, undone, reviewed), plan (to-do id), lease {uid, tab, t}, title, summary, other (better-fitting workspace), made [{c (collection), id, at (updatedAt when saved)}], skipped [text], err, doneAt, reviewedAt, undoneAt. Records a breakdown makes carry `cap` (capture id) and `by: claude`; its to-dos carry `capture`, `at` (the capture) and, for Review, `also` [page anchors] |
 | presence | per user: topic, view, at |
 
 Sharing fields: `sharedBy` (user id) and `sharedAt` on records in the shared store; a topic shared in part has a name-only stub there (`stub: true`). A topic may hold `instance {url, at, sentAt}`, the link to its shared copy for named people. Records in a shared copy carry `syncedAt`.
@@ -34,6 +37,16 @@ Where records live (one place at a time; sharing moves, never copies):
 
 `presence` stays in the shared top level.
 
+Typed fields: a topic's model may hold `fields` {kind: [{id, label, type (text, number, date, percent, select, item, url, bool), values, role}]}, added one by one or from a set (plan, timeline, place, column). An item keeps their values in `f` {field id: value}. A view names the roles it needs (a plan needs start and end) and says why when the items lack them.
+
+Properties: any item may carry `props` {key: value}, free metadata written in the item form as a YAML subset (YAML 1.2 block mappings of scalars, flow lists `[a, b]` and block lists `- a`; no nesting, anchors or multi-line strings). Values keep their type: number, true or false, text, or a list. A key that names one of the kind's typed fields (by id or label, ignoring case) is stored in `f` and checked against the field's type instead, so fields and properties read as one list. Keys that have their own box (name, code, owner, version, asOf, url, note, definition, aka) are refused. Make a field turns a property in use into a typed field, guessing number, true or false, date, link or text from the values, and moves the values. Obsidian frontmatter keys that the import does not map to a box become properties.
+
+Multi-record changes: a data-source run (its items, sources, links and the source's last result) and Make a field (the model and every item's values) are each one change through runOps: every write carries its undo, records get `updatedAt` and the next `rev`, a run that fails part way is rolled back, and a finished one offers Undo.
+
+Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
+
+Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
+
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.
 
 ## Standards that apply
@@ -43,3 +56,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - Items, relationships and vocabulary: W3C SKOS. An item is a `skos:Concept`; contains and is part of map to `skos:narrower` and `skos:broader`; maps to takes its `strength`: exact, close, broader, narrower and related map to `skos:exactMatch`, `skos:closeMatch`, `skos:broadMatch`, `skos:narrowMatch` and `skos:relatedMatch`; with no strength set it reads as `skos:closeMatch`. `definition` is `skos:definition`, `name` is `skos:prefLabel` and each `aka` is a `skos:altLabel`. Exceptions: relationship labels are free text beyond these; trust status and impact are this app's own properties.
 - Sources and confirmation: W3C PROV-O. A source is a `prov:Entity`; how it was found (search, manual, linked) is the generating `prov:Activity`; Confirm is a `prov:wasAttributedTo` to the person, with `verifiedAt` as the time. A relationship's `by` is its `prov:wasAttributedTo` (the person or the AI) and its `sourceUrl` is a `prov:wasDerivedFrom`. Exception: AI search activities are not yet recorded as their own records.
 - Dates: ISO 8601 (`YYYY-MM-DD`) for asOf and verifiedAt. Timestamps are epoch milliseconds.
+
+## Integrity fields and the change journal
+
+- Every record carries `rev` (a whole number, 1 on first save, raised by one on each save) and `updatedAt`. See [12](12-integrity-and-security.md).
+- `data/users/<id>/rb/journal/<job>`: `{label, parts, state: 'running', at}` while a multi-record change runs, with its steps in `<job>_<n>` documents (`{job, n, ops}`; each op is `set`, `upd` or `del` with its `undo`). Removed when the change finishes or is rolled back.

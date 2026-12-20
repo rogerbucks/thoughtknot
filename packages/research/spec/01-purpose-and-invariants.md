@@ -21,6 +21,7 @@ Users: one owner by default; colleagues the owner shares with. Reader preference
 6. **Reviews carry tests.** Every review finding gives a falsifiable test, or it is labelled opinion.
 7. **Private by default.** See section 11.
 8. **The person's layout is sacred.** Positions a person sets are never moved by the app or the AI, except by an explicit tidy that can be undone.
+9. **Data integrity and security are critical.** No feature may break the rules in [12](12-integrity-and-security.md).
 
 ## 3. Concepts
 

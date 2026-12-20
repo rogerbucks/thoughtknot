@@ -4,7 +4,7 @@ relations ["supersedes:my link::claude:Test.:","maps to:my link::claude:Test.:",
 term [["Access control",["AC","access management"],"Limiting who can use what."]]
 data view aka true definition true
 map strength label true why true
-topic model {"kinds":[{"id":"regulation","label":"Regulations","prefix":"R","meaning":"A law or rule set by a regulator."}],"verbs":[{"verb":"is governed by","inverse":"governs","meaning":"","sameKind":false}]}
+topic model {"kinds":[{"id":"regulation","label":"Regulations","prefix":"R","meaning":"A law or rule set by a regulator."}],"verbs":[{"verb":"is governed by","inverse":"governs","meaning":"","sameKind":false}],"fields":{}}
 panel rows 13
 order word refused That implies an order. Use a neutral verb.
 add regulation button true

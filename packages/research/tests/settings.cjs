@@ -42,9 +42,9 @@ const fs = require('fs');
   // settings view
   p = await open({ width: 1366, height: 900 }, '#settings');
   console.log('sections', await p.$$eval('#view h2', (x) => x.map((y) => y.textContent)));
-  const nums = await p.$$('#view input[type=number]');
-  await nums[0].fill('5');
-  await nums[0].press('Tab');
+  const num = p.locator('#view input[type=number]').first();
+  await num.fill('5');
+  await num.press('Tab');
   await p.waitForTimeout(400);
   console.log(
     'workspace cap saved',
@@ -55,7 +55,6 @@ const fs = require('fs');
   console.log('queue says', (await p.textContent('#view')).match(/\d+ of \d+ open/)[0]);
   await p.goto('file://' + OUT + '/index.html#settings');
   await p.waitForSelector('#view select');
-  // a locator retries if the view renders again before the pick
   await p.locator('#view select').nth(1).selectOption('csv');
   await p.waitForTimeout(300);
   await p.goto('file://' + OUT + '/index.html#overview');

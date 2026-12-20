@@ -3,16 +3,16 @@ function save(){try{localStorage.setItem('rb.topic',S.topicId||'')}catch(e){}}
 /* ---------- routing (stream A): the hash records where you are, so browser Back and Forward work.
  Form: view[-t<topic>][-p<page>][-s<selected>], e.g. #pages-tab12-pcd34-sef56. Plain letters, digits
  and hyphens only, as Claude artifacts pass on nothing else. Old links such as #map still work. */
-function go(v){S.view=VIEWNAMES.indexOf(v)>=0?v:'overview';S.focus='';draw();window.scrollTo(0,0)}
+function go(v){S.view=VIEWNAMES.indexOf(v)>=0?v:'overview';S.focus='';S.fc='';draw();window.scrollTo(0,0)}
 function hashId(x){return typeof x==='string'&&/^[A-Za-z0-9]+$/.test(x)}
-function stateHash(){var v=S.view,p=[v];if(hashId(S.topicId))p.push('t'+S.topicId);if(v==='pages'&&hashId(S.page))p.push('p'+S.page);if((v==='map'||v==='pages')&&hashId(S.sel))p.push('s'+S.sel);return p.join('-')}
+function stateHash(){var v=S.view,p=[v];if(hashId(S.topicId))p.push('t'+S.topicId);if(v==='pages'&&hashId(S.page))p.push('p'+S.page);if(v==='pages'&&hashId(S.fc))p.push('f'+S.fc);if((v==='map'||v==='pages')&&hashId(S.sel))p.push('s'+S.sel);return p.join('-')}
 function readHash(){
- var parts=(location.hash||'').slice(1).split('-'),v=parts[0],t='',pg='',sl='';
+ var parts=(location.hash||'').slice(1).split('-'),v=parts[0],t='',pg='',sl='',fc='';
  S.view=VIEWNAMES.indexOf(v)>=0?v:'overview';
- parts.slice(1).forEach(function(x){var k=x.charAt(0),val=x.slice(1);if(!hashId(val))return;if(k==='t')t=val;else if(k==='p')pg=val;else if(k==='s')sl=val});
+ parts.slice(1).forEach(function(x){var k=x.charAt(0),val=x.slice(1);if(!hashId(val))return;if(k==='t')t=val;else if(k==='p')pg=val;else if(k==='s')sl=val;else if(k==='f')fc=val});
  if(t&&t!==S.topicId){S.wantTopic=t;if(S.topics.some(function(x){return x.id===t})){S.topicId=t;save()}}
  if(pg)S.page=pg;
- S.sel=sl;S.hashed=location.hash.slice(1);
+ S.sel=sl;S.fc=fc;S.hashed=location.hash.slice(1);
 }
 /* after every draw: a change you made adds a history entry; one that came from the address
  (Back, Forward, a tab link) or from start-up only rewrites the current entry */
@@ -42,7 +42,7 @@ function draw(){
  var sig=S.topics.map(function(t){return t.id+t.name}).join('|')+'|'+S.topicId;
  if(sig!==S.hsig){S.hsig=sig;var sel=$('#topicSel');sel.replaceChildren.apply(sel,S.topics.slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}).map(function(t){return h('option',{value:t.id,text:t.name})}));sel.value=S.topicId||'';sel.disabled=!S.topics.length}
  var fails=T?checks().filter(function(c){return c.block&&!c.ok}).length:0,oq=T?openQs().length:0;
- var labels={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',plan:'.Plan',rules:'.Rules',how:'How it works',settings:'Settings'};
+ var labels={overview:'Overview',nav:'Navigator',map:'Board',pages:'Pages',containers:'Containers',data:'Master data',feeds:'Data sources',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',plan:'.Plan',decisions:'Decisions',rules:'.Rules',how:'How it works',settings:'Settings',docs:'App docs',search:'Search'};
  var tabs=$('#tabs');tabs.replaceChildren.apply(tabs,VIEWNAMES.map(function(v){
   var b=v==='research'&&oq?h('span',{class:'bd',text:oq}):(v==='review'&&fails?h('span',{class:'bd red',text:fails}):(v==='plan'&&P.length?h('span',{class:'bd',text:P.length}):null));
   return h('a',{href:'#'+v,'aria-current':S.view===v?'page':null},labels[v],b)}));
@@ -55,6 +55,7 @@ function draw(){
  beat();var hn=$('#hereNow');if(hn){var hp=hereNow();hn.textContent=hp.length?'Here now: '+hp.map(function(p){return S.names[p.id]||'Someone'}).join(', '):''}
  if(S.view==='claude'&&ae&&ae.id==='chatIn')return;
  if(S.view==='nav'&&ae&&ae.id==='navq')return;
+ if(S.view==='search'&&ae&&ae.id==='srchq')return;
  if(ae&&ae.id==='sideq'&&S.view!=='map'&&S.view!=='pages'){drawSide();return}
  var y=window.scrollY,root=$('#view');root.replaceChildren(VIEWS[S.view]());window.scrollTo(0,y);
  document.title='ThoughtKnot';drawSide();
@@ -74,10 +75,10 @@ function start(prev){
  if(!C||!C.use){S.dbNull=true;draw();return}
  C.use('db').then(function(db){
   if(!db){S.dbNull=true;draw();return}
-  return startStores(db).then(function(){startSettings();return startPeople()});
+  return startStores(db).then(function(){recoverJournals();startSettings();return startPeople()});
  }).catch(function(){S.dbNull=true;draw()});
  C.use('sample').then(function(sm){
-  S.sample=sm||null;
+  S.sample=sm?aiSample(sm):null;
   if(sm&&sm.limits){return Promise.resolve(sm.limits()).then(function(l){S.limits=l||{}},function(){S.limits={}})}
  }).then(render,render);
 }

@@ -1,0 +1,15 @@
+bad line Properties line 1 is not "key: value".
+own box "owner" has its own box in this form.
+twice "pages" is there twice.
+typed checked Risk must be one of: Low, High.
+ok saved
+stored [{"risk":"High"},{"pages":55,"reviewed":true,"sectors":["energy","health, care"],"auditors":["Alex","Sam"],"note on":"a: b"}]
+row line Risk: High · pages: 55 · reviewed: true · sectors: energy, health, care · auditors: Alex, Sam · note on: a: b
+round trip "pages: 55\nreviewed: true\nsectors: [energy, \"health, care\"]\nauditors: [Alex, Sam]\nnote on: \"a: b\""
+in use ["auditors1Make a field","note on1Make a field","pages1Make a field","reviewed1Make a field","sectors1Make a field"]
+promoted [[["risk","select"],["pages","number"]],{"risk":"High","pages":55},["reviewed","sectors","auditors","note on"]]
+revs [2,2]
+undone [["risk"],{"risk":"High"},["pages","reviewed","sectors","auditors","note on"]]
+heads ["","Name","Kind","Status","Risk","pages","reviewed","sectors","auditors","note on",""]
+cells ["⠇","NIST CSF (CSF)","framework","Not checked","High","55","true","energy, health, care","Alex, Sam","a: b","↑↓Hide+ action"]
+errors []

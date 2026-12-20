@@ -60,5 +60,6 @@ function exportDialog(scope){
  modal('Export',h('div',null,h('p',{text:'Export '+what+'.'}),
   (function(){var pf=typeof userSet==='function'?userSet('exportFmt'):'md';return h('div',{class:'row'},b('Markdown (.md)',function(){return xSave(scope,'md')},pf==='md'),b('Web page (.html)',function(){return xSave(scope,'html')},pf==='html'),b('Table (.csv)',function(){return xSave(scope,'csv')},pf==='csv'))})(),
   h('div',{class:'row',style:'margin-top:8px'},b('Share\u2026 (Notes, Mail, Messages)',function(){return xShare(scope)}),b('Copy as text',function(){xCopyBox(toText(xBlocks(scope)),'Paste into Notes, a doc or a message.')})),
+  typeof sendRow==='function'?sendRow(scope):null,
   h('p',{class:'small mute',text:'To add to a shared Apple Note: Share, choose Notes, then pick the shared note. On the iPhone app, saving a file also opens the share sheet. Trust labels travel with every row, so nothing reads as official unless it is.'})));
 }

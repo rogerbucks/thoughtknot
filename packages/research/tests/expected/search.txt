@@ -1,0 +1,20 @@
+tab true
+workspace 6 matches in workspace Test topic.
+["Linked artifact Logging note on alpha, see gammaLogging note on alpha, see gamma https://claude.ai/x#pages-tt1-ppc","Comment Check the logging period","Item Cloud logging policy OfficialCloud logging policy How logs are kept document","Note Delta logging never linked","Note Gamma logging detail","Note Retention of logging data on beta"]
+marks true
+phrase 1 match in workspace Test topic.
+app 7 matches in all 2 workspaces you can see.
+["Item Logging baseline Not checked in Other workspaceLogging baseline document","Linked artifact Logging note on alpha, see gamma in Test topicLogging note on alpha, see gamma https://claude.ai/x#pages-tt1-ppc","Comment Check the logging period in Test topic","Item Cloud logging policy Official in Test topicCloud logging policy How logs are kept document","Note Delta logging never linked in Test topic","Note Gamma logging detail in Test topic","Note Retention of logging data on beta in Test topic"]
+page 1 match in page Alpha.
+["Linked artifact Logging note on alpha, see gammaLogging note on alpha, see gamma https://claude.ai/x#pages-tt1-ppc"]
+tree 3 matches in page Alpha and its 1 subpage.
+["Linked artifact Logging note on alpha, see gammaLogging note on alpha, see gamma https://claude.ai/x#pages-tt1-ppc","Comment Check the logging period","Note Retention of logging data on beta"]
+linked 4 matches in page Alpha and its 1 subpage, plus 1 linked page.
+["Linked artifact Logging note on alpha, see gammaLogging note on alpha, see gamma https://claude.ai/x#pages-tt1-ppc","Comment Check the logging period","Note Gamma logging detail","Note Retention of logging data on beta"]
+ai Two records cover logging.
+["Linked artifact Logging note on alpha, see gammaMentions logging.","Note Retention of logging data on betaMentions logging.","Note Gamma logging detailMentions logging.","Comment Check the logging periodMentions logging."]
+prompt has delta false other ws false stub false
+app prompt other ws true stub false
+opened #map-tt2
+from page tree pa
+errors []
