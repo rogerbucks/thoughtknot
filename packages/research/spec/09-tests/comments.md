@@ -1,0 +1,12 @@
+- An element comment shown as a card, a board pin as a title link
+- hover shows the popup and leaving hides it
+- tapping the card opens the thread, not the item
+- Show as changes one comment
+- reply in a pinned thread keeps its target
+- dragging a pin moves it without opening it
+- Add comment makes a board pin
+- the workspace setting turns pins into cards
+- a page's own setting, and Comment on this page
+- focus shows the popup and Escape hides it
+- resolve, reopen and delete of a two-comment thread run as one change, with Undo after delete
+- a long-press on a phone shows the popup and opens nothing.

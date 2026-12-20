@@ -339,6 +339,17 @@ add it.
   gave the page alone. Only the person's pick and its reason go into the conversation.
 - A client must say at `initialize` that it draws MCP Apps' pages. Only then is it offered `decide`, `answer` and
   `keep`, or given a key or the view. Any other is refused them with the reason (outside_write_needs_press).
+
+#### The board tool
+
+- `src/mcp-board.ts` — `board` draws a whiteboard kept in a note, with every item where it was put
+  (mcp_app_board). Such a whiteboard is a gql block whose graph line says `BOARD`.
+- It passes the same gate and writes nothing. It picks a board by name when a note holds several.
+- The model is told the board's outline, fenced as data. The page draws it as it draws `show`.
+- The research app's Export writes such a note ("Board note for Claude chat").
+
+#### Not built
+
 - A remote connector, for Claude on the web, on mobile and in Cowork, waits for a security review. None is built.
 
 ## The process, `bin/`

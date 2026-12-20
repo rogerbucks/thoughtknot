@@ -1,3 +1,7 @@
+---
+covers: "The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing, the drag modifier keys, and images and SVG pictures."
+---
+
 # Board behaviour
 
 - Double-click or Add note: a note. Add link: a note that carries an https link and also records a source. Add item: an item.
@@ -36,6 +40,7 @@
 - **On the board.** An image is a box like a note: drag to move, edges to resize (minimum 40 by 30), Option+Shift to copy, arrow keys to nudge, Connect to link it to anything (a board link, never a relationship). Its picture keeps its proportions inside the box. Double-click an edge to fit the height to the picture's proportions (Undo). Single click selects; double-click, or Enter, opens Focus. Images sit beneath notes and items, so notes can annotate a picture. Tidy, the minimap and snapping to images are not included yet: tidy leaves images where they are.
 - **Focus.** One image in a wide dialog (Back or Escape returns to the board): the whole picture with the crop frame; drag on it to choose what to keep, or type left, top, width and height in per cent; Apply crop (the box keeps its width and takes the cropped proportions) or Reset crop. Cropping only hides: the original stays saved. Size on the board: width and height fields with Keep proportions, the keyboard alternative to dragging an edge. Name and description. For an editable SVG: one field per text run and one colour picker per distinct plain colour (attributes, `style` and `<style>` hex colours); saving changes only the words and colours changed and refuses a result over 100 KB. Replace picture, Open the original, Comments, Delete. Every save, replace and delete has Undo; deleting an image and its links is one `runOps` change (spec/12), rolled back in full if a write fails.
 - **Claude follows images too.** Adding, describing, cropping, resizing and editing an image are board events with the name and description, and `get_board` lists images (name, description, kind, source link, cropped or not). Claude does not see the pixels.
+- **What a picture holds.** Focus also offers Analyse picture: likely sentiment, layout, words, things, data and palette, saved as not-checked properties the person confirms ([22](22-image-analysis.md)).
 
 ## Freehand drawing
 

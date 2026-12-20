@@ -1,3 +1,7 @@
+---
+covers: "Comments on the board, pages and elements; icon, title link or card; hover and long-press preview."
+---
+
 # Comments anywhere
 
 People can comment on the board itself, on a page, and on any element (item, note, group or container). Each comment thread shows as an icon, a title link or a card, and a short preview pops up on hover or long-press.

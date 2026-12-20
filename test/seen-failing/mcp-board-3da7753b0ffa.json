@@ -1,0 +1,6 @@
+{
+  "file": "test/mcp-board.test.js",
+  "test": "mcp_app_board: a note’s board drawn in the chat as it was laid out > holds a board to the same gate as every note: above the ceiling, unlabelled, hidden or outside is refused",
+  "seen_failing_first": false,
+  "evidence": "Before the board tool existed every call to it was refused as an unknown tool, so the refusals held at the parent too. The test pins that, once the tool exists, the gate still refuses these notes and tells nothing of them."
+}

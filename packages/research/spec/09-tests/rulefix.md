@@ -1,0 +1,1 @@
+- Rule check finding, Fix adds the workspace rule after the first rule involved and a Proposed `.Plan` row, and shows Fixed.
