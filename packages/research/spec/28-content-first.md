@@ -18,7 +18,8 @@ of the way until the person asks for them, through a toolbar, a menu or the navi
 ## Rules
 
 1. **Lean is the default.** Every screen starts lean. Show all tools brings back every control where it was before.
-2. **The choice is kept per device.** A phone can stay lean while a desktop shows every tool.
+2. **The choice is kept per device.** A phone can stay lean while a desktop shows every tool. Where the browser
+   blocks storage, the choice holds for the visit.
 3. **Three quarters for content.** On a page, the content gets at least 75% of the first screen, on a phone held
    upright and on a desktop.
 4. **One-row header.** The header holds the navigator button, the workspace, quick capture and More. On a phone held
