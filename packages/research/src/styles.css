@@ -176,6 +176,13 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 @media (pointer:coarse){.ctxmenu .ctxi{padding:11px 12px}}
 /* ---------- page modes (50-page-modes): whiteboard, outline, graph ---------- */
 .pmodes{display:flex;gap:6px;flex-wrap:wrap}
+.slnav{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.slide{border:1px solid var(--line);border-radius:12px;padding:20px 24px;min-height:320px;background:var(--panel)}
+.slide:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.slide h3{font:700 24px var(--display);margin:4px 0 12px}
+.slpart{margin:12px 0}.slpart h4{margin:0 0 6px}
+.slnote p{margin:2px 0}
+.slides:fullscreen{background:var(--bg);padding:24px;overflow:auto}
 .pgraph{display:block;width:100%;max-width:640px;height:auto;margin:8px auto}
 .pg-edge{fill:none;stroke:var(--line);stroke-dasharray:4 4}
 .pg-link{stroke:var(--link);stroke-width:1.5}
