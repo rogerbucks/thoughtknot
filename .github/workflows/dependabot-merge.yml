@@ -1,4 +1,4 @@
-name: Dependabot auto-merge
+name: Auto-merge
 
 # Dependabot's pull requests had no owner: on 30 Oct 2026 three sat for three days, one green and unmerged. Every
 # other pull request turns auto-merge on once its full CI run is green (AGENTS.md), so this does the same for
@@ -6,9 +6,11 @@ name: Dependabot auto-merge
 # The gates stay: a version update waits seven days after publication (.github/dependabot.yml), dependency review
 # fails a package with a known advisory, and the lint job checks npm signatures. This checks nothing out and runs
 # no code from the pull request. Pattern: GitHub's "Automate Dependabot with Actions" guide.
+# The owner's own pull requests, once out of draft, get the same: the merge
+# commit then names the bot, not a person, and a red check still waits for a person.
 on:
   pull_request:
-    types: [opened, reopened, synchronize]
+    types: [opened, reopened, synchronize, ready_for_review]
 
 permissions:
   contents: read
@@ -21,7 +23,11 @@ concurrency:
 
 jobs:
   merge:
-    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'rogerbucks/thoughtknot'
+    if: >-
+      github.repository == 'rogerbucks/thoughtknot' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      (github.event.pull_request.user.login == 'dependabot[bot]' ||
+      (github.event.pull_request.user.login == github.repository_owner && !github.event.pull_request.draft))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
