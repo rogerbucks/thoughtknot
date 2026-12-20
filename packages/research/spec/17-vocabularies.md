@@ -4,13 +4,13 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 
 ## Built in steps
 
-| Step | What | Module | State |
-| --- | --- | --- | --- |
-| 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | 73-vocabulary | built |
-| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | 74-crosswalk | built |
-| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | 75-ontology | built |
-| 4 | Tree views from the graph through container pages | a view type (50-69) | planned |
-| 5 | SKOS export | 78-skos | planned |
+| Step | What | State |
+| --- | --- | --- |
+| 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
+| 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
+| 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
+| 4 | Tree views from the graph through container pages | planned |
+| 5 | SKOS export | planned |
 
 ## A vocabulary is a workspace
 
