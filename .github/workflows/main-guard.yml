@@ -57,8 +57,9 @@ jobs:
             for n in $(gh api "repos/$REPO/issues?labels=held-main-red&state=open&per_page=100" --jq '.[] | select(.pull_request) | .number'); do
               # the label stays until auto-merge is back on, so a failed release is tried again next run
               draft=$(gh api "repos/$REPO/pulls/$n" --jq '.draft') || { echo "could not read #$n"; continue; }
+              # GitHub turns auto-merge on only while checks are still to run, so one that went green while held merges now
               if [ "$draft" = false ]; then
-                gh pr merge "$n" --repo "$REPO" --auto --merge || { echo "could not release #$n"; continue; }
+                gh pr merge "$n" --repo "$REPO" --auto --merge || gh pr merge "$n" --repo "$REPO" --merge || { echo "could not release #$n"; continue; }
               fi
               gh api -X DELETE "repos/$REPO/issues/$n/labels/held-main-red" --silent || echo "could not unlabel #$n"
               echo "released #$n"

@@ -67,6 +67,13 @@ describe('the workflow that checks main after each merge and holds auto-merge wh
     assert.doesNotMatch(run, /update-branch/, 'a push with the workflow token starts no check');
   });
 
+  test('a held pull request that went green while held is merged at once, as auto-merge refuses a clean one', () => {
+    const run = runCommands(text).join('\n');
+    const release = run.split('\n').find((l) => /--auto --merge/.test(l)) ?? '';
+    assert.match(release, /--auto --merge \|\| gh pr merge "\$n" --repo "\$REPO" --merge \|\|/);
+    assert.doesNotMatch(release, /--admin/);
+  });
+
   test('one pull request that fails to hold or release does not stop the others', () => {
     const run = runCommands(text).join('\n');
     const perPr = run.split('\n').filter((l) => /\$n\b/.test(l) && /\bgh (pr|api)\b/.test(l) && !/^\s*for /.test(l));
@@ -74,7 +81,7 @@ describe('the workflow that checks main after each merge and holds auto-merge wh
     for (const line of perPr) assert.match(line, /\|\| (\{ )?echo "could not/, line.trim());
     assert.match(
       run,
-      /--auto --merge \|\| \{ echo "could not release #\$n"; continue; \}/,
+      /--auto --merge \|\| gh pr merge "\$n" --repo "\$REPO" --merge \|\| \{ echo "could not release #\$n"; continue; \}/,
       'the label stays for a retry',
     );
   });
