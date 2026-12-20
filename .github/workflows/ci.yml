@@ -157,7 +157,7 @@ jobs:
       - run: npm run bench:scale
       # a baseline committed worse than the base's needs a reason in quality/accepted.json, as a measured run does
       - env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
         run: node scripts/quality-check.mjs --baseline-since "$BASE"
       - run: npm run typecheck
       # the requirements graph is edited here, but a pull request never moves a test back or removes a proved one
@@ -392,7 +392,7 @@ jobs:
         working-directory: python/graph_spec
       - name: Replay each new commit's tests against its parent's code
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
           HEAD: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: |
           commits=$(git rev-list --no-merges "$BASE..$HEAD")

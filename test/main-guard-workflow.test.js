@@ -1,6 +1,7 @@
 // The workflow that checks main after each merge and holds auto-merge while main is red. A merge the bot makes with
 // the workflow token starts no workflow, so nothing tested main after it. This starts CI on any untested main commit.
 // While CI on main fails, it turns auto-merge off on each waiting pull request, except one labelled fixes-main.
+// It keeps ci_runs_what_changed true after a bot merge: main must run everything, and now it does.
 // Once main passes again, it turns auto-merge back on. Read as text, by indentation, as policy.test.js reads the others.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -93,7 +94,9 @@ describe('CI started by hand', () => {
     assert.match(text, /github\.event_name != 'push' && github\.event_name != 'workflow_dispatch'/);
   });
 
-  test('a run by hand has no push before it, so the fresh clone compares with the commit before main', () => {
-    assert.match(text, /BEFORE: \$\{\{ github\.event\.before \|\| 'HEAD~1' \}\}/);
+  test('a run by hand has no push before it, so each step that compares with it uses the commit before main', () => {
+    const before = text.match(/github\.event\.before[^}]*\}\}/g) ?? [];
+    assert.ok(before.length >= 3, 'the lint baseline, the tests-first replay and the fresh clone');
+    for (const use of before) assert.match(use, /github\.event\.before \|\| 'HEAD~1' \}\}$/, use);
   });
 });
