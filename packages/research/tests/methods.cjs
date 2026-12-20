@@ -2,7 +2,7 @@ const OUT = require('./pw.cjs').out;
 const { chromium } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
-// Methods: standards, frameworks, processes, procedures and workflows the research itself uses (spec/23).
+// Methods: standards, frameworks, processes, procedures and workflows the research itself uses (spec/24).
 (async () => {
   fs.writeFileSync(
     OUT + '/index.html',

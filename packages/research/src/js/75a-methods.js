@@ -1,4 +1,4 @@
-/* ---------- methods: standards, frameworks, workflows, processes and procedures used IN the research (spec/23) ----------
+/* ---------- methods: standards, frameworks, workflows, processes and procedures used IN the research (spec/24) ----------
  Items of these kinds can be what the research is about. This module covers the other use: the research
  itself follows them. A workspace lists the methods it uses (topic.methods), each with a role:
   follow  - steps to follow (a procedure, workflow or process),
