@@ -15,5 +15,8 @@ page setting link 1
 page pins 2 [["p1",true,false]]
 focus popup true
 esc true
+thread resolved [true,true]
+thread reopened [false,false]
+pin and reply deleted 0 undo offered true
 long-press popup true dialog false
 errors []
