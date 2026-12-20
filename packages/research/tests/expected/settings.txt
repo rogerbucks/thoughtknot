@@ -9,6 +9,7 @@ sections [
   'Display',
   'Workspace settings: Test topic',
   'App settings',
+  'Outside services',
   'Languages'
 ]
 workspace cap saved 5
