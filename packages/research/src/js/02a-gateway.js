@@ -13,14 +13,22 @@ var gw={
  layer:function(c,l){GW.layers[c]=l},
  layerOf:function(c){return GW.layers[c]||'content'},
  opts:function(){return GW.opts||{}},
- put:function(c,id,doc,o){return gwWith(o,function(){return put(c,id,doc)})},
- patch:function(c,id,f,o){return gwWith(o,function(){return patch(c,id,f)})},
- del:function(c,id,o){return gwWith(o,function(){return del(c,id)})},
+ put:function(c,id,doc,o){return gwWith(o,function(){gwGuards({kind:'put',c:c,id:id,data:doc});return put(c,id,doc)},c+'/'+id)},
+ patch:function(c,id,f,o){return gwWith(o,function(){gwGuards({kind:'patch',c:c,id:id,data:f});return patch(c,id,f)},c+'/'+id)},
+ del:function(c,id,o){return gwWith(o,function(){gwGuards({kind:'del',c:c,id:id,data:null});return del(c,id)},c+'/'+id)},
  run:function(ops,label,o){return gwWith(o,function(){return runOps(ops,label)})}
 };
-/* the opts hold while the write's checks run, which happen before its first await */
-function gwWith(o,fn){var was=GW.opts;GW.opts=o||null;try{return fn()}catch(e){return Promise.reject(e)}finally{GW.opts=was}}
-function gwGuards(w){w.opts=GW.opts||{};w.layer=gw.layerOf(w.c);GW.guards.forEach(function(g){g(w)})}
+/* The opts hold while the write's first, synchronous part runs. A wrapper, such as the recycle bin, can reach the
+ store later. So a single-record write also keeps its opts by key until it settles. The gw.*
+ calls run the guards first, before any wrapper does anything. */
+GW.byKey={};
+function gwWith(o,fn,key){
+ var was=GW.opts;GW.opts=o||null;if(key&&o)GW.byKey[key]=o;
+ var end=function(){if(key&&GW.byKey[key]===o)delete GW.byKey[key]};
+ var r;try{r=Promise.resolve(fn())}catch(e){r=Promise.reject(e)}finally{GW.opts=was}
+ return r.then(function(x){end();return x},function(e){end();throw e});
+}
+function gwGuards(w){w.opts=GW.opts||GW.byKey[w.c+'/'+w.id]||{};w.layer=gw.layerOf(w.c);GW.guards.forEach(function(g){g(w)})}
 /* a store path ends <collection>/<id>; a shared copy's collection is shared_<collection> */
 function gwPathRec(path){var s=String(path||'').split('/');return {c:(s[s.length-2]||'').replace(/^shared_/,''),id:s[s.length-1]}}
 /* every step of a many-record change, checked before any is written */
