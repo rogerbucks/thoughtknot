@@ -342,7 +342,7 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 
 ### LEGAL-3 The iPhone app's encryption answer has no lawyer's check yet
 
-**Who found it:** Senior security engineer. **Where:** `requirements/editor-requirements.md`, `packages/app/**`.
+**Who found it:** Senior security engineer. **Where:** `requirements/editor/`, `packages/app/**`.
 
 **Risk:** ios_app keeps notes encrypted with keys in the Keychain, and sync may add more. TestFlight, the App Store and notarising each ask about encryption, and some answers need a report in the US or France. A wrong answer can pull the app.
 

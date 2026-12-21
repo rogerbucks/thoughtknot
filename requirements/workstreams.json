@@ -1807,7 +1807,8 @@
     "title": "CI tests what changed, every app nightly",
     "size": "S",
     "requirements": [
-      "ci_runs_what_changed"
+      "ci_runs_what_changed",
+      "requirements_split_by_section"
     ]
   }
 }

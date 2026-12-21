@@ -17,8 +17,9 @@ import {
 } from '../scripts/wiki-developers.mjs';
 import { checkPage } from '../scripts/wiki-review.mjs';
 import { exists, read, readJSON } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
-const requirementsText = read('requirements/editor-requirements.md');
+const requirementsText = readRequirements();
 const { requirements } = readBoard(requirementsText);
 const architectureText = read('requirements/architecture.gql');
 const DEVELOPER_PAGES = ['For-developers.md', 'Architecture.md', 'Writing-a-plug-in.md', 'Adding-a-host.md'];

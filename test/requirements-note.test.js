@@ -5,6 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 import {
   BANNER,
   REQUIREMENTS,
@@ -17,7 +18,7 @@ import { readBoard } from '../scripts/slice-board.mjs';
 import { readQuestions } from '../scripts/wiki.mjs';
 
 // the graph itself, as the note in the repository holds it
-const FILE = requirementsGraph(readFileSync(new URL(`../${REQUIREMENTS}`, import.meta.url), 'utf8'));
+const FILE = requirementsGraph(readRequirements());
 
 /** The graph file as a note: a heading and prose, the graph as its one block, and prose after. */
 const asNote = (graph) =>

@@ -46,7 +46,7 @@ Nothing here is built, and no rule is changed.
 
 ## The inventory: what the spec asks for
 
-The file `requirements/editor-requirements.md` matches "animat" or "motion" on 66 lines. Those lines hold 29 rules, 13
+The file `requirements/editor/` matches "animat" or "motion" on 66 lines. Those lines hold 29 rules, 13
 tests and 24 links between them. Wider words, such as glide, zoom and undo, find many more.
 
 ### How a rule shows it is built

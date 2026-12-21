@@ -1,0 +1,6 @@
+{
+  "file": "test/check-requirements-flips.test.js",
+  "test": "a hand change to the requirements copy > --merge-base-of judges only the branch: a change main gained after the branch point is not a revert; a real hand edit still fails",
+  "seen_failing_first": false,
+  "evidence": "The loader already read the files per section; only the test still wrote the old single file, so the fixed test passes on the code before it."
+}

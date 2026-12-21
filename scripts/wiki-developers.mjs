@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { readBoard } from './slice-board.mjs';
 import { architectureChart, architectureProblems, label, readArchitecture } from './wiki-architecture.mjs';
 import { readStructure, repoFiles, structureFacts, structureProblems, structureSection } from './code-structure.mjs';
+import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'https://github.com/rogerbucks/thoughtknot';
@@ -288,7 +289,7 @@ export async function developerFacts() {
   const architectureText = text('requirements/architecture.gql');
   const faults = architectureProblems(
     readArchitecture(architectureText),
-    readBoard(text('requirements/editor-requirements.md')).requirements,
+    readBoard(readRequirements(ROOT)).requirements,
     (rel) => existsSync(join(ROOT, rel)),
   );
   if (faults.length) throw new Error(`requirements/architecture.gql:\n${faults.join('\n')}`);

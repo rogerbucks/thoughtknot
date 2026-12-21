@@ -13,6 +13,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUIREMENTS, requirementsGraph, sliceDone } from './check-requirements.mjs';
+import { readRequirements } from './requirements-files.mjs';
 
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -57,7 +58,7 @@ export function withStatus(readme, line) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const line = statusLine(readFileSync(join(ROOT, REQUIREMENTS), 'utf8'));
+  const line = statusLine(readRequirements(ROOT));
   if (process.argv.includes('--write')) {
     const file = join(ROOT, README);
     writeFileSync(file, withStatus(readFileSync(file, 'utf8'), line));

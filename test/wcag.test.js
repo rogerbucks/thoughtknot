@@ -44,6 +44,7 @@ import { OBSIDIAN } from './repository/views-obsidian.js';
 import { RESEARCH_VIEWS, researchPage, researchViews } from './repository/wcag-research.js';
 import { findChrome } from '../scripts/chrome.mjs';
 import { pageStates } from './repository/views-page.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const here = fileURLToPath(new URL('../', import.meta.url));
 
@@ -320,7 +321,7 @@ describe('every host', () => {
   });
 
   test('is named in the spec: every interface, in every host, WCAG 2.2 Level AA', () => {
-    const spec = readFileSync(`${here}requirements/editor-requirements.md`, 'utf8');
+    const spec = readRequirements();
     for (const id of ['wcag_aa', 'wcag_new_hosts', 'wcag_checked'])
       assert.match(spec, new RegExp(`\\(${id}\\)-\\[:PROVED_BY\\]->\\(test_wcag\\)`), id);
   });

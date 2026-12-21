@@ -1,0 +1,38 @@
+# Section 81: The research app: ThoughtKnot inside Claude
+
+Part of the editor requirements: [README.md](README.md) says how they are kept.
+
+```gql-part
+(section_81:Section {num: '81', title: 'The research app: ThoughtKnot inside Claude'}),
+(research_app_one_file:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must be built from packages/research/src into one HTML page that runs as a Claude artifact, and that page must be generated from its sources, never committed, so it cannot differ from them (packages/research/SPEC.md).'}),
+(research_app_standard_kept:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must carry the research board standard word for word from packages/research/standard/SKILL.md, and the app, its generated board and the standard must give the same version (packages/research/SPEC.md).'}),
+(research_app_spec_standalone:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app spec must stand alone, so it can be imported elsewhere: it names behaviour, never source files, modules, work-stream letters or pull requests.'}),
+(research_app_desktop:Requirement {section: '81', slice: 10, level: 'should', rule: 'The research app should offer to install itself as a Claude desktop app, and once installed it should open capture from a global Alt+Shift+N shortcut and a menu bar item, asking only for the shortcuts and menu-bar permissions.'}),
+(research_app_scenarios:Requirement {section: '81', slice: 10, level: 'must', rule: 'Each of the research app\'s features must be checked in a real browser, over a stand-in for the Claude artifact runtime, against the output it is known to give (packages/research/SPEC.md).'}),
+(research_app_claude_skill:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must ship a Claude skill that names every collection the app saves and the capture record the app breaks down, and lets Claude write only new records marked as its own, never official (packages/research/skill).'}),
+(research_app_own_requirements:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must show its own requirements, from this file at build time, each with the tests that prove it and their status, and link to where a change is proposed (packages/research/SPEC.md).'}),
+(research_app_obsidian_plugin:Requirement {section: '81', slice: 10, level: 'must', rule: 'The Obsidian plugin must bring a zip the research app wrote into the vault, with the app\'s own sync rules: never over a note the person edited, never outside the ThoughtKnot folder, and never from a zip the app did not write (packages/research/spec/19-obsidian-sync.md).'}),
+(test_research_app_build:Test {proves: 'the research app page is generated from its sources and never committed, and the standard, the app and the board agree', file: 'packages/research/test/app.test.js', where: 'repo', status: 'partial'}),
+(test_research_app_spec_standalone:Test {proves: 'no file of the research app spec names a work stream, a source module, a repository path or a pull request', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
+(test_research_app_desktop:Test {proves: 'the research app page asks for only the shortcuts and menu-bar desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
+(test_research_app_scenarios:Test {proves: 'each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
+(test_research_app_claude_skill:Test {proves: 'the research app Claude skill names every collection the app saves, the private store path and every field of a capture', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
+(test_research_app_own_requirements:Test {proves: 'the research app embeds every section 81 requirement with its tests, their status and a link to propose a change', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
+(test_research_app_obsidian_plugin:Test {proves: 'the plugin brings in new and unedited notes from an app zip, keeps a note the person edited, and writes nothing from a zip with a file outside the ThoughtKnot folder or a damaged one', file: 'packages/obsidian/test/research-sync.test.js', where: 'repo', status: 'written'}),
+(research_app_one_file)-[:PART_OF]->(section_81),
+(research_app_one_file)-[:PROVED_BY]->(test_research_app_build),
+(research_app_standard_kept)-[:PART_OF]->(section_81),
+(research_app_standard_kept)-[:PROVED_BY]->(test_research_app_build),
+(research_app_spec_standalone)-[:PART_OF]->(section_81),
+(research_app_spec_standalone)-[:PROVED_BY]->(test_research_app_spec_standalone),
+(research_app_desktop)-[:PART_OF]->(section_81),
+(research_app_desktop)-[:PROVED_BY]->(test_research_app_desktop),
+(research_app_scenarios)-[:PART_OF]->(section_81),
+(research_app_scenarios)-[:PROVED_BY]->(test_research_app_scenarios),
+(research_app_claude_skill)-[:PART_OF]->(section_81),
+(research_app_claude_skill)-[:PROVED_BY]->(test_research_app_claude_skill),
+(research_app_own_requirements)-[:PART_OF]->(section_81),
+(research_app_own_requirements)-[:PROVED_BY]->(test_research_app_own_requirements),
+(research_app_obsidian_plugin)-[:PART_OF]->(section_81),
+(research_app_obsidian_plugin)-[:PROVED_BY]->(test_research_app_obsidian_plugin),
+```

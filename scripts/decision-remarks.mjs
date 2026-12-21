@@ -13,10 +13,11 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REQUIREMENTS_DIR, readRequirements } from './requirements-files.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const ALLOWANCE = 'quality/decision-remarks.json';
-const REQUIREMENTS = 'requirements/editor-requirements.md';
+const REQUIREMENTS = REQUIREMENTS_DIR;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const REMARK = /\(Roger, (\d{1,2}) ([A-Z][a-z]{2}) (20\d\d)\)/g;
 
@@ -48,12 +49,15 @@ export function docFiles(root = ROOT) {
           : [],
     );
   const rootMd = readdirSync(root).filter((f) => f.endsWith('.md'));
-  return [REQUIREMENTS, ...rootMd, ...(existsSync(join(root, 'docs')) ? walk('docs') : [])];
+  const parts = existsSync(join(root, REQUIREMENTS))
+    ? readdirSync(join(root, REQUIREMENTS)).map((n) => join(REQUIREMENTS, n))
+    : [];
+  return [...parts, ...rootMd, ...(existsSync(join(root, 'docs')) ? walk('docs') : [])];
 }
 
 /** Remarks per date that no Question answers: { '2026-10-18': 9, … }. */
 export function unrecorded(root = ROOT) {
-  const answered = answeredDates(readFileSync(join(root, REQUIREMENTS), 'utf8'));
+  const answered = answeredDates(readRequirements(root));
   const counts = {};
   for (const file of new Set(docFiles(root))) {
     for (const d of remarkDates(readFileSync(join(root, file), 'utf8'))) {
@@ -93,7 +97,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const r of bad) {
     console.error(
       r.have > r.allowed
-        ? `${r.date}: ${r.have} remarks "(Roger, <date>)" but no Question answered that day. Add the Question to ${REQUIREMENTS}.`
+        ? `${r.date}: ${r.have} remarks "(Roger, <date>)" but no Question answered that day. Add the Question to ${REQUIREMENTS}/questions.md.`
         : `${r.date}: allowance ${r.allowed} but only ${r.have} left. Lower it: node scripts/decision-remarks.mjs --tighten`,
     );
   }

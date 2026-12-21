@@ -78,7 +78,10 @@ describe('the research app', () => {
     assert.match(skill, /Never mark anything official/);
   });
   test('the app shows its own requirements with their tests, status and where to propose a change', () => {
-    const reqs = readFileSync(join(HERE, '../../requirements/editor-requirements.md'), 'utf8');
+    const dir = join(HERE, '../../requirements/editor');
+    const reqs = readdirSync(dir)
+      .map((n) => readFileSync(join(dir, n), 'utf8'))
+      .join('\n');
     const ids = [...reqs.matchAll(/^\((\w+):Requirement \{section: '81'/gm)].map((m) => m[1]);
     assert.ok(ids.length >= 5, 'section 81 has its requirements');
     const doc = JSON.parse(appDocs()).find((d) => d.path === 'REQUIREMENTS.md');
@@ -87,7 +90,7 @@ describe('the research app', () => {
       assert.match(doc.text, new RegExp(`^\\| \`${id}\` \\| (must|should|may) \\| .+ \\| \`test_`, 'm'), id);
     assert.match(doc.text, /\| written \|$/m);
     assert.ok(
-      doc.text.includes('https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor-requirements.md'),
+      /https:\/\/github\.com\/rogerbucks\/thoughtknot\/edit\/main\/requirements\/editor\/81-[\w-]+\.md/.test(doc.text),
     );
     assert.match(readFileSync(join(HERE, 'src/js/46-docs.js'), 'utf8'), /'REQUIREMENTS\.md':'Requirements'/);
   });

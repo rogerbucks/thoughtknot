@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { refusedChanges } from '../scripts/check-requirements-flips.mjs';
 import { REQUIREMENTS } from '../scripts/check-requirements.mjs';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const FIXTURE = [
   "(reword_proved:Requirement {section: '1', slice: 1, level: 'must', rule: 'The fixture must hold for every note.'}),",
@@ -13,7 +14,7 @@ const FIXTURE = [
   "(test_reword_planned:Test {proves: 'the other holds', file: 'packages/core/test/reword2.test.js', where: 'repo', status: 'planned'}),",
 ].join('\n');
 const LINKS = '(reword_proved)-[:PROVED_BY]->(test_reword),\n(reword_unproved)-[:PROVED_BY]->(test_reword_planned),\n';
-const base = () => read(REQUIREMENTS).replace('// ── Links ──\n', `${FIXTURE}\n// ── Links ──\n${LINKS}`);
+const base = () => readRequirements().replace('// ── Links ──\n', `${FIXTURE}\n// ── Links ──\n${LINKS}`);
 const reworded = (text, from, to) => {
   assert.ok(text.includes(from));
   return text.replace(from, to);

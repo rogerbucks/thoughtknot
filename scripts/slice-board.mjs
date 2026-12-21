@@ -20,6 +20,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CURRENT_SLICE, REQUIREMENTS, filesOf, requirementsGraph, sliceDone } from './check-requirements.mjs';
 import { ALTITUDES, BOARD_CSS } from './slice-board-style.mjs';
+import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
@@ -335,7 +336,7 @@ function readPrs(file) {
 function main(args) {
   try {
     const options = parseOptions(args);
-    const text = readFileSync(join(ROOT, REQUIREMENTS), 'utf8');
+    const text = readRequirements(ROOT);
     const board = readBoard(text);
     const prs = options.prs ? readPrs(options.prs) : undefined;
     const done = sliceDone(text, options.slice);

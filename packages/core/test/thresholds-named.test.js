@@ -3,7 +3,7 @@
 // the range. Each behaves as stated at both edges of its range where the code reads it.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { THRESHOLDS, thresholdValue } from '../src/thresholds.ts';
 import { BUSY_HUB, busyHubs } from '../src/untangle-fold.ts';
 import { DEFAULT_PACE, PathAutoplay } from '../src/path-play.ts';
@@ -14,7 +14,10 @@ import { readNote } from '../src/drawing.ts';
 import { typeSuggestions } from '../src/type-suggestion.ts';
 import gs from '@thoughtknot/graph-spec';
 
-const REQUIREMENTS = readFileSync(new URL('../../../requirements/editor-requirements.md', import.meta.url), 'utf8');
+const PARTS = new URL('../../../requirements/editor/', import.meta.url);
+const REQUIREMENTS = readdirSync(PARTS)
+  .map((n) => readFileSync(new URL(n, PARTS), 'utf8'))
+  .join('\n');
 
 /** A thing linked to `n` others. */
 const star = (n) => ({
