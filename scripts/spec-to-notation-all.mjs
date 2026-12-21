@@ -20,6 +20,7 @@ import {
   valueText,
   wordsName,
 } from './spec-to-notation.mjs';
+import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -291,7 +292,7 @@ function folderState(dir, files) {
 
 export function mainAll(argv) {
   const at = (flag) => argv[argv.indexOf(flag) + 1];
-  const { files, counts, diffs } = buildAll(readFileSync(join(ROOT, SPEC), 'utf8'));
+  const { files, counts, diffs } = buildAll(readRequirements(ROOT));
   if (diffs.length) {
     console.error(`spec-to-notation: the notation lost ${diffs.length} things:\n  ${diffs.slice(0, 40).join('\n  ')}`);
     return 1;

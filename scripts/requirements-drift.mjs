@@ -22,6 +22,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REQUIREMENTS, filesOf, requirementsGraph } from './check-requirements.mjs';
+import { readRequirements as readJoined } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
@@ -155,7 +156,7 @@ const FIX = {
 };
 
 const ABOUT =
-  'Drift between requirements/editor-requirements.md and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.';
+  'Drift between requirements/editor/ and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.';
 
 export function report(now) {
   return ['| Drift | Count |', '| --- | ---: |', ...KINDS.map((k) => `| ${k} | ${now[k].length} |`)].join('\n');
@@ -182,7 +183,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     process.exit(0);
   }
-  const now = drift(readText(REQUIREMENTS));
+  const now = drift(readJoined(ROOT));
   if (flag === '--update') {
     writeFileSync(join(ROOT, LIST), `${JSON.stringify({ about: ABOUT, ...now }, null, 2)}\n`);
     console.log(report(now));

@@ -24,6 +24,7 @@ import {
   upsertComment,
 } from '../scripts/build-status-gh.mjs';
 import { FORMER_REQUIREMENTS, REQUIREMENTS } from '../scripts/check-requirements.mjs';
+import { FORMER_NOTE } from '../scripts/requirements-files.mjs';
 import { fakeRepoSide, pull } from './repository/build-status-fake.js';
 
 const REPO = 'rogerbucks/thoughtknot';
@@ -113,10 +114,29 @@ describe('the requirements file at a ref', () => {
     const side = fakeRepoSide();
     side.hub.files.main = 'the text';
     assert.equal(readRequirementsAt(side.run, REPO, 'main'), 'the text');
-    const [ask, get] = side.hub.calls;
+    const [list, ask, get] = side.hub.calls;
     const where = ['api', `repos/${REPO}/contents/${REQUIREMENTS}`, '--method', 'GET', '-f', 'ref=main'];
-    assert.deepEqual(ask.args, where, 'its size is asked for first');
+    assert.deepEqual(list.args, where, 'the folder is asked for first');
+    assert.deepEqual(ask.args, where, 'its size is asked for before it is downloaded');
     assert.deepEqual(get.args, [...where, '-H', 'Accept: application/vnd.github.raw+json']);
+  });
+
+  test('is the folder’s files joined into one note, at a ref from after the split', () => {
+    const side = fakeRepoSide();
+    const part = (line) => `# A part\n\n\`\`\`gql-part\n${line}\n\`\`\`\n`;
+    side.hub.files.split = {
+      [`${REQUIREMENTS}/README.md`]: '# Editor requirements\n',
+      [`${REQUIREMENTS}/02-two.md`]: part("(section_2:Section {num: '2', title: 'Two'}),"),
+      [`${REQUIREMENTS}/01-one.md`]: part("(section_1:Section {num: '1', title: 'One'}),"),
+      [FORMER_NOTE]: 'the old note',
+    };
+    const note = readRequirementsAt(side.run, REPO, 'split');
+    assert.match(note, /^# Editor requirements\n\n```gql\n/);
+    assert.match(
+      note,
+      /section_1:Section[^\n]*\),\n\(section_2:Section[^\n]*\)\n```\n$/,
+      'by number, the last comma dropped',
+    );
   });
 
   test('is the former graph file at a ref from before the requirements became a note', () => {
@@ -125,6 +145,8 @@ describe('the requirements file at a ref', () => {
     assert.equal(readRequirementsAt(side.run, REPO, 'old'), 'the graph file');
     side.hub.files.both = { [FORMER_REQUIREMENTS]: 'the graph file', [REQUIREMENTS]: 'the note' };
     assert.equal(readRequirementsAt(side.run, REPO, 'both'), 'the note', 'the note wins where both are');
+    side.hub.files.note = { [FORMER_REQUIREMENTS]: 'the graph file', [FORMER_NOTE]: 'the one note' };
+    assert.equal(readRequirementsAt(side.run, REPO, 'note'), 'the one note', 'the note from before the split');
   });
 
   test('is nothing when there is no such file at the ref', () => {
@@ -146,7 +168,7 @@ describe('the requirements file at a ref', () => {
       () => readRequirementsAt(side.run, REPO, 'big'),
       (e) => e instanceof Unreadable && /too large/.test(e.message),
     );
-    assert.equal(side.hub.calls.length, 1, 'the file itself was never downloaded');
+    assert.equal(side.hub.calls.length, 2, 'the file itself was never downloaded');
   });
 });
 

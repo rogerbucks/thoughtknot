@@ -20,6 +20,7 @@ import {
 import { fakeGithub } from './repository/github-project-fake.js';
 import { FIXTURE, WAVES, WORKSTREAMS } from './repository/github-project-fixture.js';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const REPO = 'rogerbucks/thoughtknot';
 const board = readBoard(FIXTURE);
@@ -297,7 +298,7 @@ describe('the milestones on GitHub', () => {
 describe('the real plan’s milestones', () => {
   const workstreams = readWorkstreams(read('requirements/workstreams.json'));
   const plan = readWaves(read(WAVES_FILE), workstreams);
-  const desired = desiredState(readBoard(read(REQUIREMENTS)), workstreams, [3, 4, 5, 6, 7, 8, 9, 10], plan);
+  const desired = desiredState(readBoard(readRequirements()), workstreams, [3, 4, 5, 6, 7, 8, 9, 10], plan);
 
   test('are one for each wave of work, so a wave added later gets its own with no hand work (Roger, 24 Oct 2026)', () => {
     assert.equal(JSON.parse(read(WAVES_FILE)).milestones, EACH_WAVE);

@@ -149,7 +149,13 @@ export function fakeRepoSide({ repo = 'rogerbucks/thoughtknot', pageSize = 100, 
       const ref = flag(args, '-f').replace(/^ref=/, '');
       // a ref holds one text for whichever file is asked for, or a text for each file by its path
       const held = hub.files[ref];
-      const text = typeof held === 'object' && held !== null ? held[rest.slice('contents/'.length)] : held;
+      const path = rest.slice('contents/'.length);
+      const text = typeof held === 'object' && held !== null ? held[path] : held;
+      // a folder is listed by the files under it
+      const inside =
+        typeof held === 'object' && held !== null ? Object.keys(held).filter((k) => k.startsWith(`${path}/`)) : [];
+      if (text === undefined && inside.length)
+        return json(inside.map((k) => ({ type: 'file', name: k.slice(path.length + 1), path: k })));
       if (text === undefined) throw notFound();
       // without the raw media type GitHub describes the file; with it, gives the file
       return args.includes('-H') ? text : json({ type: 'file', size: Buffer.byteLength(text) });

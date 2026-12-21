@@ -13,11 +13,12 @@ import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
+import { REQUIREMENTS_DIR, readRequirements } from './requirements-files.mjs';
 
 const { NOTATION_FORMAT } = createRequire(import.meta.url)('../packages/graph-spec/src/reader/notation.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const SPEC = 'requirements/editor-requirements.md';
+export const SPEC = REQUIREMENTS_DIR;
 
 /** The properties of one GQL-style node bracket, as {key: value}. Strings keep their text; numbers become numbers. */
 export function parseProps(text) {
@@ -358,7 +359,7 @@ function main(argv) {
     return 2;
   }
   const out = join(ROOT, at('--out'));
-  const { diffs, text } = build(readFileSync(join(ROOT, SPEC), 'utf8'), at('--section'));
+  const { diffs, text } = build(readRequirements(ROOT), at('--section'));
   if (diffs.length) {
     console.error(`spec-to-notation: the notation lost ${diffs.length} things:\n  ${diffs.join('\n  ')}`);
     return 1;

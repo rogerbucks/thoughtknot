@@ -7,6 +7,7 @@ import { refusedChanges } from '../scripts/check-requirements-flips.mjs';
 import { REQUIREMENTS, auditRequirements } from '../scripts/check-requirements.mjs';
 import { existsSync } from 'node:fs';
 import { path, read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const FIXTURE = [
   "(follow_rule:Requirement {section: '1', slice: 1, level: 'must', rule: 'The fixture must hold for every note.'}),",
@@ -21,7 +22,7 @@ const LINKS = [
   '(follow_other)-[:PROVED_BY]->(test_follow_other),',
   '',
 ].join('\n');
-const base = () => read(REQUIREMENTS).replace('// ── Links ──\n', `${FIXTURE}\n// ── Links ──\n${LINKS}`);
+const base = () => readRequirements().replace('// ── Links ──\n', `${FIXTURE}\n// ── Links ──\n${LINKS}`);
 const edit = (text, from, to) => {
   assert.ok(text.includes(from), `the copy holds ${from}`);
   return text.replace(from, to);
@@ -91,6 +92,6 @@ test('test_record_follows_rule > a rule left as it was keeps its written tests, 
 });
 
 test('test_record_follows_rule > the real copy holds the rule and its test', () => {
-  const real = read(REQUIREMENTS);
+  const real = readRequirements();
   assert.match(real, /\(test_record_follows_rule\)-\[:PROVED_BY\]->\(test_test_record_follows_rule\)/);
 });

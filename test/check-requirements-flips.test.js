@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { path, read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const replaced = (text, from, to) => {
   assert.ok(text.includes(from), `the copy holds ${from}`);
@@ -21,7 +22,7 @@ const FIXTURES = [
   "(test_fixture_a:Test {proves: 'the first fixture holds', file: 'packages/obsidian/test/fixture-a.test.js', where: 'repo', status: 'planned'}),",
   "(test_fixture_b:Test {proves: 'the second fixture holds', file: 'packages/core/test/fixture-b.test.js', where: 'repo', status: 'planned'}),",
 ].join('\n');
-const base = () => replaced(read(REQUIREMENTS), '// ── Links ──\n', `${FIXTURES}\n// ── Links ──\n`);
+const base = () => replaced(readRequirements(), '// ── Links ──\n', `${FIXTURES}\n// ── Links ──\n`);
 const there = () => true;
 const refused = (head, exists = there) => refusedChanges(base(), head, { exists });
 const kinds = (problems) => problems.map((p) => p.kind);
@@ -258,7 +259,7 @@ describe('a hand change to the requirements copy', () => {
       const file = join(dir, 'base.gql');
       const extra = "(test_extra:Test {proves: 'extra', file: 'test/x.test.js', where: 'repo', status: 'written'}),\n";
       // the real copy is the head the script reads, so the base is the real copy, never the one with the fixtures
-      writeFileSync(file, replaced(read(REQUIREMENTS), '// ── Tests ──\n', `// ── Tests ──\n${extra}`));
+      writeFileSync(file, replaced(readRequirements(), '// ── Tests ──\n', `// ── Tests ──\n${extra}`));
       const run = () =>
         spawnSync(process.execPath, [path('scripts/check-requirements-flips.mjs'), '--base', file], {
           encoding: 'utf8',
@@ -269,7 +270,7 @@ describe('a hand change to the requirements copy', () => {
       assert.ok(!bad.error, String(bad.error));
       assert.equal(bad.status, 1);
       assert.match(bad.stdout, /^removed: test_extra/m);
-      writeFileSync(file, read(REQUIREMENTS));
+      writeFileSync(file, readRequirements());
       const ok = run();
       assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     } finally {

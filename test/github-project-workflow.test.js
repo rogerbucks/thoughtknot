@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { REQUIREMENTS } from '../scripts/check-requirements.mjs';
 import { readBoard } from '../scripts/slice-board.mjs';
 import { block, jobs, permissionValues, read, runCommands, stripComment, usesRefs } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const MIRROR = '.github/workflows/project-mirror.yml';
 const COMMAND = 'node scripts/github-project.mjs --apply --slices 3,4,5,6,7,8,9,10';
@@ -62,7 +63,7 @@ describe('the workflow that mirrors the requirements on main', () => {
 
   test('runs the full mirror of slices 3 to 10, never passing --accept-warnings or --allow-removals', () => {
     assert.doesNotMatch(code, /--accept-warnings|--allow-removals/);
-    const slices = new Set(readBoard(read(REQUIREMENTS)).requirements.map((r) => r.slice));
+    const slices = new Set(readBoard(readRequirements()).requirements.map((r) => r.slice));
     assert.deepEqual(
       [...slices].filter((s) => s >= 3).sort((a, b) => a - b),
       [3, 4, 5, 6, 7, 8, 9, 10],

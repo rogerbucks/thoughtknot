@@ -1,6 +1,6 @@
 # Libraries for other programs
 
-This note sets out section 79 of [the editor requirements](../../requirements/editor-requirements.md), released as wave
+This note sets out section 79 of [the editor requirements](../../requirements/editor/), released as wave
 16a (workstream LB1). It plans ThoughtKnot as libraries that third parties reuse in their own code. It plans only; no
 library code changes here.
 

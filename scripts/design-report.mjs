@@ -12,10 +12,11 @@
 // Each becomes a link to its line on GitHub. One that does not exist stops the build with its name, so no link breaks.
 //
 // The report needs no network and no script. Its three views, Overview, Working and Full, are radio buttons and CSS.
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { mapSvg, stackSvg, stateOf } from './design-report-svg.mjs';
+import { REQUIREMENTS_DIR } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const BLOB = 'https://github.com/rogerbucks/thoughtknot/blob/main/';
@@ -63,7 +64,8 @@ function specIndex() {
         const m = re.exec(line);
         if (m && !index.has(m[1])) index.set(m[1], `${BLOB}${file}?plain=1#L${at + 1}`);
       });
-  add('requirements/editor-requirements.md', /^\(([a-z0-9_]+):(?:Requirement|Question|Section|Test) /);
+  for (const name of readdirSync(join(ROOT, REQUIREMENTS_DIR)))
+    add(`${REQUIREMENTS_DIR}/${name}`, /^\(([a-z0-9_]+):(?:Requirement|Question|Section|Test) /);
   add('requirements/graph-spec.gql', /\bid: '(req:[^']+)'/);
   return index;
 }

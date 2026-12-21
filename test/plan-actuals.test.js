@@ -18,6 +18,7 @@ import {
 import { REQUIREMENTS } from '../scripts/check-requirements.mjs';
 import { renderWiki } from '../scripts/wiki.mjs';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const testLine = (id, status) => `(${id}:Test {proves: 'it holds', file: 'test/${id}.test.js', status: '${status}'}),`;
 const copy = (statuses) =>
@@ -57,7 +58,7 @@ describe('the day each requirement became proved', () => {
     assert.deepEqual(Object.fromEntries(got), { both: '2026-10-05', one: '2026-10-03' });
   });
 
-  test('reads main’s own history, merge by merge, through the move from .gql to .md', (t) => {
+  test('reads main’s own history, merge by merge, through the move from .gql to .md and the split into parts', (t) => {
     const dir = mkdtempSync(join(tmpdir(), 'plan-actuals-'));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const git = (args, date) => {
@@ -87,13 +88,21 @@ describe('the day each requirement became proved', () => {
     git(['rm', '-q', 'requirements/editor-requirements.gql'], '2026-10-06');
     const md = '# Requirements\n\n```gql\n' + copy({ test_a: 'written', test_b: 'written' }) + '\n```\n';
     write('requirements/editor-requirements.md', md, '2026-10-06', 'move to a graph note');
+    git(['rm', '-q', 'requirements/editor-requirements.md'], '2026-10-08');
+    const part = `# Tests\n\n\`\`\`gql-part\n${copy({ test_a: 'written', test_b: 'written', test_c: 'written' })}\n\`\`\`\n`;
+    write('requirements/editor/README.md', '# Requirements\n', '2026-10-08', 'split');
+    write('requirements/editor/tests.md', part, '2026-10-08', 'split into parts');
 
     const history = readHistory(dir);
     assert.deepEqual(
       history.map((r) => r.day),
-      ['2026-10-01', '2026-10-04', '2026-10-06'],
+      ['2026-10-01', '2026-10-04', '2026-10-06', '2026-10-08', '2026-10-08'],
     );
-    assert.deepEqual(Object.fromEntries(testDays(history)), { test_a: '2026-10-04', test_b: '2026-10-06' });
+    assert.deepEqual(Object.fromEntries(testDays(history)), {
+      test_a: '2026-10-04',
+      test_b: '2026-10-06',
+      test_c: '2026-10-08',
+    });
   });
 });
 
@@ -292,7 +301,7 @@ describe('the page', () => {
 describe('the page in the wiki', () => {
   const wiki = (over) =>
     renderWiki({
-      requirementsText: read(REQUIREMENTS),
+      requirementsText: readRequirements(),
       waves: WAVES,
       workstreams: WORKSTREAMS,
       baseline: JSON.parse(read('quality/baseline.json')),

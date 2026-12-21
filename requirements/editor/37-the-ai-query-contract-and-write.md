@@ -1,0 +1,35 @@
+# Section 37: The AI query contract and write scoring
+
+Part of the editor requirements: [README.md](README.md) says how they are kept.
+
+```gql-part
+(section_37:Section {num: '37', title: 'The AI query contract and write scoring'}),
+(ai_systems_query:Requirement {section: '37', slice: 8, level: 'must', rule: 'External AI systems, including ones that form their results locally, must be able to query the knowledge through the engine and under its permissions.'}),
+(ai_minimal_contract:Requirement {section: '37', slice: 8, level: 'should', rule: 'The AI-facing contract should be minimal, one query tool, one schema description and strict validation (provisional — built as a replaceable part).'}),
+(ai_provenance_with_results:Requirement {section: '37', slice: 8, level: 'should', rule: 'The AI-facing query should return provenance with every result, so a model can cite rather than guess (provisional — built as a replaceable part).'}),
+(ai_queries_untrusted:Requirement {section: '37', slice: 8, level: 'must', rule: 'A query written by an AI must be validated as untrusted input, never built by joining unsanitised strings, and must stay under the permissions, after which a read-only query may run freely, and every AI query must be logged with an AI label.'}),
+(ai_write_scoring:Requirement {section: '37', slice: 8, level: 'must', rule: 'Each AI write must get a safety score from its size, the certainty of what it touches, whether it adds or destroys, contested areas, intent checks and its source\'s record. The score only sorts and groups the review queue: no AI write applies until a person accepts it. Permission-bearing types and historical items must always be marked for a closer look, and the scoring policy must be graph data the owner can set by hand.'}),
+(external_writes_reviewed:Requirement {section: '37', slice: 8, level: 'must', rule: 'Writes from third-party and other external sources must always go to review, whatever their score.'}),
+(auto_writes_roll_back:Requirement {section: '37', slice: 8, level: 'must', rule: 'Every AI write a person accepts must be a labelled bundle that rolls back in one step and shows in a review lens.'}),
+(test_ai_systems_query:Test {proves: 'an AI client with permission receives results through the engine, and one without is refused', file: 'packages/core/test/ai-query.test.js', where: 'repo', status: 'written'}),
+(test_ai_minimal_contract:Test {proves: 'the AI interface exposes exactly one query tool and one schema description', file: 'packages/core/test/ai-contract.test.js', where: 'repo', status: 'written'}),
+(test_ai_provenance_with_results:Test {proves: 'every result of an AI query carries its source references', file: 'packages/core/test/ai-provenance.test.js', where: 'repo', status: 'written'}),
+(test_ai_queries_untrusted:Test {proves: 'an injected query string is rejected or safely parameterised and appears in the log labelled AI', file: 'packages/core/test/ai-untrusted.test.js', where: 'repo', status: 'written'}),
+(test_ai_write_scoring:Test {proves: 'a large destructive write and a small additive one both wait in the queue, sorted by their scores, nothing applies until a person accepts it, and a permission-bearing or historical change is marked for a closer look', file: 'packages/core/test/ai-write-scoring.test.js', where: 'repo', status: 'written'}),
+(test_external_writes_reviewed:Test {proves: 'an external write with a high score still queues for review', file: 'packages/core/test/ai-external-reviewed.test.js', where: 'repo', status: 'written'}),
+(test_auto_writes_roll_back:Test {proves: 'rolling back an applied bundle reverts all its changes in one step, and the bundle shows in the review lens', file: 'packages/core/test/ai-rollback.test.js', where: 'repo', status: 'written'}),
+(ai_systems_query)-[:PART_OF]->(section_37),
+(ai_systems_query)-[:PROVED_BY]->(test_ai_systems_query),
+(ai_minimal_contract)-[:PART_OF]->(section_37),
+(ai_minimal_contract)-[:PROVED_BY]->(test_ai_minimal_contract),
+(ai_provenance_with_results)-[:PART_OF]->(section_37),
+(ai_provenance_with_results)-[:PROVED_BY]->(test_ai_provenance_with_results),
+(ai_queries_untrusted)-[:PART_OF]->(section_37),
+(ai_queries_untrusted)-[:PROVED_BY]->(test_ai_queries_untrusted),
+(ai_write_scoring)-[:PART_OF]->(section_37),
+(ai_write_scoring)-[:PROVED_BY]->(test_ai_write_scoring),
+(external_writes_reviewed)-[:PART_OF]->(section_37),
+(external_writes_reviewed)-[:PROVED_BY]->(test_external_writes_reviewed),
+(auto_writes_roll_back)-[:PART_OF]->(section_37),
+(auto_writes_roll_back)-[:PROVED_BY]->(test_auto_writes_roll_back),
+```

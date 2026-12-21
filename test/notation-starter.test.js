@@ -23,6 +23,7 @@ import {
 } from '../scripts/notation-page.mjs';
 import { renderSite } from '../scripts/site.mjs';
 import { renderWiki } from '../scripts/wiki.mjs';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const N = createRequire(import.meta.url)('../packages/graph-spec/src/reader/notation.js');
 const GRAMMAR = readJSON('requirements/graph-spec-grammar.json').notation;
@@ -218,7 +219,7 @@ describe('the wiki links to the guide', () => {
   test('Home and the sidebar name it', () => {
     assert.match(read('wiki/Home.md'), /\[Notation starter\]\(Notation-starter\)/);
     const made = renderWiki({
-      requirementsText: read('requirements/editor-requirements.md'),
+      requirementsText: readRequirements(),
       waves: readJSON('requirements/waves.json').waves,
       workstreams: readJSON('requirements/workstreams.json'),
       baseline: readJSON('quality/baseline.json'),

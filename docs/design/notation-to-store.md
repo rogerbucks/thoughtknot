@@ -19,7 +19,7 @@ gets only the lines that were read, and an unread line never stops sync. Another
 beside it.
 
 The terms and decisions are in [semantic-layers.md](semantic-layers.md). The rules are in
-`requirements/editor-requirements.md`, section 77. The grammar is `requirements/graph-spec-grammar.json`.
+`requirements/editor/`, section 77. The grammar is `requirements/graph-spec-grammar.json`.
 
 ## The short answer
 

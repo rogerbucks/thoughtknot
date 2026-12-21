@@ -9,8 +9,9 @@ import { ethosPage, ethosProblems, readEthos } from '../scripts/ethos.mjs';
 import { readBoard } from '../scripts/slice-board.mjs';
 import { renderWiki } from '../scripts/wiki.mjs';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
-const requirementsText = read('requirements/editor-requirements.md');
+const requirementsText = readRequirements();
 const ethosText = read('requirements/ethos.gql');
 const { requirements } = readBoard(requirementsText);
 const json = (rel) => JSON.parse(read(rel));

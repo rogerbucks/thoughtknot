@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { KINDS, LIST, compareToList, drift, grown } from '../scripts/requirements-drift.mjs';
 import { path, read, readJSON } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const COPY = `// graph: editor_requirements · SOURCE
 // The editor's requirements graph, the one source: edit it here, in a pull request. A test only moves forward.
@@ -80,7 +81,7 @@ describe('the list may only shrink', () => {
   test('the repository holds exactly the drift it lists', () => {
     const listed = readJSON(LIST);
     for (const k of KINDS) assert.ok(Array.isArray(listed[k]), `${LIST} has no ${k} list`);
-    const copy = read('requirements/editor-requirements.md');
+    const copy = readRequirements();
     assert.deepEqual(compareToList(drift(copy), listed), []);
   });
 });

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { BUDGET, boardText, measure, percentile, verdict, viewAt } from '../scripts/benchmarks/board-speed.mjs';
 import { readBoard } from '../packages/core/src/board.ts';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 test('the budget is a second to open and a frame of 60 a second, on a board of 5,000 items', () => {
   assert.deepEqual(BUDGET, { items: 5000, openMs: 1000, frameMs: 1000 / 60 });
@@ -61,7 +62,7 @@ test('the design records the figures measured on a Mac, and says the phone is st
   assert.match(design, /## Figures from a Mac/);
   assert.match(design, /Apple M1 Pro/);
   assert.match(design, /\*\*A phone\.\*\*[^\n]*\n?[^\n]*`partial`/);
-  assert.match(read('requirements/editor-requirements.md'), /\(test_board_speed:Test \{[^\n]*status: 'partial'\}\)/);
+  assert.match(readRequirements(), /\(test_board_speed:Test \{[^\n]*status: 'partial'\}\)/);
 });
 
 test('the file names no machine or personal path', () => {
