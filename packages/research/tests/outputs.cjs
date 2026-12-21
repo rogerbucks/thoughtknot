@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -22,12 +22,12 @@ const fs = require('fs');
     S.items.i1.updatedAt = 3;
     __emit('items');
   });
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('tab', await p.$$eval('#tabs a', (x) => x.some((a) => a.textContent === 'Outputs')));
   await p.click('button:text-is("Add executive")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Add auditor")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'audiences',
     JSON.stringify(
@@ -38,7 +38,7 @@ const fs = require('fs');
   );
   for (let k = 0; k < 2; k++) {
     await p.locator('button:text-is("Write")').nth(k).click();
-    await p.waitForTimeout(600);
+    await settle(p);
   }
   const outs = () =>
     p.evaluate(() =>
@@ -54,7 +54,7 @@ const fs = require('fs');
     __store.items.i1.version = '2.0';
     __emit('items');
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'after change',
     await p.textContent('section:has(h2:text-is("Outputs")) .sowhat'),
@@ -62,7 +62,7 @@ const fs = require('fs');
     await p.$$eval('.card.out.stale p.small', (x) => x.map((y) => y.textContent)),
   );
   await p.click('button:has-text("Rebuild 1 stale")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log(
     'after rebuild',
     await p.textContent('section:has(h2:text-is("Outputs")) .sowhat'),

@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -21,7 +21,7 @@ const fs = require('fs');
     S.items.i3 = { topic: 't1', kind: 'document', ref: 'D1', name: 'Fluff policy', status: 'not checked' };
     __emit('items');
   });
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.fill('#chatIn', 'model check');
   await p.click('#chatSend');
   await p.waitForFunction(() => window.__lastReply, null, { timeout: 8000 }).catch(() => {});
@@ -51,7 +51,7 @@ const fs = require('fs');
     ),
   );
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   const dv = (await p.textContent('#view')).replace(/\s+/g, ' ');
   console.log(
     'data view aka',
@@ -60,35 +60,35 @@ const fs = require('fs');
     /Limiting who can use what/.test(dv),
   );
   await p.goto('file://' + OUT + '/index.html#map');
-  await p.waitForTimeout(500);
+  await settle(p);
   const lv = (await p.textContent('#view')).replace(/\s+/g, ' ');
   console.log('map strength label', /maps to \(close\)/.test(lv), 'why', /Why: Both cover/.test(lv));
   await p.click('button:has-text("Add term")').catch(() => {});
   // per-topic model: add a kind and a verb
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("Data model")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('dialog button:text-is("Add kind")');
   await p.fill('#f_label', 'Regulations');
   await p.fill('#f_prefix', 'R');
   await p.fill('#f_meaning', 'A law or rule set by a regulator.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.click('dialog button:text-is("Add verb")');
   await p.fill('#f_verb', 'is enforced by');
   await p.fill('#f_inverse', 'enforces');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('topic model', JSON.stringify(await p.evaluate(() => __store.topics.t1.model)));
   console.log('panel rows', await p.$$eval('dialog tbody tr', (x) => x.length));
   await p.click('dialog button:text-is("Add verb")');
   await p.fill('#f_verb', 'then uses');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('order word refused', await p.textContent('dialog .ferr'));
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'add regulation button',
     await p.$$eval('button', (x) => x.some((b) => b.textContent === 'Add regulation')),

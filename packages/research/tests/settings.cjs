@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -17,7 +17,7 @@ const fs = require('fs');
       if (m.type() === 'error') errs.push(m.text());
     });
     await p.goto('file://' + OUT + '/index.html' + (hash || ''));
-    await p.waitForTimeout(600);
+    await settle(p);
     return p;
   };
   const cls = (p) =>
@@ -29,13 +29,13 @@ const fs = require('fs');
   p = await open({ width: 900, height: 600 }, '#map');
   console.log('new user narrow', await cls(p));
   await p.mouse.click(700, 400);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('click away keeps it', await cls(p));
   await p.click('#sidepin');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('after unpin', await cls(p), await p.textContent('#sidepin'));
   await p.mouse.click(700, 400);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('unpinned closes on click away', await cls(p));
   console.log('saved', await p.evaluate(() => JSON.parse(localStorage.getItem('rb.user')).pinNav));
   await p.close();
@@ -45,7 +45,7 @@ const fs = require('fs');
   const num = p.locator('#view input[type=number]').first();
   await num.fill('5');
   await num.press('Tab');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'workspace cap saved',
     await p.evaluate(() => __store.topics.t1.settings && __store.topics.t1.settings.cap),
@@ -56,7 +56,7 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#settings');
   await p.waitForSelector('#view select');
   await p.locator('#view select').nth(1).selectOption('csv');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.goto('file://' + OUT + '/index.html#overview');
   await loaded(p);
   await p.click('button:text-is("Export")');
@@ -65,7 +65,7 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#settings');
   await p.waitForSelector('#view select');
   await p.click('button:text-is("Easier to read")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'preset',
     await p.evaluate(() => {
