@@ -19,7 +19,14 @@ const fs = require('fs');
   await p.evaluate(() => {
     const S = __store;
     Object.assign(S.items, {
-      ls1: { topic: 't1', kind: 'standard', name: 'ISO 27001', status: 'not checked', props: { region: 'EU' }, tags: ['cloud'] },
+      ls1: {
+        topic: 't1',
+        kind: 'standard',
+        name: 'ISO 27001',
+        status: 'not checked',
+        props: { region: 'EU' },
+        tags: ['cloud'],
+      },
       ls2: { topic: 't1', kind: 'standard', name: 'NIST CSF', status: 'my link', due: '2027-01-15' },
       ls3: { topic: 't1', kind: 'term', name: 'Control', status: 'not checked' },
     });
@@ -29,9 +36,21 @@ const fs = require('fs');
   });
   await p.waitForFunction(() => __store.items.ls3);
   const names = (q) =>
-    p.evaluate((q) => __ll.rows({ topic: 't1', scope: 'ws', query: q }).map((x) => x.o.name || x.o.text).join(', '), q);
+    p.evaluate(
+      (q) =>
+        __ll
+          .rows({ topic: 't1', scope: 'ws', query: q })
+          .map((x) => x.o.name || x.o.text)
+          .join(', '),
+      q,
+    );
   // 1. the query words
-  console.log('parse', await p.evaluate(() => JSON.stringify(__ll.parse('kind:standard status:"not checked" #cloud -#draft due<2027-03-01 iso'))));
+  console.log(
+    'parse',
+    await p.evaluate(() =>
+      JSON.stringify(__ll.parse('kind:standard status:"not checked" #cloud -#draft due<2027-03-01 iso')),
+    ),
+  );
   console.log('kind', await names('kind:standard'));
   console.log('tag', await names('#cloud'));
   console.log('date', await names('due<2027-03-01'));
@@ -63,7 +82,10 @@ const fs = require('fs');
   console.log('many', await p.evaluate(() => [__store.items.ls1.owner, __store.items.ls2.owner].join(' ')));
   await p.evaluate(() => __gw.undo());
   await p.waitForFunction(() => !__store.items.ls2.owner);
-  console.log('many undone', await p.evaluate(() => [__store.items.ls1.owner || '-', __store.items.ls2.owner || '-'].join(' ')));
+  console.log(
+    'many undone',
+    await p.evaluate(() => [__store.items.ls1.owner || '-', __store.items.ls2.owner || '-'].join(' ')),
+  );
   // 5. the grid never marks anything official
   console.log(
     'official',
