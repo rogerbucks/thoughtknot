@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 7 rules and 6 tests, with 14 links. A test shared by two sections is listed
+This section holds 8 rules and 7 tests, with 16 links. A test shared by two sections is listed
 in the first.
 
 ```text
