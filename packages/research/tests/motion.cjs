@@ -1,6 +1,6 @@
 // Stage motion (spec/20): a thing that changes stage glides to its new place, and a note says the change in words.
 // Reduced motion shows the end at once, a drag by hand does not glide back, and other redraws move nothing.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -35,7 +35,7 @@ const fs = require('fs');
     ['items', 'containers', 'pages', 'plans'].forEach(__emit);
   });
   await p.waitForSelector('.kcard[data-id="pl1"]');
-  await p.waitForTimeout(300);
+  await settle(p);
   const moving = (sel) =>
     p.evaluate((s) => {
       const el = document.querySelector(s);
@@ -58,7 +58,7 @@ const fs = require('fs');
   console.log('said', await said());
   // the card that did not change stage does not move
   console.log('other card glides', await moving('.kcard[data-id="pl2"]'));
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('glide ended', !(await moving('.kcard[data-id="pl1"]')));
 
   // 2. A change from elsewhere (another person, Claude) glides too.
@@ -68,14 +68,14 @@ const fs = require('fs');
   });
   await p.waitForSelector('.kcol[data-stage="Done"] .kcard[data-id="pl1"]');
   console.log('remote: glides', await moving('.kcard[data-id="pl1"]'), 'note', await note('.kcard[data-id="pl1"]'));
-  await p.waitForTimeout(600);
+  await settle(p);
 
   // 3. A redraw with no change of stage moves nothing.
   await p.evaluate(() => {
     __store.plans.pl2 = Object.assign({}, __store.plans.pl2, { pri: 'Medium' });
     __emit('plans');
   });
-  await p.waitForTimeout(80);
+  await settle(p);
   console.log('no stage change glides', await moving('.kcard[data-id="pl2"]'));
 
   // 4. An item's trust label changes: it glides to its new band in the spatial view.
@@ -83,14 +83,14 @@ const fs = require('fs');
     __store.items.i1 = Object.assign({}, __store.items.i1, { status: 'my link' });
     __emit('items');
   });
-  await p.waitForTimeout(80);
+  await settle(p);
   console.log(
     'spatial: glides',
     await moving('.spatial .nd[data-id="i1"]'),
     'note',
     await note('.spatial .nd[data-id="i1"]'),
   );
-  await p.waitForTimeout(600);
+  await settle(p);
 
   // 5. A drag by hand does not glide back from where it started.
   const card = await (await p.$('.kcard[data-id="pl2"]')).boundingBox(),
@@ -101,7 +101,7 @@ const fs = require('fs');
   await p.mouse.up();
   await p.waitForSelector('.kcol[data-stage="Doing"] .kcard[data-id="pl2"]');
   console.log('drag: glides', await moving('.kcard[data-id="pl2"]'), 'note', await note('.kcard[data-id="pl2"]'));
-  await p.waitForTimeout(600);
+  await settle(p);
 
   // 6. Reduced motion: the end shows at once, and the words still show.
   await p.emulateMedia({ reducedMotion: 'reduce' });

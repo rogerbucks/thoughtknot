@@ -1,6 +1,6 @@
 // Scratch notes: a private area outside any workspace; File into… moves notes and what hangs off them in one change
 // with Undo; Claude only suggests a home; Break down sends a note to an Inbox; the 7-day nudge; a thought kept as one.
-const { chromium, out: OUT, loaded } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -22,8 +22,16 @@ const fs = require('fs');
   });
   // open the context menu on a board box and pick an entry; a late redraw can close the menu, so try again
   const menuPick = async (id, item) => {
+    const box = `svg.board .drag[data-id="${id}"]`;
     for (let i = 0; i < 4; i++) {
-      await p.click(`svg.board .drag[data-id="${id}"]`, { button: 'right', position: { x: 8, y: 8 }, force: true });
+      // a redraw can replace the box between finding it and clicking it, so wait until it shows and the page is still
+      await p.waitForSelector(box);
+      await settle(p);
+      const hit = await p.click(box, { button: 'right', position: { x: 8, y: 8 }, force: true, timeout: 5000 }).then(
+        () => true,
+        () => false,
+      );
+      if (!hit) continue;
       if (
         await p.click(`#ctxmenu .ctxi:text-is("${item}")`, { timeout: 3000 }).then(
           () => true,

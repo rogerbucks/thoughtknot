@@ -1,5 +1,5 @@
 // Navigator actions: drag and drop, the copy key, Cut and Paste, Move to, reorder keys, the row menu and Undo.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -75,16 +75,16 @@ const fs = require('fs');
   console.log('rows draggable', await p.$$eval('#sidebody .trow[draggable="true"]', (x) => x.length));
   console.log('start', await order());
   console.log('drop marker', await drop('p:p3', 'p:p1', 'before', false));
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('Gamma before Alpha', await order());
   await drop('p:p2', 'p:p1', 'in', false);
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('Beta inside Alpha', await order());
   await p.click('#toast button');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('undo', await order());
   await drop('p:p1', 'p:p2', 'in', true);
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('copy key copies', await order());
   const copy = await p.evaluate(() => {
     const pg = Object.values(__store.pages).find((x) => x.name === 'Alpha (copy)'),
@@ -95,21 +95,21 @@ const fs = require('fs');
   console.log('copy has its own board', copy);
   // a page cannot go inside itself
   await drop('p:p2', 'p:p2', 'in', false);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('no drop on itself', await order());
   // keys on a focused row: Alt+Up reorders, Ctrl+X then Ctrl+V moves inside
   await p.focus('#sidebody .trow[data-key="p:p3"] a');
   await p.keyboard.press('Alt+ArrowDown');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('Alt+Down', await order());
   await p.focus('#sidebody .trow[data-key="p:p3"] a');
   await p.keyboard.press('Control+x');
   await p.focus('#sidebody .trow[data-key="p:p1"] a');
   await p.keyboard.press('Control+v');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('cut and paste', await order());
   await p.keyboard.press('Control+z');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('Ctrl+Z', await order());
   // the row menu
   await p.click('#sidebody .trow[data-key="p:p2"] a', { button: 'right' });
@@ -120,7 +120,7 @@ const fs = require('fs');
   await p.waitForSelector('dialog .btn.primary:text-is("Move")');
   console.log('cross-workspace preview', await p.textContent('dialog p'));
   await p.click('dialog .btn.primary:text-is("Move")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'Beta in other workspace',
     await p.evaluate(() => __store.pages.p2.topic + ' ' + (__store.pages.p2.parent || 'top')),
@@ -129,7 +129,7 @@ const fs = require('fs');
   console.log('container row menu', await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent).join(' | ')));
   await p.keyboard.press('Escape');
   await drop('pc:p1:c1', 'p:p3', 'in', false);
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'container moved',
     await p.evaluate(() => [__store.pages.p1.containers.join(','), __store.pages.p3.containers.join(',')].join(' | ')),

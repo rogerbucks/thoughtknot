@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store;
     S.topics.v1 = {
@@ -81,11 +81,11 @@ const fs = require('fs'),
     };
     ['topics', 'items', 'feeds'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   const lib = async () => {
     if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
     await p.click('button:text-is("Vocabularies")');
-    await p.waitForTimeout(200);
+    await settle(p);
   };
   await lib();
   console.log(
@@ -102,25 +102,25 @@ const fs = require('fs'),
     ),
   );
   await p.click('dialog tr:has-text("ISO 27000 terms") button:text-is("Use as home")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('dialog tr:has-text("NIST glossary") button:text-is("Add as reference")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'vocabs',
     JSON.stringify(await p.evaluate(() => __store.topics.t1.vocabs)).replace(/"at":\d+/g, '"at":T'),
   );
   await p.fill('#v_word', 'INCIDENT');
   await p.click('dialog button:text-is("Look up")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('picker', JSON.stringify(await p.$$eval('dialog .vpick li', (l) => l.map((x) => x.textContent))));
   // the item form links a word to one meaning
   await p.keyboard.press('Escape');
   await p.click('tr:has-text("T9") button:text-is("Edit")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('means options', JSON.stringify(await p.$$eval('#f_term option', (o) => o.map((x) => x.textContent))));
   await p.selectOption('#f_term', 'c1');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'linked',
     await p.evaluate(() => __store.items.w1.term),
@@ -133,7 +133,7 @@ const fs = require('fs'),
     __emit('topics');
     __emit('items');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   await lib();
   console.log(
     'waiting',
@@ -144,16 +144,16 @@ const fs = require('fs'),
     ),
   );
   await p.click('dialog button:text-is("Approve upgrade")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('approved', await p.evaluate(() => __store.topics.t1.vocabs.refs[0].version));
   await lib();
   await p.selectOption('dialog select[aria-label^="Version policy"]', 'follow');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('policy', await p.evaluate(() => __store.topics.t1.vocabs.refs[0].policy));
   // Claude reads the vocabularies
   await p.keyboard.press('Escape');
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });
@@ -163,13 +163,13 @@ const fs = require('fs'),
   console.log('claude', (await p.evaluate(() => window.__lastReply)).slice(0, 400));
   // Obsidian content is held back from export
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('badge', await p.isVisible('tr:has-text("Secret note") .pill:text("private: Obsidian")'));
   await p.goto('file://' + OUT + '/index.html#overview');
   await loaded(p);
   await p.click('button:text-is("Export")');
   await p.click('dialog button:has-text("Markdown")');
-  await p.waitForTimeout(400);
+  await settle(p);
   const md = await p.evaluate(() => window.__saved.slice(-1)[0].data);
   console.log(
     'export has secret',
@@ -179,22 +179,22 @@ const fs = require('fs'),
   );
   // a vocabulary's own concepts: qualifier, clause and the quote limit
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(300);
+  await settle(p);
   await lib();
   await p.click('dialog tr:has-text("ISO 27000 terms") button:text-is("Open")');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("Add term")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_name', 'Event');
   await p.fill('#f_definition', 'x'.repeat(401));
   await p.fill('#f_qual', 'ISO 27000');
   await p.fill('#f_clause', '3.21');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('long quote', await p.textContent('dialog .ferr'));
   await p.fill('#f_definition', 'occurrence or change of a particular set of circumstances');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'concept',
     JSON.stringify(
@@ -210,24 +210,24 @@ const fs = require('fs'),
     window.__err = '';
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(300);
+  await settle(p);
   await lib();
   await p.click('dialog tr:has-text("My notes") button:text-is("Open")');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('tr:has-text("Private idea") button:text-is("Edit")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_name', 'Changed');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('viewer edit', await p.textContent('dialog .ferr'));
   // a new vocabulary starts private with its maker as owner
   await lib();
   await p.click('dialog button:text-is("New vocabulary")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_name', 'Acme words');
   await p.selectOption('#f_sourceKind', 'own');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'new',
     JSON.stringify(

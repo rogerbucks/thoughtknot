@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store;
     S.topics.v1 = {
@@ -54,14 +54,14 @@ const fs = require('fs'),
     r('r5', 'v1', 'c4', 'is a kind of', 'c1');
     ['topics', 'items', 'relations', 'feeds'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Vocabularies")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("SKOS export")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.selectOption('#sk_v', 'v1');
   await p.click('dialog button:text-is("Save as SKOS")');
-  await p.waitForTimeout(400);
+  await settle(p);
   const s = await p.evaluate(() => window.__saved.slice(-1)[0]);
   console.log('file', s.filename);
   console.log('toast', await p.textContent('#toast'));

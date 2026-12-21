@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -16,11 +16,11 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#rules');
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.click('button:text-is("Check rules for contradictions")');
   await p.waitForSelector('button:text-is("Fix")');
   await p.click('button:text-is("Fix")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const st = await p.evaluate(() => ({
     rules: __store.topics.t1.rules,
     order: __store.topics.t1.ruleOrder,

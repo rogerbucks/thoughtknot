@@ -1,6 +1,6 @@
 // Backup and restore: download, parse checks, restore plan, journaled restore with undo, daily snapshots.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -33,11 +33,11 @@ const fs = require('fs');
     S.items.i4 = { topic: 't1', kind: 'term', name: 'Was official', status: 'official', rev: 1 };
     ['items'].forEach(__emit);
   });
-  await p.waitForTimeout(600);
+  await settle(p);
   // download
   await p.click('#backupBtn');
   await p.click('dialog button:text-is("Download a backup")');
-  await p.waitForTimeout(300);
+  await settle(p);
   const sv = await p.evaluate(() => __saved[__saved.length - 1]);
   const bk = JSON.parse(sv.data);
   console.log(
@@ -103,7 +103,7 @@ const fs = require('fs');
     S.items.i9 = { topic: 't1', kind: 'term', name: 'Made later' };
     __emit('items');
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   const plan = await p.evaluate((b) => {
     const x = __bk.parse(JSON.stringify(b));
     const pl = __bk.plan(x, false);
@@ -112,7 +112,7 @@ const fs = require('fs');
   }, bk);
   console.log('plan add,change,remove; with remove', JSON.stringify(plan));
   await p.evaluate((b) => __bk.run(__bk.plan(__bk.parse(JSON.stringify(b)), false), 'restore test'), bk);
-  await p.waitForTimeout(500);
+  await settle(p);
   const after = await p.evaluate(() => {
     const I = __store.items;
     return {
@@ -130,17 +130,17 @@ const fs = require('fs');
   });
   console.log('after restore', JSON.stringify(after));
   await p.click('#toast button');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('after undo', await p.evaluate(() => [!!__store.items.i1, __store.items.i2.name].join(' ')));
   // snapshots: one per day, newest seven kept
   await p.evaluate(() => __bk.snapshot());
-  await p.waitForTimeout(200);
+  await settle(p);
   const snaps = await p.evaluate(() => __bk.index());
   console.log('snapshots', snaps.length, snaps[0].count > 0);
   const snapItems = await p.evaluate((s) => __bk.load(s).then((x) => x.collections.items.length), snaps[0]);
   console.log('snapshot loads items', snapItems);
   await p.click('#backupBtn');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('dialog lists', await p.locator('dialog li').count());
   console.log('errors', errs);
   await b.close();

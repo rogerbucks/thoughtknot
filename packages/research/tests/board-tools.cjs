@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -30,7 +30,7 @@ const fs = require('fs');
     S.presence = { u2: { topic: 't1', view: 'map', at: Date.now() } };
     ['items', 'layout', 'boardels', 'relations', 'presence'].forEach(__emit);
   });
-  await p.waitForTimeout(800);
+  await settle(p);
   await p.waitForFunction(() => document.querySelectorAll('g.nd').length >= 2 && document.querySelector('g.note'));
   console.log('here', await p.textContent('#hereNow'));
   console.log('note label', await p.$$eval('g.note text.code', (x) => x.map((y) => y.textContent)));
@@ -40,16 +40,16 @@ const fs = require('fs');
     c = await g[1].boundingBox();
   await p.keyboard.down('Shift');
   await p.mouse.click(a.x + 20, a.y + 20);
-  await p.waitForTimeout(200);
+  await settle(p);
   g = await p.$$('g.nd');
   c = await g[1].boundingBox();
   await p.mouse.click(c.x + 20, c.y + 20);
   await p.keyboard.up('Shift');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('button:has-text("Group (2)")');
   await p.fill('#f_label', 'NIST');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.waitForSelector('g.grp');
   const gr = await p.$('g.grp');
   const gb = await gr.boundingBox();
@@ -58,7 +58,7 @@ const fs = require('fs');
   await p.mouse.down();
   await p.mouse.move(gb.x + 108, gb.y + 58, { steps: 6 });
   await p.mouse.up();
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'after group drag',
     JSON.stringify([
@@ -67,63 +67,63 @@ const fs = require('fs');
   );
   // tidy whole board (hierarchy expected)
   await p.click('button:text-is("Tidy up")');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.waitForSelector('g.note');
   console.log('toast', await p.textContent('#toast'));
   // comment on note
   const nn = await p.$('g.note');
   const nb = await nn.boundingBox();
   await p.mouse.click(nb.x + 30, nb.y + 30);
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.fill('dialog .cmbox textarea', 'Needs a source');
   await p.click('dialog .cmbox button');
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('badge', await p.$$eval('g.cmb', (x) => x.length));
   // navigator
   await p.goto('file://' + OUT + '/index.html#nav');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.fill('#navq', 'fluff');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('nav', (await p.textContent('#view')).replace(/\s+/g, ' ').slice(0, 300));
   // rules
   await p.goto('file://' + OUT + '/index.html#rules');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('summary:has-text("Reading order")');
   await p.click('tbody tr:nth-child(2) button:text-is("↑")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('order', JSON.stringify((await p.evaluate(() => __store.topics.t1.ruleOrder || [])).slice(0, 3)));
   await p.click('button:text-is("Check rules for contradictions")');
-  await p.waitForTimeout(800);
+  await settle(p);
   // pages views
   await p.goto('file://' + OUT + '/index.html#pages');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('button:text-is("New page")');
   await p.fill('#f_name', 'Fluff thread');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("New container")');
   await p.fill('#f_name', 'All items');
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   // the new table is a card on the page's whiteboard, with its own Show as
   await p.waitForSelector('select[aria-label="Show All items as"]');
   await p.selectOption('select[aria-label="Show All items as"]', 'outline');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('outline', await p.$$eval('ul.outline', (x) => x.length));
   await p.selectOption('select[aria-label="Show All items as"]', 'graph');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.screenshot({ path: OUT + '/views.png', fullPage: true });
   await p.goto('file://' + OUT + '/index.html#map');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.screenshot({ path: OUT + '/groups.png' });
   const ph = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
   ph.on('pageerror', (e) => errs.push('phone ' + e.message));
   for (const v of ['nav', 'pages', 'rules', 'map']) {
     await ph.goto('file://' + OUT + '/index.html#' + v);
-    await ph.waitForTimeout(300);
+    await settle(ph);
     if (await ph.evaluate(() => document.documentElement.scrollWidth > innerWidth)) console.log('phone overflow', v);
   }
   console.log('errors', errs);

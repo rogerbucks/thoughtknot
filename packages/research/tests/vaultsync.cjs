@@ -1,7 +1,7 @@
 // Two-way sync with an Obsidian vault (spec/19). It writes the workspace as a zip of notes and edits them as Obsidian
 // would. Then it reads them back and settles a clash. Run by test/app.test.js; prints what tests/expected/vaultsync.txt holds.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 
@@ -37,7 +37,7 @@ function unzip(buf) {
   const chooseFolder = async (button, dir) => {
     const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.click(button)]);
     await fc.setFiles(dir);
-    await p.waitForTimeout(800);
+    await settle(p);
   };
   const items = () =>
     p.evaluate(() =>
@@ -48,13 +48,13 @@ function unzip(buf) {
 
   // A workspace with two items, from the fixture vault.
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("Add a data source")');
   await p.fill('#f_name', 'Vault');
   await p.fill('#f_folders', 'Research, Glossary');
   await p.fill('#f_tags', 'standard, term');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   await chooseFolder(
     'tr:has-text("Vault") button:text-is("Choose folder and import")',
     path.join(__dirname, 'fixtures', 'MyVault'),
@@ -63,18 +63,18 @@ function unzip(buf) {
 
   // The person confirms the standard, so it is official.
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('tr:has-text("ISO/IEC 27001") button:text-is("Confirm")');
   await p.fill('#f_asOf', '2026-12-01');
   await p.check('#f_ok');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
 
   // Write: one zip, one note per item.
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('button:text-is("Write to Obsidian (.zip)")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const saved = await p.evaluate(() => __saved[__saved.length - 1]);
   const zip = unzip(Buffer.from(saved.data.split(',').map(Number)));
   console.log('zip', saved.filename, JSON.stringify(Object.keys(zip).sort()));
@@ -116,15 +116,15 @@ function unzip(buf) {
   );
   fs.writeFileSync(path.join(vault, 'ThoughtKnot', 'New idea.md'), 'A plain note with no id.\n');
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('tr:has-text("Access control") button:text-is("Edit")');
   await p.fill('#f_definition', 'Limiting who can use which systems.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
 
   // Read: the vault-only edits come in, the official standard needs Confirm again, the definition is a clash.
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(300);
+  await settle(p);
   await chooseFolder('button:text-is("Read changes from the vault")', vault);
   console.log('items', JSON.stringify(await items()));
   console.log('result', await p.textContent('section:has(h2:text-is("Two-way sync with Obsidian")) p.small'));
@@ -154,7 +154,7 @@ function unzip(buf) {
 
   // The person takes Obsidian's definition.
   await p.click('tr:has-text("Access control") button:text-is("Use Obsidian\'s")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('settled', JSON.stringify(await items()), await p.isVisible('h3:has-text("Clashes")'));
 
   // The owner's rule: what came from Obsidian stays inside until the owner clears it.
@@ -179,7 +179,7 @@ function unzip(buf) {
     await loaded(p);
     await p.click('button:text-is("Export")');
     await p.click('dialog button:text-is("Markdown (.md)")');
-    await p.waitForTimeout(400);
+    await settle(p);
     await p.keyboard.press('Escape');
     const md = await p.evaluate(() => __saved[__saved.length - 1].data);
     return [
@@ -190,15 +190,15 @@ function unzip(buf) {
   };
   console.log('export before', JSON.stringify(await exportMd()));
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click(
     'section:has(h2:text-is("From Obsidian: kept inside")) tr:has-text("Access control") button:text-is("Allow sharing")',
   );
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('held after clearing', JSON.stringify(await held()));
   console.log('export after', JSON.stringify(await exportMd()));
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(300);
+  await settle(p);
 
   // A data source run over the vault merges ThoughtKnot's own notes instead of importing them again.
   await chooseFolder('tr:has-text("Vault") button:text-is("Choose folder and import")', vault);
