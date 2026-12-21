@@ -6096,8 +6096,8 @@ img.thoughtknot-picture-hidden,
   overflow-wrap: anywhere;
 }
 
-/* Arbux type (editor spec §44, arbux_type): the plug-in's own words in Arbux Sans and Arbux Mono, and a drawing's
-   names at the optical size of their size on screen, which the view sets as it zooms (--thoughtknot-opsz). Off, the
+/* Arbux type (editor spec §44, arbux_type): the plug-in's own words in Arbux Sans and Arbux Mono. A drawing's names
+   are at the optical size of their size on screen, which the view sets as it zooms (--thoughtknot-opsz). Off, the
    theme's fonts stay. The fonts come with the plug-in, added to each window once the setting is on. */
 body.thoughtknot-arbux
   :is(.thoughtknot, [class^='thoughtknot-'], [class*=' thoughtknot-'], [class^='gql-'], [class*=' gql-']) {

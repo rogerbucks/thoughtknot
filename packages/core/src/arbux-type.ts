@@ -1,8 +1,8 @@
 // Arbux type: Arbux Sans and Arbux Mono, fonts made to be read at every zoom (editor spec §44, arbux_type).
 // Host-free. The host turns it on or off (a setting), loads the fonts, and calls `zoomedType` as the view zooms.
 // - Labels set in Helvetica are measured and drawn in Arbux Sans instead, so boxes are sized for its wider letters.
-// - The fonts have an optical-size axis (opsz, 5 to 72 px). The browser picks it from the CSS font size, but a zooming
-//   view resizes the drawing, so 12 px words at a quarter of natural size are 3 px on screen. `opticalSize` picks it
+// - The fonts have an optical-size axis (opsz, 5 to 72 px). The browser picks it from the CSS font size. But a zooming
+//   view resizes the drawing: 12 px words at a quarter of natural size are 3 px on screen. So `opticalSize` picks it
 //   from the size on screen instead: the font size times the zoom.
 import { labelFont, setLabelFont } from './layouts/text-width.ts';
 

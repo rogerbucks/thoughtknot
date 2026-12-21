@@ -158,8 +158,8 @@ export const vaultCore = {
   },
 };
 
-// Arbux type (editor spec §44, arbux_type): the three font subsets in packages/obsidian/fonts, as base64 decoded on
-// first use, so main.js carries them and nothing is decoded until a window turns Arbux type on.
+// Arbux type (editor spec §44, arbux_type): the three font subsets in packages/obsidian/fonts, as base64. So main.js
+// carries them. They are decoded on first use, once a window turns Arbux type on.
 const ARBUX_FONTS = {
   sans: 'ArbuxSans-ThoughtKnot.woff2',
   sansItalic: 'ArbuxSans-Italic-ThoughtKnot.woff2',

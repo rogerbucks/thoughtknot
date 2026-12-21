@@ -1,5 +1,5 @@
-// The Arbux fonts for Arbux type (editor spec §44, arbux_type), carried inside main.js: a community plug-in ships only
-// main.js, manifest.json and styles.css, so a font file beside them would never reach the person. These are subsets
+// The Arbux fonts for Arbux type (editor spec §44, arbux_type), carried inside main.js. A community plug-in ships only
+// main.js, manifest.json and styles.css. So a font file beside them would never reach the person. These are subsets
 // of Arbux Sans, its italic and Arbux Mono to the characters ThoughtKnot draws (SIL Open Font License 1.1, from
 // rogerbucks/arbux-font). Each window gets them only once Arbux type is on, so nothing is decoded until then.
 import { ARBUX_MONO, ARBUX_SANS } from '@thoughtknot/core';

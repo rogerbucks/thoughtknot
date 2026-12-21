@@ -194,8 +194,8 @@ export const presetClasses = (id = 'default'): string[] => [
 /** Whether the view preset `id` keeps a trail of recent picks in the drawing, to go back along (view_focus_support). */
 export const keepsTrail = (id = 'default'): boolean => starterOf(id).chain.keys.trail;
 
-/** Marks a page's body for the person's settings: a still view, plain words, easier reading (§69, NEURO-9), and
- * Arbux type (§44, arbux_type), which also turns the layouts' Arbux widths on or off. */
+/** Marks a page's body for the person's settings: a still view, plain words, easier reading (§69, NEURO-9).
+ * Also Arbux type (§44, arbux_type), which turns the layouts' Arbux widths on or off too. */
 export const markBody = (
   body: { classList: { toggle(name: string, on: boolean): unknown } },
   s: Pick<Settings, 'viewPreset' | 'easierReading'> & Partial<Pick<Settings, 'arbuxType'>>,

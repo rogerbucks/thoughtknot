@@ -1,5 +1,5 @@
-// Arbux type (editor spec §44, arbux_type): labels measured and drawn in Arbux Sans in Helvetica's place, saved
-// apart from Helvetica layouts, and the optical size picked from the size on screen, not the CSS size.
+// Arbux type (editor spec §44, arbux_type). Labels are measured and drawn in Arbux Sans in Helvetica's place. Their
+// layouts are saved apart. The optical size is picked from the size on screen, not the CSS size.
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { useArbux, arbuxOn, opticalSize, zoomedType, OPSZ_MIN, OPSZ_MAX } from '../src/arbux-type.ts';
