@@ -340,6 +340,23 @@ test('no scenario waits a fixed time: each waits on a condition, or on settle', 
   assert.deepEqual(fixed, [], 'wait on a selector, a store value or settle(page), never a fixed time');
 });
 
+// Scenarios test the interface people get. The classic-layout list only shrinks, as each scenario moves over.
+test('scenarios run on the default interface, and the classic-layout list only shrinks', () => {
+  const classic = JSON.parse(readFileSync(join(HERE, 'tests/classic-ui.json'), 'utf8'));
+  const known = readdirSync(join(HERE, 'tests')).filter((f) => f.endsWith('.cjs'));
+  assert.deepEqual(
+    classic.filter((n) => !known.includes(n + '.cjs')),
+    [],
+    'classic-ui.json names a missing scenario',
+  );
+  assert.ok(classic.length <= 37, 'classic-ui.json grew: write a new scenario for the default interface');
+  assert.match(
+    readFileSync(join(HERE, 'tests/mock.js'), 'utf8'),
+    /if \(window\.__classicUi && !window\.__appDefault && /,
+    'only listed scenarios start classic',
+  );
+});
+
 test('views and Claude tools are added through the registry, never by editing a shared list', () => {
   const shared = readdirSync(join(HERE, 'src/js'))
     .filter((f) => f.endsWith('.js') && !f.startsWith('10a-'))

@@ -88,10 +88,15 @@ async function routed(page, url) {
     await page.evaluate((u) => (location.hash = u.slice(u.indexOf('#'))), url);
   }
 }
+/* Scenarios run on the app's default interface. The ones in classic-ui.json still use the classic layout until
+ * they move over; app.test.js keeps that list from growing. */
+const CLASSIC = require('./classic-ui.json');
+const SCENARIO = require('path').basename((require.main && require.main.filename) || '', '.cjs');
 async function settling(page) {
   if (page.__settling) return page;
   page.__settling = true;
   await page.addInitScript(IDLE);
+  if (CLASSIC.includes(SCENARIO)) await page.addInitScript(() => (window.__classicUi = 1));
   const go = page.goto.bind(page);
   page.goto = async (url, opts) => {
     const r = await go(url, opts);

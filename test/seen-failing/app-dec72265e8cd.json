@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "scenarios run on the default interface, and the classic-layout list only shrinks",
+  "seen_failing_first": false,
+  "evidence": "The test came in an earlier commit on this branch; merging main into the branch replays it at a parent that already has it."
+}
