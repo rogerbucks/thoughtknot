@@ -86,10 +86,10 @@ function boardSvg(c){
  svg.setAttribute('data-cid',(c&&c.cid)||'main');
  var gl=s('g',null);svg.append(gl);
  groupsIn(c).map(function(gr){return {gr:gr,gb:groupBox(gr,c)}}).filter(function(x){return x.gb}).sort(function(a,b){return b.gb.w*b.gb.h-a.gb.w*a.gb.h}).forEach(function(x){var gr=x.gr,gb=x.gb;if(!gb)return;gl.append(s('g',{class:'grp drag'+(S.sel===gr.id?' sel':''),'data-id':gr.id,transform:'translate('+gb.x+' '+gb.y+')'},s('rect',{x:0,y:0,width:gb.w,height:gb.h,rx:12}),s('text',{x:12,y:20,'font-size':12.5,'font-weight':600},truncPx(gr.label,gb.w-40,12.5,true)),cmBadge(gr.id,gb.w),edgeHandles(gb.w,gb.h,'group')))});
- var eg=s('g',null);svg.append(eg);
- R.forEach(function(r){if(!inb[r.from]||!inb[r.to])return;var a=boxOf(r.from,c),b=boxOf(r.to,c);if(a&&b&&a.kind==='item'&&b.kind==='item')eg.append(edgeEl(a,b,relLabel(r),r.status==='official'?'':'dash','r:'+r.id))});
- EL.forEach(function(e){if(e.type!=='link'||!inb[e.from]||!inb[e.to])return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(a&&b){var g=edgeEl(a,b,e.label,'dot'+(S.sel==='l:'+e.id?' sel':''),'l:'+e.id);g.addEventListener('click',function(ev){ev.stopPropagation();S.sel='l:'+e.id;render()});g.addEventListener('dblclick',function(ev){ev.stopPropagation();edgeEdit(e.id,c)});g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label','Link'+(e.label?' '+e.label:'')+': press Enter to edit or split');g.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();edgeEdit(e.id,c)}});eg.append(g)}});
- boxes.forEach(function(b){
+ var eg=s('g',null),shown=cullIds(cullBoxes(boxes,c));svg.append(eg);svg.setAttribute('data-shown',shown.boxes.length+'/'+boxes.length);
+ R.forEach(function(r){if(!inb[r.from]||!inb[r.to]||!cullEdge(shown,r.from,r.to))return;var a=boxOf(r.from,c),b=boxOf(r.to,c);if(a&&b&&a.kind==='item'&&b.kind==='item')eg.append(edgeEl(a,b,relLabel(r),r.status==='official'?'':'dash','r:'+r.id))});
+ EL.forEach(function(e){if(e.type!=='link'||!inb[e.from]||!inb[e.to]||!cullEdge(shown,e.from,e.to))return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(a&&b){var g=edgeEl(a,b,e.label,'dot'+(S.sel==='l:'+e.id?' sel':''),'l:'+e.id);g.addEventListener('click',function(ev){ev.stopPropagation();S.sel='l:'+e.id;render()});g.addEventListener('dblclick',function(ev){ev.stopPropagation();edgeEdit(e.id,c)});g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label','Link'+(e.label?' '+e.label:'')+': press Enter to edit or split');g.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();edgeEdit(e.id,c)}});eg.append(g)}});
+ shown.boxes.forEach(function(b){
   var id=b.o.id,g,selc=(S.sel===id||S.from===id?' sel':'')+(S.multi.indexOf(id)>=0?' msel':'')+(focusDim(b.o)?' dim':'');
   if(b.kind==='item'){var st={'official':'ok','my link':'link'}[b.o.status]||'todo';g=itemG(b,st+selc)}else g=noteG(b,selc);
   svg.append(g);
@@ -137,7 +137,7 @@ function boardSvg(c){
  svg.addEventListener('pointercancel',function(){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);render()});
  svg.addEventListener('click',function(e){if(S.skipClick){S.skipClick=false;return}if(!e.target.closest('.drag')&&!e.target.closest('.bedge')&&(S.sel||S.from||S.multi.length)){S.sel='';S.from='';S.multi=[];render()}});
  svg.addEventListener('dblclick',function(e){if(e.target.closest('.drag')||e.target.closest('.bedge')||now()-(S.boxDbl||0)<600)return;var p=svgPt(svg,e);noteForm(null,Math.round(p.x-TW/2),Math.round(p.y-20),c)});
- var wrap=h('div',{class:'boardwrap'+(S.fit?' fit':'')+(S.btool==='pan'?' pantool':'')},svg);return h('div',{class:'bstage'},boardBar(c,svg),wrap,S.fit||!boxes.length?null:miniMap(wrap,svg,c));
+ var wrap=h('div',{class:'boardwrap'+(S.fit?' fit':'')+(S.btool==='pan'?' pantool':'')},svg);var st=h('div',{class:'bstage'},boardBar(c,svg),wrap,S.fit||!boxes.length?null:miniMap(wrap,svg,c));cullFollow(st,svg,c,shown);return st;
 }
 function clickBox(id,c){
  var gb=EL.find(function(e){return e.id===id&&e.type==='group'});if(gb){if(!S.connect){S.sel=id;render();groupForm(gb)}return}
