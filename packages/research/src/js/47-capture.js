@@ -5,7 +5,6 @@
  cap: <capture id>, and is listed on the capture so Undo can remove it. The original text is never changed.
  Other routes (Claude chat, the Claude app) write the same record with state "new"; the queue picks it up. */
 COLL.caps='captures';KEYOF.captures='caps';
-VIEWNAMES.push('inbox');
 USER_DEF.capAuto=true;
 var CAP_MAX=60000,CAP_LEASE=5*60000;
 var CAPQ={busy:false,last:'',tab:uid()};
@@ -193,6 +192,7 @@ function capDelete(c){
 var CAP_STATE={new:'Waiting',working:'Breaking down\u2026',done:'Broken down: review',failed:'Failed',undone:'Undone',reviewed:'Reviewed'};
 function capMade(c){var n={};(c.made||[]).forEach(function(m){n[m.c]=(n[m.c]||0)+1});var w={pages:'page',items:'item',questions:'question',plans:'to-do',boardels:'note',layout:'placement',containers:'board'};
  return Object.keys(n).filter(function(k){return k!=='containers'&&k!=='layout'}).map(function(k){return n[k]+' '+w[k]+(n[k]===1?'':'s')}).join(', ')}
+regView('inbox',{label:'Inbox',rank:15,badge:function(){return T?capsWaiting().length:0}});
 VIEWS.inbox=function(){
  if(!T)return noTopic();
  var list=capsHere(),wait=capsWaiting().length,auto=userSet('capAuto')!==false,root=h('div',{class:'stack'});
@@ -224,7 +224,7 @@ VIEWS.inbox=function(){
  if(S.capFocus){var fid=S.capFocus;S.capFocus='';setTimeout(function(){var el=document.querySelector('section.cap[data-id="'+fid+'"]');if(el){el.scrollIntoView({block:'center'})}},0)}
  return root;
 };
-/* ---------- wiring: header button, tab label and badge, start the queue ---------- */
+/* ---------- wiring: header button, start the queue (the tab badge is in the view registry) ---------- */
 (function(){
  var hb=document.querySelector('header.top');
  if(hb&&!document.getElementById('capBtn')){var b=h('button',{class:'btn small',type:'button',id:'capBtn',title:'Capture a thought (Alt+N)',text:'+ Thought',onclick:captureDialog});hb.append(b)}
@@ -234,8 +234,6 @@ VIEWS.inbox=function(){
 var drawBeforeCapture=draw;
 draw=function(){
  drawBeforeCapture.apply(this,arguments);
- var a=document.querySelector('#tabs a[href="#inbox"]');
- if(a&&!a.firstChild){var n=T?capsWaiting().length:0;a.append('Inbox');if(n)a.append(h('span',{class:'bd',text:n}))}
  if(S.loaded&&S.loaded.caps)setTimeout(kickCaps,0);
 };
 /* ---------- .Plan anchors (stream N): a capture's to-do is anchored to the capture itself (k:'el', id = capture id);

@@ -12,7 +12,6 @@ var METHOD_KINDS=['standard','framework','document','policy','guideline','contro
 var METHOD_ROLES=[['follow','Steps to follow'],['check','Criteria to check against'],['lens','Framework that organises findings']];
 var STEP_STATES=[['open','Open'],['done','Done'],['na','Not applicable']];
 var METHOD_MAX=20,STEP_MAX=60;
-VIEWNAMES.push('methods');
 function isMethodKind(k){var line=typeof kindLine==='function'?kindLine(k):[k];return line.some(function(x){return METHOD_KINDS.indexOf(x)>=0})}
 function methodItems(){return I.filter(function(i){return isMethodKind(i.kind)})}
 function defaultRole(k){return ['process','procedure','workflow','method'].indexOf(k)>=0?'follow':(['framework','guideline'].indexOf(k)>=0?'lens':'check')}
@@ -70,6 +69,7 @@ function stepRow(u,s,i,lens){
  var ev=h('input',{type:'text',value:s.evidence||'','aria-label':'Evidence for step '+(i+1),placeholder:'Item, source or note',onchange:guard(function(){var t=ev.value;return updUse(u.id,function(x){x.steps.forEach(function(y){if(y.id===s.id){y.evidence=t;y.by='you'}});return x})})});
  return h('tr',{class:'mstep','data-id':s.id},td(String(i+1)),td(s.text,lens?h('div',{class:'small mute',text:partLinks(s.part)+' linked'}):null),td(sel),td(ev),
   td(s.checked?h('span',{class:'pill ok',text:'Confirmed'}):(s.state==='done'?h('span',null,s.by==='claude'?h('span',{class:'pill gov',text:'Claude: not checked'}):h('span',{class:'pill todo',text:'Not checked'}),' ',btn('Confirm',guard(function(){return updUse(u.id,function(x){x.steps.forEach(function(y){if(y.id===s.id){y.checked=true;y.checkedBy=S.me||'';y.checkedAt=today()}});return x})}))):h('span',{class:'mute',text:'\u2013'}))))}
+regView('methods',{label:'Methods'});
 VIEWS.methods=function(){
  if(!T)return noTopic();
  var list=usesHere(),root=h('div',{class:'stack'});
@@ -90,7 +90,6 @@ VIEWS.methods=function(){
  return root;
 };
 /* the label in the side bar and tabs */
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='methods'?'Methods':vl.apply(this,arguments)}})();
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#methods"]');if(a&&!a.textContent)a.textContent='Methods';return r}})();
 /* right-click an item that is a method */
 if(typeof ctxAction==='function')ctxAction({id:'item.method',group:'a',label:'Use as a method in this research',when:function(t){if(t.kind!=='item')return false;var it=itemById(t.id);return !!(it&&isMethodKind(it.kind)&&!usesHere().some(function(u){return u.item===it.id}))},run:function(t){useForm(itemById(t.id))}});
@@ -108,6 +107,6 @@ function methodTools(){return [
   var s=(u.steps||[])[(parseInt(a.step,10)||0)-1];if(!s)throw new Error('No step '+str(a.step)+'.');var st=str(a.state).toLowerCase();if(st==='not applicable')st='na';if(['open','done','na'].indexOf(st)<0)throw new Error('state is open, done or na.');
   if(st==='done'&&!str(a.evidence).trim())throw new Error('Give the evidence that shows this step is done.');if(s.checked)throw new Error('A person confirmed this step. Ask them before changing it.');
   return updUse(u.id,function(x){x.steps.forEach(function(y){if(y.id===s.id){y.state=st;y.evidence=str(a.evidence).slice(0,600);y.by='claude'}});return x}).then(function(){return 'recorded as '+st+', not checked'})}}]}
-(function(){var cT=chatTools;chatTools=function(){return cT.apply(this,arguments).concat(T?methodTools():[])}})();
+regTool(function(){return T?methodTools():[]});
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
 if(window.__calls&&window.__store)window.__methods={tool:function(name,args){var t=methodTools().filter(function(x){return x.name===name})[0];return asSrc('ai',function(){return t.execute(args||{})})},asAi:function(fn){return asSrc('ai',fn)},uses:function(){return usesHere()},save:function(l){return saveUses(l)}};

@@ -22,7 +22,6 @@ var QUADS=[['kk','Known knowns','Settled true, or confirmed at the owner\'s sour
  ['uu','Unknown unknowns','What nobody has asked yet. Unasked scope questions, and what the lenses turn up.'],
  ['fk','False knowns','Held as sure, but standing on broken ground or on nothing at all.']];
 var STOP='about after also among and are been before being between both but can could does each for from have into its more most must not only other over same such than that the their them then there these they this those through under used uses using very was were what when where which while with within without would your'.split(' ');
-VIEWNAMES.push('blindspots');
 function probesOf(t){return Array.isArray(t&&t.probes)?t.probes:[]}
 function lensName(id){var l=LENSES.filter(function(x){return x[0]===id})[0];return l?l[1]:id}
 function cleanProbe(p){return {id:p.id||uid(),lens:str(p.lens).slice(0,20),type:PROBE_TYPES.indexOf(p.type)>=0||p.type==='bridge'?p.type:'question',quad:['uk','uu','fk'].indexOf(p.quad)>=0?p.quad:'uu',
@@ -100,6 +99,7 @@ function bridgeAct(b,how){
 function probeRow(p){return h('tr',{class:'probe','data-id':p.id},td(lensName(p.lens)),td(h('b',{text:p.text}),p.why?h('div',{class:'small mute',text:p.why}):null,p.touches.length?h('div',{class:'small',text:'Touches: '+p.touches.join(', ')}):null),
  td(p.type==='area'?'New area':p.type),td(h('span',{class:'pill gov',text:'Claude: not checked'})),
  td(h('div',{class:'acts'},btn('Accept',guard(function(){return acceptProbe(p).then(function(){toast('Added.')})}),'primary'),btn('Turn down',guard(function(){return dismissProbe(p)})))))}
+regView('blindspots',{label:'Blind spots'});
 VIEWS.blindspots=function(){
  if(!T)return noTopic();var k=knowing(),root=h('div',{class:'stack'}),pr=probesOf(T).filter(function(p){return p.state==='new'&&p.type!=='bridge'}),bs=bridges();
  root.append(sec('Blind spots',h('p',{class:'sowhat',text:'What this workspace knows, what it knows it does not know, and where it may not know what it does not know. '+(k.fk.length?k.fk.length+' false knowns need a look first.':'')}),
@@ -110,7 +110,6 @@ VIEWS.blindspots=function(){
  root.append(sec('Links that might open new research areas',h('p',{class:'small mute',text:'Things in separate parts of the map that share words, and things with shared neighbours but no link. Turn one into a question, or link them.'}),
   bs.length?tbl(['Between','Why',''],bs.map(function(b){return h('tr',{class:'bridge','data-key':b.key},td(b.a.name+' \u2194 '+b.b.name),td(b.why),td(h('div',{class:'acts'},btn('Ask as a question',guard(function(){return bridgeAct(b,'ask')})),btn('Link them',function(){bridgeAct(b,'link')}),btn('Turn down',guard(function(){return bridgeAct(b,'dismiss')})))))})):h('p',{class:'small mute',text:'None found yet.'})));
  return root};
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='blindspots'?'Blind spots':vl.apply(this,arguments)}})();
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#blindspots"]');if(a&&!a.textContent)a.textContent='Blind spots';return r}})();
 /* ---------- Claude: read the five kinds of knowing, add proposals; never accept them ---------- */
 CHAT_PRE+=' To look for blind spots, read get_blind_spots and add what you find with propose_blind_spots; the person accepts or turns each one down.';
@@ -120,6 +119,6 @@ function blindTools(){return [
    bridges:bridges().map(function(b){return {between:[b.a.name,b.b.name],why:b.why}}),lenses:LENSES.map(function(l){return l[0]})})}},
  {name:'propose_blind_spots',description:'Add blind spots as proposals for the person to accept or turn down. Each: lens (an id from get_blind_spots), type (question, thesis, assumption or area), quad (uk, uu or fk), text, why, touches (item names).',inputSchema:{type:'object',properties:{probes:{type:'array',items:{type:'object'}}},required:['probes']},execute:function(a){
   var got=takeProbes(a.probes,LENSES,'claude');if(!got.length)throw new Error('Nothing new to add.');return saveProbes(got.concat(probesOf(T))).then(function(){return 'added '+got.length+' proposals'})}}]}
-(function(){var cT=chatTools;chatTools=function(){return cT.apply(this,arguments).concat(T?blindTools():[])}})();
+regTool(function(){return T?blindTools():[]});
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
 if(window.__calls&&window.__store)window.__blind={tool:function(n,a){var t=blindTools().filter(function(x){return x.name===n})[0];return asSrc('ai',function(){return t.execute(a||{})})},knowing:knowing,bridges:bridges,probes:function(){return probesOf(T)},save:function(l){return asSrc('ai',function(){return saveProbes(l)})}};

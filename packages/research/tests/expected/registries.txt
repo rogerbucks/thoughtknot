@@ -1,0 +1,17 @@
+side overview inbox nav search data feeds research claude review outputs decisions plan rules tags orphans methods evidence reader claims blindspots
+tree map pages containers
+app docs how settings bin
+added demo | Demo view
+drawn Demo view drawn
+fits {"ok":false,"missing":["date"]}
+offered pv-canvas / pv-canvas,pv-dated
+chosen pv-dated / pv-canvas
+tools base true
+tool edit true
+layer presentation
+sent fields name description inputSchema execute
+layout write saved
+content write refused: A layout tool cannot change content: items.
+content kept out true
+after run saved
+errors none

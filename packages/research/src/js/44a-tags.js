@@ -179,8 +179,7 @@ function tagRename(t,merge){
 function tagDelete(t){var ops=tagRetag(t,'');if(!ops.length){toast('Nothing carries that tag now.');return}
  askConfirm('Delete #'+t,'Take #'+t+' (and tags nested under it) off '+ops.length+' thing'+(ops.length===1?'':'s')+'? Inline #words keep their text. You can undo this.','Delete tag',function(){return opsRun(ops,'Deleted #'+t).then(function(){render()})})}
 function tagFindAll(q){SQ.q=q;SQ.mode='exact';searchFrom('ws')}
-VIEWNAMES.push('tags');
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='tags'?'Tags':vl.apply(this,arguments)}})();
+regView('tags',{label:'Tags'});
 VIEWS.tags=function(){
  if(!T)return noTopic();
  var n=tagCounts(T.id),ks=Object.keys(n).sort(),saved=tagSaved();

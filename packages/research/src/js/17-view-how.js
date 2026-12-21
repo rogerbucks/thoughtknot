@@ -1,3 +1,4 @@
+regView('how',{label:'How it works',place:'app',rank:20});
 VIEWS.how=function(){
  var root=h('div',{class:'stack'});
  root.append(sec('How it works',h('p',{class:'sowhat',text:'One app for the whole research whiteboard standard. The data lives here; the whiteboard becomes an optional picture of it.'}),loopSvg(null)));

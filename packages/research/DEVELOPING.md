@@ -37,6 +37,7 @@ because code there runs after start-up. Spec files: take the number after the hi
 7. A test never waits a fixed time. A browser scenario waits on a condition: a selector, a store value, or `settle(page)` from `tests/pw.cjs`. `settle` waits until the app's short timers and animations have finished. `test/app.test.js` fails a scenario that calls `waitForTimeout`, `setTimeout` or `setInterval`. A performance check counts operations, never time.
 8. `node perf/run.cjs` counts the app's function calls for a few hot actions on a large workspace. It fails a count more than 10% over `perf/baseline.json`. CI runs it on a PR that changes a hot path, every night and before a release. After a deliberate change, run it with `--update` and commit the new baseline.
 9. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
+10. A module adds a view with `regView(id, {label, place, rank})` and a Claude tool with `regTool(tool, {layer})`, both from `src/js/10a-registry.js`. It changes another module's tool with `editTool(name, fn)`. The side bar, the labels and Claude's tool list read from there, so no shared list needs an edit. `test/app.test.js` fails code that pushes to `VIEWNAMES` or reassigns `chatTools` or `viewLabel`.
 
 ## Where the data lives
 

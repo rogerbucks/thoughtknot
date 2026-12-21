@@ -95,6 +95,7 @@ function runFeed(fd){
  return connCall(fd.config.server,fd.config.tool,fd.config.args||{}).then(function(c){return extractRecords(fd,typeof c==='string'?c:JSON.stringify(c),false)}).then(function(recs){return upsertRecords(fd,recs)});
 }
 function feedDue(fd){var d={daily:864e5,weekly:6048e5}[fd.refresh];return !!d&&(!fd.lastRun||now()-fd.lastRun>d)}
+regView('feeds',{label:'Data sources',rank:35});
 VIEWS.feeds=function(){
  if(!T)return noTopic();
  var fs=feedsHere(),root=h('div',{class:'stack'}),n=I.filter(function(i){return i.fromFeed}).length;

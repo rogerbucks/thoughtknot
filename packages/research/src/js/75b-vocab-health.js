@@ -169,7 +169,7 @@ function vhTools(){return [{name:'get_vocabulary_health',description:'Run the vo
  {name:'propose_vocabulary_fix',description:'Propose fixes for the vocabulary health check. They are saved as not checked; only the person\'s Confirm applies one. '+VH_HOW,
   inputSchema:{type:'object',properties:{fixes:{type:'array',items:{type:'object',properties:{type:{type:'string'},word:{type:'string'},definition:{type:'string'},qual:{type:'string'},concept:{type:'string'},keep:{type:'string'},drop:{type:'string'},kind:{type:'string'},field:{type:'string'},value:{type:'string'},items:{type:'array',items:{type:'string'}},why:{type:'string'}},required:['type']}}},required:['fixes']},
   execute:function(a){return proposeFixes(Array.isArray(a&&a.fixes)?a.fixes.slice(0,20):[],'claude').then(function(r){return 'proposed '+r.added+', not checked; the person confirms each'+(r.errors.length?'. Refused: '+r.errors.join(' | '):'')})}}]}
-(function(){var cT=chatTools;chatTools=function(){return cT().concat(vhTools())}})();
+regTool(function(){return vhTools()});
 CHAT_PRE+=' To improve the vocabularies, call get_vocabulary_health and propose fixes with propose_vocabulary_fix; you never apply them.';
 function askFixes(t){t=t||T;var b=vhBrief(t);if(!b.findings.length){toast('Nothing to fix.');return Promise.resolve()}
  var prompt='You review a workspace\'s vocabularies (W3C SKOS, ISO 704). Here is its vocabulary health check as JSON:\n'+JSON.stringify(b)+'\nPropose at most 12 fixes for the most important findings. '+VH_HOW+' Do not invent definitions for standards you cannot quote; leave definition empty instead. Answer only JSON: {"fixes":[{"type":"...","why":"..."}]}';

@@ -98,8 +98,6 @@ function binDropRows(rows){
 function binExpire(){if(!SH.raw||!S.me)return Promise.resolve(0);
  return binLoad().then(function(rows){var old=rows.filter(function(r){return r._home==='p'&&now()-(r.at||0)>BIN.keep});return binDropRows(old).then(function(){return old.length})})}
 /* ---------- the view ---------- */
-VIEWNAMES.push('bin');APP_VIEWS.push('bin');
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='bin'?'Recycle bin':vl.apply(this,arguments)}})();
 function binShow(){BIN.rows=null;if(S.view==='bin')render();else go('bin')}
 function binRow(b){
  var days=Math.max(0,Math.ceil((BIN.keep-(now()-b.at))/86400000));
@@ -108,6 +106,7 @@ function binRow(b){
   h('div',{class:'frow'},btn('Restore',guard(function(){return binRestore(b)}),'primary'),
    btn('Delete for good',function(){askConfirm('Delete for good','Delete '+binWhat(b)+' for good? This cannot be undone.','Delete for good',function(){return binPurge(b.rows).then(function(){toast('Deleted for good.');binShow()})})},'danger ghost')));
 }
+regView('bin',{label:'Recycle bin',place:'app'});
 VIEWS.bin=function(){
  var root=h('div',{class:'stack'});
  if(!BIN.rows){if(!BIN.busy){BIN.busy=true;binLoad().then(function(r){BIN.rows=r;BIN.busy=false;if(S.view==='bin')render()},function(){BIN.rows=[];BIN.busy=false})}

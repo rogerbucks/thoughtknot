@@ -1,3 +1,4 @@
+regView('research',{label:'Research',rank:40});
 VIEWS.research=function(){
  if(!T)return noTopic();
  var open=openQs().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}),done=Q.filter(function(q){return q.state==='answered'});

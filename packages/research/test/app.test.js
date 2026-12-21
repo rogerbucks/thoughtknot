@@ -262,6 +262,19 @@ test('no scenario waits a fixed time: each waits on a condition, or on settle', 
   assert.deepEqual(fixed, [], 'wait on a selector, a store value or settle(page), never a fixed time');
 });
 
+test('views and Claude tools are added through the registry, never by editing a shared list', () => {
+  const shared = readdirSync(join(HERE, 'src/js'))
+    .filter((f) => f.endsWith('.js') && !f.startsWith('10a-'))
+    .flatMap((f) =>
+      readFileSync(join(HERE, 'src/js', f), 'utf8')
+        .split('\n')
+        .map((l, i) => [f, i + 1, l])
+        .filter(([, , l]) => /\bVIEWNAMES\.push\s*\(|\b(chatTools|viewLabel)\s*=\s*function\b/.test(l))
+        .map(([f, n]) => `${f}:${n}`),
+    );
+  assert.deepEqual(shared, [], 'use regView, regTool or editTool from src/js/10a-registry.js');
+});
+
 const run = promisify(execFile);
 // Each scenario drives its own page over its own mock store, so they run side by side, on half the cores by default.
 // THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once. The default is half the cores, as other test files share them.

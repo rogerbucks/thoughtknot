@@ -1,0 +1,5 @@
+- The side bar lists views in the order the registry gives
+- One call adds a view with a route, a label and a side bar link
+- A page view says what it needs, and the choice falls back when the page lacks it
+- Added tools join Claude's list, and a change to one tool reaches it
+- A layout tool can save layout but not content
