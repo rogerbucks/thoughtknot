@@ -21,4 +21,7 @@ multi label Tags on 2 selected…
 batch [["batch"],["follow-up","risk/high","evidence","batch"]]
 nav ["Plain note","Evidence board"]
 tree ["Controls"]
+vault {"line":"tags: [\"standards/iso\",\"security\"]","back":["standards/iso","security","audit"],"take":{"tags":["standards/iso","security","audit"]},"plainHasTags":false,"plainHash":true,"spaced":["a","b","c/d"]}
+term form Evidence Security terms
+term ["v1","term","Evidence",["evidence"],"not checked",["v1"]]   term: Evidence in Security terms
 errors []

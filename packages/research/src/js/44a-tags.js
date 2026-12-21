@@ -178,6 +178,24 @@ function tagRename(t,merge){
   return opsRun(ops,(merge?'Merged #':'Renamed #')+t+' into #'+to).then(function(){render()})})}
 function tagDelete(t){var ops=tagRetag(t,'');if(!ops.length){toast('Nothing carries that tag now.');return}
  askConfirm('Delete #'+t,'Take #'+t+' (and tags nested under it) off '+ops.length+' thing'+(ops.length===1?'':'s')+'? Inline #words keep their text. You can undo this.','Delete tag',function(){return opsRun(ops,'Deleted #'+t).then(function(){render()})})}
+/* ---- a tag becomes a vocabulary term (spec/17 Library). ----
+ The term keeps the tag among its other names, so the Tags view can show which term a tag stands for. */
+function tagWord(t){var w=t.split('/').pop().replace(/[-_]+/g,' ');return w.charAt(0).toUpperCase()+w.slice(1)}
+function tagTerm(t){if(typeof termCandidates!=='function'||!T)return null;var c=termCandidates(t,T);if(!c.length)c=termCandidates(tagWord(t),T);return c[0]||null}
+function tagVocabs(){if(typeof vocabList!=='function')return [];return vocabList().filter(function(v){return !v.stub&&(typeof vRole!=='function'||vRole(v)!=='viewer')})}
+function tagToTerm(t){
+ var vs=tagVocabs();if(!vs.length){toast('No vocabulary you can add to yet. Make one in the Library first.');return}
+ var home=typeof vocabsOf==='function'?vocabsOf(T).home:'',def=vs.some(function(v){return v.id===home})?home:vs[0].id;
+ openForm('Make #'+t+' a vocabulary term',[{id:'vocab',label:'Vocabulary',type:'select',value:def,options:vs.map(function(v){return [v.id,v.name]})},
+  {id:'name',label:'Term',value:tagWord(t)},{id:'definition',label:'Definition (optional)',type:'textarea',rows:3,value:''},
+  {id:'use',label:'Use this vocabulary in this workspace',type:'check',value:true}],'Make term',function(v){
+  if(!v.name)throw new Error('Name the term.');var vt=vocabById(v.vocab);if(!vt)throw new Error('That vocabulary is gone.');
+  var n=conceptsOf(vt.id).filter(function(i){return i.kind==='term'}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref||'').replace(/^[A-Z]+/,''),10)||0)},0);
+  var o={topic:vt.id,kind:'term',ref:'T'+(n+1),name:v.name,definition:v.definition||'',aka:[t],status:'not checked',by:'you',fromTag:t,createdAt:now()};
+  var used=vocabOrder(T).indexOf(vt.id)>=0;
+  return put('items',uid(),o).then(function(){return v.use&&!used&&typeof addRef==='function'?addRef(vt.id):null}).then(function(){toast('#'+t+' is now the term "'+v.name+'" in '+vt.name+', not checked.');render()});
+ });
+}
 function tagFindAll(q){SQ.q=q;SQ.mode='exact';searchFrom('ws')}
 regView('tags',{label:'Tags'});
 VIEWS.tags=function(){
@@ -187,7 +205,8 @@ VIEWS.tags=function(){
   h('a',{href:'#',onclick:function(e){e.preventDefault();tagFindAll('#'+t)},text:'#'+t}),h('span',{class:'mute small',text:'  '+n[t]}),' ',
   h('button',{class:'btn ghost small',type:'button',text:'Rename',onclick:function(){tagRename(t,false)}}),
   h('button',{class:'btn ghost small',type:'button',text:'Merge',onclick:function(){tagRename(t,true)}}),
-  h('button',{class:'btn ghost small danger',type:'button',text:'Delete',onclick:function(){tagDelete(t)}}))};
+  h('button',{class:'btn ghost small danger',type:'button',text:'Delete',onclick:function(){tagDelete(t)}}),
+  (function(){var x=tagTerm(t);return x?h('span',{class:'small tagterm',text:'  term: '+vLabel(x.item)+' in '+x.vocab.name}):(tagVocabs().length?h('button',{class:'btn ghost small',type:'button',text:'Make a term',onclick:function(){tagToTerm(t)}}):null)})())};
  return h('div',{class:'stack'},
   sec('Tags',h('p',{class:'sowhat',text:'Every tag in this workspace and how many things carry it. A nested tag also counts for its parent. Press a tag to find what carries it. Rename, merge and delete change every tagged thing at once, with Undo.'}),
    ks.length?h('ul',{class:'navl',id:'taglist'},ks.map(row)):h('p',{class:'empty',text:'No tags yet. Add tags from a note, an item, a page or a container (right-click or long-press, then Tags), or write #tag in a note.'})),
@@ -195,4 +214,4 @@ VIEWS.tags=function(){
    h('button',{class:'btn ghost small',type:'button','aria-label':'Remove saved filter '+x.name,text:'Remove',onclick:function(){var l=tagSaved();l.splice(i,1);tagSaveList(l).then(render)}}))})):h('p',{class:'empty',text:'None yet. In Search, type a tag filter such as #standards -#draft, then press Save filter.'})));
 };
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
-if(window.__calls&&window.__store)window.__tags={norm:tagNorm,inText:tagsInText,parse:tagParse,test:tagTest};
+if(window.__calls&&window.__store)window.__tags={norm:tagNorm,inText:tagsInText,parse:tagParse,test:tagTest,note:vtNote,read:vtRead,merge:vtMerge,fields:vtFields,hash:vtHash};

@@ -13,7 +13,7 @@ import esbuild from 'esbuild';
 import { copyFileSync, cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { documentWorker, layoutWorker, pluginWorker } from '../packages/obsidian/esbuild.config.mjs';
+import { documentWorker, layoutWorker, pluginWorker, vaultCore } from '../packages/obsidian/esbuild.config.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HARNESS = join(ROOT, 'packages/obsidian/harness');
@@ -92,6 +92,7 @@ export async function buildDemo(out) {
       layoutWorker,
       pluginWorker,
       documentWorker,
+      vaultCore,
       {
         name: 'demo-note',
         setup(build) {

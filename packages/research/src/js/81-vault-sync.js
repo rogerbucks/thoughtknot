@@ -15,7 +15,7 @@ function vsSave(name,data){var C=window.claude;
 /* writing the zip; each item then remembers what the vault holds */
 /* the workspace's boards as one note with their layout, for Claude chat. The vault is the owner's own: nothing is held. */
 function vsBoard(){if(typeof bnText!=='function'||typeof bnBoards!=='function')return null;var got=bnBoards({kind:'workspace'},{keepHeld:true});
- return got&&got.boards&&got.boards.length?{path:'ThoughtKnot/'+vtFile(T.name)+'/'+vtFile(T.name)+' board.md',text:bnText(got,{classification:'Private'})}:null}
+ return got&&got.boards&&got.boards.length?{path:'ThoughtKnot/'+vtFile(T.name)+'/'+vtFile(T.name)+' board.md',text:bnText(got,{classification:'Confidential'})}:null}
 function vsWrite(){var N=vsNotes();if(!N.length)throw new Error('This workspace has no items to write yet.');var B=vsBoard();
  return vsSave(vtFile(T.name)+' - Obsidian.zip',vtZip(B?N.concat([B]):N)).then(function(ok){if(!ok)return;
   var ops=N.map(function(n){var f=vtFields(n.it);return opUpd('items',n.it,{vault:{path:n.path,hash:vtHash(f),base:f,at:now()}})});
@@ -37,8 +37,9 @@ function vsRead(files){if(!T)return Promise.reject(new Error('Open a workspace f
   notes.forEach(function(n){if(!n)return;if(n.ws!==T.id){cnt.other++;return}var it=I.find(function(x){return x.id===n.id});if(!it){cnt.gone++;return}if(seen[it.id])return;seen[it.id]=1;
    var m=vsPlan(it,n);if(!m||(!Object.keys(m.take).length&&!Object.keys(m.clash).length)){cnt.same++;return}
    var f=vtApply(it,m.take),v=it.vault||{},up={};
-   ['name','kind','code','owner','version','definition','aka','url','note','props'].forEach(function(k){if(vtJson(f[k])!==vtJson(vtFields(it)[k]))up[k]=f[k]});
-   if(Object.keys(m.take).length){cnt.changed++;if(it.status==='official'){up.status='not checked';cnt.unofficial++}up.obsidian=vsMark(it,Object.keys(m.take))}
+   ['name','kind','code','owner','version','definition','aka','url','note','props','tags'].forEach(function(k){if(vtJson(f[k])!==vtJson(vtFields(it)[k]))up[k]=k==='tags'&&!f[k]?[]:f[k]});
+   /* tags only find things, so a change to tags alone leaves a checked item checked (spec/32) */
+   if(Object.keys(m.take).length){cnt.changed++;if(it.status==='official'&&Object.keys(m.take).some(function(k){return k!=='tags'})){up.status='not checked';cnt.unofficial++}up.obsidian=vsMark(it,Object.keys(m.take))}
    if(Object.keys(m.clash).length)cnt.clash++;
    /* the base is now the note as read: the next read of the same note brings nothing new, and a clash waits for a person */
    var cl=Object.assign({},v.clash||{},m.clash);
