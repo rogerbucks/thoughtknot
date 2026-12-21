@@ -2,15 +2,20 @@
  Host-free: no page, no store, no other module. The app loads it inside its closure. The Obsidian plugin can load the
  same file on its own, and test/app.test.js runs it in Node. It turns a record into a Markdown note and back, merges
  three copies field by field, and packs notes into a zip. Every value read from a note is data, never markup. */
-var VT_FIELDS=['name','kind','code','owner','version','definition','aka','url','note','props'];
+var VT_FIELDS=['name','kind','code','owner','version','definition','aka','url','note','props','tags'];
 var VT_KEYS={name:'name',kind:'kind',code:'code',owner:'owner',version:'version',aka:'aliases',url:'source'};
-var VT_OWN=['tk-id','tk-workspace','tk-sync','tk-status','name','kind','code','owner','version','aliases','source'];
+var VT_OWN=['tk-id','tk-workspace','tk-sync','tk-status','name','kind','code','owner','version','aliases','source','tags'];
+/* tags as Obsidian writes them: a list or a text of words, with or without #; stored lower case, / nests */
+function vtTags(v){var a=Array.isArray(v)?v:vtStr(v).split(/[\s,]+/),seen={},out=[];
+ a.forEach(function(t){t=vtStr(t).trim().replace(/^#+/,'').toLowerCase();if(t&&!seen[t]){seen[t]=1;out.push(t)}});return out}
 function vtStr(v){return v==null?'':String(v)}
 /* the synced fields of a record, in one shape on both sides */
-function vtFields(r){r=r||{};var p={};Object.keys(r.props||{}).sort().forEach(function(k){if(r.props[k]!==''&&r.props[k]!=null)p[k]=r.props[k]});
- return {name:vtStr(r.name).trim(),kind:vtStr(r.kind).trim(),code:vtStr(r.code).trim(),owner:vtStr(r.owner).trim(),version:vtStr(r.version).trim(),
+function vtFields(r){r=r||{};var p={},o;Object.keys(r.props||{}).sort().forEach(function(k){if(r.props[k]!==''&&r.props[k]!=null)p[k]=r.props[k]});
+ o={name:vtStr(r.name).trim(),kind:vtStr(r.kind).trim(),code:vtStr(r.code).trim(),owner:vtStr(r.owner).trim(),version:vtStr(r.version).trim(),
   definition:vtStr(r.definition).trim(),aka:(Array.isArray(r.aka)?r.aka:[]).map(function(x){return vtStr(x).trim()}).filter(Boolean),
-  url:/^https:\/\//.test(vtStr(r.url).trim())?vtStr(r.url).trim():'',note:vtStr(r.note).trim(),props:p}}
+  url:/^https:\/\//.test(vtStr(r.url).trim())?vtStr(r.url).trim():'',note:vtStr(r.note).trim(),props:p};
+ /* tags only when there are some, so a note written before tags were synced keeps its fingerprint */
+ var tg=vtTags(r.tags);if(tg.length)o.tags=tg;return o}
 /* stable text of a value: object keys sorted, so two equal values always give the same text */
 function vtJson(v){if(Array.isArray(v))return '['+v.map(vtJson).join(',')+']';
  if(v&&typeof v==='object')return '{'+Object.keys(v).sort().map(function(k){return JSON.stringify(k)+':'+vtJson(v[k])}).join(',')+'}';
@@ -25,6 +30,7 @@ function vtYaml(k,v){return k+': '+(typeof v==='string'?JSON.stringify(v):vtJson
 function vtNote(r,ctx){var f=vtFields(r),fm=['---'];
  fm.push(vtYaml('tk-id',ctx.id),vtYaml('tk-workspace',ctx.ws),vtYaml('tk-sync',vtHash(f)),vtYaml('tk-status',vtStr(ctx.status)||'not checked'));
  Object.keys(VT_KEYS).forEach(function(k){fm.push(vtYaml(VT_KEYS[k],f[k]))});
+ if(f.tags)fm.push(vtYaml('tags',f.tags));
  Object.keys(f.props).forEach(function(k){if(VT_OWN.indexOf(k.toLowerCase())<0)fm.push(vtYaml(k,f.props[k]))});
  fm.push('---','');var out=fm.join('\n')+(f.definition?f.definition+'\n':'');
  if(f.note)out+='\n## Note\n\n'+f.note+'\n';
@@ -50,7 +56,7 @@ function vtBody(body){var parts={'':[]},cur='';String(body||'').replace(/\r\n/g,
 function vtRead(text){var F=vtFront(String(text||''));if(!F||!F.fm['tk-id'])return null;var fm=F.fm,b=vtBody(F.body),r={props:{}};
  Object.keys(VT_KEYS).forEach(function(k){var v=fm[VT_KEYS[k]];r[k]=k==='aka'?(Array.isArray(v)?v:vtStr(v).split(',')).map(vtStr):vtStr(v)});
  F.order.forEach(function(k){if(VT_OWN.indexOf(k.toLowerCase())<0)r.props[k]=fm[k]});
- r.definition=b[''];r.note=b.note||'';
+ r.tags=fm.tags;r.definition=b[''];r.note=b.note||'';
  var links=[];(b.links||'').split('\n').forEach(function(l){var m=/^\s*[-*]\s*(.*?)\s*\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/.exec(l);if(m)links.push({label:m[1]||'references',name:m[2].trim()})});
  return {id:vtStr(fm['tk-id']),ws:vtStr(fm['tk-workspace']),sync:vtStr(fm['tk-sync']),status:vtStr(fm['tk-status']),fields:vtFields(r),links:links}}
 /* fields with each property as its own field, so two edits to different properties never clash */
