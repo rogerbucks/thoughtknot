@@ -1,6 +1,0 @@
-{
-  "file": "test/licences.test.js",
-  "test": "files the research app copies from a dev package > a primary font named for the PDF and Word export is recorded with an allowed licence",
-  "seen_failing_first": false,
-  "evidence": "A guard for a font not yet set: pdf-fonts.json names no primary font, so it holds now and fails once one is named without a record."
-}
