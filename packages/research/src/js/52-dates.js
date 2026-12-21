@@ -195,7 +195,13 @@ function rowLinks(rows) {
     return (
       byId[t] ||
       rows.find(function (r) {
-        return String(r.title).toLowerCase() === String(t).toLowerCase() || (r.rec.ref && r.rec.ref === t);
+        var lt = String(t).toLowerCase();
+        return (
+          [r.title, r.rec.name, r.rec.action].some(function (x) {
+            return x && String(x).toLowerCase() === lt;
+          }) ||
+          (r.rec.ref && r.rec.ref === t)
+        );
       })
     );
   };
@@ -220,11 +226,12 @@ function rowLinks(rows) {
   return out;
 }
 /* ---------- writing back: one change, with Undo ---------- */
-function roleFields(row, role, value) {
+/* fixed: a field named outright ('own:impact', 'f:<field id>' or 'p:<property>'), for views that edit any field */
+function roleFields(row, role, value, fixed) {
   var rec = row.rec,
     c = row.ref.c,
-    cur = roleOf(rec, role, c),
-    src = cur ? cur.src : ROLE_OWN[role] ? 'own:' + ROLE_OWN[role] : 'p:' + role,
+    cur = fixed ? null : roleOf(rec, role, c),
+    src = fixed || (cur ? cur.src : ROLE_OWN[role] ? 'own:' + ROLE_OWN[role] : 'p:' + role),
     o = {};
   if (row.endCalc && role === 'end') src = 'own:due';
   if (src.indexOf('own:') === 0) o[src.slice(4)] = value;
@@ -248,7 +255,7 @@ function setRoles(changes, label) {
     if (isDate && ch.value && !isoOk(ch.value))
       throw new Error('Dates are written as year-month-day, for example 2027-01-31.');
     var x = by[k] || (by[k] = { row: ch.row, f: {} });
-    x.f = mergeFields(x.f, roleFields(x.row, ch.role, ch.value));
+    x.f = mergeFields(x.f, roleFields(x.row, ch.role, ch.value, ch.src));
   });
   var ops = Object.keys(by).map(function (k) {
     var x = by[k],

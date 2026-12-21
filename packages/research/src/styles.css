@@ -306,3 +306,12 @@ body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap svg{width:100%;height
 .gt-link{fill:none;stroke:var(--mute);stroke-width:1.5}.gt-link.late{stroke:var(--bad);stroke-dasharray:5 3}.gt-head{fill:var(--mute)}
 .todo-show{margin:8px 0}
 @media (prefers-reduced-motion:no-preference){.tl-mark,.gt-row{transition:transform .12s}}
+/* planning views: matrix, comparison grid, decision table and workflow (spec/38) */
+.mx{max-width:100%;height:auto}.mx-frame{fill:none;stroke:var(--line)}.mx-mid{stroke:var(--mute);stroke-dasharray:4 4;stroke-opacity:.6}
+.mx-axis,.mx-qname{font:12px var(--body);fill:var(--mute)}.mx-qname{font-weight:600}
+.mx-card{cursor:grab;outline:none}.mx-dot{fill:var(--link);stroke:var(--panel);stroke-width:1.5}.mx-card:focus-visible .mx-dot{stroke:var(--ink);stroke-width:3}
+.cmp th,.dt th{text-align:left;white-space:nowrap}.cmp-cell{all:unset;cursor:pointer;display:block;min-height:1.4em;padding:2px 4px;border-radius:4px}
+.cmp-cell:hover,.cmp-cell:focus-visible{outline:2px solid var(--accent)}.cmp-diff{background:var(--todobg)}.cmp-mark{font-weight:700}
+.dt .dt-out{border-left:2px solid var(--line)}.dt th.dt-out{border-left:2px solid var(--mute)}.dt-hit td{background:var(--okbg)}.dt-try{margin:10px 0}.dt-said{font-weight:600}.dt-find li{margin:2px 0}
+.wf-box{fill:var(--panel);stroke:var(--link);stroke-width:1.5}.wf-step{cursor:grab;outline:none}.wf-step:focus-visible .wf-box{stroke:var(--ink);stroke-width:3}.wf-step.done .wf-box{opacity:.55}
+.wf-link{fill:none;stroke:var(--mute);stroke-width:1.5}.wf-link.loop{stroke-dasharray:5 3}

@@ -1,0 +1,7 @@
+- Matrix, Decision table and Workflow show as page views only when the page's things support them
+- the 2 × 2 picks its axes, moves a thing by arrow keys with Undo, and names a quarter
+- the comparison grid lists shared fields and edits a value in place
+- the decision table finds overlapping rules and an uncovered case, and the First policy drops the overlap
+- Try a case names the rule a case meets
+- editing a condition writes that property
+- the workflow names its starts and ends, warns of two starts, draws a loop and moves a step to another lane.
