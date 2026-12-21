@@ -41,7 +41,7 @@ The owner decided on 21 Dec 2026 that one library must serve several clients. Tw
 
 ### Walls
 
-The save check (`guardWrite`) refuses each of these, so forms, Claude tools, sync and imports all meet them:
+The write gateway refuses each of these, for single saves and many-record changes alike. So forms, Claude tools, sync and imports all meet them:
 
 - a workspace reading a vocabulary from a shelf it may not read
 - moving a workspace to another client while it still reads the old client's vocabularies

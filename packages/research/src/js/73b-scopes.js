@@ -30,7 +30,7 @@ function defaultShelf(t){var c=wsClient(t);return c?'client:'+c:'global'}
 function readsVocab(t,vid){var v=vocabsOf(t);return v.home===vid||v.refs.some(function(r){return r.id===vid})}
 function vocabIdsOf(t){var v=vocabsOf(t);return [v.home].concat(v.refs.map(function(r){return r.id})).filter(Boolean)}
 function namesOf(l){return l.map(function(t){return t.name}).join(', ')}
-/* walls, checked on every save so Claude, sync and imports cannot step round them */
+/* walls, checked on every write so Claude, sync and imports cannot step round them */
 function shelfMoveCheck(id,o,old){var nv={id:id,vocab:o.vocab};if(!old||!old.vocab)return;
  if(shelfOf(old)===shelfOf(nv))return;
  if(writeSrc()!=='you')throw IntegrityError('Only a person can move a vocabulary to another shelf.','trust');
@@ -47,7 +47,8 @@ function scopeWriteCheck(c,id,o){if(!o)return;
   if(!crossOk(vocabById(a.topic),vocabById(b.topic)))throw IntegrityError('These concepts sit on two different client shelves. Map each one to Global instead.','wall');return}
  if(c==='items'&&o.term){var cn=conceptById(o.term),tid=o.topic||((S.items||[]).find(function(i){return i.id===id})||{}).topic,w=topicAny(tid);
   if(cn&&w&&!vocabAllowed(vocabById(cn.topic),w))throw IntegrityError('That term is on another shelf, so this workspace cannot use it.','wall')}}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{scopeWriteCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw.apply(this,arguments)}})();
+// through the write gateway, so single saves and many-record changes meet the same walls
+gw.guard(function(w){if(w.kind!=='del')scopeWriteCheck(w.c,w.id,w.data)});
 /* vocabularies live in the Library, not in the workspace lists; opening one still works */
 var pickBeforeShelves=pick;
 pick=function(){var want=S.wantTopic||S.topicId,vt=vocabById(want);
