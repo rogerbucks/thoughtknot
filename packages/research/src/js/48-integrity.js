@@ -91,8 +91,15 @@ function journaled(label,ops,run){
    function(e){return rollbackOps(e.log||[]).then(function(){return clearJournal(jid,parts.length)}).then(function(){throw e})});
 }
 function clearJournal(jid,n){var jobs=[SH.raw.doc(jPath(jid)).delete()];for(var i=0;i<n;i++)jobs.push(SH.raw.doc(jPath(jid+'_'+i)).delete());return Promise.all(jobs).catch(function(){})}
+/* Multi-record changes raise rev too (rule 3), so a page holding an older copy merges or is refused.
+ A step gets one more than the rev this page holds. Its undo gets one more than the step or the old copy had. */
+function revPath(path){var s=String(path||'').split('/'),id=s.pop(),c=(s.pop()||'').replace(/^shared_/,'');return KEYOF[c]?{c:c,id:id}:null}
+function revUp(path,data,floor){var r=revPath(path);if(!r||!data||typeof data!=='object')return data;
+ var held=recNow(r.c,r.id),h=Math.max(floor||0,(held&&held.rev)||0);return (data.rev||0)>h?data:Object.assign({},data,{rev:h+1})}
+function revOps(ops){(ops||[]).forEach(function(op){if(op.set)op.data=revUp(op.set,op.data);else if(op.upd)op.data=revUp(op.upd,op.data)});return ops}
+function revUndo(op){var u=op&&op.undo;if(!u||!u.set)return u;return {set:u.set,data:revUp(u.set,u.data,Math.max((op.data&&op.data.rev)||0,(u.data&&u.data.rev)||0))}}
 /* undo of every op, in reverse; each undo is safe to repeat and safe for steps that never ran */
-function rollbackOps(ops){var back=ops.slice().reverse().map(function(op){return op.undo}).filter(Boolean);
+function rollbackOps(ops){var back=ops.slice().reverse().map(revUndo).filter(Boolean);
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(){})})}
 function recoverJournals(){
  if(!SH.raw||!S.me)return Promise.resolve(0);
