@@ -144,7 +144,7 @@ var UI_DARK =
   '--tk-dark:#2C2C30;--tk-sunken:#26262A;--tk-field:#232327;--tk-warnbg:#3A2A12;--tk-warnline:#6B4A1A;color-scheme:dark';
 /* the tokens and the kit's styles, scoped to body.ui2 so the classic layout is untouched */
 var UI_CSS = [
-  'body.ui2{--tk-font:Inter,"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--tk-s1:4px;--tk-s2:8px;--tk-s3:12px;--tk-s4:16px;--tk-s5:24px;--tk-s6:32px;',
+  'body.ui2{--tk-font:"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--tk-s1:4px;--tk-s2:8px;--tk-s3:12px;--tk-s4:16px;--tk-s5:24px;--tk-s6:32px;',
   '--tk-r-ctl:8px;--tk-r-note:10px;--tk-r-bar:12px;--tk-r-sheet:18px;--tk-ground:#F7F7F5;--tk-dot:#D9D9D5;--tk-surface:#FFFFFF;--tk-border:#E2E2DF;',
   '--tk-ink:#1C1C1E;--tk-mute:#6B6B70;--tk-accent:#4338CA;--tk-sel:#EAE9FB;--tk-seltext:#312E81;--tk-official:#15803D;--tk-mylink:#2563EB;',
   '--tk-unchecked:#B45309;--tk-danger:#B91C1C;--tk-danger-dark:#FCA5A5;--tk-hl:#FEF08A;--tk-hlpen:#EAB308;--tk-dark:#1C1C1E;',

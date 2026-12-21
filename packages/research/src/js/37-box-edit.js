@@ -18,7 +18,7 @@ var SNAP=7,MINW={note:90,item:110,group:120},MINH={note:40,item:44,group:60};
 var _mctx=null,_mcache={};
 function textW(t,px,bold){t=String(t||'');var k=(bold?'b':'')+px+'|'+t;if(_mcache[k]!=null)return _mcache[k];
  if(!_mctx)_mctx=document.createElement('canvas').getContext('2d');
- var w=t.length*px*0.56;if(_mctx){_mctx.font=(bold?'600 ':'')+px+'px "IBM Plex Sans","Segoe UI",system-ui,sans-serif';w=_mctx.measureText(t).width}
+ var w=t.length*px*0.56;if(_mctx){_mctx.font=(bold?'600 ':'')+px+'px "Noto Sans","Segoe UI",system-ui,sans-serif';w=_mctx.measureText(t).width}
  return (_mcache[k]=w)}
 function wrapPx(t,maxW,px,bold){var L=[];String(t||'').split('\n').forEach(function(par){var c='';par.split(/\s+/).filter(Boolean).forEach(function(x){var nx=c?c+' '+x:x;if(!c||textW(nx,px,bold)<=maxW)c=nx;else{L.push(c);c=x}});L.push(c)});
  while(L.length>1&&!L[L.length-1])L.pop();return L}

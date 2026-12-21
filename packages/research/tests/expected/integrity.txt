@@ -1,4 +1,7 @@
 cut-off change rolled back true true 0
+undo failed A change that was cut off (merge) could not be fully undone yet. It is tried again when the app next opens.
+journal kept true
+next start-up finished it true
 bad link refused: url must be an https:// link.
 bad trust label refused: Unknown trust label: approved
 no workspace refused: A items record must belong to a workspace.

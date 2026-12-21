@@ -313,7 +313,14 @@
       "licence": "OFL-1.1",
       "licenceText": "texts/noto-fonts.OFL-1.1.txt",
       "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl",
-      "checked": "2026-12-21, from each family's OFL.txt at the pinned google/fonts commit; the files and their sha256 are in packages/research/pdf-fonts.json. The research app ships static instances in app/pdf/fonts/ and embeds subsets in the PDFs it writes. The subsets keep the Noto names; none uses the reserved name Source",
+      "checked": "2026-12-21, from each family's OFL.txt at the pinned google/fonts commit; the files and their sha256 are in packages/research/pdf-fonts.json and packages/research/ui-fonts.json. The research app ships static instances in app/pdf/fonts/, embeds subsets in the PDFs it writes, and builds Latin subsets of Noto Sans into its page for its own screens. The subsets keep the Noto names; none uses the reserved name Source",
+      "inside": []
+    },
+    "Bricolage Grotesque@ba5b6e5": {
+      "licence": "OFL-1.1",
+      "licenceText": "texts/bricolage-grotesque.OFL-1.1.txt",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl/bricolagegrotesque",
+      "checked": "2026-12-21, from the family's OFL.txt at the pinned google/fonts commit, which names no reserved font name; the file and its sha256 are in packages/research/ui-fonts.json. The research app builds a Latin subset of the bold instance into its page for headings",
       "inside": []
     },
     "Arbux fonts@7c59fb3": {

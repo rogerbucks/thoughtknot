@@ -39,7 +39,7 @@ function placeItems(c){
   taken=taken||allBoxes(it.id,c);
   var nn=it.fromNote&&EL.find(function(e){return e.id===it.fromNote&&inC(e,c)}),near=nn?boxOf(nn.id,c):null,p=freeSlot(taken,near);
   S.tmpPos[k]=p;taken.push(boxOf(it.id,c));
-  if(S.db)put('layout',k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'}).catch(function(){});
+  if(S.db)put('layout',k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'}).catch(function(e){writeFailed('A board position',e)});
  });
 }
 function clip(b,px,py){var cx=b.x+b.w/2,cy=b.y+b.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return {x:cx,y:cy};var sx=dx?(b.w/2)/Math.abs(dx):1e9,sy=dy?(b.h/2)/Math.abs(dy):1e9,k=Math.min(sx,sy);return {x:cx+dx*k,y:cy+dy*k}}

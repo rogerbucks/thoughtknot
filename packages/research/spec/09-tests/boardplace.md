@@ -1,0 +1,10 @@
+- the set-up runs on its own for a workspace with no placements yet
+- a new note gets a placement on every page that shows its board, in the same change
+- moving a note to another board drops the placement on a page that no longer shows it, and the next page becomes its home
+- a page that starts showing a board gets placements for the elements on it
+- an item brought onto a board gets placements on the pages that show that board
+- the element menu offers Remove for an item on its own board, and Delete everywhere under More
+- Remove keeps the item and drops its position and placements; one Undo puts them back
+- Delete everywhere takes the item, its positions and its placements as one change; one Undo restores them all
+- deleting one board position on its own drops its placements
+- no page errors.

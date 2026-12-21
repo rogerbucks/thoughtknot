@@ -65,3 +65,7 @@ del=function(c,id){
 };
 /* the mock runtime's scenarios reach the gateway and its Undo */
 if(window.__calls&&window.__store)window.__gw={gw:gw,undo:function(){var u=WS.last;WS.last=null;return u?undoOps(u.log):null}};
+/* a save that failed where nothing waits on it: logged, kept for the support view, and shown once a minute */
+var WFAIL={list:[],shown:0};
+function writeFailed(what,e,quiet){var m=(e&&(e.message||e.code))||'failed';WFAIL.list.push({what:what,why:String(m),at:now()});if(WFAIL.list.length>20)WFAIL.list.shift();
+ if(window.console)console.warn('save failed:',what,m);if(quiet||now()-WFAIL.shown<60000)return;WFAIL.shown=now();toast(what+' could not be saved. Check the connection, then try again.')}
