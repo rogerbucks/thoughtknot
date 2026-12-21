@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store,
       old = 1000,
@@ -81,12 +81,12 @@ const fs = require('fs'),
     });
     ['topics', 'items', 'relations'].forEach(__emit);
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   const lis = (sel) => p.$$eval(sel, (l) => l.map((x) => x.firstChild.textContent));
   const open = async () => {
     if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
     await p.click('button:text-matches("^Vocabulary health")');
-    await p.waitForTimeout(250);
+    await settle(p);
   };
   console.log('button', await p.textContent('button:text-matches("^Vocabulary health")'));
   await open();
@@ -104,13 +104,13 @@ const fs = require('fs'),
   console.log('growing', await p.isVisible('dialog li[data-sig=other] .pill.warn'));
   // the check's own suggestion is a proposal, not a change
   await p.click('dialog li[data-sig=syn]:has-text("written two ways") button:text-is("Suggest fix")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('proposed', JSON.stringify(await p.$$eval('dialog li[data-fix] b', (l) => l.map((x) => x.textContent))));
   console.log('c4 still there', await p.evaluate(() => !!__store.items.c4));
   // Claude reads the check and proposes; a bad target is refused, nothing is applied
   await p.keyboard.press('Escape');
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });
@@ -137,10 +137,10 @@ const fs = require('fs'),
   console.log('incident qual', JSON.stringify(await p.evaluate(() => [__store.items.c1.qual, __store.items.c2.qual])));
   // Ask Claude for fixes from the panel
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   await open();
   await p.click('dialog button:text-is("Ask Claude for fixes")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('toast', await p.textContent('#toast'));
   await open();
   console.log('waiting', JSON.stringify(await p.$$eval('dialog li[data-fix] b', (l) => l.map((x) => x.textContent))));
@@ -148,7 +148,7 @@ const fs = require('fs'),
   const confirm = async (type) => {
     await open();
     await p.click(`dialog li[data-fix=${type}] button:text-is("Confirm")`);
-    await p.waitForTimeout(500);
+    await settle(p);
   };
   await confirm('merge');
   console.log(
@@ -189,7 +189,7 @@ const fs = require('fs'),
   // Dismiss hides a finding and keeps it out of the score
   const before = (await lis('dialog li[data-sig=missing]')).length;
   await p.click('dialog li[data-sig=missing] button:text-is("Dismiss")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await open();
   console.log(
     'dismissed',
@@ -198,14 +198,14 @@ const fs = require('fs'),
   );
   // Reject removes a proposal without applying it
   await p.click('dialog li[data-fix=define] button:text-is("Reject")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('risk def', JSON.stringify(await p.evaluate(() => __store.items.c5.definition || '')));
   // a viewer of the vocabulary cannot Confirm a fix to it
   await p.evaluate(() => {
     __store.topics.v1.vocab.roles = { owners: ['u9'], editors: [], viewers: [] };
     __emit('topics');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   await confirm('qualify');
   console.log('viewer', await p.textContent('#toast'));
   console.log('incident qual after', JSON.stringify(await p.evaluate(() => __store.items.c1.qual || '')));
