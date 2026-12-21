@@ -1,4 +1,4 @@
-// How far a change to one app reaches, for the CI plan (scripts/ci-plan.mjs, spec §13, ci_runs_what_changed). An app is
+// How far a change to one app reaches, for the CI plan (scripts/ci-plan.mjs, ES§13, ci_runs_what_changed). An app is
 // a package under packages/ that no other package imports or names. A change to such an app runs its own tests and the
 // repository's checks in test/, but not the other apps' tests. The repository checks that drive a browser run only when
 // they name the app. A new package gets this without any setting: it counts as an app until another package uses it.
@@ -17,7 +17,7 @@ export const CODE = /\.(js|mjs|cjs|jsx|ts|tsx|mts|cts|py|vue|svelte|html)$|^\.gi
 
 /**
  * The paths that run the performance checks, as regular expressions over a changed path. The architecture review keeps
- * this list (Roger, 21 Dec 2026: performance tests run on a pull request only when a hot path changes).
+ * this list: performance tests run on a pull request only when a hot path changes.
  */
 export const HOT_PATHS = [];
 

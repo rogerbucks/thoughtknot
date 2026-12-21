@@ -581,7 +581,7 @@ latest stable release. To look at the wiki before a merge:
 
 ### What CI runs for a change
 
-Every new app or package gets this without any setting (Roger, 21 Dec 2026). `scripts/ci-plan.mjs` and
+Every new app or package gets this without any setting. `scripts/ci-plan.mjs` and
 `scripts/ci-scope.mjs` decide it.
 
 - **Always, on every pull request:** the private-word scan, lint, the types, the build, tests-first and the tests the
