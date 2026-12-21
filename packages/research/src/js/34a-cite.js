@@ -66,7 +66,9 @@ toHtml=function(B){var s=ctHtmlW.apply(this,arguments),c=citeInfo(B);if(!c||c.st
 toText=function(){return ctPlainFn(ctTextW.apply(this,arguments))};
 toCsv=function(){return ctPlainFn(ctCsvW.apply(this,arguments))};
 /* ---------- reference files. */
-function bibEsc(t){return str(t).replace(/\\/g,'\\textbackslash{}').replace(/([{}%&$#_])/g,'\\$1').replace(/~/g,'\\textasciitilde{}').replace(/\^/g,'\\textasciicircum{}')}
+/* one pass, so the braces a replacement adds are not escaped again */
+var BIB_ESC={'\\':'\\textbackslash{}','~':'\\textasciitilde{}','^':'\\textasciicircum{}'};
+function bibEsc(t){return str(t).replace(/[\\{}%&$#_~^]/g,function(c){return BIB_ESC[c]||'\\'+c})}
 function bibKey(s,used){var a=ctAuthors(s)[0],w=(a?(a.family||a.literal):'')+ctYear(s)+(str(s.title).split(/\s+/).filter(function(x){return x.length>3})[0]||'');
  var k=w.normalize('NFKD').replace(/[^A-Za-z0-9]/g,'').toLowerCase().slice(0,40)||'ref',q=k,n=0;while(used[q])q=k+String.fromCharCode(97+(n++));used[q]=1;return q}
 function toBib(list){var used={};return list.map(function(s){var d=typeof normDoi==='function'?normDoi(s.doi):str(s.doi),f=[],y=ctYear(s),au=ctAuthors(s);

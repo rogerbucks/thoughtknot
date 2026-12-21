@@ -21,6 +21,7 @@ no notes heading in markdown true
 none keeps sources list true
 bibtex ["@article{smith2024cybersecurity,","  author = {Smith, Alex J. and Jones, Sam},","  title = {{The cybersecurity framework 2.0}},","  journal = {NIST},"]
 bibtex misc with note true
+bibtex escapes once   title = {{A \textbackslash{} \{b\} 5\% \textasciitilde{}}},
 ris ["TY  - JOUR","AU  - Smith, Alex J.","AU  - Jones, Sam","TI  - The cybersecurity framework 2.0"]
 docx Test topic.docx parts 8 bad xml []
 docx footnote refs 3 notes 3

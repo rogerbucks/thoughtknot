@@ -110,6 +110,8 @@ const fs = require('fs');
     'bibtex misc with note',
     refs.bib.includes('@misc{') && refs.bib.includes('note = {Retracted; source not checked}'),
   );
+  const esc = await p.evaluate(() => __cite.toBib([{ url: 'https://example.org/x', title: 'A \\ {b} 5% ~' }]));
+  console.log('bibtex escapes once', esc.split('\n')[1]);
   console.log('ris', JSON.stringify(refs.ris.split('\r\n').slice(0, 4)));
   // each package: unzip (stored), every XML part must parse
   const pkg = (fmt, style) =>
