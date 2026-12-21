@@ -9,11 +9,12 @@ const ALLOWED = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2
 // its notice and a link to its source. SQLite: public domain, with its blessing in place of a licence (spec §20,
 // Roger, 20 Oct 2026).
 // The research app's accessible PDF (spec/33; Roger, 21 Dec 2026): the Noto fonts under the font licence, HarfBuzz under
-// its Old MIT wording, and Emscripten's public-domain allocator.
+// its Old MIT wording, and Emscripten's public-domain allocator. The app's screen fonts (Roger, 21 Dec 2026): Noto Sans
+// and Bricolage Grotesque, built into the page so it loads no font from elsewhere.
 const ALLOWED_FOR = {
   'EPL-2.0': new Set(['Graphviz']),
   blessing: new Set(['SQLite']),
-  'OFL-1.1': new Set(['Noto fonts']),
+  'OFL-1.1': new Set(['Noto fonts', 'Bricolage Grotesque']),
   'MIT-Modern-Variant': new Set(['HarfBuzz']),
   'CC0-1.0': new Set(['emscripten-dlmalloc']),
 };

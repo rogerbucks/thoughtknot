@@ -183,6 +183,17 @@ describe('files the research app copies from a dev package', () => {
     assert.ok(licenceAllowed(primary.licence, primary.name), `${primary.name}: ${primary.licence}`);
   });
 
+  test('each screen font the research app builds into its page is recorded with an allowed licence', () => {
+    const pins = readJSON('packages/research/ui-fonts.json');
+    for (const f of pins.fonts) {
+      const component = f.family === 'Noto Sans' ? 'Noto fonts' : f.family;
+      const key = Object.keys(record().packages).find((k) => k.slice(0, k.lastIndexOf('@')) === component);
+      assert.ok(key, `${f.family} is recorded in licences/bundled.json`);
+      assert.equal(record().packages[key].licence, 'OFL-1.1', `${f.family}: the recorded licence`);
+      assert.ok(licenceAllowed('OFL-1.1', component), `${f.family}: OFL-1.1`);
+    }
+  });
+
   test('a licence allowed for one component is refused for any other', () => {
     assert.equal(licenceAllowed('OFL-1.1', 'Noto fonts'), true);
     assert.equal(licenceAllowed('OFL-1.1'), false);

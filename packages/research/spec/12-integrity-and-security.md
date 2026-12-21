@@ -54,6 +54,7 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
     - **Asking:** the first call asks, naming the service and what goes there. Questions show one at a time, in their own dialog, so an open dialog stays. The person can allow once, always, or not at all. Saying no sends nothing.
     - **One gate:** every route out goes through `svcAllow`, so a new feature cannot skip it. Claude calls without web search and links the person clicks are not asked.
     - **Linked pictures:** a picture from another website stays a placeholder until the person allows that site. Uploads need no question.
+    - **Fonts:** the page carries its own fonts, so opening the app calls no other site.
     - **The list is theirs:** it lives in `data/users/<id>/services`. Settings lists it, and Remove stops a service at once.
 
 ## Known gaps

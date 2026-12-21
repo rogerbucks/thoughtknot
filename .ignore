@@ -19,6 +19,7 @@ packages/app/src-tauri/Cargo.lock
 test/tests-first/
 THIRD_PARTY_NOTICES.md
 packages/research/tests/fixtures/pdf-pack.json
+packages/research/src/fonts/
 public-api.json
 licences/texts/
 

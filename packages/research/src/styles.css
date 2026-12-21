@@ -5,8 +5,8 @@
  --ok:#157a40;--okbg:#e3f4ea;--link:#2a63d4;--linkbg:#e5edfb;--todo:#a34d06;--todobg:#fdebd9;
  --bad:#b03030;--badbg:#fbe5e5;--gov:#6d49b8;--govbg:#ece6f8;--neu:#eef1f5;
  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
- --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
- --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+ --body:"Noto Sans","Segoe UI",system-ui,sans-serif;
+ --mono:ui-monospace,Menlo,Consolas,monospace;
  color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
