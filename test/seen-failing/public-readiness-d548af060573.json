@@ -1,0 +1,6 @@
+{
+  "file": "test/public-readiness.test.js",
+  "test": "the settings on GitHub > the default branch requires CI's jobs, this check among them, and the dependency review",
+  "seen_failing_first": false,
+  "evidence": "The earlier commit on this branch added perf to the test gate's needs and broke this test; this commit only updates its pattern to match"
+}
