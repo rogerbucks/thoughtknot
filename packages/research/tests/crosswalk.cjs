@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store;
     const term = (topic, name, qual, extra) =>
@@ -41,23 +41,23 @@ const fs = require('fs'),
     S.topics.t1.vocabs = { home: 'v1', refs: [{ id: 'v2', policy: 'follow', version: '1', at: 1 }] };
     ['topics', 'items'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   const lib = async () => {
     if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
     await p.click('button:text-is("Vocabularies")');
-    await p.waitForTimeout(200);
+    await settle(p);
   };
   const lookup = async (w) => {
     await lib();
     await p.fill('#v_word', w);
     await p.click('dialog button:text-is("Look up")');
-    await p.waitForTimeout(200);
+    await settle(p);
     return p.$$eval('dialog .xwarn p', (l) => l.map((x) => x.textContent));
   };
   console.log('warn before', JSON.stringify(await lookup('incident')));
   await lib();
   await p.click('dialog button:text-is("Crosswalk")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'pairs',
     JSON.stringify(
@@ -67,13 +67,13 @@ const fs = require('fs'),
     ),
   );
   await p.click('dialog .vpick li:has-text("Incident") button:text-is("Different meaning")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('no why', await p.textContent('dialog .ferr'));
   await p.fill('#f_why', 'ISO counts a series of events; NIST needs actual or imminent jeopardy');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'table',
     JSON.stringify(
@@ -99,7 +99,7 @@ const fs = require('fs'),
   // Claude proposes a link and sees links and warnings with each candidate
   await p.keyboard.press('Escape');
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });
@@ -119,12 +119,12 @@ const fs = require('fs'),
   );
   // Same meaning replaces the link rather than adding a second one
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   await lib();
   await p.click('dialog button:text-is("Crosswalk")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog .vpick li:has-text("Event") button:text-is("Same meaning")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'event links',
     JSON.stringify(
@@ -137,11 +137,11 @@ const fs = require('fs'),
   );
   // a viewer cannot add to someone else's crosswalk
   await p.selectOption('#xw_a', 'v3');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.selectOption('#xw_b', 'v1');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog .vpick li:has-text("Incident") button:text-is("Same meaning")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('viewer', await p.textContent('#toast'));
   console.log('links now', await p.evaluate(() => Object.keys(__store.relations).length));
   console.log('errors', JSON.stringify(errs));
