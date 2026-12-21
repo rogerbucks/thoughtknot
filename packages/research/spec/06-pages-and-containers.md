@@ -4,6 +4,8 @@ covers: "How pages show containers, view kinds, Kanban and the spatial view."
 
 # Pages, containers and views
 
+**Planned:** pages, containers and groups move to the page, element and view model in [36](36-page-model.md). Board containers and groups become sections, and view containers become Live lists.
+
 - A container can show on several pages; a page can show several containers.
 - View kinds per container: board, table, list, indented list, graph, kanban, spatial (only those that fit the container kind).
 - A container shown on a publishable page is publishable, even if also shown on an internal page. Showing an internal page's container on a publishable page asks for confirmation.
