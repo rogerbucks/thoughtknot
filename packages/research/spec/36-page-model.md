@@ -157,6 +157,8 @@ changes nothing.
 2. **Placements and sections.** Each board container becomes a section of each page that shows it. Its notes, images
    and ink become placements there, with the first page as their home. Groups become sections; groups nested deeper
    than two levels become frame decorations.
+   Current build: the set-up exists and keeps the board containers beside the new records. A group inside a group
+   stays in its outer section. Views do not read placements yet.
 3. **Live lists.** Table, list, Kanban and spatial containers become Live lists. Their filter, row order, hidden rows
    and size carry over.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
