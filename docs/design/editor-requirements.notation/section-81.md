@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 7 rules and 6 tests, with 14 links. A test shared by two sections is listed
+This section holds 8 rules and 7 tests, with 16 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -45,6 +45,10 @@ research app own requirements is a Requirement with section: "81", slice: 10, le
 research app own requirements -> section 81 : part of
 research app own requirements -> test research app own requirements : proved by
 
+research app obsidian plugin is a Requirement with section: "81", slice: 10, level: must, rule: "The Obsidian plugin must bring a zip the research app wrote into the vault, with the app's own sync rules: never over a note the person edited, never outside the ThoughtKnot folder, and never from a zip the app did not write (packages/research/spec/19-obsidian-sync.md)."
+research app obsidian plugin -> section 81 : part of
+research app obsidian plugin -> test research app obsidian plugin : proved by
+
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app spec standalone is a Test with proves: "no file of the research app spec names a work stream, a source module, a repository path or a pull request", file: packages/research/test/app.test.js, where: repo, status: written
@@ -52,4 +56,5 @@ test research app desktop is a Test with proves: "the research app page asks for
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
 test research app own requirements is a Test with proves: "the research app embeds every section 81 requirement with its tests, their status and a link to propose a change", file: packages/research/test/app.test.js, where: repo, status: written
+test research app obsidian plugin is a Test with proves: "the plugin brings in new and unedited notes from an app zip, keeps a note the person edited, and writes nothing from a zip with a file outside the ThoughtKnot folder or a damaged one", file: packages/obsidian/test/research-sync.test.js, where: repo, status: written
 ```

@@ -1,0 +1,6 @@
+{
+  "file": "packages/obsidian/test/obsidian-shim.test.js",
+  "test": "the plugin loads on the shim, and reads the vault as it does in Obsidian",
+  "seen_failing_first": false,
+  "evidence": "The test bundles the plugin as the real build does. It only gains the vault core loader that the plugin build already uses."
+}

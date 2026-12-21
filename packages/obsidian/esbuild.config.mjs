@@ -2,7 +2,7 @@
 // plugin store expects it. Obsidian and CodeMirror come from the app at run
 // time, so they are left out of the bundle.
 import esbuild from 'esbuild';
-import { renameSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -141,6 +141,23 @@ export const pluginWorker = {
   },
 };
 
+// The research app's sync core (packages/research, spec/19), the same file the app runs. It is written for the app's one
+// closure, so it has no exports; they are added here, by name, as the module 'thoughtknot:vault-core'. The plugin then
+// reads and writes notes exactly as the app does.
+const VAULT_CORE = join(here, '..', 'research', 'src', 'js', '80-vault-core.js');
+export const VAULT_CORE_NAMES = ['vtRead', 'vtUnzip', 'vtSafePath', 'vtPlan'];
+export const vaultCore = {
+  name: 'vault-core',
+  setup(build) {
+    build.onResolve({ filter: /^thoughtknot:vault-core$/ }, () => ({ path: VAULT_CORE, namespace: 'vault-core' }));
+    build.onLoad({ filter: /.*/, namespace: 'vault-core' }, () => ({
+      contents: `${readFileSync(VAULT_CORE, 'utf8')}\nexport { ${VAULT_CORE_NAMES.join(', ')} };\n`,
+      loader: 'js',
+      watchFiles: [VAULT_CORE],
+    }));
+  },
+};
+
 // Exported so scripts/quality-metrics.mjs measures the bundle this build makes, not a copy of its settings.
 export const options = {
   absWorkingDir: here,
@@ -160,7 +177,7 @@ export const options = {
   minifySyntax: true,
   logLevel: 'info',
   write: false,
-  plugins: [layoutWorker, pluginWorker, documentWorker, swapIn],
+  plugins: [layoutWorker, pluginWorker, documentWorker, vaultCore, swapIn],
 };
 
 // --watch (npm run dev): rebuild on every save, for installing into a test vault. Only when run, never when imported.
