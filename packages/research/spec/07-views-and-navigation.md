@@ -63,6 +63,9 @@ into sight. Every match of the search words is marked too, in text and on boards
 match. A bar at the top says what is marked and how many marks this page holds. The marks stay across views until Clear,
 Escape or a new search.
 
+**Long tables.** A table with more than 200 rows shows the first 200. A button under them shows the next 200 and
+says how many rows are not shown yet. Search still finds every row.
+
 ## Standards that apply
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
