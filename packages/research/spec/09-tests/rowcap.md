@@ -1,0 +1,3 @@
+- A long table shows 200 rows and a button for the next 200
+- The button says how many rows are not shown yet
+- Opening every row removes the button
