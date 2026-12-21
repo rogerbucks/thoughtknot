@@ -28,9 +28,10 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 4. **Must: validate on write.** Every record is checked before it is saved, whoever writes it (a person, Claude's tools, or a sync into a shared copy): it must be a plain object under 900 KB; no functions or non-finite numbers; text fields up to 20,000 characters (200,000 for long text such as notes and bodies); fields named `url`, `…Url` or `href` hold `https://` links (or an in-app `#` route); every record except a workspace names its workspace; trust labels are one of the three. A sync batch drops records that fail and reports how many it rejected. Typed fields and properties are checked by type.
 5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
 6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).  Every change is kept in a per-record log until a person signs it off; see [13](15-provenance.md).
-7. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
-8. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
-9. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
+7. **Must: one write path.** Every save, delete and many-record change passes one gateway. It runs the record checks and every guard a feature adds, such as a sharing grant. A many-record change is checked whole first, so one bad step writes nothing. A delete also removes what depends on it, as one change with one Undo. Each collection is content or presentation.
+8. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
+9. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
+10. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
 
 ## Security rules
 
