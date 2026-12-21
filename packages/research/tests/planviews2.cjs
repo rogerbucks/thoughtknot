@@ -106,7 +106,7 @@ const fs = require('fs');
   console.log('columns', JSON.stringify(await p.$$eval('table.dt thead th', (x) => x.map((t) => t.textContent))));
   console.log('checks', JSON.stringify(await p.$$eval('.dt-find li', (x) => x.map((t) => t.textContent))));
   await p.selectOption('select[aria-label="Try risk"]', 'high');
-  await p.waitForSelector('select[aria-label="Try data"]');
+  await p.waitForFunction(() => document.querySelector('select[aria-label="Try risk"]').value === 'high');
   await p.selectOption('select[aria-label="Try data"]', 'public');
   await p.waitForFunction(() => /Rule/.test(document.querySelector('.dt-said').textContent));
   console.log('try', await p.textContent('.dt-said'));

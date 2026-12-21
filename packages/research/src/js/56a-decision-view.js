@@ -68,7 +68,7 @@ function dtTry(rules, cs, os, vals, rc, key, policy) {
       );
       s.value = inputs[k] || '';
       s.addEventListener('change', function () {
-        var t = Object.assign({}, inputs);
+        var t = Object.assign({}, viewRecipe(key, 'decision').try || {});
         t[k] = s.value;
         setViewRecipe(key, 'decision', { try: t });
       });
