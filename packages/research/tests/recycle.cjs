@@ -1,7 +1,7 @@
 // Recycle bin and version history. Versions on save, compare side by side and restore a version.
 // Deletes kept in the bin as one batch, restore from the bin, delete for good, and deletes inside a journaled change.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -46,7 +46,7 @@ const fs = require('fs');
     await p.fill('#f_owner', owner);
     await p.click('dialog button[type=submit]');
     await p.waitForFunction((o) => (__store.items.i1 || {}).owner === o, owner);
-    await p.waitForTimeout(150);
+    await settle(p);
   };
   // two quick edits by the same person fold into one version, after the earlier version
   await edit('NIST');
@@ -78,13 +78,13 @@ const fs = require('fs');
   // restore the older of the two: saved as a new version, with Undo
   await p.click('dialog button:has-text("Restore version")');
   await p.waitForFunction(() => (__store.items.i1 || {}).owner === 'NIST, US');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('restored', await p.evaluate(() => __store.items.i1.owner), JSON.stringify((await vers()).slice(-1)));
   // delete the element: it and its relationship go to the bin as one batch
   await p.click('tr:has-text("NIST CSF") button:text-is("Delete")');
   await p.click('dialog button:text-is("Delete")');
   await p.waitForFunction(() => !__store.items.i1);
-  await p.waitForTimeout(200);
+  await settle(p);
   const batches = await p.evaluate(() => new Set(Object.values(__store.bin || {}).map((x) => x.batch)).size);
   console.log('bin', JSON.stringify(await bin()), 'batches', batches);
   // the Recycle bin view lists it and puts it back
@@ -96,7 +96,7 @@ const fs = require('fs');
   );
   await p.click('.binrow button:text-is("Restore")');
   await p.waitForFunction(() => !!__store.items.i1 && !!__store.relations.r1);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'back',
     JSON.stringify(
@@ -118,7 +118,7 @@ const fs = require('fs');
   await p.click('.binrow button:text-is("Delete for good")');
   await p.click('dialog button:text-is("Delete for good")');
   await p.waitForSelector('.empty');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('gone', JSON.stringify(await bin()), JSON.stringify(await vers()));
   // a delete inside a journaled change keeps its copy in the same change; Undo removes the copy
   const j = await p.evaluate(async () => {
