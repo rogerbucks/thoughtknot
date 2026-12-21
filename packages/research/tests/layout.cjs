@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   const html = fs
@@ -36,12 +36,14 @@ const fs = require('fs');
       await p.goto('about:blank');
       await p.goto('file://' + OUT + '/index.html#map');
     }
-    await p.waitForTimeout(600);
+    await settle(p);
     if (name === 'desktop') {
       await p.click('button:text-is("Add note")');
       await p.fill('dialog .inl.rich', 'Look at ISO 27001 for controls');
       await p.click('dialog button[type=submit]');
-      await p.waitForTimeout(5500);
+      // Claude follows the board after a 4 s pause, then adds what the note names
+      await p.waitForFunction(() => Object.keys(__store.items).length === 3 && __calls.length === 1);
+      await settle(p, 4500);
       const st = await p.evaluate(() => ({
         items: Object.values(__store.items).map((i) => i.name),
         notes: Object.values(__store.boardels)
@@ -58,7 +60,7 @@ const fs = require('fs');
       await p.mouse.down();
       await p.mouse.move(bb.x + 220, bb.y + 180, { steps: 8 });
       await p.mouse.up();
-      await p.waitForTimeout(300);
+      await settle(p);
       console.log(
         'after drag',
         JSON.stringify(
@@ -67,7 +69,7 @@ const fs = require('fs');
             .map((n) => [n.x, n.y]),
         ),
       );
-      await p.waitForTimeout(5000);
+      await settle(p, 4500);
       console.log('calls', await p.evaluate(() => __calls.length));
     }
     await p.screenshot({ path: OUT + '/' + name + '.png', fullPage: false });

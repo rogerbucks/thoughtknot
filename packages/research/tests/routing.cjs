@@ -1,5 +1,5 @@
 // Stream A: browser Back and Forward move through views, topics, pages and the selected element.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -27,7 +27,7 @@ const fs = require('fs');
       ['topics', 'pages', 'layout'].forEach(__emit);
     });
   const where = async () => {
-    await p.waitForTimeout(350);
+    await settle(p);
     return (
       (await p.evaluate(() => location.hash)) +
       ' view=' +
@@ -42,7 +42,7 @@ const fs = require('fs');
   await p.click('#view a:text-is("Second page")');
   console.log('second page', await where());
   await p.click('#tabs a:text-is("Board")');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.locator('g.nd[data-id="i1"]').click({ position: { x: 30, y: 20 } });
   await p.keyboard.press('Escape');
   console.log('selected', await where());

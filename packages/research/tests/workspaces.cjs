@@ -1,5 +1,5 @@
 // Stream F: split part of a workspace into a new one, merge another workspace in, and Undo both.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -13,7 +13,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store;
     S.topics.t2 = { name: 'Other topic', createdAt: 9, rules: [{ pri: 'High', text: 'Cite sources' }] };
@@ -39,7 +39,7 @@ const fs = require('fs');
     S.comments = { c1: { topic: 't1', target: 'i1', text: 'hi' } };
     ['topics', 'items', 'containers', 'pages', 'layout', 'relations', 'boardels', 'comments'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   const snap = () =>
     p.evaluate(() => {
       const o = {};
@@ -67,15 +67,15 @@ const fs = require('fs');
   // split: page one (with its container k1, note n1, item i1 placed there); r2 crosses to i2: drop it
   await p.click('#wsBtn');
   await p.click('dialog button:text-is("Split into a new workspace")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_wsname', 'Split off');
   await p.check('#ws_pages_p1');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('preview', (await p.textContent('dialog [role=status]')).replace(/\s+/g, ' '));
   await p.locator('dialog select').nth(1).selectOption('drop');
-  await p.waitForTimeout(150);
+  await settle(p);
   await p.click('dialog button:text-is("Split")');
-  await p.waitForTimeout(800);
+  await settle(p);
   const s1 = await snap();
   console.log('after split', JSON.stringify(s1).replace(/[a-z0-9]{10}/g, 'NEW'));
   console.log('rev after split', await revs());
@@ -84,18 +84,18 @@ const fs = require('fs');
     await p.evaluate(() => document.querySelector('#topicSel').selectedOptions[0].textContent),
   );
   await p.click('dialog button:text-is("Undo split")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('undo split restores', JSON.stringify(await snap()) === before);
   console.log('rev after undo split', await revs());
   // merge t2 into t1
   await p.selectOption('#topicSel', 't1');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('#wsBtn');
   await p.click('dialog button:text-is("Merge another workspace into this one")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('merge preview', (await p.textContent('dialog [role=status]')).replace(/\s+/g, ' '));
   await p.click('dialog button:text-is("Merge")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log(
     'after merge',
     JSON.stringify(await snap()).replace(/[a-z0-9]{10}/g, 'NEW'),
@@ -105,7 +105,7 @@ const fs = require('fs');
     await p.evaluate(() => __store.topics.t1.rules.length),
   );
   await p.click('dialog button:text-is("Undo merge")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('undo merge restores', JSON.stringify(await snap()) === before);
   console.log('rev after merge and its undo', await p.evaluate(() => (__store.items.x1 || {}).rev || 0));
   console.log('errors', errs);
