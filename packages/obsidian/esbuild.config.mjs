@@ -141,8 +141,7 @@ export const pluginWorker = {
   },
 };
 
-// Exported so scripts/quality-metrics.mjs measures the bundle this build makes, not a copy of its settings.
-export // The research app's sync core (packages/research, spec/19), the same file the app runs. It is written for the app's one
+// The research app's sync core (packages/research, spec/19), the same file the app runs. It is written for the app's one
 // closure, so it has no exports; they are added here, by name, as the module 'thoughtknot:vault-core'. The plugin then
 // reads and writes notes exactly as the app does.
 const VAULT_CORE = join(here, '..', 'research', 'src', 'js', '80-vault-core.js');
@@ -159,7 +158,8 @@ export const vaultCore = {
   },
 };
 
-const options = {
+// Exported so scripts/quality-metrics.mjs measures the bundle this build makes, not a copy of its settings.
+export const options = {
   absWorkingDir: here,
   entryPoints: ['src/main.ts'],
   outfile: join(here, '..', '..', 'main.js'),
