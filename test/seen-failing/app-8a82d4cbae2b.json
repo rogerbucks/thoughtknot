@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "the research app in a real browser > scenario ontology prints what it should",
+  "seen_failing_first": false,
+  "evidence": "Not added by this commit. The ontology scenario already existed and passes at the parent; the replay listed it only because an earlier run had not reached it."
+}
