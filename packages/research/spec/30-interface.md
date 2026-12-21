@@ -99,6 +99,80 @@ finds the five jobs, every view, the workspace's boards, other workspaces, items
 Arrow keys move and Enter runs. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
 plan.
 
+## Board canvas
+
+The board fills the space between the top bar and the bottom bar or dock. A board page does not scroll under the bars;
+the board scrolls inside. Containers on a board show their content, never their own toolbars.
+
+**Gestures (phone and tablet).**
+
+| Gesture | Result |
+| --- | --- |
+| Tap empty space | A new note at that point, ready to type. Message: "New note added · Undo" |
+| Tap empty space with something selected | Clears the selection |
+| Tap a note | Selects it and opens the element menu |
+| Drag a selected note's link dot | Draws a link to another note |
+| Drag on empty space | Lasso select |
+| Two fingers | Pan and zoom |
+| Long-press empty space | The tool ring |
+| Long-press a note | The note ring |
+| Swipe down from the top of the board | Search |
+
+On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
+
+**Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
+Edit, Highlight, Link, Delete and More. On a desktop: Edit, Link, Comment, Status, Tags, Ask Claude, Details and More.
+More opens the full action strip: Edit, Highlight, Comment, Status, Tags, Details, Ask Claude and Delete. Actions other
+areas register for that kind of element follow, such as Derive a note or Hide for me.
+
+Status and Highlight show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
+official, which opens Details. Only a person's Confirm marks an item official.
+
+**Tool ring.** Long-press on empty space opens a ring of 8 slices around the point: Note, Draw, Highlighter, Image,
+Link, Lasso, Ask Claude and All tools. A note made from the ring lands where the person pressed. The ring stays whole
+on screen. The finger that opened it lifting over its middle does not close it.
+
+**Note ring.** Long-press on a note opens Edit, Highlight, Link, Comment, Status, Ask Claude and Delete.
+
+**Delete.** Delete is in the element menu, the note ring and the action strip, and the Delete key works on a desktop. It
+never asks. It shows "Note deleted · Undo", and Undo restores the note with its links. The note and its links go in
+one change, with provenance. Master data items are not deleted from a board: they are deleted in Master data.
+
+**Highlight.** Highlight fills a note with the highlight colour. A second press clears it.
+
+**Undo.** Ctrl+Z or ⌘Z presses the Undo of the latest message.
+
+## Tools and the context strip
+
+Tools is a grey wrench icon, never a coloured plus. It opens every tool in the context strip, and a second press closes
+it.
+
+**Tools, in their default order:** Image, Table, Draw, Pan, Group, Tidy up, Fit, Export, Voice, Connect, Comment and
+Ask Claude. The last chip is Reorder.
+
+**Context strip rules.**
+
+1. It sits directly above the bottom bar, or floats above the dock on a desktop. It shows only when something calls for
+   it: Tools, Pointer, a status choice or the full action strip.
+2. It fills the visible area first, starting beside the button that opened it. A button on the right fills from the
+   right, and a centre button or a selected note from the centre.
+3. It fills the bottom row first, then the row above. It never uses more than 2 rows on a phone, or 1 on a desktop.
+4. Anything left over goes into a sideways-scroll area, marked off by a faint dashed line.
+5. Chips are at least 44 by 44 px, with 6 px gaps.
+
+**Reorder.** Reorder lets the person pick a tool, move it with Move left and Move right, and press Done. Press-and-drag
+also works. The order is kept per person on each device.
+
+**Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
+the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
+
+**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
+command, Ctrl+Z or ⌘Z Undo.
+
+**Gestures have alternatives.** Every gesture has a visible equivalent: the tool ring through Tools, linking through the
+element menu's Link, lasso through Pointer, and search through Menu. The help button on a phone reopens the gesture
+guide, which shows once on first use on a touch screen.
+
 ## Labels and icon buttons
 
 - **Show labels on all buttons** sits in Settings, under "Interface on this device", and at the foot of the phone menu.
@@ -112,7 +186,8 @@ plan.
 ## Messages
 
 Messages appear at the top, just under the title bar. They never cover the bottom bar, the context strip or the element
-menu. They carry Undo where it applies.
+menu. They carry Undo where it applies. A message never takes a press meant for the board under it: only its own
+buttons can be pressed.
 
 ## Reduced motion
 
