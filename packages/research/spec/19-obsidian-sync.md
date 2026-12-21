@@ -27,6 +27,9 @@ app's own records and their notes in step.
   fingerprint of the fields as written. `tk-status` shows the trust label, and is never read back.
 - **Properties for fields:** `name`, `kind`, `code`, `owner`, `version`, `aliases` (aka) and `source` (url). Every
   other property is one of the item's properties (`props`).
+- **Tags:** the item's tags go out as Obsidian's own `tags` property, a list. A list, or words split by spaces or
+  commas, with or without `#`, comes back in lower case. An item with no tags writes no `tags` line, so its
+  fingerprint is the same as before tags were synced (32).
 - **Body:** the definition first. Then `## Note` with the note, and `## Links` with one line per link from the item:
   `- <verb> [[<other item's name>]]`. Only those two headings split the body. Any other heading is part of the text.
 - Typed field values (`f`), trust labels, review state and comments are not synced.
@@ -59,7 +62,8 @@ app's own records and their notes in step.
 - A `kind` the workspace does not have is a clash, never taken. An empty name is never taken.
 - A link line naming an item in this workspace adds that link when the two are not yet linked. It is saved as
   `my link`, with `by: 'vault'`. A link line removed in the vault removes nothing.
-- An official item that takes any value from the vault goes back to `not checked`. The result says it needs the
+- An official item that takes any value other than its tags from the vault goes back to `not checked`. Tags only find
+  things, so a change to tags alone keeps it checked (32). The result says it needs the
   owner's Confirm again (01, principle 2).
 - After a read, the note as read becomes the base. So reading the same vault again brings nothing new, and keeps
   waiting clashes.
