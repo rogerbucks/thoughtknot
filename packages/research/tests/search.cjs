@@ -1,6 +1,6 @@
 // Stream M: scoped search, exact and AI, never past what the person may see.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -63,23 +63,23 @@ const fs = require('fs');
     };
     ['topics', 'items', 'containers', 'pages', 'boardels', 'comments', 'shared_topics', 'shared_items'].forEach(__emit);
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   console.log('tab', await p.$$eval('#tabs a', (x) => x.some((a) => a.textContent === 'Search')));
   const head = () => p.textContent('#sqhead');
   const hits = () => p.$$eval('.sqres li', (x) => x.map((li) => li.textContent.replace(/\s+/g, ' ').trim()));
   const setSel = async (label, v) => {
     await p.selectOption('select[aria-label="' + label + '"]', v);
-    await p.waitForTimeout(150);
+    await settle(p);
   };
   await setSel('Search mode', 'exact');
   await setSel('Where to search', 'ws');
   await p.fill('#srchq', 'logging');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('workspace', await head());
   console.log(JSON.stringify(await hits()));
   console.log('marks', await p.$$eval('.sqres mark', (x) => x.length > 0));
   await p.fill('#srchq', '"retention of logging"');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('phrase', await head());
   await p.fill('#srchq', 'logging');
   await setSel('Where to search', 'app');
@@ -93,14 +93,14 @@ const fs = require('fs');
   console.log('tree', await head());
   console.log(JSON.stringify(await hits()));
   await p.check('#sqlinked');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('linked', await head());
   console.log(JSON.stringify(await hits()));
   // AI mode: only records in scope go to Claude; made-up refs are dropped
   await setSel('Search mode', 'ai');
   await p.fill('#srchq', 'what covers logging?');
   await p.press('#srchq', 'Enter');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('ai', await head());
   console.log(JSON.stringify(await hits()));
   const pr = await p.evaluate(() => window.__searchPrompt);
@@ -114,21 +114,21 @@ const fs = require('fs');
   );
   await setSel('Where to search', 'app');
   await p.press('#srchq', 'Enter');
-  await p.waitForTimeout(500);
+  await settle(p);
   const pr2 = await p.evaluate(() => window.__searchPrompt);
   console.log('app prompt other ws', /Logging baseline/.test(pr2), 'stub', /Secret logging/.test(pr2));
   // opening a result in another workspace switches to it
   await setSel('Search mode', 'exact');
   await p.fill('#srchq', 'baseline');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('.sqres a');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('opened', await p.evaluate(() => location.hash.split('-').slice(0, 2).join('-')));
   // a page's Search this page button scopes to that page and its subpages
   await p.goto('file://' + OUT + '/index.html#pages-tt1-ppa');
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.click('button:text-is("Search this page")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'from page',
     await p.$eval('select[aria-label="Where to search"]', (s) => s.value),

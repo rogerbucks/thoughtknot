@@ -1,0 +1,9 @@
+- Quick edits by the same person fold into one version after the earlier version
+- each edit is its own version once folding is off
+- the History dialog opens the version list
+- Compare shows only the changed field, with removed and added words marked
+- restoring a version saves it as a new version
+- a delete keeps the element and its relationship in the bin as one entry
+- the Recycle bin view lists it and Restore puts both back
+- Delete for good removes the bin copy and the versions
+- a delete inside a journaled change keeps its copy in the same change, and Undo removes it.

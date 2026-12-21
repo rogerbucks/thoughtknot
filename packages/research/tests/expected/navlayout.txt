@@ -7,7 +7,7 @@ minimised nav-land side-mini side 0,0,44,900 crumb visible true main left 44
 remembered after reload nav-land side-mini
 crumb reopens nav-land side-on
 landscape dialog 886,0,480,900
-big tree note true rows 10
+big tree note true rows 11
 narrow nav-land nav-narrow side-mini side 0,0,44,700
 narrow open nav-land nav-narrow side-on side 0,0,300,700 main left 44
 escape nav-land nav-narrow side-mini

@@ -1,7 +1,7 @@
 // Page canvas: a page's Whiteboard mode is one board. Its other containers and its sub-pages are cards on it.
 // Drag a card's title to move it, drag an edge to resize, and double-click or press Enter to open it. A page with
 // no board keeps the stacked layout and offers to make one.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 // a failure's last line names its step, since the test runner shows only that line
 process.on('unhandledRejection', (e) => {
@@ -47,26 +47,6 @@ process.on('unhandledRejection', (e) => {
     };
     ['items', 'containers', 'boardels', 'pages'].forEach(__emit);
   });
-  // resolves once the page has made no DOM change for 300 ms
-  const settle = () =>
-    p.evaluate(
-      () =>
-        new Promise((ok) => {
-          let t = setTimeout(done, 300);
-          const cap = setTimeout(done, 5000);
-          const mo = new MutationObserver(() => {
-            clearTimeout(t);
-            t = setTimeout(done, 300);
-          });
-          function done() {
-            clearTimeout(t);
-            clearTimeout(cap);
-            mo.disconnect();
-            ok();
-          }
-          mo.observe(document.body, { subtree: true, childList: true, attributes: true });
-        }),
-    );
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.pcanvas svg.board .pcard');
   const cards = () =>
@@ -87,7 +67,7 @@ process.on('unhandledRejection', (e) => {
   // load a drag can still miss, so it is tried up to three times until the card's saved place has moved.
   const moved = () => p.evaluate(() => Object.values(__store.boardels).some((e) => e.type === 'card' && e.x !== 24));
   for (let n = 0; n < 3 && !(await moved()); n++) {
-    await settle();
+    await settle(p);
     const hb = await head('Controls').boundingBox();
     await p.mouse.move(hb.x + 60, hb.y + 12);
     await p.mouse.down();
@@ -111,7 +91,7 @@ process.on('unhandledRejection', (e) => {
     const g = document.querySelector('.pcard[data-id="pc~p1~c~c1"]');
     return e && g && g.getAttribute('transform') === 'translate(' + e.x + ' ' + e.y + ')';
   });
-  await settle();
+  await settle(p);
   await p.waitForFunction(() => {
     const e = Object.values(__store.boardels).find((x) => x.type === 'card');
     if (!e || e.x === 24) return false;
