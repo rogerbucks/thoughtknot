@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.evaluate(() => {
     const S = __store;
     S.topics.v1 = { name: 'Security words', vocab: { owner: 'Alex', version: '1', sourceKind: 'own' }, createdAt: 2 };
@@ -47,7 +47,7 @@ const fs = require('fs'),
     r('r9', 't1', 'w3', 'is part of', 'w2');
     ['topics', 'items', 'relations'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   const lines = () =>
     p.$$eval('dialog .vtree li, main .vtree li', (l) =>
       l.map((x) => {
@@ -62,9 +62,9 @@ const fs = require('fs'),
       }),
     );
   await p.click('button:text-is("Vocabularies")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("Tree")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('vocab tree', JSON.stringify(await lines(), null, 1));
   console.log(
     'loops',
@@ -73,7 +73,7 @@ const fs = require('fs'),
     await p.textContent('dialog .vtree > p'),
   );
   await p.click('dialog .vtree li:has-text("Event") > .tname >> nth=0');
-  await p.waitForTimeout(100);
+  await settle(p);
   console.log(
     'collapsed',
     await p.$eval(
@@ -84,25 +84,25 @@ const fs = require('fs'),
   // a container page shows its items as a tree
   await p.keyboard.press('Escape');
   await p.goto('file://' + OUT + '/index.html#pages');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('button:text-is("New page")');
   await p.fill('#f_name', 'Structure');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("New container")');
   await p.fill('#f_name', 'All items');
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   // the new table is a card on the page's whiteboard, with its own Show as
   const sel = await p.waitForSelector('select[aria-label="Show All items as"]');
   console.log('views', JSON.stringify(await sel.$$eval('option', (o) => o.map((x) => x.value))));
   await sel.selectOption('tree');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('page tree', JSON.stringify(await lines()));
   // Claude reads the tree
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });

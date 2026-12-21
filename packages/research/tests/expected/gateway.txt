@@ -1,0 +1,11 @@
+schema refused: That name is not allowed here.
+schema kept out true
+guard refused: A guest cannot delete.
+guard kept true
+many refused: url must be an https:// link.
+many wrote nothing true
+cascade saved
+cascade removed true true true
+undo restored true true
+layer content presentation
+errors none
