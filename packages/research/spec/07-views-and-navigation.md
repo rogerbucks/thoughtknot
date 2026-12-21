@@ -78,6 +78,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 ## Page modes: whiteboard, outline, slides and graph
 
+**Planned:** these modes become views over one page model ([36](36-page-model.md)). Whiteboard becomes Canvas, Outline becomes Document with a collapse switch, and the Board tab becomes the Map.
+
 - Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to **Outline**,
   **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.

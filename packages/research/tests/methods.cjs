@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 // Methods: standards, frameworks, processes, procedures and workflows the research itself uses (spec/24).
@@ -44,7 +44,7 @@ const fs = require('fs'),
   await p.goto('file://' + OUT + '/index.html#methods');
   await p.waitForFunction(() => window.__methods);
   await p.evaluate(() => window.__seedMethods());
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('tab', await p.textContent('#tabs a[href="#methods"]'), '|', await p.textContent('.sowhat'));
   const steps = (id) =>
     p.$$eval(`section.muse:has(h3:text-is("${id}")) tr.mstep td:nth-child(2)`, (x) => x.map((y) => y.textContent));
@@ -53,24 +53,24 @@ const fs = require('fs'),
   await p.selectOption('#f_item', 'i1');
   await p.selectOption('#f_role', 'lens');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('lens parts', JSON.stringify(await steps('NIST CSF')));
   // a procedure: steps from the list in its note, role follow by default
   await p.click('button:text-is("Use a method")');
   await p.selectOption('#f_item', 'm4');
   console.log('default role', await p.inputValue('#f_role'));
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('procedure steps', JSON.stringify(await steps('Vendor review')));
   // a person marks step 1 done with evidence, then confirms it
   const card = 'section.muse:has(h3:text-is("Vendor review"))';
   await p.selectOption(`${card} select[aria-label="State of step 1"]`, 'done');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.fill(`${card} input[aria-label="Evidence for step 1"]`, 'Contract v2 on file');
   await p.press(`${card} input[aria-label="Evidence for step 1"]`, 'Tab');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click(`${card} tr.mstep:nth-child(1) button:text-is("Confirm")`);
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('progress', await p.textContent(`${card} .mprog`));
   // Claude records a step: evidence is needed, and it stays not checked
   const tool = (n, a) =>
@@ -114,7 +114,7 @@ const fs = require('fs'),
     'get_methods',
     JSON.stringify(got.map((u) => [u.method, u.role, u.progress.done, u.progress.total, u.progress.confirmed])),
   );
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'claude pill',
     await p.textContent('section.muse:has(h3:text-is("Vendor review")) tr.mstep:nth-child(2) td:nth-child(5)'),
@@ -122,7 +122,7 @@ const fs = require('fs'),
   // stop using one
   await p.click('section.muse:has(h3:text-is("Onboarding")) button:text-is("Stop using")');
   await p.click('dialog button:text-is("Stop using")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('in use', JSON.stringify(await p.$$eval('section.muse h3', (x) => x.map((y) => y.textContent))));
   console.log('errors', JSON.stringify(errs));
   await b.close();

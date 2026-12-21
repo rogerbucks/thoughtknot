@@ -1,5 +1,5 @@
 // spec/12: record versions, schema checks on save, AI cannot mark official, journal rollback.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -13,7 +13,7 @@ const fs = require('fs');
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } });
   p.on('pageerror', (e) => errs.push(e.message));
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(800);
+  await settle(p);
   // a change that was cut off: its journal is still marked running, one step had run; the next start-up rolls it back
   await p.evaluate(() => {
     const S = window.__store;
@@ -38,7 +38,7 @@ const fs = require('fs');
     S.items.half = { topic: 't1', name: 'Half moved' };
     return __rb.recover();
   });
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'cut-off change rolled back',
     await p.evaluate(() =>
@@ -57,7 +57,7 @@ const fs = require('fs');
     'good save',
     await tryIt(() => __rb.patch('items', 'i1', { url: 'https://example.org/csf' })),
     'rev',
-    await p.evaluate(() => new Promise((r) => setTimeout(() => r(__store.items.i1.rev), 300))),
+    await settle(p).then(() => p.evaluate(() => __store.items.i1.rev)),
   );
   // another tab saves rev 5, changing the name; this page still holds the older copy
   await p.evaluate(() => {
@@ -68,15 +68,12 @@ const fs = require('fs');
     'stale save, other field',
     await tryIt(() => __rb.patch('items', 'i1', { version: '2.0' })),
     '| merged',
-    await p.evaluate(
-      () =>
-        new Promise((r) =>
-          setTimeout(() => r([__store.items.i1.name, __store.items.i1.version, __store.items.i1.rev].join(' ')), 300),
-        ),
+    await settle(p).then(() =>
+      p.evaluate(() => [__store.items.i1.name, __store.items.i1.version, __store.items.i1.rev].join(' ')),
     ),
   );
   await p.evaluate(() => __emit('items'));
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.evaluate(() => {
     __store.items.i1.rev = 9;
     __store.items.i1.name = 'Changed again';
@@ -89,12 +86,12 @@ const fs = require('fs');
   );
   console.log('stale save, same value', await tryIt(() => __rb.patch('items', 'i1', { name: 'Changed again' })));
   await p.evaluate(() => __emit('items'));
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'after reload save',
     await tryIt(() => __rb.patch('items', 'i1', { name: 'My edit' })),
     'rev',
-    await p.evaluate(() => new Promise((r) => setTimeout(() => r(__store.items.i1.rev), 300))),
+    await settle(p).then(() => p.evaluate(() => __store.items.i1.rev)),
   );
   console.log(
     'AI marks official',

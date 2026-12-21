@@ -1,7 +1,7 @@
 // Capture (stream V): speak or type a thought, the Inbox keeps it raw with a .Plan to-do,
 // and the background queue breaks it down into not-checked records that Undo can take back.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -18,19 +18,19 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#inbox');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'tab',
     await p.$$eval('#tabs a', (x) => x.filter((a) => a.getAttribute('href') === '#inbox').map((a) => a.textContent)),
   );
   // background off first, so the raw record and its to-do can be seen before any breakdown
   await p.uncheck('#capAuto');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('#capBtn');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('mic', await p.isVisible('#capMic'));
   await p.click('#capMic');
-  await p.waitForTimeout(100);
+  await settle(p);
   console.log('listening', await p.getAttribute('#capMic', 'aria-pressed'), await p.textContent('#capMic'));
   await p.evaluate(() => {
     __dictSay(' Thinking about cloud audit evidence, CCM and NIST CSF.');
@@ -38,7 +38,7 @@ const fs = require('fs');
   });
   console.log('text', JSON.stringify(await p.inputValue('#capText')));
   await p.click('#capSave');
-  await p.waitForTimeout(500);
+  await settle(p);
   const caps = () =>
     p.evaluate(() =>
       Object.values(__store.captures || {}).map((c) => [c.state, c.via, c.text.length, (c.made || []).length]),
@@ -63,7 +63,7 @@ const fs = require('fs');
   );
   // background on: the queue breaks it down
   await p.check('#capAuto');
-  await p.waitForTimeout(1500);
+  await settle(p);
   console.log('after', JSON.stringify(await caps()), 'calls', await p.evaluate(() => window.__caps || 0));
   const st = await p.evaluate(() => {
     const s = __store,
@@ -97,13 +97,13 @@ const fs = require('fs');
     await p.$$eval('section.cap .pbd', (x) => x.map((y) => y.textContent)),
   );
   await p.goto('file://' + OUT + '/index.html#plan');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'plan where',
     await p.$$eval('#view td', (x) => x.map((y) => y.textContent).filter((t) => /Thought|Inbox/.test(t))),
   );
   await p.goto('file://' + OUT + '/index.html#nav');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'page badge',
     await p.evaluate(() => {
@@ -112,7 +112,7 @@ const fs = require('fs');
     }),
   );
   await p.goto('file://' + OUT + '/index.html#inbox');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'card',
     await p.$$eval('section.cap p.small', (x) => x.map((y) => y.textContent.replace(/ · .*/, ' · (time)'))),
@@ -126,9 +126,9 @@ const fs = require('fs');
     s.items[id].updatedAt = Date.now() + 5;
     __emit('items');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('button:text-is("Undo breakdown")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('undo', await p.textContent('#toast'), JSON.stringify(await caps()));
   console.log(
     'left',
@@ -155,7 +155,8 @@ const fs = require('fs');
     };
     __emit('captures');
   });
-  await p.waitForTimeout(1500);
+  await p.waitForFunction(() => __store.captures.ext1.state === 'done');
+  await settle(p);
   console.log(
     'external',
     JSON.stringify(
@@ -184,7 +185,8 @@ const fs = require('fs');
     };
     __emit('captures');
   });
-  await p.waitForTimeout(1200);
+  await p.waitForFunction(() => __store.captures.ext2.state === 'failed');
+  await settle(p);
   console.log(
     'failed',
     JSON.stringify(
@@ -197,9 +199,9 @@ const fs = require('fs');
     window.__noDict = true;
   });
   await p2.goto('file://' + OUT + '/index.html#inbox');
-  await p2.waitForTimeout(600);
+  await settle(p2);
   await p2.keyboard.press('Alt+n');
-  await p2.waitForTimeout(200);
+  await settle(p2);
   console.log(
     'no dictation: mic',
     await p2.isVisible('#capMic'),
