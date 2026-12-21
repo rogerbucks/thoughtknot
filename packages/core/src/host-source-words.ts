@@ -8,16 +8,13 @@ import { STORAGE_SOURCE_WORDS } from './storage-source-words.ts';
 export const HOST_SOURCE_WORDS = {
   ...STORAGE_SOURCE_WORDS,
   'host.command.convert': 'Convert this note to standard GQL',
-  'research-sync.command': 'Bring in notes from the ThoughtKnot research app',
-  'research-sync.title': 'Bring in notes from the research app',
-  'research-sync.sentence':
-    'Pick the zip the app saved. Each note goes to the ThoughtKnot folder. A note you edited since stays as it is.',
+  'research-sync.command': 'Bring in notes from the research app',
+  'research-sync.sentence': 'Pick the zip the app saved. A note you edited since stays as it is.',
   'research-sync.file': 'Zip from the app',
   'research-sync.bring': 'Bring in',
-  'research-sync.none': 'No zip is in this vault. Save the one the research app wrote here first.',
-  'research-sync.outside': 'This zip holds a file outside the ThoughtKnot folder, so nothing was written.',
-  'research-sync.done':
-    'Brought in: {added} new, {replaced} updated, {same} the same, {kept} kept with your edits. Read the vault in the app to send those back.',
+  'research-sync.none': 'No zip is in this vault. Save the one the app wrote here first.',
+  'research-sync.outside': 'A file is outside the ThoughtKnot folder, so nothing was written.',
+  'research-sync.done': 'Brought in: {added} new, {replaced} updated, {same} the same, {kept} kept with your edits.',
   'research-sync.refused': 'Nothing was brought in: {why}',
   'outside.heading': 'Plug-ins from outside',
   'outside.sentence':

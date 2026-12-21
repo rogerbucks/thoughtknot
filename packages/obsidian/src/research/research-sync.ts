@@ -75,7 +75,7 @@ class BringInDialog extends Modal {
 
   override onOpen(): void {
     readInHostDirection(this.modalEl);
-    this.setTitle(word('research-sync.title'));
+    this.setTitle(word('research-sync.command'));
     this.contentEl.createEl('p', { text: word('research-sync.sentence') });
     new Setting(this.contentEl).setName(word('research-sync.file')).addDropdown((d) => {
       for (const z of this.zips) d.addOption(z.path, z.path);
