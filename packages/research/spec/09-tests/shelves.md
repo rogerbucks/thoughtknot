@@ -1,0 +1,7 @@
+- Vocabularies stay out of the workspace lists
+- a person adds two clients and sets this workspace's client
+- the Library shows each vocabulary's shelf and offers only the ones this workspace may read
+- the same word resolves local first, then client, then Global
+- moving a vocabulary or the workspace across the wall is refused with a message
+- a crosswalk between two client shelves is refused
+- a new vocabulary made in client work starts on that client's shelf.

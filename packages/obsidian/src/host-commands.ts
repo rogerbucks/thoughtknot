@@ -11,6 +11,7 @@ import { RECOVER_COMMAND, recoverDrafts } from './drafts';
 import { boardCommand } from './board-pane';
 import { lensesCommand } from './lenses/lenses';
 import { boardExportCommands } from './export/board-export';
+import { RESEARCH_SYNC_COMMAND, bringInResearchNotes } from './research/research-sync';
 import { exampleCommand, tourCommand } from './first-run';
 import { shortcutCommands } from './shortcuts';
 import { keepPictures, pictureCommands } from './pictures/pictures';
@@ -38,6 +39,7 @@ export function hostCommands(plugin: ThoughtKnotPlugin): HostCommand[] {
     boardCommand(plugin),
     lensesCommand(plugin),
     ...boardExportCommands(plugin),
+    { id: RESEARCH_SYNC_COMMAND.id, title: RESEARCH_SYNC_COMMAND.name, run: () => bringInResearchNotes(plugin) },
   ];
 }
 
