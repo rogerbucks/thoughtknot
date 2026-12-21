@@ -19,7 +19,8 @@ test('the build runs, and the root build builds the mod too', () => {
 
 test("the hooks module's bundle holds no WebAssembly engine, and a mod may read it", () => {
   const graph = `${pkg}mod/hooks/graph.js`;
-  assert.ok(statSync(graph).size < 1024 * 1024, `${statSync(graph).size} bytes`);
+  // minified, with room for the word catalogues to grow: a quarter of the limit stays free
+  assert.ok(statSync(graph).size < 0.75 * 1024 * 1024, `${statSync(graph).size} bytes`);
   const text = readFileSync(graph, 'utf8');
   // the engine's code, not its licence comment, which esbuild keeps where the import was
   assert.doesNotMatch(text, /WebAssembly|renderString|graphvizVersion/);

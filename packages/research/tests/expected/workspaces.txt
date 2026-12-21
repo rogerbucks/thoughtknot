@@ -1,8 +1,11 @@
 preview Moves 1 pages, 1 containers, 3 elements, 1 notes and board links, 2 relationships, 3 positions, 1 comments.Relationships that cross workspacesNIST CSF cites PolicyBring the other item alongDrop this relationshipNIST CSF contains CSF GovernBring the other item alongDrop this relationship
 after split {"topics":"NEW:- t1:- t2:-","items":"i1:NEW i2:t1 i3:NEW x1:t2 x2:t2","layout":"NEW_i1:NEW NEW_i3:NEW NEW_k1_i1:NEW","relations":"r1:NEW","pages":"p0:t1 p1:NEW","NEW":"k1:NEW","boardels":"n1:NEW","comments":"c1:NEW","plans":""}
+rev after split 1 1
 selected now Split off
 undo split restores true
+rev after undo split 2 2
 merge preview Moves 2 records from "Other topic" into "Test topic", then removes the empty "Other topic".1 possible duplicate (kept apart, flagged for review)nist csf looks like NIST CSF (CSF)
 after merge {"topics":"t1:-","items":"i1:t1 i2:t1 i3:t1 x1:t1 x2:t1","layout":"t1_i1:t1 t1_i3:t1 t1_k1_i1:t1","relations":"r1:t1 r2:t1","pages":"p0:t1 p1:t1","NEW":"k1:t1","boardels":"n1:t1","comments":"c1:t1","plans":"NEW:t1"} dupOf i1 rules 1
 undo merge restores true
+rev after merge and its undo 2
 errors []

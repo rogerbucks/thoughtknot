@@ -115,7 +115,7 @@ function clickBox(id,c){
  if(S.connect){
   if(!S.from){S.from=id;render();return}
   if(S.from===id){S.from='';render();return}
-  var a=S.from;S.from='';S.connect=false;linkForm(a,id,c);return;
+  var a=S.from;S.from='';S.connect=false;connectForm(a,id,c);return;
  }
  S.sel=id;render();
  var b=boxOf(id,c);if(!b)return;
@@ -132,7 +132,7 @@ function noteForm(n,x,y,c){
  var t=dlg.querySelector('textarea');if(t)t.focus();
 }
 function delNote(n){var ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});return Promise.all(ls.map(function(l){return del('boardels',l.id)})).then(function(){return del('boardels',n.id)}).then(function(){S.sel='';bev('You deleted a note: "'+trunc(n.text,100)+'"')})}
-function linkForm(a,b,c){
+function connectForm(a,b,c){
  c=c||MAIN;var A=boxOf(a,c),B=boxOf(b,c),both=A.kind==='item'&&B.kind==='item';
  openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'}],'Connect',function(v){
   var nm=function(x){return x.kind==='item'?x.o.name:'note "'+trunc(x.o.text,60)+'"'};
