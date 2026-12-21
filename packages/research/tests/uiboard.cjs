@@ -30,7 +30,6 @@ const fs = require('fs');
       if (m.type() === 'error') errs.push(m.text());
     });
     await p.addInitScript(() => {
-      window.__lean = true;
       localStorage.setItem('rb.ui', '2');
       localStorage.setItem('rb.guide', '1');
     });

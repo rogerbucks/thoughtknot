@@ -1,0 +1,27 @@
+a new device gets the new interface true
+desktop budget {"boardTop":56,"barsShare":6,"reachesBottom":true,"canvasFills":true} true
+the old Tools switch is gone true
+a click on far empty canvas adds a note 4
+suggestions What is missing from this board?, Summarise this board, Group notes by status, Sketch an idea (draw)
+answer Supplier risk is missing.
+Claude will Add a note: "Supplier risk" | Link "Start here" to "Second idea" (leads to)
+left out 2 proposed changes were left out: Claude can’t make them.
+nothing changed yet true
+the request leaves out feed notes true
+Confirm makes the changes, marked as Claude’s link:leads to, note:Supplier risk
+message Done: What is missing.
+one Undo takes it all back true
+draw bar Pen, Highlighter, Eraser, Page colours, Colour #1C1C1E, Colour #4338CA, Colour #15803D, Colour #B45309, Colour #EAB308, More colours, Undo stroke
+hint Drawing. Two fingers still pan.
+colour chosen #4338CA
+a stroke in that colour #4338CA
+picker tabs Grid, Spectrum, Sliders
+added to the page 6
+removed again, with Undo Removed from this page’s colours.
+Done asks Turn your sketch into notes and links?
+Convert opens the checked preview true
+the dock is back true
+phone budget {"boardTop":52,"barsShare":14,"reachesBottom":true,"canvasFills":true} true
+Send fits on screen true
+Sketch an idea starts Draw, and Done shows true
+errors []

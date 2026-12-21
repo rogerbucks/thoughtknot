@@ -1,4 +1,4 @@
-classic layout by default true
+the test mock starts classic true
 settings has the interface section Interface on this device
 labels off by default true
 new interface on, kept on this device 2
@@ -10,4 +10,5 @@ labels on, kept on this device 1
 messages sit at the top true
 both choices survive a reload true
 turning it off brings the classic layout back 1
+a new device gets the new interface true
 errors []
