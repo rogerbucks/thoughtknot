@@ -37,8 +37,8 @@ const CRDT = '@automerge/automerge';
 // as the user presses it, sending no note (ES§19); a plug-in link, on Add (§54).
 const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
 const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
-// The research app's accessible PDF loads its fonts and shaper from the files beside its own page (spec/33), never
-// from another site: the test below holds it to that one relative folder.
+// The research app's accessible PDF loads its fonts and shaper from the folder beside its page (spec/33). It never
+// fetches from another site, and the test below holds it to that one folder.
 const PDF_PACK_LOADER = 'packages/research/src/js/34c-pdf.js';
 const NETWORK_ALLOWED = [
   AI_SEND_MODULE,
