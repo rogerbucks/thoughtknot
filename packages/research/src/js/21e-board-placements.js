@@ -210,8 +210,7 @@ runOps = function (ops, label) {
   }
   return plfRunOps.call(this, more.length ? ops.concat(more) : ops, label);
 };
-/* a single new note or item position, or a move to another board, becomes one change with its placements */
-/* a quick test first: most writes land on a board no page shows, such as the main board */
+/* A quick test first. Most writes land on a board no page shows, such as the main board. */
 function plfShown(tid, cid) {
   return (
     !!cid &&
@@ -220,6 +219,7 @@ function plfShown(tid, cid) {
     })
   );
 }
+/* A new note or item position, or a move to another board, becomes one change with its placements. */
 var plfPut = put;
 put = function (c, id, o) {
   var mine = (c === 'boardels' || c === 'layout') && o && typeof o === 'object' && o.topic;
