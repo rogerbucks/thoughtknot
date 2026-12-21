@@ -3,16 +3,16 @@
 function xBlocks(scope){
  var B=[],open=function(i){return !(typeof shareBlocked==='function'&&shareBlocked(i))},held=I.filter(function(i){return !open(i)}).length,I2=I.filter(open),stamp='Exported '+today()+(T.asOf?' \u00b7 as of '+T.asOf:'')+' \u00b7 research board standard '+STD_VERSION;
  var itemRows=function(its){return its.map(function(i){return [i.name+(i.code?' ('+i.code+')':''),i.kind,i.status||'not checked',[i.owner,i.version&&ver(i.version),i.asOf].filter(Boolean).join(', ')]})};
- var itemsTable=function(its){its=its.filter(open);return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)}}:{p:'No items.'}};
+ var itemsTable=function(its){its=its.filter(open);return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)},ids:its.map(function(i){return 'i:'+i.id})}:{p:'No items.'}};
  var relList=function(its){its=its.filter(open);var ids={};its.forEach(function(i){ids[i.id]=1});var rs=R.filter(function(r){return ids[r.from]&&ids[r.to]});
-  return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' \u2192 '+itemById(r.to).name+' ('+(r.status||'my link')+')'})}:null};
+  return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' \u2192 '+itemById(r.to).name+' ('+(r.status||'my link')+')'}),ids:rs.map(function(r){return 'r:'+r.id})}:null};
  if(scope.kind==='page'){var pg=PG.find(function(p){return p.id===scope.id});if(!pg)return B;
   B.push({h:1,text:pg.name},{p:T.name+' \u00b7 '+stamp});
   if(/^\./.test(pg.name))B.push({p:'Internal page: not part of the publishable set.'});
   (pg.containers||[]).forEach(function(cid){var c=cById(cid);if(!c)return;var E=elemsOf(c);B.push({h:2,text:c.name});
    if(c.kind==='kanban'){B.push({table:{head:['Stage','Priority','Action'],rows:P.map(function(p){return [p.stage||'Backlog',p.pri||'',p.action]})}});return}
    B.push(itemsTable(E.items));var rl=relList(E.items);if(rl)B.push({h:3,text:'Relationships'},rl);
-   if(E.notes.length)B.push({h:3,text:'Notes'},{ul:E.notes.map(function(n){return n.text+(n.url?' ('+n.url+')':'')})})});
+   if(E.notes.length)B.push({h:3,text:'Notes'},{ul:E.notes.map(function(n){return n.text+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})});
   return B}
  if(scope.kind==='container'){var c=cById(scope.id);if(!c)return B;var E=elemsOf(c);B.push({h:1,text:c.name},{p:T.name+' \u00b7 '+stamp},itemsTable(E.items));var rl2=relList(E.items);if(rl2)B.push({h:2,text:'Relationships'},rl2);return B}
  /* workspace: the public snapshot. Leaves out .Plan, .Rules, Review and internal pages. */
@@ -23,8 +23,8 @@ function xBlocks(scope){
  KINDS.forEach(function(k){var l=I2.filter(function(i){return i.kind===k[0]});if(l.length)B.push({h:2,text:k[1]},itemsTable(l))});
  var rl3=relList(I2);if(rl3)B.push({h:2,text:'Relationships'},rl3);
  var pub=PG.filter(function(p){return !/^\./.test(p.name)});if(pub.length)B.push({h:2,text:'Pages'},{ul:pub.map(function(p){return p.name})});
- var ans=Q.filter(function(q){return q.state==='answered'});if(ans.length)B.push({h:2,text:'Findings'},{ul:ans.map(function(q){return q.text+': '+((q.result||{}).finding||'')+' ('+(q.fstatus||'not checked')+')'})});
- if(SR.length)B.push({h:2,text:'Sources'},{ul:SR.map(function(x){return (x.title||x.url)+(x.owner?', '+x.owner:'')+': '+x.url})});
+ var ans=Q.filter(function(q){return q.state==='answered'});if(ans.length)B.push({h:2,text:'Findings'},{ul:ans.map(function(q){return q.text+': '+((q.result||{}).finding||'')+' ('+(q.fstatus||'not checked')+')'}),ids:ans.map(function(q){return 'q:'+q.id})});
+ if(SR.length)B.push({h:2,text:'Sources',srcList:true},{ul:SR.map(function(x){return (x.title||x.url)+(x.owner?', '+x.owner:'')+': '+x.url}),srcList:true});
  return B;
 }
 function xEsc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -60,6 +60,8 @@ function exportDialog(scope){
  modal('Export',h('div',null,h('p',{text:'Export '+what+'.'}),
   (function(){var pf=typeof userSet==='function'?userSet('exportFmt'):'md';return h('div',{class:'row'},b('Markdown (.md)',function(){return xSave(scope,'md')},pf==='md'),b('Web page (.html)',function(){return xSave(scope,'html')},pf==='html'),b('Table (.csv)',function(){return xSave(scope,'csv')},pf==='csv'))})(),
   h('div',{class:'row',style:'margin-top:8px'},b('Share\u2026 (Notes, Mail, Messages)',function(){return xShare(scope)}),b('Copy as text',function(){xCopyBox(toText(xBlocks(scope)),'Paste into Notes, a doc or a message.')})),
+  typeof officeRow==='function'?officeRow(scope):null,
+  typeof citeRow==='function'?citeRow(scope):null,
   typeof sendRow==='function'?sendRow(scope):null,
   h('p',{class:'small mute',text:'To add to a shared Apple Note: Share, choose Notes, then pick the shared note. On the iPhone app, saving a file also opens the share sheet. Trust labels travel with every row, so nothing reads as official unless it is.'})));
 }
