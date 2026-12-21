@@ -7,6 +7,12 @@ const { chromium: driver } = require('playwright-core');
 const chrome = process.env.THOUGHTKNOT_CHROME || process.env.CHROME;
 if (!chrome) throw new Error('no Chrome: set THOUGHTKNOT_CHROME');
 process.env.CHROME = chrome;
+// A scenario that throws prints one CRASH line with the error and its call log, which the test runner reports. Without
+// this, an unhandled error ends with Node's version line, and CI shows nothing useful.
+process.on('unhandledRejection', (e) => {
+  console.log('CRASH', (e && e.message) || String(e));
+  process.exit(1);
+});
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rb-test-'));
 fs.copyFileSync(path.join(__dirname, 'mock.js'), path.join(out, 'mock.js'));
 /** Waits until the app has opened its workspace and rewritten the address to name it. Seed records only after this:
