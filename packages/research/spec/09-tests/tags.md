@@ -10,5 +10,6 @@
 - with two boxes selected the Tags action changes both in one batch
 - the navigator and the side bar tree filter by tag
 - tags go out as a tags property and come back; a note with no tags keeps its old fingerprint
-- Make a term adds a not-checked term named from the tag to a vocabulary, and the Tags view names it
+- Make a term offers local terms first, then Global, and never another client's vocabulary
+- the new term is named from the tag and not checked, and the Tags view names it
 - no page errors.

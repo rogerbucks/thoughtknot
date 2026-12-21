@@ -54,9 +54,14 @@ The same actions sit in the row's context menu: Open, Rename, New subpage, Cut, 
 
 Keys work on a focused row: Ctrl or Cmd with C, X, V, D and Z, F2 to rename, and Alt with an arrow to reorder. Every change saves as one write, or as one journaled change ([spec/12](12-integrity-and-security.md)). Each shows a toast with Undo, and Ctrl+Z undoes the last one. A page cannot go inside itself. Only a workspace's owner can rearrange it.
 
-**Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away. While the app is lean (see [Content first](28-content-first.md)), pinning applies on wide screens only.
+**Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away. In the new interface the rail and the menu take its place (see [Interface](30-interface.md)).
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
+
+**Search marks.** Opening a search result outlines the record it found, wherever the view shows it, and brings it
+into sight. Every match of the search words is marked too, in text and on boards. Case and accents never hide a
+match. A bar at the top says what is marked and how many marks this page holds. The marks stay across views until Clear,
+Escape or a new search.
 
 ## Standards that apply
 

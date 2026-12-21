@@ -7,10 +7,10 @@ window.__calls = [];
     return (x / 2147483647) * 0.27;
   };
 })();
-// Older scenarios expect every tool on screen, so the mock starts with all tools shown. A scenario sets __lean first
-// to see the content-first default.
+// Older scenarios test the classic layout, so the mock starts there. A scenario sets rb.ui to '2' first to see the
+// new interface, or __appDefault to see the app's own default (the new interface).
 try {
-  if (!window.__lean && localStorage.getItem('rb.tools') == null) localStorage.setItem('rb.tools', '1');
+  if (!window.__appDefault && localStorage.getItem('rb.ui') == null) localStorage.setItem('rb.ui', '1');
 } catch (e) {}
 (function () {
   var store = {},
@@ -50,12 +50,23 @@ try {
     'feeds',
     'provenance',
   ];
+  // Named sharing (spec/37): a scenario sets window.__viewer = 'u2' first to be someone other than the owner.
+  // Then the store answers as its rules would: that person reads only their own slots, never the shared area.
+  var viewer = window.__viewer || 'u1';
+  function hidden(c) {
+    if (viewer === 'u1') return false;
+    var own = ['data/users/' + viewer + '/', 'shares/' + viewer + '/', 'inbox/' + viewer + '/'];
+    return !own.some(function (x) {
+      return (c + '/').indexOf(x) === 0;
+    });
+  }
   function norm(c) {
-    var m = /^data\/users\/u1\/rb\/(.+)$/.exec(c);
+    var m = new RegExp('^data/users/' + viewer + '/rb/(.+)$').exec(c);
     if (m) return m[1];
     return APP.indexOf(c) >= 0 ? 'legacy_' + c : c;
   }
   function snapOf(c) {
+    if (hidden(c)) return { docs: [] };
     return {
       docs: Object.keys(store[c] || {}).map(function (id) {
         return {
@@ -74,7 +85,7 @@ try {
     store[c] = store[c] || {};
     return {
       get: function () {
-        var o = store[c][id];
+        var o = hidden(c) ? undefined : store[c][id];
         return Promise.resolve({
           exists: !!o,
           data: function () {
@@ -83,6 +94,7 @@ try {
         });
       },
       set: function (o) {
+        if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         store[c][id] = JSON.parse(JSON.stringify(o));
         setTimeout(function () {
           emit(c);
@@ -90,6 +102,7 @@ try {
         return Promise.resolve();
       },
       update: function (o) {
+        if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         Object.assign(store[c][id], o);
         setTimeout(function () {
           emit(c);
@@ -97,6 +110,7 @@ try {
         return Promise.resolve();
       },
       delete: function () {
+        if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         delete store[c][id];
         setTimeout(function () {
           emit(c);
@@ -107,7 +121,8 @@ try {
   }
   window.__store = store;
   window.__emit = emit;
-  store.topics = { t1: { name: 'Test topic', createdAt: 1, w5: {} } };
+  // someone other than the owner starts with nothing of their own
+  if (viewer === 'u1') store.topics = { t1: { name: 'Test topic', createdAt: 1, w5: {} } };
   // The person has already allowed the outside services the scenarios use (83-services).
   // A scenario that tests the question itself sets window.__askServices first.
   if (!window.__askServices)
@@ -122,9 +137,10 @@ try {
         }, {}),
       },
     };
-  store.items = {
-    i1: { topic: 't1', kind: 'framework', ref: 'F1', name: 'NIST CSF', code: 'CSF', status: 'not checked' },
-  };
+  if (viewer === 'u1')
+    store.items = {
+      i1: { topic: 't1', kind: 'framework', ref: 'F1', name: 'NIST CSF', code: 'CSF', status: 'not checked' },
+    };
   var db = {
     doc: doc,
     collection: function (c0) {
@@ -132,11 +148,20 @@ try {
       return {
         onSnapshot: function (cb) {
           subs[c] = subs[c] || [];
-          subs[c].push(cb);
+          subs[c].push(
+            hidden(c)
+              ? function () {
+                  cb({ docs: [] });
+                }
+              : cb,
+          );
           setTimeout(function () {
             emit(c);
           });
           return function () {};
+        },
+        get: function () {
+          return Promise.resolve(snapOf(c));
         },
         where: function (f, op, v) {
           return {
@@ -597,15 +622,29 @@ try {
   };
   var user = {
     id: function () {
-      return Promise.resolve('u1');
+      return Promise.resolve(viewer);
     },
     isOwner: function () {
-      return Promise.resolve(true);
+      return Promise.resolve(viewer === 'u1');
+    },
+    canEdit: function () {
+      return Promise.resolve(viewer === 'u1');
+    },
+    search: function (q) {
+      q = String(q || '').toLowerCase();
+      return Promise.resolve(
+        [
+          { id: 'u2', name: 'Sam', guest: true },
+          { id: 'u3', name: 'Kim', guest: true },
+        ].filter(function (x) {
+          return !q || x.name.toLowerCase().indexOf(q) >= 0;
+        }),
+      );
     },
     profiles: function (ids) {
       var o = {};
       ids.forEach(function (i) {
-        o[i] = { name: i === 'u2' ? 'Sam' : 'Alex' };
+        o[i] = { name: i === 'u2' ? 'Sam' : i === 'u3' ? 'Kim' : 'Alex' };
       });
       return Promise.resolve(o);
     },

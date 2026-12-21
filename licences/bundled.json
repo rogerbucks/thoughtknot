@@ -239,6 +239,82 @@
       "source": "https://github.com/lucide-icons/lucide",
       "checked": "2026-10-16: not an npm package; the browser editor's icon files (packages/claude-code/page/icons/) are drawn by hand after Lucide's shapes, none copied as a file, and credited here as Lucide asks",
       "inside": []
+    },
+    "harfbuzzjs@1.6.4": {
+      "licence": "MIT",
+      "licenceText": "texts/harfbuzzjs.MIT.txt",
+      "source": "https://github.com/harfbuzz/harfbuzzjs",
+      "checked": "2026-12-21, from the package's LICENSE, the hb_version_string export of dist/harfbuzz.wasm (15.0.0), and the v1.6.4 Makefile and build workflow (em++ from Emscripten 4.0.13). The research app ships the two .wasm files only, in app/pdf/ beside the page (spec/33); Emscripten's JavaScript glue is not shipped",
+      "inside": [
+        {
+          "name": "HarfBuzz",
+          "version": "15.0.0",
+          "licence": "MIT-Modern-Variant",
+          "licenceText": "texts/harfbuzzjs/harfbuzz.MIT-Modern-Variant.txt",
+          "provenance": "https://github.com/harfbuzz/harfbuzz/tree/15.0.0",
+          "source": "https://github.com/harfbuzz/harfbuzz/tree/15.0.0",
+          "note": "The text shaper and font subsetter, compiled into both .wasm files."
+        },
+        {
+          "name": "HarfBuzz ms-use tables",
+          "version": "15.0.0",
+          "licence": "MIT",
+          "licenceText": "texts/harfbuzzjs/harfbuzz-ms-use.MIT.txt",
+          "provenance": "https://github.com/harfbuzz/harfbuzz/tree/15.0.0/src/ms-use",
+          "source": "https://github.com/harfbuzz/harfbuzz/tree/15.0.0/src/ms-use",
+          "note": "Microsoft's Universal Shaping Engine data, compiled into HarfBuzz."
+        },
+        {
+          "name": "musl",
+          "version": "4.0.13",
+          "licence": "MIT",
+          "licenceText": "texts/harfbuzzjs/musl.MIT.txt",
+          "provenance": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/libc/musl",
+          "source": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/libc/musl",
+          "note": "The C library Emscripten links in."
+        },
+        {
+          "name": "compiler-rt",
+          "version": "4.0.13",
+          "licence": "Apache-2.0 WITH LLVM-exception",
+          "licenceText": "texts/harfbuzzjs/llvm.Apache-2.0-LLVM-exception.txt",
+          "provenance": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/compiler-rt",
+          "source": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/compiler-rt",
+          "note": "Compiler support routines Emscripten links in."
+        },
+        {
+          "name": "libc++abi",
+          "version": "4.0.13",
+          "licence": "Apache-2.0 WITH LLVM-exception",
+          "licenceText": "texts/harfbuzzjs/llvm.Apache-2.0-LLVM-exception.txt",
+          "provenance": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/libcxxabi",
+          "source": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/libcxxabi",
+          "note": "The C++ runtime support Emscripten may link in."
+        },
+        {
+          "name": "emscripten-dlmalloc",
+          "version": "4.0.13",
+          "licence": "CC0-1.0",
+          "licenceText": "texts/harfbuzzjs/dlmalloc.CC0-1.0.txt",
+          "provenance": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/dlmalloc.c",
+          "source": "https://github.com/emscripten-core/emscripten/tree/4.0.13/system/lib/dlmalloc.c",
+          "note": "Doug Lea's memory allocator, Emscripten's default malloc."
+        }
+      ]
+    },
+    "bidi-js@1.1.0": {
+      "licence": "MIT",
+      "licenceText": "texts/bidi-js.MIT.txt",
+      "source": "https://github.com/lojjic/bidi-js",
+      "checked": "2026-12-21, from the package's LICENSE.txt. The research app ships dist/bidi.min.js only, in app/pdf/; it needs none of the package's dependencies and has nothing compiled in",
+      "inside": []
+    },
+    "Noto fonts@ba5b6e5": {
+      "licence": "OFL-1.1",
+      "licenceText": "texts/noto-fonts.OFL-1.1.txt",
+      "source": "https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl",
+      "checked": "2026-12-21, from each family's OFL.txt at the pinned google/fonts commit; the files and their sha256 are in packages/research/pdf-fonts.json. The research app ships static instances in app/pdf/fonts/ and embeds subsets in the PDFs it writes. The subsets keep the Noto names; none uses the reserved name Source",
+      "inside": []
     }
   },
   "buildToolExceptions": {
@@ -306,5 +382,12 @@
         "reason": "A virtual display, so the real-app test can open the app's window on a runner. Test only, never shipped."
       }
     }
+  },
+  "copiedFromDev": {
+    "about": "Dev packages whose files the research app copies into what it ships (packages/research/pdf-pack.mjs). Each is recorded above for its exact locked version.",
+    "packages": [
+      "harfbuzzjs",
+      "bidi-js"
+    ]
   }
 }

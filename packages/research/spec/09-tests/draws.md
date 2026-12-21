@@ -1,0 +1,2 @@
+- Moving to another view draws it once
+- Another person arriving redraws the view, so their presence shows

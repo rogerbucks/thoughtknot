@@ -19,8 +19,11 @@ The detail behind [AGENTS.md](../../AGENTS.md). Read the part you need when you 
 
 A pull request, draft or ready, runs only the tests its change reaches (`scripts/ci-plan.mjs`). It also runs `GUARDS`,
 the few tests that read the whole repository, such as the areas of `requirements/architecture.gql`. The safety checks
-always run: lint, types, the build, tests-first, the code scan and the PR checks. Main, the nightly and a release run
-everything. Add the label `ci:full` to a pull request to run everything from its next push.
+always run: lint, types, the build, tests-first and the PR checks. The code scan runs whenever code changed. Main, the
+nightly and a release run everything. Add the label `ci:full` to a pull request to run everything from its next push.
+
+A change to an app, a package nothing else uses, runs only that app's tests and the quick repository tests. See
+CONTRIBUTING.md, "What CI runs for a change".
 
 ## Before a merge: the full commands
 
@@ -75,6 +78,7 @@ of tokens for nothing. Change them only by running the command that makes them.
 - `test/tests-first/` — the record of tests seen failing first, a file per commit; `node scripts/tests-first.mjs --update` writes it.
 - `THIRD_PARTY_NOTICES.md` — made by `node scripts/notices.mjs`. `public-api.json` is no longer committed: the code is the declaration (a local copy: `node scripts/public-api.mjs --update`).
 - `licences/texts/` — the licence texts those notices quote.
+- `packages/research/tests/fixtures/pdf-pack.json` — the PDF scenario's small fonts; `node packages/research/pdf-pack.mjs --fixture`.
 - `test-vault/.obsidian/` — the test vault's settings and plugin copies.
 
 Search one on purpose with `rg --no-ignore PATTERN path`.

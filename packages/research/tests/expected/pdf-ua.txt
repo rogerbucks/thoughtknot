@@ -1,0 +1,13 @@
+file Test topic.pdf tagged true missing 1
+catalog marked, language, title shown true true true
+xmp says PDF/UA-1 true
+structure Document 1, H1 1, H2 3, P 2, Table 2, TR 6, TH 8, TD 16, L 1, LI 1, Lbl 1, LBody 1
+header cells scoped to columns true
+fonts embedded as Type0 with ToUnicode true no base 14 font true
+fonts used ["NotoSansArabic-Regular","NotoSansCjk-Regular","NotoSansDevanagari-Regular","NotoSansHebrew-Regular","NotoSansLatin-Bold","NotoSansLatin-Regular","NotoSansSymbols-Regular","NotoSansThai-Regular"]
+page footer is an artifact true
+arabic and hebrew carry their text true true
+emoji has its text though no font draws it true
+with a primary font true ["NotoSansArabic-Regular","TestPrimary-Bold","TestPrimary-Regular"]
+word names the primary font true
+errors []

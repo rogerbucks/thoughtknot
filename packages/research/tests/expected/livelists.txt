@@ -1,0 +1,14 @@
+parse [{"neg":false,"key":"kind","op":"=","val":"standard"},{"neg":false,"key":"status","op":"=","val":"not checked"},{"neg":false,"tag":"cloud"},{"neg":true,"tag":"draft"},{"neg":false,"key":"due","op":"<","val":"2027-03-01"},{"neg":false,"word":"iso"}]
+kind ISO 27001, NIST CSF
+tag Cloud note #cloud, ISO 27001
+date NIST CSF
+property ISO 27001
+not NIST CSF
+list Standards  kind:standard
+head Pick | name | kind | status | region
+cell US
+cell undone EU
+many Ana Ana
+many undone - -
+official refused: Only Confirm makes something official.
+errors none

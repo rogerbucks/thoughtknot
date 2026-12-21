@@ -182,14 +182,20 @@ function tagDelete(t){var ops=tagRetag(t,'');if(!ops.length){toast('Nothing carr
  The term keeps the tag among its other names, so the Tags view can show which term a tag stands for. */
 function tagWord(t){var w=t.split('/').pop().replace(/[-_]+/g,' ');return w.charAt(0).toUpperCase()+w.slice(1)}
 function tagTerm(t){if(typeof termCandidates!=='function'||!T)return null;var c=termCandidates(t,T);if(!c.length)c=termCandidates(tagWord(t),T);return c[0]||null}
-function tagVocabs(){if(typeof vocabList!=='function')return [];return vocabList().filter(function(v){return !v.stub&&(typeof vRole!=='function'||vRole(v)!=='viewer')})}
+/* vocabularies this workspace may read (the shelf walls) and the person may edit, nearest shelf first:
+ local terms, then the workspace's client, then Global */
+function tagVocabs(){if(typeof vocabList!=='function')return [];
+ var vs=vocabList().filter(function(v){return !v.stub&&(typeof vRole!=='function'||vRole(v)!=='viewer')&&(typeof vocabAllowed!=='function'||vocabAllowed(v,T))});
+ if(typeof vScope==='function'&&typeof VRANK!=='undefined')vs=vs.map(function(v,i){return [v,i]}).sort(function(a,b){return VRANK[vScope(a[0])]-VRANK[vScope(b[0])]||a[1]-b[1]}).map(function(x){return x[0]});
+ return vs}
+function tagShelf(v){return typeof shelfLabel==='function'?v.name+' ('+shelfLabel(v)+')':v.name}
 function tagToTerm(t){
  var vs=tagVocabs();if(!vs.length){toast('No vocabulary you can add to yet. Make one in the Library first.');return}
- var home=typeof vocabsOf==='function'?vocabsOf(T).home:'',def=vs.some(function(v){return v.id===home})?home:vs[0].id;
- openForm('Make #'+t+' a vocabulary term',[{id:'vocab',label:'Vocabulary',type:'select',value:def,options:vs.map(function(v){return [v.id,v.name]})},
+ var home=typeof vocabsOf==='function'?vocabsOf(T).home:'',def=vs.some(function(v){return v.id===home})?home:vs[0].id;/* home first, else the nearest shelf */
+ openForm('Make #'+t+' a vocabulary term',[{id:'vocab',label:'Vocabulary',type:'select',value:def,options:vs.map(function(v){return [v.id,tagShelf(v)]}),hint:'Only vocabularies this workspace may read: its own local terms, its client\'s shelf and Global.'},
   {id:'name',label:'Term',value:tagWord(t)},{id:'definition',label:'Definition (optional)',type:'textarea',rows:3,value:''},
   {id:'use',label:'Use this vocabulary in this workspace',type:'check',value:true}],'Make term',function(v){
-  if(!v.name)throw new Error('Name the term.');var vt=vocabById(v.vocab);if(!vt)throw new Error('That vocabulary is gone.');
+  if(!v.name)throw new Error('Name the term.');var vt=vocabById(v.vocab);if(!vt)throw new Error('That vocabulary is gone.');if(typeof vocabAllowed==='function'&&!vocabAllowed(vt,T))throw new Error('That vocabulary sits on another client\'s shelf.');
   var n=conceptsOf(vt.id).filter(function(i){return i.kind==='term'}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref||'').replace(/^[A-Z]+/,''),10)||0)},0);
   var o={topic:vt.id,kind:'term',ref:'T'+(n+1),name:v.name,definition:v.definition||'',aka:[t],status:'not checked',by:'you',fromTag:t,createdAt:now()};
   var used=vocabOrder(T).indexOf(vt.id)>=0;

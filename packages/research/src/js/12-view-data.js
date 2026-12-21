@@ -23,6 +23,7 @@ function itemForm(kind,it){
   {id:'owner',label:'Owner',value:it?it.owner:''},{id:'version',label:'Version',value:it?it.version:''},
   {id:'asOf',label:'Version date',type:'date',value:it&&/^\d{4}-\d{2}-\d{2}$/.test(it.asOf||'')?it.asOf:''},
   {id:'url',label:'Source link',type:'url',value:it?it.url:'',placeholder:'https://'},
+  {id:'start',label:'Start',type:'date',value:it&&isoOk(it.start)?it.start:''},{id:'due',label:'Due',type:'date',value:it&&isoOk(it.due)?it.due:'',hint:'Optional. Timeline and project plan views draw items that have dates.'},
   {id:'impact',label:'Impact',type:'select',options:['High','Medium','Low'],value:it?it.impact:'Medium',hint:'High means it affects accuracy or legal use.'},
   {id:'status',label:'Label',type:'select',options:[['not checked','Not checked'],['my link','My link (unofficial)']],value:it&&it.status==='my link'?'my link':'not checked',hint:'To mark official, use Confirm on the table. Changing details of an official item drops it back to not checked.'},
   {id:'key',type:'check',label:'Key item for the main use case (shows a star)',value:it&&it.key},
@@ -30,7 +31,8 @@ function itemForm(kind,it){
   {id:'note',label:'Note',type:'textarea',value:it?(kind==='term'&&!it.definition?'':it.note):''}].concat(extraInputs(kind,it),vocabInputs(kind,it),[{id:'props',label:'Properties (YAML: one "key: value" per line, lists as [a, b])',type:'textarea',rows:3,value:propsText(it)}]),'Save',function(v){var sp=splitProps(kind,parseProps(v.props));
   if(!v.name)throw new Error('Name is required.');var dup=findItem(v.name)||akaList(v.aka).map(findItem).filter(Boolean)[0];if(dup&&(!it||dup.id!==it.id))throw new Error('"'+dup.name+'" already uses that name. Edit it instead, or pick another name.');
   if(v.url&&!/^https:\/\//.test(v.url))throw new Error('The source link must start with https://');
-  var o={topic:T.id,kind:kind,name:v.name,code:v.code,owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,impact:v.impact,key:v.key,own:v.own,note:v.note,definition:v.definition,aka:akaList(v.aka),f:Object.assign(readExtra(kind,v),sp.f),props:sp.props};Object.assign(o,readVocab(v));
+  if(v.start&&v.due&&v.start>v.due)throw new Error('Start is after the due date.');
+  var o={topic:T.id,kind:kind,name:v.name,code:v.code,owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,impact:v.impact,key:v.key,own:v.own,note:v.note,definition:v.definition,aka:akaList(v.aka),start:v.start,due:v.due,f:Object.assign(readExtra(kind,v),sp.f),props:sp.props};Object.assign(o,readVocab(v));
   if(it){var changed=['name','owner','version','asOf','url'].some(function(f){return String(it[f]||'')!==String(o[f]||'')});
    o.ref=it.ref;o.createdAt=it.createdAt;o.status=(it.status==='official'&&!changed)?'official':v.status;o.verifiedAt=o.status==='official'?it.verifiedAt:'';o.verifiedBy=o.status==='official'?(it.verifiedBy||''):'';return put('items',it.id,o)}
   var n=I.filter(function(i){return i.kind===kind}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).slice(1),10)||0)},0)+1;

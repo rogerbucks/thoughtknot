@@ -6,6 +6,8 @@ many refused: url must be an https:// link.
 many wrote nothing true
 cascade saved
 cascade removed true true true
+cascade binned items~g2 relations~gr1
+undo emptied bin true
 undo restored true true
 layer content presentation
 errors none

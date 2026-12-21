@@ -4,7 +4,7 @@
    page each time and never saved. Slides shows the page, then each sub-page in tree order, one at a time. The mode is a view choice per person and page, kept in this browser. */
 var PMODES=[['whiteboard','Whiteboard'],['outline','Outline'],['slides','Slides'],['graph','Graph']];
 function pmodeAll(){try{return JSON.parse(localStorage.getItem('rb.pmode')||'{}')||{}}catch(e){return {}}}
-function pmodeOf(pid){var m=pmodeAll()[pid];return PMODES.some(function(x){return x[0]===m})?m:'whiteboard'}
+function pmodeOf(pid){var m=pmodeAll()[pid];if(PMODES.some(function(x){return x[0]===m}))return m;return typeof planModeFits==='function'&&planModeFits(pid,m)?m:'whiteboard'}
 function setPmode(pid,m){var all=pmodeAll();if(m==='whiteboard')delete all[pid];else all[pid]=m;try{localStorage.setItem('rb.pmode',JSON.stringify(all))}catch(e){}render()}
 /* what a page holds: each shown container with its items and notes */
 function pageParts(pg){return (pg.containers||[]).filter(function(cid){return cById(cid)&&!pHidden(pg.id,cid)}).map(function(cid){var c=cById(cid),E=elemsOf(c);
@@ -101,7 +101,7 @@ function parentLink(pg){var up=pageById(pg.parent);if(!up)return null;
  return h('p',{class:'small partof'},'Part of ',h('a',{href:'#pages',onclick:function(e){e.preventDefault();S.page=up.id;render();window.scrollTo(0,0)},text:up.name}))}
 (function(){var vP=VIEWS.pages;VIEWS.pages=function(){var root=vP();if(!T||!S.page||S.fc)return root;var pg=pageById(S.page);if(!pg)return root;
  var kids=[].slice.call(root.children),row=kids.find(function(x){return x.classList&&x.classList.contains('row')&&x.querySelector('h2')});if(!row)return root;
- var mode=pmodeOf(pg.id),bar=h('div',{class:'seg pmodes',role:'group','aria-label':'Show this page as'},PMODES.map(function(m){return h('button',{type:'button',class:'btn small'+(m[0]===mode?' primary':''),'aria-pressed':m[0]===mode?'true':'false',onclick:function(){setPmode(pg.id,m[0])},text:m[1]})}));
+ var mode=pmodeOf(pg.id),bar=h('div',{class:'seg pmodes',role:'group','aria-label':'Show this page as'},pageModesFor(pg).map(function(m){return h('button',{type:'button',class:'btn small'+(m[0]===mode?' primary':''),'aria-pressed':m[0]===mode?'true':'false',onclick:function(){setPmode(pg.id,m[0])},text:m[1]})}));
  row.after(bar);var pl=parentLink(pg);if(pl)bar.after(pl);if(mode==='whiteboard'){root.append(subPagesBlock(pg));return root}
  kids.slice(kids.indexOf(row)+1).forEach(function(x){if(x.tagName==='SECTION'||(x.classList&&x.classList.contains('empty')))x.remove()});
- root.append(mode==='outline'?outlineView(pg):mode==='slides'?slidesView(pg):graphView(pg));return root}})();
+ root.append(mode==='outline'?outlineView(pg):mode==='slides'?slidesView(pg):PMODE_VIEW[mode]?PMODE_VIEW[mode].render({page:pg.id},pg):graphView(pg));return root}})();

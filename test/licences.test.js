@@ -158,6 +158,39 @@ describe('what is bundled into a release', () => {
   });
 });
 
+describe('files the research app copies from a dev package', () => {
+  test('each such package is recorded for its exact locked version, with nothing it carries left out', () => {
+    const { packages, copiedFromDev } = record();
+    const locked = buildTools();
+    assert.deepEqual(copiedFromDev.packages, ['harfbuzzjs', 'bidi-js']);
+    for (const name of copiedFromDev.packages) {
+      const p = locked.find((t) => t.name === name);
+      assert.ok(p, `${name} is a dev package in the lockfile`);
+      const entry = packages[`${name}@${p.version}`];
+      assert.ok(entry, `${name}@${p.version} is recorded — re-check its contents when it changes`);
+      assert.equal(entry.licence, p.licence, `${name}: the recorded licence is the declared one`);
+      const wasm = walk(`node_modules/${name}`).some((f) => carriesWasm(f, readFileSync(path(f))));
+      if (wasm) assert.ok(entry.inside.length > 0, `${name} compiles code in; record what`);
+    }
+  });
+
+  test('a primary font named for the PDF and Word export is recorded with an allowed licence', () => {
+    const { primary } = readJSON('packages/research/pdf-fonts.json');
+    if (!primary) return;
+    const key = Object.keys(record().packages).find((k) => k.slice(0, k.lastIndexOf('@')) === primary.name);
+    assert.ok(key, `${primary.name} is recorded in licences/bundled.json`);
+    assert.equal(record().packages[key].licence, primary.licence, `${primary.name}: the recorded licence`);
+    assert.ok(licenceAllowed(primary.licence, primary.name), `${primary.name}: ${primary.licence}`);
+  });
+
+  test('a licence allowed for one component is refused for any other', () => {
+    assert.equal(licenceAllowed('OFL-1.1', 'Noto fonts'), true);
+    assert.equal(licenceAllowed('OFL-1.1'), false);
+    assert.equal(licenceAllowed('OFL-1.1', 'HarfBuzz'), false);
+    assert.equal(licenceAllowed('CC0-1.0', 'dlmalloc'), false, 'the Rust crate of the same name is not covered');
+  });
+});
+
 describe('the notices', () => {
   test('every licence text the record names is present', () => {
     for (const [key, entry] of Object.entries(record().packages)) {

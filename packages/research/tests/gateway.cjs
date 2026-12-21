@@ -44,13 +44,13 @@ const fs = require('fs');
     await tryIt(() => __gw.gw.put('items', 'g9', { topic: 't1', kind: 'term', name: 'Forbidden' })),
   );
   console.log('schema kept out', await p.evaluate(() => !__store.items.g9));
-  // 2. a guard sees who writes, and refuses a guest's delete
+  // 2. a guard sees who writes, and refuses a guest's delete. The route is not 'guest', which named sharing guards.
   await p.evaluate(() =>
     __gw.gw.guard((w) => {
-      if (w.kind === 'del' && w.opts.route === 'guest') throw new Error('A guest cannot delete.');
+      if (w.kind === 'del' && w.opts.route === 'visitor') throw new Error('A guest cannot delete.');
     }),
   );
-  console.log('guard', await tryIt(() => __gw.gw.del('items', 'g1', { by: 'p7', route: 'guest' })));
+  console.log('guard', await tryIt(() => __gw.gw.del('items', 'g1', { by: 'p7', route: 'visitor' })));
   console.log('guard kept', await p.evaluate(() => !!__store.items.g1));
   // 3. a many-record change whose second step is bad writes nothing
   console.log(
@@ -87,7 +87,26 @@ const fs = require('fs');
     'cascade removed',
     await p.evaluate(() => [!__store.items.g2, !__store.relations.gr1, !!__store.relations.gr2].join(' ')),
   );
+  // the recycle bin keeps one copy of each record the change removed
+  console.log(
+    'cascade binned',
+    await p.evaluate(() =>
+      Object.keys(__store.bin || {})
+        .map((k) => k.split('.')[1])
+        .sort()
+        .join(' '),
+    ),
+  );
   await p.evaluate(() => __gw.undo());
+  console.log(
+    'undo emptied bin',
+    (await p.evaluate(() =>
+      Object.keys(__store.bin || {})
+        .map((k) => k.split('.')[1])
+        .sort()
+        .join(' '),
+    )) === '',
+  );
   console.log('undo restored', await p.evaluate(() => [!!__store.items.g2, !!__store.relations.gr1].join(' ')));
   console.log(
     'layer',

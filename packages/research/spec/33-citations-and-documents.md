@@ -38,13 +38,34 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
   the page from the same blocks as the other formats, so all formats say the same thing.
 - **Word:** headings, paragraphs, bullet lists and tables with a header row that repeats on each page. A4 page.
   Citations in the footnotes style become Word footnotes.
-- **PDF:** A4 pages with the title and page numbers in the footer. Each table row is a bullet: the first column in
-  bold, the others after it. The PDF uses the fonts every reader has built in, so it stays small. Characters outside
-  Western European letters show as "?", and the save message says how many there were.
 - **Slides:** a title slide, then a slide per section with the section's rows as bullets. A section too long for one
   slide carries on over more slides marked "(cont.)", so nothing is cut. The text shrinks to fit when opened.
 - Saving uses the downloads capability, as for the other formats. If saving is unavailable, the message says to open
   the app in a browser.
+
+## PDF
+
+- **PDF:** A4 pages with the title and page numbers in the footer. Tables are drawn as grids, with a shaded header
+  row that repeats after a page break. The PDF is tagged, so a screen reader reads headings, lists and tables in
+  order, with each header cell tied to its column. Page footers, borders and repeated headers are marked as
+  decoration, so a screen reader skips them.
+- **Every script shows.** The PDF embeds subsets of the Noto fonts, so Arabic, Hebrew, Indic scripts, Thai, Chinese,
+  Korean and the rest draw correctly. Letters are joined and ordered by HarfBuzz, and right-to-left text follows the
+  Unicode bidirectional algorithm. A line whose first letter is right to left is aligned right. Each run of
+  right-to-left or joined text carries its real text too, so copying and reading aloud give the right words.
+- **Fonts load on demand.** The fonts and the shaper sit beside the page in `pdf/`, about 26 MB, and load only when a
+  PDF is saved. Nothing is fetched from another site. Only the fonts a document needs are loaded, and only the
+  letters it uses are embedded. Characters no font covers, such as emoji, show as "?" and keep their real
+  text. The save message says how many there were.
+- **A pack anyone can check.** The pack is rebuilt from pinned sources, and `pdf-pack-sums.json` records the SHA-256
+  of each file. The pack script writes nothing unless every file matches, so a publisher can check the upload.
+- **A primary font.** `pdf-fonts.json` can name a primary font, with its files, SHA-256 and licence. It goes first,
+  so it draws every character it has, and the Noto fonts draw the rest. Word and slides name it as the document
+  font. They do not embed it, so a reader without it installed sees their own font. The font needs a record in
+  `licences/bundled.json` with an allowed licence, or the tests fail. With no primary font, Word and slides use
+  Calibri.
+- **Fallback.** If the fonts cannot load, the app saves the basic PDF and the save message says so. The basic PDF uses
+  the fonts every reader has built in, shows characters outside Western European letters as "?", and is not tagged.
 
 ## Privacy
 
@@ -55,8 +76,12 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 ## Standards
 
 - Word and slides: Office Open XML, ECMA-376 (WordprocessingML and PresentationML), in a zip with no compression.
-- PDF: ISO 32000-1 (PDF 1.4 features), the standard 14 fonts with WinAnsi encoding. Exception: no tagged PDF yet, so
-  the PDF is not PDF/UA. Use the Word file where accessibility matters.
+- PDF: ISO 32000-1, tagged as PDF/UA-1 (ISO 14289-1): a structure tree, the document language, the title shown,
+  and marked decoration. Fonts are embedded as CID fonts with a ToUnicode map. Text order follows Unicode UAX #9,
+  and shaping follows OpenType as HarfBuzz does it. Exception: images and links are not in the PDF yet, and no
+  validator runs in CI.
+- Fonts: Noto Sans at a pinned Google Fonts commit, each file checked by its SHA-256 (`pdf-fonts.json`). Licensed
+  under the SIL Open Font License 1.1, listed in THIRD_PARTY_NOTICES.md and `pdf/NOTICES.md`.
 - References: IEEE Reference Guide (numbered and footnotes), APA 7th edition (author-date). Exception: the URL stands
   in for a retrieval date. BibTeX as used by BibLaTeX (`url`, `urldate`, `doi`), RIS as published by Clarivate,
   CSL-JSON as in the Citation Style Language 1.0.2 schema.
@@ -64,5 +89,5 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 ## Not yet
 
 - Slides made from derived notes (the slide recipe) in place of the full text.
-- Tables drawn as grids in the PDF, links in the PDF, and tagged PDF.
+- Links and images in the PDF, and a bold face for Chinese, Korean, symbols and maths (shown as drawn bold).
 - Citations for a selection, and a style list beyond these three.

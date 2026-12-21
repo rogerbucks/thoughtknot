@@ -33,10 +33,13 @@ VIEWS.plan=function(){
    Object.keys(f).length?btn('Clear filters',function(){S.planF={};setPlanF({})}):null),
   f.place?h('p',{class:'row small'},'Showing actions that cover: ',h('b',{text:placeTitle(f.place)}),' ',btn('Show all places',function(){setPlanF({place:null})})):null,
   h('p',{class:'small mute',text:'Open actions by place: '+AK.map(function(k){return k[1]+' '+(counts[k[0]]||0)}).join(' \u00b7 ')})));
- root.append(sec('Work queue ('+rows.length+(rows.length!==all.length?' of '+all.length:'')+')',rows.length?tbl(['Priority','Action','Why it matters','Where','Owner','When','Status',''],rows.map(function(r){return h('tr',null,td(h('span',{class:'pill '+priCls(r.pri),text:r.pri})),td(r.action,r.note?h('div',{class:'small mute',text:'Automation: '+r.note}):null),td(r.why||''),td(whereCell(r)),td(r.owner||''),td(r.when||''),td((r.status||'Open')+(r.stage&&r.stage!=='Backlog'?' \u00b7 '+r.stage:'')),td(h('div',{class:'acts'},btn('Edit',function(){planForm(r)}),btn('Done',guard(function(){return del('plans',r.id)}))))) })):h('p',{class:'empty',text:all.length?'No actions match these filters.':'Nothing queued. Add the first action: confirm scope and sources.'}),
+ root.append(sec('Work queue ('+rows.length+(rows.length!==all.length?' of '+all.length:'')+')',rows.length?tbl(['Priority','Action','Why it matters','Where','Owner','When','Status',''],rows.map(function(r){return h('tr',null,td(h('span',{class:'pill '+priCls(r.pri),text:r.pri})),td(r.action,r.note?h('div',{class:'small mute',text:'Automation: '+r.note}):null),td(r.why||''),td(whereCell(r)),td(r.owner||''),td(planWhen(r)),td((r.status||'Open')+(r.stage&&r.stage!=='Backlog'?' \u00b7 '+r.stage:'')),td(h('div',{class:'acts'},btn('Edit',function(){planForm(r)}),btn('Done',guard(function(){return del('plans',r.id)}))))) })):h('p',{class:'empty',text:all.length?'No actions match these filters.':'Nothing queued. Add the first action: confirm scope and sources.'}),
   h('p',{class:'small mute',text:'High means it affects accuracy or legal use. Done rows are removed, not kept. Attach an action to a page, element, row, range of pages or saved filter and that place shows a badge with its open actions.'})));
  return root;
 };
+/* the When cell: the words, then the dates, and Overdue or Due soon in words, never colour alone */
+function planWhen(r){var row=todoRow(r),st=dueState(row),d=[isoOk(row.start)?dayLabel(row.start):'',isoOk(row.end)?dayLabel(row.end):''];
+ return h('div',null,r.when?h('div',{text:r.when}):null,d[0]||d[1]?h('div',{class:'small'+(r.when?' mute':''),text:d[0]&&d[1]?d[0]+' to '+d[1]:d[0]?'From '+d[0]:'Due '+d[1]}):null,st?h('span',{class:'pill '+(st==='overdue'?'bad':'todo'),text:dueWord(row)}):null)}
 /* the Where cell links to the place */
 function whereCell(r){var a=r.at;if(!a||!a.k)return r.where||'';
  var go2=function(){if(a.k==='ws')go('overview');else if(a.k==='page'){openPage(a.id)}else if(a.k==='range'){openPage(a.from)}else if(a.k==='filter'){S.navq=a.q;go('nav')}else if(a.k==='row'){var ps=pagesShowing(a.c);if(ps.length)openPage(ps[0].id);else go('containers')}else openTarget(a.id)};
@@ -44,11 +47,11 @@ function whereCell(r){var a=r.at;if(!a||!a.k)return r.where||'';
 function planForm(r,at){
  var ownerList=h('datalist',{id:'planOwners'},Object.keys(S.names).map(function(i){return S.names[i]}).concat(P.map(function(x){return x.owner})).filter(function(x,i,a){return x&&a.indexOf(x)===i}).map(function(n){return h('option',{value:n})}));
  var pick=anchorPicker(r?r.at:at);
- var form=formEl([{id:'pri',label:'Priority',type:'select',options:['High','Medium','Low'],value:r?r.pri:'Medium'},{id:'action',label:'Action',value:r?r.action:''},{id:'why',label:'Why it matters',value:r?r.why:''},{id:'where',label:'Where (note)',value:r?r.where:'',hint:'Optional words about where. Use "Attached to" to link the action to a place.'},{id:'owner',label:'Owner',value:r?r.owner:''},{id:'when',label:'When',value:r?r.when:''},
+ var form=formEl([{id:'pri',label:'Priority',type:'select',options:['High','Medium','Low'],value:r?r.pri:'Medium'},{id:'action',label:'Action',value:r?r.action:''},{id:'why',label:'Why it matters',value:r?r.why:''},{id:'where',label:'Where (note)',value:r?r.where:'',hint:'Optional words about where. Use "Attached to" to link the action to a place.'},{id:'owner',label:'Owner',value:r?r.owner:''},{id:'when',label:'When',value:r?r.when:'',hint:'Words such as "before the review". Use Start and Due for dates the plan views can draw.'},{id:'start',label:'Start',type:'date',value:r&&isoOk(r.start)?r.start:''},{id:'due',label:'Due',type:'date',value:r&&isoOk(r.due)?r.due:''},
   {id:'status',label:'Status',type:'select',options:['Open','Proposed'],value:r?r.status:'Open',hint:'Proposed means it needs a decision.'},
   {id:'note',label:'Automation note',value:r?r.note:'',hint:'If a scheduled task may stop at approval prompts, say so and name the change that would stop it.'}],'Save',function(v){
-  if(!v.action)throw new Error('Describe the action.');var a=pick.read();
-  var o={topic:T.id,pri:v.pri,action:v.action,why:v.why,where:v.where,owner:v.owner,when:v.when,status:v.status,note:v.note,createdAt:r?r.createdAt:now()};
+  if(!v.action)throw new Error('Describe the action.');if(v.start&&v.due&&v.start>v.due)throw new Error('Start is after the due date.');var a=pick.read();
+  var o={topic:T.id,pri:v.pri,action:v.action,why:v.why,where:v.where,owner:v.owner,when:v.when,start:v.start,due:v.due,status:v.status,note:v.note,createdAt:r?r.createdAt:now()};if(r&&r.after)o.after=r.after;if(r&&r.capture)o.capture=r.capture;
   if(r&&r.stage)o.stage=r.stage;if(a)o.at=a;
   return put('plans',r?r.id:uid(),o).then(function(){if(!r)toast('Added to .Plan'+(a?': '+atLabel(a):'')+'.')})});
  form.prepend(pick);var ow=form.querySelector('#f_owner');if(ow)ow.setAttribute('list','planOwners');form.append(ownerList);

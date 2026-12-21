@@ -1,0 +1,7 @@
+no marks bar on the search view itself true
+the opened note is outlined [ 'n1' ]
+matching lines are lit [ 'Logging retention rules', 'Who reads the logging data' ]
+bar Marked: “logging” · 3 on this page
+marks in another view [ 'logging' ]
+Clear removes every mark true
+errors []

@@ -1,0 +1,9 @@
+- the owner shares a workspace with one person as editor and client Acme
+- their copy holds the workspace, the Global and Acme vocabularies, and no Beta vocabulary
+- a held Obsidian item and an internal page are left out; a link to another client's item shows a locked placeholder
+- the person sees only their copy, never the app-wide shared area
+- the person's comment is sent as a change and the owner's app saves it with provenance naming them
+- forged changes are refused: setting official, changing a locked record, naming another share
+- a viewer's comment is refused before it is sent
+- stopping the share removes their copy and the grant
+- the write gateway refuses a share change that skipped its check, and a copy written outside the owner's publish
