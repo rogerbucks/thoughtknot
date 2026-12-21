@@ -16,9 +16,9 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **79 sections**, one page each.
-- **1437 rules**, each with its level, section, slice and words.
-- **1175 tests**, each with its file, place and status.
-- **3051 links**, written under the thing they leave.
+- **1438 rules**, each with its level, section, slice and words.
+- **1176 tests**, each with its file, place and status.
+- **3053 links**, written under the thing they leave.
 - **48 open questions**, on the [other things](other.md) page.
 
 ## The forms used
@@ -84,7 +84,7 @@ value and link with the spec, and stops if one differs. That reader covers only 
 ### ES§43 to ES§62
 
 - [ES§43 Plug-ins, layers and their contracts](section-43.md): 9 rules, 9 tests
-- [ES§44 Theming and the standard interface needs](section-44.md): 10 rules, 11 tests
+- [ES§44 Theming and the standard interface needs](section-44.md): 11 rules, 12 tests
 - [ES§45 Whiteboard: brainstorm on a board that knows the graph](section-45.md): 44 rules, 61 tests
 - [ES§46 A Copilot Cowork skill: graph notes in Microsoft 365](section-46.md): 7 rules, 7 tests
 - [ES§47 Text to graph: an AI breaks prose into a graph](section-47.md): 12 rules, 12 tests

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 10 rules and 11 tests, with 21 links. A test shared by two sections is listed
+This section holds 11 rules and 12 tests, with 23 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -32,6 +32,10 @@ forced colours -> test forced colours : proved by
 text scaling is a Requirement with section: "44", slice: 5, level: must, rule: "Text must scale to 200 per cent through the host's font size or the browser's zoom with nothing clipped or lost, checked in CI."
 text scaling -> section 44 : part of
 text scaling -> test text scaling : proved by
+
+arbux type is a Requirement with section: "44", slice: 10, level: should, rule: "A setting must draw the drawings' words and the interface in Arbux Sans and Arbux Mono, original fonts made to be read at every zoom: boxes sized for Arbux's letters, and each drawing's optical size picked from the size of its words on screen (font size times zoom), not their CSS size. Off, everything stays as it was."
+arbux type -> section 44 : part of
+arbux type -> test arbux type : proved by
 
 colour never alone is a Requirement with section: "44", slice: 5, level: must, rule: No meaning anywhere in the interface or the drawing may be carried by colour alone.
 colour never alone -> section 44 : part of
@@ -63,6 +67,7 @@ test ui theme tokens is a Test with proves: "the interface is styled through the
 test plugin theme tokens is a Test with proves: "a plug-in inherits the tokens, adds its own in light and dark, and meets the locked contrast; the hosts that run plug-ins put its tokens on the page while it runs", file: "packages/core/test/plugins-theme.test.js, packages/obsidian/test/outside-plugins.test.js, packages/claude-code/test/page-plugins.test.js", where: repo, status: written
 test forced colours is a Test with proves: every view works in forced colours and with more contrast asked for, file: test/forced-colours.test.js, where: repo, status: written
 test text scaling is a Test with proves: every view scales its text to 200 per cent with nothing lost, file: test/text-scaling.test.js, where: repo, status: written
+test arbux type is a Test with proves: "labels set in Helvetica are measured in Arbux Sans while it is on and in Helvetica after, other families unchanged, layouts in Arbux saved apart, and the optical size follows font size times zoom within 5 to 72", file: packages/core/test/arbux-type.test.js, where: repo, status: written
 test colour never alone is a Test with proves: "every meaning a colour carries is also carried by a shape, a line, a word or an icon", file: test/colour-alone.test.js, where: repo, status: written
 test colour never alone sheet is a Test with proves: "every state the style sheets colour carries a line, a weight, a sign or a word too, so a new one cannot be colour alone", file: test/colour-alone-rules.test.js, where: repo, status: written
 test drawing shown at once is a Test with proves: "a long block shows a frame before its work starts, gone once its card is drawn; a short block shows none", file: packages/obsidian/test/progress.test.js, where: repo, status: written
