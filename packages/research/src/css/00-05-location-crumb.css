@@ -1,0 +1,11 @@
+/* the location crumb: the whole minimised tree */
+.sidecrumb{display:flex;align-items:center;gap:8px;width:100%;background:none;border:0;cursor:pointer;color:var(--ink);text-align:left;padding:0}
+.sidecrumb .sideic{flex:0 0 auto;font-size:16px;color:var(--accent)}
+.sidecrumb .crumbtxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--mute)}
+.sidecrumb .here{color:var(--ink);font-weight:600}
+body.nav-land.side-mini .sidecrumb{flex-direction:column;height:100%;padding:12px 0}
+body.nav-land.side-mini .sidecrumb .crumbtxt{writing-mode:vertical-rl;max-height:calc(100vh - 60px)}
+body.nav-port.side-mini .sidecrumb{height:46px;padding:0 14px}
+body.side-on .sidecrumb{display:none}
+body.side-mini .sidefull{display:none}
+body.nav-port.side-on .sidefull::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:4px auto 8px}

@@ -1,0 +1,3 @@
+/* display settings (38-settings); the device's own settings always win */
+body.ts-large>main,body.ts-large>header,body.ts-large>nav,body.ts-large #side,body.ts-large dialog{zoom:1.12}
+body.ts-larger>main,body.ts-larger>header,body.ts-larger>nav,body.ts-larger #side,body.ts-larger dialog{zoom:1.25}

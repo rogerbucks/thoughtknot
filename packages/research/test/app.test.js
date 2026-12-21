@@ -355,6 +355,33 @@ test('views and Claude tools are added through the registry, never by editing a 
   assert.deepEqual(shared, [], 'use regView, regPlanView, regTool or editTool');
 });
 
+// Styles live in src/css, one file per area or module. The style tags still made in code may only go away.
+test('styles live in src/css, and no new module makes its own style tag', () => {
+  const OLD_STYLE_TAGS = [
+    '37-box-edit.js',
+    '44b-search-marks.js',
+    '77-rich-edit.js',
+    '78-rich-views.js',
+    '86b-reader.js',
+    '89e-ui-kit.js',
+    '89g-ui-nav-2.js',
+    '89l-ui-board-5.js',
+    '89o-ui-ask-3.js',
+  ];
+  const tags = readdirSync(join(HERE, 'src/js')).filter((f) =>
+    /createElement\('style'\)|\bh\('style'/.test(readFileSync(join(HERE, 'src/js', f), 'utf8')),
+  );
+  assert.deepEqual(
+    tags.filter((f) => !OLD_STYLE_TAGS.includes(f)),
+    [],
+    'put the styles in src/css/NN-name.css instead',
+  );
+  assert.equal(existsSync(join(HERE, 'src/styles.css')), false, 'styles.css moved to src/css');
+  const shell = readFileSync(join(HERE, 'src/shell.html'), 'utf8');
+  assert.deepEqual(shell.match(/<style>/g), ['<style>'], 'the shell holds only the marker the build fills');
+  assert.ok(readdirSync(join(HERE, 'src/css')).every((f) => /^\d\d[a-z]?-[\w-]+\.css$/.test(f)));
+});
+
 const run = promisify(execFile);
 // Each scenario drives its own page over its own mock store, so they run side by side, on half the cores by default.
 // THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once. The default is half the cores, as other test files share them.

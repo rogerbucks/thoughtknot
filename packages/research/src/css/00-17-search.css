@@ -1,0 +1,4 @@
+/* search (stream M) */
+.sqbar input[type=search]{flex:1;min-width:0}
+.sqres li{margin:6px 0}
+.sqres mark{background:#fff1a8;color:inherit;padding:0 1px;border-radius:2px}

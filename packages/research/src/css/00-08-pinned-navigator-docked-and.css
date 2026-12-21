@@ -1,0 +1,8 @@
+/* pinned navigator (38-settings): docked and kept open in every screen mode */
+body.side-pin.nav-narrow #side{box-shadow:none}
+body.side-pin.nav-narrow>header,body.side-pin.nav-narrow>nav,body.side-pin.nav-narrow>main{margin-left:min(300px,85vw)}
+body.side-pin.nav-port.side-on #side{max-height:40vh;box-shadow:none}
+body.side-pin.nav-port>main{padding-bottom:42vh}
+#sidepin[aria-pressed="true"]{font-weight:600}
+.setrow{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:8px 0;border-top:1px solid var(--line)}
+.setlab{display:flex;flex-direction:column;gap:2px}

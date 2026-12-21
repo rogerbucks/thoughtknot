@@ -6,7 +6,7 @@ that is Phase 4 of the move (spec section 81).
 
 ## How it is built
 
-- **Sources:** `src/shell.html`, `src/styles.css` and the modules in `src/js`. `build.mjs` joins the modules in name
+- **Sources:** `src/shell.html`, the style sheets in `src/css` and the modules in `src/js`. `build.mjs` joins the modules in name
   order inside one closure. So no module stands alone, and none is linted until it is TypeScript.
 - **The page:** `node packages/research/build.mjs` writes `app/index.html`. It is generated and never committed, so
   branches never conflict on it. Build it before you publish or run one scenario on its own.

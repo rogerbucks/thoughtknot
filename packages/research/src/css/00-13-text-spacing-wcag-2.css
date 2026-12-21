@@ -1,0 +1,5 @@
+/* text spacing: WCAG 2.2 SC 1.4.12 values */
+body.wide-spacing main,body.wide-spacing dialog,body.wide-spacing #side{line-height:1.5;letter-spacing:.12em;word-spacing:.16em}
+body.wide-spacing main p,body.wide-spacing dialog p{margin-bottom:2em}
+body.link-lines a{text-decoration:underline!important;text-underline-offset:2px}
+body.strong-focus :focus-visible{outline:4px solid var(--link)!important;outline-offset:3px;box-shadow:0 0 0 7px var(--panel)}

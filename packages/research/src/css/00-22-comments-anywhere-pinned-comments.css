@@ -1,0 +1,13 @@
+/* comments anywhere (stream L): pinned comments, title links, cards, page strip and the hover / long-press popup */
+svg .cmh{cursor:pointer}svg .cmh:focus{outline:none}svg .cmh:focus-visible rect,svg .cmh:focus-visible circle{stroke:var(--link);stroke-width:2.5}
+svg .cmi circle{fill:var(--accent)}svg .cmi text{fill:var(--bg)}
+svg .cml text{fill:var(--link);text-decoration:underline}
+svg .cmcard rect{fill:var(--panel)!important;stroke:var(--line)!important;stroke-dasharray:none!important}svg .cmcard text{fill:var(--ink)}svg .cmcard .cmn{fill:var(--mute)}
+svg .cmpin.res{opacity:.45}
+.cmstrip{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 0 8px}
+.cmicon{background:var(--accent);color:var(--bg);border:0;border-radius:999px;padding:3px 10px;cursor:pointer}
+.cmcardh{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;max-width:260px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;color:var(--ink)}
+#cmpop{position:fixed;z-index:60;max-width:300px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13.5px;display:flex;flex-direction:column;gap:6px}
+#cmpop .cmpt,.cm .cmt{font-weight:600}
+.cmti{width:100%;margin-bottom:6px}
+svg .cmb rect{fill:var(--accent)!important;stroke:none!important}svg .cmb text{fill:var(--bg)!important}
