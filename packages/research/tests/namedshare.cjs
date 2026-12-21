@@ -164,6 +164,25 @@ const fs = require('fs');
     'items untouched',
     await o.evaluate(() => __store.items.i1.status + ' ' + __store.items.x1.name + ' ' + !__store.items.n1),
   );
+  // the gateway refuses a share change that skipped its check, and a copy written outside the owner's publish
+  console.log(
+    'gateway refuses',
+    JSON.stringify(
+      await o.evaluate(async () => {
+        const why = (p) =>
+          p.then(
+            () => 'saved',
+            (e) => e.message,
+          );
+        return [
+          await why(
+            __gw.gw.put('items', 'n9', { topic: 't1', name: 'Unchecked', kind: 'term' }, { by: 'u2', route: 'guest' }),
+          ),
+          await why(__gw.gw.run([{ set: 'shares/u2/items/n9', data: { topic: 't1', name: 'Planted' } }], 'plant')),
+        ];
+      }),
+    ),
+  );
   // the owner makes them a viewer; the person's app refuses a comment before sending it
   await o.keyboard.press('Escape');
   await o.click('#shareBtn');

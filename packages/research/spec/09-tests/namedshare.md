@@ -6,3 +6,4 @@
 - forged changes are refused: setting official, changing a locked record, naming another share
 - a viewer's comment is refused before it is sent
 - stopping the share removes their copy and the grant
+- the write gateway refuses a share change that skipped its check, and a copy written outside the owner's publish

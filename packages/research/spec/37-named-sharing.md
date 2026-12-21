@@ -64,7 +64,8 @@ The owner's app builds the copy from the grant and publishes it as one journaled
 People never write the owner's records. Their app sends each change to their inbox. The owner's app checks it and saves it.
 
 - **Checked first.** The change must name the person's own grant. The role must allow it. The record must be in their copy and not a locked placeholder. Fields that carry trust or provenance (`verifiedAt`, `verifiedBy`, `vocabApproved`, `obsidian`, `locked` and the like) are refused. Fields the app keeps itself (`id`, `rev`, `topic`, `uid`, `by`, `createdAt`) are set by the owner's app. A new comment or link may only point at records in their copy.
-- **Saved like any change.** The owner's app saves it through the same write path as a person's click. So the schema check, the version check and the vocabulary wall all apply, and provenance names the person as the agent.
+- **Saved like any change.** The owner's app saves it through the write gateway, marked as a change from a share for that person. So the schema check, the version check and the vocabulary wall all apply, and provenance names the person as the agent.
+- **One guard on every write.** The gateway refuses a change from a share that has not passed its check, or that touches another record. It also refuses any write to a person's copy or inbox area that is not the owner's own publish.
 - **Clashes.** Each change carries the values the person saw. When the owner changed one of those fields since, the change is refused and names the field. It never overwrites.
 - **Results.** The owner's app writes each result to the person's `done` list. Their app shows a refusal, then clears it.
 - **The person's view.** Their own app refuses what their role cannot do before sending. A sent change shows once the owner's app has saved it and published the copy again.

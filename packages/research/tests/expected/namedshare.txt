@@ -11,6 +11,7 @@ results ["f1 false Only the owner can set a trust label.","f2 false That record 
 inbox emptied ""
 provenance by u2 guest:u2
 items untouched not checked Beta secret true
+gateway refuses ["A change from a share must pass its check first.","Only the owner's app writes a person's share."]
 viewer refused "You can view this workspace, not change it." nothing sent true
 after stop "" grants ""
 errors []

@@ -48,7 +48,7 @@ function nsPublish(g){
   var mdoc={grant:g.id,ws:g.ws,name:(nsTopic(g.ws)||{}).name||'',role:g.role,client:g.client||'',parts:(g.parts||[]).length,at:now(),h:h,lk:lk,
    left:{held:pr.held,internal:pr.internal,walled:pr.walled,locked:pr.locked}};
   var mpath=nsShare(g.person,'meta')+'/'+g.id;ops.push({set:mpath,data:mdoc,undo:{del:mpath}});
-  return runOps(ops,'Share with '+(S.names[g.person]||'a person')).then(function(){NSH.man[g.id]=mdoc;return pr});
+  return nsOwnRun(ops,'Share with '+(S.names[g.person]||'a person')).then(function(){NSH.man[g.id]=mdoc;return pr});
  });
  NSH.q=run.catch(function(){});return run;
 }
@@ -58,7 +58,7 @@ function nsRevoke(g){
   NSH.grants.forEach(function(o){if(o.person===g.person&&o.id!==g.id)Object.keys((NSH.man[o.id]||{}).h||{}).forEach(function(k){keepOther[k]=1})});
   Object.keys(man.h||{}).forEach(function(k){if(keepOther[k])return;var i=k.indexOf('/');ops.push({del:nsShare(g.person,k.slice(0,i))+'/'+k.slice(i+1)})});
   ops.push({del:nsShare(g.person,'meta')+'/'+g.id},{del:nsGPath()+'/'+g.id,undo:{set:nsGPath()+'/'+g.id,data:bare(g)}});
-  return runOps(ops,'Stop sharing with '+(S.names[g.person]||'a person')).then(function(){delete NSH.man[g.id]});
+  return nsOwnRun(ops,'Stop sharing with '+(S.names[g.person]||'a person')).then(function(){delete NSH.man[g.id]});
  });
  NSH.q=run.catch(function(){});return run;
 }
@@ -97,9 +97,7 @@ function nsApply(p,opId,op){
  var go=!res.ok?Promise.resolve():(function(){var ex=recNow(res.c,res.id),clash=res.kind==='edit'?nsClash(ex,op):[];
   if(clash.length){res={ok:false,why:'The owner changed '+clash.join(', ')+' since you saw it. Look again and redo your change.'};return Promise.resolve()}
   return asSrc('guest:'+p,function(){return withAct(act,null,function(){
-   if(res.kind==='remove')return del(res.c,res.id);
-   if(res.kind==='add')return put(res.c,res.id,res.data);
-   return patch(res.c,res.id,res.data)})})})();
+   return nsSaveChecked(p,res,act)})})})();
  return go.catch(function(e){res={ok:false,why:(e&&e.message)||'It could not be saved.'}})
   .then(function(){return SH.raw.doc(nsBox(p,'done')+'/'+opId).set({ok:!!res.ok,why:res.ok?'':String(res.why||''),c:op.c||'',id:op.id||'',at:now()})})
   .then(function(){return SH.raw.doc(nsBox(p,'ops')+'/'+opId).delete()})
@@ -198,3 +196,22 @@ function nsSection(){
   gs.length?h('div',{class:'row'},btn('Check for changes',guard(function(){return nsCheckAll().then(function(){toast('Checked for changes.')})}))):null,
   h('h4',{text:'Share with a person'}),nsAddForm());
 }
+/* ---------- one gate for every write named sharing makes (spec/37, spec/12 rule 7) ----------
+ Only the owner's own publish writes a person's copy. A change routed from a share is saved only after its check
+ passed, and only for the record that check named. The gateway runs this guard on every save, delete and step. */
+NSH.pass=null;NSH.own=false;
+function nsOwnRun(ops,label){NSH.own=true;try{return runOps(ops,label)}finally{NSH.own=false}}
+/* The single place a checked change from a share is saved. Changes run one at a time (the queue).
+ So the pass stays until the save settles, as a wrapper such as the recycle bin may reach the store later. */
+function nsSaveChecked(p,res,act){var o={by:p,route:'guest',why:act},ps={c:res.c,id:res.id,kind:res.kind};NSH.pass=ps;
+ var done=function(){if(NSH.pass===ps)NSH.pass=null};
+ var r;try{r=res.kind==='remove'?gw.del(res.c,res.id,o):res.kind==='add'?gw.put(res.c,res.id,res.data,o):gw.patch(res.c,res.id,res.data,o)}catch(e){r=Promise.reject(e)}
+ return Promise.resolve(r).then(function(x){done();return x},function(e){done();throw e})}
+function nsGuard(w){
+ var path=String(w.path||'');
+ if(/^(shares|inbox)\//.test(path)&&!(SH.owner&&NSH.own))throw IntegrityError('Only the owner\'s app writes a person\'s share.','role');
+ if(w.opts&&w.opts.route==='guest'){var ps=NSH.pass;
+  if(!ps)throw IntegrityError('A change from a share must pass its check first.','role');
+  if(!(ps.c===w.c&&ps.id===w.id)&&!(ps.kind==='remove'&&w.kind==='del'))throw IntegrityError('A change from a share may touch only the record it was checked for.','role')}
+}
+gw.guard(nsGuard);
