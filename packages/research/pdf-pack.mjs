@@ -4,6 +4,8 @@
 //
 // Usage:
 //   node pdf-pack.mjs                writes app/pdf/, downloading the pinned fonts once into a cache.
+//                                    It writes nothing unless every file matches pdf-pack-sums.json.
+//   node pdf-pack.mjs --update-sums  writes app/pdf/ and records its sums, after a pin changes.
 //   node pdf-pack.mjs --fixture      writes tests/fixtures/pdf-pack.json, small fonts for the scenario.
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -160,6 +162,28 @@ function primaryFont() {
   return { name: P.name, files };
 }
 
+const SUMS = join(HERE, 'pdf-pack-sums.json');
+const SUMS_ABOUT =
+  'The SHA-256 of every file pdf-pack.mjs writes to app/pdf/, except NOTICES.md (a copy of THIRD_PARTY_NOTICES.md). ' +
+  'The pack is rebuilt from pinned sources, so a publisher can rebuild it and match these. Run with --update-sums after changing a pin.';
+
+/** The SHA-256 of each file, by name, in name order. */
+export function packSums(files) {
+  return Object.fromEntries(
+    Object.keys(files)
+      .sort()
+      .map((k) => [k, createHash('sha256').update(files[k]).digest('hex')]),
+  );
+}
+
+/** Each file whose sum differs from the one recorded, is missing, or is not recorded. */
+export function sumProblems(got, want) {
+  const names = [...new Set([...Object.keys(got), ...Object.keys(want)])].sort();
+  return names
+    .filter((n) => got[n] !== want[n])
+    .map((n) => (!got[n] ? `${n}: not built` : !want[n] ? `${n}: not recorded` : `${n}: sha256 differs`));
+}
+
 async function main(argv) {
   const hb = await harfbuzz();
   const fixture = argv.includes('--fixture');
@@ -201,14 +225,23 @@ async function main(argv) {
     writeFileSync(join(HERE, 'tests', 'fixtures', 'pdf-pack.json'), JSON.stringify(out) + '\n');
     return;
   }
+  files['fonts.json'] = Buffer.from(JSON.stringify(manifest) + '\n');
+  for (const f of ['harfbuzz.wasm', 'harfbuzz-subset.wasm'])
+    files[f] = readFileSync(join(MODULES, 'harfbuzzjs', 'dist', f));
+  files['bidi.min.js'] = readFileSync(join(MODULES, 'bidi-js', 'dist', 'bidi.min.js'));
+  const sums = packSums(files);
+  if (argv.includes('--update-sums'))
+    writeFileSync(SUMS, JSON.stringify({ about: SUMS_ABOUT, files: sums }, null, 2) + '\n');
+  else {
+    const wrong = sumProblems(sums, JSON.parse(readFileSync(SUMS, 'utf8')).files);
+    if (wrong.length)
+      throw new Error(`app/pdf/ differs from pdf-pack-sums.json, so nothing was written:\n${wrong.join('\n')}`);
+  }
   const dir = join(HERE, 'app', 'pdf');
   mkdirSync(join(dir, 'fonts'), { recursive: true });
   for (const [name, b] of Object.entries(files)) writeFileSync(join(dir, name), b);
-  writeFileSync(join(dir, 'fonts.json'), JSON.stringify(manifest) + '\n');
-  for (const f of ['harfbuzz.wasm', 'harfbuzz-subset.wasm'])
-    copyFileSync(join(MODULES, 'harfbuzzjs', 'dist', f), join(dir, f));
-  copyFileSync(join(MODULES, 'bidi-js', 'dist', 'bidi.min.js'), join(dir, 'bidi.min.js'));
   copyFileSync(join(ROOT, 'THIRD_PARTY_NOTICES.md'), join(dir, 'NOTICES.md'));
+  console.log(`app/pdf/: ${Object.keys(files).length} files, each matching pdf-pack-sums.json`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv.slice(2));
