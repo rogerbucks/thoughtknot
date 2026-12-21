@@ -12,8 +12,8 @@ var NS_CAN = {
 function nsCan(role, act) {
   return !!(NS_CAN[role] && NS_CAN[role][act]);
 }
-/* the store rules the live page declares: nobody below platform Editor reads the shared area, each person reads
- their own share, and writes only their own inbox (spec/37) */
+/* The store rules the live page declares (spec/37). Nobody below platform Editor reads the shared area.
+ Each person reads their own share and writes only their own inbox. */
 var NS_RULES = [
   { path: '', read: 'admin', write: 'admin' },
   { path: 'data/users/{self}', read: 'view', write: 'interact' },
@@ -78,8 +78,8 @@ function nsClean(o) {
   });
   return d;
 }
-/* A person's projection. cands: [{c,o}] the app gathered for the grant (whole workspace, or the chosen parts
- with what goes with them, plus the workspace record and vocabularies the workspace uses).
+/* A person's projection. cands: [{c,o}], what the app gathered for the grant. That is the whole workspace or the
+ chosen parts with what goes with them, plus the workspace record and the vocabularies it uses.
  opts.held(c,o): held back (from Obsidian, not cleared). opts.topicOk(topicId): another workspace's record may
  go (a vocabulary on the Global shelf, the person's own client shelf, or this workspace's local shelf).
  Records left out that a kept link points at come back as locked placeholders: id only, no name or content. */

@@ -1,7 +1,7 @@
 /* ---------- named sharing: people, clients and roles (spec/37) ----------
  The store walls people off only by each person's own slot ({self}). So the owner's app keeps the grants privately,
  builds each person's copy at shares/<person>/..., and reads the changes they send to inbox/<person>/ops.
- Every change is checked (33a) and saved by the owner's app through put/patch, so the integrity rules, the version
+ Every change is checked (33a) and saved by the owner's app through put/patch. So the integrity rules, the version
  check and provenance (by = that person) all apply. Nothing a person sends is ever official. */
 var NSH={grants:[],man:{},q:Promise.resolve(),subs:{},pub:{},g:{},roles:{},done:[]};
 var NS_LIVE=6;
@@ -12,8 +12,8 @@ function nsGrantsFor(ws){return NSH.grants.filter(function(g){return g.ws===ws})
 function nsClients(){var c=userSet('clients');return Array.isArray(c)?c:[]}
 function nsClientName(id){var c=nsClients().find(function(x){return x.id===id});return c?c.name:''}
 function nsTopic(id){return (S.topics||[]).find(function(t){return t.id===id})}
-/* the vocabulary shelf a person may see: Global, their own client, or the local shelf of a workspace they receive */
-/* Reads the shelf fields the vocabulary Library sets: a missing scope is Global */
+/* The vocabulary shelves a person may see: Global, their own client's, and the local shelf of a workspace they
+ receive. It reads the fields the vocabulary Library sets, and a missing scope is Global. */
 function nsShelfOk(g,vt,ws){
  var v=vt.vocab||{},sc=v.scope||'global';
  if(sc==='global')return true;if(sc==='client')return !!g.client&&v.client===g.client;
@@ -34,8 +34,8 @@ function nsProjection(g){var cands=nsCands(g),ids=typeof vpHeldIds==='function'?
  return nsProject(g,cands,{held:function(c,o){return typeof vpHeldRec==='function'&&vpHeldRec(c,o,ids)},topicOk:function(t){return !!cands.vok[t]}})}
 function nsKey(d){return d.c+'/'+d.id}
 function nsHash(v){return vtHash(v).slice(0,8)}
-/* Publishes one person's copy as one journaled change: changed records are written, records no grant of theirs
- still covers are removed, then the manifest the person's app reads. Undo of a copy is to remove it: it is rebuilt
+/* Publishes one person's copy as one journaled change. Changed records are written. Records no grant of theirs
+ still covers are removed. Then the manifest the person's app reads is written. Undo of a copy is to remove it: it is rebuilt
  from the owner's records on the next publish. */
 function nsPublish(g){
  var run=NSH.q.then(function(){
