@@ -173,7 +173,7 @@ function uiGDown(g, e) {
   if (UIB.pts.size === 2) {
     /* g.two fingers: pan and zoom, whatever the first finger started */
     g.pend = null;
-    var a = [].slice.call(UIB.pts.values()),
+    var a = Array.from(UIB.pts.values()),
       w = uiWrapOf(g.svg);
     g.two = {
       mid: { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 },
@@ -212,7 +212,7 @@ function uiGMove(g, e) {
   if (!uiNew() || e.pointerType !== 'touch') return;
   if (UIB.pts.has(e.pointerId)) UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (g.two && UIB.pts.size === 2) {
-    var a = [].slice.call(UIB.pts.values()),
+    var a = Array.from(UIB.pts.values()),
       w = uiWrapOf(g.svg),
       mid = { x: (a[0].x + a[1].x) / 2, y: (a[0].y + a[1].y) / 2 },
       d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
