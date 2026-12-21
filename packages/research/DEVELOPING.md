@@ -35,7 +35,8 @@ because code there runs after start-up. Spec files: take the number after the hi
 5. Update the spec in the same PR: `spec/NN-area.md` holds each area. CI (`check_spec.py`) fails a PR that changes `src/` without touching the spec, unless a commit message says `[spec: no change]`. Cite a published standard where one applies and spell out only the exceptions.
 6. Never add rows to a shared table. A new area file starts with a `covers` line in its frontmatter. A new browser scenario gets `spec/09-tests/<name>.md`, one short point per line. The build makes the index and the tests table from them. `test/app.test.js` checks that every scenario has its file.
 7. A test never waits a fixed time. A browser scenario waits on a condition: a selector, a store value, or `settle(page)` from `tests/pw.cjs`. `settle` waits until the app's short timers and animations have finished. `test/app.test.js` fails a scenario that calls `waitForTimeout`, `setTimeout` or `setInterval`. A performance check counts operations, never time.
-8. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
+8. `node perf/run.cjs` counts the app's function calls for a few hot actions on a large workspace. It fails a count more than 10% over `perf/baseline.json`. CI runs it on a PR that changes a hot path, every night and before a release. After a deliberate change, run it with `--update` and commit the new baseline.
+9. Only one session publishes the live artifact, and only from `main` after a merge, so two threads never race on the artifact version.
 
 ## Where the data lives
 
