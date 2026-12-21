@@ -1,9 +1,0 @@
-- Lean by default on a phone and on a desktop
-- the header is one row
-- the content gets at least 75% of the first screen
-- the page list, page admin and container tool rows are hidden
-- the navigator is not pinned open on a phone
-- the More menu holds the header actions
-- Tools shows every tool, puts header actions back, and is kept on this device
-- Tools again hides them
-- where storage is blocked, Tools still shows the tools for the visit.
