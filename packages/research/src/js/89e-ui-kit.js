@@ -141,7 +141,7 @@ var UI_DARK =
   '--tk-ground:#121214;--tk-dot:#2A2A2E;--tk-surface:#1C1C1F;--tk-border:#2E2E33;--tk-ink:#F2F2F4;--tk-mute:#A1A1A8;' +
   '--tk-accent:#4F46E5;--tk-sel:#2B2A4A;--tk-seltext:#C7D2FE;--tk-official:#4ADE80;--tk-mylink:#60A5FA;' +
   '--tk-unchecked:#FBBF24;--tk-danger:#F87171;--tk-danger-dark:#FCA5A5;--tk-hl:#713F12;--tk-hlpen:#EAB308;' +
-  '--tk-dark:#2C2C30;--tk-sunken:#26262A;--tk-field:#232327;--tk-warnbg:#3A2A12;--tk-warnline:#6B4A1A;color-scheme:dark';
+  '--tk-dark:#2C2C30;--tk-sunken:#26262A;--tk-field:#232327;--tk-warnbg:#3A2A12;--tk-warnline:#6B4A1A;--tk-onunchecked:#1C1C1E;color-scheme:dark';
 /* the tokens and the kit's styles, scoped to body.ui2 so the classic layout is untouched */
 var UI_CSS = [
   'body.ui2{--tk-font:"Noto Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--tk-s1:4px;--tk-s2:8px;--tk-s3:12px;--tk-s4:16px;--tk-s5:24px;--tk-s6:32px;',
@@ -149,7 +149,7 @@ var UI_CSS = [
   '--tk-ink:#1C1C1E;--tk-mute:#6B6B70;--tk-accent:#4338CA;--tk-sel:#EAE9FB;--tk-seltext:#312E81;--tk-official:#15803D;--tk-mylink:#2563EB;',
   '--tk-unchecked:#B45309;--tk-danger:#B91C1C;--tk-danger-dark:#FCA5A5;--tk-hl:#FEF08A;--tk-hlpen:#EAB308;--tk-dark:#1C1C1E;',
   '--tk-t1:12px;--tk-t2:14px;--tk-t3:16px;--tk-title:28px;--tk-hit:36px;font-family:var(--tk-font);',
-  '--tk-sunken:#EFEFEC;--tk-field:#F2F2EF;--tk-warnbg:#FFF7ED;--tk-warnline:#F5D9B8;--tk-ontext:#FFFFFF}',
+  '--tk-sunken:#EFEFEC;--tk-field:#F2F2EF;--tk-warnbg:#FFF7ED;--tk-warnline:#F5D9B8;--tk-ontext:#FFFFFF;--tk-onunchecked:#FFFFFF}',
   /* dark: follows the device unless the Theme setting says Light, or set to Dark */
   '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.ui2{' + UI_DARK + '}}',
   ':root[data-theme="dark"] body.ui2{' + UI_DARK + '}',
@@ -166,7 +166,7 @@ var UI_CSS = [
   'body.ui2 .tk-ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}',
   'body.ui2 .tk-ib .tk-lab{display:none}',
   'body.ui2.tk-labels .tk-ib .tk-lab{display:inline}',
-  'body.ui2 .tk-badge{font:600 var(--tk-t1)/16px var(--tk-font);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tk-unchecked);color:#fff}',
+  'body.ui2 .tk-badge{font:600 var(--tk-t1)/16px var(--tk-font);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--tk-unchecked);color:var(--tk-onunchecked)}',
   'body.ui2 .tk-ib .tk-badge{position:absolute;top:2px;right:2px}',
   'body.ui2.tk-labels .tk-ib .tk-badge{position:static}',
   'body.ui2 #toast{top:64px;bottom:auto;background:var(--tk-dark);color:#fff;border-radius:var(--tk-r-bar);font:500 var(--tk-t2)/1.4 var(--tk-font);z-index:80}',
