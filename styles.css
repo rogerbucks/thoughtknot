@@ -6095,3 +6095,20 @@ img.thoughtknot-picture-hidden,
   width: 100%;
   overflow-wrap: anywhere;
 }
+
+/* Arbux type (editor spec §44, arbux_type): the plug-in's own words in Arbux Sans and Arbux Mono, and a drawing's
+   names at the optical size of their size on screen, which the view sets as it zooms (--thoughtknot-opsz). Off, the
+   theme's fonts stay. The fonts come with the plug-in, added to each window once the setting is on. */
+body.thoughtknot-arbux
+  :is(.thoughtknot, [class^='thoughtknot-'], [class*=' thoughtknot-'], [class^='gql-'], [class*=' gql-']) {
+  --gn-font-ui: 'Arbux Sans', var(--font-interface);
+  --gn-font-mono: 'Arbux Mono', var(--font-monospace);
+  font-optical-sizing: auto;
+}
+body.thoughtknot-arbux .thoughtknot-viewport svg text {
+  font-variation-settings: 'opsz' var(--thoughtknot-opsz, 16);
+}
+/* words too small to read on screen: bolder frames help the eye find each thing */
+body.thoughtknot-arbux .thoughtknot-viewport.thoughtknot-tiny-words svg g.node > :is(path, polygon, ellipse, rect) {
+  stroke-width: 2.4px;
+}

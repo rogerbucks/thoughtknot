@@ -81,6 +81,8 @@ export interface Settings
   /** How much of the window a drawing in a note may take (§24, drawing_height_setting). */
   drawingHeight: DrawingHeightSetting;
   easierReading: SwitchSetting;
+  /** Whether drawings and the interface are set in Arbux Sans and Arbux Mono (§44, arbux_type): off until turned on. */
+  arbuxType: SwitchSetting;
   newRendering: SwitchSetting;
   /** The colours exported images are drawn in. */
   exportTheme: ExportTheme;
@@ -125,6 +127,7 @@ export const DEFAULT_SETTINGS: Settings = {
   detailsOpen: 'off',
   drawingHeight: 'most',
   easierReading: 'off',
+  arbuxType: 'off',
   newRendering: 'on',
   exportTheme: 'light',
   companionNote: 'off',
@@ -361,6 +364,7 @@ export function settingsFrom(saved: unknown): Settings {
     detailsOpen: oneOf<SwitchSetting>('detailsOpen', s.detailsOpen, d.detailsOpen),
     drawingHeight: oneOf<DrawingHeightSetting>('drawingHeight', s.drawingHeight, d.drawingHeight),
     easierReading: oneOf<SwitchSetting>('easierReading', s.easierReading, d.easierReading),
+    arbuxType: oneOf<SwitchSetting>('arbuxType', s.arbuxType, d.arbuxType),
     newRendering: oneOf<SwitchSetting>('newRendering', s.newRendering, d.newRendering),
     exportTheme: oneOf<ExportTheme>('exportTheme', s.exportTheme, d.exportTheme),
     companionNote: oneOf<CompanionSetting>('companionNote', s.companionNote, d.companionNote),

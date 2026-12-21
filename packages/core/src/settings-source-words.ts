@@ -255,6 +255,11 @@ export const SETTINGS_SOURCE_WORDS = {
     'Spreads out the text of the bar and the panels: a taller line, wider letters and wider words. It helps readers who find dense text tiring. Off unless you turn it on.',
   'settings.easier-reading.on': 'On',
   'settings.easier-reading.off': 'Off',
+  'settings.arbux-type.name': 'Arbux type',
+  'settings.arbux-type.sentence':
+    'Sets the drawings and the panels in Arbux Sans and Arbux Mono, fonts made to stay readable as you zoom: small words get sturdier, more open letters. Boxes are sized for its letters. Off unless you turn it on.',
+  'settings.arbux-type.on': 'On',
+  'settings.arbux-type.off': 'Off',
   'settings.new-rendering.name': 'New rendering',
   'settings.new-rendering.sentence':
     'Draws graphs that have subjects and areas with the new rendering: clouds, roads and names, one level per scroll step. On unless you turn it off; off draws them as before.',

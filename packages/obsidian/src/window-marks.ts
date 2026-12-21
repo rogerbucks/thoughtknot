@@ -6,7 +6,7 @@ import { markBody } from '@thoughtknot/core';
 import type { Settings } from '@thoughtknot/core';
 
 /** The classes the settings put on a page's body, so that stopping can take them off again. */
-const MARKS = ['thoughtknot-still', 'thoughtknot-reading', 'thoughtknot-easier-reading'];
+const MARKS = ['thoughtknot-still', 'thoughtknot-reading', 'thoughtknot-easier-reading', 'thoughtknot-arbux'];
 
 /** Marks every window's page for the person's settings, and takes the marks off when the plug-in stops. */
 export class WindowMarks {
@@ -14,7 +14,10 @@ export class WindowMarks {
 
   constructor(
     owner: Plugin,
-    private readonly settings: () => Pick<Settings, 'viewPreset' | 'easierReading'>,
+    private readonly settings: () => Pick<Settings, 'viewPreset' | 'easierReading'> &
+      Partial<Pick<Settings, 'arbuxType'>>,
+    /** Called for each window's page as it is marked: Arbux type adds its fonts there (§44, arbux_type). */
+    private readonly marked: (doc: Document) => void = () => {},
   ) {
     this.docs.add(activeDocument);
     owner.registerEvent(
@@ -30,7 +33,10 @@ export class WindowMarks {
 
   /** Marks every window's body for the settings as they are now. */
   mark(): void {
-    for (const doc of this.docs) markBody(doc.body, this.settings());
+    for (const doc of this.docs) {
+      markBody(doc.body, this.settings());
+      this.marked(doc);
+    }
   }
 
   /** Takes the marks off every window, and forgets them. */
