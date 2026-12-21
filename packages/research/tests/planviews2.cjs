@@ -2,7 +2,7 @@
 // thing by arrow keys, with Undo. The comparison grid marks values that differ and edits a cell. The decision table
 // finds overlapping rules and cases no rule covers, and a Try row names the rule a case meets. The workflow draws
 // lanes by actor, flags a loop and a second start, and moves a step to another lane.
-const { chromium, out: OUT, loaded } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, closeDialogs } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -14,6 +14,24 @@ const fs = require('fs');
   const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const errs = [];
   const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  // A late redraw from the last edit can put the old page's address back, so wait for the exact address.
+  const openPage = async (id) => {
+    const want = '#pages-tt1-' + id;
+    await closeDialogs(p);
+    await settle(p);
+    await p.goto('file://' + OUT + '/index.html' + want);
+    for (let i = 0; i < 3; i++) {
+      const ok = await p
+        .waitForFunction((w) => location.hash === w, want, { timeout: 5000 })
+        .then(
+          () => true,
+          () => false,
+        );
+      await settle(p);
+      if (ok && (await p.evaluate((w) => location.hash === w, want))) return;
+      await p.evaluate((w) => (location.hash = w), want);
+    }
+  };
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => {
     if (m.type() === 'error') errs.push(m.text());
@@ -53,7 +71,7 @@ const fs = require('fs');
   const modes = () => p.$$eval('.pmodes button', (x) => x.map((b) => b.textContent));
   const props = (id) => p.evaluate((id) => JSON.stringify(__store.items[id].props), id);
   // the 2 x 2
-  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
+  await openPage('pp1');
   await p.waitForSelector('.pmodes button:text-is("Matrix")');
   console.log('options modes', JSON.stringify(await modes()));
   await p.click('.pmodes button:text-is("Matrix")');
@@ -98,7 +116,7 @@ const fs = require('fs');
   await p.waitForFunction(() => __store.items.m2.impact === 'Low');
   console.log('impact edited', await p.evaluate(() => __store.items.m2.impact));
   // the decision table
-  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp2');
+  await openPage('pp2');
   await p.waitForSelector('.pmodes button:text-is("Decision table")');
   console.log('rules modes', JSON.stringify(await modes()));
   await p.click('.pmodes button:text-is("Decision table")');
@@ -119,7 +137,7 @@ const fs = require('fs');
   await p.waitForFunction(() => __store.items.r2.props['if data'] === 'low');
   console.log('condition added', await props('r2'));
   // the workflow
-  await p.goto('file://' + OUT + '/index.html#pages-tt1-pp3');
+  await openPage('pp3');
   await p.waitForSelector('.pmodes');
   await p.waitForSelector('.pmodes button:text-is("Workflow")');
   console.log('steps modes', JSON.stringify(await modes()));
