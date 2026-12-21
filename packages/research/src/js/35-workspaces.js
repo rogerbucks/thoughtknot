@@ -52,7 +52,7 @@ function runOpsNow(ops){
 /* provenance never blocks or breaks a change */
 function provSafe(op,undo){try{if(typeof provOp==='function')provOp(op,undo)}catch(e){if(window.console)console.warn('provenance',e&&e.message)}}
 function undoOps(log){
- var back=log.slice().reverse().map(revUndo);
+ var back=revUndos(log);
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(r){provSafe(u,true);return r})});
 }
 function moveOps(list,fromT,toT,toHome,extra){

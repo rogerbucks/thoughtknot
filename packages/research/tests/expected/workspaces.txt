@@ -7,4 +7,5 @@ rev after undo split 2 2
 merge preview Moves 2 records from "Other topic" into "Test topic", then removes the empty "Other topic".1 possible duplicate (kept apart, flagged for review)nist csf looks like NIST CSF (CSF)
 after merge {"topics":"t1:-","items":"i1:t1 i2:t1 i3:t1 x1:t1 x2:t1","layout":"t1_i1:t1 t1_i3:t1 t1_k1_i1:t1","relations":"r1:t1 r2:t1","pages":"p0:t1 p1:t1","NEW":"k1:t1","boardels":"n1:t1","comments":"c1:t1","plans":"NEW:t1"} dupOf i1 rules 1
 undo merge restores true
+rev after merge and its undo 2
 errors []

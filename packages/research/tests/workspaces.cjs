@@ -107,6 +107,7 @@ const fs = require('fs');
   await p.click('dialog button:text-is("Undo merge")');
   await p.waitForTimeout(800);
   console.log('undo merge restores', JSON.stringify(await snap()) === before);
+  console.log('rev after merge and its undo', await p.evaluate(() => (__store.items.x1 || {}).rev || 0));
   console.log('errors', errs);
   await b.close();
 })();
