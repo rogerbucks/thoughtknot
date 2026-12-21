@@ -88,3 +88,23 @@ function vtZip(files){var parts=[],dir=[],off=0;
  var size=dir.reduce(function(s,p){return s+p.length},0);
  parts=parts.concat(dir,[new Uint8Array([].concat(le(0x06054b50,4),le(0,2),le(0,2),le(files.length,2),le(files.length,2),le(size,4),le(off,4),le(0,2)))]);
  var out=new Uint8Array(parts.reduce(function(s,p){return s+p.length},0)),at=0;parts.forEach(function(p){out.set(p,at);at+=p.length});return out}
+/* the files of a zip this app wrote: stored, not compressed. Anything else is refused, never guessed at. */
+function vtUnzip(bytes){var b=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes),at=0,out=[],dec=new TextDecoder('utf-8',{fatal:true});
+ var u16=function(i){return b[i]|(b[i+1]<<8)},u32=function(i){return (b[i]|(b[i+1]<<8)|(b[i+2]<<16)|(b[i+3]<<24))>>>0};
+ while(at+30<=b.length&&u32(at)===0x04034b50){var flags=u16(at+6),method=u16(at+8),crc=u32(at+14),size=u32(at+18),nl=u16(at+26),xl=u16(at+28);
+  if(method!==0||(flags&8))throw new Error('This zip was not written by ThoughtKnot: its files are compressed.');
+  var s=at+30+nl+xl;if(s+size>b.length)throw new Error('This zip is cut short.');
+  var data=b.subarray(s,s+size);if(vtCrc(data)!==crc)throw new Error('This zip is damaged: a file does not match its check.');
+  try{out.push({path:dec.decode(b.subarray(at+30,at+30+nl)),text:dec.decode(data)})}catch(e){throw new Error('This zip is damaged: a name or a note is not readable text.')}
+  at=s+size}
+ if(!out.length)throw new Error('This zip holds no files.');return out}
+/* a path inside the ThoughtKnot folder that names a Markdown note, or null */
+function vtSafePath(p){p=vtStr(p).replace(/\\/g,'/');var parts=p.split('/');
+ if(parts[0]!=='ThoughtKnot'||!/\.md$/i.test(p)||parts.some(function(x){return !x||x==='.'||x==='..'}))return null;return p}
+/* what to do with a note from the app, given the vault's note at that path (null when there is none).
+ new: write it. same: nothing to do. replace: the vault's note was not edited since the app wrote it, so take the app's.
+ keep: the vault's note has edits the app has not read yet, so it stays, and the app reads it first. */
+function vtPlan(have,incoming){if(have==null)return 'new';if(have===incoming)return 'same';var h=vtRead(have),n=vtRead(incoming);
+ if(!n){var F=vtFront(have);return F&&F.fm['tk-workspace']&&!F.fm['tk-id']?'replace':'keep'}
+ if(!h||h.id!==n.id)return 'keep';if(vtJson(h.fields)===vtJson(n.fields))return 'same';
+ return vtHash(h.fields)===h.sync?'replace':'keep'}

@@ -37,12 +37,13 @@ app's own records and their notes in step.
 ## Writing to the vault
 
 - **Write to Obsidian (.zip)** on the Data sources view saves one zip of every item in the workspace (the `downloads`
-  capability). The owner unpacks it into the vault, which replaces the ThoughtKnot folder note by note.
+  capability). The owner unpacks it into the vault, or saves it there and lets the plugin bring it in (below).
 - When the zip is saved, each item records what it wrote: `vault` {path, hash, base (the fields), at}. This is one
   change through runOps, with Undo. A declined save records nothing.
 
 - When the workspace has a board, the zip also holds `ThoughtKnot/<workspace>/<workspace> board.md`. It is the board
-  note for Claude chat (23), with each board's layout. Its classification is `Private`.
+  note for Claude chat (23), with each board's layout. Its classification is `Confidential`. So Claude chat shows it
+  only once the owner lets Claude read Confidential notes.
 - The board note keeps items from Obsidian. The vault is the owner's own, so writing to it is not sharing outside.
 - A read, and a data source over the vault, both skip the board note. It never becomes an item.
 
@@ -105,7 +106,19 @@ information added in the app has no such limit.
 
 ## The Obsidian plugin
 
+- **Bring in notes from the research app** is a command of ThoughtKnot's Obsidian plugin. It takes a zip the app wrote,
+  saved anywhere in the vault, so nothing needs unpacking by hand.
+- Each note goes to its place in the ThoughtKnot folder, one at a time:
+  - no note there yet: it is written;
+  - a note the owner has not edited since the app wrote it: the app's version replaces it;
+  - a note with edits the app has not read yet: it stays as it is, and is counted. Read the vault in the app, then write
+    again.
+- The board note is always replaced: it is made, never edited.
+- Only Markdown notes inside the ThoughtKnot folder are written. A zip that is compressed, damaged or cut short is
+  refused, and nothing is written.
+- A notice counts what came in, what was replaced, what was the same and what was kept.
+- The plugin uses the same core as the app, so a note means the same thing on both sides.
 - The sync core touches no page, store or other part of the app. It turns an item into a note and back, merges three
   copies and builds the zip. It runs on its own, outside the page, and a test runs it that way.
-- **Planned:** the ThoughtKnot plugin for Obsidian loads the same core. It writes and reads the ThoughtKnot folder in
-  place, with the same merge, so no zip is needed.
+- The app still reads the vault through its folder picker. The plugin cannot reach the app's store, so the zip is the
+  way in.
