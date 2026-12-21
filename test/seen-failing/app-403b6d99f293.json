@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "the research app in a real browser > scenario decisions prints what it should",
+  "seen_failing_first": false,
+  "evidence": "This commit changed only how scenarios wait, not what they print, so a scenario run at the parent prints the same."
+}

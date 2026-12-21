@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -24,36 +24,36 @@ const fs = require('fs');
     __emit('items');
     __emit('topics');
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:has-text("Reviewer panel")');
   await p.fill('#f_names', 'Sam | Auditor\nKim');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'panel',
     JSON.stringify(await p.evaluate(() => __store.topics.t1.panel.map((x) => [x.name, x.audience]))),
   );
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('tr:has-text("NIST CSF") button:text-is("Feedback")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.selectOption('#f_kind', 'wrong');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('needs text', await p.textContent('dialog .ferr'));
   await p.selectOption('#f_reviewer', { label: 'Sam (Auditor)' });
   await p.fill('#f_text', 'Version is 2.0, not 1.1.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('in dialog', (await p.textContent('dialog .fbl')).replace(/\s+/g, ' '));
   await p.click('dialog .fbl button:text-is("Add to Plan")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'plan',
     JSON.stringify(await p.evaluate(() => Object.values(__store.plans || {}).map((x) => [x.pri, x.action]))),
   );
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'badge',
     await p.textContent('tr:has-text("NIST CSF") .pill[title]'),
@@ -65,7 +65,7 @@ const fs = require('fs');
     __store.items.i1.updatedAt = 50;
     __emit('items');
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('after edit badge', await p.$$eval('tr:has-text("NIST CSF") .pill[title]', (x) => x.length));
   console.log('errors', JSON.stringify(errs));
   await b.close();

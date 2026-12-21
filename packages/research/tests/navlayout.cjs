@@ -1,6 +1,6 @@
 // Navigation layout: always-on tree, auto-minimise, orientation-aware side bar and dialogs.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -50,7 +50,7 @@ const fs = require('fs'),
     });
     await p.goto('file://' + OUT + '/index.html#map');
     await p.evaluate(seed);
-    await p.waitForTimeout(400);
+    await settle(p);
     return p;
   };
   // wide landscape: docked open tree, location highlighted, minimise to a rail
@@ -66,7 +66,7 @@ const fs = require('fs'),
   console.log('tree', (await p.textContent('#sidebody')).slice(0, 170));
   console.log('here', await p.textContent('#sidebody a.here'));
   await p.click('#sidebody a:text-is("Child page")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'after open page: here',
     await p.textContent('#sidebody a.here'),
@@ -74,10 +74,10 @@ const fs = require('fs'),
     await p.getAttribute('#sidecrumb', 'title'),
   );
   await p.click('#sidebody button[aria-label="Collapse Parent page"]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('collapsed parent hides child', !(await p.isVisible('#sidebody a:text-is("Child page")')));
   await p.click('#sidemin');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'minimised',
     await mode(p),
@@ -89,14 +89,14 @@ const fs = require('fs'),
     await p.$eval('main', (e) => Math.round(e.getBoundingClientRect().left)),
   );
   await p.goto('file://' + OUT + '/index.html#map');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('remembered after reload', await mode(p));
   await p.click('#sidecrumb');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('crumb reopens', await mode(p));
   // dialog: side panel on the right in landscape
   await p.click('button:text-is("Add note")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('landscape dialog', await box(p, 'dialog#dlg'));
   await p.keyboard.press('Escape');
   // big tree auto-minimises to the branch you are on
@@ -105,7 +105,7 @@ const fs = require('fs'),
       __store.pages['q' + i] = { topic: 't1', name: 'Bulk ' + i, at: 10 + i, containers: ['k1'] };
     __emit('pages');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'big tree note',
     (await p.textContent('#sidebody')).includes('Large tree'),
@@ -117,7 +117,7 @@ const fs = require('fs'),
   p = await page({ width: 1000, height: 700 });
   console.log('narrow', await mode(p), 'side', await box(p, '#side'));
   await p.click('#sideToggle');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'narrow open',
     await mode(p),
@@ -127,7 +127,7 @@ const fs = require('fs'),
     await p.$eval('main', (e) => Math.round(e.getBoundingClientRect().left)),
   );
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('escape', await mode(p));
   await p.close();
   // portrait phone: location bar at the bottom, opens as a sheet, tap outside closes, dialogs are bottom sheets
@@ -141,7 +141,7 @@ const fs = require('fs'),
     await p.getAttribute('#sidecrumb', 'title'),
   );
   await p.click('#sidecrumb');
-  await p.waitForTimeout(200);
+  await settle(p);
   const sb = await box(p, '#side');
   console.log(
     'sheet',
@@ -154,21 +154,21 @@ const fs = require('fs'),
   );
   await p.screenshot({ path: OUT + '/phone-sheet.png' });
   await p.mouse.click(200, 120);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('tap outside', await mode(p));
   await p.click('button:text-is("Add note")');
-  await p.waitForTimeout(200);
+  await settle(p);
   const db = (await box(p, 'dialog#dlg')).split(',').map(Number);
   console.log('portrait dialog full width', db[2] === 390, 'at bottom', Math.abs(db[1] + db[3] - 844) <= 2);
   await p.keyboard.press('Escape');
   for (const v of ['nav', 'pages', 'rules', 'map']) {
     await p.goto('file://' + OUT + '/index.html#' + v);
-    await p.waitForTimeout(250);
+    await settle(p);
     if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) console.log('phone overflow', v);
   }
   // rotate: landscape phone switches to the rail
   await p.setViewportSize({ width: 844, height: 390 });
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('rotated', await mode(p));
   await p.close();
   console.log('errors', errs);

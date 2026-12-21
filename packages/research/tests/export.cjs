@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle, closeDialogs } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -38,18 +38,18 @@ const fs = require('fs');
     S.plans = { x1: { topic: 't1', pri: 'High', action: 'Secret plan row', status: 'Open' } };
     ['items', 'relations', 'containers', 'pages', 'plans'].forEach(__emit);
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("Export")');
   await p.click('dialog button:has-text("Markdown")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.keyboard.press('Escape');
   await p.click('button:text-is("Export")');
   await p.click('dialog button:has-text("Web page")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.keyboard.press('Escape');
   await p.click('button:text-is("Export")');
   await p.click('dialog button:has-text("Table")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.keyboard.press('Escape');
   const sv = await p.evaluate(() => __saved);
   console.log('files', JSON.stringify(sv.map((s) => s.filename)));
@@ -66,17 +66,19 @@ const fs = require('fs');
     'csv quoted',
     sv[2].data.split('\r\n').find((l) => l.includes('Policy')),
   );
+  await closeDialogs(p);
   await p.goto('file://' + OUT + '/index.html#pages');
-  await p.waitForTimeout(400);
+  await p.waitForFunction(() => location.hash.startsWith('#pages'));
+  await settle(p);
   await p.click('button:text-is("Export page")');
   await p.click('dialog button:has-text("Markdown")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.keyboard.press('Escape');
   const pg = await p.evaluate(() => __saved[__saved.length - 1]);
   console.log('page file', pg.filename, pg.data.includes('## All items'));
   await p.click('button:text-is("Export page")');
   await p.click('dialog button:has-text("Copy as text")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('copy box', (await p.inputValue('dialog textarea')).split('\n')[0]);
   console.log('errors', errs);
   await b.close();

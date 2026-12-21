@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,7 +17,7 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('tab', await p.$$eval('#tabs a', (x) => x.some((a) => a.textContent === 'Data sources')));
   await p.click('button:text-is("Add a data source")');
   await p.fill('#f_name', 'Vault');
@@ -26,14 +26,14 @@ const fs = require('fs'),
   await p.fill('#f_exclude', 'Daily');
   await p.fill('#f_tags', 'standard, term');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   const run = async () => {
     const [fc] = await Promise.all([
       p.waitForEvent('filechooser'),
       p.click('tr:has-text("Vault") button:text-is("Choose folder and import")'),
     ]);
     await fc.setFiles(path.join(__dirname, 'fixtures', 'MyVault'));
-    await p.waitForTimeout(800);
+    await settle(p);
   };
   await run();
   const items = () =>
@@ -93,13 +93,13 @@ const fs = require('fs'),
   await p.selectOption('#f_type', 'web');
   await p.fill('#f_urls', 'http://insecure.example');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('http refused', await p.textContent('dialog .ferr'));
   await p.fill('#f_urls', 'https://cloudsecurityalliance.org/research');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('tr:has-text("CSA pages") button:text-is("Run")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log(
     'web items',
     JSON.stringify(

@@ -1,0 +1,12 @@
+- the stored form: lower case, nesting with /, spaces to -, inline #words but not colours
+- and, or and not filters, with other words kept as words
+- Search by tag in a workspace, a nested tag, a left-out tag, either of two, tag plus a word, any case
+- the tag picker lists the workspace's tags and adds one to the search
+- a saved filter shows in the Tags view
+- the Tags view counts a nested tag for its parent
+- rename changes the field and the inline #word in one batch, keeps trust status, and Undo puts both back
+- merge moves a tag onto another, including inline in a comment; delete takes a parent and its nested tags off
+- the Tags action on a note adds typed tags; Claude's suggestions are saved only once pressed
+- with two boxes selected the Tags action changes both in one batch
+- the navigator and the side bar tree filter by tag
+- no page errors.
