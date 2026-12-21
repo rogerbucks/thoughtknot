@@ -1,5 +1,5 @@
 ---
-covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it. The core the Obsidian plugin shares."
+covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. The core the Obsidian plugin shares."
 ---
 
 # Two-way sync with Obsidian
@@ -84,7 +84,9 @@ information added in the app has no such limit.
   - moving records to the shared store (Share, in 08): they stay private, and a toast counts them;
   - the shared copy for named people;
   - Export, Send to an app, the share sheet and Copy as text: the export ends with a line that counts them;
-  - Copy report: a toast counts them.
+  - Copy report: a toast counts them;
+  - writing for an audience (the Outputs view, in 07): built from a held item, it is internal, even for a publishable
+    audience. Its Copy is refused with the reason. Once cleared and rebuilt, it can be publishable.
 - **Clearing.** The Data sources view lists held items under "From Obsidian: kept inside", with what came in and
   when. **Allow sharing** clears one, and **Allow sharing for all** clears the list. It records `shareOk` {by, at}.
   Only the app owner's own click can clear an item. A Claude tool, a sync or another person is refused (12).
