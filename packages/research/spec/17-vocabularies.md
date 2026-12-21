@@ -1,5 +1,5 @@
 ---
-covers: "A library of vocabularies (each a workspace) on Global, client and local shelves with walls between clients, joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087."
+covers: "A library of vocabularies on Global, client and local shelves, walled between clients: concepts, quoted definitions, version policies, disambiguation, crosswalks. Cites W3C SKOS, ISO 704 and ISO 1087."
 ---
 
 # Vocabularies: library, crosswalks and ontology rules
