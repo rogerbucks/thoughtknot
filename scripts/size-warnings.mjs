@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Warns before a size cap fails a pull request (spec §13, no_monolith_files). A changed source file warns at 90% of the
+// Warns before a size cap fails a pull request (ES§13, no_monolith_files). A changed source file warns at 90% of the
 // largest the baseline allows. A changed shipped function warns at 90 of its 100 lines.
 // It never fails a run: the caps themselves are held by scripts/quality-check.mjs and test/long-functions.test.js.
 // A warning gives time to split the file into a lettered part, or the function into smaller ones, before the cap.

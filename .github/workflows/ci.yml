@@ -157,9 +157,9 @@ jobs:
           cache: npm
       - run: npm ci
       # a changed file or function at 90% of its size cap is flagged here, before the cap fails a later change
-      - if: github.event_name == 'pull_request'
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: node scripts/size-warnings.mjs --base "$BASE"
       - run: npm audit signatures
       - run: npm run format:check
