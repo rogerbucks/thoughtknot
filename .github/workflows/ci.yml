@@ -38,6 +38,9 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       python: ${{ steps.plan.outputs.python }}
       tests: ${{ steps.plan.outputs.tests }}
+      codescan: ${{ steps.plan.outputs.codescan }}
+      perf: ${{ steps.plan.outputs.perf }}
+      scenarios: ${{ steps.plan.outputs.scenarios }}
       coverage: ${{ steps.coverage.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -108,6 +111,8 @@ jobs:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.tier == 'subset' && needs.plan.outputs.shards || 7 }}
           TESTS: ${{ needs.plan.outputs.tier == 'subset' && needs.plan.outputs.tests || '' }}
+          # the research app's scenarios a change to scenario files alone names; empty runs them all
+          RESEARCH_SCENARIOS: ${{ needs.plan.outputs.tier == 'subset' && needs.plan.outputs.scenarios || '' }}
           THOUGHTKNOT_TEST_MEMORY_MB: 8192
         run: node scripts/run-ceiling.mjs node scripts/suite-run.mjs --slots 6 --shard "$SHARD/$SHARDS" --report test-report.txt $TESTS
       - if: failure()
@@ -432,8 +437,11 @@ jobs:
   # The code scan's security problems, checked on every change before it merges (#849, scripts/code-scan.mjs). GitHub's
   # code scanning stops a pull request only for a problem it adds. This fails on any in the code at all, as the release
   # does. It runs GitHub's own scan with its default queries, and sends nothing: GitHub's code scanning still reports.
-  # It reads each language GitHub's scan reads: the code, the Python library and the workflows.
+  # It reads each language GitHub's scan reads: the code, the Python library and the workflows. A pull request or a merge
+  # that changed no code (only docs, pictures or data) skips it, as the plan says; it runs when the plan failed.
   code-scan:
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.codescan != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

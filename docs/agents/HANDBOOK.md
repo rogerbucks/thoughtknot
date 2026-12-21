@@ -19,8 +19,11 @@ The detail behind [AGENTS.md](../../AGENTS.md). Read the part you need when you 
 
 A pull request, draft or ready, runs only the tests its change reaches (`scripts/ci-plan.mjs`). It also runs `GUARDS`,
 the few tests that read the whole repository, such as the areas of `requirements/architecture.gql`. The safety checks
-always run: lint, types, the build, tests-first, the code scan and the PR checks. Main, the nightly and a release run
-everything. Add the label `ci:full` to a pull request to run everything from its next push.
+always run: lint, types, the build, tests-first and the PR checks. The code scan runs whenever code changed. Main, the
+nightly and a release run everything. Add the label `ci:full` to a pull request to run everything from its next push.
+
+A change to an app, a package nothing else uses, runs only that app's tests and the quick repository tests. See
+CONTRIBUTING.md, "What CI runs for a change".
 
 ## Before a merge: the full commands
 
