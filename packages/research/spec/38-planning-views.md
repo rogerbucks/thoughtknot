@@ -27,6 +27,7 @@ A change made in a view is written back to the place the value came from. So a p
 ## Where the views appear
 
 - **On a page.** The page's view switch lists Whiteboard, Outline, Slides and Graph. It then lists each planning view that the page's content supports, and no other. A page's content is what its containers hold, on the page and its sub-pages, plus the to-dos attached to those pages.
+- **In the new interface.** On a computer, the top bar shows the first three views, and a More views list holds the rest. On a phone, the menu lists every view that fits, each with its icon.
 - **For to-dos.** The workspace's to-do list can show as a List, a Timeline or a Project plan, again only when the to-dos support it.
 - **Settings per view.** Choices such as lanes, scale and sort are kept per page and view. Until the page model's view recipes arrive (spec/36), they are kept per person in this browser.
 
@@ -47,3 +48,31 @@ A change made in a view is written back to the place the value came from. So a p
 - **Moving dates.** As on the timeline. Dragging the right end of a bar changes only the due date. A duration-only end is not dragged; its row says the end comes from the duration.
 - **Controls.** Scale, sort by start date or by order number, and Show done.
 - **In words.** A table lists each task with start, due, days, percent done, status, owner, what it depends on and the Check column.
+
+## Matrix
+
+The matrix has two forms. The view offers each one the data supports, and a switch between them.
+
+- **2 × 2.** Things placed by two of their values, one across and one up, with a dashed line at the middle of each axis. Each axis is a field the things share whose values can be ordered. That means numbers, percent, yes or no, and words such as low, medium and high. It also means a choice field's values, in their listed order. It fits when two such fields vary across at least two things.
+- **Quarters.** Each quarter can be given a name, such as "Quick wins". A table under the picture lists each thing, its two values and its quarter.
+- **Moving a thing.** Drag a dot, or focus it and use the arrow keys. Its two values change to match its new place, as one change with Undo. A value keeps its kind: a word snaps to the nearest word, whole numbers stay whole, and yes or no stays yes or no.
+- **Comparison grid.** Things of one kind side by side, one column each, with a row per field they share. It fits when two things of one kind share two fields. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. At most 12 things show at once.
+- **What it leaves out.** Properties that other views read as structure: conditions and outcomes, next steps and dependencies. A built-in field that holds the same value everywhere, such as the default impact, is left out too.
+
+## Decision table
+
+- **Rules.** A rule is any thing with properties named "if <input>" or "when <input>", its conditions, and "then <output>", its outcomes. Rules are listed in order number order, then by title. It fits when there are at least two rules.
+- **Conditions.** A condition is a value, a list of values ("a, b"), or "not a". Empty or "-" matches anything.
+- **The table.** One column per input on the left and one per output on the right. This follows the decision tables of OMG's Decision Model and Notation (DMN). Select a cell to edit it. The change is written to that property, with Undo.
+- **Hit policy.** Unique, the default, means each case should meet exactly one rule. First means the first rule that matches wins.
+- **Checks.** The view builds every case from the values the conditions name, up to 400 cases. It lists the cases no rule covers. Under Unique, it also names each pair of rules that both match a case and give different outcomes.
+- **Try a case.** Pick a value for each input, and the view names the rule the case meets and its outcomes, and marks the rule's row.
+
+## Workflow
+
+- **Steps.** A step is a thing that names its next step, or is named as one. The next step comes from a "next", "then" or "next step" property naming another thing by title, name or reference. A "next", "then", "leads to" or "followed by" relationship works too. It fits when there is at least one such link.
+- **Lanes.** One lane per actor, from an "actor", "lane" or "role" property. Steps with none share a "No actor" lane, shown last.
+- **Order.** Steps run left to right by the longest path from a start. A start is a step nothing leads to. A loop with no way in starts at its first step in the page's order. A link that leads back to an earlier step is a loop, drawn as a dashed arc.
+- **Summary.** The view names the starts and the ends. It warns when there is more than one start.
+- **Changing who does a step.** Drag a step to another lane, or focus it and press the up or down arrow. The actor changes, with Undo.
+- **In words.** A table lists each step with its actor, its next steps (saying which loop back) and its status.

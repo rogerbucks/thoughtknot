@@ -234,7 +234,7 @@ function uiTop() {
         pg
           ? h('span', {
               class: 'tk-sub',
-              text: (UI_MODES.find(function (m) {
+              text: (uiModesFor(pg).find(function (m) {
                 return m[0] === pmodeOf(pg.id);
               }) || UI_MODES[0])[1],
             })
@@ -271,7 +271,9 @@ function uiTop() {
         icon('chevron', 16),
       ),
     );
-    if (pg) kids.push(uiViewSwitch(pg, UI_MODES.slice(0, 3)));
+    var ms = pg ? uiModesFor(pg) : [];
+    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 3)));
+    if (ms.length > 3) kids.push(uiMoreViews(pg, ms.slice(3)));
     kids.push(h('span', { class: 'tk-grow' }));
     if (fixes)
       kids.push(

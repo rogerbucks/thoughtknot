@@ -42,7 +42,7 @@ function uiMenu() {
     h('div', { class: 'tk-grab', 'aria-hidden': 'true' }),
     h('div', { class: 'tk-sheetsearch' }, icon('search', 18), q),
     pg ? h('div', { class: 'tk-sheethead', text: 'View this page as' }) : null,
-    pg ? uiViewSwitch(pg, UI_MODES) : null,
+    pg ? uiViewSwitch(pg, uiModesFor(pg)) : null,
     h('div', { class: 'tk-sheethead', text: 'Go to' }),
     UI_JOBS.map(function (j) {
       var b = item(
