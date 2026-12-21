@@ -47,9 +47,11 @@ document.addEventListener('keydown',function(e){if(!(e.key==='ContextMenu'||(e.k
 /* long-press on touch: hold still about half a second (iOS Safari sends no contextmenu event) */
 (function(){var lp=null;
  document.addEventListener('pointerdown',function(e){if(e.pointerType!=='touch')return;var x=e.clientX,y=e.clientY,el=e.target;clearTimeout(lp&&lp.t);
-  lp={x:x,y:y,t:setTimeout(function(){lp=null;if(typeof CMP!=='undefined'&&CMP.long)return; /* a comment popup took this press */var t=ctxTarget(el,x,y);if(t&&ctxItems(t).length){S.ctxTouch=true;S.skipClick=true;S.dragging=false;ctxOpen(t);setTimeout(function(){S.ctxTouch=false},800)}},550)}},true);
+  lp={x:x,y:y,t:setTimeout(function(){lp=null;if(typeof CMP!=='undefined'&&CMP.long)return; /* a comment popup took this press */var t=ctxTarget(el,x,y);if(t&&ctxItems(t).length){S.ctxTouch=true;S.skipClick=true;S.dragging=false;ctxOpen(t)}},550)}},true);
  document.addEventListener('pointermove',function(e){if(lp&&Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}},true);
- ['pointerup','pointercancel'].forEach(function(n){document.addEventListener(n,function(){if(lp){clearTimeout(lp.t);lp=null}},true)});
+ ['pointerup','pointercancel'].forEach(function(n){document.addEventListener(n,function(){if(lp){clearTimeout(lp.t);lp=null}},true);
+  /* the finger lifts after the board has seen the press as a menu press, however long it was held */
+  document.addEventListener(n,function(){if(S.ctxTouch)setTimeout(function(){S.ctxTouch=false})})});
 })();
 /* ---------- built-in actions ---------- */
 function ctxBoardC(t){var b=t.svg&&t.svg.closest('[data-cid]');var cid=b?b.getAttribute('data-cid'):'main';return cid==='main'?MAIN:{cid:cid}}
