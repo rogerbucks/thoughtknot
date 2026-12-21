@@ -1,3 +1,5 @@
 draws for 3 navigations 3
 draws when someone else arrives 1
+places saved on first board open 9
+draws for the first board open 1
 errors none
