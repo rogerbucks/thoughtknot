@@ -277,7 +277,7 @@ function llGrid(ll) {
     h(
       'tbody',
       null,
-      rows.map(function (x) {
+      capRows('live:' + (ll.id || ''), rows, function (x) {
         return h(
           'tr',
           { 'data-id': x.o.id },
@@ -297,7 +297,7 @@ function llGrid(ll) {
             return llCell(x, k, rows);
           }),
         );
-      }),
+      }, cols.length + 1),
     ),
   );
 }
