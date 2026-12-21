@@ -15,6 +15,10 @@ on:
         description: Run everything, as the nightly does, not only what the last merge reached
         type: boolean
         default: false
+      base:
+        description: The main commit that CI last ran on, so the run checks every merge since it, not only the last
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -56,14 +60,14 @@ jobs:
         env:
           EVENT: ${{ github.event_name == 'workflow_dispatch' && !inputs.whole && 'push' || github.event_name }}
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || inputs.base || 'HEAD~1' }}
         run: node scripts/ci-plan.mjs --base "$BASE"
       # Whether the coverage shards below will run the whole suite: they do when a package (or the coverage ratchet)
       # changed. They are told the same way, so this must read the same files as theirs. The research app is left out:
       # no coverage figure measures it, and nothing measured imports it, so its own tests are enough there.
       - id: coverage
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
           if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
 
@@ -253,7 +257,7 @@ jobs:
           cache: npm
       - id: touched
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
           if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
       - if: steps.touched.outputs.run == 'true'
@@ -291,7 +295,7 @@ jobs:
           node-version: 24
       - id: touched
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
           if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -v '^packages/research/' | grep -qE '^(packages/|scripts/quality-|quality/baseline)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "::notice::No package changed, so its coverage was not measured."; fi
       - if: steps.touched.outputs.run == 'true' && needs.coverage-shard.result != 'success'
@@ -394,7 +398,7 @@ jobs:
           fetch-depth: 0
       - id: reads
         env:
-          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
           if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.reads.outputs.run == 'true'
@@ -532,5 +536,5 @@ jobs:
         run: node scripts/public-readiness.mjs --history --setup-since "$BASE" --no-tests
       - if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
         env:
-          BEFORE: ${{ github.event.before || 'HEAD~1' }}
+          BEFORE: ${{ github.event.before || inputs.base || 'HEAD~1' }}
         run: node scripts/public-readiness.mjs --history --setup-since "$BEFORE" --no-tests
