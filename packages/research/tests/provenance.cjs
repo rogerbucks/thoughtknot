@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -46,17 +46,17 @@ const fs = require('fs'),
         : null;
     }, id);
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   // a person's edit
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_owner', 'NIST');
   await p.fill('#f_version', '2.0');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('edit', JSON.stringify(await log('items~i1')));
   await p.click('tr:has-text("NIST CSF") button:has-text("History")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'panel',
     JSON.stringify((await p.textContent('dialog')).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, 'WHEN').slice(0, 260)),
@@ -64,14 +64,14 @@ const fs = require('fs'),
   await p.keyboard.press('Escape');
   // Claude's tool writes are marked AI and name the tool
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });
   await p.fill('#chatIn', 'model check');
   await p.click('#chatSend');
   await p.waitForFunction(() => window.__lastReply, null, { timeout: 8000 }).catch(() => {});
-  await p.waitForTimeout(600);
+  await settle(p);
   const ai = await p.evaluate(() =>
     Object.values(__store.provenance || {})
       .filter((d) => (d.entries || []).some((e) => e.src === 'ai'))
@@ -81,16 +81,16 @@ const fs = require('fs'),
   console.log('ai', JSON.stringify(ai));
   // the list of changes waiting for sign-off
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('to sign off', await p.textContent('button:has-text("Changes to sign off")'));
   // Confirm by a person signs off and condenses
   await p.click('tr:has-text("NIST CSF") button:text-is("Confirm")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_asOf', '2024-02-26');
   await p.fill('#f_url', 'https://www.nist.gov/cyberframework');
   await p.check('#f_ok');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(700);
+  await settle(p);
   if (await p.isVisible('dialog .ferr')) console.log('confirm error', await p.textContent('dialog .ferr'));
   console.log(
     'confirmed',
@@ -100,32 +100,32 @@ const fs = require('fs'),
   );
   // a later edit starts a new log; Sign off in History condenses again and keeps the earlier summary's agents
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_note', 'Checked again.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('after edit', JSON.stringify(await log('items~i1')));
   await p.click('tr:has-text("NIST CSF") button:has-text("History")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("Sign off")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('signed', JSON.stringify(await log('items~i1')));
   await p.keyboard.press('Escape');
   // runOps writes (a data-source import) are logged with the import activity and source
   await p.goto('file://' + OUT + '/index.html#feeds');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Add a data source")');
   await p.fill('#f_name', 'Vault');
   await p.selectOption('#f_kind', 'term');
   await p.fill('#f_folders', 'Research');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   const [fc] = await Promise.all([
     p.waitForEvent('filechooser'),
     p.click('tr:has-text("Vault") button:text-is("Choose folder and import")'),
   ]);
   await fc.setFiles(path.join(__dirname, 'fixtures', 'MyVault'));
-  await p.waitForTimeout(900);
+  await settle(p);
   console.log(
     'import',
     JSON.stringify(
@@ -139,7 +139,7 @@ const fs = require('fs'),
   // a delete leaves a tombstone
   const iso = await p.evaluate(() => Object.keys(__store.items).find((k) => __store.items[k].name === 'ISO/IEC 27001'));
   await p.click('#toast button:text-is("Undo")').catch(() => {});
-  await p.waitForTimeout(700);
+  await settle(p);
   console.log('undo logged', JSON.stringify(await log('items~' + iso)));
   console.log('errors', JSON.stringify(errs));
   await b.close();

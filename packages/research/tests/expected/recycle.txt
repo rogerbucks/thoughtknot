@@ -1,0 +1,11 @@
+folded [[0,"Earlier version","",""],[2,"edit","impact+owner","NIST, US"]]
+versions [[0,"Earlier version","",""],[2,"edit","impact+owner","NIST, US"],[3,"edit","owner","National Institute"]]
+list "Version history: NIST CSFCloseThe newest 50 versions are kept. Pick two to compare them side by side. Restore saves an older version as the newest one, so nothing is lost. Version 3 (current) · WHEN · You · edit · owner  Version 2 · WHEN · You · edit · impact, owner Restore Version 0 · WHEN · Earlier version RestoreCompare picke"
+compare {"rows":["owner"],"del":["NIST,","US"],"ins":["National","Institute"]}
+restored NIST, US [[4,"Restore version 2","owner","NIST, US"]]
+bin [["items","i1","Delete"],["relations","r1","Delete"]] batches 1
+view "NIST CSF and 1 moreWHEN · You · Delete · in Test topic · kept 30 more daysRestoreDelete for good"
+back ["NIST, US","maps to",0]
+gone [] []
+journaled {"kept":[["i2","Delete test"]],"back":true,"left":0}
+errors []

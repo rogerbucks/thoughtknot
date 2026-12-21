@@ -1,6 +1,6 @@
 // A board saved as a ThoughtKnot board note (spec/23): places, trust words, links, and Obsidian records held back.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -44,15 +44,15 @@ const fs = require('fs');
     };
     ['items', 'relations', 'layout', 'boardels'].forEach(__emit);
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('button:text-is("Export")');
   await p.fill('#bnClass', 'Bad: label');
   await p.click('dialog button:has-text("Board note for Claude chat")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('bad label refused', (await p.evaluate(() => __saved.length)) === 0);
   await p.fill('#bnClass', 'Public');
   await p.click('dialog button:has-text("Board note for Claude chat")');
-  await p.waitForTimeout(300);
+  await settle(p);
   const sv = await p.evaluate(() => __saved[__saved.length - 1]);
   console.log('file', sv.filename);
   console.log(sv.data.replace(/tk-made: \S+/, 'tk-made: DATE'));

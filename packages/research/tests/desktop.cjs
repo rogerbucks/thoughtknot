@@ -1,6 +1,6 @@
 // Desktop app. Outside the Claude desktop app, the header offers Install app.
 // Inside the installed app, the page sets its icon, binds Alt+Shift+N to capture, and adds a menu bar item.
-const { chromium, out: OUT, loaded } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -38,7 +38,7 @@ const fs = require('fs');
   });
   lines.push('outside: ' + (await p1.textContent('#deskBtn')));
   await p1.click('#deskBtn');
-  await p1.waitForTimeout(200);
+  await settle(p1);
   lines.push('after install: ' + (await p1.textContent('#deskBtn')));
   await p1.click('#deskBtn');
   lines.push('opened: ' + (await p1.evaluate(() => window.__opened || 0)));
@@ -71,7 +71,7 @@ const fs = require('fs');
   });
   lines.push('inside button: ' + (await p3.locator('#deskBtn').count()));
   await p3.evaluate(() => window.__fire());
-  await p3.waitForTimeout(200);
+  await settle(p3);
   lines.push('shortcut opens capture: ' + (await p3.evaluate(() => document.querySelector('dialog').open)));
   lines.push(...(await p3.evaluate(() => window.__log)));
   lines.push('errors: ' + errs.length);

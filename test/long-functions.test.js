@@ -10,7 +10,8 @@ import {
   repositoryFunctions,
   tightened,
 } from '../scripts/long-functions.mjs';
-import { readJSON } from './repository/repo.js';
+import { WARN_AT, annotation, sizeWarnings } from '../scripts/size-warnings.mjs';
+import { read, readJSON } from './repository/repo.js';
 
 /** A function of `n` lines in all, from its first line to its closing brace. */
 const body = (n) => Array.from({ length: n - 2 }, (_, i) => `  const v${i} = ${i};`).join('\n');
@@ -83,5 +84,44 @@ describe('the allowance, a ratchet', () => {
   test('tightening lowers an allowance and drops one gone, but never raises one or adds a new function', () => {
     assert.deepEqual(tightened(found, { 'a.ts#big': 160, 'a.ts#gone': 120 }), { 'a.ts#big': 150 });
     assert.deepEqual(tightened(found, { 'a.ts#big': 140 }), { 'a.ts#big': 140 });
+  });
+});
+
+describe('a size near its cap warns before it fails', () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `const v${i} = ${i};`).join('\n');
+
+  test('a changed source file at 90% of the largest the baseline allows warns; one under it does not', () => {
+    assert.equal(WARN_AT, 0.9);
+    const texts = {
+      'packages/x/src/big.js': lines(351),
+      'packages/x/src/small.js': lines(350),
+      'docs/a.md': lines(999),
+    };
+    assert.deepEqual(
+      sizeWarnings(texts, 390).map((w) => w.file),
+      ['packages/x/src/big.js'],
+    );
+  });
+
+  test('a shipped function of 90 to 100 lines warns; one already over its cap is left to the allowance', () => {
+    const texts = {
+      'packages/x/src/a.ts': [fn('function near()', 90), fn('function fine()', 89), fn('function over()', 101)].join(
+        '\n',
+      ),
+    };
+    const found = sizeWarnings(texts, 390).map((w) => w.message);
+    assert.equal(found.length, 1);
+    assert.match(found[0], /^near has 90 lines, near the cap of 100/);
+  });
+
+  test('a warning is a GitHub annotation on its file, and CI gives it on a pull request before the slow steps', () => {
+    assert.equal(annotation({ file: 'a.js', message: 'x\ny' }), '::warning file=a.js::x y');
+    const lint = read('.github/workflows/ci.yml')
+      .split('\n  lint:\n')[1]
+      .split(/\n {2}[\w-]+:\n/)[0];
+    const at = (text) => lint.indexOf(text);
+    assert.ok(at('node scripts/size-warnings.mjs --base "$BASE"') > at('npm ci'), 'runs after the install');
+    assert.ok(at('size-warnings') < at('npm run lint'), 'and before the checks that can fail');
+    assert.ok(at('npm run bench:scale') > at('npm run typecheck'), 'the slow benchmark runs after the quick checks');
   });
 });
