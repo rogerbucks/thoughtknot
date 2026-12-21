@@ -25,5 +25,5 @@ function stdSec(){var its=stdItems();if(!its.length)return null;
     td(s?h('div',null,h('span',{class:'pill '+(s.status==='withdrawn'?'bad':s.status==='published'||s.status==='confirmed'?'ok':'todo'),text:s.status}),s.supersededBy?h('span',{class:'small',text:' replaced by '+s.supersededBy}):null,
       h('div',{class:'small mute',text:[s.committee,s.published].filter(Boolean).join(' \u00b7 ')}),d.length?h('div',{class:'small',text:'Differs. '+d.join('; ')}):null,s.url?ext(s.url,'Publisher\'s page'):null):h('span',{class:'mute',text:'Not looked up'})),
     td(h('div',{class:'acts'},btn(s?'Look up again':'Look up',guard(function(){return lookupStd(it)})),s&&d.length&&!s.used?btn('Use these',guard(function(){return useStd(it)}),'primary'):null)))})))}
-var stdView=VIEWS.evidence;
-VIEWS.evidence=function(){var root=stdView.apply(this,arguments);if(!T)return root;var s=stdSec();if(s)root.append(s);return root};
+var evidenceBase=VIEWS.evidence;
+VIEWS.evidence=function(){var root=evidenceBase.apply(this,arguments);if(!T)return root;var s=stdSec();if(s)root.append(s);return root};
