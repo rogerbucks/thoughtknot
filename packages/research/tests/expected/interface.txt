@@ -1,0 +1,13 @@
+classic layout by default true
+settings has the interface section Interface on this device
+labels off by default true
+new interface on, kept on this device 2
+tokens #4338CA #F7F7F5 #15803D 18px
+dark tokens #121214 #1C1C1F #F2F2F4
+Light wins over a dark device #F7F7F5
+a dark device turns it dark #121214
+labels on, kept on this device 1
+messages sit at the top true
+both choices survive a reload true
+turning it off brings the classic layout back 1
+errors []

@@ -1,0 +1,9 @@
+- The classic layout shows until the new interface is turned on
+- Settings has an "Interface on this device" section, with labels off by default
+- Use the new interface turns it on and is kept on this device
+- The design tokens are set: accent, ground, Official status and the sheet radius
+- Dark mode: the Theme setting or a dark device switches every token to its dark value, and Light wins over a dark device
+- Show labels on all buttons turns labels on and is kept on this device
+- Messages sit at the top of the screen
+- Both choices survive a reload
+- Turning the new interface off brings the classic layout back

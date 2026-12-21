@@ -8,6 +8,14 @@ import { STORAGE_SOURCE_WORDS } from './storage-source-words.ts';
 export const HOST_SOURCE_WORDS = {
   ...STORAGE_SOURCE_WORDS,
   'host.command.convert': 'Convert this note to standard GQL',
+  'research-sync.command': 'Bring in notes from the research app',
+  'research-sync.sentence': 'Pick the zip the app saved. A note you edited since stays as it is.',
+  'research-sync.file': 'Zip from the app',
+  'research-sync.bring': 'Bring in',
+  'research-sync.none': 'No zip is in this vault. Save the one the app wrote here first.',
+  'research-sync.outside': 'A file is outside the ThoughtKnot folder, so nothing was written.',
+  'research-sync.done': 'Brought in: {added} new, {replaced} updated, {same} the same, {kept} kept with your edits.',
+  'research-sync.refused': 'Nothing was brought in: {why}',
   'outside.heading': 'Plug-ins from outside',
   'outside.sentence':
     'Code from outside ThoughtKnot. Put a plug-in file in the folder {folder}, or add one from a link. Each stays off until you turn it on. It runs apart, with no network, but it can add commands, so turn on only plug-ins you trust.',
