@@ -120,13 +120,11 @@ function plfTouched(st, A, B) {
 /* the extra steps that keep placements right after a change: new ones to add, old ones to drop */
 var PLF_C = { boardels: 1, items: 1, layout: 1, pages: 1 };
 function plfOps(ops) {
+  var any = ops.some(function (op) {
+    return PLF_C[gwPathRec(op.set || op.upd || op.del).c];
+  });
+  if (!any) return [];
   var st = plfState(ops);
-  if (
-    !Object.keys(st).some(function (k) {
-      return PLF_C[st[k].c];
-    })
-  )
-    return [];
   var A = plfWorld(st, true),
     B = plfWorld(st, false),
     out = [],
@@ -213,9 +211,19 @@ runOps = function (ops, label) {
   return plfRunOps.call(this, more.length ? ops.concat(more) : ops, label);
 };
 /* a single new note or item position, or a move to another board, becomes one change with its placements */
+/* a quick test first: most writes land on a board no page shows, such as the main board */
+function plfShown(tid, cid) {
+  return (
+    !!cid &&
+    (S.pgs || []).some(function (p) {
+      return p.topic === tid && (p.containers || []).indexOf(cid) >= 0;
+    })
+  );
+}
 var plfPut = put;
 put = function (c, id, o) {
-  if ((c === 'boardels' || c === 'layout') && o && typeof o === 'object' && o.topic && !recNow(c, id)) {
+  var mine = (c === 'boardels' || c === 'layout') && o && typeof o === 'object' && o.topic;
+  if (mine && plfShown(o.topic, o.container) && !recNow(c, id)) {
     var op = opNew(c, o.topic, id, bare(o));
     if (plfOps([op]).length) return runOps([op], c === 'layout' ? 'Place on board' : 'Add to board');
   }
