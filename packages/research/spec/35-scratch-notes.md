@@ -27,7 +27,7 @@ Thinking often comes before structure. Scratch notes give each person a safe pla
 
 ## Break down, Archive and the nudge
 
-- **Break down…** sends the text of the picked notes to the Inbox of a workspace the person picks (spec/11), with its Break down to-do. The scratch notes go in the same batch; Undo brings them back. Pictures and drawings cannot be broken down; they are filed instead.
+- **Break down…** sends the text of the picked notes to the Inbox of a workspace the person picks (spec/11), with its Break down to-do. The scratch notes go in the same batch; Undo brings them back. Only text notes can be broken down. A pick that holds a picture, a drawing or an item, even inside a group, is refused, so nothing is lost.
 - **Keep as scratch note.** The capture dialog (+ Thought, Alt+N) offers it beside Save to Inbox. In the Inbox, a thought not yet broken down can become a scratch note instead. The capture and its to-do go in one batch with Undo.
 - **Archive** moves notes to the Archive board; **Back to Scratch** returns them. Archived notes are not counted as unfiled.
 - **7-day nudge.** When any scratch note is more than 7 days old, a notice offers Show, File into…, Break down…, Archive and Next week. Next week hides it for 7 days. This is the Ephemeral note lifecycle in the backlog.

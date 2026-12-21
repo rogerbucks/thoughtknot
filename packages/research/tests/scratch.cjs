@@ -179,6 +179,32 @@ const fs = require('fs');
   await p.waitForFunction(() => /3 unfiled/.test(document.querySelector('#scrCount')?.textContent));
   console.log('back', await p.textContent('#scrCount'));
 
+  // Break down refuses a group that holds a drawing, so nothing is lost
+  await p.click('#scrSide a:text-is("Scratch notes")');
+  await p.waitForSelector('svg.board .drag[data-id="n3"]');
+  await p.evaluate((sid) => {
+    __store.boardels.g2 = {
+      topic: sid,
+      container: 'main',
+      type: 'group',
+      label: 'Mixed',
+      members: ['n3', 'k1'],
+      by: 'you',
+      createdAt: Date.now(),
+    };
+    __emit('boardels');
+  }, sid);
+  await p.waitForSelector('svg.board .drag[data-id="g2"]');
+  await menuPick('g2', 'Break down…');
+  await p.waitForFunction(() => /Only text notes/.test(document.querySelector('#toast').textContent));
+  console.log(
+    'mixed refused',
+    await p.evaluate(() => !!__store.boardels.k1 && !document.querySelector('dialog[open]')),
+  );
+  await p.evaluate(() => {
+    delete __store.boardels.g2;
+    __emit('boardels');
+  });
   // Break down sends the text to a workspace's Inbox, and the scratch note goes
   await p.click('#scrSide a:text-is("Scratch notes")');
   await p.waitForSelector('svg.board .drag[data-id="n3"]');

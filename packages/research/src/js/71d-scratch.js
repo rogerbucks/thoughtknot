@@ -161,7 +161,8 @@ function scrSuggest(ids,opts){
 function scratchBreakDown(ids){
  var cl=scrClosure(ids||[]),texts=[];
  Object.keys(cl.set).forEach(function(id){var e=scrEl(id);if(e&&e.type==='note'&&e.text)texts.push(String(e.text))});
- if(!texts.length){toast('Only text notes can be broken down. File pictures and drawings instead.');return}
+ var other=Object.keys(cl.set).filter(function(id){var e=scrEl(id);return !e||(e.type!=='note'&&e.type!=='group')}).length;
+ if(other||!texts.length){toast('Only text notes can be broken down. File pictures, drawings and items instead, or pick only the notes.');return}
  var ws=S.topics.filter(function(t){return !t.scratch&&canChange(t)});if(!ws.length){toast('Make a workspace first: its Inbox breaks the note down.');return}
  openForm('Break down',[{id:'to',label:'Into the Inbox of',type:'select',options:ws.map(function(t){return [t.id,t.name]}),hint:'Claude takes the text apart into pages, items, questions and to-dos there. The scratch note goes; Undo brings it back.'}],'Send to Inbox',function(v){
   var t=ws.find(function(x){return x.id===v.to});if(!t)throw new Error('Pick a workspace.');

@@ -19,6 +19,7 @@ new board Empty page board | true | link removed
 undone page 2
 archived  2 unfiled | nudge gone true
 back  3 unfiled
+mixed refused true
 inbox t1 | scratch | new | Old idea to keep
 break down undone true
 kept  4 unfiled
