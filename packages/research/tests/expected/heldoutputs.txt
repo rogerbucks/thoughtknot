@@ -1,0 +1,7 @@
+written [["Executive brief",["i2"],false]]
+label ["Current","internal: from Obsidian"]
+copy Kept internal: it uses 1 item from Obsidian not cleared for sharing. Clear it under Data sources first.
+after clearing ["Out of date","internal"]
+rebuilt [["Executive brief",["i2"],true]]
+label ["Current","publishable"]
+errors []

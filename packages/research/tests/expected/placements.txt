@@ -1,0 +1,10 @@
+made 14
+main Ideas, Cluster< | pn1@Cluster* pn2@Ideas* pn3@Cluster* pim@Ideas* pi1@Ideas
+second Ideas, Cluster< | pn1@Cluster pn2@Ideas pn3@Cluster pim@Ideas pi1@Ideas
+again 0
+undo left 0 0
+note gone 0 0
+third level refused: Sections go at most two levels deep. Use a sub-page instead.
+no page refused: A placement must name its page.
+page gone 0 Ideas, Cluster< | pn1@Cluster* pn3@Cluster* pim@Ideas* pi1@Ideas
+errors none
