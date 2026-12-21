@@ -25,7 +25,7 @@ bottom bar at the bottom 0
 touch targets at least 44 px true
 menu opens with search first tkMenuQ
 menu holds View this page as, Board, Outline, Slides, Graph, Go to, Home, Capture, Boards, Check, Ask Claude, Boards in Test topic, Security, Suppliers, Settings, Show labels on all buttons
-view this page as Graph Board
+the menu switches the view to Graph
 labels from the menu 2
 no sideways scroll true
 errors []

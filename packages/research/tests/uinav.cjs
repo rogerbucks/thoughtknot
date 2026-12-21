@@ -117,7 +117,8 @@ const fs = require('fs');
     await p.$$eval('#tkPal .tk-palask .tk-pallab', (x) => x.map((e) => e.textContent).join()),
   );
   await p.keyboard.press('Escape');
-  await p.evaluate(() => localStorage.setItem('rb.labels', '1'));
+  // set before the page loads, so no write from the page being left can race it
+  await p.addInitScript(() => localStorage.setItem('rb.labels', '1'));
   await p.goto('file://' + OUT + '/index.html#overview');
   await p.reload();
   await loaded(p);
@@ -180,7 +181,8 @@ const fs = require('fs');
   );
   await p.click('#tkSheet .tk-segbtn[data-mode="graph"]');
   await p.waitForFunction(() => !document.querySelector('#tkSheet[open]'));
-  console.log('view this page as Graph', await p.$eval('#tkTop .tk-sub', (e) => e.textContent));
+  await p.waitForFunction(() => document.querySelector('#tkTop .tk-sub').textContent === 'Graph');
+  console.log('the menu switches the view to', await p.$eval('#tkTop .tk-sub', (e) => e.textContent));
   await p.click('#tkMenuBtn');
   await p.waitForSelector('#tkSheet[open]');
   await p.check('#tkMenuLabels');
