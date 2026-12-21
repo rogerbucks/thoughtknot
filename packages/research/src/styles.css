@@ -194,6 +194,11 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 .inkprev .row{align-items:center;gap:8px;margin:4px 0}
 .inkprev input[type=text]{flex:1;min-width:10em}
 .provl{list-style:none;padding:0;margin:4px 0}.provl>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
+.verdel{background:#fee2e2;color:#7f1d1d}
+.verins{background:#dcfce7;color:#14532d}
+td.vercell{white-space:pre-wrap;vertical-align:top;max-width:28rem;overflow-wrap:anywhere}
+tr.verchg td:first-child{font-weight:600}
+.verlist li,.binlist li{padding:6px 0;border-bottom:1px solid #E2E2DF}
 /* context menu (right-click or long-press) */
 .ctxmenu{position:fixed;z-index:50;min-width:12rem;max-width:20rem;padding:4px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.18);display:flex;flex-direction:column}
 .ctxmenu .ctxi{all:unset;box-sizing:border-box;padding:7px 10px;border-radius:5px;cursor:pointer;font:inherit}
@@ -290,8 +295,3 @@ body.cf-lean.nav-port .pcanvas .boardwrap svg{width:100%;height:100%}
 body.cf-lean main:has(.pcanvas){max-width:none}
 body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap{height:calc(100dvh - 330px);min-height:360px}
 body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap svg{width:100%;height:100%}
-.verdel{background:#fee2e2;color:#7f1d1d}
-.verins{background:#dcfce7;color:#14532d}
-td.vercell{white-space:pre-wrap;vertical-align:top;max-width:28rem;overflow-wrap:anywhere}
-tr.verchg td:first-child{font-weight:600}
-.verlist li,.binlist li{padding:6px 0;border-bottom:1px solid #E2E2DF}
