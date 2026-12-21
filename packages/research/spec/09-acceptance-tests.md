@@ -8,6 +8,8 @@ Automated. Each test drives the built app in a real browser over a stand-in for 
 
 <!-- acceptance-tests -->
 
+Static. The app's script is checked as one piece, because all its parts share one scope. No name may be declared twice, since the second silently replaces the first everywhere. No undeclared name may be used.
+
 Manual, in the real runtime (at each release): AI calls (search, verify, review, rule check, @Claude), live embeds, presence with a second person, private storage and the shared copy (checked once on 20 December 2026 with test pages: private write and read work, listing other people's storage is refused, an embedded copy saves what it is sent and acknowledges it), Back and Forward inside the Claude frame.
 
 ## Standards that apply

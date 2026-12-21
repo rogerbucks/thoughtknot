@@ -41,7 +41,7 @@ function mergePlan(bid){
 /* ---------- carrying out a plan, with a log for Undo ---------- */
 function runOps(ops,label){
  var was=S.opsLabel;S.opsLabel=label||'workspace change';
- return journaled(label||'workspace change',ops,runOpsNow).then(function(x){S.opsLabel=was;return x},function(e){S.opsLabel=was;throw e});
+ return journaled(label||'workspace change',revOps(ops),runOpsNow).then(function(x){S.opsLabel=was;return x},function(e){S.opsLabel=was;throw e});
 }
 function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse */
@@ -52,7 +52,7 @@ function runOpsNow(ops){
 /* provenance never blocks or breaks a change */
 function provSafe(op,undo){try{if(typeof provOp==='function')provOp(op,undo)}catch(e){if(window.console)console.warn('provenance',e&&e.message)}}
 function undoOps(log){
- var back=log.slice().reverse().map(function(op){return op.undo});
+ var back=revUndos(log);
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(r){provSafe(u,true);return r})});
 }
 function moveOps(list,fromT,toT,toHome,extra){
