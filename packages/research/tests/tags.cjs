@@ -215,8 +215,9 @@ const fs = require('fs');
     __store.topics.v1 = { name: 'Security terms', createdAt: 3, vocab: { sourceKind: 'own', version: '1' } };
     __emit('topics');
     document.activeElement.blur();
-    location.hash = '#tags';
   });
+  // the routed goto re-sets the hash if a late render from the last step replaces it
+  await p.goto('file://' + OUT + '/index.html#tags');
   await p.waitForSelector('#taglist li[data-tag="evidence"]');
   await p.click('#taglist li[data-tag="evidence"] button:text-is("Make a term")');
   console.log(
