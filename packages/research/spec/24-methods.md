@@ -48,7 +48,7 @@ Claude reads the methods with `get_methods` before research and is told to follo
 | --- | --- | --- |
 | `get_methods` | Each method's name, kind, role, progress and steps (number, text, state, evidence, confirmed). | |
 | `use_method` | Starts using an existing item as a method; marked added by Claude. | The item does not exist, is not a method kind, or is already in use. |
-| `draft_steps` | Drafts steps for a method in use that has none, as Claude's. | The method already has steps (the person edits them). |
+| `draft_steps` | Drafts steps for a method in use that has none, as Claude's. It sees a change saved just before, even before the page redraws. | The method already has steps (the person edits them). |
 | `record_step` | Sets a step to done, open or not applicable, with evidence, as Claude's and not checked. | Done without evidence; the step was confirmed by a person. |
 
 **Must:** Claude cannot confirm a step. The save check refuses any write by someone other than the person that confirms a step not already confirmed. It says "Only a person can confirm a step.", whatever route the write takes.

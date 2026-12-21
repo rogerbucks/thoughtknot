@@ -222,11 +222,16 @@ function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(funct
 /* pages: reorder blocks, and take one off the page with Undo */
 function moveBlock(pg,cid,dir){var l=(pg.containers||[]).slice(),i=l.indexOf(cid),j=i+dir;if(i<0||j<0||j>=l.length)return;l.splice(i,1);l.splice(j,0,cid);patch('pages',pg.id,{containers:l}).catch(handleErr)}
 function hideBlock(pg,cid){var was=(pg.containers||[]).slice();patch('pages',pg.id,{containers:was.filter(function(x){return x!==cid})}).then(function(){toastUndo('"'+cName(cid)+'" is off this page. It still exists under Containers.',function(){return patch('pages',pg.id,{containers:was})})}).catch(handleErr)}
+/* A nudge starts from the stored record, not the drawn box. A save can land before the board redraws, and a nudge
+ from the drawn place would then undo the move before it. */
+function kbFrom(b){var r=null;if(b.kind==='note'&&typeof recNow==='function')r=recNow('boardels',b.o.id);
+ else if(b.kind==='item')r=(S.lay||[]).find(function(l){return l.id===lkey(b.o.id,MAIN)});
+ return r&&typeof r.x==='number'&&typeof r.y==='number'?{x:r.x,y:r.y}:{x:b.x,y:b.y}}
 /* keyboard: the single-pointer and no-pointer alternative to dragging (WCAG 2.5.7, 2.1.1) */
 document.addEventListener('keydown',function(e){
  if(S.view!=='map'||!S.sel||dlg.open||S.dragging||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target&&e.target.tagName)||''))return;
  var b=boxOf(S.sel,MAIN);if(!b||b.kind==='group')return;
  var st=e.shiftKey?1:8,dx={ArrowLeft:-st,ArrowRight:st}[e.key]||0,dy={ArrowUp:-st,ArrowDown:st}[e.key]||0;
- if(dx||dy){e.preventDefault();moveBox(b.o.id,b.kind,Math.max(0,b.x+dx),Math.max(0,b.y+dy),MAIN).catch(handleErr);return}
+ if(dx||dy){e.preventDefault();var at=kbFrom(b);moveBox(b.o.id,b.kind,Math.max(0,at.x+dx),Math.max(0,at.y+dy),MAIN).catch(handleErr);return}
  if(e.key==='Enter'||e.key==='F2'){var g=document.querySelector('#view .drag[data-id="'+S.sel+'"]');if(g){e.preventDefault();inlineEdit(g.closest('svg'),S.sel,MAIN)}}
 });
