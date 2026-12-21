@@ -82,7 +82,8 @@ const fs = require('fs');
     __store.pages = { pg1: { topic: 't1', name: 'Findings' }, pg2: { topic: 't1', name: '.Notes' } };
     ['topics', 'items', 'relations', 'pages'].forEach(__emit);
   });
-  await o.waitForTimeout(300);
+  // the seeded page has been drawn into the workspace once the navigator lists it
+  await o.waitForFunction(() => /Findings/.test(document.body.textContent));
   await o.click('#shareBtn');
   await o.waitForSelector('#ns_q');
   await o.fill('#ns_q', 'Sa');
@@ -104,6 +105,7 @@ const fs = require('fs');
   );
   const man = await o.evaluate(() => Object.values(__store['shares/u2/meta'])[0]);
   console.log('manifest', man.role, man.client, JSON.stringify(man.left));
+  await o.waitForFunction(() => document.querySelector('#shareBtn').textContent !== 'Private');
   console.log('label', await o.textContent('#shareBtn'));
   // the person opens the app: they see only their copy
   const g = await page('u2');
@@ -116,6 +118,7 @@ const fs = require('fs');
   await carry(o, g, 'shares/u2/');
   await g.goto('file://' + OUT + '/index.html#pages-tt1-ppg1');
   await g.waitForSelector('.cmstrip');
+  await g.waitForFunction(() => document.querySelector('#shareBtn').textContent === 'Shared with you');
   console.log('guest label', await g.textContent('#shareBtn'));
   console.log('guest sees the app-wide area', /Everyone area/.test(await g.textContent('body')));
   await g.click('.cmstrip button:text-is("Comment on this page")');
@@ -169,11 +172,14 @@ const fs = require('fs');
   await o.waitForFunction(() => Object.values(__store['shares/u2/meta'])[0].role === 'viewer');
   const before = (await keys(g, 'inbox/u2/ops')).split(',').length;
   await carry(o, g, 'shares/u2/');
-  await g.waitForTimeout(300);
+  // the person's app has read the new role once its Share dialog names it
+  await g.click('#shareBtn');
+  await g.waitForFunction(() => / as viewer\./.test(document.querySelector('dialog').textContent));
+  await g.keyboard.press('Escape');
   await g.click('.cmstrip button:text-is("Comment on this page")');
   await g.fill('#f_cmtext', 'One more');
   await g.click('dialog button[type=submit]');
-  await g.waitForTimeout(300);
+  await g.waitForFunction(() => !!document.querySelector('dialog .ferr')?.textContent);
   console.log(
     'viewer refused',
     JSON.stringify(await g.textContent('dialog .ferr')),
