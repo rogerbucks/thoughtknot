@@ -1,0 +1,45 @@
+numbered marker [
+  '| Cloud guide [1] | document | official | Agency |',
+  '| NIST CSF (CSF) [2] | framework | not checked |  |'
+]
+numbered relation marker true
+numbered reference - [1] “Cloud security guide,” Agency, 2023. [Online]. Available: https://example.com/guide [Retracted; source not checked]
+retracted and not checked flagged true
+sources list replaced by references true
+obsidian source left out true
+author-date marker true
+apa reference - Smith, A. J., & Jones, S. (2024). The cybersecurity framework 2.0. NIST. https://doi.org/10.6028/nist.cswp.29
+footnote markers [
+  '| Cloud guide[^1] | document | official | Agency |',
+  '| NIST CSF (CSF)[^2] | framework | not checked |  |',
+  '- NIST CSF — maps to → Cloud guide (my link)[^3]',
+  '[^1]: “Cloud security guide,” Agency, 2023. [Online]. Available: https://example.com/guide [Retracted; source not checked]',
+  '[^2]: A. J. Smith and S. Jones, “The cybersecurity framework 2.0,” NIST, 2024. [Online]. Available: https://doi.org/10.6028/nist.cswp.29',
+  '[^3]: “example.net,” [Online]. Available: https://example.net/mapping'
+]
+no notes heading in markdown true
+none keeps sources list true
+bibtex ["@article{smith2024cybersecurity,","  author = {Smith, Alex J. and Jones, Sam},","  title = {{The cybersecurity framework 2.0}},","  journal = {NIST},"]
+bibtex misc with note true
+ris ["TY  - JOUR","AU  - Smith, Alex J.","AU  - Jones, Sam","TI  - The cybersecurity framework 2.0"]
+docx Test topic.docx parts 8 bad xml []
+docx footnote refs 3 notes 3
+docx table and headings true
+docx leaves out obsidian true
+pptx Test topic.pptx slides 5 bad xml []
+pptx title slide true
+pptx references slide true
+pdf Test topic.pdf %PDF-1.4 pages 1 eof true missing 0
+pdf text [
+  '([1]) Tj',
+  '([2]) Tj',
+  '([3]) Tj',
+  '(References) Tj',
+  '([1]) Tj',
+  '([2]) Tj',
+  '([3]) Tj'
+]
+pdf leaves out obsidian true
+saved ["Test topic.docx","Test topic.pptx","Test topic.pdf","Test topic references.zip"]
+style saved author-date
+errors []

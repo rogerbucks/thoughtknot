@@ -29,6 +29,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 27 rules tools | Rule order, contradiction check, one-click fix. |
 | 31 links | Links to other Claude artifacts, Docs and pages. |
 | 33 sharing | Private storage per person, the Share dialog, moving old shared data, and the shared copy for named people. |
+| 34a cite, 34b office | Citations in every export (numbered, author-date, footnotes), the reference list and BibTeX, RIS and CSL-JSON files; Word, PDF and slides built in the page from the export blocks (spec/33). 34a wraps `xBlocks`, `toMd`, `toHtml`, `toText` and `toCsv`. |
 | 35 workspaces | Split part of a workspace into a new one, merge workspaces, with preview and Undo (stream F). |
 | 36 model | The data model as data: kinds, verbs with meanings and inverses, mapping strengths, the get_model tool, relationship warnings, typed field sets per kind, element properties (YAML-style, with table columns through tableCols in 37) and decision records (stream O). |
 | 37 box edit | Box sizes, snap magnets, resize, fit to content, inline editing, drag modifier keys, Undo toasts, table, list and Kanban editing (stream D). |
