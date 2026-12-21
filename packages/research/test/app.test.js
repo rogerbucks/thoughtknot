@@ -250,6 +250,65 @@ describe('the research app', () => {
     const zip = vt.vtZip([{ path: 'a.md', text: 'x' }]);
     assert.deepEqual([...zip.slice(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
   });
+  test('named sharing builds each copy and checks each change on its own (spec/37)', () => {
+    const src = readFileSync(join(HERE, 'src/js/33a-grants.js'), 'utf8');
+    const ns = new Function(`${src}; return { nsProject, nsCheckOp, nsCan, NS_RULES };`)();
+    const g = { id: 'g1', person: 'u2', ws: 't1', role: 'editor', client: 'c1' };
+    const cands = [
+      { c: 'topics', o: { id: 't1', name: 'W', instance: { url: 'https://x' } } },
+      { c: 'items', o: { id: 'a', topic: 't1', name: 'A', status: 'official', vault: { path: 'p' } } },
+      { c: 'items', o: { id: 'h', topic: 't1', name: 'Held' } },
+      { c: 'items', o: { id: 'o', topic: 't2', name: 'Other client' } },
+      { c: 'relations', o: { id: 'r', topic: 't1', from: 'a', to: 'z' } },
+      { c: 'pages', o: { id: 'p1', topic: 't1', name: '.Plan' } },
+      { c: 'plans', o: { id: 'pl', topic: 't1', action: 'x' } },
+    ];
+    const pr = ns.nsProject(g, cands, { held: (c, o) => o.id === 'h' });
+    const by = Object.fromEntries(pr.docs.map((d) => [d.c + '/' + d.id, d.data]));
+    assert.deepEqual(Object.keys(by).sort(), ['items/a', 'items/z', 'relations/r', 'topics/t1']);
+    assert.equal(by['topics/t1'].instance, undefined, 'a copy link never goes');
+    assert.equal(by['items/a'].vault, undefined, 'a vault path never goes');
+    assert.deepEqual(by['items/z'], {
+      topic: 't1',
+      name: 'Private item',
+      kind: 'locked',
+      locked: true,
+      status: 'not checked',
+    });
+    assert.deepEqual([pr.held, pr.internal, pr.walled, pr.locked], [1, 2, 1, 1]);
+    const have = by;
+    const ok = (op, gr = g) => ns.nsCheckOp({ grant: 'g1', at: 5, ...op }, gr, have);
+    assert.deepEqual(ok({ kind: 'edit', c: 'items', id: 'a', fields: { name: 'B', rev: 9, uid: 'x' } }).data, {
+      name: 'B',
+      status: 'not checked',
+    });
+    assert.match(ok({ kind: 'edit', c: 'items', id: 'a', fields: { status: 'official' } }).why, /trust label/);
+    assert.match(ok({ kind: 'edit', c: 'items', id: 'a', fields: { verifiedAt: 1 } }).why, /cannot set: verifiedAt/);
+    assert.match(ok({ kind: 'edit', c: 'items', id: 'z', fields: { name: 'mine' } }).why, /private/);
+    assert.match(ok({ kind: 'add', c: 'relations', id: 'n', fields: { from: 'a', to: 'z' } }).why, /outside the share/);
+    assert.match(ok({ kind: 'edit', c: 'topics', id: 't1', fields: { name: 'X' } }).why, /cannot be changed/);
+    assert.match(ok({ kind: 'edit', c: 'items', id: 'a', fields: { name: 'X' }, grant: 'g2' }).why, /another share/);
+    const viewer = { ...g, role: 'viewer' },
+      commenter = { ...g, role: 'commenter' };
+    assert.match(
+      ok({ kind: 'add', c: 'comments', id: 'c1', fields: { text: 'hi', target: 'a' } }, viewer).why,
+      /only view/,
+    );
+    const cm = ok({ kind: 'add', c: 'comments', id: 'c1', fields: { text: 'hi', target: 'a', uid: 'u9' } }, commenter);
+    assert.deepEqual(cm.data, { text: 'hi', target: 'a', topic: 't1', uid: 'u2', by: 'u2', createdAt: 5 });
+    assert.match(ok({ kind: 'edit', c: 'items', id: 'a', fields: { name: 'X' } }, commenter).why, /only comment/);
+    assert.match(ok({ kind: 'approve', c: 'items', id: 'a' }).why, /vocabulary owner/);
+    assert.deepEqual(ok({ kind: 'approve', c: 'items', id: 'a' }, { ...g, role: 'owner' }).data, {
+      vocabApproved: { by: 'u2', at: 5 },
+    });
+    assert.throws(() => ns.nsProject({ ...g, person: '' }, cands), /name a person/);
+    assert.equal(ns.nsCan('commenter', 'edit'), false);
+    assert.deepEqual(
+      ns.NS_RULES[0],
+      { path: '', read: 'admin', write: 'admin' },
+      'nobody below Editor reads the shared area',
+    );
+  });
   test("the board generator's unit tests pass", () => {
     execFileSync('python3', ['-m', 'unittest', '-q', 'test_rebuild'], { cwd: join(HERE, 'test'), stdio: 'pipe' });
   });

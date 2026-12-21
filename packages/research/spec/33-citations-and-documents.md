@@ -55,8 +55,10 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
   right-to-left or joined text carries its real text too, so copying and reading aloud give the right words.
 - **Fonts load on demand.** The fonts and the shaper sit beside the page in `pdf/`, about 26 MB, and load only when a
   PDF is saved. Nothing is fetched from another site. Only the fonts a document needs are loaded, and only the
-  letters it uses are embedded. Characters no font covers, such as emoji, show as "?" and keep their real text. The
-  save message says how many there were.
+  letters it uses are embedded. Characters no font covers, such as emoji, show as "?" and keep their real
+  text. The save message says how many there were.
+- **A pack anyone can check.** The pack is rebuilt from pinned sources, and `pdf-pack-sums.json` records the SHA-256
+  of each file. The pack script writes nothing unless every file matches, so a publisher can check the upload.
 - **A primary font.** `pdf-fonts.json` can name a primary font, with its files, SHA-256 and licence. It goes first,
   so it draws every character it has, and the Noto fonts draw the rest. Word and slides name it as the document
   font. They do not embed it, so a reader without it installed sees their own font. The font needs a record in

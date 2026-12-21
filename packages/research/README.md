@@ -37,7 +37,7 @@ Overview, Map, Master data, Research, Ask Claude, Review, .Plan, .Rules, How it 
 
 ## Run it
 
-Build with `node build.mjs` (see GUIDE.md), then publish `app/index.html` as a Claude artifact with capabilities `{"db": {}, "sample": {"webSearch": true}, "user": {"scopes": ["profile"]}}`.
+Build with `node build.mjs` (see GUIDE.md), then publish `app/index.html` as a Claude artifact with capabilities `{"db": {}, "sample": {"webSearch": true}, "user": {"scopes": ["profile"]}}`. The `db` rules for named sharing are in spec/37.
 
 ## Origin
 

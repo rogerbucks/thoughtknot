@@ -195,7 +195,13 @@ function rowLinks(rows) {
     return (
       byId[t] ||
       rows.find(function (r) {
-        return String(r.title).toLowerCase() === String(t).toLowerCase() || (r.rec.ref && r.rec.ref === t);
+        var lt = String(t).toLowerCase();
+        return (
+          [r.title, r.rec.name, r.rec.action].some(function (x) {
+            return x && String(x).toLowerCase() === lt;
+          }) ||
+          (r.rec.ref && r.rec.ref === t)
+        );
       })
     );
   };
@@ -220,11 +226,12 @@ function rowLinks(rows) {
   return out;
 }
 /* ---------- writing back: one change, with Undo ---------- */
-function roleFields(row, role, value) {
+/* fixed: a field named outright ('own:impact', 'f:<field id>' or 'p:<property>'), for views that edit any field */
+function roleFields(row, role, value, fixed) {
   var rec = row.rec,
     c = row.ref.c,
-    cur = roleOf(rec, role, c),
-    src = cur ? cur.src : ROLE_OWN[role] ? 'own:' + ROLE_OWN[role] : 'p:' + role,
+    cur = fixed ? null : roleOf(rec, role, c),
+    src = fixed || (cur ? cur.src : ROLE_OWN[role] ? 'own:' + ROLE_OWN[role] : 'p:' + role),
     o = {};
   if (row.endCalc && role === 'end') src = 'own:due';
   if (src.indexOf('own:') === 0) o[src.slice(4)] = value;
@@ -248,7 +255,7 @@ function setRoles(changes, label) {
     if (isDate && ch.value && !isoOk(ch.value))
       throw new Error('Dates are written as year-month-day, for example 2027-01-31.');
     var x = by[k] || (by[k] = { row: ch.row, f: {} });
-    x.f = mergeFields(x.f, roleFields(x.row, ch.role, ch.value));
+    x.f = mergeFields(x.f, roleFields(x.row, ch.role, ch.value, ch.src));
   });
   var ops = Object.keys(by).map(function (k) {
     var x = by[k],
@@ -332,6 +339,46 @@ function pageModesFor(pg) {
         return [k, PMODE_VIEW[k].label, PMODE_VIEW[k].icon];
       }),
   );
+}
+/* icons for the planning views, on the 24 px grid of the interface kit */
+var PV_ICONS = {
+  timeline: 'M3 12h18M6 8v8M12 6v12M18 9v6',
+  gantt: 'M4 4h8v3H4zM8 10h10v3H8zM6 16h8v3H6z',
+  matrix: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  flow: 'M3 9h5v6H3zM16 9h5v6h-5zM8 12h8M13 9l3 3l-3 3',
+};
+/* the view switch rows for a page: the interface's own names for the fixed views, then each view that fits */
+function uiModesFor(pg) {
+  Object.keys(PV_ICONS).forEach(function (k) {
+    if (!ICONS[k]) ICONS[k] = PV_ICONS[k];
+  });
+  return pageModesFor(pg).map(function (m) {
+    var own = UI_MODES.find(function (u) {
+      return u[0] === m[0];
+    });
+    return own || m;
+  });
+}
+/* the desktop bar shows three views; the rest, such as the planning views that fit, sit in one list */
+function uiMoreViews(pg, rest) {
+  var cur = pmodeOf(pg.id),
+    s = h(
+      'select',
+      { class: 'tk-more', 'aria-label': 'More views' },
+      h('option', { value: '', text: 'More views' }),
+      rest.map(function (m) {
+        return h('option', { value: m[0], text: m[1] });
+      }),
+    );
+  s.value = rest.some(function (m) {
+    return m[0] === cur;
+  })
+    ? cur
+    : '';
+  s.addEventListener('change', function () {
+    if (s.value) setPmode(pg.id, s.value);
+  });
+  return s;
 }
 /* a planning view that does not fit says why, and how to make it fit */
 function noFit(label, why) {

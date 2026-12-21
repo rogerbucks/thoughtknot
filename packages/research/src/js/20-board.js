@@ -15,20 +15,30 @@ function boxOf(id,c){
  var gr=EL.find(function(e){return e.id===id&&e.type==='group'});if(gr)return groupBox(gr,c);
  return null;
 }
+/* the first free grid place. Each box is filed under the bands of rows it can block.
+ A place is then checked only against the boxes in its band, not against every box on the board.
+ A list that only grows (placeItems adds to it) keeps its bands, and the grid places already found taken. */
+var SLOTS=new WeakMap();
 function freeSlot(taken,near){
- var x0=near?near.x+near.w+60:24,y0=near?near.y:24;
- for(var r=0;r<60;r++)for(var c=0;c<8;c++){var x=near?x0+c*(NW+40):24+c*(NW+60),y=near?y0+r*(NH+24):24+r*(NH+24);
-  if(!taken.some(function(b){return x<b.x+b.w+20&&x+NW+20>b.x&&y<b.y+b.h+16&&y+NH+16>b.y}))return {x:x,y:y}}
+ var x0=near?near.x+near.w+60:24,y0=near?near.y:24,B=NH+24,st=SLOTS.get(taken);
+ if(!st||st.n>taken.length){st={band:{},n:0,from:0};SLOTS.set(taken,st)}
+ for(;st.n<taken.length;st.n++){var b=taken[st.n];for(var k=Math.floor((b.y-NH-16)/B),hi=Math.floor((b.y+b.h+16)/B);k<=hi;k++)(st.band[k]=st.band[k]||[]).push(b)}
+ for(var i=near?0:st.from;i<480;i++){var r=Math.floor(i/8),c=i%8,x=near?x0+c*(NW+40):24+c*(NW+60),y=near?y0+r*(NH+24):24+r*(NH+24);
+  if(!(st.band[Math.floor(y/B)]||[]).some(function(b){return x<b.x+b.w+20&&x+NW+20>b.x&&y<b.y+b.h+16&&y+NH+16>b.y})){if(!near)st.from=i;return {x:x,y:y}}}
+ if(!near)st.from=480;
  return {x:24,y:24+taken.length*80};
 }
 function allBoxes(except,c){c=c||MAIN;var out=[];itemsIn(c).forEach(function(i){if(i.id!==except&&(layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]))out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.type==='note'&&e.id!==except&&inC(e,c))out.push(boxOf(e.id,c))});(S.resv[c.cid]||[]).forEach(function(r){if(now()-r.t<60000)out.push(r)});return out}
 function reserve(c,p,w,h){(S.resv[c.cid]=S.resv[c.cid]||[]).push({x:p.x,y:p.y,w:w,h:h,t:now()})}
 /* every item gets a saved place once, so nothing shifts when something new arrives */
 function placeItems(c){
+ var taken=null;
  itemsIn(c).forEach(function(it){
   var k=lkey(it.id,c);if(layOf(it.id,c)||S.tmpPos[k])return;
-  var nn=it.fromNote&&EL.find(function(e){return e.id===it.fromNote&&inC(e,c)}),near=nn?boxOf(nn.id,c):null,p=freeSlot(allBoxes(it.id,c),near);
-  S.tmpPos[k]=p;
+  // the boxes are listed once per pass, and each new place joins the list
+  taken=taken||allBoxes(it.id,c);
+  var nn=it.fromNote&&EL.find(function(e){return e.id===it.fromNote&&inC(e,c)}),near=nn?boxOf(nn.id,c):null,p=freeSlot(taken,near);
+  S.tmpPos[k]=p;taken.push(boxOf(it.id,c));
   if(S.db)put('layout',k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'}).catch(function(){});
  });
 }
