@@ -1,0 +1,187 @@
+---
+covers: "The page, element and view model: Content, Placement and Presentation layers, the terms, links across workspaces, the property grid and the migration from boards and containers."
+---
+
+# Page, element and view model
+
+**Planned.** This file describes the model the app moves to. Until each part is built, spec/02, spec/05, spec/06 and
+spec/07 describe the app as built. Each part below says **Planned** until it ships.
+
+A view never changes content. Every view reads three layers, and each layer has one owner and one change rule.
+
+| Layer | Holds | Kept per | A change shows in |
+| --- | --- | --- | --- |
+| Content | Elements, their representations, relations and links | Workspace | Every view of every page |
+| Placement | Which elements a page includes, its sections, reading order and Live lists | Page | Every view of that page |
+| Presentation | Recipes, layouts, decorations and connectors | Page and view | That view of that page only |
+
+## Terms
+
+| Term | Meaning |
+| --- | --- |
+| Workspace | One research subject. The only word the interface uses for it. |
+| Map | The workspace's Graph view: pages, themes and key items as nodes, with clusters to open. It does not show every element. |
+| Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. |
+| Inbox | A built-in private workspace per person for captures and notes not filed yet. |
+| Representation | Another form of an element, such as the words in an image, alt text, recognised ink text or layout boxes. |
+| Relation | A research claim between two elements, with source, trust status and meaning. |
+| Link | A relation whose target may be in another workspace. |
+| Page | An element that places other elements in sections and in one reading order. |
+| Placement | One element on one page, with its section and its place in the reading order. |
+| Section | A named part of a page, at most two levels deep. |
+| Live list | A saved query placed on a page. Shown as a table, it is the property grid. |
+| View | A way to show a page: Canvas, Document, Outline, Slides, Graph, Table, Kanban, Timeline and others that fit the data. |
+| Canvas | The free-form view, where things sit by position. |
+| Recipe | A page's instructions for one view. |
+| Layout | Where each placement sits in one view. |
+| Decoration | A graphic that belongs to one view only. |
+| Connector | A decoration with two ends: an arrow drawn in one view. |
+
+The words topic, board (for the subject), whiteboard mode, board container, group and view container are retired from
+the interface. Stored field names may keep their old spelling behind the new words.
+
+## Content
+
+- **Elements.** Notes and items are one thing: an element. Every element has text, an optional kind, typed fields,
+  free properties, tags and one provenance log (spec/15).
+- **Kind brings research checks.** An element with a kind (standard, claim, person and so on) joins the research
+  checks, trust labels and Master data. An element with no kind is a plain note.
+- **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
+- **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
+  a typed field with that role, then a property.
+- **One record, many places.** An element lives once, in its home workspace. Another page or workspace places it or
+  links to it, and never copies it.
+- **Representations.** Each one records its form, its value and its status: not checked, my link or official. It
+  also records who made it, when, and a fingerprint of the original it was read from.
+- **Out of date.** When the original changes, a representation read from the old one says so, and a person can read
+  it again. Only a person's Confirm makes a representation official.
+- **Each view picks a form.** Canvas and Slides show the picture. Document shows the picture with its caption. Search
+  reads the words. A screen reader reads the alt text.
+- **Relations** hold meaning only. They stay in the workspace, with source and trust, and show in Graph and the Map.
+
+### Links across workspaces
+
+- Any element, page or workspace can link to any other, in this workspace or another. The target lists its backlinks.
+- A link is typed with a verb from the workspace's model, and keeps provenance like any relation.
+- **No leaks.** A reader who cannot see the target sees a locked placeholder, "Private item", with no name, text or
+  properties. Sharing content never shares the private targets it links to.
+- **The Obsidian hold applies.** Content from Obsidian is not shown through a link to anyone but its owner until the
+  owner clears it (spec/19).
+- **Deleted targets.** A link to a deleted element shows as broken. Restoring the element from the recycle bin
+  mends the link (spec/31).
+
+## Placement
+
+- **A page is an element** of kind page. It has properties and typed fields, can link to other pages, and is a node
+  on the Map. A page's properties may hold its colour palette, which the Canvas and Slides views use.
+- **Placements.** Placing an element on a page adds a placement and leaves the element unchanged. The same element on
+  two pages has two placements and one record.
+- **Remove and delete.** Remove from page takes away one placement. Delete everywhere removes the element, every
+  placement, and its layouts, decorations and connectors, as one journaled change with Undo (spec/12). When an
+  element sits on more than one page, its menu offers Remove from this page first.
+- **Home page.** A note written on a page has that page as its home. Moving or deleting the page takes its homed notes
+  with it, so nothing is left on no page.
+- **Reading order.** Each page has one reading order of its sections and placements. Document, Outline, Slides, the
+  Obsidian note and assistive technology use it.
+- **Sections** are named parts of a page, at most two levels deep. Deeper structure becomes sub-pages. Canvas draws a
+  section as a frame, Document as a heading and Slides as a slide.
+- **Live lists.** A Live list saves a scope, filters, a sort and columns. The scope is this page, this page and its
+  sub-pages, the workspace, or every workspace the reader can see. Its rows are worked out each time, not placed. Pin a row to make
+  it a placement.
+
+### The property grid and search
+
+- A Live list shown as Table is the property grid. Each cell edits the element's own field or property, so each edit
+  is a content change with provenance.
+- Columns show typed fields first, then properties, then tags. A change to many rows runs as one journaled change with
+  Undo.
+- Search adds property filters to word search, such as kind is standard, status is not checked, tag is cloud, or due
+  before a date. It uses the same four scopes as today (spec/07).
+- Save as Live list turns a search into a Live list that can be placed on any page.
+- Pages are elements, so a Live list of pages shows every page with its properties.
+
+## Presentation
+
+- **Recipes.** A recipe holds a page's instructions for one view, stored as settings. Examples: one slide per section,
+  titled from the section name; Kanban columns from the status field; Timeline from the start and end fields.
+- **A recipe can hold a hint for Claude** in plain words. Claude's arrangement writes layout only, marked as Claude's,
+  and never changes content.
+- **Which views are offered.** A recipe names the fields its view needs. A view is offered only when the page's
+  elements have them, and otherwise says which field is missing.
+- **Layouts.** A layout keeps where each placement sits in one view: position and size on Canvas, slide and region in
+  Slides, collapsed or open in Document. A placement with no layout yet is placed from the recipe and the reading
+  order, so new content never breaks a view.
+- **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
+  strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
+- **Make this a note** turns a decoration into an element when it starts to carry meaning.
+- **Connectors** are arrows drawn in one view. **Make a relation** turns one into a relation, which starts as not
+  checked and asks for a source.
+- **Light history.** Changes to recipes, layouts and decorations keep a short history with Undo. They do not join the
+  sign-off list.
+
+### Which edits change what
+
+| Action | Changes | Seen in |
+| --- | --- | --- |
+| Edit text, a field or a property | The element | Every view of every page |
+| Highlight text inside a note | The element's text markup | Every view |
+| Reorder in Document or Outline | The page's reading order | Document, Outline, Slides, the Obsidian note |
+| Drag on Canvas, or move to another slide | That view's layout | That view only |
+| Add a slide title, frame or shape | A decoration | That view only |
+| Move a card to another Kanban column | The element's field the column comes from, with Undo | Every view |
+
+A drag on Canvas never changes the reading order. **Set reading order from canvas** is an explicit action with Undo.
+No move in any view marks anything official.
+
+### Document and Outline
+
+Document and Outline are two views of the same reading order. Document shows each element in full, as prose with its
+pictures. Outline shows section headings and element names as a tree that opens and closes. Opening and closing a
+branch is a view choice for one person and changes no data.
+
+## The Inbox workspace
+
+- **One per person, built in and private.** Captured thoughts and notes not filed yet live there. It is never shared,
+  and Share is refused there.
+- **A workspace like any other.** Search, tags, links, the recycle bin and provenance work there unchanged.
+- **File into** moves elements to a workspace, page or section, in one journaled change with Undo. Breaking down a
+  capture files what it makes the same way (spec/11).
+- It is listed at the top of the side bar, apart from the research workspaces, with its count of unfiled elements.
+
+## Migration from boards and containers
+
+**Planned.** Each step runs once per workspace as one journaled change, after a backup (spec/18). Running a step again
+changes nothing.
+
+1. **Words.** The interface uses the terms above. No data moves.
+2. **Placements and sections.** Each board container becomes a section of each page that shows it. Its notes, images
+   and ink become placements there, with the first page as their home. Groups become sections; groups nested deeper
+   than two levels become frame decorations.
+   Current build: the set-up exists and keeps the board containers beside the new records. A group inside a group
+   stays in its outer section. Views do not read placements yet.
+3. **Live lists.** Table, list, Kanban and spatial containers become Live lists. Their filter, row order, hidden rows
+   and size carry over.
+4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
+   become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
+   relations on their own.
+5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
+   Recognised ink text joins them.
+6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
+   keeping its id, trust status, fields and provenance. A note that pointed to an item merges into it only when the
+   person chooses; otherwise both stay and a relation joins them.
+7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
+   and history.
+
+After each step the Orphans view (spec/07) also lists placements with no element and layouts with no placement. Each
+step has tests that check no orphans, a second run that changes nothing, and Undo.
+
+## Standards that apply
+
+Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
+
+- Canvas layout and connectors: JSON Canvas 1.0, the open format Obsidian uses. Exceptions: decorations other than
+  groups and labelled edges have no JSON Canvas node type, so they travel as text nodes marked as decorations.
+- Links and relations: W3C SKOS mapping properties and W3C PROV-O attribution, as spec/02 sets out. Exceptions: none.
+- Reading order: WCAG 2.2 SC 1.3.2 Meaningful Sequence and SC 2.4.3 Focus Order. Exceptions: none.
+- Image representations: WCAG 2.2 SC 1.1.1 Non-text Content for alt text. Exceptions: words read from an image are
+  not checked until a person confirms them.

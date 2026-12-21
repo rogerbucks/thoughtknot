@@ -1,7 +1,7 @@
 // Note languages and translation (spec/21): Claude translates on request and by itself, always as auto, not checked.
 // Only a person's Confirm marks a translation verified, and a change to the note puts every translation out of date.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 const path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-translate.js'), 'utf8');
@@ -31,7 +31,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
     };
     __emit('boardels');
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   const note = (id) => p.evaluate((i) => JSON.parse(JSON.stringify(__store.boardels[i])), id);
   const tr = async (id) => {
     const n = await note(id);
@@ -69,18 +69,18 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
   console.log('empty panel', JSON.stringify(await panel()));
   await p.selectOption('#trpanel select[aria-label="Translate into"]', 'de');
   await p.click('#trpanel button:has-text("Translate")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('translated', JSON.stringify(await tr('n1')));
   console.log('panel', JSON.stringify(await panel()));
   await p.keyboard.press('Escape');
 
   // 2. a reader who reads German sees the translation on the board, marked with its code
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.selectOption('#set-trread', 'de');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.goto('file://' + OUT + '/index.html#map');
-  await p.waitForTimeout(700);
+  await settle(p);
   console.log('board shows', JSON.stringify(await board('n1')), 'untranslated', JSON.stringify(await board('n2')));
 
   // 3. confirming needs the tick; then it is verified, by a person, with a date
@@ -92,10 +92,10 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
   console.log('no tick', await p.textContent('#dlg .ferr'));
   await p.check('#f_ok');
   await p.click('#dlg button[type="submit"]');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('confirmed', JSON.stringify(await tr('n1')));
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('board verified', JSON.stringify(await board('n1')));
 
   // 4. the rule itself: Claude can only save auto; nobody verifies without Confirm; sync keeps a checked one
@@ -151,7 +151,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
     __store.boardels.n1.text = 'Check the access policy and the audit log';
     __emit('boardels');
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('board after change', JSON.stringify(await board('n1')));
   await openNote('n1');
   console.log('panel after change', JSON.stringify(await panel()));
@@ -160,13 +160,13 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
   // 6. the workspace turns on French: Claude translates both notes by itself, once, in one call
   const calls = await p.evaluate(() => window.__trCalls);
   await p.goto('file://' + OUT + '/index.html#settings');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.fill('#set-trauto', 'fr, xx-not-a-code, FR');
   await p.press('#set-trauto', 'Tab');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('saved list', await p.inputValue('#set-trauto'));
   await p.goto('file://' + OUT + '/index.html#map');
-  await p.waitForTimeout(3000);
+  await settle(p);
   console.log('auto n1', JSON.stringify(await tr('n1')));
   console.log('auto n2', JSON.stringify(await tr('n2')));
   console.log('auto calls', (await p.evaluate(() => window.__trCalls)) - calls);
@@ -176,7 +176,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84a-transla
   await p.click('#trpanel tr[data-lang="fr"] button:has-text("Edit")');
   await p.fill('#f_text', 'Demander la durée de conservation');
   await p.click('#dlg button[type="submit"]');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('edited', JSON.stringify(await tr('n2')));
   console.log('errors', JSON.stringify(errs));
   await b.close();

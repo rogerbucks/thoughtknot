@@ -1,7 +1,7 @@
 // Research tools, release 1 (spec/26). Find sources with approved words and keep the picked ones as Claude's.
 // Check a citation (DOI, retraction, free copy) and record a snapshot with its quote.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 const FOUND = {
@@ -70,7 +70,7 @@ const SNAP = {
     __store.sources = { s0: { topic: 't1', url: 'https://example.net/old/', title: 'Old', how: 'manual' } };
     __emit('sources');
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'keys',
     JSON.stringify(
@@ -85,7 +85,7 @@ const SNAP = {
   console.log('query', await p.inputValue('#f_q'));
   await p.fill('#f_q', 'cloud control reviews');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(600);
+  await settle(p);
   const sent = await p.evaluate(() => window.__calls.map((c) => c.msgs).filter((m) => /reliable sources/.test(m)));
   console.log('sent only approved words', sent.length === 1 && sent[0].includes('"cloud control reviews"'));
   console.log(
@@ -101,7 +101,7 @@ const SNAP = {
     ),
   );
   await p.click('button:text-is("Keep ticked")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const srcs = () =>
     p.evaluate(() =>
       Object.values(__store.sources)
@@ -110,13 +110,13 @@ const SNAP = {
     );
   console.log('kept', JSON.stringify(await srcs()));
   await p.click('tr:has-text("Cloud controls study") button:text-is("Check citation")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const paper = () => p.evaluate(() => Object.values(__store.sources).find((s) => s.title === 'Cloud controls study'));
   const c = await paper();
   console.log('cited', JSON.stringify([c.doi, c.authors, c.published, c.retracted, c.retraction, c.oaUrl, !!c.citeAt]));
   console.log('retracted first', await p.$eval('table tbody tr', (r) => r.textContent.includes('Retracted')));
   await p.click('tr:has-text("Example standard") button:text-is("Snapshot")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const s = await p.evaluate(() => Object.values(__store.sources).find((s) => s.title === 'Example standard'));
   console.log('snap', JSON.stringify([s.snapUrl, s.snapDate, s.quote, s.clause, !!s.seenAt]));
   console.log('quote shown', await p.$eval('tr:has-text("Example standard") blockquote', (q) => q.textContent));
@@ -137,7 +137,7 @@ const SNAP = {
     ),
   );
   await p.click('dialog button:text-is("Allow once")');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('save link', await p.evaluate(() => window.__opened));
   console.log('services named', await p.$eval('tr:has-text("Old") button:text-is("Check citation")', (x) => x.title));
   console.log(

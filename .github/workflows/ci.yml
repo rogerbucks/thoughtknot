@@ -91,6 +91,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       # the lint job verifies the signatures of this same locked install
       - if: needs.plan.outputs.tier != 'subset' || matrix.shard <= fromJSON(needs.plan.outputs.shards)
         run: npm ci
@@ -156,15 +158,20 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - run: npm ci
+      # a changed file or function at 90% of its size cap is flagged here, before the cap fails a later change
+      - if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: node scripts/size-warnings.mjs --base "$BASE"
       - run: npm audit signatures
       - run: npm run format:check
       - run: npm run lint
       - run: node scripts/check-classification.mjs --all
       # the quick quality metrics (file sizes, secrets) against the baseline; the slow ones are the release's
       - run: node scripts/quality-check.mjs --fast
-      # big graphs: open, draw, pan and edit up to 100 copies of the V-10 graph, each step held to its budget
-      - run: npm run bench:scale
       # a baseline committed worse than the base's needs a reason in quality/accepted.json, as a measured run does
       - env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before || 'HEAD~1' }}
@@ -185,6 +192,9 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
         run: node scripts/requirements-drift.mjs --merge-base-of "$BASE"
+      # the slow steps last, so a cheap check that fails says so first.
+      # big graphs: open, draw, pan and edit up to 100 copies of the V-10 graph, each step held to its budget
+      - run: npm run bench:scale
       - run: npm run build
 
   # Each package's share of lines the tests run, held to its baseline on a pull request that touches a package (CODE-3).
@@ -206,6 +216,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - id: touched
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}
@@ -282,6 +294,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - run: npm ci
         working-directory: .
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -321,6 +335,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - run: npm ci
         working-directory: .
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -364,6 +380,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - run: npm ci
       - run: npm run build --workspace packages/graph-spec
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
@@ -393,6 +411,8 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          # npm's download cache, keyed on the lock file; npm ci still checks every hash
+          cache: npm
       - run: npm ci
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:

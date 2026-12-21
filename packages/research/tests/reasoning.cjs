@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 // Theses, assumptions, confidence, blind spots and links that might open new research areas (spec/27).
@@ -46,7 +46,7 @@ const fs = require('fs'),
   await p.goto('file://' + OUT + '/index.html#claims');
   await p.waitForFunction(() => window.__claims && window.__blind);
   await p.evaluate(() => window.__seedClaims());
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('tab', await p.textContent('#tabs a[href="#claims"]'), '|', await p.textContent('.sowhat'));
   const add = async (button, text, level, on) => {
     await p.click(`button:text-is("${button}")`);
@@ -54,7 +54,7 @@ const fs = require('fs'),
     await p.selectOption('#f_level', level);
     if (on) await p.selectOption('#f_on', { label: on });
     await p.click('dialog button[type=submit]');
-    await p.waitForTimeout(400);
+    await settle(p);
   };
   // a person adds a thesis, then an assumption, and says the thesis rests on it
   await add('Add a thesis', 'Cloud data is safer with vendors', 'high');
@@ -68,7 +68,7 @@ const fs = require('fs'),
   await p.click('tr.claim:has(b:text-is("Cloud data is safer with vendors")) button:text-is("Rests on\u2026")');
   await p.selectOption('#f_on', { label: 'A1 Vendors encrypt data at rest (assumption)' });
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   const row = (t) =>
     p.$$eval(`tr.claim:has(b:text-is("${t}")) td`, (x) =>
       x.map((y) => (y.querySelector('select') ? y.querySelector('select').value : y.textContent.trim())).slice(0, 6),
@@ -79,7 +79,7 @@ const fs = require('fs'),
   await p.click('tr.claim:has(b:text-is("Vendors encrypt data at rest")) button:text-is("Rests on\u2026")');
   await p.selectOption('#f_on', { label: 'H1 Cloud data is safer with vendors (thesis)' });
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('loop', await p.textContent('dialog .ferr'));
   await p.click('dialog button:text-is("Cancel")');
   // Claude adds a claim and proposes a verdict; it cannot settle one
@@ -128,12 +128,12 @@ const fs = require('fs'),
         );
     }),
   );
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('proposal shown', await p.textContent('tr.claim:has(b:text-is("Vendors encrypt data at rest")) .cprop'));
   // the person reviews the proposal and settles it: the thesis above is now shaken
   await p.click('tr.claim:has(b:text-is("Vendors encrypt data at rest")) .cprop button');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('thesis row', JSON.stringify(await row('Cloud data is safer with vendors')));
   console.log('weak ground', JSON.stringify(await p.$$eval('.cwarn b', (x) => x.map((y) => y.textContent))));
   console.log(
@@ -144,7 +144,7 @@ const fs = require('fs'),
   console.log('get_reasoning', JSON.stringify(got.map((c) => [c.ref, c.workingConfidence, c.shakenBy, c.verdict])));
   // the Blind spots view: five kinds of knowing, computed
   await p.goto('file://' + OUT + '/index.html#blindspots');
-  await p.waitForTimeout(500);
+  await settle(p);
   const quads = () =>
     p.$$eval('section.quad', (x) => x.map((y) => y.dataset.q + ' ' + y.querySelector('h3 .pill').textContent));
   console.log('quads', JSON.stringify(await quads()));
@@ -158,7 +158,7 @@ const fs = require('fs'),
   for (const l of ['Inversion', 'Hidden assumptions', 'New research areas'])
     await p.check(`dialog input[aria-label="${l}"]`);
   await p.click('dialog button:text-is("Look")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'proposals',
     JSON.stringify(
@@ -186,15 +186,15 @@ const fs = require('fs'),
   );
   // the person accepts a thesis and a new area, and turns one down
   await p.click('tr.probe:has(b:text-is("Cloud data is safer on premises")) button:text-is("Accept")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('tr.probe:has(b:text-is("Supply-chain insurance")) button:text-is("Accept")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('tr.probe:has(b:text-is("Is the 2019 audit still valid?")) button:text-is("Turn down")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('left', JSON.stringify(await p.$$eval('tr.probe b', (x) => x.map((y) => y.textContent))));
   // a bridge becomes a question
   await p.click('tr.bridge:first-child button:text-is("Ask as a question")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'questions',
     await p.evaluate(() =>

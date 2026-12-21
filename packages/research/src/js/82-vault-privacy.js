@@ -33,9 +33,26 @@ sendToInstance=function(){vpSending=true;try{return vpSend.apply(this,arguments)
 function vpClearCheck(c,id,o){if(c!=='items'||!o||!o.obsidian||!o.obsidian.shareOk)return;var ex=recNow('items',id);
  if(ex&&ex.obsidian&&ex.obsidian.shareOk)return;
  if(writeSrc()!=='you'||!SH.owner)throw IntegrityError('Only the app owner can clear content from Obsidian for sharing.','trust')}
+/* writing for an audience is publishable only when none of the facts it was built from is held */
+function vpOutHeld(o){var ids=vpHeldIds(),n=0;Object.keys((o&&o.builtFrom&&o.builtFrom.items)||{}).forEach(function(id){if(ids[id])n++});return n}
+function vpOutMsg(n){return 'Kept internal: it uses '+n+' item'+(n===1?'':'s')+' from Obsidian not cleared for sharing.'}
+/* a write that would mark such writing publishable stores it as internal instead */
+function vpOutFix(c,id,o,whole){if(c!=='outputs'||!o||o.publishable!==true)return o;
+ var n=vpOutHeld(whole?o:Object.assign({},recNow('outputs',id)||{},o));if(!n)return o;
+ toast(vpOutMsg(n));return Object.assign({},o,{publishable:false})}
 var vpPut=put,vpPatch=patch;
-put=function(c,id,o){try{vpClearCheck(c,id,o)}catch(e){return Promise.reject(e)}return vpPut.apply(this,arguments)};
-patch=function(c,id,f){try{vpClearCheck(c,id,f)}catch(e){return Promise.reject(e)}return vpPatch.apply(this,arguments)};
+put=function(c,id,o){try{vpClearCheck(c,id,o)}catch(e){return Promise.reject(e)}
+ var a=Array.prototype.slice.call(arguments);a[2]=vpOutFix(c,id,o,true);return vpPut.apply(this,a)};
+patch=function(c,id,f){try{vpClearCheck(c,id,f)}catch(e){return Promise.reject(e)}
+ var a=Array.prototype.slice.call(arguments);a[2]=vpOutFix(c,id,f,false);return vpPatch.apply(this,a)};
+/* each output shows whether it may go outside, and Copy is held while it uses held content */
+var vpOutputs=VIEWS.outputs;
+VIEWS.outputs=function(){var root=vpOutputs.apply(this,arguments);if(!T||!root||!root.querySelectorAll)return root;
+ root.querySelectorAll('.card.out[data-id]').forEach(function(card){var id=card.getAttribute('data-id'),o=outsHere().filter(function(x){return x.id===id})[0];if(!o)return;
+  var n=vpOutHeld(o),row=card.querySelector('.row');
+  if(row)row.append(n?h('span',{class:'pill neu',title:vpOutMsg(n),text:'internal: from Obsidian'}):h('span',{class:o.publishable?'pill ok':'pill neu',text:o.publishable?'publishable':'internal'}));
+  if(!n)return;card.querySelectorAll('.acts button').forEach(function(b){if(b.textContent==='Copy')b.replaceWith(btn('Copy',function(){toast(vpOutMsg(n)+' Clear it under Data sources first.')}))})});
+ return root};
 function vpClear(list){if(!SH.owner)return Promise.reject(new Error('Only the app owner can clear content from Obsidian for sharing.'));
  var ops=list.map(function(i){return opUpd('items',i,{obsidian:Object.assign({at:i.obsidian&&i.obsidian.at||now(),fields:[]},i.obsidian||{},{shareOk:{by:S.me,at:now()}})})});
  return opsRun(ops,'Cleared '+list.length+' from Obsidian for sharing')}

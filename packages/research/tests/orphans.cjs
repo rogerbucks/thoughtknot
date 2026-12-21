@@ -1,5 +1,5 @@
 // Orphans view: broken records, containers on no page and elements on no page; delete with Undo, place on a page.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -43,7 +43,8 @@ const fs = require('fs');
     S.pages = { p1: { topic: 't1', name: 'Main page', parent: '', at: 1, containers: ['c1'] } };
     ['items', 'relations', 'containers', 'layout', 'boardels', 'comments', 'pages'].forEach(__emit);
   });
-  await p.waitForSelector('.orlist');
+  // the first draw can come before the seeded records arrive: wait until the broken ones show
+  await p.waitForSelector('#view section.card:has(h2:text-matches("^Broken records")) .orrow');
   const groups = () =>
     p.$$eval('#view section.card', (cs) =>
       cs.map(
@@ -60,7 +61,7 @@ const fs = require('fs');
   await p.click(sec('Broken records') + ' button:text-is("Delete picked")');
   console.log('confirm', await p.textContent('dialog p'));
   await p.click('dialog .btn.primary:text-is("Delete")');
-  await p.waitForTimeout(500);
+  await settle(p);
   const left = () =>
     p.evaluate(() =>
       ['relations', 'layout', 'boardels', 'comments']
@@ -69,14 +70,14 @@ const fs = require('fs');
     );
   console.log('after delete', await left());
   await p.click('#toast button');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('after undo', await left());
   // delete an element: its relationship and comment go with it, so nothing new is left broken
   await p.click(sec('Elements on no page') + ' .orrow:has-text("Related") input');
   await p.click(sec('Elements on no page') + ' button:text-is("Delete picked")');
   console.log('confirm element', await p.textContent('dialog p'));
   await p.click('dialog .btn.primary:text-is("Delete")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'element deleted',
     await p.evaluate(
@@ -84,7 +85,7 @@ const fs = require('fs');
     ),
   );
   await p.click('#toast button');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'element back',
     await p.evaluate(
@@ -96,13 +97,13 @@ const fs = require('fs');
   await p.click(sec('Elements on no page') + ' button:text-is("Place on a page…")');
   console.log('place to', await p.$$eval('#f_to option', (o) => o.map((x) => x.textContent).join(' | ')));
   await p.click('dialog .btn.primary:text-is("Place")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('placed', await p.evaluate(() => !!__store.layout.t1_c1_i4));
   // show a loose container on a page
   await p.click(sec('Containers on no page') + ' .orrow input');
   await p.click(sec('Containers on no page') + ' button:text-is("Show on a page…")');
   await p.click('dialog .btn.primary:text-is("Place")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('page shows', await p.evaluate(() => __store.pages.p1.containers.join(',')));
   for (const g of await groups()) console.log(g);
   // the row menu

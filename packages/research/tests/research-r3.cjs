@@ -2,7 +2,7 @@
 // List possible duplicates. Look up a standard and copy its record in.
 // Search, import, send and download through a reference manager connector.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 const ENT = {
@@ -63,9 +63,9 @@ const STD = {
     S.sources = { s1: { topic: 't1', url: 'https://example.org/guide', title: 'Guide', owner: 'Body', how: 'manual' } };
     ['items', 'sources'].forEach(__emit);
   });
-  await p.waitForTimeout(600);
+  await settle(p);
   await p.click('tr:has-text("Guide") button:text-is("Extract")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'extracted',
     JSON.stringify(
@@ -73,7 +73,7 @@ const STD = {
     ),
   );
   await p.click('button:text-is("Keep ticked")');
-  await p.waitForTimeout(600);
+  await settle(p);
   const items = () =>
     p.evaluate(() =>
       Object.values(__store.items)
@@ -83,14 +83,14 @@ const STD = {
   console.log('items', JSON.stringify(await items()));
   console.log('duplicates', JSON.stringify(await p.evaluate(() => __ev.dupPairs())));
   await p.click('ul.dups li button:text-is("Not the same")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('after not the same', JSON.stringify(await p.evaluate(() => __ev.dupPairs())));
   await p.click('tr[data-std="d1"] button:text-is("Look up")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('std row', await p.$eval('tr[data-std="d1"]', (r) => r.innerText.replace(/\s+/g, ' ')));
   console.log('name unchanged', await p.evaluate(() => __store.items.d1.name));
   await p.click('tr[data-std="d1"] button:text-is("Use these")');
-  await p.waitForTimeout(400);
+  await settle(p);
   const d1 = await p.evaluate(() => __store.items.d1);
   console.log('used', JSON.stringify([d1.name, d1.version, d1.asOf, d1.url, d1.owner, d1.status]));
   await p.evaluate(() => {
@@ -116,7 +116,7 @@ const STD = {
   await p.click('dialog button[type=submit]');
   await p.waitForSelector('dialog[open] button:text-is("Allow once")');
   await p.click('dialog[open] button:text-is("Allow once")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'library',
     JSON.stringify(
@@ -126,16 +126,16 @@ const STD = {
     ),
   );
   await p.click('button:text-is("Keep ticked")');
-  await p.waitForTimeout(500);
+  await settle(p);
   const zs = await p.evaluate(() => Object.values(__store.sources).find((s) => s.by === 'zotero'));
   console.log('imported', JSON.stringify([zs.title, zs.url, zs.doi, zs.authors, zs.how, zs.zkey]));
   await p.click('tr:has-text("Guide") button:text-is("Send to Zotero")');
   await p.waitForSelector('dialog[open] button:text-is("Allow once")');
   await p.click('dialog[open] button:text-is("Allow once")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('mcp calls', JSON.stringify(await p.evaluate(() => window.__mcp)));
   await p.click('button:text-is("Download CSL-JSON")');
-  await p.waitForTimeout(300);
+  await settle(p);
   const csl = await p.evaluate(() => window.__saved[window.__saved.length - 1]);
   console.log('csl', csl.filename, JSON.stringify(JSON.parse(csl.data).find((x) => x.DOI)));
   console.log(
