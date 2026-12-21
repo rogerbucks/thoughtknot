@@ -162,12 +162,17 @@ export function ownRequirements() {
 }
 
 /** The whole app page, as src/ builds it. */
-export function build() {
-  const dir = join(SRC, 'js');
-  const files = readdirSync(dir)
+/** The app's script: every file in src/js, joined in name order. They share one closure, so a name declared twice
+ * silently replaces the first; the app tests lint this joined text to catch that. */
+export function appScript() {
+  const files = readdirSync(SRC_JS)
     .filter((f) => f.endsWith('.js'))
     .sort();
-  const js = files.map((f) => readFileSync(join(dir, f), 'utf8').replace(/\n+$/, '')).join('\n');
+  return files.map((f) => readFileSync(join(SRC_JS, f), 'utf8').replace(/\n+$/, '')).join('\n');
+}
+
+export function build() {
+  const js = appScript();
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '<!--@DOCS@-->', '/*@JS@*/'])
     if (shell.split(mark).length !== 2) throw new Error(`shell.html must hold ${mark} once`);
