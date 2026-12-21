@@ -18,7 +18,7 @@ const fs = require('fs');
   });
   await p.goto('file://' + OUT + '/index.html#overview');
   await loaded(p);
-  console.log('classic layout by default', await p.evaluate(() => !document.body.classList.contains('ui2')));
+  console.log('the test mock starts classic', await p.evaluate(() => !document.body.classList.contains('ui2')));
   await p.evaluate(() => (location.hash = '#settings'));
   await p.waitForSelector('#tkSettings');
   console.log('settings has the interface section', await p.$eval('#tkSettings h2', (e) => e.textContent));
@@ -75,6 +75,20 @@ const fs = require('fs');
   await p.waitForFunction(() => !document.body.classList.contains('ui2'));
   console.log('turning it off brings the classic layout back', await p.evaluate(() => localStorage.getItem('rb.ui')));
   await ctx.close();
+  // the app's own default, with nothing chosen on the device: the new interface
+  const ctx2 = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  const p2 = await ctx2.newPage();
+  p2.on('pageerror', (e) => errs.push(e.message));
+  await p2.addInitScript(() => {
+    window.__appDefault = true;
+  });
+  await p2.goto('file://' + OUT + '/index.html#overview');
+  await p2.waitForSelector('#tkTop');
+  console.log(
+    'a new device gets the new interface',
+    await p2.evaluate(() => document.body.classList.contains('ui2') && localStorage.getItem('rb.ui') === null),
+  );
+  await ctx2.close();
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();
