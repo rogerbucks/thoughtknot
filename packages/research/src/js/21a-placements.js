@@ -3,7 +3,7 @@
  named part of a page, at most two levels deep. In this first step both sit beside today's board containers. The
  set-up turns each board container and each group into a section, and each element on it into a placement. It runs
  as one change with one Undo, after a backup, and running it again adds only what is missing. Deleting an element,
- a page or a section takes its placements with it. Views start reading placements in the next step. */
+ a page or a section takes its placements with it. Board writes keep them in step, and views read them later. */
 COLL.plc = 'placements';
 COLL.secs = 'sections';
 S.plc = S.plc || [];
@@ -204,18 +204,19 @@ function plcSetUpOps(tid) {
   });
   return ops;
 }
-/* the set-up for one workspace: a backup first, then one change with one Undo. Nothing to do writes nothing. */
-function plcSetUp(tid) {
+/* the set-up for one workspace: a backup first, then one change with one Undo. Nothing to do writes nothing. A
+ quiet set-up, which runs on its own, backs up only on a change and leaves the person's own Undo alone. */
+function plcSetUp(tid, quiet) {
   var ops = plcSetUpOps(tid);
   if (!ops.length) return Promise.resolve({ made: 0 });
   var label = 'Set up sections and placements';
-  var backup = typeof bkSnapshot === 'function' ? Promise.resolve(bkSnapshot(false)) : Promise.resolve();
+  var backup = typeof bkSnapshot === 'function' ? Promise.resolve(bkSnapshot(!!quiet)) : Promise.resolve();
   return backup
     .then(function () {
       return gw.run(ops, label, { by: 'you', route: 'migrate', why: 'Page model: sections and placements' });
     })
     .then(function (log) {
-      WS.last = { label: label, log: log };
+      if (!quiet) WS.last = { label: label, log: log };
       return { made: ops.length };
     });
 }
