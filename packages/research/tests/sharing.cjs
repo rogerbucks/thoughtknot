@@ -1,5 +1,5 @@
 // Stream P: private storage, moving old shared data, sharing a workspace or parts, and the shared copy receiving a sync.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -21,7 +21,7 @@ const fs = require('fs');
       c,
     );
   await p.goto('file://' + OUT + '/index.html#overview');
-  await p.waitForTimeout(400);
+  await settle(p);
   // old shared storage: the owner is offered a move
   await p.evaluate(() => {
     __store.legacy_topics = { old1: { name: 'Old topic', createdAt: 0 } };
@@ -29,10 +29,10 @@ const fs = require('fs');
     __emit('legacy_topics');
     __emit('legacy_items');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('legacy banner', /old shared storage/.test(await p.textContent('#banner')));
   await p.click('#banner button');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'after move: private topics',
     await keys('topics'),
@@ -44,10 +44,10 @@ const fs = require('fs');
   console.log('label', await p.textContent('#shareBtn'));
   // share parts: one element
   await p.click('#shareBtn');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.check('#sh_item_i1');
   await p.click('dialog button:text-is("Save sharing")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'part: shared items',
     await keys('shared_items'),
@@ -59,10 +59,10 @@ const fs = require('fs');
   console.log('label', await p.textContent('#shareBtn'));
   // unshare it again: stub goes too
   await p.click('#shareBtn');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.uncheck('#sh_item_i1');
   await p.click('dialog button:text-is("Save sharing")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'unshared: shared items',
     JSON.stringify(await keys('shared_items')),
@@ -73,10 +73,10 @@ const fs = require('fs');
   );
   // whole workspace
   await p.click('#shareBtn');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("Share the whole workspace")');
   await p.click('dialog button:text-is("Share workspace")');
-  await p.waitForTimeout(700);
+  await settle(p);
   console.log(
     'shared: topics',
     await keys('shared_topics'),
@@ -89,10 +89,10 @@ const fs = require('fs');
   );
   console.log('label', await p.textContent('#shareBtn'));
   await p.click('#shareBtn');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("Make private again")');
   await p.click('dialog button:text-is("Make private")');
-  await p.waitForTimeout(700);
+  await settle(p);
   console.log(
     'private again: topics',
     await keys('topics'),
@@ -117,7 +117,7 @@ const fs = require('fs');
     };
   });
   await q.goto('file://' + OUT + '/index.html#overview');
-  await q.waitForTimeout(700);
+  await settle(q);
   console.log(
     'copy saved',
     await q.evaluate(
@@ -137,7 +137,7 @@ const fs = require('fs');
       ids: { topics: ['tx'], items: [] },
     }),
   );
-  await q.waitForTimeout(500);
+  await settle(q);
   console.log(
     'copy resync',
     await q.evaluate(() => __store.shared_topics.tx.name + '|' + Object.keys(__store.shared_items).join(',')),

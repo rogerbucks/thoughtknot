@@ -1,7 +1,7 @@
 // Stream Q: freehand drawing; eraser with Undo; geometry finds boxes, arrows and writing; Claude reads the words;
 // a checked preview adds notes and links in one step with one Undo; a link to an unticked note is refused.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -27,7 +27,7 @@ const fs = require('fs');
     S.boardels = { n1: { topic: 't1', type: 'note', text: 'Existing note', x: 640, y: 60, w: 190, by: 'you' } };
     ['layout', 'boardels'].forEach(__emit);
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   const els = (t) =>
     p.evaluate(
       (t) =>
@@ -37,7 +37,7 @@ const fs = require('fs');
       t,
     );
   await p.click('button:text-is("Draw")');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.evaluate(() => document.querySelector('svg.board').scrollIntoView({ block: 'start' }));
   const at = async (x, y) => {
     const svg = await p.$('svg.board');
@@ -55,7 +55,7 @@ const fs = require('fs');
       await p.mouse.move(...q, { steps: 3 });
     }
     await p.mouse.up();
-    await p.waitForTimeout(250);
+    await settle(p);
   };
   const rect = (x, y, w, h) => [
     [x, y],
@@ -98,14 +98,14 @@ const fs = require('fs');
   console.log('strokes', (await els('ink')).length, 'pen colour', (await els('ink'))[0].col);
   // eraser: rub out the stray line, Undo brings it back, rub it out again
   await p.click('button:text-is("Eraser")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await stroke([
     [230, 295],
     [230, 305],
   ]);
   console.log('erased', (await els('ink')).length, await p.textContent('#toast'));
   await p.click('#toast button');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('undo erase', (await els('ink')).length);
   await stroke([
     [230, 295],
@@ -116,7 +116,7 @@ const fs = require('fs');
   // turn into notes: preview first
   await p.click('button:has-text("Turn drawing into notes")');
   await p.waitForSelector('.inkprev input[type=text]');
-  await p.waitForTimeout(300);
+  await settle(p);
   const vals = await p.$$eval('.inkprev input[type=text]', (a) =>
     a.map((i) => i.getAttribute('aria-label') + '=' + i.value),
   );
@@ -134,12 +134,12 @@ const fs = require('fs');
   // untick B2: its link is refused and nothing is written
   await p.uncheck('input[aria-label="Add B2"]');
   await p.click('button:text-is("Add to board")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('refused', await p.textContent('.inkprev .ferr'), (await els('note')).length);
   await p.check('input[aria-label="Add B2"]');
   await p.fill('input[aria-label="Text for B2"]', 'Controls (checked)');
   await p.click('button:text-is("Add to board")');
-  await p.waitForTimeout(800);
+  await settle(p);
   const notes = (await els('note')).filter((n) => n.fromInk).sort((a, b) => a.x - b.x);
   console.log('notes', JSON.stringify(notes.map((n) => [n.text, n.x, n.y, n.w, n.h, n.fromInk.length])));
   const links = await els('link');
@@ -155,7 +155,7 @@ const fs = require('fs');
   );
   console.log('strokes left', (await els('ink')).length, await p.textContent('#toast'));
   await p.click('#toast button');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('undo all', (await els('note')).length, (await els('link')).length, (await els('ink')).length);
   // Claude's board view lists drawings
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
