@@ -37,7 +37,8 @@ const CRDT = '@automerge/automerge';
 // as the user presses it, sending no note (ES§19); a plug-in link, on Add (§54).
 const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
 const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
-const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts'];
+const PDF_LOADER = 'packages/research/src/js/34c-pdf.js'; // fetches its own pdf/ folder only (research app test)
+const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts', PDF_LOADER];
 const AI_SEND_DIALOG = 'packages/obsidian/src/ai/send-dialog.ts';
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 

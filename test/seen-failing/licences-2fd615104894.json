@@ -1,0 +1,6 @@
+{
+  "file": "test/licences.test.js",
+  "test": "files the research app copies from a dev package > a licence allowed for one component is refused for any other",
+  "seen_failing_first": false,
+  "evidence": "The allow-list it checks lives in test/repository/licences.js, which is test code, so the replay carries the new scoped entries with it."
+}
