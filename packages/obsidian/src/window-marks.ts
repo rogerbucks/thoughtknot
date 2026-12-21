@@ -34,7 +34,7 @@ export class WindowMarks {
   mark(): void {
     for (const doc of this.docs) {
       markBody(doc.body, this.settings());
-      if (this.settings().arbuxType === 'on') addArbuxFonts(doc); // Arbux type's fonts, once on (§44, arbux_type)
+      if (this.settings().arbuxType === 'on') addArbuxFonts(doc); // Arbux type's fonts, once on (ES§44, arbux_type)
     }
   }
 

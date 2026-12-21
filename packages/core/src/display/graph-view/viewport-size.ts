@@ -75,11 +75,11 @@ export class Measuring {
   }
 }
 
-/** A thing's name's size at natural size in CSS pixels: the style's 12.5 points (§44, arbux_type). */
+/** A thing's name's size at natural size in CSS pixels: the style's 12.5 points (ES§44, arbux_type). */
 const NAME_PX = 12.5 / 0.75;
 
 /**
- * Marks the viewport for its zoom: zoomed in or not. With Arbux type on (§44, arbux_type), it also sets the names'
+ * Marks the viewport for its zoom: zoomed in or not. With Arbux type on (ES§44, arbux_type), it also sets the names'
  * optical size from their size on screen. And it marks words too small to read, so their frames are drawn bolder.
  */
 export function markZoom(viewport: HTMLElement, scale: number, zoomedIn: boolean): void {

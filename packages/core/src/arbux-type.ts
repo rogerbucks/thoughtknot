@@ -1,14 +1,17 @@
-// Arbux type: Arbux Sans and Arbux Mono, fonts made to be read at every zoom (editor spec §44, arbux_type).
+// Arbux type: Arbux Sans and Arbux Mono, fonts made to be read at every zoom (editor spec ES§44, arbux_type).
 // Host-free. The host turns it on or off (a setting), loads the fonts, and calls `zoomedType` as the view zooms.
 // - Labels set in Helvetica are measured and drawn in Arbux Sans instead, so boxes are sized for its wider letters.
 // - The fonts have an optical-size axis (opsz, 5 to 72 px). The browser picks it from the CSS font size. But a zooming
 //   view resizes the drawing: 12 px words at a quarter of natural size are 3 px on screen. So `opticalSize` picks it
 //   from the size on screen instead: the font size times the zoom.
 
+/** The family of Arbux's text font. */
 export const ARBUX_SANS = 'Arbux Sans';
+/** The family of Arbux's monospaced font, for code. */
 export const ARBUX_MONO = 'Arbux Mono';
-/** The optical sizes Arbux has, in CSS pixels. */
+/** The smallest optical size Arbux has, in CSS pixels. */
 export const OPSZ_MIN = 5;
+/** The largest optical size Arbux has, in CSS pixels. */
 export const OPSZ_MAX = 72;
 /** Below this many pixels on screen words cannot be read; a view may thicken the frames round them. */
 export const UNREADABLE_PX = 3;

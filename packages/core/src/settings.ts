@@ -81,7 +81,7 @@ export interface Settings
   /** How much of the window a drawing in a note may take (§24, drawing_height_setting). */
   drawingHeight: DrawingHeightSetting;
   easierReading: SwitchSetting;
-  /** Whether drawings and the interface are set in Arbux Sans and Arbux Mono (§44, arbux_type): off until turned on. */
+  /** Whether drawings and the interface are set in Arbux Sans and Arbux Mono (ES§44, arbux_type): off until turned on. */
   arbuxType: SwitchSetting;
   newRendering: SwitchSetting;
   /** The colours exported images are drawn in. */

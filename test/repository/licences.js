@@ -10,7 +10,7 @@ const ALLOWED = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2
 // Roger, 20 Oct 2026).
 // The research app's accessible PDF (spec/33; Roger, 21 Dec 2026): the Noto fonts under the font licence, HarfBuzz under
 // its Old MIT wording, and Emscripten's public-domain allocator. The app's screen fonts (Roger, 21 Dec 2026): Noto Sans
-// and Bricolage Grotesque, built into the page so it loads no font from elsewhere. Arbux type (§44, arbux_type): Roger's
+// and Bricolage Grotesque, built into the page so it loads no font from elsewhere. Arbux type (ES§44, arbux_type): Roger's
 // own Arbux fonts, carried in the Obsidian plug-in's main.js.
 const ALLOWED_FOR = {
   'EPL-2.0': new Set(['Graphviz']),

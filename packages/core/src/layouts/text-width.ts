@@ -76,7 +76,7 @@ const TIMES_BOLD_ITALIC = [
   277832, 556152, 443848, 666992, 500000, 443848, 389160, 348145, 220215, 348145, 569824,
 ];
 /**
- * Arbux Sans's widths (Regular), for labels when Arbux type is on (editor spec §44, arbux_type). Each is the widest the letter gets at any optical size.
+ * Arbux Sans's widths (Regular), for labels when Arbux type is on (editor spec ES§44, arbux_type). Each is the widest the letter gets at any optical size.
  * So a box laid out at natural size still fits its words when zoomed out, where the letters are wider and airier.
  */
 const ARBUX_SANS = [

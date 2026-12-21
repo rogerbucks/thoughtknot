@@ -122,6 +122,11 @@ plugin supplies (`LinkHost`, `Exporting`, `ImageSource`) are in the layer. `link
   function `documentWorker` of the module `thoughtknot:document-worker` (typed in `bundled-worker.d.ts`).
 - The draw path (`sources/source-read.ts`) and the Import dialog read through it, and give `connect` the text.
 
+### `src/arbux/` — Arbux type's fonts (ES§44 arbux_type)
+
+- `arbux-fonts.ts`: `addArbuxFonts`, the Arbux subsets added to a window's page once the setting is on. The bytes come
+  from `packages/obsidian/fonts/` through `esbuild.config.mjs`'s `arbuxFonts`, as the plug-in can ship no other file.
+
 ### `src/layout-worker/` — the layout kept apart from the interface (spec §9, layout_contained)
 
 - `layout-worker.ts` — `Layouts`: every graph, and every export, laid out in one Web Worker. The worker is started from

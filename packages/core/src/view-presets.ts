@@ -195,7 +195,7 @@ export const presetClasses = (id = 'default'): string[] => [
 export const keepsTrail = (id = 'default'): boolean => starterOf(id).chain.keys.trail;
 
 /** Marks a page's body for the person's settings: a still view, plain words, easier reading (§69, NEURO-9).
- * Also Arbux type (§44, arbux_type), which turns the layouts' Arbux widths on or off too. */
+ * Also Arbux type (ES§44, arbux_type), which turns the layouts' Arbux widths on or off too. */
 export const markBody = (
   body: { classList: { toggle(name: string, on: boolean): unknown } },
   s: Pick<Settings, 'viewPreset' | 'easierReading'> & Partial<Pick<Settings, 'arbuxType'>>,
@@ -207,7 +207,7 @@ export const markBody = (
   body.classList.toggle(EASIER_READING_CLASS, s.easierReading === 'on');
 };
 
-/** The class the host puts on the page's body while Arbux type is on (§44, arbux_type). */
+/** The class the host puts on the page's body while Arbux type is on (ES§44, arbux_type). */
 export const ARBUX_CLASS = 'thoughtknot-arbux';
 
 /** The class the host puts on the page's body while the view preset is for reading: plain words, spaced wider (§69). */
