@@ -334,10 +334,12 @@ test('views and Claude tools are added through the registry, never by editing a 
       readFileSync(join(HERE, 'src/js', f), 'utf8')
         .split('\n')
         .map((l, i) => [f, i + 1, l])
-        .filter(([, , l]) => /\bVIEWNAMES\.push\s*\(|\b(chatTools|viewLabel)\s*=\s*function\b/.test(l))
+        .filter(([, , l]) =>
+          /\bVIEWNAMES\.push\s*\(|\b(chatTools|viewLabel)\s*=\s*function\b|\bPMODE_VIEW\.\w+\s*=|\bPMODES\s*=/.test(l),
+        )
         .map(([f, n]) => `${f}:${n}`),
     );
-  assert.deepEqual(shared, [], 'use regView, regTool or editTool from src/js/10a-registry.js');
+  assert.deepEqual(shared, [], 'use regView, regPlanView, regTool or editTool');
 });
 
 const run = promisify(execFile);

@@ -2,16 +2,19 @@
    One place to add a view or a tool for Claude. A module registers its own entry next to its code, so adding a
    view or a tool never edits a shared list. The side bar, the labels, the page view switch and the tool list
    Claude sees are all read from here.
-   A view entry: { id, label, scope: 'workspace' | 'page' | 'app', place, rank, badge, needs, fits(pageId), render }.
+   A view entry: { id, label, icon, scope: 'workspace' | 'page' | 'app', place, rank, badge, needs, fits(pageId), render }.
    Workspace and app views draw from VIEWS[id]; page views draw with render(pageId, host).
    A tool entry: { name, description, inputSchema, execute, layer: 'content' | 'placement' | 'presentation' }.
    A presentation tool can only change layout: while it runs, the write gateway refuses a content write. */
-var REG = { views: {}, order: [], tools: [], edits: [], running: [], layers: {} };
+// Page views keep their own names: a page view may share an id with a workspace view, such as plan.
+var REG = { views: {}, pages: {}, order: [], porder: [], tools: [], edits: [], running: [], layers: {} };
 
 function regView(id, o) {
   o = o || {};
-  var old = REG.views[id] || {};
-  var scope = o.scope || old.scope || 'workspace';
+  var scope = o.scope || (REG.views[id] ? REG.views[id].scope : REG.pages[id] ? 'page' : 'workspace');
+  var box = scope === 'page' ? REG.pages : REG.views,
+    order = scope === 'page' ? REG.porder : REG.order,
+    old = box[id] || {};
   var e = {
     id: id,
     label: o.label || old.label || id,
@@ -22,9 +25,10 @@ function regView(id, o) {
     fits: o.fits || old.fits || null,
     render: o.render || old.render || null,
     badge: o.badge || old.badge || null,
+    icon: o.icon || old.icon || null,
   };
-  REG.views[id] = e;
-  if (REG.order.indexOf(id) < 0) REG.order.push(id);
+  box[id] = e;
+  if (order.indexOf(id) < 0) order.push(id);
   if (scope !== 'page') {
     if (VIEWNAMES.indexOf(id) < 0) VIEWNAMES.push(id);
     if (o.render) VIEWS[id] = o.render;
@@ -34,20 +38,24 @@ function regView(id, o) {
 function viewEntry(id) {
   return REG.views[id] || null;
 }
+function pageViewEntry(id) {
+  return REG.pages[id] || null;
+}
 // The views shown in one place of the side bar ('side', 'tree', 'app' or 'page'), in rank order.
 function viewsIn(place) {
-  return REG.order
+  var box = place === 'page' ? REG.pages : REG.views;
+  return (place === 'page' ? REG.porder : REG.order)
     .filter(function (id) {
-      return REG.views[id].place === place;
+      return box[id].place === place;
     })
     .sort(function (a, b) {
-      return REG.views[a].rank - REG.views[b].rank;
+      return box[a].rank - box[b].rank;
     });
 }
 // Add to what a view draws. fn gets the drawn root and returns it; the view keeps its own code.
 function wrapView(id, fn) {
-  var e = REG.views[id];
-  if (e && e.scope === 'page' && e.render) {
+  var e = REG.pages[id];
+  if (e && e.render && !VIEWS[id]) {
     var r = e.render;
     e.render = function () {
       return fn(r.apply(this, arguments));
@@ -68,7 +76,7 @@ function viewBadge(id) {
 }
 /* page views: which fit a page, and which one each person chose for it */
 function viewFits(id, pid) {
-  var e = REG.views[id];
+  var e = REG.pages[id];
   if (!e) return { ok: false, missing: [] };
   var r = e.fits ? e.fits(pid) : null;
   return r && typeof r === 'object' ? { ok: !!r.ok, missing: r.missing || [] } : { ok: r !== false, missing: [] };
@@ -89,7 +97,7 @@ function viewChoices() {
 function pageViewOf(pid) {
   var v = viewChoices()[pid],
     first = viewsIn('page')[0] || '';
-  return v && REG.views[v] && REG.views[v].scope === 'page' && viewFits(v, pid).ok ? v : first;
+  return v && REG.pages[v] && viewFits(v, pid).ok ? v : first;
 }
 function setPageViewOf(pid, id) {
   var all = viewChoices();

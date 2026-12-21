@@ -1,10 +1,10 @@
-side overview inbox nav search data feeds research claude review outputs decisions plan rules tags orphans methods evidence reader claims blindspots
+side overview inbox nav search data feeds research claude review outputs decisions plan rules lists tags orphans methods evidence reader claims blindspots
 tree map pages containers
 app docs how settings bin
 added demo | Demo view
 drawn Demo view drawn
 fits {"ok":false,"missing":["date"]}
-offered pv-canvas / pv-canvas,pv-dated
+offered pv-canvas,whiteboard,outline,slides,graph / pv-canvas,pv-dated,whiteboard,outline,slides,graph
 chosen pv-dated / pv-canvas
 tools base true
 tool edit true

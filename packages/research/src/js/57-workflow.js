@@ -299,7 +299,7 @@ function workflowView(scope) {
     ),
   );
 }
-PMODE_VIEW.workflow = {
+regPlanView('workflow', {
   label: 'Workflow',
   icon: 'flow',
   fit: function (rows) {
@@ -313,4 +313,4 @@ PMODE_VIEW.workflow = {
   render: function (scope) {
     return workflowView(scope);
   },
-};
+});
