@@ -39,9 +39,28 @@ function placeItems(c){
   taken=taken||allBoxes(it.id,c);
   var nn=it.fromNote&&EL.find(function(e){return e.id===it.fromNote&&inC(e,c)}),near=nn?boxOf(nn.id,c):null,p=freeSlot(taken,near);
   S.tmpPos[k]=p;taken.push(boxOf(it.id,c));
-  if(S.db)put('layout',k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'}).catch(function(e){writeFailed('A board position',e)});
+  placeLater(k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'});
  });
 }
+/* first places are saved together once the board is drawn, not one by one while it draws.
+   The saves land in one burst, and the board is not drawn again for them. */
+var PLQ={list:[],t:0,echo:{}};
+function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
+function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
+ return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A board position',e,bad>1);delete PLQ.echo[x[0]]})}))}
+/* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
+   and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
+function echoOnly(k,was){
+ if(k!=='lay'||!was||was.length>S.lay.length)return false;
+ var old={},now={},mine=[],i,o,p,e;
+ for(i=0;i<was.length;i++)old[was[i].id]=was[i];
+ for(i=0;i<S.lay.length;i++){o=S.lay[i];p=old[o.id];e=PLQ.echo[o.id];now[o.id]=1;
+  if(p&&p.updatedAt===o.updatedAt&&p.x===o.x&&p.y===o.y)continue;
+  if(e&&e.x===o.x&&e.y===o.y){mine.push(o.id);continue}
+  return false}
+ for(i=0;i<was.length;i++)if(!now[was[i].id])return false;
+ for(i=0;i<mine.length;i++)delete PLQ.echo[mine[i]];
+ return true}
 function clip(b,px,py){var cx=b.x+b.w/2,cy=b.y+b.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return {x:cx,y:cy};var sx=dx?(b.w/2)/Math.abs(dx):1e9,sy=dy?(b.h/2)/Math.abs(dy):1e9,k=Math.min(sx,sy);return {x:cx+dx*k,y:cy+dy*k}}
 function edgeEl(a,b,label,cls,id){
  var ac={x:a.x+a.w/2,y:a.y+a.h/2},bc={x:b.x+b.w/2,y:b.y+b.h/2},p1=clip(a,bc.x,bc.y),p2=clip(b,ac.x,ac.y);
