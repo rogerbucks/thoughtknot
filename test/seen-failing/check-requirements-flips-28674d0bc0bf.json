@@ -1,0 +1,6 @@
+{
+  "file": "test/check-requirements-flips.test.js",
+  "test": "across the moves from the graph file to the note, and to a file per section > a base from before either move is read in its own form, so a flip back is still refused",
+  "seen_failing_first": false,
+  "evidence": "The loader already read the files per section; only the test still wrote the old single file, so the fixed test passes on the code before it."
+}
