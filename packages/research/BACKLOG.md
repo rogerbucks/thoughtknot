@@ -146,6 +146,8 @@ What gets exported: a page, a container, a selection, or the public snapshot (Co
 
 Build order once planned: spike the share sheet and clipboard in the live frame, then downloads (Markdown, HTML), then the share sheet, then connectors. Files: a new `34-export` module, plus export buttons on pages and containers.
 
+**Parked: the Zotero link (owner, 21 December 2026).** The `89a-zotero` code is built, but the live app does not declare a Zotero connector, so the link stays off. To turn it on, the owner first connects Zotero in Claude. Then the live app declares `Zotero` with `search_items` and `add_item`, and the link is checked in the live frame.
+
 ## View types from the earlier ThoughtKnot (review each)
 
 The earlier ThoughtKnot defined about 30 ways to show a graph. The owner asked for each one to be reviewed for fit,
