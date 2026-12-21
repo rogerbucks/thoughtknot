@@ -579,6 +579,24 @@ latest stable release. To look at the wiki before a merge:
   beyond each file's allowance in `test/fixed-sleeps.json`. It also fails an allowance higher than the file needs, so a
   sleep taken out stays out.
 
+### What CI runs for a change
+
+Every new app or package gets this without any setting (Roger, 21 Dec 2026). `scripts/ci-plan.mjs` and
+`scripts/ci-scope.mjs` decide it.
+
+- **Always, on every pull request:** the private-word scan, lint, the types, the build, tests-first and the tests the
+  change reaches. Data-integrity tests are an app's own tests, so they run whenever the app changes.
+- **An app is a package no other package lists or names.** A change to one runs its own tests and the quick repository
+  tests in `test/`. It does not run the other apps' tests.
+- **A browser test in `test/` runs only for an app it names**, or that its test support names. The accessibility sweep
+  is one of these.
+- **The code scan runs when code changed.** A pull request of docs or pictures alone skips it.
+- **The performance checks run when a hot path changed.** `HOT_PATHS` in `scripts/ci-scope.mjs` lists them.
+- **A research change to scenario files alone runs only those scenarios.** Any other change to the app runs them all.
+- **A package another package uses is shared.** A change to it runs everything its importers' tests reach, or the
+  whole suite.
+- **The nightly and a release run everything,** for every app. The label `ci:full` does too, from the next push.
+
 ### Who may write what
 
 Every workflow runs with a read-only token. These jobs ask for more, each for one reason (OPS-12). A job that writes runs

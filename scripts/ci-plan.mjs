@@ -22,6 +22,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { testsForChanges } from './changed-tests.mjs';
 import { importGraph, testsReaching } from './import-graph.mjs';
+import { BROWSER, appTests, isApp, needsCodeScan, needsPerf, packageOf, researchScenarios } from './ci-scope.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TEST = /\.test\.(js|mjs)$/;
@@ -61,24 +62,35 @@ export const FULL_LABEL = 'ci:full';
 /** A path the shell can be given unquoted: it splits on spaces only, and nothing in it is a pattern or a command. */
 const SAFE_NAME = /^[\w./@-]+$/;
 
-const whole = (reason) => ({ tier: 'full', reason, files: [], shards: SHARDS, python: true });
+const whole = (reason) => ({
+  tier: 'full',
+  reason,
+  files: [],
+  shards: SHARDS,
+  python: true,
+  codescan: true,
+  perf: true,
+  scenarios: [],
+});
 
 /**
- * The tests that may read a doc. They are the repository tests in test/, and each other test whose text names the
- * doc's file or its first folder. `read(path)` is a file's text.
+ * The tests that may read a doc. They are the repository tests in test/ that drive no browser, and each other test
+ * whose text names the doc's file or its first folder. `read(path)` is a file's text.
  */
 export function docReaders(path, tracked, read) {
   const names = [path.slice(path.lastIndexOf('/') + 1), path.includes('/') ? `${path.split('/')[0]}/` : null];
-  return tracked.filter(
-    (f) => JS_TEST.test(f) && (REPOSITORY_TEST.test(f) || names.some((n) => n && read(f).includes(n))),
-  );
+  const repository = (f) => REPOSITORY_TEST.test(f) && !BROWSER.test(read(f));
+  return tracked.filter((f) => JS_TEST.test(f) && (repository(f) || names.some((n) => n && read(f).includes(n))));
 }
 
 /**
- * The plan for a change. Gives `{ tier, reason, files, shards, python }`:
+ * The plan for a change. Gives `{ tier, reason, files, shards, python, codescan, perf, scenarios }`:
  * - `tier` is `full` (the whole suite) or `subset` (only `files`, the JavaScript test files, sorted);
  * - `shards` is how many of the suite's machines a subset needs (none when it has no JavaScript test);
- * - `python` is whether the Python jobs run: always, unless a subset changed nothing their tests read.
+ * - `python` is whether the Python jobs run: always, unless a subset changed nothing their tests read;
+ * - `codescan` and `perf` are whether the code scan and the performance checks run (scripts/ci-scope.mjs);
+ * - `scenarios` is the research app's browser scenarios to run, by name: none named means all of them.
+ * A change to an app (a package nothing else uses) that no test reaches runs that app's tests, not the whole suite.
  * `event` is the GitHub event's name, `labels` the pull request's labels, `changed` the paths it changed.
  * `reach(path)` is the tests that reach a file through the import graph, and `read(path)` is a file's text.
  */
@@ -88,9 +100,13 @@ export function ciPlan({ event, labels = [], changed, tracked, reach, read }) {
   if (!changed.length) return whole('no changed file was found');
   const files = new Set();
   const rest = [];
+  const apps = new Map();
+  const app = (pkg) => pkg && (apps.has(pkg) ? apps.get(pkg) : apps.set(pkg, isApp(pkg, tracked, read)).get(pkg));
   for (const path of changed) {
     const alone = testsForChanges([path], tracked, reach);
-    if (alone.all && /\.md$/.test(path) && tracked.includes(path))
+    // a doc in an app is read by that app's tests and the repository's, as the app's code is
+    if (alone.all && app(packageOf(path))) appTests(packageOf(path), tracked, read, reach).forEach((f) => files.add(f));
+    else if (alone.all && /\.md$/.test(path) && tracked.includes(path))
       docReaders(path, tracked, read).forEach((f) => files.add(f));
     else rest.push(path);
   }
@@ -108,7 +124,16 @@ export function ciPlan({ event, labels = [], changed, tracked, reach, read }) {
   // the Python tests read the Python library, and through Node the core, the format library and the plugin's code.
   // They never read the research app, which nothing else imports.
   const python = changed.some((f) => /^(python|packages|scripts)\//.test(f) && !f.startsWith(RESEARCH));
-  return { tier: 'subset', reason: `${js.length} test files that the change reaches`, files: js, shards, python };
+  return {
+    tier: 'subset',
+    reason: `${js.length} test files that the change reaches`,
+    files: js,
+    shards,
+    python,
+    codescan: needsCodeScan(changed),
+    perf: needsPerf(changed),
+    scenarios: researchScenarios(changed, tracked),
+  };
 }
 
 const git = (...args) =>
@@ -136,6 +161,9 @@ export const summary = (plan) =>
       ? [
           '',
           `Python jobs: ${plan.python ? 'run' : 'skipped, as nothing they read changed'}.`,
+          `Code scan: ${plan.codescan ? 'runs' : 'skipped, as no code changed'}.`,
+          `Performance checks: ${plan.perf ? 'run' : 'skipped, as no hot path changed'}.`,
+          `Research scenarios: ${plan.scenarios.length ? plan.scenarios.join(', ') : 'all'}.`,
           `The label ${FULL_LABEL} runs everything from the next push; the nightly runs everything.`,
           '',
           ...plan.files.map((f) => `- \`${f}\``),
@@ -173,6 +201,9 @@ function main(argv) {
     tier: plan.tier,
     shards: String(plan.shards),
     python: String(plan.python),
+    codescan: String(plan.codescan),
+    perf: String(plan.perf),
+    scenarios: plan.scenarios.join(','),
     tests: plan.files.join(' '),
   };
   appendFileSync(
