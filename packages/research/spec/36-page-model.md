@@ -99,6 +99,10 @@ the interface. Stored field names may keep their old spelling behind the new wor
   before a date. It uses the same four scopes as today (spec/07).
 - Save as Live list turns a search into a Live list that can be placed on any page.
 - Pages are elements, so a Live list of pages shows every page with its properties.
+- Current build: the Live lists view, in the side bar's Views group, holds the workspace's Live lists with the grid.
+  The query words are `key:value`, `key=value`, `key<value`, `key>value`, `#tag` and plain words; a leading `-`
+  turns a part around. The scopes so far are this workspace and every workspace. A trust status cell offers only
+  not checked and my link. Placing a Live list on a page, and the filters in Search, come next.
 
 ## Presentation
 
