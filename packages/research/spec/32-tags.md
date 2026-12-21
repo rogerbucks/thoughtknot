@@ -1,0 +1,56 @@
+---
+covers: "Tags on any record, typed as #word or set from the Tags action. Filters with and, or and not. The Tags view renames, merges and deletes with Undo."
+---
+
+# Tags
+
+Pages and folders give one way to find things. Tags cut across them, so the same note can be found by topic, status or
+project wherever it sits. Tags only find things. They never change a record's trust status.
+
+## Standards that apply
+
+- Unicode Standard Annex #15 (normalization form C) and Unicode case folding. A tag is stored in NFC and in lower
+  case, so the same word always gives the same tag.
+- W3C SKOS, `skos:broader`: a nested tag such as `standards/iso` is narrower than `standards`, and a filter on the
+  broader tag also finds the narrower one.
+- Obsidian tag syntax: `#word`, letters, digits, `_`, `-` and `/` for nesting. Exception: a word that is only a
+  hexadecimal colour with a digit in it, such as `#1a2b3c`, is not a tag.
+- WAI-ARIA 1.2 Menu pattern for the Tags action in the context menu, and a named button on each removable tag.
+
+## Rules
+
+1. **What can carry tags.** Items, notes and groups, pages and subpages, containers, comments, sources, .Plan rows,
+   outputs and captures. Tags are stored in the record's `tags` list.
+2. **The stored form.** Lower case, no leading `#`, spaces become `-`, `/` nests, at most 60 characters. Anything
+   else is dropped. Two spellings that give the same stored form are one tag.
+3. **Inline tags.** A `#word` written in a note, a comment or an item's note counts as a tag of that record. It is
+   changed by editing the text.
+4. **Nesting.** A record tagged `standards/iso` is also found by `standards`. In the Tags view a parent's count
+   includes what is nested under it.
+5. **Filters.** `#a #b` finds records with both. `or` starts another set, so `#a or #b` finds either. `-#a` or
+   `not #a` leaves out. Other words in the box narrow the result the usual way. The same filter works in Search, in
+   any scope. Ask Claude reads only the records the filter keeps. It also works in the navigator, in the side bar
+   tree and in Focus on the board, which dims what does not match.
+6. **Adding tags.** The Tags action (context menu, the element menu and the tool ring) opens the tags of what was
+   pressed. With several boxes selected it changes all of them in one batch with Undo. The note dialog shows a note's
+   tags and opens the same form.
+7. **Claude suggests, a person adds.** Suggest tags asks Claude for up to six tags, preferring the workspace's own.
+   They are shown as buttons, and nothing is saved until a person presses one and saves.
+8. **Rename, merge and delete.** The Tags view lists every tag with its count. Rename and merge change the tag, the
+   tags nested under it and inline `#words` on every record in the workspace. They run as one batch, with Undo and
+   provenance.
+   Delete takes the tag off every record; an inline `#word` keeps its word without the `#`.
+## Filters, Obsidian and privacy
+
+9. **Saved filters.** A tag filter can be saved by name from Search. Saved filters belong to the person, in their own
+   settings, and show in Search and the Tags view.
+10. **Obsidian.** A data source that reads an Obsidian vault brings each note's tags (front matter and inline) into
+    the record's tags. Tags a person added in the app are kept when the note is read again.
+11. **Privacy.** Tag lists, counts and filters read only the records the views already read, so they show nothing
+    the person could not see.
+
+## Not yet
+
+- Writing tags back into Obsidian notes through Obsidian sync.
+- Promoting a tag to a concept in a vocabulary.
+- A tag filter inside each view type (outline, table, Kanban, spatial) beyond Focus.

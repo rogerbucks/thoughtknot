@@ -37,6 +37,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 40 actions | Claude actions. |
 | 41 sources | Data sources (Obsidian vault folders, web pages, connector tools) feeding the workspace, and the shared connector layer that Export's Send to an app uses (streams G and E). |
 | 44 search | The Search view: whole app, workspace, page, page and subpages, optional linked pages; Exact and Ask Claude modes (stream M). |
+| 44a tags | Tags on any record (a `tags` list and inline #words), tag filters with and, or and not in Search, the navigator, the side bar tree and Focus, the Tags action, the Tags view with rename, merge and delete in one batch, and saved filters (spec/32). Wraps `sqRecords`, `sqExact`, `sqAi`, `VIEWS.search`, `navResults`, `pageText`, `navMatch`, `focusDim` and `noteForm`. |
 | 42 images | Images and SVG pictures on boards: add (upload, link, drop, paste), Focus with crop, size, description and SVG text and colour editing, image thumbnails under non-board views (stream K). Wraps the board's entry points (`boxOf`, `boardSvg`, `clickBox`, `inlineEdit`, `resizeTo`, `fitBox`, `copyBox`, `boardState`); 21 and 25 hold one wrapper each at the end. |
 | 46 app docs | The App docs view (stream I). View-type modules take 50-69. |
 | 47 capture | Capture a thought by voice (the `dictation` capability) or typing, the Inbox view, the background breakdown queue and its Undo (stream V). |
