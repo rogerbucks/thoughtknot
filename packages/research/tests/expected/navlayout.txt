@@ -1,5 +1,5 @@
 wide nav-land side-on side 0,0,260,900 main left 260
-tree Workspaces▾Test topic currentBoard▾Pages 2 pages▾Parent page▾Child pageMain board containerSpace container▾Containers 1 not on a pageLoose table Table▾ViewsOverviewInboxN
+tree ScratchScratch notes emptyWorkspaces▾Test topic currentBoard▾Pages 2 pages▾Parent page▾Child pageMain board containerSpace container▾Containers 1 not on a pageLoose table
 here Board
 after open page: here Child page | crumb You are here: Test topic › Parent page › Child page
 collapsed parent hides child true
