@@ -1,6 +1,6 @@
 // Stream D: snap magnets, resize, fit to content, inline editing, copy, table and Kanban editing.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -39,7 +39,7 @@ const fs = require('fs');
     S.plans = { pl1: { topic: 't1', action: 'Do the thing', stage: 'Backlog', pri: 'High' } };
     ['layout', 'boardels', 'containers', 'pages', 'plans'].forEach(__emit);
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   const box = async (id) => {
     await p.evaluate(
       (i) => document.querySelector('.drag[data-id="' + i + '"]').scrollIntoView({ block: 'center' }),
@@ -60,7 +60,7 @@ const fs = require('fs');
     await p.mouse.move(x + dx, y + dy, { steps: 4 });
     await p.mouse.up();
     for (const k of mods || []) await p.keyboard.up(k);
-    await p.waitForTimeout(400);
+    await settle(p);
   };
   // 1. move n2 so its left edge lands 4px from n1's left edge: it snaps
   let a = await box('n1'),
@@ -80,7 +80,7 @@ const fs = require('fs');
   // 4. double-click the right edge: fit to content
   a = await box('n1');
   await p.mouse.dblclick(a.x + a.width - 1, a.y + a.height / 2);
-  await p.waitForTimeout(500);
+  await settle(p);
   const fit = await note('n1');
   console.log('fitted', fit[2] < 190, fit[3] > 0, await p.textContent('#toast'));
   // 5. inline edit: double-click the box, type, Ctrl+Enter; the size the user set comes back
@@ -89,10 +89,10 @@ const fs = require('fs');
     __store.boardels.n1.h = 60;
     __emit('boardels');
   });
-  await p.waitForTimeout(300);
+  await settle(p);
   a = await box('n1');
   await p.mouse.dblclick(a.x + 30, a.y + 30);
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'editor open',
     !!(await p.$('.inl.rich[contenteditable]')),
@@ -101,7 +101,7 @@ const fs = require('fs');
   console.log('grew', await p.evaluate(() => +document.querySelector('g.editing rect').getAttribute('width')));
   await p.fill('.inl.rich', 'Edited inline, with enough words to need a bigger box while typing');
   await p.keyboard.press('Control+Enter');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'after inline',
     JSON.stringify(await note('n1')),
@@ -111,12 +111,12 @@ const fs = require('fs');
   // 5b. keyboard: select (dialog opens), close it, arrow keys move the box
   a = await box('n1');
   await p.mouse.click(a.x + 30, a.y + 30);
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('Shift+ArrowDown');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('keyboard move', JSON.stringify((await note('n1')).slice(0, 2)));
   // 6. Alt+Shift drag copies
   c = await box('n2');
@@ -149,7 +149,7 @@ const fs = require('fs');
   );
   // 8. table view: headers with no rows, add a row, hide it, undo
   await p.goto('file://' + OUT + '/index.html#pages');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'headers',
     await p.$$eval('.tview th', (x) => x.map((y) => y.textContent).join('|')),
@@ -159,24 +159,24 @@ const fs = require('fs');
   await p.click('button:text-is("Add row")');
   await p.fill('#f_name', 'Policy A');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Add row")');
   await p.fill('#f_name', 'Policy B');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('rows', await p.$$eval('.tview tbody tr', (x) => x.map((y) => y.children[1].textContent)));
   await p.click('.tview tbody tr:nth-child(2) button:text-is("\u2191")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('reordered', await p.$$eval('.tview tbody tr', (x) => x.map((y) => y.children[1].textContent)));
   await p.click('.tview tbody tr:nth-child(1) button:text-is("Hide")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'hidden',
     await p.$$eval('.tview tbody tr', (x) => x.map((y) => y.children[1].textContent)),
     await p.textContent('#toast'),
   );
   await p.click('#toast button:text-is("Undo")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('undone', await p.$$eval('.tview tbody tr', (x) => x.length));
   // 9. Alt-drag a row out of the table: it becomes a card on the Board, hidden from the table
   const hd = await (await p.$('.tview tbody tr:nth-child(1) .rh')).boundingBox();
@@ -186,7 +186,7 @@ const fs = require('fs');
   await p.mouse.move(hd.x + 300, hd.y - 400, { steps: 6 });
   await p.mouse.up();
   await p.keyboard.up('Alt');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'moved out',
     await p.$$eval('.tview tbody tr', (x) => x.length),
@@ -200,7 +200,7 @@ const fs = require('fs');
   await p.mouse.down();
   await p.mouse.move(col.x + 30, col.y + 30, { steps: 6 });
   await p.mouse.up();
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('stage', await p.evaluate(() => __store.plans.pl1.stage));
   console.log(
     'items',

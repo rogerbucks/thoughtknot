@@ -2,7 +2,7 @@
 // and the board must agree (rebuild.py --check), and the generator's unit tests must pass. Each browser scenario in
 // tests/ must print what tests/expected/ holds. The scenarios drive the built page over a mock of the artifact
 // runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
-import { describe, test } from 'node:test';
+import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -14,6 +14,7 @@ import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry, app
 import { Linter } from 'eslint';
 import globals from 'globals';
 import { findChrome } from '../../../scripts/chrome.mjs';
+import { chromium } from 'playwright-core';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENARIOS = join(HERE, 'tests');
@@ -307,10 +308,22 @@ describe('the research app', () => {
   });
 });
 
+test('no scenario waits a fixed time: each waits on a condition, or on settle', () => {
+  const fixed = readdirSync(SCENARIOS)
+    .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
+    .flatMap((f) =>
+      readFileSync(join(SCENARIOS, f), 'utf8')
+        .split('\n')
+        .map((l, i) => [f, i + 1, l])
+        .filter(([, , l]) => /\bwaitForTimeout\s*\(|\bsetTimeout\s*\(|\bsetInterval\s*\(/.test(l))
+        .map(([f, n]) => `${f}:${n}`),
+    );
+  assert.deepEqual(fixed, [], 'wait on a selector, a store value or settle(page), never a fixed time');
+});
+
 const run = promisify(execFile);
 // Each scenario drives its own page over its own mock store, so they run side by side, on half the cores by default.
 // THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once. The default is half the cores, as other test files share them.
-// Many scenarios still pause for a fixed time, so a crowded machine can outrun them.
 const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || Math.floor(availableParallelism() / 2));
 
 describe('the research app in a real browser', { concurrency: SLOTS }, () => {
@@ -323,9 +336,21 @@ describe('the research app in a real browser', { concurrency: SLOTS }, () => {
     if (process.env.GITHUB_ACTIONS) throw new Error('CI must run the research app scenarios, and found no Chrome');
     console.warn(why);
   }
+  // One Chrome for all the scenarios: each connects to it and opens its own contexts. Starting one Chrome per
+  // scenario cost a second or more each and crowded a loaded machine until some crashed.
+  let server;
+  before(async () => {
+    if (!why) server = await chromium.launchServer({ executablePath: chrome });
+  });
+  after(async () => {
+    await server?.close();
+  });
+  // RESEARCH_SCENARIOS, a comma list, runs only those: the CI plan sets it when a change reaches only some scenarios
+  const only = (process.env.RESEARCH_SCENARIOS || '').split(',').filter(Boolean);
   const names = readdirSync(SCENARIOS)
     .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
     .map((f) => f.slice(0, -4))
+    .filter((n) => !only.length || only.includes(n))
     .sort();
   for (const name of names)
     test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, async () => {
@@ -333,11 +358,11 @@ describe('the research app in a real browser', { concurrency: SLOTS }, () => {
         encoding: 'utf8',
         timeout: 170_000,
         maxBuffer: 16 * 1024 * 1024,
-        env: { ...process.env, THOUGHTKNOT_CHROME: chrome },
+        env: { ...process.env, THOUGHTKNOT_CHROME: chrome, THOUGHTKNOT_PW_WS: server?.wsEndpoint() ?? '' },
       }).catch((e) => {
         // A one-line reporter shows only the first line, so lead with the scenario's own error.
         const err = String(e.stderr || ''),
-          why = err.match(/^\s*(\w*Error\b.*)$/m) || String(e.stdout || '').match(/^CRASH (.*)$/m),
+          why = String(e.stdout || '').match(/^CRASH (.*)$/m) || err.match(/^\s*((?:\w*Error\b|\w+\.\w+: ).*)$/m),
           last = err.trim().split('\n').pop();
         const said = e.killed
           ? `stopped at the time limit (${e.signal || 'killed'})`
@@ -346,7 +371,9 @@ describe('the research app in a real browser', { concurrency: SLOTS }, () => {
             : last || e.message.split('\n')[0];
         // the whole error output goes to the log, so a failure in CI can be read there
         if (err) console.error(`--- ${name} error output ---\n${err}`);
-        throw new Error(`${name}: ${said}`, { cause: e });
+        // and name the step that timed out, as Playwright's call log gives it
+        const step = `${e.stdout || ''}\n${err}`.replace(/\x1b\[\d+m/g, '').match(/^\s*- (waiting for .*)$/m);
+        throw new Error(`${name}: ${said}${step ? ` (${step[1]})` : ''}`, { cause: e });
       });
       const want = join(SCENARIOS, 'expected', `${name}.txt`);
       assert.ok(existsSync(want), `no expected output for ${name}`);

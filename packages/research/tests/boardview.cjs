@@ -1,5 +1,5 @@
 // Stream H: board toolbar (select, lasso, pan, zoom, fit, minimise), hide and show, edge label edit and split; collapse and hide on pages.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -49,7 +49,7 @@ const fs = require('fs');
   await p.mouse.move((x0 + x1) / 2, (y0 + y1) / 2, { steps: 4 });
   await p.mouse.move(x1, y1, { steps: 4 });
   await p.mouse.up();
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'rectangle picks',
     await p.evaluate(() =>
@@ -72,7 +72,7 @@ const fs = require('fs');
   await p.mouse.down();
   for (const q of ring.slice(1)) await p.mouse.move(q[0], q[1], { steps: 5 });
   await p.mouse.up();
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'lasso picks',
     await p.evaluate(() =>
@@ -80,7 +80,7 @@ const fs = require('fs');
     ),
   );
   await p.click('.bbar button:has-text("Hide 1")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'hidden from view',
     await p.evaluate(() => !document.querySelector('svg.board .drag[data-id="i3"]')),
@@ -90,20 +90,20 @@ const fs = require('fs');
     await p.textContent('.bbar button:has-text("hidden")'),
   );
   await p.click('.bbar button:has-text("hidden, show")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('shown again', await p.evaluate(() => !!document.querySelector('svg.board .drag[data-id="i3"]')));
   await p.click('.bbar button[aria-label="Zoom out"]');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'zoom',
     await p.textContent('.bbar .bz'),
     await p.evaluate(() => document.querySelector('svg.board').style.width),
   );
   await p.click('.bbar button[aria-label="Actual size"]');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('actual', await p.textContent('.bbar .bz'));
   await p.click('.bbar button[aria-label^="Pan"]');
-  await p.waitForTimeout(300);
+  await settle(p);
   // A late redraw can replace the board while the test widens it, so each try reads the current board again.
   const panOnce = async () => {
     await p.evaluate(() => {
@@ -128,7 +128,7 @@ const fs = require('fs');
   await p.waitForSelector('dialog[open] input');
   await p.fill('dialog[open] input[type=text], dialog[open] input:not([type])', 'depends on');
   await p.click('dialog[open] button:text-is("Save")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('relabelled', await p.evaluate(() => __store.boardels.k1.label));
   await p.focus('g.bedge[data-id="l:k1"]');
   await p.keyboard.press('Enter');
@@ -136,7 +136,7 @@ const fs = require('fs');
   await p.check('dialog[open] input[type=checkbox]');
   await p.fill('dialog[open] textarea', 'Why it depends');
   await p.click('dialog[open] button:text-is("Save")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'split',
     await p.evaluate(() => {
@@ -150,7 +150,7 @@ const fs = require('fs');
     await p.evaluate(() => Object.keys(__store['journal'] || {}).length),
   );
   await p.click('.bbar button[aria-label="Minimise the toolbar"]');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'minimised',
     await p.$$eval('.bbar button', (x) => x.length),
@@ -161,14 +161,14 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('#view button:text-is("Hide for me")');
   await p.click('#view button[aria-label="Collapse Risk table"]');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'collapsed',
     await p.evaluate(() => !document.querySelector('#view .card table')),
     await p.getAttribute('#view button[aria-label="Expand Risk table"]', 'aria-expanded'),
   );
   await p.click('#view button:text-is("Hide for me")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'hidden note',
     await p.textContent('.hidnote'),
@@ -176,7 +176,7 @@ const fs = require('fs');
     await p.evaluate(() => __store.pages.p1.containers.join(',')),
   );
   await p.click('.hidnote button');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('shown', await p.$$eval('#view h2', (x) => x.some((h) => h.textContent === 'Risk table')));
   console.log('errors', JSON.stringify(errs));
   await b.close();
