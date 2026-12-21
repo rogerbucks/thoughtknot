@@ -64,7 +64,10 @@ const fs = require('fs');
   await loaded(o);
   await o.evaluate(() => {
     Object.assign(__store.topics, {
-      t1: Object.assign(__store.topics.t1, { client: 'c1' }),
+      t1: Object.assign(__store.topics.t1, {
+        client: 'c1',
+        vocabs: { home: '', refs: [{ id: 'v1' }, { id: 'v3' }] },
+      }),
       t2: { name: 'Beta work', client: 'c2', createdAt: 2 },
       v1: { name: 'Global terms', vocab: { scope: 'global' }, createdAt: 3 },
       v2: { name: 'Beta terms', vocab: { scope: 'client', client: 'c2' }, createdAt: 4 },

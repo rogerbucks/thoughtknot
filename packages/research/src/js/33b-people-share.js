@@ -9,15 +9,12 @@ function nsShare(p,c){return 'shares/'+p+'/'+c}
 function nsBox(p,c){return 'inbox/'+p+'/'+c}
 function nsGPath(){return pPath('grants')}
 function nsGrantsFor(ws){return NSH.grants.filter(function(g){return g.ws===ws})}
-function nsClients(){var c=userSet('clients');return Array.isArray(c)?c:[]}
-function nsClientName(id){var c=nsClients().find(function(x){return x.id===id});return c?c.name:''}
-function nsTopic(id){return (S.topics||[]).find(function(t){return t.id===id})}
+function nsTopic(id){return topicAny(id)}
 /* The vocabulary shelves a person may see: Global, their own client's, and the local shelf of a workspace they
- receive. It reads the fields the vocabulary Library sets, and a missing scope is Global. */
-function nsShelfOk(g,vt,ws){
- var v=vt.vocab||{},sc=v.scope||'global';
- if(sc==='global')return true;if(sc==='client')return !!g.client&&v.client===g.client;
- return sc==='local'&&v.ws===g.ws&&(!ws||(ws.client||'')===(g.client||''));
+ receive whose client is theirs too. The vocabulary Library owns the shelf fields (shelfOf). */
+function nsShelfOk(g,vt,ws){var sh=shelfOf(vt);
+ if(sh==='global')return true;if(sh==='client:'+(g.client||''))return !!g.client;
+ return sh==='local:'+g.ws&&wsClient(ws)===(g.client||'');
 }
 /* what the grant covers: the whole workspace or the chosen parts, plus the vocabularies its shelves allow */
 function nsCands(g){
@@ -26,8 +23,13 @@ function nsCands(g){
  if(!g.parts||!g.parts.length)out=[{c:'topics',o:ws}].concat(topicDocs(g.ws));
  else{var was=T;T=ws;try{g.parts.forEach(function(p){out=out.concat(partDocs(p.kind,p.id))})}finally{T=was}
   out.unshift({c:'topics',o:{id:ws.id,name:ws.name,stub:true,createdAt:ws.createdAt||0}})}
- (S.topics||[]).forEach(function(vt){if(!vt.vocab||vt.id===g.ws||!nsShelfOk(g,vt,ws))return;
+ /* only the vocabularies this workspace reads, and only from shelves the person may see */
+ var reads={};vocabIdsOf(ws).forEach(function(id){reads[id]=1});
+ vocabList().forEach(function(vt){if(!reads[vt.id]||vt.id===g.ws||!nsShelfOk(g,vt,ws)||!vocabAllowed(vt,ws))return;
   vok[vt.id]=1;out.push({c:'topics',o:vt});topicDocs(vt.id).forEach(function(x){if(x.c==='items'||x.c==='relations')out.push(x)})});
+ /* the workspace's copy names only the vocabularies that went, so no other shelf's id leaks */
+ out.forEach(function(x,i){if(x.c!=='topics'||x.o.id!==g.ws||!x.o.vocabs)return;var v=vocabsOf(x.o);
+  out[i]={c:'topics',o:Object.assign({},x.o,{vocabs:{home:vok[v.home]?v.home:'',refs:v.refs.filter(function(r){return vok[r.id]})}})}});
  out.vok=vok;return out;
 }
 function nsProjection(g){var cands=nsCands(g),ids=typeof vpHeldIds==='function'?vpHeldIds():{};
@@ -156,7 +158,7 @@ function nsRow(g){
  var role=h('select',{'aria-label':'Role'},NS_ROLES.map(function(x){return h('option',{value:x,text:x})}));role.value=g.role;
  role.onchange=guard(function(){return nsSaveGrant(Object.assign({},g,{role:role.value})).then(function(){toast('Role changed.')})});
  var m=NSH.man[g.id]||{},left=m.left||{};
- return h('tr',null,td(h('b',{text:S.names[g.person]||'Someone'})),td(nsClientName(g.client)||'\u2013'),td(role),
+ return h('tr',null,td(h('b',{text:S.names[g.person]||'Someone'})),td(g.client?clientName(g.client):'\u2013'),td(role),
   td((g.parts&&g.parts.length?g.parts.length+' parts':'Whole workspace')+(left.held?', '+left.held+' from Obsidian kept back':'')+(left.locked?', '+left.locked+' shown locked':'')),
   td(btn('Update now',guard(function(){return nsPublish(g).then(function(){toast('Their copy is up to date.')})})),' ',
    btn('Remove',function(){askConfirm('Stop sharing','They lose their copy of "'+T.name+'" now. Anything they already saw on their device may stay in its cache.','Stop sharing',function(){return nsRevoke(g)})})));
@@ -168,7 +170,7 @@ function nsAddForm(){
    return h('button',{class:'btn small',type:'button',role:'listitem','aria-pressed':String(pick.id===p.id),onclick:function(){pick.id=p.id;S.names[p.id]=p.name||'';find()},text:(p.name||'Someone')+(p.guest?' (guest)':'')})}))}).catch(function(){})}
  q.addEventListener('input',find);q.addEventListener('focus',find);
  var role=h('select',{id:'ns_role'},NS_ROLES.map(function(x){return h('option',{value:x,text:x})}));role.value='viewer';
- var cl=h('select',{id:'ns_client'},[h('option',{value:'',text:'No client'})].concat(nsClients().map(function(c){return h('option',{value:c.id,text:c.name})})));cl.value=T.client||'';
+ var cl=h('select',{id:'ns_client'},[h('option',{value:'',text:'No client'})].concat(clientList().map(function(c){return h('option',{value:c.id,text:c.name})})));cl.value=wsClient(T);
  var newCl=h('input',{id:'ns_newclient',placeholder:'Or a new client name'});
  var whole=h('input',{type:'checkbox',id:'ns_whole'});whole.checked=true;
  var pages=PG.filter(function(p){return !/^\./.test(p.name||'')}).map(function(p){var cb=h('input',{type:'checkbox',id:'ns_pg_'+p.id});return {p:p,cb:cb}});
@@ -182,7 +184,7 @@ function nsAddForm(){
    var parts=whole.checked?null:pages.filter(function(x){return x.cb.checked}).map(function(x){return {kind:'page',id:x.p.id}});
    if(parts&&!parts.length)throw new Error('Tick the whole workspace or at least one page.');
    var client=cl.value,nm=newCl.value.trim(),first=Promise.resolve();
-   if(nm){client=uid();first=saveUser({clients:nsClients().concat([{id:client,name:nm}])})}
+   if(nm)first=addClient(nm).then(function(id){client=id});
    return first.then(function(){return nsSaveGrant({person:pick.id,ws:T.id,role:role.value,client:client,parts:parts})}).then(function(){toast('Shared. Their copy is ready.');shareDialog()})}),text:'Share with this person'})));
 }
 function nsSection(){
