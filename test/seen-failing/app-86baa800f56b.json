@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "no scenario waits a fixed time: each waits on a condition, or on settle",
+  "seen_failing_first": false,
+  "evidence": "Scenario files are test files, so the replay keeps their new, condition-only versions at the parent. The test checks those files, so it cannot fail there."
+}
