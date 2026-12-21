@@ -41,6 +41,13 @@ describe('the workflow that checks main after each merge and holds auto-merge wh
     assert.doesNotMatch(run, /\$\{\{/);
   });
 
+  test('measures the new run from the commit CI last ran on, so a merge between two runs is still checked', () => {
+    const run = runCommands(text).join('\n');
+    assert.match(run, /tested=\$\(gh api "repos\/\$REPO\/actions\/workflows\/ci\.yml\/runs\?branch=main&per_page=30"/);
+    assert.match(run, /\.event == "push" or \.event == "workflow_dispatch"\)\]\[0\]\.head_sha/);
+    assert.match(run, /gh workflow run ci\.yml --repo "\$REPO" --ref main -f base="\$tested"/);
+  });
+
   test('reads main’s state from its newest finished CI run that passed or failed', () => {
     const run = runCommands(text).join('\n');
     assert.match(run, /ci\.yml\/runs\?branch=main&status=completed/);
@@ -115,8 +122,17 @@ describe('CI started by hand', () => {
 
   test('a merge measures coverage and the Swift library only where it changed them; a run of everything always does', () => {
     const merge =
-      "BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && 'HEAD~1' || '' }}";
+      "BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}";
     assert.equal(text.split(merge).length - 1, 4, 'the plan, the coverage shards, the coverage gate and Swift');
+  });
+
+  test('a run the guard starts measures the plan and the history scan from the commit CI last ran on', () => {
+    assert.match(text, /\n {6}base:\n {8}description: [^\n]+\n {8}type: string\n {8}default: ''\n/);
+    assert.match(
+      text,
+      /github\.event\.before \|\| inputs\.base \|\| 'HEAD~1' \}\}\n {8}run: node scripts\/ci-plan\.mjs/,
+    );
+    assert.match(text, /BEFORE: \$\{\{ github\.event\.before \|\| inputs\.base \|\| 'HEAD~1' \}\}/);
   });
 
   test('a run by hand has no push before it, so each step that compares with it uses the commit before main', () => {

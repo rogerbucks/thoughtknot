@@ -423,7 +423,7 @@ describe('kept so, in CI and at every release', () => {
     );
     assert.match(
       text,
-      /- if: github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\n\s+env:\n\s+BEFORE: \$\{\{ github\.event\.before \|\| 'HEAD~1' \}\}\n\s+run: node scripts\/public-readiness\.mjs --history --setup-since "\$BEFORE" --no-tests$/m,
+      /- if: github\.event_name != 'pull_request' && github\.event_name != 'merge_group'\n\s+env:\n\s+BEFORE: \$\{\{ github\.event\.before \|\| inputs\.base \|\| 'HEAD~1' \}\}\n\s+run: node scripts\/public-readiness\.mjs --history --setup-since "\$BEFORE" --no-tests$/m,
     );
     assert.doesNotMatch(text, COMMAND);
   });

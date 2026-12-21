@@ -2,7 +2,8 @@ name: Main after merge
 
 # A merge the bot makes with the workflow token starts no workflow, so CI never ran on main after it. A merge could
 # then break main, and only the next pull request found out. Every ten minutes this starts CI on main's commit when that
-# commit has no CI run of its own. It also reads main's state from its newest finished CI run. While that run failed,
+# commit has no CI run of its own. That run checks every merge since the commit CI last ran on, so a merge
+# that landed between two runs is never left out. It also reads main's state from its newest finished CI run. While that run failed,
 # it turns auto-merge off on each waiting pull request and labels it held-main-red. A pull request labelled fixes-main
 # keeps its auto-merge, so the fix can land. Once main passes again, each held pull request gets its auto-merge back.
 # It checks nothing out and runs no code from a pull request. Pull requests still merge side by side: this catches a
@@ -37,8 +38,14 @@ jobs:
           sha=$(gh api "repos/$REPO/commits/main" --jq '.sha')
           runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=20" --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | length')
           if [ "$runs" = 0 ]; then
-            gh workflow run ci.yml --repo "$REPO" --ref main
-            echo "started CI on main at $sha"
+            # the commit main's last CI run tested, so the new run covers every merge since, not only the newest one
+            tested=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&per_page=30" --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")][0].head_sha // ""')
+            if [ -n "$tested" ]; then
+              gh workflow run ci.yml --repo "$REPO" --ref main -f base="$tested"
+            else
+              gh workflow run ci.yml --repo "$REPO" --ref main
+            fi
+            echo "started CI on main at $sha, measured from ${tested:-the commit before}"
           fi
           # main's state: its newest finished CI run that passed or failed; a cancelled run says nothing
           state=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and (.conclusion == "success" or .conclusion == "failure"))][0].conclusion // "none"')
