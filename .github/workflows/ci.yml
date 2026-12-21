@@ -122,6 +122,28 @@ jobs:
           path: test-report.txt
           retention-days: 7
 
+  # The research app's function-call counts, held to its baseline (never a time). Only a change that reaches a hot path
+  # (HOT_PATHS in scripts/ci-scope.mjs) runs it, as does a run of everything and a failed plan. The test check needs it.
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.perf != 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node packages/research/build.mjs
+      - name: The research app's function-call counts are within 10% of its baseline
+        env:
+          THOUGHTKNOT_CHROME: /usr/bin/google-chrome
+        run: node packages/research/perf/run.cjs
+
   # Passes when every part of the suite passed: the one check the default branch requires for them. A partial run says
   # so here, and a failed plan is named, though the suite then ran whole. Where the coverage shards run the whole suite,
   # `suite` is skipped and this passes as such; the `coverage` job is then the gate for the whole suite (16 Nov 2026:
@@ -129,7 +151,7 @@ jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    needs: [plan, suite, coverage-shard]
+    needs: [plan, suite, coverage-shard, perf]
     if: always()
     steps:
       - env:
@@ -138,7 +160,10 @@ jobs:
           RESULT: ${{ needs.suite.result }}
           COVERAGE: ${{ needs.plan.outputs.coverage }}
           SHARES: ${{ needs.coverage-shard.result }}
+          PERF: ${{ needs.perf.result }}
         run: |
+          # the performance counts: passed, or skipped as no hot path changed
+          if [ "$PERF" != success ] && [ "$PERF" != skipped ]; then echo "::error::The research app's performance counts did not pass ($PERF)."; exit 1; fi
           if [ "$PLAN" != success ]; then echo "::warning::The CI plan failed, so the whole suite ran. Fix scripts/ci-plan.mjs."; fi
           if [ "$TIER" = subset ]; then echo "::notice::A partial run: only what the change reaches. The label ci:full runs everything; the nightly does too."; fi
           # a change to a measured package, or a run of everything: the coverage shards ran the whole suite, so the partial run was skipped

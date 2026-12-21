@@ -117,6 +117,25 @@ jobs:
 
   # Fit to be public, as CI checks on every pull request: the whole history clean, and a fresh clone set up from the
   # README's steps alone. A release is the moment it matters most, so it is checked again here.
+  perf:
+    # the research app's function-call counts, held to packages/research/perf/baseline.json: a regression stops it
+    needs: on-main
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.20.0
+      - run: npm ci
+      - run: node packages/research/build.mjs
+      - name: The research app's function-call counts are within 10% of its baseline
+        env:
+          THOUGHTKNOT_CHROME: /usr/bin/google-chrome
+        run: node packages/research/perf/run.cjs
+
   mod:
     # CODE-4: only the Claude Code CLI can load the /graph mod's hooks, so it is installed here and the mod is checked
     needs: on-main
@@ -249,7 +268,7 @@ jobs:
   # access only, so no install script or test can ask for a signing token or change main.js before it is attested. It
   # hands the files on as an artifact, and `publish` alone may write.
   release:
-    needs: [quality-suite, quality, mod, public-readiness, release-notes, security, settings, reproducible]
+    needs: [quality-suite, quality, perf, mod, public-readiness, release-notes, security, settings, reproducible]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

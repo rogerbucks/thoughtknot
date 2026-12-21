@@ -258,6 +258,19 @@ describe('ci-plan', () => {
     );
   });
 
+  test('the performance counts run when the plan says so, the test check needs them, and a release waits on them', () => {
+    const ci = read('.github/workflows/ci.yml');
+    const job = (text, name) => text.split(`\n  ${name}:\n`)[1].split(/\n {2}[\w-]+:\n/)[0];
+    const perf = job(ci, 'perf');
+    assert.match(perf, /needs: plan/);
+    assert.match(perf, /!cancelled\(\) && needs\.plan\.outputs\.perf != 'false'/, 'runs when the plan failed');
+    assert.match(perf, /node packages\/research\/perf\/run\.cjs/);
+    assert.match(job(ci, 'test'), /"\$PERF" != success \] && \[ "\$PERF" != skipped/);
+    for (const f of ['release.yml', 'release-check.yml'])
+      assert.match(job(read(`.github/workflows/${f}`), 'perf'), /node packages\/research\/perf\/run\.cjs/, f);
+    assert.match(job(read('.github/workflows/release.yml'), 'release'), /needs: \[[^\]]*\bperf\b/);
+  });
+
   test('CI runs the plan first, and every job that can skip runs when the plan fails', () => {
     const ci = read('.github/workflows/ci.yml');
     assert.match(ci, /types: \[opened, synchronize, reopened, ready_for_review\]/);
@@ -272,7 +285,7 @@ describe('ci-plan', () => {
     const suite = ci.split('\n  suite:\n')[1].split(/\n {2}[\w-]+:\n/)[0];
     assert.match(suite, /needs\.plan\.outputs\.coverage != 'true'/, 'no partial run beside the coverage shards');
     const gate = ci.split('\n  test:\n')[1].split(/\n {2}[\w-]+:\n/)[0];
-    assert.match(gate, /needs: \[plan, suite, coverage-shard\]/);
+    assert.match(gate, /needs: \[plan, suite, coverage-shard, perf\]/);
     assert.match(gate, /test "\$RESULT" = skipped && test "\$SHARES" = success/);
     const reads = (job) => /grep -qE '(\^\(packages\/[^']*)'/.exec(job)?.[1];
     const plan = ci.split('\n  plan:\n')[1].split(/\n {2}[\w-]+:\n/)[0];
