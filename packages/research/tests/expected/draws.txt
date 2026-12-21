@@ -1,0 +1,3 @@
+draws for 3 navigations 3
+draws when someone else arrives 1
+errors none
