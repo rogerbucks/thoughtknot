@@ -73,7 +73,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 | 89 grade gaps | Evidence grades (rules, Claude, Accept) and the gap finder, added to the Evidence view (stream R release 2, spec/26). |
 | 89a zotero | Reference manager link through the person's connector, and CSL-JSON download (stream R release 3, spec/26). |
 | 89d content first | Lean by default: the header's actions move to a More menu, a page hides its page list, admin and container tool rows behind Tools, and small screens do not pin the navigator (spec/29). Wraps `VIEWS.pages`, `sidePinned` and `draw`. |
-| 89e-89o interface | The redesigned interface (spec/30). 89e: design tokens, the icon set (`icon`, `ibtn`, `tbtn`), the labels setting and the switch that turns the new interface on for a device (`uiNew`, body class `ui2`). Styles are injected from the module and scoped to `body.ui2`. |
+| 89e-89o interface | The redesigned interface (spec/30). 89e: design tokens, the icon set (`icon`, `ibtn`, `tbtn`), the labels setting and the switch that turns the new interface on for a device (`uiNew`, body class `ui2`). Styles are injected from the module and scoped to `body.ui2`. 89f-89g: the five jobs, the desktop rail, the top bar, the phone bottom bar and menu sheet, and the command palette (`uiPalette`); hooks `UI.tools` and `UI.ask` for the later steps. |
 | 90 shell | Start-up, routing (hash: `view-t<topic>-p<page>-s<selected>`, so Back and Forward work), header wiring. |
 
 ## Number registry
