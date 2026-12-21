@@ -1,2 +1,3 @@
 - Moving to another view draws it once
 - Another person arriving redraws the view, so their presence shows
+- A board's first open saves where new items go, and the saves coming back do not redraw it

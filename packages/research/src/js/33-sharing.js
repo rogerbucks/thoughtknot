@@ -48,8 +48,9 @@ function startStores(db){
   var slow=setTimeout(function(){S.slow=true;render()},10000),n=0,total=Object.keys(COLL).length;
   Object.keys(COLL).forEach(function(k){
    db.collection(pPath(COLL[k])).onSnapshot(function(snap){
-    SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
+    var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
     if(!S.loaded[k]){S.loaded[k]=1;n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput()}}
+    else if(echoOnly(k,was))return;
     render();
    },function(){toast('Could not read your '+COLL[k]+'.')});
    /* the app-wide shared area is readable by the owner and the app's Editors only (spec/37) */
