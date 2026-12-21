@@ -5,6 +5,7 @@
 // a viewport no size yet, or no longer. The card may be hidden by display: none or another tab, or not yet laid out.
 // Then it is drawn at the drawing's own size, but the zoom is told it has none. So it keeps its view, a zoom saved as
 // shown among it, for when the card shows (zoom_fit_recomputed).
+import { arbuxOn, opticalSize, zoomedType } from '@thoughtknot/core';
 import type { Mode, Size } from '@thoughtknot/core';
 
 /** A viewport as measured: an element, or its size read once and held (graph-view.ts). */
@@ -72,4 +73,18 @@ export class Measuring {
       this.held = null;
     }
   }
+}
+
+/** A thing's name's size at natural size in CSS pixels: the style's 12.5 points (§44, arbux_type). */
+const NAME_PX = 12.5 / 0.75;
+
+/**
+ * Marks the viewport for its zoom: zoomed in or not. With Arbux type on (§44, arbux_type), it also sets the names'
+ * optical size from their size on screen. And it marks words too small to read, so their frames are drawn bolder.
+ */
+export function markZoom(viewport: HTMLElement, scale: number, zoomedIn: boolean): void {
+  viewport.toggleClass('is-zoomed', zoomedIn);
+  const on = arbuxOn();
+  viewport.setCssProps({ '--thoughtknot-opsz': on ? String(opticalSize(NAME_PX, scale)) : '' });
+  viewport.toggleClass('thoughtknot-tiny-words', on && zoomedType(NAME_PX, scale).tiny);
 }

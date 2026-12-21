@@ -3,17 +3,7 @@
 // tapped or opened by keyboard. This ties together its folder's parts: bar, drawing, taps, details, where it is placed.
 import { Lifecycle } from '../lifecycle';
 import { inHost, isPhone, readInHostDirection } from '../host';
-import {
-  AcrossZoom,
-  Zoom,
-  arbuxOn,
-  opticalSize,
-  presetClasses,
-  scrollsOneWay,
-  zoomedType,
-  type Drawn,
-  type View,
-} from '@thoughtknot/core';
+import { AcrossZoom, Zoom, presetClasses, scrollsOneWay, type Drawn, type View } from '@thoughtknot/core';
 import { SourceToggle } from './source-toggle';
 import { readOnlyHere, whenPlaced } from './placement';
 import { gateWrites } from './read-only';
@@ -44,12 +34,9 @@ import { bindViewportEvents } from './viewport-events';
 import { FullScreen } from './full-screen';
 import { Aids } from './viewer-aids';
 import { showProfile } from './profile-shown';
-import { Measuring, viewportSize, zoomSize } from './viewport-size';
+import { Measuring, markZoom, viewportSize, zoomSize } from './viewport-size';
 import { LayoutGlide } from './layout-glide-svg';
 import type { ViewOptions } from './view-options';
-
-/** A thing's name's size at natural size in CSS pixels: the style's 12.5 points (§44, arbux_type). */
-const NAME_PX = 12.5 / 0.75;
 
 /** The paths that can be played, which the Export form offers as animated SVGs (§7). */
 const played = (o: ViewOptions) => playablePaths(o.reading, o.graph);
@@ -376,18 +363,10 @@ export class GraphView extends Lifecycle {
       '--thoughtknot-touch': this.zoom.touchAction(),
       '--thoughtknot-text-scale': String(v.scale / (this.zoom.fitScale() || 1)), // a table's words, fitted at 1 (§15)
     });
-    this.arbuxZoom(v.scale);
-    this.viewport.toggleClass('is-zoomed', this.zoom.zoomedIn());
+    markZoom(this.viewport, v.scale, this.zoom.zoomedIn()); // zoomed in, and the names' optical size (§44, arbux_type)
     this.aids.viewChanged(v);
     this.sel.viewChanged(); // the arrow to a selection out of view follows (§25)
     this.edits.place(); // and the editor beside it (§72)
-  }
-
-  /** Arbux type (§44, arbux_type): the names' optical size from their size on screen, and frames bolder when tiny. */
-  private arbuxZoom(scale: number): void {
-    const on = arbuxOn();
-    this.viewport.setCssProps({ '--thoughtknot-opsz': on ? String(opticalSize(NAME_PX, scale)) : '' });
-    this.viewport.toggleClass('thoughtknot-tiny-words', on && zoomedType(NAME_PX, scale).tiny);
   }
 
   /** Opens a box or link; with `extend` (Shift), a second thing asks for the shortest path from the one selected (§25).

@@ -5,6 +5,13 @@
 import { ARBUX_MONO, ARBUX_SANS } from '@thoughtknot/core';
 import { arbuxFonts } from 'thoughtknot:arbux-fonts';
 
+/** Adds the fonts to each page marked while Arbux type is on, for WindowMarks. */
+export const arbuxFontsFor =
+  (settings: () => { arbuxType: string }) =>
+  (doc: Document): void => {
+    if (settings().arbuxType === 'on') addArbuxFonts(doc);
+  };
+
 /** The pages that already have the fonts. */
 const added = new WeakSet<Document>();
 
