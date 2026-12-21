@@ -1,5 +1,5 @@
-// Recycle bin and version history: versions on save, compare side by side, restore a version,
-// deletes kept in the bin as one batch, restore from the bin, delete for good, deletes inside a journaled change.
+// Recycle bin and version history. Versions on save, compare side by side and restore a version.
+// Deletes kept in the bin as one batch, restore from the bin, delete for good, and deletes inside a journaled change.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');

@@ -1,5 +1,5 @@
 ---
-covers: "Deleted things kept 30 days in a recycle bin and put back whole; the newest 50 versions of each record, compared side by side and restored as a new version. Restores never make anything official."
+covers: "Deleted things stay 30 days in a recycle bin and come back whole. Each record keeps 50 versions, compared side by side and restored as new. Restores never make anything official."
 ---
 
 # Recycle bin and version history

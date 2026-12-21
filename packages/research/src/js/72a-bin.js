@@ -1,8 +1,10 @@
-/* ---------- recycle bin (spec/31): deleted records are kept for 30 days and can be put back ----------
+/* ---------- recycle bin (spec/31) ----------
+ Deleted records are kept for 30 days and can be put back.
  Every delete first writes a copy of the record to the bin, in the same store as the record.
- Deletes made close together (one click that deletes a note and its links, or a whole workspace)
- form one batch, which is restored or removed as a whole. A delete inside runOps adds its bin copies
- to the same journaled change, so a change cut off midway leaves no stray copies, and Undo removes them.
+ Deletes made close together form one batch, restored or removed as a whole.
+ An example is a note with its links, or a whole workspace.
+ A delete inside runOps adds its bin copies to the same journaled change.
+ So a change cut off midway leaves no stray copies, and Undo removes them.
  A move (share, make private, split, merge) sets the record elsewhere in the same change: not a delete.
  Restore runs as one journaled change with Undo. A restored record is official only with its
  Confirm stamp (verifiedAt). Only a person can delete from the bin for good. */

@@ -1,4 +1,5 @@
-/* ---------- version history (spec/31): earlier versions of a record, compared side by side ----------
+/* ---------- version history (spec/31) ----------
+ Earlier versions of a record, compared side by side.
  Each save keeps a full copy of the record as a version, in the same store as the record.
  A version's id is <collection>~<record id>~<rev mod 50>, so each record keeps its newest 50.
  Quick edits by the same agent with the same activity, one after another within two minutes,
