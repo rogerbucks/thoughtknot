@@ -79,7 +79,7 @@ const fs = require('fs');
   await p.click('dialog button:has-text("Restore version")');
   await p.waitForFunction(() => (__store.items.i1 || {}).owner === 'NIST, US');
   await p.waitForTimeout(200);
-  console.log('restored', (await p.evaluate(() => __store.items.i1.owner)), JSON.stringify((await vers()).slice(-1)));
+  console.log('restored', await p.evaluate(() => __store.items.i1.owner), JSON.stringify((await vers()).slice(-1)));
   // delete the element: it and its relationship go to the bin as one batch
   await p.click('tr:has-text("NIST CSF") button:text-is("Delete")');
   await p.click('dialog button:text-is("Delete")');
@@ -90,13 +90,22 @@ const fs = require('fs');
   // the Recycle bin view lists it and puts it back
   await p.goto('file://' + OUT + '/index.html#bin');
   await p.waitForSelector('.binrow');
-  console.log('view', JSON.stringify((await p.textContent('.binrow')).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, 'WHEN')));
+  console.log(
+    'view',
+    JSON.stringify((await p.textContent('.binrow')).replace(/\d{4}-\d{2}-\d{2} \d{2}:\d{2}/g, 'WHEN')),
+  );
   await p.click('.binrow button:text-is("Restore")');
   await p.waitForFunction(() => !!__store.items.i1 && !!__store.relations.r1);
   await p.waitForTimeout(200);
   console.log(
     'back',
-    JSON.stringify(await p.evaluate(() => [__store.items.i1.owner, __store.relations.r1.label, Object.keys(__store.bin || {}).length])),
+    JSON.stringify(
+      await p.evaluate(() => [
+        __store.items.i1.owner,
+        __store.relations.r1.label,
+        Object.keys(__store.bin || {}).length,
+      ]),
+    ),
   );
   // delete again, then delete for good: the bin copy and the versions go
   await p.goto('file://' + OUT + '/index.html#data');
