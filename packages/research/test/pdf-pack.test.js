@@ -1,5 +1,6 @@
 // The PDF font pack (spec/33) is rebuilt from pinned sources, and pdf-pack-sums.json records the SHA-256 of each file.
 // A publisher rebuilds it and checks every file against these sums before uploading it. These tests need no network.
+// It extends exact_pins to the files the app ships beside its page.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
