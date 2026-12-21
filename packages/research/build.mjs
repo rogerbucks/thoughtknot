@@ -111,7 +111,7 @@ export function moduleWraps() {
     const names = new Set();
     for (const m of text[f].matchAll(/(?<![\w$.]|var\s)([\w$]+)\s*=(?![=>])\s*(function\b)?/g)) {
       const n = m[1];
-      const kept = new RegExp(`=\\s*${n.replace('$', '\\$')}\\s*[;,]`).test(text[f]);
+      const kept = new RegExp(`=\\s*${n.replaceAll('$', '\\$')}\\s*[;,]`).test(text[f]);
       if (owner[n] && owner[n] !== f && (m[2] || kept)) names.add(n);
     }
     wraps[f] = [...names].sort();
