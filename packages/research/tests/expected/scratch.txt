@@ -5,7 +5,7 @@ address names it true
 count  3 unfiled
 nudge 1 scratch note over a week old. File, break down or archive it.
 share refused Scratch notes are private. File them into a workspace to share them.
-menu Comments | Archive | Edit group | File into… | Break down…
+menu Comments | Archive | Tags… | Edit group | File into… | Break down… | Version history
 places w:t1=Test topic › Main board / p:p1=Audits / c:c1=▸ Audit board / p:p2=Empty page
 suggestion Claude suggests: ▸ Audit board — It is about audits.A suggestion only. Nothing moves until you press File.Use this
 nothing moved yet true
