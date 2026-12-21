@@ -1,0 +1,17 @@
+- A locked PDF is refused and nothing is kept
+- a PDF opens as pages of paragraphs, in order, with a split word joined
+- text from an object stream, a two-byte font map and a drawn form is read
+- the file is stored with its fingerprint, and its text is kept in the store
+- the selection menu offers Highlight, Make claim, Add note and Copy with citation
+- a highlight keeps the page, place, exact words and the words either side
+- a claim cites the page and exact words, and stays not checked
+- a note is kept on its highlight
+- with nothing in memory, the document opens from its kept text with its marks
+- a selection across two pages is refused
+- Find marks matches
+- a highlight finds its words again when the text moves
+- Claude can read a page as data
+- a Word file keeps its page breaks and table rows
+- a text file is cut into parts
+- the same file again opens the one already kept
+- no call goes to Claude or any outside service, and nothing is official.
