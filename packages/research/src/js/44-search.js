@@ -116,7 +116,7 @@ function sqOpen(r){
 /* other modules call this to open Search on a page, e.g. a page's "Search this page" button */
 function searchFrom(scope,pid){SQ.scope=scope||'ws';if(pid)SQ.page=pid;SQ.res=null;SQ.ai=null;sqSave();go('search')}
 /* ---- the view ---- */
-VIEWNAMES.push('search');
+regView('search',{label:'Search',rank:25});
 VIEWS.search=function(){
  if(!S.topics.length)return noTopic();
  var resBox=h('div',{class:'stack'});

@@ -244,7 +244,7 @@ function ganttView(scope) {
     rows.length ? gtTable(rows, links) : null,
   );
 }
-PMODE_VIEW.plan = {
+regPlanView('plan', {
   label: 'Project plan',
   icon: 'gantt',
   fit: function (rows) {
@@ -258,7 +258,7 @@ PMODE_VIEW.plan = {
   render: function (scope) {
     return ganttView(scope);
   },
-};
+});
 /* ---------- to-dos in this workspace, as a list, a timeline or a project plan ---------- */
 var TODO_SHOW = [
   ['list', 'List'],

@@ -1,3 +1,4 @@
+regView('overview',{label:'Overview',rank:10});
 VIEWS.overview=function(){
  if(!T){return h('div',{class:'stack'},
   sec('Start a research topic',h('p',{text:'One app for the whole research whiteboard standard: facts with trust labels, a relationship map, a capped research queue, a review and a plan.'}),loopSvg(null),

@@ -169,7 +169,7 @@ function decisionView(scope) {
     dtFindings(chk, cs, rules),
   );
 }
-PMODE_VIEW.decision = {
+regPlanView('decision', {
   label: 'Decision table',
   icon: 'table',
   fit: function (rows) {
@@ -183,4 +183,4 @@ PMODE_VIEW.decision = {
   render: function (scope) {
     return decisionView(scope);
   },
-};
+});

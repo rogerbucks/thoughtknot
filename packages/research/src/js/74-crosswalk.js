@@ -78,4 +78,4 @@ function crossTool(){return {name:'propose_crosswalk',description:'Propose a cro
    return all.filter(function(c){return vLabel(c).toLowerCase()===s.toLowerCase()})[0]||all.filter(function(c){return String(c.name).toLowerCase()===s.toLowerCase()})[0]||null};
   var x=find(a.from),y=find(a.to);if(!x||!y)return 'Not found: '+(!x?a.from:a.to)+'. Read get_vocabulary first.';
   return saveCross(x,y,String(a.link||'').toLowerCase(),a.why,'claude').then(function(){return 'proposed, not checked: '+vLabel(x)+' '+a.link+' '+vLabel(y)})}}}
-(function(){var cT=chatTools;chatTools=function(){return cT().concat([crossTool()])}})();
+regTool(function(){return crossTool()});

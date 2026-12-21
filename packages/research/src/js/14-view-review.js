@@ -1,3 +1,4 @@
+regView('review',{label:'Review',rank:50});
 VIEWS.review=function(){
  if(!T)return noTopic();
  var cs=checks(),root=h('div',{class:'stack'}),g=gate(),last=RV.slice().sort(function(a,b){return b.ts-a.ts})[0];

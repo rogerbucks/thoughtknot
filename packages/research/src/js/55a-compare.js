@@ -235,7 +235,7 @@ function matrixView(scope) {
     mode === 'quad' ? mxQuad(rows, rc, key) : cmpGrid(rows, rc, key),
   );
 }
-PMODE_VIEW.matrix = {
+regPlanView('matrix', {
   label: 'Matrix',
   icon: 'matrix',
   fit: function (rows) {
@@ -249,4 +249,4 @@ PMODE_VIEW.matrix = {
   render: function (scope) {
     return matrixView(scope);
   },
-};
+});

@@ -42,6 +42,10 @@ covers: "The interactive canvas: notes, links, groups, tidy, follow mode, box si
 - **Claude follows images too.** Adding, describing, cropping, resizing and editing an image are board events with the name and description, and `get_board` lists images (name, description, kind, source link, cropped or not). Claude does not see the pixels.
 - **What a picture holds.** Focus also offers Analyse picture: likely sentiment, layout, words, things, data and palette, saved as not-checked properties the person confirms ([22](22-image-analysis.md)).
 
+## Large boards
+
+- **Only what is in view.** A board with more than 300 boxes draws the boxes near the visible part, plus anything selected. A link draws when either end is drawn. Scrolling near the edge of what is drawn draws the board again for the new view. A board fitted to the screen draws every box.
+
 ## Freehand drawing
 
 Drawing on a board and turning a drawing into notes and links: see [14 Freehand drawing](14-freehand-drawing.md).

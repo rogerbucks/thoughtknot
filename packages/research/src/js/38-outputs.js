@@ -56,6 +56,7 @@ function writeFor(a,old){
 }
 function rebuildStale(){var st=outsHere().filter(function(o){return staleWhy(o)&&audById(o.audience)});if(!st.length){toast('Every output is current.');return Promise.resolve()}
  return st.reduce(function(p,o){return p.then(function(){return writeFor(audById(o.audience),o)})},Promise.resolve()).then(function(){toast('Rebuilt '+st.length+' stale output'+(st.length>1?'s':'')+'. The rest were current.')})}
+regView('outputs',{label:'Outputs',rank:55});
 VIEWS.outputs=function(){
  if(!T)return noTopic();
  var root=h('div',{class:'stack'}),au=audiences(),os=outsHere(),stale=os.filter(function(o){return staleWhy(o)});

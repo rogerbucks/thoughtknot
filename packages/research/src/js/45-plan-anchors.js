@@ -110,7 +110,7 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
   return root};
 })();
 /* Claude's add_plan tool can attach the action to the workspace, a page (by name) or an element (item name or code). */
-(function(){var cT=chatTools;chatTools=function(){return cT().map(function(t){if(t.name!=='add_plan')return t;
+editTool('add_plan',function(){
  return {name:'add_plan',description:'Add a follow-up to the .Plan. Optionally attach it to a place: the workspace, a page (by name, with or without its subpages) or an item (by name or code); that place then shows a badge.',
   inputSchema:{type:'object',properties:{priority:{type:'string'},action:{type:'string'},why:{type:'string'},owner:{type:'string'},workspace:{type:'boolean',description:'Attach to the whole workspace'},page:{type:'string',description:'Page name'},subpages:{type:'boolean'},item:{type:'string',description:'Item name or code'}},required:['action']},
   execute:function(a){var at=null;
@@ -118,4 +118,4 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
    else if(a.item){var it=findItem(str(a.item));if(!it)throw new Error('No item '+a.item+'.');at={k:'el',id:it.id}}
    else if(a.workspace)at={k:'ws'};
    var o={topic:T.id,pri:['High','Medium','Low'].indexOf(a.priority)>=0?a.priority:'Medium',action:str(a.action),why:str(a.why),where:'',owner:str(a.owner),when:'',status:'Open',note:'',createdAt:now()};if(at)o.at=at;
-   return put('plans',uid(),o).then(function(){return 'added'+(at?' at '+atLabel(at):'')})}}})}})();
+   return put('plans',uid(),o).then(function(){return 'added'+(at?' at '+atLabel(at):'')})}}});
