@@ -61,6 +61,9 @@ const fs = require('fs');
       return o;
     });
   const before = JSON.stringify(await snap());
+  // every save raises rev, moves and their undo too, so a page holding an older copy can't overwrite them
+  const revs = () =>
+    p.evaluate(() => ['n1', 'i1'].map((id) => (__store.boardels[id] || __store.items[id] || {}).rev || 0).join(' '));
   // split: page one (with its container k1, note n1, item i1 placed there); r2 crosses to i2: drop it
   await p.click('#wsBtn');
   await p.click('dialog button:text-is("Split into a new workspace")');
@@ -75,6 +78,7 @@ const fs = require('fs');
   await p.waitForTimeout(800);
   const s1 = await snap();
   console.log('after split', JSON.stringify(s1).replace(/[a-z0-9]{10}/g, 'NEW'));
+  console.log('rev after split', await revs());
   console.log(
     'selected now',
     await p.evaluate(() => document.querySelector('#topicSel').selectedOptions[0].textContent),
@@ -82,6 +86,7 @@ const fs = require('fs');
   await p.click('dialog button:text-is("Undo split")');
   await p.waitForTimeout(800);
   console.log('undo split restores', JSON.stringify(await snap()) === before);
+  console.log('rev after undo split', await revs());
   // merge t2 into t1
   await p.selectOption('#topicSel', 't1');
   await p.waitForTimeout(200);
@@ -102,6 +107,7 @@ const fs = require('fs');
   await p.click('dialog button:text-is("Undo merge")');
   await p.waitForTimeout(800);
   console.log('undo merge restores', JSON.stringify(await snap()) === before);
+  console.log('rev after merge and its undo', await p.evaluate(() => (__store.items.x1 || {}).rev || 0));
   console.log('errors', errs);
   await b.close();
 })();
