@@ -264,7 +264,8 @@ describe('ci-plan', () => {
     const perf = job(ci, 'perf');
     assert.match(perf, /needs: plan/);
     assert.match(perf, /!cancelled\(\) && needs\.plan\.outputs\.perf != 'false'/, 'runs when the plan failed');
-    assert.match(perf, /node packages\/research\/perf\/run\.cjs/);
+    assert.match(perf, /app: \[research\]/, 'one part per app, so the test check stands for them');
+    assert.match(perf, /node "packages\/\$APP\/perf\/run\.cjs"/);
     assert.match(job(ci, 'test'), /"\$PERF" != success \] && \[ "\$PERF" != skipped/);
     for (const f of ['release.yml', 'release-check.yml'])
       assert.match(job(read(`.github/workflows/${f}`), 'perf'), /node packages\/research\/perf\/run\.cjs/, f);

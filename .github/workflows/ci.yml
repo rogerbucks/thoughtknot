@@ -122,13 +122,18 @@ jobs:
           path: test-report.txt
           retention-days: 7
 
-  # The research app's function-call counts, held to its baseline (never a time). Only a change that reaches a hot path
-  # (HOT_PATHS in scripts/ci-scope.mjs) runs it, as does a run of everything and a failed plan. The test check needs it.
+  # Each app's function-call counts, held to its baseline (never a time). Only a change that reaches a hot path
+  # (HOT_PATHS in scripts/ci-scope.mjs) runs them, as does a run of everything and a failed plan. One part per app with
+  # a perf/run.cjs; the test check needs them all and stands for them, as it does for the suite's parts.
   perf:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.perf != 'false' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [research]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -138,11 +143,14 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: node packages/research/build.mjs
-      - name: The research app's function-call counts are within 10% of its baseline
+      - env:
+          APP: ${{ matrix.app }}
+        run: node "packages/$APP/build.mjs"
+      - name: The app's function-call counts are within 10% of its baseline
         env:
+          APP: ${{ matrix.app }}
           THOUGHTKNOT_CHROME: /usr/bin/google-chrome
-        run: node packages/research/perf/run.cjs
+        run: node "packages/$APP/perf/run.cjs"
 
   # Passes when every part of the suite passed: the one check the default branch requires for them. A partial run says
   # so here, and a failed plan is named, though the suite then ran whole. Where the coverage shards run the whole suite,
