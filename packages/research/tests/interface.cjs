@@ -1,5 +1,5 @@
 // Interface: the redesign's tokens, the labels setting and the switch that turns the new interface on for a device.
-const { chromium, out: OUT, loaded } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -35,7 +35,11 @@ const fs = require('fs');
     ),
   );
   // dark mode: the Theme setting (or the device) switches every token to its dark value
-  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+  const theme = async (value) => {
+    await p.selectOption('#view .setrow:has(b:text-is("Light or dark")) select', value);
+    await settle(p);
+  };
+  await theme('dark');
   console.log(
     'dark tokens',
     await p.evaluate(() =>
@@ -44,13 +48,14 @@ const fs = require('fs');
         .join(' '),
     ),
   );
-  await p.evaluate(() => document.documentElement.setAttribute('data-theme', 'light'));
+  await theme('light');
   await p.emulateMedia({ colorScheme: 'dark' });
+  await settle(p);
   console.log(
     'Light wins over a dark device',
     await p.evaluate(() => getComputedStyle(document.body).getPropertyValue('--tk-ground').trim()),
   );
-  await p.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+  await theme('device');
   console.log(
     'a dark device turns it dark',
     await p.evaluate(() => getComputedStyle(document.body).getPropertyValue('--tk-ground').trim()),
