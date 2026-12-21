@@ -213,10 +213,13 @@ const fs = require('fs');
   // a tag becomes a term in a vocabulary the workspace can use; the Tags view then names the term
   await p.evaluate(() => {
     __store.topics.v1 = { name: 'Security terms', createdAt: 3, vocab: { sourceKind: 'own', version: '1' } };
+    // shelves: another client's vocabulary stays behind its wall; local terms come first
+    __store.topics.t1.client = 'ca';
+    __store.topics.v2 = { name: 'Other client terms', createdAt: 4, vocab: { scope: 'client', client: 'cb' } };
+    __store.topics.v3 = { name: 'Our words', createdAt: 5, vocab: { scope: 'local', ws: 't1' } };
     __emit('topics');
     document.activeElement.blur();
   });
-  // the routed goto re-sets the hash if a late render from the last step replaces it
   await p.goto('file://' + OUT + '/index.html#tags');
   await p.waitForSelector('#taglist li[data-tag="evidence"]');
   await p.click('#taglist li[data-tag="evidence"] button:text-is("Make a term")');
@@ -224,6 +227,7 @@ const fs = require('fs');
     'term form',
     await p.inputValue('#f_name'),
     await p.$eval('#f_vocab', (s) => s.selectedOptions[0].textContent),
+    JSON.stringify(await p.$$eval('#f_vocab option', (x) => x.map((o) => o.textContent))),
   );
   await p.click('#dlg button[type="submit"]');
   await p.waitForFunction(() => Object.values(__store.items).some((i) => i.fromTag === 'evidence'));

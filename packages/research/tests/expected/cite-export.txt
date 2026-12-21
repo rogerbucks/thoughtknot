@@ -31,6 +31,7 @@ pptx Test topic.pptx slides 5 bad xml []
 pptx title slide true
 pptx references slide true
 pdf Test topic.pdf %PDF-1.4 pages 1 eof true missing 0
+pdf falls back to the basic one true The fonts for the accessible PDF did not load, so this is the basic PDF.
 pdf text [
   '([1]) Tj',
   '([2]) Tj',

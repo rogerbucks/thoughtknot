@@ -1,0 +1,5 @@
+This is a version (aka dlmalloc) of malloc/free/realloc written by
+Doug Lea and released to the public domain, as explained at
+http://creativecommons.org/publicdomain/zero/1.0/
+
+(From system/lib/dlmalloc.c in Emscripten 4.0.13, dlmalloc version 2.8.6.)

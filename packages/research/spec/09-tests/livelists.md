@@ -1,0 +1,6 @@
+- query words find rows by kind, trust status, a #tag, a date before a day, a property value and a turned-around tag
+- Save as Live list keeps the name and query and shows the grid, with columns for name, kind, status and the properties in use
+- a grid cell edits the item's own property, and Undo puts it back
+- picked rows change together as one change, and one Undo puts every row back
+- the grid refuses to mark anything official
+- no page errors.

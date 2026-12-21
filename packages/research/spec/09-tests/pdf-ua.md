@@ -1,0 +1,9 @@
+- A workspace with Arabic, Hebrew, Hindi, Thai, Chinese and an emoji saves a tagged PDF
+- the catalog is marked, names its language and shows the title, and the XMP says PDF/UA-1
+- the structure holds the document, headings, paragraphs, tables with header cells scoped to columns, and a list
+- every font is an embedded Type0 font with a ToUnicode map, and no built-in font is used
+- each script is drawn from its own Noto font
+- the page footer is marked as decoration
+- right-to-left runs and the emoji carry their real text
+- with a primary font set, it draws the Latin text and Noto draws the Arabic, and Word names it
+- no page errors.

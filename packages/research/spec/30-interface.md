@@ -8,8 +8,8 @@ The board fills the screen. Actions appear where the finger or cursor already is
 navigation and the board's controls for phone, tablet and desktop. It builds on Content first (spec 28), which hides
 chrome, and replaces that chrome with a designed set of controls.
 
-Until the work is complete, "Use the new interface" in Settings turns it on for one device. When it is complete, it
-becomes the default.
+The new interface is the default. "Use the new interface" in Settings turns it off for one device, which brings
+back the classic layout.
 
 ## Standards that apply
 
@@ -99,6 +99,120 @@ finds the five jobs, every view, the workspace's boards, other workspaces, items
 Arrow keys move and Enter runs. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
 plan.
 
+## Board canvas
+
+The board fills the space between the top bar and the bottom bar or dock, and starts right under the top bar. Empty
+space anywhere on the canvas is part of the board. A board page does not scroll under the bars;
+the board scrolls inside. Containers on a board show their content, never their own toolbars.
+
+**Gestures (phone and tablet).**
+
+| Gesture | Result |
+| --- | --- |
+| Tap empty space | A new note at that point, ready to type. Message: "New note added · Undo" |
+| Tap empty space with something selected | Clears the selection |
+| Tap a note | Selects it and opens the element menu |
+| Drag a selected note's link dot | Draws a link to another note |
+| Drag on empty space | Lasso select |
+| Two fingers | Pan and zoom |
+| Long-press empty space | The tool ring |
+| Long-press a note | The note ring |
+| Swipe down from the top of the board | Search |
+
+On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
+
+**Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
+Edit, Highlight, Link, Delete and More. On a desktop: Edit, Link, Comment, Status, Tags, Ask Claude, Details and More.
+More opens the full action strip: Edit, Highlight, Comment, Status, Tags, Details, Ask Claude and Delete. Actions other
+areas register for that kind of element follow, such as Derive a note or Hide for me.
+
+Status and Highlight show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
+official, which opens Details. Only a person's Confirm marks an item official.
+
+**Tool ring.** Long-press on empty space opens a ring of 8 slices around the point: Note, Draw, Highlighter, Image,
+Link, Lasso, Ask Claude and All tools. A note made from the ring lands where the person pressed. The ring stays whole
+on screen. The finger that opened it lifting over its middle does not close it.
+
+**Note ring.** Long-press on a note opens Edit, Highlight, Link, Comment, Status, Ask Claude and Delete.
+
+**Delete.** Delete is in the element menu, the note ring and the action strip, and the Delete key works on a desktop. It
+never asks. It shows "Note deleted · Undo", and Undo restores the note with its links. The note and its links go in
+one change, with provenance. Master data items are not deleted from a board: they are deleted in Master data.
+
+**Highlight.** Highlight fills a note with the highlight colour. A second press clears it.
+
+**Undo.** Ctrl+Z or ⌘Z presses the Undo of the latest message.
+
+## Tools and the context strip
+
+Tools is a grey wrench icon, never a coloured plus. It opens every tool in the context strip, and a second press closes
+it.
+
+**Tools, in their default order:** Image, Table, Draw, Pan, Group, Tidy up, Fit, Export, Voice, Connect, Comment and
+Ask Claude. The last chip is Reorder.
+
+**Context strip rules.**
+
+1. It sits directly above the bottom bar, or floats above the dock on a desktop. It shows only when something calls for
+   it: Tools, Pointer, a status choice or the full action strip.
+2. It fills the visible area first, starting beside the button that opened it. A button on the right fills from the
+   right, and a centre button or a selected note from the centre.
+3. It fills the bottom row first, then the row above. It never uses more than 2 rows on a phone, or 1 on a desktop.
+4. Anything left over goes into a sideways-scroll area, marked off by a faint dashed line.
+5. Chips are at least 44 by 44 px, with 6 px gaps.
+
+**Reorder.** Reorder lets the person pick a tool, move it with Move left and Move right, and press Done. Press-and-drag
+also works. The order is kept per person on each device.
+
+**Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
+the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
+
+**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
+command, Ctrl+Z or ⌘Z Undo.
+
+**Gestures have alternatives.** Every gesture has a visible equivalent: the tool ring through Tools, linking through the
+element menu's Link, lasso through Pointer, and search through Menu. The help button on a phone reopens the gesture
+guide, which shows once on first use on a touch screen.
+
+## Ask or do
+
+The bar in the middle of the phone's bottom bar, and the Ask button in the desktop dock, open the Ask sheet. A person
+types or speaks a request, or picks a suggestion.
+
+1. **About what is selected.** With a note or item selected, the sheet says so, and the request is about it.
+2. **A plan first.** Claude answers in plain words and lists each change it proposes under "Claude will". Nothing
+   changes yet.
+3. **Confirm or Change.** Confirm makes every change as one step, with Undo in the message. Change puts the request
+   back in the field to edit.
+4. **Only safe changes.** Claude can add, edit, link, highlight, group or delete notes, and set an item to Not checked
+   or My link. It can never mark anything official: only the person's Confirm does that. A proposed change it can't
+   make is left out, and the sheet says how many were left out.
+5. **What Claude sees.** Claude gets the board's names, notes and links. Notes that came from Obsidian or a feed stay
+   out of the request. The Ask sheet makes no web calls.
+6. **Marked as Claude's.** Notes and links that a plan adds carry Claude's name. The change history records the
+   whole plan as Claude's, under the person's request.
+
+## Draw
+
+Draw is the only real mode. On a phone it starts from Sketch an idea in the Ask sheet, the tool ring or Tools. On a
+desktop the dock's Draw button starts it.
+
+- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, the page's colours, the colour picker,
+  Undo stroke and Done. On a phone the bar scrolls sideways and Done always shows.
+- A message at the top says the board is in Draw, and that two fingers still pan.
+- **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
+  marks a whole note.
+- **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
+  note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
+
+## Page colours
+
+Each page has its own palette of at most 8 colours, shared by everyone who edits the page. A new page starts with five.
+
+- The colour picker has three tabs: Grid, Spectrum and Sliders.
+- **Use** picks a colour for this stroke only. **Add to page** adds it to the page's palette, so others see it too.
+- A full palette says so. The person removes a colour before adding another.
+
 ## Labels and icon buttons
 
 - **Show labels on all buttons** sits in Settings, under "Interface on this device", and at the foot of the phone menu.
@@ -112,7 +226,8 @@ plan.
 ## Messages
 
 Messages appear at the top, just under the title bar. They never cover the bottom bar, the context strip or the element
-menu. They carry Undo where it applies.
+menu. They carry Undo where it applies. A message never takes a press meant for the board under it: only its own
+buttons can be pressed.
 
 ## Reduced motion
 

@@ -20,6 +20,13 @@ export function standardText() {
   return JSON.stringify(t).replaceAll('<', '\\u003c');
 }
 
+/** The document font for Word and slides, as a script tag: the primary font pdf-fonts.json names, if any. */
+export function docFontTag() {
+  const primary = JSON.parse(readFileSync(join(HERE, 'pdf-fonts.json'), 'utf8')).primary;
+  const json = JSON.stringify({ name: primary?.name || '' }).replaceAll('<', '\\u003c');
+  return `<script type="application/json" id="doc-font">${json}</script>`;
+}
+
 /** JSON as Python's json.dumps writes it (", " and ": ", non-ASCII escaped), safe inside a script tag. */
 const pyJson = (v) =>
   JSON.stringify(v)
@@ -206,7 +213,7 @@ export function build() {
   for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '<!--@DOCS@-->', '/*@JS@*/'])
     if (shell.split(mark).length !== 2) throw new Error(`shell.html must hold ${mark} once`);
   const css = readFileSync(join(SRC, 'styles.css'), 'utf8');
-  const std = `<script type="application/json" id="standard-text">${standardText()}</script>`;
+  const std = `<script type="application/json" id="standard-text">${standardText()}</script>${docFontTag()}`;
   return shell
     .replace('/*@CSS@*/', () => css)
     .replace('<!--@STANDARD@-->', () => std)

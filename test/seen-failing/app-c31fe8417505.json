@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "the research app > the PDF module fetches only its own pdf/ folder",
+  "seen_failing_first": false,
+  "evidence": "Moved here from test/policy.test.js, where it was written with the module; the move alone cannot fail first."
+}

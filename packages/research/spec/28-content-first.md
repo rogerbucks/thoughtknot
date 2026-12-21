@@ -1,5 +1,5 @@
 ---
-covers: "The content leads on every screen; tools, admin and help wait behind Tools and the More menu until asked for."
+covers: "The content leads on every screen; the new interface keeps tools at the edges, and the classic layout shows every tool."
 ---
 
 # 28. Content first
@@ -11,26 +11,19 @@ of the way until the person asks for them, through a toolbar, a menu or the navi
 
 - WCAG 2.2, 1.4.10 Reflow: content reads at 320 CSS pixels wide without sideways scrolling.
 - WCAG 2.2, 2.4.11 Focus Not Obscured: a fixed bar or menu never covers the focused control.
-- WCAG 2.2, 4.1.2 Name, Role, Value: the More button has a name, and Tools says whether it is on.
-- HTML Living Standard, the `popover` attribute: the More menu closes on Escape or a click away.
 - Material Design 3 and Apple Human Interface Guidelines: a top app bar of one row, with overflow actions in a menu.
 
 ## Rules
 
-1. **Lean is the default.** Every screen starts lean. Show all tools brings back every control where it was before.
-2. **The choice is kept per device.** A phone can stay lean while a desktop shows every tool. Where the browser
-   blocks storage, the choice holds for the visit.
-3. **Three quarters for content.** On a page, the content gets at least 75% of the first screen, on a phone held
-   upright and on a desktop.
-4. **One-row header.** The header holds the navigator button, the workspace, quick capture and More. On a phone held
-   upright the app name hides. Workspace actions such as New topic, sharing, Backup and Split or merge live in More.
-5. **A page shows its name, its modes and its content.** The list of pages, page admin, page comments and each
-   container's tool row hide. The Tools button beside the page name shows them, and pressing it again hides them.
-6. **Editing tools on small screens.** On a phone or a narrow screen, a board's add row and the page's add row hide too.
-   The board's own bar of select, pan and zoom stays on one scrolling row.
-7. **A board fills the screen.** A page's whiteboard grows to the height of the screen, less the header and its bar.
-8. **Help waits.** The short explanations under view titles hide when lean. They show with all tools.
-9. **The navigator gives way on small screens.** On a phone or a narrow screen, a lean app does not pin the navigator
-   open. It opens as a sheet or drawer and minimises when the person clicks away. Pinning applies on wide screens.
-10. **Nothing is lost.** Lean only hides. Every action is still reachable through More, Tools, the context menu or the
-    navigator.
+1. **The new interface delivers it.** The redesigned interface in [Interface](30-interface.md) is the default. It
+   keeps navigation, tools and Claude at the edges of the screen, and the content fills the rest.
+2. **A screen budget for boards.** On a board page the canvas starts right under the top bar. Bars take at most 15%
+   of a phone held upright and at most 10% of a desktop screen. The canvas runs to the bottom bar.
+3. **The whole canvas takes input.** Empty space anywhere on a board page is part of the board. A tap or a drag there
+   works the same as near the notes.
+4. **No separate Tools switch.** The earlier lean mode, with its Tools button and "Show all tools" menu item, is gone.
+   The new interface has its own Tools button, which opens the context strip.
+5. **The classic layout shows every tool.** A person who turns the new interface off on a device gets the classic
+   layout with every control where it was.
+6. **Nothing is lost.** Every action is still reachable from the bars, the context strip, the element menu, the tool
+   ring, the menu or search.

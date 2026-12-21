@@ -58,6 +58,8 @@ project wherever it sits. Tags only find things. They never change a record's tr
     term is named from the tag, keeps the tag among its other names and starts not checked, like every new concept.
     With one tick the workspace also starts using that vocabulary. From then on the Tags view names the term beside
     the tag (17).
+14. **Shelf walls.** Make a term offers only vocabularies the workspace may read, nearest shelf first: local terms,
+    then the workspace's client, then Global. Another client's vocabulary is never offered.
 
 ## Not yet
 
