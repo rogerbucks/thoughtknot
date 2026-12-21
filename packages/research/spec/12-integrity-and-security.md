@@ -35,6 +35,8 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 ## Security rules
 
 1. **Must: private by default.** Each person's data lives in their own store. Nothing is visible to anyone else until that person shares it ([08](08-privacy-sharing-export.md)).
+   - **Deny by default.** Nobody below platform Editor reads the shared store. A named person reads only their own copy, and writes only their own inbox ([37](37-named-sharing.md)).
+   - **Changes from a share are checked by the owner's app.** Role, scope and fields are checked first, then the change is saved like a person's click, never as official.
 2. **Must: no markup from data.** Text from records, comments, imports, the AI or other apps is set as text, never parsed as HTML. No `innerHTML`, `eval`, `new Function` or inline event attributes built from data. SVG from users is sanitised to a safe subset (no scripts, event attributes, external references or `foreignObject`) before it is shown.
 3. **Must: safe links.** Links open only `https:` (plus in-app `#` routes). Other schemes (`javascript:`, `data:`, `file:`) are refused. External links open with `rel="noopener"`.
 4. **Must: messages are checked.** Messages from other pages or artifacts are accepted only in the expected shape, from the expected peer, and only when the receiving copy's viewer is its owner (shared copies).

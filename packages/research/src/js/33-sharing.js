@@ -8,12 +8,13 @@
  Sharing with named people uses a separate copy of this app (an instance) that the owner
  shares from claude.ai; this app sends the workspace to it through a live embed. */
 var KEYOF={};Object.keys(COLL).forEach(function(k){KEYOF[COLL[k]]=k});
-var SH={raw:null,p:{},s:{},legacy:{},owner:false,moving:'',queue:[],ready:false,embed:null};
+var SH={raw:null,p:{},s:{},g:{},legacy:{},owner:false,editor:false,moving:'',queue:[],ready:false,embed:null};
 function pPath(c){return 'data/users/'+S.me+'/rb/'+c}
 function sPath(c){return 'shared_'+c}
 function bare(o){var c=Object.assign({},o);delete c._home;delete c.id;return c}
-function mergeStores(k){var p=SH.p[k]||[],s=SH.s[k]||[],ids={};p.forEach(function(o){ids[o.id]=1});S[k]=p.concat(s.filter(function(o){return !ids[o.id]}))}
-function topicHome(tid){if((SH.p.topics||[]).some(function(t){return t.id===tid}))return 'p';return (SH.s.topics||[]).some(function(t){return t.id===tid&&!t.stub})?'s':'p'}
+/* a record shared with this person by name (33b) comes last: their own and the app-wide copies win */
+function mergeStores(k){var p=SH.p[k]||[],s=SH.s[k]||[],g=SH.g[k]||[],ids={};p.forEach(function(o){ids[o.id]=1});var out=p.concat(s.filter(function(o){if(ids[o.id])return false;ids[o.id]=1;return true}));S[k]=out.concat(g.filter(function(o){return !ids[o.id]}))}
+function topicHome(tid){if((SH.p.topics||[]).some(function(t){return t.id===tid}))return 'p';if((SH.g.topics||[]).some(function(t){return t.id===tid})&&!(SH.s.topics||[]).some(function(t){return t.id===tid&&!t.stub}))return 'g';return (SH.s.topics||[]).some(function(t){return t.id===tid&&!t.stub})?'s':'p'}
 function homeOf(c,id,o){
  var k=KEYOF[c],ex=k&&(S[k]||[]).find(function(x){return x.id===id});
  if(ex&&ex._home)return ex._home;
@@ -25,9 +26,11 @@ function dref(c,id,o){return SH.raw.doc((homeOf(c,id,o)==='s'?sPath(c):pPath(c))
 function scopedDb(db){
  return {
   doc:function(path){var i=path.indexOf('/'),c=path.slice(0,i),id=path.slice(i+1);if(!KEYOF[c]||id.indexOf('/')>=0)return db.doc(path);
-   return {set:function(o){var r=dref(c,id,o).set(bare(o));mirrorStub(c,id,o);return r},
-    update:function(f){var r=dref(c,id,f).update(bare(f));mirrorStub(c,id,f);return r},
-    delete:function(){return dref(c,id).delete()},get:function(){return dref(c,id).get()}}},
+   /* a workspace shared with this person by name: the change goes to its owner (33b) */
+   function g(o){return homeOf(c,id,o)==='g'?nsGuestDoc(c,id):null}
+   return {set:function(o){if(g(o))return g(o).set(o);var r=dref(c,id,o).set(bare(o));mirrorStub(c,id,o);return r},
+    update:function(f){if(g(f))return g(f).update(f);var r=dref(c,id,f).update(bare(f));mirrorStub(c,id,f);return r},
+    delete:function(){if(g())return g().delete();return dref(c,id).delete()},get:function(){if(g())return g().get();return dref(c,id).get()}}},
   collection:function(c){if(!KEYOF[c])return db.collection(c);
    return {where:function(f,op,v){return {get:function(){return Promise.all([db.collection(pPath(c)).where(f,op,v).get(),db.collection(sPath(c)).where(f,op,v).get().catch(function(){return {docs:[]}})]).then(function(r){var ids={};r[0].docs.forEach(function(d){ids[d.id]=1});return {docs:r[0].docs.concat(r[1].docs.filter(function(d){return !ids[d.id]}))}})}}}}}
  };
@@ -38,9 +41,9 @@ function startStores(db){
  var C=window.claude;
  return C.use('user').then(function(u){
   if(!u)throw new Error('no user');S.user=S.user||u;
-  return Promise.all([Promise.resolve(u.id()),Promise.resolve(u.isOwner?u.isOwner():false).catch(function(){return false})]);
+  return Promise.all([Promise.resolve(u.id()),Promise.resolve(u.isOwner?u.isOwner():false).catch(function(){return false}),Promise.resolve(u.canEdit?u.canEdit():false).catch(function(){return false})]);
  }).then(function(r){
-  S.me=r[0]||'';SH.owner=!!r[1];if(!S.me)throw new Error('no id');
+  S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');
   SH.raw=db;S.db=scopedDb(db);
   var slow=setTimeout(function(){S.slow=true;render()},10000),n=0,total=Object.keys(COLL).length;
   Object.keys(COLL).forEach(function(k){
@@ -49,13 +52,14 @@ function startStores(db){
     if(!S.loaded[k]){S.loaded[k]=1;n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput()}}
     render();
    },function(){toast('Could not read your '+COLL[k]+'.')});
-   db.collection(sPath(COLL[k])).onSnapshot(function(snap){
+   /* the app-wide shared area is readable by the owner and the app's Editors only (spec/37) */
+   if(SH.owner||SH.editor)db.collection(sPath(COLL[k])).onSnapshot(function(snap){
     SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render();
    },function(){});
    /* data saved before private storage: only the app owner sees the offer to move it */
    if(SH.owner)db.collection(COLL[k]).onSnapshot(function(snap){SH.legacy[k]=snap.docs;render()},function(){});
   });
-  listenInput();
+  listenInput();nsStart();
  }).catch(function(){S.dbNull=true;S.noUser=true;draw()});
 }
 function legacyCount(){var n=0;for(var k in SH.legacy)n+=SH.legacy[k].length;return n}
@@ -105,23 +109,24 @@ function partDocs(kind,id){
 }
 function ensureStub(){var has=(SH.s.topics||[]).some(function(t){return t.id===T.id});if(has||T._home==='s')return Promise.resolve();return SH.raw.doc(sPath('topics')+'/'+T.id).set({name:T.name,stub:true,sharedBy:S.me,createdAt:T.createdAt||now(),updatedAt:now()})}
 function dropStubIfEmpty(tid,moved){var gone={};(moved||[]).forEach(function(x){gone[x.c+'/'+x.o.id]=1});var left=topicDocs(tid).some(function(x){return x.o._home==='s'&&!gone[x.c+'/'+x.o.id]});var st=(SH.s.topics||[]).find(function(t){return t.id===tid&&t.stub&&t.sharedBy===S.me});if(!left&&st)return SH.raw.doc(sPath('topics')+'/'+tid).delete();return Promise.resolve()}
-function shareWorkspace(){var tid=T.id,tp=T;return move(topicDocs(tid),'s').then(function(){return move([{c:'topics',o:tp}],'s')}).then(function(){var st=(SH.s.topics||[]).find(function(t){return t.id===tid&&t.stub});if(st)return SH.raw.doc(sPath('topics')+'/'+tid).set(Object.assign(bare(tp),{sharedBy:S.me,sharedAt:now()}))}).then(function(){toast('Workspace shared with everyone who can open this app.')})}
+function shareWorkspace(){var tid=T.id,tp=T;return move(topicDocs(tid),'s').then(function(){return move([{c:'topics',o:tp}],'s')}).then(function(){var st=(SH.s.topics||[]).find(function(t){return t.id===tid&&t.stub});if(st)return SH.raw.doc(sPath('topics')+'/'+tid).set(Object.assign(bare(tp),{sharedBy:S.me,sharedAt:now()}))}).then(function(){toast('Workspace shared with the app\'s Editors.')})}
 function unshareWorkspace(){var tid=T.id,tp=T;return move([{c:'topics',o:tp}],'p').then(function(){return move(topicDocs(tid).filter(function(x){return x.o._home==='s'}),'p')}).then(function(){toast('Workspace is private again.')})}
 function shareParts(list){return ensureStub().then(function(){return move(list,'s')}).then(function(){toast('Shared '+list.length+' records.')})}
 function unshareParts(list){var tid=T.id;return move(list,'p').then(function(){return dropStubIfEmpty(tid,list)}).then(function(){toast('Made '+list.length+' records private again.')})}
 /* ---------- the Share dialog ---------- */
-function shareState(t){if(!t)return 'none';if(t._home==='s')return 'shared';return topicDocs(t.id).some(function(x){return x.o._home==='s'})?'part':'private'}
+function shareState(t){if(!t)return 'none';if(t._home==='g')return 'guest';if(t._home==='s')return 'shared';return topicDocs(t.id).some(function(x){return x.o._home==='s'})?'part':'private'}
 function mineToChange(t){return t._home!=='s'||t.sharedBy===S.me}
 function shareDialog(){
  if(!T){toast('Pick or create a topic first.');return}
+ if(T._home==='g'){modal('Shared with you',nsSection()||h('p',{text:'The owner shared this workspace with you.'}));return}
  var st=shareState(T),box=h('div',{class:'shr'});
- var lines={private:'Private: only you can see this workspace.',part:'Partly shared: the parts ticked below are visible to everyone who can open this app. The rest is private to you.',shared:'Shared: everyone who can open this app can see and edit this workspace.'};
+ var lines={private:'Private: only you can see this workspace.',part:'Partly shared: the parts ticked below are visible to the app\'s Editors in Claude. The rest is private to you.',shared:'Shared: the app\'s Editors in Claude can see and edit this workspace.'};
  box.append(h('p',{text:lines[st]}));
  if(st==='shared'){
   if(mineToChange(T))box.append(h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){askConfirm('Make private again','Everyone else loses access to "'+T.name+'", including anything they added to it. It moves back to your private storage.','Make private',function(){return unshareWorkspace()})},text:'Make private again'})));
   else box.append(h('p',{class:'small mute',text:'Someone else shared this workspace. Only they can make it private again.'}));
  }else{
-  box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','Everyone who can open this app will see and can edit "'+T.name+'": its items, board, pages, containers, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
+  box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','The app\'s Editors in Claude will see and can edit "'+T.name+'": its items, board, pages, containers, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
   box.append(h('h3',{text:'Or share parts'}));
   var groups=[['Pages','page',PG,function(o){return o.name}],['Containers','container',CN,function(o){return o.name}],['Elements','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
   var ticks=[];
@@ -131,8 +136,9 @@ function shareDialog(){
    return (on.length?shareParts(on):Promise.resolve()).then(function(){return off.length?unshareParts(off):null}).then(function(){dlg.close()})}),text:'Save sharing'})));
   else box.append(h('p',{class:'small mute',text:'Nothing to share in parts yet.'}));
  }
- box.append(h('h3',{text:'Share with named people'}));
- box.append(h('p',{class:'small',text:'Inside one app everyone it is shared with sees the shared area. To share with chosen people only, use a separate copy of this app: ask Claude to create one for this workspace, share that copy from claude.ai with the people you choose, then paste its link here. This app sends the workspace to the copy whenever you press Send.'}));
+ var ns=nsSection();if(ns)box.append(ns);
+ box.append(h('h3',{text:'A separate copy of the app'}));
+ box.append(h('p',{class:'small',text:'The older way to share with chosen people: a separate copy of this app. Ask Claude to create one for this workspace, share that copy from claude.ai, then paste its link here. Changes made in the copy do not come back.'}));
  var inst=(T.instance&&T.instance.url)||'',inp=h('input',{id:'f_inst',type:'url',placeholder:'https://claude.ai/artifact/…'});inp.value=inst;
  var req='Please create a shared instance of my ThoughtKnot app for the workspace "'+T.name+'": a copy of the app with the same code and capabilities, an empty database, titled "ThoughtKnot - '+T.name+' (shared)". Send me its link.';
  box.append(h('div',{class:'fld'},h('label',{for:'f_inst',text:'Link to the shared copy'}),inp),
@@ -191,4 +197,4 @@ function receive(m){
 }
 /* header control: shows where the current workspace lives and opens the Share dialog */
 (function(){var b=h('button',{class:'btn',id:'shareBtn',type:'button',onclick:shareDialog,text:'Share'});var nt=$('#newTopic');if(nt)nt.after(document.createTextNode(' '),b)})();
-function shareLabel(){var b=$('#shareBtn');if(!b)return;var st=shareState(T);b.textContent={private:'Private',part:'Partly shared',shared:'Shared',none:'Share'}[st];b.title='Who can see this workspace: click to change'}
+function shareLabel(){var b=$('#shareBtn');if(!b)return;var st=shareState(T);b.textContent={private:'Private',part:'Partly shared',shared:'Shared',guest:'Shared with you',none:'Share'}[st];if(st==='private'&&nsGrantsFor(T.id).length)b.textContent='Shared with people';b.title='Who can see this workspace: click to change'}

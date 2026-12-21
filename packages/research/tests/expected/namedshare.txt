@@ -1,0 +1,16 @@
+copy items i1,i2,va,vg,x1
+copy topics t1,v1,v3 pages pg1
+locked placeholder {"name":"Private item","kind":"locked","locked":true,"topic":"t1"} official kept official
+manifest editor c1 {"held":1,"internal":1,"walled":0,"locked":1}
+label Shared with people
+guest label Shared with you
+guest sees the app-wide area false
+sent add comments Add the vendor list in the copy
+saved comment u2 t1 pg1
+results ["f1 false Only the owner can set a trust label.","f2 false That record is private.","f3 false You no longer have access to that workspace."]
+inbox emptied ""
+provenance by u2 guest:u2
+items untouched not checked Beta secret true
+viewer refused "You can view this workspace, not change it." nothing sent true
+after stop "" grants ""
+errors []
