@@ -10,7 +10,9 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry } from '../build.mjs';
+import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry, appScript } from '../build.mjs';
+import { Linter } from 'eslint';
+import globals from 'globals';
 import { findChrome } from '../../../scripts/chrome.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -161,6 +163,31 @@ describe('the research app', () => {
     assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \|$/m);
     assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]? \|/m);
     assert.equal(numberRegistry().split('\n').length, claims.length + 2);
+  });
+
+  test('the joined app declares each name once and uses no undeclared names', () => {
+    // every module shares one closure, so a second declaration of a name silently replaces the first everywhere
+    const config = {
+      languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser } },
+      rules: { 'no-redeclare': 'error', 'no-undef': 'error', 'no-dupe-keys': 'error' },
+    };
+    const js = appScript();
+    const starts = [];
+    let line = 1;
+    for (const f of readdirSync(join(HERE, 'src/js'))
+      .filter((x) => x.endsWith('.js'))
+      .sort()) {
+      starts.push([line, f]);
+      line += readFileSync(join(HERE, 'src/js', f), 'utf8')
+        .replace(/\n+$/, '')
+        .split('\n').length;
+    }
+    const where = (n) => {
+      const [first, f] = starts.filter(([l]) => l <= n).pop();
+      return `${f}:${n - first + 1}`;
+    };
+    const found = new Linter().verify(js, config).map((m) => `${where(m.line)} ${m.message}`);
+    assert.deepEqual(found, []);
   });
 
   test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {
