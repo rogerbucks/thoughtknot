@@ -4,4 +4,5 @@
 - the decision table finds overlapping rules and an uncovered case, and the First policy drops the overlap
 - Try a case names the rule a case meets
 - editing a condition writes that property
-- the workflow names its starts and ends, warns of two starts, draws a loop and moves a step to another lane.
+- the workflow names its starts and ends, warns of two starts, draws a loop and moves a step to another lane
+- in the new interface, a More views list on a computer and the phone menu offer the views that fit, each with its icon.

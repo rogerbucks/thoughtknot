@@ -155,6 +155,33 @@ const fs = require('fs');
   await p.keyboard.press('ArrowDown');
   await p.waitForSelector('svg.wf .wf-step[data-id="w3"][data-actor="Reviewer"]');
   console.log('moved lane', await props('w3'), '|', await p.textContent('#toast span'));
+  // the new interface's menu offers the views that fit this page, each with an icon
+  await p.evaluate(() => (location.hash = '#settings'));
+  await p.waitForSelector('#tkNew');
+  await p.check('#tkNew');
+  await p.waitForFunction(() => document.body.classList.contains('ui2'));
+  await openPage('pp3');
+  await p.waitForSelector('#tkTop .tk-segbtn');
+  console.log('top bar', await p.$$eval('#tkTop .tk-segbtn', (x) => x.map((e) => e.dataset.mode).join(' ')));
+  console.log(
+    'more views',
+    await p.$$eval('#tkTop select.tk-more option', (x) => x.map((e) => e.value || e.textContent).join(' ')),
+  );
+  await p.selectOption('#tkTop select.tk-more', 'workflow');
+  await p.waitForSelector('svg.wf');
+  console.log('workflow from the list', await p.$$eval('svg.wf .wf-step', (x) => x.length));
+  // on a phone the menu lists every view that fits, each with its icon
+  await p.setViewportSize({ width: 390, height: 844 });
+  await p.waitForSelector('#tkMenuBtn:visible');
+  await settle(p);
+  await p.click('#tkMenuBtn');
+  await p.waitForSelector('#tkSheet[open] .tk-segbtn[data-mode="workflow"]');
+  console.log(
+    'phone menu views',
+    await p.$$eval('#tkSheet .tk-segbtn', (x) =>
+      x.map((e) => e.dataset.mode + (e.querySelector('path[d]:not([d=""])') ? '' : ' (no icon)')).join(' '),
+    ),
+  );
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();

@@ -18,4 +18,8 @@ summary 6 steps in 2 lanes. Starts at T5 Import, T6 Late note; ends at T4 Archiv
 warning More than one start: T5 Import, T6 Late note. Link them if one leads to the other.
 lanes ["Author","Reviewer"] loops 1
 moved lane {"actor":"Reviewer","next":"T4"} | "T3 Publish" now done by Reviewer.
+top bar whiteboard outline slides
+more views More views graph workflow
+workflow from the list 6
+phone menu views whiteboard outline slides graph workflow
 errors []
