@@ -24,13 +24,7 @@ gw.schema('livelists', function (o, partial) {
   return o;
 });
 gw.cascade('pages', function (id) {
-  return (S.lls || [])
-    .filter(function (l) {
-      return l.page === id;
-    })
-    .map(function (l) {
-      return ['livelists', l.id];
-    });
+  return (S.lls || []).filter(function (l) { return l.page === id; }).map(function (l) { return ['livelists', l.id]; });
 });
 
 /* the query words. kind:standard  status:"not checked"  #cloud  -#draft  due<2027-03-01  owner=Ana  plain words.
@@ -112,20 +106,8 @@ function llPool(ll) {
       };
     };
   var pool = (S.items || []).filter(mine).map(as('items'));
-  pool = pool.concat(
-    (S.els || [])
-      .filter(function (e) {
-        return e.type === 'note' && mine(e);
-      })
-      .map(as('boardels')),
-  );
-  pool = pool.concat(
-    (S.pgs || [])
-      .filter(function (p) {
-        return mine(p) && String(p.name || '').charAt(0) !== '.';
-      })
-      .map(as('pages', { kind: 'page' })),
-  );
+  pool = pool.concat((S.els || []).filter(function (e) { return e.type === 'note' && mine(e); }).map(as('boardels')));
+  pool = pool.concat((S.pgs || []).filter(function (p) { return mine(p) && String(p.name || '').charAt(0) !== '.'; }).map(as('pages', { kind: 'page' })));
   if (ll.scope !== 'page' && ll.scope !== 'subpages') return pool;
   var pages = [ll.page].concat(ll.scope === 'subpages' ? llSubpages(ll.page) : []),
     onPage = {};
