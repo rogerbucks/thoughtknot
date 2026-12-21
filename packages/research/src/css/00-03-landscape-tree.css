@@ -1,0 +1,8 @@
+/* landscape: tree on the left. Wide screens dock it open (260px) or as a rail (44px); narrower ones keep the rail and open as a drawer */
+#side{position:fixed;z-index:30;box-sizing:border-box;background:var(--bg);overflow:auto}
+body.nav-land #side{top:0;left:0;bottom:0;border-right:1px solid var(--line)}
+body.nav-land.side-mini #side{width:44px;overflow:hidden}
+body.nav-land.side-on #side{width:260px;padding:12px}
+body.nav-narrow.side-on #side{width:min(300px,85vw);box-shadow:0 0 24px rgba(0,0,0,.25)}
+body.nav-land>header,body.nav-land>nav,body.nav-land>main{margin-left:44px}
+body.nav-land.side-on:not(.nav-narrow)>header,body.nav-land.side-on:not(.nav-narrow)>nav,body.nav-land.side-on:not(.nav-narrow)>main{margin-left:260px}

@@ -1,0 +1,13 @@
+/* what a picture holds (spec/22) */
+.imgfocus .iasec{margin-top:14px;border-top:1px solid var(--line);padding-top:6px}
+.imgfocus .iaprop{border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}
+.imgfocus .iaprop .row{align-items:center;gap:6px}
+.imgfocus .iatext{white-space:pre-wrap;margin:4px 0}
+.imgfocus .iaprov{margin:2px 0 0}
+.imgfocus .iapal{gap:10px;flex-wrap:wrap}
+.imgfocus .iasw{display:inline-flex;align-items:center;gap:4px;font-size:13px}
+.imgfocus .iasw i{display:inline-block;width:18px;height:18px;border-radius:4px;border:1px solid var(--line)}
+.imgfocus .iaundo{display:flex;align-items:center;gap:8px;margin:6px 0}
+.imgpv .iaboxes rect{fill:none;stroke:#f59e0b;stroke-width:2;stroke-dasharray:5 3}
+.imgpv .iaboxes text{fill:#f59e0b;paint-order:stroke;stroke:#000;stroke-width:2px}
+.vtree ul{list-style:none;padding-left:18px;margin:2px 0}.vtree>div>ul{padding-left:0}.vtree li[aria-expanded]>.tname{cursor:pointer}.vtree li[aria-expanded]>.tname::before{content:"\25BE  "}.vtree li[aria-expanded="false"]>.tname::before{content:"\25B8  "}

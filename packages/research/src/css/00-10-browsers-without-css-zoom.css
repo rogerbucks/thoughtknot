@@ -1,0 +1,3 @@
+/* browsers without CSS zoom (Firefox before 126): scale the root font instead */
+@supports not (zoom:1){html:has(body.ts-large){font-size:112%}html:has(body.ts-larger){font-size:125%}}
+body.less-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}

@@ -1,0 +1,2 @@
+/* the browser's own text size (Follow my device), set by 39-settings as --tz */
+body.ts-zoom>main,body.ts-zoom>header,body.ts-zoom>nav,body.ts-zoom #side,body.ts-zoom dialog{zoom:var(--tz)}

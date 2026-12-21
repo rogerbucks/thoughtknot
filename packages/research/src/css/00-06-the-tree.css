@@ -1,0 +1,13 @@
+/* the tree */
+#side h4{margin:14px 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute)}
+#sideq{width:100%;padding:7px 9px;margin:8px 0 6px}
+.sidehead{display:flex;justify-content:space-between;align-items:center}
+.sidemm{cursor:pointer;border:1px solid var(--line);border-radius:6px}
+.stree ul{list-style:none;padding-left:14px;margin:0}
+.stree li{padding:1px 0}
+.trow{display:flex;align-items:baseline;gap:2px;min-width:0}
+.trow a{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-decoration:none}
+.trow a:hover{text-decoration:underline}
+.trow a.here{font-weight:700;color:var(--ink);background:var(--linkbg);border-radius:4px;padding:0 4px}
+.caret{flex:0 0 18px;width:18px;background:none;border:0;padding:0;cursor:pointer;color:var(--mute);font-size:12px;line-height:1.6}
+.caret.nc{cursor:default}

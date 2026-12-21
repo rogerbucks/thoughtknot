@@ -1,0 +1,8 @@
+/* app docs (stream I) */
+.doclist{list-style:none;padding:0;margin:.5rem 0;columns:2 18rem}
+.doclist li{margin:.15rem 0;break-inside:avoid}
+.doclist a.here{font-weight:600}
+.doc .doch{margin:1rem 0 .4rem}
+.doc pre{white-space:pre-wrap;overflow-x:auto}
+.fbl li.old{opacity:.6}
+.sendl{list-style:none;padding:0;margin:4px 0}.sendl li{margin:4px 0}

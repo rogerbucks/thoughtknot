@@ -1,0 +1,6 @@
+/* portrait: a bar at the bottom says where you are; it opens as a bottom sheet */
+body.nav-port #side{left:0;right:0;bottom:0;border-top:1px solid var(--line);box-shadow:0 -4px 18px rgba(0,0,0,.12)}
+body.nav-port.side-mini #side{height:46px;overflow:hidden}
+body.nav-port.side-on #side{max-height:70vh;padding:4px 12px 14px;border-radius:14px 14px 0 0}
+body.nav-port>main{padding-bottom:72px}
+body.nav-port #toast{bottom:58px}
