@@ -98,3 +98,5 @@ export {
 export * from './index-repo.ts';
 export * from './index-storage.ts';
 export * from './index-vault-lenses.ts';
+// Arbux type (§44, arbux_type): the fonts' names, the switch, and the optical size for a zoomed drawing
+export * from './arbux-type.ts';

@@ -10,6 +10,7 @@ import { COLOUR_TOKENS, impliedLine } from './graphviz-json.ts';
 import type { LaidMarks } from './graphviz-marks.ts';
 import type { MarkPoint } from './plugin-diagrams.ts';
 import { SHADES } from './view-types/density-view.ts';
+import { labelFont } from './layouts/text-width.ts';
 
 /** Graphviz's points in one CSS pixel. */
 export const PT = 3 / 4;
@@ -24,6 +25,13 @@ const NAMES: Record<string, string> = { '#000000': 'black', '#ffffff': 'white' }
 const HEADER =
   '<?xml version="1.0" encoding="UTF-8" standalone="no"?>\n<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"\n' +
   ' "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">\n';
+
+/** The family a label is drawn in: Arbux Sans in Helvetica's place while Arbux type is on (arbux_type). */
+function familyOf(font: string): string {
+  const own = labelFont();
+  if (own && (font === 'Helvetica' || font === 'Arial')) return `${own},Helvetica,sans-Serif`;
+  return FAMILIES[font] ?? font;
+}
 
 const num = (x: number) => String(Math.round(x * 100) / 100 || 0);
 
@@ -130,7 +138,7 @@ export function layoutSvg(laid: LaidMarks): string {
     const p = paintOf(m.style);
     if (m.kind === 'label') {
       const at = `x="${num(gx(m.x))}" y="${num(gy(m.y))}"`;
-      const family = FAMILIES[m.font ?? 'Times-Roman'] ?? m.font;
+      const family = familyOf(m.font ?? 'Times-Roman');
       const fill = p.fill === 'black' ? '' : ` fill="${p.fill}"`;
       const font = `font-family="${family}" font-size="${(m.size * PT).toFixed(2)}"`;
       return `<text xml:space="preserve" text-anchor="${m.anchor}" ${at} ${font}${fill}>${escaped(m.text, true)}</text>`;

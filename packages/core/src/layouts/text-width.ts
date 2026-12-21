@@ -74,6 +74,49 @@ const TIMES_BOLD_ITALIC = [
   333008, 500000, 556152, 277832, 277832, 500000, 277832, 777832, 556152, 500000, 500000, 500000, 389160, 389160,
   277832, 556152, 443848, 666992, 500000, 443848, 389160, 348145, 220215, 348145, 569824,
 ];
+/**
+ * Arbux Sans's widths (Regular), for labels when Arbux type is on (editor spec §44, arbux_type). Each is the widest the
+ * letter gets at any optical size, so a box laid out at natural size still fits its words when zoomed out, where the
+ * letters are drawn wider and airier.
+ */
+const ARBUX_SANS = [
+  334000, 315000, 435000, 551000, 562000, 660000, 601000, 290000, 395000, 395000, 385000, 452000, 356000, 431000,
+  315000, 443000, 640000, 462000, 624000, 622000, 592000, 636000, 668000, 590000, 674000, 668000, 315000, 356000,
+  452000, 452000, 452000, 522000, 866000, 688000, 696000, 654000, 766000, 583000, 566000, 745000, 768000, 388000,
+  498000, 688000, 559000, 884000, 768000, 793000, 652000, 805000, 685000, 592000, 567000, 733000, 665000, 910000,
+  642000, 614000, 583000, 379000, 443000, 379000, 423000, 636000, 300000, 676000, 684000, 545000, 683000, 626000,
+  481000, 676000, 683000, 335000, 465000, 617000, 390000, 903000, 683000, 645000, 684000, 684000, 499000, 536000,
+  432000, 683000, 593000, 808000, 581000, 593000, 541000, 401000, 290000, 401000, 460000,
+];
+/** Arbux Sans Bold's widths, the same way. Its italic is as wide as its upright. */
+const ARBUX_SANS_BOLD = [
+  366000, 347000, 551000, 610000, 618000, 730000, 663000, 304000, 424000, 424000, 429000, 502000, 417000, 478000,
+  347000, 509000, 660000, 504000, 671000, 663000, 639000, 676000, 698000, 635000, 707000, 697000, 347000, 417000,
+  502000, 502000, 502000, 579000, 886000, 734000, 728000, 697000, 803000, 626000, 602000, 789000, 803000, 414000,
+  521000, 731000, 592000, 930000, 803000, 834000, 684000, 850000, 720000, 630000, 617000, 766000, 709000, 969000,
+  692000, 658000, 636000, 406000, 509000, 406000, 470000, 683000, 335000, 713000, 722000, 583000, 723000, 662000,
+  519000, 715000, 721000, 339000, 491000, 661000, 410000, 961000, 720000, 681000, 723000, 723000, 530000, 574000,
+  467000, 720000, 636000, 868000, 631000, 637000, 592000, 430000, 304000, 430000, 510000,
+];
+/** Arbux's width for a character past ASCII, in millionths of an em: an accented letter, Greek or Cyrillic. */
+const ARBUX_OTHER = 720000;
+/** Arbux's width for a wide character (CJK, emoji), drawn by another font. */
+const ARBUX_WIDE = 1000000;
+
+/** The family that labels set in Helvetica are drawn in instead, when one is set (arbux_type). */
+let labelFace: string | undefined;
+
+/** Draws and measures the labels Helvetica would set in `family` instead; undefined goes back to Helvetica. */
+export function setLabelFont(family: string | undefined): void {
+  labelFace = family;
+}
+
+/** The family labels set in Helvetica are drawn in, when it is not Helvetica. */
+export const labelFont = (): string | undefined => labelFace;
+
+const isArbux = (family: string) =>
+  family.toLowerCase() === 'arbux sans' || (labelFace !== undefined && /^(helvetica|arial)$/i.test(family));
+
 /** The width of a byte past ASCII, in millionths of an em. */
 const OTHER_BYTE = 277832;
 
@@ -91,11 +134,24 @@ const utf8Bytes = (code: number) => (code < 0x80 ? 1 : code < 0x800 ? 2 : code <
 
 /** The width of `text` in points, at `size` points, in `family`, bold or italic, as Graphviz estimates it. */
 export function textWidth(text: string, size: number, family = 'Times-Roman', bold = false, italic = false): number {
+  if (isArbux(family)) return arbuxWidth(text, size, bold);
   const widths = widthsOf(family, bold, italic);
   let units = 0;
   for (const ch of text) {
     const code = ch.codePointAt(0) as number;
     units += code >= 32 && code < 127 ? (widths[code - 32] as number) : code < 32 ? 0 : utf8Bytes(code) * OTHER_BYTE;
+  }
+  return (units / 1e6) * size;
+}
+
+/** The width of `text` in points, at `size` points, in Arbux Sans. */
+function arbuxWidth(text: string, size: number, bold: boolean): number {
+  const widths = bold ? ARBUX_SANS_BOLD : ARBUX_SANS;
+  let units = 0;
+  for (const ch of text) {
+    const code = ch.codePointAt(0) as number;
+    if (code >= 32 && code < 127) units += widths[code - 32] as number;
+    else if (code >= 0xa0) units += code >= 0x2e80 ? ARBUX_WIDE : ARBUX_OTHER;
   }
   return (units / 1e6) * size;
 }
