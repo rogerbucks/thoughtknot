@@ -93,7 +93,7 @@ function drawSide(){
  body.replaceChildren.apply(body,[
   h('h4',{text:'Workspaces'}),tree.length?h('ul',{class:'navl tree stree'},tree):h('p',{class:'small mute',text:'Nothing matches.'}),
   S.sideBig&&!nq?h('p',{class:'small mute',text:'Large tree: only the branch you are on is open. Use the arrows to open more.'}):null,
-  (function(){var ak=APP_VIEWS.filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))});return ak.length?h('div',null,h('h4',{text:'App'}),h('ul',{class:'navl tree stree'},ak.map(function(v){return node('a:'+v,viewLabel(v),function(){go(v)},S.view===v)}))):null})(),
+  (function(){var ak=viewsIn('app').filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))});return ak.length?h('div',null,h('h4',{text:'App'}),h('ul',{class:'navl tree stree'},ak.map(function(v){return node('a:'+v,viewLabel(v),function(){go(v)},S.view===v)}))):null})(),
   h('h4',{text:'Board minimap'}),mm?h('div',null,mm):h('p',{class:'small mute',text:'Nothing on the Board yet.'}),
   nq?h('p',{class:'small'},link(nEl+' matching elements: open in Navigator',function(){go('nav')})):null].filter(Boolean));
  if(hereEl&&S.sideHereKey!==sideHere().join('|')){S.sideHereKey=sideHere().join('|');try{hereEl.scrollIntoView({block:'nearest'})}catch(e){}}
@@ -103,10 +103,8 @@ function pinSide(on,quiet){if(typeof saveUser!=='function')return;saveUser({pinN
 
 /* ---------- one navigation (stream J): every view is in the side bar, so the top tabs are hidden
  unless the person turns them back on in Settings (topTabs) ---------- */
-var SIDE_VIEWS=['overview','inbox','nav','search','data','feeds','research','claude','review','outputs','decisions','plan','rules'];
-var TREE_VIEWS=['map','pages','containers'];
-// The side bar is the only navigation, so any view a module adds to VIEWNAMES and no list names still gets a link.
-function sideViews(){return SIDE_VIEWS.concat(VIEWNAMES.filter(function(v){return SIDE_VIEWS.indexOf(v)<0&&APP_VIEWS.indexOf(v)<0&&TREE_VIEWS.indexOf(v)<0}))}
-var APP_VIEWS=['docs','how','settings'];
-function viewLabel(v){var a=$('#tabs a[href="#'+v+'"]');var lab={overview:'Overview',nav:'Navigator',data:'Master data',research:'Research',claude:'Ask Claude',review:'Review',outputs:'Outputs',decisions:'Decisions',plan:'.Plan',rules:'.Rules',docs:'App docs',how:'How it works',settings:'Settings',search:'Search',inbox:'Inbox',feeds:'Data sources',orphans:'Orphans'};return lab[v]||(a?a.textContent:v)}
+// The side bar reads its lists from the view registry (10a): a module that adds a view registers it there.
+// A view in VIEWNAMES that never registered still gets a link at the end.
+function sideViews(){return viewsIn('side').concat(VIEWNAMES.filter(function(v){return !viewEntry(v)}))}
+function viewLabel(v){var e=viewEntry(v),a;if(e)return e.label;a=$('#tabs a[href="#'+v+'"]');return a?a.textContent:v}
 function oneNav(){var b=document.body;if(!b)return;var tabs=typeof userSet==='function'?!!userSet('topTabs'):false;b.classList.toggle('one-nav',!tabs)}

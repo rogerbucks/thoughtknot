@@ -84,7 +84,7 @@ function applyWsSettings(){
 }
 /* the view to open on a fresh load with no address: a new person gets the app's choice, others their own */
 function firstView(){var v=SET.user?userSet('openView'):appSet('newUserView');return v==='last'?'':(VIEWNAMES.indexOf(v)>=0?v:'')}
-VIEWNAMES.push('settings');
+regView('settings',{label:'Settings',place:'app',rank:30});
 VIEWS.settings=function(){
  var root=h('div',{class:'stack'});
  var rowN=0,row=function(label,ctrl,hint){var f=ctrl&&ctrl.matches&&ctrl.matches('input,select,textarea')?ctrl:ctrl&&ctrl.querySelector&&ctrl.querySelector('input,select,textarea');if(f&&!f.id)f.id='set-'+(++rowN);return h('div',{class:'setrow'},h('label',f?{class:'setlab',for:f.id}:{class:'setlab'},h('b',{text:label}),hint?h('span',{class:'small mute',text:hint}):null),ctrl)};

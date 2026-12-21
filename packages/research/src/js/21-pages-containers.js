@@ -59,6 +59,7 @@ function cBody(c){
  if(c.kind==='list')return listView(c,its,[]);
  return tableView(c,its,[]);
 }
+regView('pages',{label:'Pages',place:'tree',rank:20});
 VIEWS.pages=function(){
  if(!T)return noTopic();
  if(S.page&&!PG.find(function(p){return p.id===S.page}))S.page='';
@@ -87,6 +88,7 @@ VIEWS.pages=function(){
  }
  return root;
 };
+regView('containers',{label:'Containers',place:'tree',rank:30});
 VIEWS.containers=function(){
  if(!T)return noTopic();
  return h('div',{class:'stack'},sec('Containers',h('p',{class:'sowhat',text:'Every container and the pages that show it. A board owns its notes. A view holds no data: it shows items kept in Master data, so one fact appears in many places without being copied.'}),

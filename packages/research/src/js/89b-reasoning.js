@@ -14,7 +14,6 @@ var CONF=[['certain','Certain',4],['high','High',3],['medium','Medium',2],['low'
 var VERDICTS={thesis:[['open','Open'],['testing','Being tested'],['proved','Proved'],['disproved','Disproved'],['inconclusive','Inconclusive']],
  assumption:[['held','Held'],['confirmed','Confirmed true'],['broken','Broken']]};
 var SETTLED=['proved','disproved','inconclusive','confirmed','broken'],FALSE_STATES=['disproved','broken'],TRUE_STATES=['proved','confirmed'];
-VIEWNAMES.push('claims');
 function isClaim(i){return !!i&&(i.kind==='thesis'||i.kind==='assumption')}
 function claims(kind){return I.filter(function(i){return kind?i.kind===kind:isClaim(i)})}
 function confOf(id){return CONF.filter(function(c){return c[0]===id})[0]||null}
@@ -99,6 +98,7 @@ function claimRow(c,memo){var e=effLevel(c.id,memo),fs=foundations(c.id),pr=c.ve
   td(h('div',{class:'acts'},btn('Rests on\u2026',function(){restForm(c)}),btn(settled(c)?'Reopen':'Settle',function(){settled(c)?settleForm(c,{state:c.kind==='thesis'?'open':'held'}):settleForm(c)}))))}
 function claimTable(list,memo){return tbl(['Ref','Statement','Confidence','Working confidence','Rests on','Verdict',''],list.map(function(c){return claimRow(c,memo)}))}
 function warnList(title,list,say){return list.length?h('div',{class:'cwarn'},h('b',{text:title+' ('+list.length+')'}),h('ul',null,list.slice(0,10).map(function(x){return h('li',{text:say(x)})}))):null}
+regView('claims',{label:'Theses'});
 VIEWS.claims=function(){
  if(!T)return noTopic();var memo={},root=h('div',{class:'stack'}),open=function(k){return claims(k).filter(function(c){return !settled(c)})},done=claims().filter(settled);
  var sh=shaken(),oc=overconfident().filter(function(c){return sh.indexOf(c)<0}),cl=clashes();
@@ -112,7 +112,6 @@ VIEWS.claims=function(){
  if(done.length)root.append(sec('Settled',h('p',{class:'small mute',text:'Done: a person settled each one. What rests on a disproved thesis or broken assumption is shaken until it is reworked.'}),
   tbl(['Ref','Statement','Verdict','Why','Settled by'],done.map(function(c){var v=c.verdict||{};return h('tr',{class:'claim done','data-id':c.id},td(c.ref||''),td(c.name),td(vName(c)),td(v.why||v.evidence||''),td(((S.names&&S.names[v.checkedBy])||v.checkedBy||'')+(v.checkedAt?' '+v.checkedAt:''),' ',btn('Reopen',function(){settleForm(c,{state:c.kind==='thesis'?'open':'held'})})))}))));
  return root};
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='claims'?'Theses':vl.apply(this,arguments)}})();
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#claims"]');if(a&&!a.textContent)a.textContent='Theses';return r}})();
 if(typeof ctxAction==='function'){
  ctxAction({id:'item.claim.settle',group:'a',label:'Settle this claim',when:function(t){return t.kind==='item'&&isClaim(itemById(t.id))},run:function(t){settleForm(itemById(t.id))}});
@@ -135,6 +134,6 @@ function claimTools(){return [
   var st=str(a.verdict).toLowerCase();if(!(VERDICTS[c.kind]||[]).some(function(x){return x[0]===st}))throw new Error('For a '+c.kind+' the verdict is one of: '+VERDICTS[c.kind].map(function(x){return x[0]}).join(', ')+'.');
   if(!str(a.evidence).trim())throw new Error('Give the evidence.');var v=Object.assign({},c.verdict||{state:vState(c)},{proposal:{state:st,why:str(a.why).slice(0,600),evidence:str(a.evidence).slice(0,600),at:now()}});
   return patch('items',c.id,{verdict:v}).then(function(){return 'proposed; the person settles it'})}}]}
-(function(){var cT=chatTools;chatTools=function(){return cT.apply(this,arguments).concat(T?claimTools():[])}})();
+regTool(function(){return T?claimTools():[]});
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
 if(window.__calls&&window.__store)window.__claims={tool:function(n,a){var t=claimTools().filter(function(x){return x.name===n})[0];return asSrc('ai',function(){return t.execute(a||{})})},asAi:function(fn){return asSrc('ai',fn)},patch:patch,eff:function(id){return effLevel(id)}};

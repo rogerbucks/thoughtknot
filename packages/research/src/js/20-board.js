@@ -212,6 +212,7 @@ function trackChanges(){
  I.forEach(function(i){if(!S.seenI[i.id]){S.seenI[i.id]=1;if(!hereNow().length&&!i.fromNote&&!/assistant/.test(i.note||''))bev('An item was added: '+nameCode(i)+' ('+i.kind+', '+i.status+')')}});
  R.forEach(function(r){if(!S.seenR[r.id]){S.seenR[r.id]=1}});
 }
+regView('map',{label:'Board',place:'tree',rank:10});
 VIEWS.map=function(){
  if(!T)return noTopic();
  var root=h('div',{class:'stack'});

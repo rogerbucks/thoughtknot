@@ -89,7 +89,7 @@ function vocabTool(){return {name:'get_vocabulary',description:'Read this worksp
   var row=function(c){return {name:c.name,qual:c.qual||'',aka:akaList(c.aka),definition:c.definition||'',clause:c.clause||'',source:c.url||'',status:c.status||'not checked'}};
   if(a&&a.word)return JSON.stringify(termCandidates(a.word,T).map(function(c){return Object.assign(row(c.item),{vocabulary:c.vocab.name,shelf:shelfLabel(c.vocab),home:c.home})}));
   return JSON.stringify(vocabOrder(T).map(function(vid){var vt=vocabById(vid);return {vocabulary:vt.name,shelf:shelfLabel(vt),home:vid===vocabsOf(T).home,version:vt.vocab.version||'',concepts:conceptsOf(vid).slice(0,300).map(row)}}))}}}
-(function(){var cT=chatTools;chatTools=function(){return cT().concat([vocabTool()])}})();
+regTool(function(){return vocabTool()});
 CHAT_PRE+=' Before research, call get_vocabulary and use its terms; when a word has several meanings, pick the nearest shelf\'s (local, then client, then Global) unless the text clearly means another, and say which.';
 /* exports say what they held back, so nothing private leaves silently */
 (function(){var xb=xBlocks;xBlocks=function(scope){var B=xb(scope),n=I.filter(vocabHeld).length;if(n)B.push({p:'Held back '+n+' private record'+(n===1?'':'s')+' from Obsidian. The owner can release them in Vocabularies.'});return B}})();

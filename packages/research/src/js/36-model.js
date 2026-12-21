@@ -126,6 +126,7 @@ function decideForm(d){
   return patch('decisions',d.id,{chosen:parseInt(v.chosen,10),why:v.why,effects:v.effects,status:'decided',decidedBy:S.me||'',decidedAt:today()});
  });
 }
+regView('decisions',{label:'Decisions',rank:60});
 VIEWS.decisions=function(){
  if(!T)return noTopic();
  var ds=decsHere(),open=ds.filter(function(d){return d.status==='open'});

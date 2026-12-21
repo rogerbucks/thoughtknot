@@ -203,8 +203,7 @@ function tagToTerm(t){
  });
 }
 function tagFindAll(q){SQ.q=q;SQ.mode='exact';searchFrom('ws')}
-VIEWNAMES.push('tags');
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='tags'?'Tags':vl.apply(this,arguments)}})();
+regView('tags',{label:'Tags'});
 VIEWS.tags=function(){
  if(!T)return noTopic();
  var n=tagCounts(T.id),ks=Object.keys(n).sort(),saved=tagSaved();

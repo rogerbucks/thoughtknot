@@ -319,26 +319,27 @@ function scopeKey(scope) {
 }
 /* ---------- planning views as page modes ----------
    A planning view shows only when the page's data fits.
-   Each view module adds PMODE_VIEW[id] = {label, icon, fit(rows) -> {ok, why}, render(scope, page)}. */
+   Each view module calls regPlanView(id, {label, icon, fit(rows) -> {ok, why}, render(scope, page)}). */
 var PMODE_VIEW = {};
-function planModeFits(pid, id) {
-  var v = PMODE_VIEW[id];
-  return !!(v && v.fit(planEls({ page: pid })).ok);
+/* a planning view is a page view in the registry; it shows only when the page's data fits */
+function regPlanView(id, v) {
+  PMODE_VIEW[id] = v;
+  regView(id, {
+    label: v.label,
+    icon: v.icon,
+    scope: 'page',
+    fits: function (pid) {
+      return v.fit(planEls({ page: pid }));
+    },
+    render: v.render,
+  });
 }
-/* [[id, label, icon]]: the fixed modes, then every planning view the page's data supports */
+/* [[id, label, icon]]: every page view that fits this page, in rank order */
 function pageModesFor(pg) {
-  var rows = planEls({ page: pg.id });
-  return PMODES.map(function (m) {
-    return [m[0], m[1], m[0] === 'whiteboard' ? 'boards' : m[0]];
-  }).concat(
-    Object.keys(PMODE_VIEW)
-      .filter(function (k) {
-        return PMODE_VIEW[k].fit(rows).ok;
-      })
-      .map(function (k) {
-        return [k, PMODE_VIEW[k].label, PMODE_VIEW[k].icon];
-      }),
-  );
+  return pageViews(pg.id).map(function (id) {
+    var e = pageViewEntry(id);
+    return [id, e.label, e.icon || id];
+  });
 }
 /* icons for the planning views, on the 24 px grid of the interface kit */
 var PV_ICONS = {

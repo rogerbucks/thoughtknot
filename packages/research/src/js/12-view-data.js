@@ -1,3 +1,4 @@
+regView('data',{label:'Master data',rank:30});
 VIEWS.data=function(){
  if(!T)return noTopic();
  var st=stats(),root=h('div',{class:'stack'});

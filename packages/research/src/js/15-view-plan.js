@@ -10,6 +10,7 @@ function planMatches(r,f){
  if(f.pri&&r.pri!==f.pri)return false;
  if(f.q&&!navMatch(f.q.toLowerCase(),[r.action,r.why,whereText(r),r.owner,r.note].join(' ')))return false;
  return true}
+regView('plan',{label:'.Plan',rank:65});
 VIEWS.plan=function(){
  if(!T)return noTopic();
  var cs=checks(),pass=cs.filter(function(c){return c.ok}).length,root=h('div',{class:'stack'}),f=planFilt();

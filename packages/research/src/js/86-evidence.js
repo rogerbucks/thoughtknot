@@ -62,7 +62,7 @@ function foundSec(){if(EV.busy==='find')return sec('Searching',h('p',{class:'mut
   h('ul',{class:'found'},EV.found.map(function(x){var c=h('input',{type:'checkbox','aria-label':'Keep '+(x.title||x.url)});c.checked=x.pick;c.disabled=x.have;c.onchange=function(){x.pick=c.checked};
    return h('li',null,h('label',{class:'chk'},c,h('b',{text:x.title||x.url})),' ',ext(x.url,'open'),h('div',{class:'small mute',text:[x.type,x.owner,x.date,x.have?'already here':''].filter(Boolean).join(' \u00b7 ')}),x.why?h('div',{class:'small',text:x.why}):null)})),
   h('div',{class:'row'},btn('Keep ticked',guard(keepFound),'primary'),btn('Discard',function(){EV.found=[];render()})))}
-VIEWNAMES.push('evidence');
+regView('evidence',{label:'Evidence'});
 VIEWS.evidence=function(){
  if(!T)return noTopic();
  var rows=SR.slice().sort(function(a,b){return (b.retracted?1:0)-(a.retracted?1:0)||(b.createdAt||0)-(a.createdAt||0)}),root=h('div',{class:'stack'});
@@ -75,4 +75,3 @@ VIEWS.evidence=function(){
 };
 if(window.__calls&&window.__store)window.__ev={srcKey:srcKey,normDoi:normDoi,cleanFound:cleanFound};
 /* the view's name in the side bar and tabs */
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='evidence'?'Evidence':vl.apply(this,arguments)}})();
