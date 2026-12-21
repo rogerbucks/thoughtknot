@@ -30,7 +30,7 @@ function docRender(d,q){var out=[],lines=d.text.split('\n'),i=0,list=null,kind='
   list=null;if(l.trim())out.push(h('p',null,docInline(l,d.path)))}
  return out}
 function docText(d){return (d.path+' '+d.text).toLowerCase()}
-VIEWNAMES.push('docs');
+regView('docs',{label:'App docs',place:'app',rank:10});
 VIEWS.docs=function(){
  var q=(S.docq||'').trim().toLowerCase(),root=h('div',{class:'stack'});
  if(!APP_DOCS.length){root.append(sec('App docs',h('p',{class:'empty',text:'This build carries no docs.'})));return root}

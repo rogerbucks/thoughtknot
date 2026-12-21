@@ -99,14 +99,13 @@ function bkIndex(){return SH.raw.doc(bkPath('index')).get().then(function(sn){va
 function bkSig(b){var n=0,t=0;Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){n++;var u=r.data.updatedAt||0;if(u>t)t=u})});return n+':'+t}
 function bkSnapshot(ifChanged){
  if(!SH.raw||!S.me)return Promise.resolve(null);
- var b=bkCollect(true),sig=bkSig(b),recs=[],parts=[],cur=[],size=0,id='s'+today().replace(/-/g,'');
+ var b=bkCollect(true),sig=bkSig(b),recs=[],id='s'+today().replace(/-/g,''),parts,z;
  Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){recs.push({c:c,id:r.id,home:r.home,data:r.data})})});
- recs.forEach(function(r){var n=JSON.stringify(r).length;if(size+n>BK.part&&cur.length){parts.push(cur);cur=[];size=0}cur.push(r);size+=n});
- if(cur.length)parts.push(cur);
  return bkIndex().then(function(snaps){
   var last=snaps[snaps.length-1];if(ifChanged&&last&&last.sig===sig)return snaps;
-  return Promise.all(parts.map(function(p,n){return SH.raw.doc(bkPath(id+'_'+n)).set({snap:id,n:n,recs:p})})).then(function(){
-   var keep=snaps.filter(function(s){return s.id!==id}).concat([{id:id,at:b.createdAt,parts:parts.length,count:b.count,sig:sig}]).slice(-BK.keep);
+  return bkPack(recs).then(function(pk){parts=pk.parts;z=pk.z;
+   return Promise.all(parts.map(function(p,n){return SH.raw.doc(bkPath(id+'_'+n)).set(z?{snap:id,n:n,z:z,b64:p}:{snap:id,n:n,recs:p})})).then(function(){return pk})}).then(function(pk){
+   var keep=snaps.filter(function(s){return s.id!==id}).concat([{id:id,at:b.createdAt,parts:parts.length,count:b.count,sig:sig,z:z||'',bytes:pk.bytes}]).slice(-BK.keep);
    var drop=snaps.filter(function(s){return !keep.some(function(k){return k.id===s.id})});
    return SH.raw.doc(bkPath('index')).set({snaps:keep,updatedAt:now()}).then(function(){
     var jobs=[];drop.forEach(function(s){for(var i=0;i<(s.parts||0);i++)jobs.push(SH.raw.doc(bkPath(s.id+'_'+i)).delete().catch(function(e){writeFailed('Removing an old backup',e,true)}))});
@@ -117,9 +116,10 @@ function bkSnapshot(ifChanged){
 function bkLoadSnap(s){
  var reads=[];for(var i=0;i<(s.parts||0);i++)reads.push(SH.raw.doc(bkPath(s.id+'_'+i)).get());
  return Promise.all(reads).then(function(rs){var cols={};
-  rs.forEach(function(r){if(!r||!r.exists)throw IntegrityError('Part of that snapshot is missing, so it cannot be restored.');
-   ((r.data()||{}).recs||[]).forEach(function(x){(cols[x.c]=cols[x.c]||[]).push({id:x.id,home:x.home,data:x.data})})});
-  return bkParse(JSON.stringify({format:BK.format,version:BK.version,user:S.me,createdAt:s.at,collections:cols}));
+  rs.forEach(function(r){if(!r||!r.exists)throw IntegrityError('Part of that snapshot is missing, so it cannot be restored.')});
+  return bkUnpack(rs.map(function(r){return r.data()||{}})).then(function(recs){
+   recs.forEach(function(x){(cols[x.c]=cols[x.c]||[]).push({id:x.id,home:x.home,data:x.data})});
+  return bkParse(JSON.stringify({format:BK.format,version:BK.version,user:S.me,createdAt:s.at,collections:cols}))});
  });
 }
 /* once a day, after the stores have loaded */
@@ -143,5 +143,5 @@ function backupDialog(){
    b('Restore',function(){return bkLoadSnap(s).then(function(x){closeModal();bkConfirm(x,'snapshot '+s.id)})})))});
  });
 }
-(function(){var b=h('button',{class:'btn',id:'backupBtn',type:'button',onclick:backupDialog,text:'Backup'});var at=$('#shareBtn')||$('#newTopic');if(at)at.after(document.createTextNode(' '),b);bkDaily()})();
+(function(){var b=h('button',{class:'btn',id:'backupBtn',type:'button',onclick:function(){backupDialog()},text:'Backup'});var at=$('#shareBtn')||$('#newTopic');if(at)at.after(document.createTextNode(' '),b);bkDaily()})();
 if(window.__calls&&window.__store)window.__bk={collect:bkCollect,parse:bkParse,plan:bkPlan,run:bkRun,snapshot:bkSnapshot,index:bkIndex,load:bkLoadSnap};

@@ -357,7 +357,7 @@ function timelineView(scope) {
     tlList(rows),
   );
 }
-PMODE_VIEW.timeline = {
+regPlanView('timeline', {
   label: 'Timeline',
   icon: 'timeline',
   fit: function (rows) {
@@ -372,4 +372,4 @@ PMODE_VIEW.timeline = {
   render: function (scope) {
     return timelineView(scope);
   },
-};
+});

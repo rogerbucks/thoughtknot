@@ -11,13 +11,14 @@ import { spawnSync } from 'node:child_process';
 import * as requirements from '../scripts/check-requirements.mjs';
 import { readBoard, renderBoard } from '../scripts/slice-board.mjs';
 import { exists, read, path } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const { REQUIREMENTS } = requirements;
 const sliceDone = (...args) => {
   assert.equal(typeof requirements.sliceDone, 'function', 'check-requirements.mjs says whether a slice is done');
   return requirements.sliceDone(...args);
 };
-const real = () => read(REQUIREMENTS);
+const real = () => readRequirements();
 const replaced = (text, from, to) => {
   assert.ok(text.includes(from), `the copy holds ${from}`);
   return text.replace(from, to);

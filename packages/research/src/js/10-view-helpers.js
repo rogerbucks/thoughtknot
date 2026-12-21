@@ -6,3 +6,9 @@ function td(){var k=[].slice.call(arguments);return h('td',null,k)}
 function btn(label,fn,cls){return h('button',{class:'btn small '+(cls||''),type:'button',onclick:fn,text:label})}
 
 var VIEWS={};
+/* Long tables show ROWCAP rows, then a button for the next ROWCAP, so a big workspace never draws thousands of rows.
+   key names the table; how far a person has opened it is kept per workspace until the page reloads. */
+var ROWCAP=200,ROWSOPEN={};
+function capRows(key,list,fn,cols){var k=(T?T.id:'')+':'+key,n=ROWSOPEN[k]||ROWCAP,out=list.slice(0,n).map(fn),left=list.length-n;
+ if(left>0)out.push(h('tr',{class:'morerow'},h('td',{colspan:cols},h('button',{type:'button',class:'btn small',text:'Show '+Math.min(ROWCAP,left)+' more ('+left+' not shown)',onclick:function(){ROWSOPEN[k]=n+ROWCAP;render()}}))));
+ return out}

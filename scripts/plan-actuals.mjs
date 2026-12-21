@@ -16,11 +16,18 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  FORMER_GRAPH,
+  FORMER_NOTE,
+  REQUIREMENTS_DIR,
+  readRequirements,
+  requirementsAt,
+} from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The names the requirements file has had, oldest first. */
-export const REQUIREMENTS_FILES = ['requirements/editor-requirements.gql', 'requirements/editor-requirements.md'];
+export const REQUIREMENTS_FILES = [FORMER_GRAPH, FORMER_NOTE, REQUIREMENTS_DIR];
 
 /** The weekly usage of the Max plan, written by hand (spec §41, plan_rebaselined). */
 export const CAPACITY_FILE = 'requirements/capacity.json';
@@ -84,12 +91,10 @@ export function readHistory(root = ROOT, ref = 'HEAD') {
     .filter(Boolean)
     .map((line) => line.split(' '));
   const revisions = [];
+  const blobs = new Map();
   for (const [sha, day] of commits) {
-    const files = git('ls-tree', '--name-only', sha, '--', ...REQUIREMENTS_FILES)
-      .split('\n')
-      .filter(Boolean);
-    const file = REQUIREMENTS_FILES.findLast((f) => files.includes(f));
-    if (file) revisions.push({ sha, day, text: git('show', `${sha}:${file}`) });
+    const text = requirementsAt(git, sha, blobs);
+    if (text !== null) revisions.push({ sha, day, text });
   }
   return revisions;
 }
@@ -304,8 +309,16 @@ const flag = (args, name) => {
 /** The facts for this repository: its history, its current requirements, its waves and the given releases. */
 export async function repositoryFacts({ releases = [], today, ref = 'HEAD', root = ROOT } = {}) {
   const { readBoard } = await import('./slice-board.mjs');
-  const file = REQUIREMENTS_FILES.findLast((f) => existsSync(join(root, f)));
-  const { requirements } = readBoard(readFileSync(join(root, file), 'utf8'));
+  const text = existsSync(join(root, REQUIREMENTS_DIR))
+    ? readRequirements(root)
+    : readFileSync(
+        join(
+          root,
+          REQUIREMENTS_FILES.findLast((f) => existsSync(join(root, f))),
+        ),
+        'utf8',
+      );
+  const { requirements } = readBoard(text);
   const json = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
   const history = readHistory(root, ref);
   const days = requirementDays(requirements, testDays(history));

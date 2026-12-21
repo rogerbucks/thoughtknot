@@ -1,0 +1,7 @@
+/* info windows: a side panel on the right in landscape, a bottom sheet in portrait; wide (live embeds) stay centred */
+body.nav-land:not(.nav-narrow) dialog#dlg:not(.wide){margin:0 0 0 auto;inset:0 0 0 auto;height:100vh;max-height:100vh;width:min(480px,92vw);border-radius:12px 0 0 12px;border-right:0}
+body.nav-land:not(.nav-narrow) dialog#dlg:not(.wide) .dbox{max-height:100vh;height:100%}
+body.nav-land:not(.nav-narrow) dialog#dlg:not(.wide)::backdrop{background:rgba(10,14,22,.25)}
+body.nav-port dialog#dlg{margin:auto 0 0 0;inset:auto 0 0 0;width:100vw;max-width:100vw;max-height:85vh;border-radius:14px 14px 0 0;border-bottom:0}
+body.nav-port dialog#dlg .dbox{max-height:85vh}
+body.nav-port dialog#dlg .dbox::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:-6px auto 10px}

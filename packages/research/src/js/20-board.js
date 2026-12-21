@@ -39,9 +39,28 @@ function placeItems(c){
   taken=taken||allBoxes(it.id,c);
   var nn=it.fromNote&&EL.find(function(e){return e.id===it.fromNote&&inC(e,c)}),near=nn?boxOf(nn.id,c):null,p=freeSlot(taken,near);
   S.tmpPos[k]=p;taken.push(boxOf(it.id,c));
-  if(S.db)put('layout',k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'}).catch(function(e){writeFailed('A board position',e)});
+  placeLater(k,{topic:T.id,item:it.id,container:c.cid,x:p.x,y:p.y,by:'auto'});
  });
 }
+/* first places are saved together once the board is drawn, not one by one while it draws.
+   The saves land in one burst, and the board is not drawn again for them. */
+var PLQ={list:[],t:0,echo:{}};
+function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
+function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
+ return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A board position',e,bad>1);delete PLQ.echo[x[0]]})}))}
+/* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
+   and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
+function echoOnly(k,was){
+ if(k!=='lay'||!was||was.length>S.lay.length)return false;
+ var old={},now={},mine=[],i,o,p,e;
+ for(i=0;i<was.length;i++)old[was[i].id]=was[i];
+ for(i=0;i<S.lay.length;i++){o=S.lay[i];p=old[o.id];e=PLQ.echo[o.id];now[o.id]=1;
+  if(p&&p.updatedAt===o.updatedAt&&p.x===o.x&&p.y===o.y)continue;
+  if(e&&e.x===o.x&&e.y===o.y){mine.push(o.id);continue}
+  return false}
+ for(i=0;i<was.length;i++)if(!now[was[i].id])return false;
+ for(i=0;i<mine.length;i++)delete PLQ.echo[mine[i]];
+ return true}
 function clip(b,px,py){var cx=b.x+b.w/2,cy=b.y+b.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return {x:cx,y:cy};var sx=dx?(b.w/2)/Math.abs(dx):1e9,sy=dy?(b.h/2)/Math.abs(dy):1e9,k=Math.min(sx,sy);return {x:cx+dx*k,y:cy+dy*k}}
 function edgeEl(a,b,label,cls,id){
  var ac={x:a.x+a.w/2,y:a.y+a.h/2},bc={x:b.x+b.w/2,y:b.y+b.h/2},p1=clip(a,bc.x,bc.y),p2=clip(b,ac.x,ac.y);
@@ -67,10 +86,10 @@ function boardSvg(c){
  svg.setAttribute('data-cid',(c&&c.cid)||'main');
  var gl=s('g',null);svg.append(gl);
  groupsIn(c).map(function(gr){return {gr:gr,gb:groupBox(gr,c)}}).filter(function(x){return x.gb}).sort(function(a,b){return b.gb.w*b.gb.h-a.gb.w*a.gb.h}).forEach(function(x){var gr=x.gr,gb=x.gb;if(!gb)return;gl.append(s('g',{class:'grp drag'+(S.sel===gr.id?' sel':''),'data-id':gr.id,transform:'translate('+gb.x+' '+gb.y+')'},s('rect',{x:0,y:0,width:gb.w,height:gb.h,rx:12}),s('text',{x:12,y:20,'font-size':12.5,'font-weight':600},truncPx(gr.label,gb.w-40,12.5,true)),cmBadge(gr.id,gb.w),edgeHandles(gb.w,gb.h,'group')))});
- var eg=s('g',null);svg.append(eg);
- R.forEach(function(r){if(!inb[r.from]||!inb[r.to])return;var a=boxOf(r.from,c),b=boxOf(r.to,c);if(a&&b&&a.kind==='item'&&b.kind==='item')eg.append(edgeEl(a,b,relLabel(r),r.status==='official'?'':'dash','r:'+r.id))});
- EL.forEach(function(e){if(e.type!=='link'||!inb[e.from]||!inb[e.to])return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(a&&b){var g=edgeEl(a,b,e.label,'dot'+(S.sel==='l:'+e.id?' sel':''),'l:'+e.id);g.addEventListener('click',function(ev){ev.stopPropagation();S.sel='l:'+e.id;render()});g.addEventListener('dblclick',function(ev){ev.stopPropagation();edgeEdit(e.id,c)});g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label','Link'+(e.label?' '+e.label:'')+': press Enter to edit or split');g.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();edgeEdit(e.id,c)}});eg.append(g)}});
- boxes.forEach(function(b){
+ var eg=s('g',null),shown=cullIds(cullBoxes(boxes,c));svg.append(eg);svg.setAttribute('data-shown',shown.boxes.length+'/'+boxes.length);
+ R.forEach(function(r){if(!inb[r.from]||!inb[r.to]||!cullEdge(shown,r.from,r.to))return;var a=boxOf(r.from,c),b=boxOf(r.to,c);if(a&&b&&a.kind==='item'&&b.kind==='item')eg.append(edgeEl(a,b,relLabel(r),r.status==='official'?'':'dash','r:'+r.id))});
+ EL.forEach(function(e){if(e.type!=='link'||!inb[e.from]||!inb[e.to]||!cullEdge(shown,e.from,e.to))return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(a&&b){var g=edgeEl(a,b,e.label,'dot'+(S.sel==='l:'+e.id?' sel':''),'l:'+e.id);g.addEventListener('click',function(ev){ev.stopPropagation();S.sel='l:'+e.id;render()});g.addEventListener('dblclick',function(ev){ev.stopPropagation();edgeEdit(e.id,c)});g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label','Link'+(e.label?' '+e.label:'')+': press Enter to edit or split');g.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();edgeEdit(e.id,c)}});eg.append(g)}});
+ shown.boxes.forEach(function(b){
   var id=b.o.id,g,selc=(S.sel===id||S.from===id?' sel':'')+(S.multi.indexOf(id)>=0?' msel':'')+(focusDim(b.o)?' dim':'');
   if(b.kind==='item'){var st={'official':'ok','my link':'link'}[b.o.status]||'todo';g=itemG(b,st+selc)}else g=noteG(b,selc);
   svg.append(g);
@@ -118,7 +137,7 @@ function boardSvg(c){
  svg.addEventListener('pointercancel',function(){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);render()});
  svg.addEventListener('click',function(e){if(S.skipClick){S.skipClick=false;return}if(!e.target.closest('.drag')&&!e.target.closest('.bedge')&&(S.sel||S.from||S.multi.length)){S.sel='';S.from='';S.multi=[];render()}});
  svg.addEventListener('dblclick',function(e){if(e.target.closest('.drag')||e.target.closest('.bedge')||now()-(S.boxDbl||0)<600)return;var p=svgPt(svg,e);noteForm(null,Math.round(p.x-TW/2),Math.round(p.y-20),c)});
- var wrap=h('div',{class:'boardwrap'+(S.fit?' fit':'')+(S.btool==='pan'?' pantool':'')},svg);return h('div',{class:'bstage'},boardBar(c,svg),wrap,S.fit||!boxes.length?null:miniMap(wrap,svg,c));
+ var wrap=h('div',{class:'boardwrap'+(S.fit?' fit':'')+(S.btool==='pan'?' pantool':'')},svg);var st=h('div',{class:'bstage'},boardBar(c,svg),wrap,S.fit||!boxes.length?null:miniMap(wrap,svg,c));cullFollow(st,svg,c,shown);return st;
 }
 function clickBox(id,c){
  var gb=EL.find(function(e){return e.id===id&&e.type==='group'});if(gb){if(!S.connect){S.sel=id;render();groupForm(gb)}return}
@@ -193,6 +212,7 @@ function trackChanges(){
  I.forEach(function(i){if(!S.seenI[i.id]){S.seenI[i.id]=1;if(!hereNow().length&&!i.fromNote&&!/assistant/.test(i.note||''))bev('An item was added: '+nameCode(i)+' ('+i.kind+', '+i.status+')')}});
  R.forEach(function(r){if(!S.seenR[r.id]){S.seenR[r.id]=1}});
 }
+regView('map',{label:'Board',place:'tree',rank:10});
 VIEWS.map=function(){
  if(!T)return noTopic();
  var root=h('div',{class:'stack'});

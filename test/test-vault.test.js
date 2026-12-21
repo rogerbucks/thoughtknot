@@ -23,6 +23,7 @@ import * as resetScript from '../scripts/reset-test-vault.mjs';
 import { TEST_FILES, makeTestFiles, pathOf } from '../scripts/make-test-files.mjs';
 import { auditRequirements, REQUIREMENTS } from '../scripts/check-requirements.mjs';
 import { exists, read, readJSON, path, notIgnored, ROOT } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const VAULT = 'test-vault';
 const GUIDE = `${VAULT}/GUIDE.md`;
@@ -41,7 +42,7 @@ const guideMap = () =>
   );
 /** The repository paths of the files the generator makes and git keeps; the large GIF is made at set-up and ignored. */
 const madeFiles = () => TEST_FILES.filter((e) => !e.large).map((e) => `${VAULT}/${pathOf(e)}`);
-const requirementIds = () => new Set([...read(REQUIREMENTS).matchAll(/^\((\w+):Requirement \{/gm)].map((m) => m[1]));
+const requirementIds = () => new Set([...readRequirements().matchAll(/^\((\w+):Requirement \{/gm)].map((m) => m[1]));
 
 describe('the test vault holds dummy notes, each tied to what it exercises', () => {
   test('a guide maps every note to the requirements it exercises, and every id is a requirement', () => {
@@ -54,7 +55,7 @@ describe('the test vault holds dummy notes, each tied to what it exercises', () 
       for (const id of reqs) assert.ok(ids.has(id), `${note}: ${id} is a requirement in ${REQUIREMENTS}`);
     }
     assert.deepEqual(
-      auditRequirements(read(REQUIREMENTS)).filter((p) => p.kind === 'unreadable'),
+      auditRequirements(readRequirements()).filter((p) => p.kind === 'unreadable'),
       [],
     );
   });

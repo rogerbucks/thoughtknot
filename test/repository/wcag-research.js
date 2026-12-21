@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pageStyleFor } from './wcag.js';
+import { darkScheme, pageStyleFor } from './wcag.js';
 import { build } from '../../packages/research/build.mjs';
 
 const APP = fileURLToPath(new URL('../../packages/research/', import.meta.url));
@@ -41,16 +41,40 @@ export async function researchViews(chrome, theme) {
 }
 
 /**
- * A drawn view with its style sheet set for `theme`: {page, background}. The app writes its dark scheme as
+ * A drawn view with its style sheets set for `theme`: {page, background}. The app writes its dark scheme as
  * `:root:not([data-theme="light"])` with a forced `:root[data-theme="dark"]` copy; the audit reads the plain form.
+ * Modules add their own style tags after the first, such as the default interface's colours. So the audit joins
+ * every sheet in page order, and the page keeps only the joined one.
  */
 export function researchPage(html, theme) {
-  const sheet = /<style>([\s\S]*?)<\/style>/.exec(html);
-  const plain = sheet[1]
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replaceAll('(prefers-color-scheme:dark)', '(prefers-color-scheme: dark)')
-    .replace(':root:not([data-theme="light"])', ':root')
-    .replace(/:root\[data-theme="dark"\]\{[^}]*\}/, '');
-  const { style, variables } = pageStyleFor(plain, theme);
-  return { page: html.replace(sheet[0], `<style>${style}</style>`), background: variables['--bg'] };
+  const sheets = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)];
+  const { css, ground } = interfaceColours(
+    sheets
+      .map((s) => s[1])
+      .join('\n')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replaceAll('(prefers-color-scheme:dark)', '(prefers-color-scheme: dark)')
+      .replaceAll(':root:not([data-theme="light"])', ':root')
+      .replace(/:root\[data-theme="dark"\][^{]*\{[^}]*\}/g, ''),
+    /<body[^>]*\bclass="[^"]*\bui2\b/.test(html),
+  );
+  const { style, variables } = pageStyleFor(css, theme);
+  let page = html.replace(sheets[0][0], `<style>${style}</style>`);
+  for (const s of sheets.slice(1)) page = page.replace(s[0], '');
+  return { page, background: variables[ground] ?? variables['--bg'] };
+}
+
+/**
+ * The default interface keeps its colours on `body.ui2`, light and dark. When the drawn body wears that class, the
+ * audit reads those colours as the page's own. Every dark block is joined into one, since the audit reads one.
+ */
+function interfaceColours(text, ui2) {
+  let css = ui2 ? text.replaceAll(':root body.ui2{', ':root{').replace(/(^|[}\s])body\.ui2\{--/g, '$1:root{--') : text;
+  const dark = [];
+  for (let block = darkScheme(css); block; block = darkScheme(css)) {
+    dark.push(block[1].slice(block[1].indexOf('{') + 1, -1));
+    css = css.replace(block[0], '');
+  }
+  if (dark.length) css += `@media (prefers-color-scheme: dark){:root{${dark.join(';')}}}`;
+  return { css, ground: ui2 ? '--tk-ground' : '--bg' };
 }

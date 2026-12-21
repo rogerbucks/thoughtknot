@@ -1,0 +1,11 @@
+/* planning views: timeline and project plan (spec/38) */
+.tl-ctl{gap:12px;flex-wrap:wrap}.tl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel);margin:8px 0}
+.tl-lane{fill:transparent}.tl-lane.alt,.gt-stripe.alt{fill:var(--neu)}.gt-stripe{fill:transparent}
+.tl-lanename,.tl-ticktext{font:11px var(--body);fill:var(--mute)}.tl-label,.gt-name{font:12px var(--body);fill:var(--ink)}
+.tl-tick{stroke:var(--line);stroke-width:1}.tl-tick.major{stroke:var(--mute);stroke-opacity:.45}.tl-today{stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+.tl-mark,.gt-row{cursor:grab;outline:none}.tl-mark:focus-visible .tl-bar,.tl-mark:focus-visible .tl-dot,.gt-row:focus-visible .gt-bar,.gt-row:focus-visible .gt-ms{stroke:var(--ink);stroke-width:3}
+.tl-bar,.tl-dot,.gt-bar,.gt-ms{fill:var(--link);stroke:var(--panel);stroke-width:1.5}.gt-pc{fill:var(--accent);opacity:.55;pointer-events:none}.gt-end{fill:transparent;cursor:ew-resize}
+.overdue .tl-bar,.overdue .tl-dot,.overdue .gt-bar,.overdue .gt-ms{fill:var(--bad)}.soon .tl-bar,.soon .tl-dot,.soon .gt-bar{fill:var(--todo)}.done .tl-bar,.done .tl-dot,.done .gt-bar,.done .gt-ms{opacity:.45}
+.gt-link{fill:none;stroke:var(--mute);stroke-width:1.5}.gt-link.late{stroke:var(--bad);stroke-dasharray:5 3}.gt-head{fill:var(--mute)}
+.todo-show{margin:8px 0}
+@media (prefers-reduced-motion:no-preference){.tl-mark,.gt-row{transition:transform .12s}}

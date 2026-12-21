@@ -1,3 +1,4 @@
+regView('rules',{label:'.Rules',rank:70});
 VIEWS.rules=function(){
  var root=h('div',{class:'stack'});
  var cnt={};RULES.forEach(function(r){cnt[r[4]]=(cnt[r[4]]||0)+1});

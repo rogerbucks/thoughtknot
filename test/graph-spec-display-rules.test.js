@@ -5,10 +5,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import gs from '@thoughtknot/graph-spec';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const SPEC = read('../requirements/graph-spec.gql');
-const EDITOR = read('../requirements/editor-requirements.md');
+const EDITOR = readRequirements();
 
 /** Each graph-spec rule as [id, its statement and quote]. */
 const rules = [...SPEC.matchAll(/:Requirement \{id: '(req:[^']+)'(.*)$/gm)].map((m) => [m[1], m[2]]);

@@ -21,8 +21,9 @@ import {
 } from '../scripts/check-requirements.mjs';
 import { readBoard } from '../scripts/slice-board.mjs';
 import { exists, read, path } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
-const real = () => read(REQUIREMENTS);
+const real = () => readRequirements();
 const kinds = (problems, kind) => problems.filter((p) => p.kind === kind).map((p) => p.id);
 const replaced = (text, from, to) => {
   assert.ok(text.includes(from), `the copy holds ${from}`);
@@ -31,8 +32,8 @@ const replaced = (text, from, to) => {
 const without = (text, line) => replaced(text, `${line}\n`, '');
 
 describe('the requirements copy', () => {
-  test('is the one source, a graph note at requirements/editor-requirements.md whose one block opens on its banner', () => {
-    assert.equal(REQUIREMENTS, 'requirements/editor-requirements.md');
+  test('is the one source, the files of requirements/editor joined into a note whose one block opens on its banner', () => {
+    assert.equal(REQUIREMENTS, 'requirements/editor');
     assert.ok(exists(REQUIREMENTS));
     assert.match(real(), /^# /, 'a note, opening on its heading');
     assert.deepEqual(requirementsGraph(real()).split('\n').slice(0, 2), BANNER);
@@ -50,7 +51,7 @@ describe('the requirements copy', () => {
     assert.deepEqual(
       problems.map((p) => p.message),
       [],
-      'fix each problem in requirements/editor-requirements.md itself',
+      'fix each problem in its file of requirements/editor',
     );
   });
 });

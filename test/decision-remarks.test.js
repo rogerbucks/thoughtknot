@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { ALLOWANCE, answeredDates, compare, remarkDates, tightened, unrecorded } from '../scripts/decision-remarks.mjs';
 import { readQuestions } from '../scripts/wiki.mjs';
 import { read, readJSON, ROOT } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 describe('the repository', () => {
   test('has no dated remark without a Question beyond its allowance, and the allowance is as low as it can be', () => {
@@ -15,7 +16,7 @@ describe('the repository', () => {
   });
 
   test('records the vault decision as a Question, so the Decisions page lists it', () => {
-    const q = readQuestions(read('requirements/editor-requirements.md')).find((x) => /vault/.test(x.answer));
+    const q = readQuestions(readRequirements()).find((x) => /vault/.test(x.answer));
     assert.equal(q.answered, '2026-10-16');
   });
 

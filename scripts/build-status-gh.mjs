@@ -10,6 +10,7 @@
 // A pull request is only ever read as data through the API. No file of it is checked out and none of its code is run.
 import { spawnSync } from 'node:child_process';
 import { FORMER_REQUIREMENTS, REQUIREMENTS } from './check-requirements.mjs';
+import { FORMER_NOTE, joinParts } from './requirements-files.mjs';
 import { COMMENT_MARKER, requestedIds } from './build-status.mjs';
 import { dayOf } from './github-project-fields.mjs';
 import { ghRunner } from './github-project-gh.mjs';
@@ -114,13 +115,31 @@ export function parentOf(run, repo, sha) {
 }
 
 /**
- * The text of the requirements file at a ref (a branch, a tag or a commit), read through the API as data. It is null
- * when there is no such file or ref. Its size is asked for first. The file is only downloaded if it is no larger than
- * MAX_FILE_BYTES. Throws Unreadable for a file over that, and the failure itself for any other. A ref from before the
- * requirements became a note holds the graph file instead. So that file is read when the note is not there.
+ * The text of the requirements at a ref (a branch, a tag or a commit), read through the API as data, joined into one
+ * note. It is null when the ref holds none. Each file's size is asked for first. A file is only downloaded if it is no
+ * larger than MAX_FILE_BYTES. Throws Unreadable for a file over that, and the failure itself for any other. A ref from
+ * before the split holds the one note, and one from before that the graph file. So those are read when no folder is.
  */
 export function readRequirementsAt(run, repo, ref) {
-  return readFileAt(run, repo, ref, REQUIREMENTS) ?? readFileAt(run, repo, ref, FORMER_REQUIREMENTS);
+  const listed = readFolderAt(run, repo, ref, REQUIREMENTS);
+  if (Array.isArray(listed)) {
+    const names = listed.filter((f) => f.type === 'file' && f.name.endsWith('.md')).map((f) => f.name);
+    return joinParts(names.map((name) => ({ name, text: readFileAt(run, repo, ref, `${REQUIREMENTS}/${name}`) })));
+  }
+  return listed ?? readFileAt(run, repo, ref, FORMER_NOTE) ?? readFileAt(run, repo, ref, FORMER_REQUIREMENTS);
+}
+
+/** What the API gives for a path that may be a folder: its list, the text where it is a file, or null. */
+function readFolderAt(run, repo, ref, path) {
+  if (!REF.test(String(ref))) throw new Error(`${ref} is not a ref`);
+  let found;
+  try {
+    found = JSON.parse(run(['api', `repos/${repo}/contents/${path}`, '--method', 'GET', '-f', `ref=${ref}`]));
+  } catch (e) {
+    if (NOT_FOUND.test(words(e))) return null;
+    throw e;
+  }
+  return Array.isArray(found) ? found : readFileAt(run, repo, ref, path);
 }
 
 function readFileAt(run, repo, ref, path) {

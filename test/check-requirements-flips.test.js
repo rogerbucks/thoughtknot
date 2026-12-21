@@ -6,11 +6,21 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { refusedChanges } from '../scripts/check-requirements-flips.mjs';
 import { FORMER_REQUIREMENTS, REQUIREMENTS, requirementsGraph } from '../scripts/check-requirements.mjs';
+import { FORMER_NOTE } from '../scripts/requirements-files.mjs';
+import { splitFiles } from '../scripts/requirements-split.mjs';
+
+/** Writes a whole note into a repository as the files per section, as the split script would. */
+const writeParts = (dir, text) => {
+  rmSync(join(dir, REQUIREMENTS), { recursive: true, force: true });
+  mkdirSync(join(dir, REQUIREMENTS), { recursive: true });
+  for (const [name, body] of Object.entries(splitFiles(text))) writeFileSync(join(dir, REQUIREMENTS, name), body);
+};
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { path, read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const replaced = (text, from, to) => {
   assert.ok(text.includes(from), `the copy holds ${from}`);
@@ -21,7 +31,7 @@ const FIXTURES = [
   "(test_fixture_a:Test {proves: 'the first fixture holds', file: 'packages/obsidian/test/fixture-a.test.js', where: 'repo', status: 'planned'}),",
   "(test_fixture_b:Test {proves: 'the second fixture holds', file: 'packages/core/test/fixture-b.test.js', where: 'repo', status: 'planned'}),",
 ].join('\n');
-const base = () => replaced(read(REQUIREMENTS), '// ── Links ──\n', `${FIXTURES}\n// ── Links ──\n`);
+const base = () => replaced(readRequirements(), '// ── Links ──\n', `${FIXTURES}\n// ── Links ──\n`);
 const there = () => true;
 const refused = (head, exists = there) => refusedChanges(base(), head, { exists });
 const kinds = (problems) => problems.map((p) => p.kind);
@@ -194,10 +204,8 @@ describe('a hand change to the requirements copy', () => {
           encoding: 'utf8',
           timeout: 30_000,
         });
-      const file = join(dir, REQUIREMENTS);
       const commit = (text, message) => {
-        mkdirSync(join(dir, 'requirements'), { recursive: true });
-        writeFileSync(file, text);
+        writeParts(dir, text);
         git('add', '-A');
         git('-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '-m', message);
       };
@@ -258,7 +266,7 @@ describe('a hand change to the requirements copy', () => {
       const file = join(dir, 'base.gql');
       const extra = "(test_extra:Test {proves: 'extra', file: 'test/x.test.js', where: 'repo', status: 'written'}),\n";
       // the real copy is the head the script reads, so the base is the real copy, never the one with the fixtures
-      writeFileSync(file, replaced(read(REQUIREMENTS), '// ── Tests ──\n', `// ── Tests ──\n${extra}`));
+      writeFileSync(file, replaced(readRequirements(), '// ── Tests ──\n', `// ── Tests ──\n${extra}`));
       const run = () =>
         spawnSync(process.execPath, [path('scripts/check-requirements-flips.mjs'), '--base', file], {
           encoding: 'utf8',
@@ -269,7 +277,7 @@ describe('a hand change to the requirements copy', () => {
       assert.ok(!bad.error, String(bad.error));
       assert.equal(bad.status, 1);
       assert.match(bad.stdout, /^removed: test_extra/m);
-      writeFileSync(file, read(REQUIREMENTS));
+      writeFileSync(file, readRequirements());
       const ok = run();
       assert.equal(ok.status, 0, ok.stdout + ok.stderr);
     } finally {
@@ -410,8 +418,8 @@ describe('a reworded rule that reopens a finished wave (ES§41, waves_on_time)',
   });
 });
 
-describe('across the move from the graph file to the note', () => {
-  test('a base from before the move is read from the former graph file, so a flip back is still refused', () => {
+describe('across the moves from the graph file to the note, and to a file per section', () => {
+  test('a base from before either move is read in its own form, so a flip back is still refused', () => {
     const dir = mkdtempSync(join(tmpdir(), 'flips-moved-'));
     try {
       const git = (...args) => {
@@ -442,11 +450,17 @@ describe('across the move from the graph file to the note', () => {
       rmSync(join(dir, FORMER_REQUIREMENTS));
       const note = (text) =>
         `# Editor requirements\n\nThe one source.\n\n\`\`\`gql\n${text.replace(/\n$/, '')}\n\`\`\`\n`;
-      write(REQUIREMENTS, note(start));
+      write(FORMER_NOTE, note(start));
       commit('the note');
-      const same = run('--base-ref', before);
-      assert.equal(same.status, 0, same.stdout + same.stderr);
-      write(REQUIREMENTS, note(replaced(start, PARTIAL, PARTIAL.replace("'partial'", "'planned'"))));
+      const noted = git('rev-parse', 'HEAD');
+      rmSync(join(dir, FORMER_NOTE));
+      writeParts(dir, note(start));
+      commit('the files per section');
+      for (const ref of [before, noted]) {
+        const same = run('--base-ref', ref);
+        assert.equal(same.status, 0, same.stdout + same.stderr);
+      }
+      writeParts(dir, note(replaced(start, PARTIAL, PARTIAL.replace("'partial'", "'planned'"))));
       commit('flip back');
       const back = run('--base-ref', before);
       assert.equal(back.status, 1, back.stdout + back.stderr);

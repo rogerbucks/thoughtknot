@@ -34,9 +34,10 @@ function completePass(){
   .catch(function(e){logLine('Stopped: '+((e&&e.message)||'error'));handleErr(e)}).then(function(){S.auto=false;render()});
 }
 var CHAT_PRE='You are the research assistant inside a research board app that follows a strict trust standard. You work on one topic. Use the tools to read the board and to change it: add_question, add_item, add_relationship, add_plan, add_note (a note on the board), and research (a live web search that records sources). get_board includes the person\'s own board notes and links: treat them as their working thoughts. Rules: never claim anything is official; everything you add is "not checked" or "my link" and the person confirms it at the owner\'s source. Keep the queue at or under '+CAP+' open questions. Name relationships with neutral verbs, never order words. Be brief, plain English, executive level. Use add_decision to propose a choice for the person to make, with options and arguments for and against. Use get_model to read the kinds, verbs and mapping strengths before adding items or links. Use get_standard to check what the research board standard says before advising on structure, labels, review or publishing. When you finish, say in two sentences what you changed and what is still unverified.';
+// Base tools here; other modules add theirs with regTool or change one with editTool (10a).
 function chatTools(){
  var find=findItem;
- return [
+ return toolList([
   {name:'get_board',description:'Read the whole board: items, relationships, open questions, findings.',inputSchema:{type:'object',properties:{}},execute:function(){return boardJson()}},
   {name:'add_question',description:'Add a research question to the queue.',inputSchema:{type:'object',properties:{text:{type:'string'},why:{type:'string'}},required:['text']},execute:function(a){if(openQs().length>=CAP)throw new Error('Queue is full ('+CAP+').');return put('questions',uid(),{topic:T.id,text:str(a.text),why:str(a.why),state:'open',createdAt:now()}).then(function(){return 'added'})}},
   {name:'add_item',description:'Add a master data item as not checked. kind is one of the kinds in get_model (document, framework, term, plus any this workspace added). Give a plain definition and any other names (aka) when you know them. props holds other facts as key: value (a key that names one of the kind\'s fields in get_model is checked against its type).',inputSchema:{type:'object',properties:{props:{type:'object'},definition:{type:'string'},aka:{type:'array',items:{type:'string'}},kind:{type:'string'},name:{type:'string'},code:{type:'string'},owner:{type:'string'},version:{type:'string'},asOf:{type:'string'},note:{type:'string'}},required:['kind','name']},execute:function(a){
@@ -50,7 +51,7 @@ function chatTools(){
   {name:'research',description:'Run a live web search on one question. Returns a short finding, sources and suggested items. Sources are recorded automatically. Result is not checked.',inputSchema:{type:'object',properties:{question:{type:'string'}},required:['question']},execute:function(a){
    var p='Topic: '+T.name+'. Question: '+str(a.question)+'\nPrefer the owner\'s own source. State only what search supports; say what you could not confirm. Return ONLY JSON: '+SCHEMA;
    return S.sample(p,{webSearch:true,modelTier:'default',cache:false}).then(function(res){var r=normResult(parseJson(res.text),res);return Promise.all(r.sources.map(function(x){return addSource(x.url,x.title,x.owner,'search')})).then(function(){return JSON.stringify({finding:r.finding,owner:r.owner,version:r.version,date:r.date,confidence:r.confidence,couldNotConfirm:r.couldNot,sources:r.sources.map(function(x){return x.url}),items:r.items})})})}}
- ,noteTool(),stdTool(),modelTool(),decisionTool()];
+ ,noteTool(),stdTool(),modelTool(),decisionTool()]);
 }
 function sendChat(text,listEl){
  if(!text||S.busy||!S.sample)return;
@@ -61,6 +62,7 @@ function sendChat(text,listEl){
   var t=(res&&res.text)||'';bub.textContent=t||'(no reply)';S.chat.push({role:'assistant',content:t||'(no reply)'});
  }).catch(function(e){bub.textContent=(e&&e.message)||'That failed.';S.chat.pop();handleErr(e)}).then(function(){S.busy=false;var b=$('#chatSend');if(b)b.disabled=false});
 }
+regView('claude',{label:'Ask Claude',rank:45});
 VIEWS.claude=function(){
  if(!T)return noTopic();
  var root=h('div',{class:'stack'}),open=openQs().length;

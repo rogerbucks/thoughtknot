@@ -8,9 +8,10 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build, readBack, readSpec, sameName, valueText, wordsName } from '../scripts/spec-to-notation.mjs';
 import { buildAll, fencedBlocks, proveAll } from '../scripts/spec-to-notation-all.mjs';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SPEC = readFileSync(join(ROOT, 'requirements/editor-requirements.md'), 'utf8');
+const SPEC = readRequirements();
 
 test('notation_read_directly > section 77 reads back from the plain notation with nothing lost', () => {
   const { diffs, part } = build(SPEC, '77');

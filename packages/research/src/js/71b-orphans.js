@@ -74,7 +74,7 @@ function orGroup(title,hint,list,open,tools){
   h('ul',{class:'navl orlist'},list.slice(0,300).map(function(x){return orRow(x,{open:open&&function(){open(x)}})})),list.length>300?h('p',{class:'small mute',text:'Showing the first 300.'}):null):h('p',{class:'empty',text:'None.'}));
 }
 function orPicked(list){return list.filter(function(x){return ORPH.pick[x.k+'|'+x.o.id]})}
-VIEWNAMES.push('orphans');
+regView('orphans',{label:'Orphans'});
 VIEWS.orphans=function(){
  if(!T)return noTopic();
  var f=orFind(),g=guard;

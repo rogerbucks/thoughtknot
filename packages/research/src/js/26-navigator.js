@@ -20,6 +20,7 @@ function navResults(q){
   q?otherWs(q,link):'');
  return out;
 }
+regView('nav',{label:'Navigator',rank:20});
 VIEWS.nav=function(){
  if(!T)return noTopic();
  var res=h('div',null,navResults(S.navq));

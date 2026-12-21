@@ -58,11 +58,8 @@ describe('the workflow that makes the wiki', () => {
     assert.match(runs, /git fetch --no-tags origin "refs\/tags\/\$tag"/);
     // a depth-limited fetch would make the full clone shallow again, and the Plan versus actual page cannot read history
     assert.doesNotMatch(runs, /git fetch --depth/);
-    assert.match(
-      runs,
-      /git show FETCH_HEAD:requirements\/editor-requirements\.md > "\$RUNNER_TEMP\/released\.gql" \|\|/,
-    );
-    assert.match(runs, /git show FETCH_HEAD:requirements\/editor-requirements\.gql > "\$RUNNER_TEMP\/released\.gql"/);
+    // the files per section joined, or the one note or graph file of an older release
+    assert.match(runs, /node scripts\/requirements-files\.mjs --at FETCH_HEAD > "\$RUNNER_TEMP\/released\.gql"/);
     assert.match(runs, /node scripts\/wiki\.mjs .*--released "\$RUNNER_TEMP\/released\.gql"/);
   });
 

@@ -1,0 +1,35 @@
+# Section 46: A Copilot Cowork skill: graph notes in Microsoft 365
+
+Part of the editor requirements: [README.md](README.md) says how they are kept.
+
+```gql-part
+(section_46:Section {num: '46', title: 'A Copilot Cowork skill: graph notes in Microsoft 365'}),
+(cowork_skill:Requirement {section: '46', slice: 10, level: 'must', rule: 'A Copilot Cowork skill, a SKILL.md with companion files within Cowork\'s limits, must let Cowork read, check, draw and edit the graph blocks of Markdown notes the user keeps in OneDrive or SharePoint, giving the same readings and problems as the other hosts.'}),
+(cowork_core_only:Requirement {section: '46', slice: 10, level: 'must', rule: 'The skill must take every reading, check, layout and edit from the library released on GitHub (lib_github_release), run as a companion script, and its prose must never restate the notation\'s rules as a second copy of them.'}),
+(cowork_same_bytes:Requirement {section: '46', slice: 10, level: 'must', rule: 'An edit made through the skill must write the same bytes as the same edit in Obsidian, proved by shared cases, and be shown as a proposal the user approves before any file is changed (answers_are_proposals).'}),
+(cowork_drawing:Requirement {section: '46', slice: 10, level: 'must', rule: 'The skill must give the drawing as an SVG and a PNG file beside the note, and a summary card in the conversation; when it cannot draw, it must say why and give the graph as text, never a blank result.'}),
+(cowork_ceiling:Requirement {section: '46', slice: 10, level: 'must', rule: 'The skill must apply the note\'s classification and the AI ceiling before a note is read into the conversation (never_above_ceiling, never_credential), alongside Microsoft 365 sensitivity labels and never in place of them.'}),
+(cowork_no_server:Requirement {section: '46', slice: 10, level: 'must', rule: 'The skill must work with no server of ours: no connector, no secret and no network call beyond Microsoft 365, unless a later security review approves a connector.'}),
+(cowork_released:Requirement {section: '46', slice: 10, level: 'must', rule: 'The skill must be built from the repository and published as a .skill file with each library release on GitHub, and the same SKILL.md must load as a Claude skill.'}),
+(test_cowork_skill:Test {proves: 'the skill package keeps within Cowork\'s limits and, on shared cases, gives the readings and problems the core gives', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_core_only:Test {proves: 'the companion script is built from the tagged library and the SKILL.md states no notation rule of its own', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_same_bytes:Test {proves: 'each shared edit case made through the skill gives the bytes Obsidian writes, and nothing is written before approval', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_drawing:Test {proves: 'a shared case gives an SVG, a PNG and a card, and one that cannot be drawn gives the reason and the graph as text', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_ceiling:Test {proves: 'a note above the ceiling or at the highest classification is refused with the reason, and a labelled note keeps its label', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_no_server:Test {proves: 'the skill package names no connector, holds no secret, and its script makes no network call', file: 'test/cowork-skill.test.js', where: 'repo', status: 'written'}),
+(test_cowork_released:Test {proves: 'the release build makes the .skill archive from the tagged library, and the same SKILL.md reads as a Claude skill', file: 'test/cowork-release.test.js', where: 'repo', status: 'written'}),
+(cowork_skill)-[:PART_OF]->(section_46),
+(cowork_skill)-[:PROVED_BY]->(test_cowork_skill),
+(cowork_core_only)-[:PART_OF]->(section_46),
+(cowork_core_only)-[:PROVED_BY]->(test_cowork_core_only),
+(cowork_same_bytes)-[:PART_OF]->(section_46),
+(cowork_same_bytes)-[:PROVED_BY]->(test_cowork_same_bytes),
+(cowork_drawing)-[:PART_OF]->(section_46),
+(cowork_drawing)-[:PROVED_BY]->(test_cowork_drawing),
+(cowork_ceiling)-[:PART_OF]->(section_46),
+(cowork_ceiling)-[:PROVED_BY]->(test_cowork_ceiling),
+(cowork_no_server)-[:PART_OF]->(section_46),
+(cowork_no_server)-[:PROVED_BY]->(test_cowork_no_server),
+(cowork_released)-[:PART_OF]->(section_46),
+(cowork_released)-[:PROVED_BY]->(test_cowork_released),
+```

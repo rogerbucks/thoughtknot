@@ -139,9 +139,59 @@ const fs = require('fs');
   console.log('snapshots', snaps.length, snaps[0].count > 0);
   const snapItems = await p.evaluate((s) => __bk.load(s).then((x) => x.collections.items.length), snaps[0]);
   console.log('snapshot loads items', snapItems);
+  // snapshots are stored packed, and a snapshot from before packing still loads
+  const packed = await p.evaluate((s) => {
+    const part = __store.backup[s.id + '_0'];
+    const plain = JSON.stringify(
+      Object.keys(__store)
+        .filter((c) => !/backup/.test(c))
+        .map((c) => __store[c]),
+    ).length;
+    return [s.z, typeof part.b64, !part.recs, s.bytes < plain].join(' ');
+  }, snaps[0]);
+  console.log('snapshot packed', packed);
+  const old = await p.evaluate(() => {
+    __store.backup.sold_0 = {
+      snap: 'sold',
+      n: 0,
+      recs: [
+        {
+          c: 'items',
+          id: 'i9',
+          home: 'p',
+          data: { topic: 't1', kind: 'term', name: 'Old one', status: 'not checked' },
+        },
+      ],
+    };
+    return __bk
+      .load({ id: 'sold', at: '2026-12-01T00:00:00Z', parts: 1 })
+      .then((x) => x.collections.items.map((r) => r.data.name).join(','));
+  });
+  console.log('older plain snapshot loads', old);
   await p.click('#backupBtn');
   await settle(p);
   console.log('dialog lists', await p.locator('dialog li').count());
+  await p.waitForFunction(() => /^Your store: /.test((document.querySelector('#storeUse') || {}).textContent || ''));
+  console.log(
+    'store line',
+    await p.evaluate(() =>
+      /^Your store: [\d.]+ MB of 100 MB \(\d+%\)\. Records/.test(document.querySelector('#storeUse').textContent),
+    ),
+  );
+  const refused = await p.evaluate(() =>
+    __gw.gw
+      .put('layout', 'big', { topic: 't1', item: 'i1', container: 'main', x: 1, y: 1, pad: 'x'.repeat(5000) })
+      .then(
+        () => 'saved',
+        (e) => e.message,
+      ),
+  );
+  console.log('budget', refused);
+  const full = await p.evaluate(() => {
+    const B = __store_budget;
+    return B.line({ total: 85 * 1048576, records: 80 * 1048576, logs: 3 * 1048576, snaps: 2 * 1048576, share: 0.85 });
+  });
+  console.log('nearly full', full);
   console.log('errors', errs);
   await b.close();
 })();

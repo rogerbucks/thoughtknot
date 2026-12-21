@@ -27,23 +27,22 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gqlBlocks } from '../packages/core/src/fences.ts';
+import { BANNER, FORMER_GRAPH, REQUIREMENTS_DIR, readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
 
-export const REQUIREMENTS = 'requirements/editor-requirements.md';
+// Where the requirements are kept: one file per section, joined by requirements-files.mjs into one note.
+export const REQUIREMENTS = REQUIREMENTS_DIR;
 // The graph file the requirements were kept in before they became a graph note (19 Oct 2026). A commit from before the
 // move holds this file instead, so whatever reads the requirements at an older commit falls back to it.
-export const FORMER_REQUIREMENTS = 'requirements/editor-requirements.gql';
+export const FORMER_REQUIREMENTS = FORMER_GRAPH;
 // The slice being built: its requirements, and every earlier slice's, must each be named by a test. It is set by hand
 // here and pinned by test/requirements.test.js. Raising it is the owner's call: later slices have drift, listed in
 // quality/requirements-drift.json. The mirror's slices (project-mirror.yml) are every slice the requirements hold.
 // Slices 1 to 8 are done. Slice 9 is the slice that waves 13 and 14 build.
 export const CURRENT_SLICE = 9;
-export const BANNER = [
-  '// graph: editor_requirements · SOURCE',
-  "// The editor's requirements graph, the one source: edit it here, in a pull request. A test only moves forward.",
-];
+export { BANNER };
 // A test whose file the repository holds, alone or as well as somewhere else.
 const IN_REPO = new Set(['repo', 'both']);
 // A path in a test's file list: a list may carry notes in brackets, and a path may follow a repository's name. A path
@@ -279,7 +278,7 @@ function doneMain(text, slice) {
 }
 
 function main(args) {
-  const text = args.includes('--stdin') ? readFileSync(0, 'utf8') : readFileSync(join(ROOT, REQUIREMENTS), 'utf8');
+  const text = args.includes('--stdin') ? readFileSync(0, 'utf8') : readRequirements(ROOT);
   const at = args.indexOf('--done');
   if (at !== -1) {
     const slice = args[at + 1];

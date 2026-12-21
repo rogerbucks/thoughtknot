@@ -7,6 +7,7 @@ import { readBoard } from '../scripts/slice-board.mjs';
 import { overdueWaves } from '../scripts/waves-on-time.mjs';
 import { waveStates } from '../scripts/wiki.mjs';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const json = (rel) => JSON.parse(read(rel));
 const today = new Date().toISOString().slice(0, 10);
@@ -63,7 +64,7 @@ describe('the real plan', () => {
   });
 
   test('has no wave behind for more than one wave length without a reason', () => {
-    const { requirements } = readBoard(read(REQUIREMENTS));
+    const { requirements } = readBoard(readRequirements());
     const states = waveStates(
       json('requirements/waves.json').waves,
       json('requirements/workstreams.json'),

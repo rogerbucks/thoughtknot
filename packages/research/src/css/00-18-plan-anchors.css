@@ -1,0 +1,8 @@
+/* .Plan anchors (stream N) */
+.pbd{font:500 11px var(--mono);background:var(--todobg);color:var(--todo);border:0;border-radius:10px;padding:1px 7px;cursor:pointer;vertical-align:middle}
+.pbd.zero{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.pbd:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+g.plb rect{fill:var(--todobg);stroke:var(--todo)}
+g.plb text{fill:var(--todo)}
+.planat{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.planf label{display:inline-flex;gap:4px;align-items:center}

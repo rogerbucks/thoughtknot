@@ -27,6 +27,7 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readRequirements, requirementsAt } from './requirements-files.mjs';
 import {
   FORMER_REQUIREMENTS,
   HAS_FILE,
@@ -272,7 +273,7 @@ function repoMessages(repo, args, value) {
 function main(args) {
   const value = (flag) => args[args.indexOf(flag) + 1];
   const repo = args.includes('--repo') ? value('--repo') : ROOT;
-  const head = readFileSync(join(repo, REQUIREMENTS), 'utf8');
+  const head = readRequirements(repo);
   let base;
   // the files the change touches, where the base is a commit; a base file gives none, so no evidence is asked for
   let changed = null;
@@ -289,15 +290,12 @@ function main(args) {
       if (flag === '--merge-base-of') ref = git('merge-base', ref, 'HEAD').trim();
       // the commit must resolve; only a commit that holds no copy has nothing to compare
       git('rev-parse', '--verify', '--quiet', `${ref}^{tree}`);
-      // a base from before the requirements became a note holds the graph file they were kept in
-      const held = [REQUIREMENTS, FORMER_REQUIREMENTS].find((rel) =>
-        git('ls-tree', '--name-only', ref, '--', rel).trim(),
-      );
-      if (!held) {
+      // a base from before the split holds the one note, and one from before that the graph file
+      base = requirementsAt(git, ref);
+      if (base === null) {
         console.log(`${REQUIREMENTS}: not in the base, so nothing to compare`);
         return 0;
       }
-      base = git('show', `${ref}:${held}`);
       changed = new Set(git('diff', '--name-only', '--no-renames', ref).split('\n').filter(Boolean));
     } catch (e) {
       console.error(`cannot read ${REQUIREMENTS} at ${ref}: ${String(e.stderr || e.message).trim()}`);

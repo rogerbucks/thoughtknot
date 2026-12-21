@@ -4231,7 +4231,7 @@
       "title": "The iPhone app names install ways Apple keeps for testers, not the public",
       "risk": "ios_app lists ad hoc builds, an install from Xcode and SideStore beside TestFlight. Apple keeps ad hoc builds for people working with the developer, on a few listed devices. Offered to the public, they would break the program terms Roger agreed to.",
       "evidence": [
-        "requirements/editor-requirements.md",
+        "requirements/editor/",
         "docs/apple-terms.md",
         "https://developer.apple.com/support/terms/"
       ],
@@ -4241,7 +4241,7 @@
       "fix": "Roger chooses how the public gets the iPhone app. Then ios_app names TestFlight and the App Store for the public, and the other ways for Roger's own devices and testers only.",
       "check": "A person checks: ios_app and the iPhone app's guide name only TestFlight or the App Store as the public way in.",
       "paths": [
-        "requirements/editor-requirements.md",
+        "requirements/editor/",
         "docs/apple-terms.md"
       ],
       "effort": "hours",
@@ -4292,7 +4292,7 @@
       "title": "The iPhone app's encryption answer has no lawyer's check yet",
       "risk": "ios_app keeps notes encrypted with keys in the Keychain, and sync may add more. TestFlight, the App Store and notarising each ask about encryption, and some answers need a report in the US or France. A wrong answer can pull the app.",
       "evidence": [
-        "requirements/editor-requirements.md",
+        "requirements/editor/",
         "docs/apple-terms.md"
       ],
       "likelihood": "medium",
@@ -4301,7 +4301,7 @@
       "fix": "The app uses only Apple's built-in encryption, so ITSAppUsesNonExemptEncryption is false (Roger, 14 Nov 2026, for TestFlight builds he alone tests). Before any public release, a lawyer confirms the export answer and any report due.",
       "check": "A test holds the Info.plist value (packages/app/test/app-config.test.js). A person checks, with a lawyer, before any public release.",
       "paths": [
-        "requirements/editor-requirements.md",
+        "requirements/editor/",
         "packages/app/**"
       ],
       "effort": "days",

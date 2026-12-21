@@ -1,6 +1,6 @@
 # Logic models: statements that facts are checked against
 
-This note sets out section 78 of [the editor requirements](../../requirements/editor-requirements.md), held as wave 17a
+This note sets out section 78 of [the editor requirements](../../requirements/editor/), held as wave 17a
 (workstream LM1). It started as a Checks section and became logic models after the owner's answers of 5 Dec 2026.
 
 ## What a logic model is

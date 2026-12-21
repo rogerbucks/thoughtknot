@@ -153,8 +153,17 @@ export function numberRegistry() {
   return [head, '| --- | --- | --- | --- | --- |', ...rows].join('\n');
 }
 
-const REQS = join(HERE, '..', '..', 'requirements', 'editor-requirements.md');
-const EDIT = 'https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor-requirements.md';
+const REQS = join(HERE, '..', '..', 'requirements', 'editor');
+const EDIT = 'https://github.com/rogerbucks/thoughtknot/edit/main/requirements/editor/';
+/** The requirement files' lines, every section's: a test of section 81 may sit with a section it proves first. */
+const reqsText = () =>
+  readdirSync(REQS)
+    .filter((n) => n.endsWith('.md'))
+    .sort()
+    .map((n) => readFileSync(join(REQS, n), 'utf8'))
+    .join('\n');
+/** The file of section 81, where a change to the app's own requirements is proposed. */
+const ownFile = () => readdirSync(REQS).find((n) => n.startsWith('81-'));
 const cell = (t) => String(t).replaceAll('|', '\\|');
 
 /** The fields of one GQL record line: {key: text}, with \' read as a quote. */
@@ -168,7 +177,7 @@ function fields(body) {
 /** The app's own requirements (spec section 81) with the tests that prove them and their status, as Markdown. */
 export function ownRequirements() {
   if (!existsSync(REQS)) return null;
-  const text = readFileSync(REQS, 'utf8'),
+  const text = reqsText(),
     reqs = [],
     tests = {},
     proved = {};
@@ -188,7 +197,7 @@ export function ownRequirements() {
     '# Requirements',
     '',
     "ThoughtKnot's own requirements for this app (spec section 81), each with the tests that prove it and their status.",
-    `They come from the repository at build time. To change one, propose an edit on GitHub: [edit the requirements](${EDIT}).`,
+    `They come from the repository at build time. To change one, propose an edit on GitHub: [edit the requirements](${EDIT}${ownFile()}).`,
     '',
     '| Requirement | Level | Rule | Proved by | Status |',
     '| --- | --- | --- | --- | --- |',
@@ -226,7 +235,11 @@ export function build() {
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '<!--@DOCS@-->', '/*@JS@*/'])
     if (shell.split(mark).length !== 2) throw new Error(`shell.html must hold ${mark} once`);
-  const css = fontFaces() + '\n' + readFileSync(join(SRC, 'styles.css'), 'utf8');
+  // Styles live in src/css, one file per area or module, joined in name order: the 00- base files first.
+  const sheets = readdirSync(join(SRC, 'css'))
+    .filter((f) => f.endsWith('.css'))
+    .sort();
+  const css = fontFaces() + '\n' + sheets.map((f) => readFileSync(join(SRC, 'css', f), 'utf8')).join('');
   const std = `<script type="application/json" id="standard-text">${standardText()}</script>${docFontTag()}`;
   return shell
     .replace('/*@CSS@*/', () => css)

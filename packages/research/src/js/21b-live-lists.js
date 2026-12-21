@@ -233,8 +233,7 @@ function llSave(o) {
 }
 
 /* ---------- the Live lists view ---------- */
-VIEWNAMES.push('lists');
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='lists'?'Live lists':vl.apply(this,arguments)}})();
+regView('lists', { label: 'Live lists' });
 function llCell(x, key, rows) {
   var v = llVal(x.o, key),
     txt = Array.isArray(v) ? v.join(', ') : v == null ? '' : String(v),
@@ -277,7 +276,7 @@ function llGrid(ll) {
     h(
       'tbody',
       null,
-      rows.map(function (x) {
+      capRows('live:' + (ll.id || ''), rows, function (x) {
         return h(
           'tr',
           { 'data-id': x.o.id },
@@ -297,7 +296,7 @@ function llGrid(ll) {
             return llCell(x, k, rows);
           }),
         );
-      }),
+      }, cols.length + 1),
     ),
   );
 }

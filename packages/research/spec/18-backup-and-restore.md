@@ -16,6 +16,9 @@ A person can save all their data to one file, and the app keeps daily snapshots.
 
 - **Must: daily snapshots.** The app keeps a snapshot of the private store in `data/users/<id>/rb/backup`, the newest seven.
 - It skips a day when nothing changed. A snapshot is split into parts of at most 350 KB.
+- **Must: packed snapshots.** Snapshots share the person's store with their data, so each is stored compressed (gzip, as text). A browser that cannot compress stores plain records. Older plain snapshots still restore.
+- **Must: store budget.** Each person's store holds about 100 MB. Board positions and presence records may be at most 4 KB each. Relationships, plans and comments may be at most 250 KB each. A save over its budget is refused with its size and the limit.
+- Backup and restore shows how full the store is: records, change logs and snapshots. Past 80 percent the app warns once a day.
 
 ## Restore
 

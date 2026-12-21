@@ -1,5 +1,5 @@
 {
-  "about": "Drift between requirements/editor-requirements.md and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.",
+  "about": "Drift between requirements/editor/ and the tests. Each list only shrinks: see scripts/requirements-drift.mjs.",
   "no-test": [],
   "not-written": [],
   "uncited": [

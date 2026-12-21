@@ -919,7 +919,7 @@ rule serves.
 ### Waiting
 
 - **The spec words.** The Questions and the layers_named rule are in a draft PR, which edits
-  `requirements/editor-requirements.md`.
+  `requirements/editor/`.
 - **The glossary file.** A term in `requirements/graph-spec-glossary.json` must be used by a graph spec rule
   (`test/graph-spec-glossary.test.js`). No rule uses the five words yet, so the terms wait for one.
 - **Not started.** The Lists and Numbers blocks, and SUBKIND_OF. They come before waves 17, 19 and 33.

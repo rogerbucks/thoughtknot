@@ -5,7 +5,6 @@
  Claims made here start not checked. Only a person's Confirm makes them official.
  The text read from the file is kept in the workspace's own store, so the page never fetches the file back. */
 COLL.marks='highlights';KEYOF.highlights='marks';
-VIEWNAMES.push('reader');
 var RD={id:'',busy:'',err:'',q:'',hits:0,cache:{},flash:''};
 var RD_MAX=32*1024*1024,RD_CHUNK=150000,RD_SEP='\f',RD_CTX=32;
 var RD_ACCEPT='.pdf,.docx,.txt,.md,.markdown,.html,.htm,application/pdf,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -129,6 +128,7 @@ function rdListSec(){var ds=rdDocs();
   h('div',{class:'row'},rdOpenBtn()),RD.busy?h('p',{class:'mute',role:'status',text:RD.busy+'\u2026'}):null,RD.err?h('p',{class:'ferr',role:'alert',text:RD.err}):null,
   ds.length?tbl(['Document','Size','Highlights',''],ds.map(function(s){var f=s.file,n=rdMarks(s.id).length,c=rdMarks(s.id).filter(function(m){return m.item}).length;
    return h('tr',{'data-id':s.id},td(h('b',{text:s.title||f.name}),h('div',{class:'small mute',text:f.name})),td((f.pages||0)+(f.unit==='part'?' parts':' pages')),td(n+(c?' ('+c+' claims)':'')),td(btn('Read',function(){rdOpen(s.id)})))})):null)}
+regView('reader',{label:'Reader'});
 VIEWS.reader=function(){
  if(!T)return noTopic();rdHideBar();
  var s=RD.id&&rdSrc(RD.id);
@@ -159,7 +159,6 @@ function rdMarkMenu(m,s,el){rdHideBar();var it=m.item&&itemById(m.item);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')rdHideBar()});
 document.addEventListener('mousedown',function(e){var b=$('#rdbar');if(b&&!b.contains(e.target)&&!(e.target.closest&&e.target.closest('mark.rdm')))rdHideBar()});
 (function(){try{var id=sessionStorage.getItem('rb.reader');if(id)RD.id=id}catch(e){}})();
-(function(){var vl=viewLabel;viewLabel=function(v){return v==='reader'?'Reader':vl.apply(this,arguments)}})();
 /* The Evidence view lists documents too, with a way into the reader. */
 (function(){var ev=VIEWS.evidence;if(!ev)return;VIEWS.evidence=function(){var root=ev.apply(this,arguments);if(T&&root&&root.append){var ds=rdDocs();
  root.append(sec('Documents',h('p',{class:'sowhat',text:ds.length?ds.length+' documents to read and highlight.':'Read PDF, Word and text files here, and turn passages into claims.'}),h('div',{class:'row'},btn('Open the reader',function(){S.view='reader';render()}))))}return root}})();
@@ -172,7 +171,7 @@ function rdTools(){return [
   var s=rdSrc(str(a.id))||rdDocs().find(function(x){return x.title===str(a.id)});if(!s)throw new Error('No such document.');
   return rdLoad(s).then(function(d){var n=Math.max(1,Math.min(d.pages.length,a.page|0||1));
    return JSON.stringify({title:s.title,page:n,of:d.pages.length,unit:d.unit,text:trunc(d.pages[n-1],12000),highlights:rdMarks(s.id).filter(function(m){return m.page===n}).map(function(m){return {quote:m.quote,note:m.note||'',claim:m.item&&itemById(m.item)?itemById(m.item).name:''}})})})}}]}
-(function(){var cT=chatTools;chatTools=function(){return cT.apply(this,arguments).concat(T?rdTools():[])}})();
+regTool(function(){return T?rdTools():[]});
 var RD_CSS='.rdpick{position:relative;overflow:hidden;cursor:pointer}.rdfile{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}'+
  '.rdcols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}.rdside{position:sticky;top:8px;max-height:calc(100vh - 32px);overflow:auto}'+
  '@media (max-width:900px){.rdcols{grid-template-columns:1fr}.rdside{position:static;max-height:none}}'+

@@ -21,8 +21,9 @@ import { mirror } from '../scripts/github-project.mjs';
 import { fakeGithub } from './repository/github-project-fake.js';
 import { FIXTURE, WORKSTREAMS } from './repository/github-project-fixture.js';
 import { read, path, readJSON } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
-const board = readBoard(read(REQUIREMENTS));
+const board = readBoard(readRequirements());
 const workstreams = readWorkstreams(read('requirements/workstreams.json'));
 const inSlices = (slices) => board.requirements.filter((r) => slices.includes(r.slice));
 

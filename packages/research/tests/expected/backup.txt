@@ -7,5 +7,10 @@ after restore {"i1":true,"i2":"Policy v2","i2rev":5,"i2status":"official","i3":"
 after undo false Policy v3
 snapshots 1 true
 snapshot loads items 3
+snapshot packed gzip string true true
+older plain snapshot loads Old one
 dialog lists 1
+store line true
+budget That layout record is too big to save (5 KB, the limit is 4 KB).
+nearly full Your store: 85 MB of 100 MB (85%). Records 80 MB, change logs 3.0 MB, snapshots 2.0 MB.
 errors []

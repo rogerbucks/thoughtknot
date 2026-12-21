@@ -1,0 +1,11 @@
+/* board view controls (stream H) */
+.bstage{position:relative}
+.bbar{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px;margin-bottom:6px;background:var(--card,#fff);border:1px solid var(--line,#ddd);border-radius:8px;width:max-content;max-width:100%}
+.bbar.mini{padding:2px}
+.bbar .bsep{width:1px;height:20px;background:var(--line,#ddd);margin:0 2px}
+.bbar .bz{min-width:3.2em;text-align:center}
+.marq{fill:rgba(37,99,235,.08);stroke:#2563eb;stroke-dasharray:4 3;pointer-events:none}
+.boardwrap.pantool,.boardwrap.pantool svg{cursor:grab}
+.boardwrap.panning,.boardwrap.panning svg{cursor:grabbing}
+.bedge:focus-visible .edge{stroke-width:3}
+.hidnote{margin:0}

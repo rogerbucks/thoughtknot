@@ -1,0 +1,6 @@
+small board draws all 1/1
+large board draws part true of 901
+far note drawn before scrolling false
+far note drawn after scrolling 1
+first note dropped after scrolling 0
+errors none

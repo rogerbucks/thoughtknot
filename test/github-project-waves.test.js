@@ -12,6 +12,7 @@ import { mirror } from '../scripts/github-project.mjs';
 import { fakeGithub } from './repository/github-project-fake.js';
 import { FIXTURE, WAVES, WORKSTREAMS } from './repository/github-project-fixture.js';
 import { read } from './repository/repo.js';
+import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const board = readBoard(FIXTURE);
 const planOf = (waves = WAVES) => readWaves(JSON.stringify(waves), WORKSTREAMS);
@@ -229,7 +230,7 @@ describe('the tally the mirror prints', () => {
 });
 
 describe('the real waves file', () => {
-  const realBoard = readBoard(read(REQUIREMENTS));
+  const realBoard = readBoard(readRequirements());
   const workstreams = readWorkstreams(read('requirements/workstreams.json'));
   const plan = readWaves(read(WAVES_FILE), workstreams);
   const desired = desiredState(realBoard, workstreams, [3, 4, 5, 6, 7, 8, 9, 10], plan);

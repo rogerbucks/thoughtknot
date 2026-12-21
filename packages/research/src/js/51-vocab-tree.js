@@ -53,4 +53,4 @@ function treeTool(){return {name:'get_tree',description:'Read a hierarchy as a t
   if(a.vocabulary){var vt=vocabList().filter(function(t){return String(t.name).toLowerCase()===String(a.vocabulary).toLowerCase()})[0];if(!vt)return 'No vocabulary called '+a.vocabulary+'.';tid=vt.id}
   var plain=function(n){var o={name:vLabel(n.item)};if(n.also.length)o.alsoUnder=n.also;if(n.cut)o.loop=true;if(n.kids.length)o.children=n.kids.map(plain);return o};
   var t=treeOf((S.items||[]).filter(function(i){return i.topic===tid}),mode);return JSON.stringify({mode:mode,tree:t.roots.map(plain),notInTree:t.loose.length})}}}
-(function(){var cT=chatTools;chatTools=function(){return cT().concat([treeTool()])}})();
+regTool(function(){return treeTool()});

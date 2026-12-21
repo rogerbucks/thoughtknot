@@ -16,9 +16,9 @@ import { fileURLToPath } from 'node:url';
 import { PRIVATE_LINK } from './private-links.mjs';
 import { RECORDS } from './tests-first-records.mjs';
 import { JS_TEST, PY_TEST } from './tests-first-run.mjs';
+import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const SPEC = 'requirements/editor-requirements.md';
 
 /** The label each agent's branches must carry (docs/agents/ROLES.md). Other branches are not checked. */
 export const AGENT_LABELS = { 'claude/': 'agent:claude', 'antigravity/': 'agent:antigravity' };
@@ -29,7 +29,7 @@ const TESTS_FIRST = /^\s*(?:\*\*)?Tests first:(?:\*\*)?\s*(.*)$/im;
 
 /** The ids of every requirement the spec holds. */
 export function specRequirements(root = ROOT) {
-  const spec = readFileSync(join(root, SPEC), 'utf8');
+  const spec = readRequirements(root);
   return new Set([...spec.matchAll(/\((\w+):Requirement /g)].map((m) => m[1]));
 }
 
