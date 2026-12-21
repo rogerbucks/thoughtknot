@@ -1,0 +1,6 @@
+- Numbered, author-date and footnote citations in a workspace export, with the reference list
+- retracted and unchecked sources flagged, and a link with no source record named by its site
+- content from Obsidian and the sources only it points to are left out
+- BibTeX and RIS
+- a Word file with real footnotes, slides with a title and a references slide and a PDF, all valid
+- the Export dialog saves each file and keeps the citation style.
