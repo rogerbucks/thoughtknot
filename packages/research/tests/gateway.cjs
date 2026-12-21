@@ -44,13 +44,13 @@ const fs = require('fs');
     await tryIt(() => __gw.gw.put('items', 'g9', { topic: 't1', kind: 'term', name: 'Forbidden' })),
   );
   console.log('schema kept out', await p.evaluate(() => !__store.items.g9));
-  // 2. a guard sees who writes, and refuses a guest's delete
+  // 2. a guard sees who writes, and refuses a guest's delete. The route is not 'guest', which named sharing guards.
   await p.evaluate(() =>
     __gw.gw.guard((w) => {
-      if (w.kind === 'del' && w.opts.route === 'guest') throw new Error('A guest cannot delete.');
+      if (w.kind === 'del' && w.opts.route === 'visitor') throw new Error('A guest cannot delete.');
     }),
   );
-  console.log('guard', await tryIt(() => __gw.gw.del('items', 'g1', { by: 'p7', route: 'guest' })));
+  console.log('guard', await tryIt(() => __gw.gw.del('items', 'g1', { by: 'p7', route: 'visitor' })));
   console.log('guard kept', await p.evaluate(() => !!__store.items.g1));
   // 3. a many-record change whose second step is bad writes nothing
   console.log(
