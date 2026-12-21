@@ -97,8 +97,34 @@ export function claimNumbers(id) {
 }
 
 /** The number registry: one row per claim file in numbers/. A claim shows as merged once all its modules exist. */
+/** Each module's own top-level names, and the names it takes over from other modules by assigning to them. */
+export function moduleWraps() {
+  const files = readdirSync(SRC_JS)
+    .filter((f) => f.endsWith('.js'))
+    .sort();
+  const text = Object.fromEntries(files.map((f) => [f, readFileSync(join(SRC_JS, f), 'utf8')]));
+  const owner = {};
+  for (const f of files)
+    for (const m of text[f].matchAll(/^(?:function\s+([\w$]+)\s*\(|var\s+([\w$]+)\s*=)/gm)) owner[m[1] || m[2]] ??= f;
+  const wraps = {};
+  for (const f of files) {
+    const names = new Set();
+    for (const m of text[f].matchAll(/(?<![\w$.]|var\s)([\w$]+)\s*=(?![=>])\s*(function\b)?/g)) {
+      const n = m[1];
+      const kept = new RegExp(`=\\s*${n.replaceAll('$', '\\$')}\\s*[;,]`).test(text[f]);
+      if (owner[n] && owner[n] !== f && (m[2] || kept)) names.add(n);
+    }
+    wraps[f] = [...names].sort();
+  }
+  return wraps;
+}
+
+/** The module map: one row per claim file in numbers/, with its files, spec, status and the names it wraps. A claim
+ * shows as merged once all its modules exist. */
 export function numberRegistry() {
-  const mods = new Set(readdirSync(SRC_JS).map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1]));
+  const files = readdirSync(SRC_JS).filter((f) => f.endsWith('.js'));
+  const numOf = (f) => /^(\d\d[a-z]?)-/.exec(f)?.[1];
+  const wraps = moduleWraps();
   const rows = readdirSync(join(HERE, 'numbers'))
     .filter((f) => f.endsWith('.md'))
     .map((f) => f.slice(0, -3))
@@ -106,15 +132,18 @@ export function numberRegistry() {
     .map((id) => {
       const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
       const spec = (/^spec: "(\d\d)"$/m.exec(t) || [, ''])[1];
-      const merged = claimNumbers(id).every((n) => mods.has(n));
-      const status = merged ? 'merged' : (/^status: (.+)$/m.exec(t) || [, 'claimed'])[1];
+      const nums = claimNumbers(id);
+      const mine = files.filter((f) => nums.includes(numOf(f))).sort();
+      const status = mine.length === nums.length ? 'merged' : (/^status: (.+)$/m.exec(t) || [, 'claimed'])[1];
       const text = t
         .replace(/^---\n[\s\S]*?\n---\n/, '')
         .trim()
         .replace(/\.$/, '');
-      return `| ${id} | ${cell(text)} | ${spec} | ${status} |`;
+      const wrapped = [...new Set(mine.flatMap((f) => wraps[f]))].sort().join(', ');
+      return `| ${id} | ${cell(text)} | ${spec} | ${status} | ${cell(wrapped)} |`;
     });
-  return ['| Number | Module | Spec file | Status |', '| --- | --- | --- | --- |', ...rows].join('\n');
+  const head = '| Number | Module | Spec file | Status | Takes over |';
+  return [head, '| --- | --- | --- | --- | --- |', ...rows].join('\n');
 }
 
 const REQS = join(HERE, '..', '..', 'requirements', 'editor-requirements.md');

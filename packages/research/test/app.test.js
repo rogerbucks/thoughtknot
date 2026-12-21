@@ -140,7 +140,7 @@ describe('the research app', () => {
     );
   });
 
-  test('each module from 50 up has its own claim file, and no two claims share a number', () => {
+  test('each module has its own claim file, and no two claims share a number', () => {
     const claims = readdirSync(join(HERE, 'numbers')).map((f) => f.replace(/\.md$/, ''));
     const taken = claims.flatMap(claimNumbers);
     assert.deepEqual(
@@ -150,19 +150,24 @@ describe('the research app', () => {
     );
     const mods = readdirSync(join(HERE, 'src/js'))
       .map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1])
-      .filter((n) => n && n >= '50' && n < '90');
+      .filter(Boolean);
     assert.deepEqual(
       mods.filter((n) => !taken.includes(n)),
       [],
-      'every module from 50 up has a claim',
+      'every module has a claim',
     );
     for (const id of claims) {
       const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
-      assert.match(t, /^---\nspec: "\d\d"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
+      assert.match(t, /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
     }
-    assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \|$/m);
+    assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \| [^|]* \|$/m);
     assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]? \|/m);
     assert.equal(numberRegistry().split('\n').length, claims.length + 2);
+    assert.match(
+      numberRegistry(),
+      /^\| 45 \| .* \| merged \| [^|]*commentsUI[^|]* \|$/m,
+      'Takes over lists wrapped names',
+    );
   });
 
   test('the joined app declares each name once and uses no undeclared names', () => {
