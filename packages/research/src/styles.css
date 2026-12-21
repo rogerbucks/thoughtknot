@@ -85,6 +85,10 @@ body.ts-larger>main,body.ts-larger>header,body.ts-larger>nav,body.ts-larger #sid
 /* browsers without CSS zoom (Firefox before 126): scale the root font instead */
 @supports not (zoom:1){html:has(body.ts-large){font-size:112%}html:has(body.ts-larger){font-size:125%}}
 body.less-motion *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
+/* stage motion (spec/20): the words that say a change of stage, and the live region that reads them out */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.stagenote{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;font-size:11.5px;background:var(--linkbg);color:var(--ink)}
+svg .stagenote{fill:var(--ink);font-weight:600}
 @media (prefers-reduced-motion:reduce){body:not(.full-motion) *{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 body.more-contrast{--line:#6b6b6b;--mute:#333}
 @media (prefers-contrast:more){body:not(.std-contrast){--line:#6b6b6b;--mute:#333}}
@@ -146,6 +150,17 @@ svg .imgbox.sel rect{stroke:var(--accent);stroke-width:3}
 svg .imgbox .imgerr{display:none;fill:var(--mute)}
 svg .imgbox.broken .imgerr{display:block}
 svg .imgbox.dim{opacity:.22}
+svg .imgask text{fill:var(--mute)}
+svg .imgask rect{stroke-dasharray:4 3}
+svg .pcard>.pcbg{fill:var(--panel);stroke:var(--line);stroke-width:1}
+svg .pcard>.pchead{fill:var(--bg);cursor:grab}
+svg .pcard>.pctitle{fill:var(--ink);pointer-events:none}
+svg .pcard.sel>.pcbg,svg .pcard:focus-visible>.pcbg{stroke:var(--accent);stroke-width:3}
+svg .pcard:focus{outline:none}
+.pcbody{height:100%;overflow:auto;padding:6px 10px 10px;box-sizing:border-box;font-size:13px;color:var(--ink)}
+.pcbody .pcbar{gap:6px;margin-bottom:6px}
+.pcbody .card{box-shadow:none}
+.pcanvas .pcadd{gap:8px;margin-bottom:8px}
 .imgfocus .imgstage{display:flex;justify-content:center;background:var(--neu);border-radius:8px;padding:10px;margin-bottom:6px}
 .imgfocus .imgpv{max-width:100%;height:auto;touch-action:none;cursor:crosshair}
 .imgfocus .cropsh{fill:rgba(0,0,0,.45)}
@@ -238,3 +253,40 @@ svg .note .trmark{fill:var(--accent)}
 .imgfocus .iaundo{display:flex;align-items:center;gap:8px;margin:6px 0}
 .imgpv .iaboxes rect{fill:none;stroke:#f59e0b;stroke-width:2;stroke-dasharray:5 3}
 .imgpv .iaboxes text{fill:#f59e0b;paint-order:stroke;stroke:#000;stroke-width:2px}
+.vtree ul{list-style:none;padding-left:18px;margin:2px 0}.vtree>div>ul{padding-left:0}.vtree li[aria-expanded]>.tname{cursor:pointer}.vtree li[aria-expanded]>.tname::before{content:"\25BE  "}.vtree li[aria-expanded="false"]>.tname::before{content:"\25B8  "}
+/* theses, assumptions and blind spots (spec/27) */
+.cwarn{border-left:3px solid var(--bad);padding:4px 10px;margin:6px 0;background:var(--badbg)}
+.cwarn ul{margin:4px 0 0 18px}
+.claim .cprop{margin-top:4px}
+.quads{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.quad h3{margin:0 0 4px}
+.quad.qfk{border-left:3px solid var(--bad)}
+.quad.quu{border-left:3px solid var(--gov)}
+/* derived notes (84b-derived) */
+.derpanel{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+.derpanel .frow{align-items:center;gap:8px}
+.derorig,.derout{white-space:pre-wrap;border-left:3px solid var(--line);padding:6px 10px;margin:4px 0 12px}
+svg .note .dermark{fill:var(--accent)}
+svg .note .dermark.old{fill:var(--todo)}
+/* content first (spec/28): lean hides tools until asked for */
+body.cf-lean .cf-hide{display:none!important}
+body.cf-lean main .sowhat{display:none}
+body.cf-lean.nav-port .cf-tool,body.cf-lean.nav-narrow .cf-tool{display:none!important}
+body.cf-lean header.top{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+body.cf-lean header.top #topicSel{min-width:0;flex:0 1 auto}
+body.cf-lean.nav-port header.top .brand{display:none}
+body.cf-lean.nav-port main,body.cf-lean.nav-narrow main{padding:8px 8px 60px}
+body.cf-lean.nav-port #sidepin,body.cf-lean.nav-narrow #sidepin{display:none}
+body.cf-lean .stack{gap:10px}
+.cfmenu{position:fixed;inset:auto;top:48px;right:8px;margin:0;min-width:12rem;max-width:min(20rem,94vw);padding:6px;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
+.cfmenu .cfitems{display:flex;flex-direction:column;gap:4px}
+.cfmenu .cfitems .btn,.cfmenu .cftools{display:block;width:100%;text-align:left;border-color:transparent}
+.cfmenu .cftools{margin-top:6px;border-top:1px solid var(--line);border-radius:0;padding-top:8px}
+.cf-head h2{flex:0 1 auto;min-width:0;overflow-wrap:anywhere}
+body.cf-lean.nav-port .pcanvas,body.cf-lean.nav-narrow .pcanvas{padding:4px;border:0;background:transparent}
+body.cf-lean.nav-port .bbar,body.cf-lean.nav-narrow .bbar{flex-wrap:nowrap;overflow-x:auto;max-width:calc(100% - 64px)}
+body.cf-lean.nav-port .pcanvas .boardwrap{height:calc(100dvh - 210px);min-height:260px}
+body.cf-lean.nav-port .pcanvas .boardwrap svg{width:100%;height:100%}
+body.cf-lean main:has(.pcanvas){max-width:none}
+body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap{height:calc(100dvh - 330px);min-height:360px}
+body.cf-lean.nav-land:not(.nav-narrow) .pcanvas .boardwrap svg{width:100%;height:100%}

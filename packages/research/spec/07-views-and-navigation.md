@@ -1,3 +1,7 @@
+---
+covers: "Each tab, the Navigator, side bar and responsive layout."
+---
+
 # Views and navigation
 
 | View | Behaviour |
@@ -15,6 +19,7 @@
 | Decisions | Open and decided decisions (IBIS: question, options, pros and cons, choice and why). Decide needs a why; Supersede links the new decision. |
 | Data sources | Sources that feed the workspace: an Obsidian vault folder (chosen with a folder picker, filtered by folders, excluded folders, tags and words), web pages, or a connector tool. Run brings in records as not checked; running again changes only what changed. Wikilinks become references links. |
 | Search | One box, two modes, four scopes. **Scope:** Whole app (every workspace the viewer can see), This workspace, A page, or A page and its subpages; for the two page scopes an **Include linked pages** tick adds pages one hop away: a page that shows a container also on the scope's pages, a page that shows an item related to an item on them, or a page an in-app address in one of their notes points to (`-p<id>`). A page's records are the page, its containers, the notes, groups and items they show, and comments on those. **Exact** is deterministic: every word must appear, a "quoted phrase" matches as written, case and accents are ignored, results rank by where the words fall (whole label, label start, label, text) then alphabetically, with the words highlighted. **Ask Claude** answers by meaning (section 04). Each result names its kind and trust status, and in the whole-app scope its workspace; opening one switches workspace if needed. A page's **Search this page** button opens Search on that page and its subpages. Mode, scope and the linked tick are remembered per browser. |
+| Evidence | The workspace's sources with citation details, retractions, snapshots and quotes, and Find sources (spec/26). |
 | .Plan | The work queue; table and Kanban. Each action can be attached to a place (workspace, page or subpage with or without its subpages, element, table or list row, range of pages, saved page filter; data model `plans.at`). The Where cell names the place and opens it. Filters: where (kind of place, or not attached), status (open and proposed by default, open, proposed, or done on the Kanban), owner, priority and words; a line counts open actions by kind of place. Filters except the place are remembered on the device. Editing an action keeps its Kanban stage. |
 | Inbox | Captured thoughts for this workspace, newest first, with state (waiting, breaking down, broken down, failed, undone, reviewed), what each breakdown made and skipped, the original words, and actions: Mark reviewed, Undo breakdown, Break down again, Delete. A switch turns background breakdown on or off (a user setting). The tab badge counts thoughts waiting. **+ Thought** in the header and Alt+N open the capture dialog from any view. |
 | .Rules | Standard rules plus workspace rules, reading order, contradiction check, one-click fix. |
@@ -39,6 +44,8 @@ A block on a page offers Focus, collapse, hide for me, export and comments. A si
 
 Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
 
+**Theses and Blind spots.** The Theses view lists open theses, assumptions held and settled claims, with a Weak ground list on top. The Blind spots view shows the five kinds of knowing, proposals to review and links that might open new research areas. Both are in the side bar's Views group ([27](27-theses-and-blind-spots.md)).
+
 **Navigator actions.** Pages and the containers on them are first-class objects in the side bar tree. Drag a page onto a page to put it inside. Drop it near a row's top or bottom edge to put it before or after. Hold the copy key while dropping to copy instead: Option on a Mac, Ctrl elsewhere, as file managers do. A container dropped on a page moves to that page.
 
 A page dropped on another workspace, or moved there, takes its subpages, containers, notes and comments along. A preview names what moves first, and elements shown on those boards leave this workspace too. Copies stay in the open workspace. A copied page gets its own containers, notes, links and positions; elements in Master data are shared, not copied.
@@ -47,7 +54,7 @@ The same actions sit in the row's context menu: Open, Rename, New subpage, Cut, 
 
 Keys work on a focused row: Ctrl or Cmd with C, X, V, D and Z, F2 to rename, and Alt with an arrow to reorder. Every change saves as one write, or as one journaled change ([spec/12](12-integrity-and-security.md)). Each shows a toast with Undo, and Ctrl+Z undoes the last one. A page cannot go inside itself. Only a workspace's owner can rearrange it.
 
-**Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away.
+**Pinning.** The navigator can be pinned open with the Pin button in its header (Unpin to release). Pinned, it stays docked and open in every screen mode: on wide screens beside the page as before; in narrow landscape as a docked panel that pushes the page instead of a drawer; in portrait as a bottom panel up to 40% of the screen height, with the page padded so nothing hides behind it. A pinned navigator ignores click-away and Escape; Minimise unpins it first. Pinning is a user setting (it follows the person to every device). A new person starts pinned unless the app owner turned that off (see [Settings](10-settings.md)). Unpinning leaves it open until the next click away. While the app is lean (see [Content first](28-content-first.md)), pinning applies on wide screens only.
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
 
@@ -71,8 +78,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 ## Page modes: whiteboard, outline, slides and graph
 
-- Every page opens in **Whiteboard** mode: its containers as blocks, as before. Buttons beside the page title switch
-  to **Outline**, **Slides** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to **Outline**,
+  **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
 - **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
@@ -98,10 +105,28 @@ Standards that apply:
   same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
   is complete.
 
+### The page whiteboard
+
+- In Whiteboard mode the page's first board fills the page as one canvas. Its notes, links, pictures and drawings
+  work as on any board.
+- The page's other containers and its sub-pages sit on the same canvas as cards. A container card shows the container
+  in its chosen view, so a table can be edited on its card. More on a card offers Export, Comments, Edit, Hide for me
+  and Remove from page.
+- Drag a card's title bar to move it. Drag an edge to resize it. Double-click the title, or press Enter on the card,
+  to open it: a container opens in Focus and a sub-page opens as its own page.
+- Each card's place and size are kept for that page and shared like other board content. A card nobody has moved
+  takes a place in rows below the board's notes.
+- Cards cannot be copied or linked yet. Notes inside a card link as usual.
+- A page with no board keeps its parts one after another. **Make a whiteboard**, beside the page title, adds a board
+  as the page's first container, with Undo.
+- The canvas is a group with an accessible name. Each card is a focusable group named for what it holds
+  (WAI-ARIA 1.2 group role). Exceptions: moving and resizing cards need a pointer for now.
+
 ### Sub-pages on the whiteboard
 
-- In Whiteboard mode, each sub-page shows under the page's containers. By default it is a card with its name and
-  counts. Its name opens it. A sub-page shows "Part of" with a link back to its parent.
+- In Whiteboard mode, each sub-page is a card on the page's canvas, or a list under its containers when the page has
+  no board. By default the card shows its name and counts. Open, or its name, opens it. A sub-page shows "Part of"
+  with a link back to its parent.
 - Each sub-page can be shown in place as its own whiteboard, outline, slides or graph. In place, its containers work
   as on the sub-page itself, so it can be edited there. Rename works there too. The choice is kept per person, in
   this browser, for each parent and sub-page.

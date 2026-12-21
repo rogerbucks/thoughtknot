@@ -1,0 +1,5 @@
+- SKOS export saves a Turtle file for a vocabulary: the scheme with title, creator, version and source
+- concepts with labels, definition, notation, qualifier, clause and status
+- generic and partitive links with plain broader and narrower
+- a close match and a false friend to another vocabulary
+- the private Obsidian concept and its link left out, with the held-back count.

@@ -1,0 +1,10 @@
+- Add a thesis and an assumption, and make the thesis rest on it: its working confidence is held back
+- a loop between two claims is refused
+- Claude's add_claim works, and propose_verdict needs evidence
+- Claude cannot settle a claim by writing the record
+- the person settles Claude's proposal, and the thesis above is shaken
+- the five kinds of knowing
+- three lenses give proposals: an unknown lens is fixed and a repeat dropped
+- Claude cannot accept a proposal
+- Accept makes a claim and a question; Turn down hides one
+- a bridge becomes a question.

@@ -1,3 +1,7 @@
+---
+covers: "The interactive canvas: notes, links, groups, tidy, follow mode, box sizing, snap magnets, inline editing, the drag modifier keys, and images and SVG pictures."
+---
+
 # Board behaviour
 
 - Double-click or Add note: a note. Add link: a note that carries an https link and also records a source. Add item: an item.

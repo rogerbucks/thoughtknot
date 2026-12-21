@@ -1,0 +1,4 @@
+- Board notes become items through the board-follower
+- drag persists
+- no horizontal overflow at phone, tablet, desktop
+- no page errors.

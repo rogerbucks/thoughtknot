@@ -11,7 +11,7 @@ function iaInfo(m,k){return ((m&&m.propInfo)||{})[k]||null}
 function iaHas(m){return IA.keys.some(function(k){return m&&m.props&&m.props[k]!=null})}
 function iaStale(m){return IA.keys.some(function(k){var i=iaInfo(m,k);return i&&i.pic&&i.pic!==iaPrint(m)})}
 /* the picture as shown (cropped), drawn on a canvas: for Claude (PNG) and for counting colours */
-function iaCanvas(m,maxSide){var src=imgSrc(m);if(!src)return Promise.reject(new Error('This image has no picture to read.'));
+function iaCanvas(m,maxSide){var host=imgBlocked(m);if(host)return Promise.reject(new Error('Load the picture from '+host+' first.'));var src=imgSrc(m);if(!src)return Promise.reject(new Error('This image has no picture to read.'));
  return new Promise(function(ok,no){var im=new Image(),t=setTimeout(function(){no(new Error('The picture did not load.'))},10000);
   im.onload=function(){clearTimeout(t);var n={w:im.naturalWidth||+m.nw||400,h:im.naturalHeight||+m.nh||300},c=imgCrop(m),sx=c.x*n.w,sy=c.y*n.h,sw=Math.max(1,c.w*n.w),sh=Math.max(1,c.h*n.h),k=Math.min(1,maxSide/Math.max(sw,sh)),cv=document.createElement('canvas');
    cv.width=Math.max(1,Math.round(sw*k));cv.height=Math.max(1,Math.round(sh*k));var g=cv.getContext('2d');if(!g){no(new Error('This browser cannot read pictures.'));return}

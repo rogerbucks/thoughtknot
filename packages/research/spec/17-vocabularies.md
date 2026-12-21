@@ -1,3 +1,7 @@
+---
+covers: "A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087."
+---
+
 # Vocabularies: library, crosswalks and ontology rules
 
 The owner decided on 20 Dec 2026 that workspaces share terms through a library of vocabularies joined by mappings. Businesses and standards use the same words in different ways, so no single glossary can serve them all.
@@ -9,8 +13,9 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | 1 | Library, concepts, definitions, version policies, sharing label, disambiguation, Claude reads the vocabulary | built |
 | 2 | Crosswalks between vocabularies, false-friend warnings, Crosswalk view | built |
 | 3 | Ontology rules: verb domain and range, sub-kinds, "is a kind of" versus "is part of"; warn in draft, block Confirm | built |
-| 4 | Tree views from the graph through container pages | planned |
-| 5 | SKOS export | planned |
+| 4 | Tree views from the graph through container pages | built |
+| 5 | SKOS export | built |
+| 6 | Health check: gaps, a score per vocabulary, proposed fixes (spec/25) | built |
 
 ## A vocabulary is a workspace
 
@@ -82,6 +87,27 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - Each kind has a one-letter reference prefix (S, F, P, C, G, R, E, W), because item references are one letter and a number.
 - Each kind also has a concept in a shared "Research kinds" vocabulary (`vocab.kit` is `research-kinds`). The workspace reads it as a reference that follows the latest version. So a kind's meaning can be mapped in a crosswalk like any other concept.
 - `get_model` returns the link rules, each kind's parent, and how many links break a rule.
+
+## Trees
+
+- Items and links stay a graph. A tree is only a way to show it.
+- There are two hierarchies: kinds ("is a kind of" and "has kind") and parts ("is part of" and "contains").
+- Something with two parents shows under both, marked "also under".
+- A loop shows once, marked as a loop, and stops there.
+- Items in neither hierarchy are listed as not in a tree.
+- Any container page can show its items as a Tree. The Library shows a vocabulary's tree.
+- `get_tree` gives Claude the same tree as nested names.
+
+## SKOS export
+
+- SKOS export, in the Library, saves one vocabulary as W3C SKOS in Turtle.
+- The vocabulary is a `skos:ConceptScheme` with title, creator, version and source. Its top concepts are those with no parent.
+- Each concept is a `skos:Concept` with preferred and other labels, definition, notation (code) and source.
+- Qualifier, clause and trust status use this app's own properties, as SKOS has none.
+- Kinds and parts both give `skos:broader` and `skos:narrower`. They also give the ISO 25964 generic or partitive form, so the difference survives.
+- Crosswalk matches give the SKOS match property for their strength. A false friend uses this app's own property.
+- Private Obsidian concepts are left out, with a comment saying how many. Links to them are left out too.
+- Each concept's address is a stable URN made from the vocabulary and concept ids.
 
 ## Claude
 

@@ -1,0 +1,5 @@
+- A panel reviewer gives feedback on an item and an output
+- wrong, missing and disagree need text
+- the badge counts it
+- an edit to the target marks older feedback as on an earlier version
+- Add to Plan makes a .Plan row.

@@ -1,3 +1,7 @@
+---
+covers: "Notes read in other languages: Claude translates on request or by itself, and only a person's Confirm marks a translation verified."
+---
+
 # Note languages and translation
 
 A note can be read in other languages. Claude translates it, and a person checks the translation before anyone treats it as true.

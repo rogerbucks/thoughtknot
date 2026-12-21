@@ -1,3 +1,7 @@
+---
+covers: "A board saved as a ThoughtKnot note, so Claude chat draws it as laid out and the vault keeps it. Trust words, classification and Obsidian records held back."
+---
+
 # Board notes: boards in Claude chat and the vault
 
 A board can be saved as one plain Markdown note that ThoughtKnot's other hosts read. Claude chat draws it with every item where the person put it, and the Obsidian vault keeps the same note.

@@ -1,3 +1,7 @@
+---
+covers: "Rules no feature may break. No silent loss, move before delete, validation, protected trust labels, provenance and private by default. No markup from data, safe links, checked messages, least privilege, AI content as data. It cites OWASP ASVS 5.0 L2, OWASP LLM Top 10, CSP 3, GDPR."
+---
+
 # Data integrity and security (critical)
 
 **Critical requirement (the owner, 2026-12-20).** Data integrity and security rank with the trust rules in [01](01-purpose-and-invariants.md): no feature ships if it breaks a rule here, and every PR is reviewed against this file. A rebuild must meet every rule marked **Must**. A rule that the current build does not yet meet is listed under [Known gaps](#known-gaps), with its backlog row.
@@ -39,10 +43,14 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 7. **Must: AI content is data.** Text the AI reads (items, sources, web pages, imports, comments) is treated as data, not instructions. AI tools can propose but not confirm, share, delete in bulk or send outside the app without the person's click.
 8. **Must: shared and exported output excludes internal pages** (`.Plan`, `.Rules`, review and dot pages) unless the person picks them.
 9. **Should: errors don't leak.** Error messages shown to people name the problem and the fix, not stack traces or other people's data.
+
+### Outside services
+
 10. **Must: outside services only with the person's OK**. The app reaches a service outside itself only after the person allows it, for themselves.
     - **What counts:** web search through Claude, each connector, and each other website the app loads from (`site:<host>`).
     - **Asking:** the first call asks, naming the service and what goes there. Questions show one at a time, in their own dialog, so an open dialog stays. The person can allow once, always, or not at all. Saying no sends nothing.
     - **One gate:** every route out goes through `svcAllow`, so a new feature cannot skip it. Claude calls without web search and links the person clicks are not asked.
+    - **Linked pictures:** a picture from another website stays a placeholder until the person allows that site. Uploads need no question.
     - **The list is theirs:** it lives in `data/users/<id>/services`. Settings lists it, and Remove stops a service at once.
 
 ## Known gaps
@@ -53,7 +61,6 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 | The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
 | Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
 | The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
-| Pictures linked from other websites load without asking | Security 10 | Images: ask per site with `svcAllow('site:<host>')` |
 
 ## Tests
 

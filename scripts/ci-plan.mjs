@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // What CI runs for a change (spec §13, touched_tests_only). A pull request, draft or ready, runs only the tests its
-// change reaches, as `npm run test:changed` picks them. Everything else runs the whole suite: a push to main, the
-// nightly and a release. So every merge is checked in full on main, just after it lands. A pull request labelled
-// `ci:full` runs everything too, from its next push: use it for a change whose reach the plan may miss.
+// change reaches, as `npm run test:changed` picks them. A merge to main does too, measured from the commit before it.
+// The nightly and a release run the whole suite, so every app is checked in full each night main moved. A pull
+// request labelled `ci:full` runs everything too, from its next push: use it for a change whose reach the plan may miss.
 //
 // The safety checks never depend on this plan, and always run. They are lint, the types, the build and tests-first,
 // with the history scan, the sign-off and the dependency review. When this plan fails, every job runs.
@@ -48,6 +48,13 @@ export const GUARDS = [
   'test/wiki-developers.test.js',
 ];
 
+/**
+ * The events that run only what their change reaches. They are a pull request and a merge to main: a push, or a run by
+ * hand that Main after merge starts. The whole suite runs every night, in the run the nightly build starts. Roger chose
+ * this on 20 Dec 2026: test only the apps a change touches, and every app overnight.
+ */
+export const PARTIAL_EVENTS = ['pull_request', 'push'];
+
 /** The label that asks for the whole suite on a pull request. */
 export const FULL_LABEL = 'ci:full';
 
@@ -76,7 +83,7 @@ export function docReaders(path, tracked, read) {
  * `reach(path)` is the tests that reach a file through the import graph, and `read(path)` is a file's text.
  */
 export function ciPlan({ event, labels = [], changed, tracked, reach, read }) {
-  if (event !== 'pull_request') return whole(`a ${event ?? 'run'} runs everything`);
+  if (!PARTIAL_EVENTS.includes(event)) return whole(`a ${event ?? 'run'} runs everything`);
   if (labels.includes(FULL_LABEL)) return whole(`the pull request is labelled ${FULL_LABEL}`);
   if (!changed.length) return whole('no changed file was found');
   const files = new Set();
@@ -129,7 +136,7 @@ export const summary = (plan) =>
       ? [
           '',
           `Python jobs: ${plan.python ? 'run' : 'skipped, as nothing they read changed'}.`,
-          `The label ${FULL_LABEL} runs everything from the next push; a merge to main runs everything.`,
+          `The label ${FULL_LABEL} runs everything from the next push; the nightly runs everything.`,
           '',
           ...plan.files.map((f) => `- \`${f}\``),
         ]

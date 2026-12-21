@@ -7,6 +7,11 @@ window.__calls = [];
     return (x / 2147483647) * 0.27;
   };
 })();
+// Older scenarios expect every tool on screen, so the mock starts with all tools shown. A scenario sets __lean first
+// to see the content-first default.
+try {
+  if (!window.__lean && localStorage.getItem('rb.tools') == null) localStorage.setItem('rb.tools', '1');
+} catch (e) {}
 (function () {
   var store = {},
     subs = {};
@@ -108,7 +113,10 @@ window.__calls = [];
   if (!window.__askServices)
     store['data/users/u1'] = {
       services: {
-        allow: ['web', 'mcp:Fastmail', 'mcp:host:none', 'mcp:host:apple-notes'].reduce(function (a, id) {
+        allow: ['web', 'mcp:Fastmail', 'mcp:host:none', 'mcp:host:apple-notes', 'site:example.org'].reduce(function (
+          a,
+          id,
+        ) {
           a[id] = { at: 1, name: id };
           return a;
         }, {}),
@@ -156,6 +164,11 @@ window.__calls = [];
       tools[t.name] = t;
     });
     var txt = typeof msgs === 'string' ? msgs : msgs[msgs.length - 1].content;
+    /* a scenario can answer a prompt itself: window.__answers is a list of [pattern, reply text] */
+    var own = (window.__answers || []).find(function (a) {
+      return new RegExp(a[0]).test(txt);
+    });
+    if (own) return Promise.resolve({ text: typeof own[1] === 'function' ? own[1](txt) : own[1] });
     // note translation (84a-translate): each note comes back tagged with its target language
     if (/You translate notes on a research board/.test(txt)) {
       window.__trCalls = (window.__trCalls || 0) + 1;
@@ -173,6 +186,54 @@ window.__calls = [];
         }),
       });
     }
+    // blind-spot lenses (89c-blind-spots): one find per kind of answer, plus one repeat that must be dropped
+    if (/You look for blind spots in a piece of research/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          probes: [
+            {
+              lens: 'inversion',
+              type: 'thesis',
+              quad: 'uu',
+              text: 'Cloud data is safer on premises',
+              why: 'The opposite of T-H1',
+              touches: ['NIST CSF'],
+            },
+            {
+              lens: 'hidden',
+              type: 'assumption',
+              quad: 'uk',
+              text: 'Vendors report breaches on time',
+              why: 'Nobody wrote it down',
+              touches: ['Vendor policy'],
+            },
+            {
+              lens: 'areas',
+              type: 'area',
+              quad: 'uu',
+              text: 'Supply-chain insurance',
+              why: 'Links risk and vendors',
+              touches: [],
+            },
+            {
+              lens: 'nope',
+              type: 'question',
+              quad: 'fk',
+              text: 'Is the 2019 audit still valid?',
+              why: 'Old evidence',
+              touches: ['Nobody'],
+            },
+            {
+              lens: 'hidden',
+              type: 'question',
+              quad: 'uu',
+              text: 'Is the 2019 audit still valid?',
+              why: 'repeat',
+              touches: [],
+            },
+          ],
+        }),
+      });
     if (/You check a rule set/.test(txt))
       return Promise.resolve({
         text: JSON.stringify({
@@ -196,6 +257,11 @@ window.__calls = [];
         tools.derive_item.execute({ noteId: m[1], kind: 'framework', name: 'CCM', code: 'CCM' }),
       ]).then(function (r) {
         return { text: 'Added ISO 27001 beside your note. ' + r };
+      });
+    if (tools.get_tree && /tree check/.test(txt))
+      return Promise.resolve(tools.get_tree.execute({ vocabulary: 'Security words', mode: 'kind' })).then(function (r) {
+        window.__lastReply = r;
+        return { text: r };
       });
     if (tools.get_model && /rules check/.test(txt))
       return Promise.all([
@@ -224,6 +290,49 @@ window.__calls = [];
             return { text: window.__lastReply };
           });
         });
+    if (/vocabulary health check as JSON/.test(txt))
+      return Promise.resolve({
+        text: JSON.stringify({
+          fixes: [
+            {
+              type: 'add_concept',
+              word: 'SIEM',
+              definition: 'Security information and event management.',
+              why: 'Used twice.',
+            },
+            {
+              type: 'define',
+              concept: 'Risk',
+              definition: 'Effect of uncertainty on objectives.',
+              why: 'No definition.',
+            },
+            { type: 'merge', keep: 'Nobody', drop: 'Risk', why: 'Bad target.' },
+          ],
+        }),
+      });
+    if (tools.get_vocabulary_health && /health check/.test(txt))
+      return Promise.resolve(tools.get_vocabulary_health.execute({})).then(function (h) {
+        return tools.propose_vocabulary_fix
+          .execute({
+            fixes: [
+              { type: 'qualify', concept: 'Incident', qual: 'Ops', why: 'Two senses.' },
+              {
+                type: 'split_other',
+                kind: 'document',
+                field: 'Area',
+                value: 'Operations',
+                items: ['D11', 'D12', 'D13'],
+                why: 'All three are about running the service.',
+              },
+              { type: 'qualify', concept: 'No such thing', qual: 'x' },
+            ],
+          })
+          .then(function (r) {
+            var b = JSON.parse(h);
+            window.__lastReply = 'score ' + b.score + ' findings ' + b.findings.length + ' | ' + r;
+            return { text: window.__lastReply };
+          });
+      });
     if (tools.get_vocabulary && /vocab check/.test(txt))
       return Promise.all([tools.get_vocabulary.execute({ word: 'incident' }), tools.get_vocabulary.execute({})]).then(
         function (r) {
@@ -625,7 +734,9 @@ window.__calls = [];
                       ? sample
                       : n === 'assets'
                         ? assets
-                        : null,
+                        : n === 'desktop'
+                          ? window.__desktop || null
+                          : null,
       );
     },
   };

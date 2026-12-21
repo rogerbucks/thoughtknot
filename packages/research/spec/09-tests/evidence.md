@@ -1,0 +1,8 @@
+- Source keys put the DOI first, else the address without case, fragment or end slash
+- Find sources sends only the approved words
+- results with no https address or a repeated key are dropped, and one already here cannot be ticked
+- Keep ticked saves them as Claude's and not checked
+- Check citation saves the DOI, authors, date, retraction and free copy, and a retracted source lists first
+- Snapshot saves an archive address, the exact quote and clause
+- Save to archive asks for the Internet Archive first, then opens the Wayback save page
+- nothing is official.

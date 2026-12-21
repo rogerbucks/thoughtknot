@@ -1,0 +1,8 @@
+- Use a framework as a lens: its parts become headings in code order
+- use a procedure: steps come from the list in its note, with role follow by default
+- a person marks a step done with evidence and confirms it
+- Claude's record_step needs evidence, stays not checked and cannot change a confirmed step
+- Claude cannot confirm by writing the record
+- use_method and draft_steps
+- get_methods
+- Stop using.

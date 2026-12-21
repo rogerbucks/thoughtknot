@@ -136,13 +136,16 @@ describe('the nightly workflow', () => {
     assert.equal(ceiling(jobs(read('.github/workflows/release.yml')).release), ci, 'the stable release');
   });
 
-  // Roger, 25 Oct 2026: if the tests already ran, why run them again? Main's CI runs them on every merge.
-  test('asks main’s CI whether the suite passed on the built commit, reading only, and waits for a run in progress', () => {
+  // Roger, 20 Dec 2026: a merge tests only the apps it touches, and every app is tested overnight. So the nightly
+  // starts the one run of everything on the built commit, and waits for it.
+  test('starts main’s CI with whole on the built commit and waits for its suite, with no checkout', () => {
     const job = jobs(text)['tests-passed'].join('\n');
-    assert.deepEqual(given('tests-passed'), ['actions: read']);
+    assert.deepEqual(given('tests-passed'), ['actions: write']);
     assert.deepEqual([...new Set(usesRefs(job))], [], 'no action, no checkout, no install');
     const run = runCommands(job).join('\n');
-    assert.match(run, /gh run list .*--workflow ci\.yml --event push --commit "\$SHA"/);
+    assert.match(run, /gh workflow run ci\.yml --repo "\$GITHUB_REPOSITORY" --ref main -f whole=true/);
+    assert.match(run, /gh run list .*--workflow ci\.yml --event workflow_dispatch --commit "\$SHA"/);
+    assert.match(run, /select\(\.createdAt >= /, 'its own run, not one started before it');
     assert.match(run, /select\(\.name == "test"\)/, 'the one check that stands for every shard');
     assert.match(run, /"completed success"\) .*exit 0/);
     assert.match(run, /"completed "\*\) .*exit 1/, 'any other end is a failure');

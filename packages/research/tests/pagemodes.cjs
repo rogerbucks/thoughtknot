@@ -17,6 +17,9 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#overview');
+  // wait until the app has opened its workspace and rewritten the address (#overview-tt1). Under load that rewrite
+  // can come late and undo the next goto.
+  await p.waitForFunction(() => location.hash === '#overview-tt1');
   await p.evaluate(() => {
     const S = __store;
     Object.assign(S.items, {

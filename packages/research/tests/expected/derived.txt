@@ -1,0 +1,22 @@
+source panel [[],["Make derived note","Recipes…"]]
+made [C-level summary] The cloud move cuts hosting cost by 30%. | claude | p-clevel | claude | auto | n1 | false | true
+linked [["n1","derived from"]]
+board ["auto","↳ C-level summary"] source unmarked [null,""]
+template Retention is seven years. | you | p-first | template | auto | n2 | false | true
+derived panel [["Not checked"],["Check and confirm","Make again","Detach","Make derived note","Recipes…"]]
+sources shown The cloud move cuts hosting cost by 30%. It needs a new identity provider. Staff need training.
+no tick Tick the box once you have read both.
+confirmed [C-level summary] The cloud move cuts hosting cost by 30%. | claude | p-clevel | claude | checked | n1 | true | true
+board checked ["checked","✓ ↳ C-level summary"]
+rule ["saved","Claude's derived notes are saved as not checked.","Claude's derived notes are saved as not checked.","Only a person's Confirm marks a derived note checked.","saved","saved","Only a person's Confirm marks a derived note checked.","A derived note must name its source notes.","Unknown derived note state: official"]
+board stale ["stale","↳ out of date"]
+outputs ["1 of 2 out of date.",["Out of date","Not checked"]]
+rebuilt [C-level summary] The cloud move cuts hosting cost by 40%. | claude | p-clevel | claude | auto | n1 | false | true
+outputs after ["All 2 current.",["Not checked","Not checked"]]
+outputs edited ["1 of 2 out of date.",["Not checked","Out of date"]]
+toast Nothing rebuilt: the out-of-date notes were edited by hand. Rebuild them one by one.
+kept My own words
+bad token A template can only use {{text}}, {{first}} and {{title}}, not {{owner}}.
+recipes ["C-level summary","Slide","Headline","Plain English","First sentence","Ask line"]
+saved [["Ask line","template","Ask: {{title}}",0]]
+errors []
