@@ -1,0 +1,11 @@
+- On a desktop the old header, tabs and navigator give way to a rail and a top bar
+- The rail holds search, the five jobs and Settings, and marks the current job
+- The top bar holds the breadcrumb, the view switch, the share pill and Share, the only primary button
+- Every rail and top bar button has a name
+- The view switch changes how the page shows; the breadcrumb switches boards
+- The share pill opens Check
+- Ctrl+K opens the palette, which finds views and actions and offers anything else to Claude
+- Labels widen the rail and list the workspace's boards
+- On a phone the top bar holds the title and Share with its fix count; the bottom bar holds Menu, Ask and Tools
+- Touch targets are at least 44 px, and the page never scrolls sideways
+- The phone menu opens with search, then the page's views, the five jobs, the boards, Settings and the labels setting

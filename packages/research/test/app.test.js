@@ -32,6 +32,12 @@ export const steady = (out) =>
 // test_research_app_spec_standalone proves research_app_spec_standalone.
 // test_research_app_desktop proves research_app_desktop.
 describe('the research app', () => {
+  // The accessible PDF loads its fonts and shaper from the folder beside its page (spec/33), never another site.
+  test('the PDF module fetches only its own pdf/ folder', () => {
+    const calls = readFileSync(join(HERE, 'src', 'js', '34c-pdf.js'), 'utf8').match(/fetch\([^)]*\)/g) ?? [];
+    assert.deepEqual(calls, ["fetch('pdf/'+name)"]);
+  });
+
   test('app/index.html is generated, not committed, and is what src/ builds', () => {
     const tracked = execFileSync('git', ['ls-files', '--', 'app/index.html'], { cwd: HERE, encoding: 'utf8' });
     assert.equal(tracked.trim(), '', 'app/index.html is generated: git rm --cached it');

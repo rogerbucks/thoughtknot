@@ -1,0 +1,21 @@
+undated page modes ["Whiteboard*","Outline","Slides","Graph"]
+dated page modes ["Whiteboard*","Outline","Slides","Graph","Timeline","Project plan"]
+plan rows ["a1","a2","a3"]
+milestone drawn 1
+arrows gt-link late
+check column ["Starts before \"C1 Scope the review\" ends"]
+focus kept after redraw true
+after right arrow start 2099-03-02, due 2099-03-06, {} | Dates of "C1 Scope the review" moved 1 day later.
+after undo start 2099-03-01, due 2099-03-05, {}
+due only start 2099-03-03, due 2099-03-11, {"depends on":"C1","percent":40}
+milestone a week later start -, due -, {"date":"2099-03-27","milestone":true}
+after drag start 2099-03-03, due 2099-03-07, {}
+refused "C1 Scope the review" would start after it is due.
+timeline marks 3 dots 1 lanes ["control"]
+one lane kept per page none
+to-do views ["List","Timeline","Project plan"]
+overdue in words true
+form refuses Start is after the due date.
+to-do saved start 2099-02-01, due 2099-02-10
+to-do plan rows 2
+errors []

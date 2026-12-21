@@ -17,6 +17,11 @@ const fs = require('fs');
   p.on('console', (m) => {
     if (m.type() === 'error') errs.push(m.text());
   });
+  // the accessible PDF's files are not beside this page, so the basic PDF is saved (tests/pdf-ua.cjs has them)
+  await p.addInitScript(() => {
+    window.__pdfAsset = () => Promise.reject(new Error('not here'));
+    window.bidi_js = () => ({});
+  });
   await p.goto('file://' + OUT + '/index.html#overview');
   await loaded(p);
   await p.evaluate(() => {
@@ -116,9 +121,9 @@ const fs = require('fs');
   // each package: unzip (stored), every XML part must parse
   const pkg = (fmt, style) =>
     p.evaluate(
-      ([f, s]) => {
+      async ([f, s]) => {
         __cite.style(s);
-        const r = __office.file({ kind: 'workspace' }, f);
+        const r = await __office.file({ kind: 'workspace' }, f);
         const u = new Uint8Array(r.bytes),
           dv = new DataView(u.buffer),
           parts = {};
@@ -131,6 +136,8 @@ const fs = require('fs');
             eof: t.trimEnd().endsWith('%%EOF'),
             text: t,
             missing: r.missing,
+            tagged: r.tagged,
+            note: r.note,
           };
         }
         let o = 0;
@@ -178,6 +185,7 @@ const fs = require('fs');
   );
   const pdf = await pkg('pdf', 'numbered');
   console.log('pdf', pdf.name, pdf.head, 'pages', pdf.pages, 'eof', pdf.eof, 'missing', pdf.missing);
+  console.log('pdf falls back to the basic one', !pdf.tagged, pdf.note);
   console.log('pdf text', pdf.text.match(/\((References|NIST CSF[^)]*|\[\d\])\) Tj/g));
   console.log('pdf leaves out obsidian', !pdf.text.includes('private.example'));
   // the Export dialog offers each file and saves it through downloads

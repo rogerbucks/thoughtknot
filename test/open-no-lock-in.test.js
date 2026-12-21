@@ -29,7 +29,7 @@ describe('open_no_lock_in', () => {
       if (!p.name.startsWith('@thoughtknot/') && p.licence)
         assert.ok(licenceAllowed(p.licence), `${p.name}: ${p.licence}`);
     for (const [name, rec] of Object.entries(readJSON('licences/bundled.json').packages))
-      assert.ok(licenceAllowed(rec.licence), `${name} carries ${rec.licence}`);
+      assert.ok(licenceAllowed(rec.licence, name.slice(0, name.lastIndexOf('@'))), `${name} carries ${rec.licence}`);
   });
 
   // proves: open_no_lock_in
