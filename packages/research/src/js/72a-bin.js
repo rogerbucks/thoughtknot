@@ -28,6 +28,8 @@ function binLayoutOk(l,gone){return !!(l&&(gone[l.item]||gone[l.container]))}
 (function(){var orig=del;del=function(c,id){var a=arguments,self=this,ex=recNow(c,id);
  if(!binOn(c)||!ex||!SH.raw||!S.me||S.binOff)return orig.apply(self,a);
  if(c==='layout'&&!(BIN.open&&now()<BIN.open.until))return orig.apply(self,a);
+ // A delete that takes linked records runs as one journaled change, which keeps its own copies (below).
+ if(typeof gwDependents==='function'&&gwDependents(c,id).length)return orig.apply(self,a);
  var label=binLabel(),d=binDoc(binBatchFor(label),label,c,id,ex._home==='s'?'s':'p',bare(ex)),ref=SH.raw.doc(binPath(d.doc.home,d.id));
  return ref.set(d.doc).then(function(){return ref.get()}).then(function(sn){if(!sn||!sn.exists)throw new Error('no copy')},function(){throw IntegrityError('A copy could not be kept in the recycle bin, so nothing was deleted.')})
   .then(function(){BIN.rows=null;return orig.apply(self,a)})}})();

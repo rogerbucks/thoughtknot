@@ -2,4 +2,5 @@
 - A guard sees who writes and refuses a guest's delete
 - A many-record change with one bad step writes nothing
 - Deleting an item removes its links as one change, and one Undo restores both
+- The recycle bin keeps one copy of each removed record, and Undo takes the copies back
 - Collections are content unless tagged presentation
