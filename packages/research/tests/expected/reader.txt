@@ -1,0 +1,25 @@
+empty Open a PDF, Word, text, Markdown or web page file to read it here. It is read inside this page; nothing is sent anywhere.
+locked This PDF is locked with a password or encryption, so its text cannot be read here.
+nothing kept 0
+pages [["Cloud controls shall be reviewed yearly. Owners sign off each review in writing.","Second paragraph here—"],["Evidence grade: high.","Form text."]]
+source ["Cloud study","file","document",2,"page",64,true]
+uploaded ["application/pdf"]
+menu ["Highlight","Make claim","Add note","Copy with citation"]
+highlight [1,0,14,"Cloud controls",""," shall be reviewed yearly. Owner","you"]
+marked Cloud controls
+claim prefilled Evidence grade: high
+claim ["Evidence grade is high","not checked",2,"page","Evidence grade: high","“Evidence grade: high” (Cloud study, p. 2)",true]
+linked 1
+side list ["p. 1 “Cloud controls”Make claimRemove","p. 2 “Evidence grade: high”Not checked E"]
+note Check the yearly cycle.
+cross page Select words on one page at a time.
+found 1
+reanchor [[4,7],[9,12],null]
+tool 1 Evidence grade: high.
+docx [["Policy owners review access.","Control | Yearly"],["Second page text."]]
+parts Part 1 of 2
+no duplicate 3
+list [["notesnotes.txt","2 parts","0"],["PolicyPolicy.docx","2 pages","0"],["Cloud studyCloud study.pdf","2 pages","3 (1 claims)"]]
+no Claude calls 0
+nothing official true
+errors []
