@@ -19,7 +19,11 @@ export const CODE = /\.(js|mjs|cjs|jsx|ts|tsx|mts|cts|py|vue|svelte|html)$|^\.gi
  * The paths that run the performance checks, as regular expressions over a changed path. The architecture review keeps
  * this list: performance tests run on a pull request only when a hot path changes.
  */
-export const HOT_PATHS = [];
+export const HOT_PATHS = [
+  // the research app's store, board, pages, model, integrity and shell: the code every view runs through
+  /^packages\/research\/src\/js\/(00|02|04|1[0-8]|2[0-3]|25|30|32|35|36|48|50|72|90)[a-z]?-/,
+  /^packages\/research\/(build\.mjs|src\/shell\.html|src\/styles\.css|perf\/)/,
+];
 
 const JS_TEST = /\.test\.(js|mjs)$/;
 const REPOSITORY_TEST = /^test\/[^/]+\.test\.(js|mjs)$/;

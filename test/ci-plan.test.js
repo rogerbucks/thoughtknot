@@ -336,6 +336,9 @@ describe('ci-scope', () => {
     assert.ok(Array.isArray(HOT_PATHS));
     assert.equal(needsPerf(['packages/a/src/main.js'], [/^packages\/core\/src\/layout/]), false);
     assert.equal(needsPerf(['packages/core/src/layout.ts'], [/^packages\/core\/src\/layout/]), true);
+    assert.equal(needsPerf(['packages/research/src/js/20-board.js']), true, 'the board is a hot path');
+    assert.equal(needsPerf(['packages/research/src/js/44a-tags.js']), false, 'a feature module is not');
+    assert.equal(needsPerf(['packages/research/perf/baseline.json']), true);
   });
 
   test('a change to scenario files alone names its research scenarios; any other change to the app runs them all', () => {
