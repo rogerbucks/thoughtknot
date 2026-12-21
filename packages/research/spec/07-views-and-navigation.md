@@ -58,6 +58,11 @@ Keys work on a focused row: Ctrl or Cmd with C, X, V, D and Z, F2 to rename, and
 
 The layout is responsive with no horizontal page scroll at phone (390 px), tablet and desktop widths.
 
+**Search marks.** Opening a search result outlines the record it found, wherever the view shows it, and brings it
+into sight. Every match of the search words is marked too, in text and on boards. Case and accents never hide a
+match. A bar at the top says what is marked and how many marks this page holds. The marks stay across views until Clear,
+Escape or a new search.
+
 ## Standards that apply
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.

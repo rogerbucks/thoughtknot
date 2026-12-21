@@ -1,0 +1,4 @@
+- Opening a search result outlines the record it found and lights every match of the search words on the page
+- A bar at the top says what is marked and how many marks are on this page
+- The marks stay in another view of the same workspace
+- Clear, or Escape, removes every mark
