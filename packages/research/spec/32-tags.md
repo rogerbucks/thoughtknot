@@ -49,8 +49,16 @@ project wherever it sits. Tags only find things. They never change a record's tr
 11. **Privacy.** Tag lists, counts and filters read only the records the views already read, so they show nothing
     the person could not see.
 
+## Obsidian sync and vocabularies
+
+12. **Tags go out to Obsidian.** Obsidian sync writes an item's tags as the note's `tags` property and reads them
+    back with the other fields, field by field (19). A change to tags alone never takes away an item's checked
+    status.
+13. **A tag becomes a term.** In the Tags view, Make a term adds a term to a vocabulary the person can edit. The
+    term is named from the tag, keeps the tag among its other names and starts not checked, like every new concept.
+    With one tick the workspace also starts using that vocabulary. From then on the Tags view names the term beside
+    the tag (17).
+
 ## Not yet
 
-- Writing tags back into Obsidian notes through Obsidian sync.
-- Promoting a tag to a concept in a vocabulary.
 - A tag filter inside each view type (outline, table, Kanban, spatial) beyond Focus.

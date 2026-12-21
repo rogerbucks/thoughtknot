@@ -2,6 +2,7 @@
   "note": "The Obsidian command ids ThoughtKnot has shipped. A person's hotkeys are kept by these ids, so none may be renamed or dropped (ES§74, routines_survive_update). Add each new command here.",
   "ids": [
     "ask-ai-model",
+    "bring-in-research-notes",
     "clear-ai-sends",
     "convert-to-standard",
     "export-boards-canvas",
