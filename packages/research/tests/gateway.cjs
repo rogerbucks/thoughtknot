@@ -87,7 +87,26 @@ const fs = require('fs');
     'cascade removed',
     await p.evaluate(() => [!__store.items.g2, !__store.relations.gr1, !!__store.relations.gr2].join(' ')),
   );
+  // the recycle bin keeps one copy of each record the change removed
+  console.log(
+    'cascade binned',
+    await p.evaluate(() =>
+      Object.keys(__store.bin || {})
+        .map((k) => k.split('.')[1])
+        .sort()
+        .join(' '),
+    ),
+  );
   await p.evaluate(() => __gw.undo());
+  console.log(
+    'undo emptied bin',
+    (await p.evaluate(() =>
+      Object.keys(__store.bin || {})
+        .map((k) => k.split('.')[1])
+        .sort()
+        .join(' '),
+    )) === '',
+  );
   console.log('undo restored', await p.evaluate(() => [!!__store.items.g2, !!__store.relations.gr1].join(' ')));
   console.log(
     'layer',
