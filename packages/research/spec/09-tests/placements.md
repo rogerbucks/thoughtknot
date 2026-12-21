@@ -1,0 +1,8 @@
+- the set-up turns a board container into a section and a top-level group into a section inside it
+- a group inside a group stays in its outer section; notes, pictures and placed items become placements in reading order
+- the first page that shows a board is its notes' home page; a second page gets placements of the same notes
+- a second run adds nothing, and one Undo takes the whole set-up back
+- deleting a note removes its placements on every page
+- a third level of sections and a placement with no page are refused
+- deleting a page removes its sections and placements and leaves the other page alone
+- no page errors.

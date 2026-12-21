@@ -646,6 +646,15 @@ A .base file picks notes with its filters. The Graph view draws them as a graph,
   stay open, so a new control that writes is read-only there by default. An option it cannot reach is refused, loudly.
 - `view-options.ts` — what a drawing is given, its links' movement among it (`LinkMotion`).
 
+### `src/research/` — notes from the ThoughtKnot research app (section 81, research_app_obsidian_plugin)
+
+- `research-sync.ts` — the command Bring in notes from the ThoughtKnot research app. It takes a zip the app saved in the
+  vault and puts each note in the ThoughtKnot folder. A note the person edited since the app wrote it is kept, never
+  replaced. A zip with a file outside that folder, or one the app did not write, writes nothing.
+- The rules are the app's own: `esbuild.config.mjs` loads the app's sync core, `packages/research/src/js/80-vault-core.js`,
+  as the module `thoughtknot:vault-core`, and adds its exports. `vault-core.d.ts` gives their types. So a note means the
+  same thing in the app and in the vault. Change the core only with the app's tests and this one.
+
 ### `src/storage/` — notes kept in the vault (editor spec §41)
 
 - `vault-storage.ts` — `vaultStorage`, the vault as a backend of the core's one storage interface (`NoteStorage`).

@@ -1,5 +1,5 @@
 ---
-covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it. The core the Obsidian plugin shares."
+covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. The core the Obsidian plugin shares."
 ---
 
 # Two-way sync with Obsidian
@@ -27,6 +27,9 @@ app's own records and their notes in step.
   fingerprint of the fields as written. `tk-status` shows the trust label, and is never read back.
 - **Properties for fields:** `name`, `kind`, `code`, `owner`, `version`, `aliases` (aka) and `source` (url). Every
   other property is one of the item's properties (`props`).
+- **Tags:** the item's tags go out as Obsidian's own `tags` property, a list. A list, or words split by spaces or
+  commas, with or without `#`, comes back in lower case. An item with no tags writes no `tags` line, so its
+  fingerprint is the same as before tags were synced (32).
 - **Body:** the definition first. Then `## Note` with the note, and `## Links` with one line per link from the item:
   `- <verb> [[<other item's name>]]`. Only those two headings split the body. Any other heading is part of the text.
 - Typed field values (`f`), trust labels, review state and comments are not synced.
@@ -34,12 +37,13 @@ app's own records and their notes in step.
 ## Writing to the vault
 
 - **Write to Obsidian (.zip)** on the Data sources view saves one zip of every item in the workspace (the `downloads`
-  capability). The owner unpacks it into the vault, which replaces the ThoughtKnot folder note by note.
+  capability). The owner unpacks it into the vault, or saves it there and lets the plugin bring it in (below).
 - When the zip is saved, each item records what it wrote: `vault` {path, hash, base (the fields), at}. This is one
   change through runOps, with Undo. A declined save records nothing.
 
 - When the workspace has a board, the zip also holds `ThoughtKnot/<workspace>/<workspace> board.md`. It is the board
-  note for Claude chat (23), with each board's layout. Its classification is `Private`.
+  note for Claude chat (23), with each board's layout. Its classification is `Confidential`. So Claude chat shows it
+  only once the owner lets Claude read Confidential notes.
 - The board note keeps items from Obsidian. The vault is the owner's own, so writing to it is not sharing outside.
 - A read, and a data source over the vault, both skip the board note. It never becomes an item.
 
@@ -58,7 +62,8 @@ app's own records and their notes in step.
 - A `kind` the workspace does not have is a clash, never taken. An empty name is never taken.
 - A link line naming an item in this workspace adds that link when the two are not yet linked. It is saved as
   `my link`, with `by: 'vault'`. A link line removed in the vault removes nothing.
-- An official item that takes any value from the vault goes back to `not checked`. The result says it needs the
+- An official item that takes any value other than its tags from the vault goes back to `not checked`. Tags only find
+  things, so a change to tags alone keeps it checked (32). The result says it needs the
   owner's Confirm again (01, principle 2).
 - After a read, the note as read becomes the base. So reading the same vault again brings nothing new, and keeps
   waiting clashes.
@@ -83,7 +88,9 @@ information added in the app has no such limit.
   - moving records to the shared store (Share, in 08): they stay private, and a toast counts them;
   - the shared copy for named people;
   - Export, Send to an app, the share sheet and Copy as text: the export ends with a line that counts them;
-  - Copy report: a toast counts them.
+  - Copy report: a toast counts them;
+  - writing for an audience (the Outputs view, in 07): built from a held item, it is internal, even for a publishable
+    audience. Its Copy is refused with the reason. Once cleared and rebuilt, it can be publishable.
 - **Clearing.** The Data sources view lists held items under "From Obsidian: kept inside", with what came in and
   when. **Allow sharing** clears one, and **Allow sharing for all** clears the list. It records `shareOk` {by, at}.
   Only the app owner's own click can clear an item. A Claude tool, a sync or another person is refused (12).
@@ -101,7 +108,19 @@ information added in the app has no such limit.
 
 ## The Obsidian plugin
 
+- **Bring in notes from the research app** is a command of ThoughtKnot's Obsidian plugin. It takes a zip the app wrote,
+  saved anywhere in the vault, so nothing needs unpacking by hand.
+- Each note goes to its place in the ThoughtKnot folder, one at a time:
+  - no note there yet: it is written;
+  - a note the owner has not edited since the app wrote it: the app's version replaces it;
+  - a note with edits the app has not read yet: it stays as it is, and is counted. Read the vault in the app, then write
+    again.
+- The board note is always replaced: it is made, never edited.
+- Only Markdown notes inside the ThoughtKnot folder are written. A zip that is compressed, damaged or cut short is
+  refused, and nothing is written.
+- A notice counts what came in, what was replaced, what was the same and what was kept.
+- The plugin uses the same core as the app, so a note means the same thing on both sides.
 - The sync core touches no page, store or other part of the app. It turns an item into a note and back, merges three
   copies and builds the zip. It runs on its own, outside the page, and a test runs it that way.
-- **Planned:** the ThoughtKnot plugin for Obsidian loads the same core. It writes and reads the ThoughtKnot folder in
-  place, with the same merge, so no zip is needed.
+- The app still reads the vault through its folder picker. The plugin cannot reach the app's store, so the zip is the
+  way in.

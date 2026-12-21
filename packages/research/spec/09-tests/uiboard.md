@@ -1,0 +1,13 @@
+- On a phone the old board toolbars give way to gestures, the bottom bar and Tools
+- A tap on empty space adds a note there, ready to type, and Undo removes it
+- A tap on a note opens its menu; Highlight fills the note; More opens the action strip
+- Delete never asks, takes the note's links too, and Undo brings both back
+- A long-press opens the tool ring on empty space and the note ring on a note; the ring stays on screen
+- Tools fills from the Tools button, bottom row first, at most two rows, then scrolls sideways
+- Messages never cover the strip or the bottom bar
+- Reorder saves the tool order on this device
+- A swipe down from the top of the board opens search; a drag around a note lassoes it
+- On a desktop the dock holds Pointer, Note, Draw, Image, Connect and Tools, with zoom in the corner
+- A click on empty space adds a note; the desktop element menu names its actions and shortcuts
+- Dragging the link dot onto a note links them; Delete deletes and Ctrl+Z undoes
+- Right-click opens the tool ring; Pointer offers Select, Pan and Lasso; T opens Tools in one row with Reorder last

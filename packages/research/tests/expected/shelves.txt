@@ -1,0 +1,10 @@
+vocabulary in workspace list false
+client This workspace now reads the Acme shelf.
+library ["ISO 27000 terms | Global | false","Acme terms | Acme | true","Globex terms | Globex | false","Project words | Local: Test topic | true"]
+picker ["Asset (project)","Asset (Acme)","Asset (ISO)"]
+move vocabulary Moving it would break a wall: Test topic reads it. Remove it from that workspace first.
+move workspace Acme terms is on another shelf. A workspace reads Global, its own client's shelf and its own local terms.
+crosswalk These concepts sit on two different client shelves. Map each one to Global instead.
+new shelf Acme
+stored ["client",true,true,0]
+errors []

@@ -17,6 +17,7 @@ describe('Obsidian’s commands', () => {
     try {
       assert.deepEqual(ids(env), [
         'ask-ai-model',
+        'bring-in-research-notes', // brings in notes from the research app's vault zip (research-sync.ts)
         'clear-ai-sends',
         'convert-to-standard',
         'export-boards-canvas',

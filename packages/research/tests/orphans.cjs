@@ -43,7 +43,8 @@ const fs = require('fs');
     S.pages = { p1: { topic: 't1', name: 'Main page', parent: '', at: 1, containers: ['c1'] } };
     ['items', 'relations', 'containers', 'layout', 'boardels', 'comments', 'pages'].forEach(__emit);
   });
-  await p.waitForSelector('.orlist');
+  // the first draw can come before the seeded records arrive: wait until the broken ones show
+  await p.waitForSelector('#view section.card:has(h2:text-matches("^Broken records")) .orrow');
   const groups = () =>
     p.$$eval('#view section.card', (cs) =>
       cs.map(
