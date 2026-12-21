@@ -1,0 +1,24 @@
+rules {"norm":["standards/iso","cloud-security","a/b",""],"inline":["risk/high","gdpr"],"and":true,"or":true,"not":false,"notWord":true,"rest":"cloud","none":null}
+#standards | 3 matches in workspace Test topic. ["Controls","Draft cloud policy","ISO 27001"]
+#standards/iso | 1 match in workspace Test topic. ["ISO 27001"]
+#standards -#draft | 2 matches in workspace Test topic. ["Controls","ISO 27001"]
+#evidence or #draft | 3 matches in workspace Test topic. ["Ask about #draft rules","Draft cloud policy","Evidence board"]
+#security check | 1 match in workspace Test topic. ["Check #security logs, colour #1a2b3c"]
+#SECURITY | 2 matches in workspace Test topic. ["Check #security logs, colour #1a2b3c","ISO 27001"]
+picker ["Add a tag…","#draft","#evidence","#security","#standards","#standards/iso","#standards/nist"]
+picked #evidence | 1 match in workspace Test topic.
+tags ["#draft 2","#evidence 1","#security 2","#standards 3","#standards/iso 1","#standards/nist 1"]
+saved Final standards
+renamed {"i2":["standards/iso","infosec"],"n1":"Check #infosec logs, colour #1a2b3c","i2status":"official"}
+undone {"i2":["Standards/ISO","security"],"n1":"Check #security logs, colour #1a2b3c","i2status":"official"}
+merged {"i3":["standards","wip"],"m1":"Ask about #wip rules"}
+deleted {"i2":["security"],"i3":["wip"],"p1":[]}
+menu has tags true
+suggested ["+ #risk","+ #evidence"]
+not added yet none
+note tags ["follow-up","risk/high","evidence"]
+multi label Tags on 2 selected…
+batch [["batch"],["follow-up","risk/high","evidence","batch"]]
+nav ["Plain note","Evidence board"]
+tree ["Controls"]
+errors []

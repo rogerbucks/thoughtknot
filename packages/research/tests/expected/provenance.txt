@@ -6,5 +6,5 @@ confirmed {"n":0,"open":false,"last":null,"signed":[["u1","Confirmed",2,"u1","ht
 after edit {"n":1,"open":true,"last":["u1","you","edit","note",false],"signed":[["u1","Confirmed",2,"u1","https://www.nist.gov/cyberframework",false,"u1"]]}
 signed {"n":0,"open":false,"last":null,"signed":[["u1","Confirmed",2,"u1","https://www.nist.gov/cyberframework",false,"u1"],["u1","Signed off",3,"u1","https://www.nist.gov/cyberframework",false,"u1"]]}
 import [["Import: Vault",false,true],["Import: Vault",true,true]]
-undo logged {"n":2,"open":true,"last":["u1","you","Undo","aka+code+definition+ext+fromFeed+impact+kind+name+note+owner+props+ref+status+topic+url+version",true],"signed":[]}
+undo logged {"n":2,"open":true,"last":["u1","you","Undo","aka+code+definition+ext+fromFeed+impact+kind+name+note+owner+props+ref+status+tags+topic+url+version",true],"signed":[]}
 errors []
