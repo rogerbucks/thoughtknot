@@ -7,10 +7,10 @@ window.__calls = [];
     return (x / 2147483647) * 0.27;
   };
 })();
-// Older scenarios expect every tool on screen, so the mock starts with all tools shown. A scenario sets __lean first
-// to see the content-first default.
+// Older scenarios test the classic layout, so the mock starts there. A scenario sets rb.ui to '2' first to see the
+// new interface, or __appDefault to see the app's own default (the new interface).
 try {
-  if (!window.__lean && localStorage.getItem('rb.tools') == null) localStorage.setItem('rb.tools', '1');
+  if (!window.__appDefault && localStorage.getItem('rb.ui') == null) localStorage.setItem('rb.ui', '1');
 } catch (e) {}
 (function () {
   var store = {},

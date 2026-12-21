@@ -8,8 +8,8 @@ The board fills the screen. Actions appear where the finger or cursor already is
 navigation and the board's controls for phone, tablet and desktop. It builds on Content first (spec 28), which hides
 chrome, and replaces that chrome with a designed set of controls.
 
-Until the work is complete, "Use the new interface" in Settings turns it on for one device. When it is complete, it
-becomes the default.
+The new interface is the default. "Use the new interface" in Settings turns it off for one device, which brings
+back the classic layout.
 
 ## Standards that apply
 
@@ -101,7 +101,8 @@ plan.
 
 ## Board canvas
 
-The board fills the space between the top bar and the bottom bar or dock. A board page does not scroll under the bars;
+The board fills the space between the top bar and the bottom bar or dock, and starts right under the top bar. Empty
+space anywhere on the canvas is part of the board. A board page does not scroll under the bars;
 the board scrolls inside. Containers on a board show their content, never their own toolbars.
 
 **Gestures (phone and tablet).**
@@ -172,6 +173,45 @@ command, Ctrl+Z or ⌘Z Undo.
 **Gestures have alternatives.** Every gesture has a visible equivalent: the tool ring through Tools, linking through the
 element menu's Link, lasso through Pointer, and search through Menu. The help button on a phone reopens the gesture
 guide, which shows once on first use on a touch screen.
+
+## Ask or do
+
+The bar in the middle of the phone's bottom bar, and the Ask button in the desktop dock, open the Ask sheet. A person
+types or speaks a request, or picks a suggestion.
+
+1. **About what is selected.** With a note or item selected, the sheet says so, and the request is about it.
+2. **A plan first.** Claude answers in plain words and lists each change it proposes under "Claude will". Nothing
+   changes yet.
+3. **Confirm or Change.** Confirm makes every change as one step, with Undo in the message. Change puts the request
+   back in the field to edit.
+4. **Only safe changes.** Claude can add, edit, link, highlight, group or delete notes, and set an item to Not checked
+   or My link. It can never mark anything official: only the person's Confirm does that. A proposed change it can't
+   make is left out, and the sheet says how many were left out.
+5. **What Claude sees.** Claude gets the board's names, notes and links. Notes that came from Obsidian or a feed stay
+   out of the request. The Ask sheet makes no web calls.
+6. **Marked as Claude's.** Notes and links that a plan adds carry Claude's name. The change history records the
+   whole plan as Claude's, under the person's request.
+
+## Draw
+
+Draw is the only real mode. On a phone it starts from Sketch an idea in the Ask sheet, the tool ring or Tools. On a
+desktop the dock's Draw button starts it.
+
+- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, the page's colours, the colour picker,
+  Undo stroke and Done. On a phone the bar scrolls sideways and Done always shows.
+- A message at the top says the board is in Draw, and that two fingers still pan.
+- **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
+  marks a whole note.
+- **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
+  note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
+
+## Page colours
+
+Each page has its own palette of at most 8 colours, shared by everyone who edits the page. A new page starts with five.
+
+- The colour picker has three tabs: Grid, Spectrum and Sliders.
+- **Use** picks a colour for this stroke only. **Add to page** adds it to the page's palette, so others see it too.
+- A full palette says so. The person removes a colour before adding another.
 
 ## Labels and icon buttons
 

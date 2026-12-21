@@ -1,14 +1,14 @@
 /* ---------- interface kit: design tokens, one icon set, icon buttons and the labels setting (spec/30) ---------- */
-/* The redesigned interface turns on with body.ui2. Until it is the default, "Use the new interface" in Settings turns it
-   on for this device (localStorage rb.ui: '2' on, '1' off). Labels on every icon button: localStorage rb.labels. */
+/* The redesigned interface turns on with body.ui2. It is the default. "Use the new interface" in Settings turns it off
+   for this device (localStorage rb.ui: '1' off, anything else on). Labels on every icon button: localStorage rb.labels. */
 var UI_ON = null,
   UI_LABELS = null;
 function uiNew() {
   if (UI_ON != null) return UI_ON;
   try {
-    return localStorage.getItem('rb.ui') === '2';
+    return localStorage.getItem('rb.ui') !== '1';
   } catch (e) {
-    return false;
+    return true;
   }
 }
 function uiSetNew(on) {
@@ -160,7 +160,7 @@ var UI_CSS = [
   'body.ui2 .tk-primary{background:var(--tk-accent);border:1px solid var(--tk-accent);color:var(--tk-ontext)}',
   'body.ui2 .tk-secondary{background:var(--tk-surface);border:1px solid var(--tk-border)}',
   'body.ui2 .tk-quiet{background:transparent;border:1px solid transparent}',
-  'body.ui2 .tk-quiet:hover,body.ui2 .tk-secondary:hover{background:var(--tk-sel)}',
+  '@media (hover:hover){body.ui2 .tk-quiet:hover,body.ui2 .tk-secondary:hover{background:var(--tk-sel)}}',
   'body.ui2 .tk-btn[aria-pressed="true"],body.ui2 .tk-btn[aria-current="page"]{background:var(--tk-sel);color:var(--tk-seltext)}',
   'body.ui2 .tk-ib{min-width:var(--tk-hit);padding:0 var(--tk-s2)}',
   'body.ui2 .tk-ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}',
@@ -211,7 +211,7 @@ function uiSettings() {
       'Show labels on all buttons',
       'Puts text beside every icon: the bars, the rail, strips, rings and menus.',
     ),
-    line(on, 'Use the new interface', 'The content-first layout. It becomes the default when it is complete.'),
+    line(on, 'Use the new interface', 'The content-first layout. Turn it off for the classic layout on this device.'),
   );
 }
 (function () {
