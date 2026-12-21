@@ -143,5 +143,5 @@ function backupDialog(){
    b('Restore',function(){return bkLoadSnap(s).then(function(x){closeModal();bkConfirm(x,'snapshot '+s.id)})})))});
  });
 }
-(function(){var b=h('button',{class:'btn',id:'backupBtn',type:'button',onclick:backupDialog,text:'Backup'});var at=$('#shareBtn')||$('#newTopic');if(at)at.after(document.createTextNode(' '),b);bkDaily()})();
+(function(){var b=h('button',{class:'btn',id:'backupBtn',type:'button',onclick:function(){backupDialog()},text:'Backup'});var at=$('#shareBtn')||$('#newTopic');if(at)at.after(document.createTextNode(' '),b);bkDaily()})();
 if(window.__calls&&window.__store)window.__bk={collect:bkCollect,parse:bkParse,plan:bkPlan,run:bkRun,snapshot:bkSnapshot,index:bkIndex,load:bkLoadSnap};
