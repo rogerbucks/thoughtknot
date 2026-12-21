@@ -37,8 +37,9 @@ function vsRead(files){if(!T)return Promise.reject(new Error('Open a workspace f
   notes.forEach(function(n){if(!n)return;if(n.ws!==T.id){cnt.other++;return}var it=I.find(function(x){return x.id===n.id});if(!it){cnt.gone++;return}if(seen[it.id])return;seen[it.id]=1;
    var m=vsPlan(it,n);if(!m||(!Object.keys(m.take).length&&!Object.keys(m.clash).length)){cnt.same++;return}
    var f=vtApply(it,m.take),v=it.vault||{},up={};
-   ['name','kind','code','owner','version','definition','aka','url','note','props'].forEach(function(k){if(vtJson(f[k])!==vtJson(vtFields(it)[k]))up[k]=f[k]});
-   if(Object.keys(m.take).length){cnt.changed++;if(it.status==='official'){up.status='not checked';cnt.unofficial++}up.obsidian=vsMark(it,Object.keys(m.take))}
+   ['name','kind','code','owner','version','definition','aka','url','note','props','tags'].forEach(function(k){if(vtJson(f[k])!==vtJson(vtFields(it)[k]))up[k]=k==='tags'&&!f[k]?[]:f[k]});
+   /* tags only find things, so a change to tags alone leaves a checked item checked (spec/32) */
+   if(Object.keys(m.take).length){cnt.changed++;if(it.status==='official'&&Object.keys(m.take).some(function(k){return k!=='tags'})){up.status='not checked';cnt.unofficial++}up.obsidian=vsMark(it,Object.keys(m.take))}
    if(Object.keys(m.clash).length)cnt.clash++;
    /* the base is now the note as read: the next read of the same note brings nothing new, and a clash waits for a person */
    var cl=Object.assign({},v.clash||{},m.clash);

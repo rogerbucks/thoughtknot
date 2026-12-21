@@ -189,6 +189,54 @@ const fs = require('fs');
     'tree',
     JSON.stringify(await p.$$eval('#sidebody .trow[data-key^="p:"] a', (x) => x.map((a) => a.textContent))),
   );
+  // tags out to Obsidian and back: a note with no tags keeps its old fingerprint; a tag edit in the vault comes in
+  console.log(
+    'vault',
+    JSON.stringify(
+      await p.evaluate(() => {
+        const t = window.__tags;
+        const it = { name: 'ISO 27001', kind: 'document', tags: ['standards/iso', 'security'] };
+        const md = t.note(it, { id: 'i2', ws: 't1', status: 'official' });
+        const back = t.read(md.replace('"security"]', '"security","#Audit"]'));
+        const plain = { name: 'Plain', kind: 'term' };
+        return {
+          line: md.split('\n').find((l) => l.startsWith('tags:')),
+          back: back.fields.tags,
+          take: t.merge(t.fields(it), t.fields(it), back.fields).take,
+          plainHasTags: 'tags' in t.fields(plain),
+          plainHash: t.hash(t.fields(plain)) === t.hash(t.fields({ ...plain, tags: [] })),
+          spaced: t.read('---\ntk-id: x\ntags: a #B, c/d\n---\n').fields.tags,
+        };
+      }),
+    ),
+  );
+  // a tag becomes a term in a vocabulary the workspace can use; the Tags view then names the term
+  await p.evaluate(() => {
+    __store.topics.v1 = { name: 'Security terms', createdAt: 3, vocab: { sourceKind: 'own', version: '1' } };
+    __emit('topics');
+    document.activeElement.blur();
+    location.hash = '#tags';
+  });
+  await p.waitForSelector('#taglist li[data-tag="evidence"]');
+  await p.click('#taglist li[data-tag="evidence"] button:text-is("Make a term")');
+  console.log(
+    'term form',
+    await p.inputValue('#f_name'),
+    await p.$eval('#f_vocab', (s) => s.selectedOptions[0].textContent),
+  );
+  await p.click('#dlg button[type="submit"]');
+  await p.waitForFunction(() => Object.values(__store.items).some((i) => i.fromTag === 'evidence'));
+  await p.waitForSelector('#taglist li[data-tag="evidence"] .tagterm');
+  console.log(
+    'term',
+    JSON.stringify(
+      await p.evaluate(() => {
+        const c = Object.values(__store.items).find((i) => i.fromTag === 'evidence');
+        return [c.topic, c.kind, c.name, c.aka, c.status, (__store.topics.t1.vocabs || {}).refs.map((r) => r.id)];
+      }),
+    ),
+    await p.textContent('#taglist li[data-tag="evidence"] .tagterm'),
+  );
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();

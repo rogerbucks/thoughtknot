@@ -1,5 +1,5 @@
 ---
-covers: "A library of vocabularies (each a workspace) joined by mappings: concepts with qualifiers, quoted definitions with clauses, version policies, disambiguation, sharing labels. Cites W3C SKOS, ISO 704 and ISO 1087."
+covers: "A library of vocabularies on Global, client and local shelves, walled between clients: concepts, quoted definitions, version policies, disambiguation, crosswalks. Cites W3C SKOS, ISO 704 and ISO 1087."
 ---
 
 # Vocabularies: library, crosswalks and ontology rules
@@ -16,6 +16,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 | 4 | Tree views from the graph through container pages | built |
 | 5 | SKOS export | built |
 | 6 | Health check: gaps, a score per vocabulary, proposed fixes (spec/25) | built |
+| 7 | Shelves: Global, one shelf per client, local terms; walls between clients; nearest shelf wins | built |
 
 ## A vocabulary is a workspace
 
@@ -23,6 +24,32 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 - `sourceKind` is `public` (a published vocabulary, such as a standard's glossary), `own` (written here) or `obsidian` (from the owner's notes).
 - Its concepts are its items, of any kind, so Master data, the Data model panel, sharing, provenance and data sources all work on it unchanged.
 - So it stays private unless shared, like any workspace.
+- Vocabularies live in the Library, not in the workspace lists. Open, in the Library, still opens one to edit its concepts.
+
+## Shelves
+
+The owner decided on 21 Dec 2026 that one library must serve several clients. Two clients can use the same word for different things, and neither may see the other's terms.
+
+- Every vocabulary sits on one shelf, kept in `vocab.scope`:
+  - `global`: public standards and anything meant for every workspace. A vocabulary with no scope is on this shelf, so older data needs no change.
+  - `client`, with `vocab.client`: private terms of one client.
+  - `local`, with `vocab.ws`: terms of one workspace only.
+- A workspace names its client in `topic.client`. Client names (`{id, name}`) live in the person's own settings, so shared data carries only the id.
+- A workspace reads Global, its own client's shelf and its own local terms. It cannot read another client's shelf or another workspace's local terms.
+- The same label on two shelves is two concepts, each with its own definition. A crosswalk records how they relate, such as "Asset (Acme)" being narrower than "Asset (ISO)".
+- A new vocabulary made in a client's workspace starts on that client's shelf, so client terms never land on Global by accident.
+
+### Walls
+
+The write gateway refuses each of these, for single saves and many-record changes alike. So forms, Claude tools, sync and imports all meet them:
+
+- a workspace reading a vocabulary from a shelf it may not read
+- moving a workspace to another client while it still reads the old client's vocabularies
+- moving a vocabulary to another shelf while a workspace that may not read the new shelf uses it
+- a link between concepts on two different client shelves (map each one to Global instead)
+- a workspace item using a term from a shelf the workspace may not read
+
+Only a person may move a vocabulary or a workspace between shelves, because a move can widen who sees the terms. Claude and sync writes are refused with a message.
 
 ## Concepts and definitions
 
@@ -35,7 +62,8 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 ## A workspace's vocabularies
 
 - `topic.vocabs` is `{home, refs:[{id, policy, version, at}]}`. A workspace has one home vocabulary and any number of read-only references.
-- When a word is in more than one, the home vocabulary wins.
+- When a word is in more than one, the nearest shelf wins: local terms first, then the client's shelf, then Global. Within one shelf the home vocabulary comes first.
+- A vocabulary the workspace may not read is dropped from the list, even if an old record still names it.
 - Each reference has a version policy:
   - Follow latest: always reads the vocabulary as it is now.
   - Upgrade on review (the default): holds the version it was set to. When the vocabulary's version changes, the reference waits in "Upgrades waiting" with an impact list: the concepts changed since then that this workspace uses. The workspace owner approves the upgrade.
@@ -44,7 +72,7 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 ## Disambiguation
 
 - Looking a word up returns every concept whose name or other name matches, ignoring case.
-- They are ordered home vocabulary first, then references in their order.
+- They are ordered nearest shelf first, then home vocabulary, then references in their order. Each shows its shelf.
 - When there is more than one, a picker shows each with its qualifier and definition. A pick by Claude is saved as not checked.
 
 ## Crosswalks
@@ -111,9 +139,9 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 
 ## Claude
 
-- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, home first. With a word, each candidate lists its crosswalk links, and the answer carries false-friend warnings.
+- `get_vocabulary` returns the workspace's home and reference vocabularies, or the candidates for one word, nearest shelf first, each with its shelf. With a word, each candidate lists its crosswalk links, and the answer carries false-friend warnings.
 - `propose_crosswalk` lets Claude propose a link. It is saved as not checked, with `by: claude`.
-- The chat prompt tells Claude to read it before research and to use the home vocabulary's terms.
+- The chat prompt tells Claude to read it before research and, when a word has several meanings, to use the nearest shelf's sense.
 
 ## Sharing label
 
@@ -133,7 +161,8 @@ The owner decided on 20 Dec 2026 that workspaces share terms through a library o
 
 ## Where to see it
 
-- Vocabularies, on Master data, opens the Library: every vocabulary with its owner, version, source label, concept count and the workspaces that use it. It also offers New vocabulary, Use as home, Add as reference, a version policy per reference, and Upgrades waiting.
+- Vocabularies, on Master data, opens the Library: every vocabulary with its shelf, owner, version, source label, concept count and the workspaces that use it. Use as home and Add as reference show only for vocabularies this workspace may read. It also offers New vocabulary, Use as home, Add as reference, a version policy per reference, and Upgrades waiting.
+- Shelves and clients, in the Library, adds clients, sets this workspace's client and moves vocabularies between shelves.
 
 ## Standards that apply
 
