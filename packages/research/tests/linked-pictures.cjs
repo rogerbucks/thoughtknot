@@ -2,7 +2,7 @@
 // Uploads and SVG text show at once. Don't allow keeps the site out, Allow once lasts for this visit,
 // Always allow is kept in the person's own list.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 const PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR42mP8z8DwnwEIGGEMAB8YA/9h1oOlAAAAAElFTkSuQmCC',
@@ -41,14 +41,14 @@ const PNG = Buffer.from(
     };
     __emit('boardels');
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   const count = () => p.evaluate(() => Object.keys(__store.boardels).length);
   const saved = () => p.evaluate(() => Object.keys(((__store['data/users/u1'] || {}).services || {}).allow || {}));
   const asked = async (answer) => {
-    await p.waitForTimeout(300);
+    await settle(p);
     const q = (await p.isVisible('dialog.svcdlg')) ? await p.textContent('dialog.svcdlg h2') : 'no question';
     if (answer) await p.click(`dialog.svcdlg button:text-is("${answer}")`);
-    await p.waitForTimeout(400);
+    await settle(p);
     return q;
   };
   const focus = async (id) => {
@@ -58,7 +58,7 @@ const PNG = Buffer.from(
     );
     const bb = await p.locator('.imgbox[data-id="' + id + '"]').boundingBox();
     await p.mouse.dblclick(bb.x + bb.width / 2, bb.y + bb.height / 2);
-    await p.waitForTimeout(400);
+    await settle(p);
   };
   // 1. The board shows a placeholder for the linked picture and nothing goes to the site; the SVG shows
   console.log(
@@ -72,7 +72,7 @@ const PNG = Buffer.from(
   await focus('lk1');
   console.log('focus', await p.textContent('.imgload span'), await p.textContent('.imgload button'));
   await p.click('.iasec button:text-is("Analyse picture")');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('analyse', await p.textContent('#toast'), JSON.stringify(hits));
   // 3. Don't allow: still not loaded, Focus comes back
   await p.click('.imgload button');
@@ -81,10 +81,10 @@ const PNG = Buffer.from(
   // 4. Allow once: the picture loads, the list stays empty
   await p.click('.imgload button');
   await asked('Allow once');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('once', await p.locator('.imgload').count(), hits['pics.example.net'] > 0, JSON.stringify(await saved()));
   await p.click('dialog button:text-is("Back")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('board after', await p.locator('.imgbox[data-id="lk1"] .imgask').count());
   // 5. Adding a link from another site asks first; Don't allow adds nothing
   const add = async (answer) => {
