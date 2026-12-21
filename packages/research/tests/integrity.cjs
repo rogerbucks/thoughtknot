@@ -45,6 +45,35 @@ const fs = require('fs');
       [!__store.items.half, !!__store.items.orig, Object.keys(__store['journal'] || {}).length].join(' '),
     ),
   );
+  // a cut-off change whose undo fails keeps its journal and says so; the next start-up finishes the undo
+  const toastNow = () => p.evaluate(() => document.querySelector('#toast').textContent);
+  await p.evaluate(() => {
+    const S = window.__store;
+    S.journal = {
+      jfail: { label: 'merge', parts: 1, state: 'running', at: 2 },
+      jfail_0: {
+        job: 'jfail',
+        n: 0,
+        ops: [
+          {
+            del: 'data/users/u1/rb/items/gone',
+            undo: { set: 'data/users/u1/rb/items/gone', data: { topic: 't1', kind: 'term', name: 'Gone' } },
+          },
+        ],
+      },
+    };
+    window.__failWrites = ['data/users/u1/rb/items/gone'];
+    return __rb.recover();
+  });
+  await p.waitForFunction(() => /could not be fully undone/.test(document.querySelector('#toast').textContent));
+  console.log('undo failed', await toastNow());
+  console.log('journal kept', await p.evaluate(() => !!(__store.journal && __store.journal.jfail)));
+  await p.evaluate(() => {
+    window.__failWrites = [];
+    return __rb.recover();
+  });
+  await p.waitForFunction(() => !(__store.journal && __store.journal.jfail));
+  console.log('next start-up finished it', await p.evaluate(() => !!__store.items.gone));
   const tryIt = (fn) =>
     p.evaluate(fn).then(
       () => 'saved',

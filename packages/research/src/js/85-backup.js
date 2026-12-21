@@ -109,7 +109,7 @@ function bkSnapshot(ifChanged){
    var keep=snaps.filter(function(s){return s.id!==id}).concat([{id:id,at:b.createdAt,parts:parts.length,count:b.count,sig:sig}]).slice(-BK.keep);
    var drop=snaps.filter(function(s){return !keep.some(function(k){return k.id===s.id})});
    return SH.raw.doc(bkPath('index')).set({snaps:keep,updatedAt:now()}).then(function(){
-    var jobs=[];drop.forEach(function(s){for(var i=0;i<(s.parts||0);i++)jobs.push(SH.raw.doc(bkPath(s.id+'_'+i)).delete().catch(function(){}))});
+    var jobs=[];drop.forEach(function(s){for(var i=0;i<(s.parts||0);i++)jobs.push(SH.raw.doc(bkPath(s.id+'_'+i)).delete().catch(function(e){writeFailed('Removing an old backup',e,true)}))});
     return Promise.all(jobs)}).then(function(){return keep});
   });
  });

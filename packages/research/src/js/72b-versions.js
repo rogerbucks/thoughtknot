@@ -56,7 +56,7 @@ function verLoad(c,id){
 /* a record moved to the other store takes its versions; a record deleted for good loses them */
 function verMove(c,id,from,to){return verLoad(c,id).then(function(vs){return inChunks(vs.filter(function(v){return v._home===from}),function(v){
  var d=bare(v);return SH.raw.doc(verStore(to)+'/'+v.id).set(d).then(function(){return SH.raw.doc(verStore(from)+'/'+v.id).delete()})})})}
-function verDrop(c,id){return verLoad(c,id).then(function(vs){return inChunks(vs,function(v){return SH.raw.doc(verStore(v._home)+'/'+v.id).delete().catch(function(){})})})}
+function verDrop(c,id){return verLoad(c,id).then(function(vs){return inChunks(vs,function(v){return SH.raw.doc(verStore(v._home)+'/'+v.id).delete().catch(function(e){writeFailed('Clearing old versions',e,true)})})})}
 (function(){var orig=runOpsNow;runOpsNow=function(ops){var self=this,a=arguments;return orig.apply(self,a).then(function(log){
  try{var sets={};(ops||[]).forEach(function(op){var p=binPathParts(op.set);if(p&&verOn(p.c))sets[p.c+'/'+p.id]=p.home});
   (ops||[]).forEach(function(op){var p=binPathParts(op.del);var to=p&&sets[p.c+'/'+p.id];if(to&&to!==p.home)verMove(p.c,p.id,p.home,to).catch(function(){})})}catch(e){}

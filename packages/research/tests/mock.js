@@ -78,6 +78,12 @@ try {
       }),
     };
   }
+  // A scenario can make writes fail: window.__failWrites lists path starts whose set, update and delete reject.
+  function failing(path) {
+    return (window.__failWrites || []).some(function (x) {
+      return path.indexOf(x) === 0;
+    });
+  }
   function doc(path) {
     var i = path.lastIndexOf('/'),
       c = norm(path.slice(0, i)),
@@ -94,6 +100,7 @@ try {
         });
       },
       set: function (o) {
+        if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         store[c][id] = JSON.parse(JSON.stringify(o));
         setTimeout(function () {
@@ -102,6 +109,7 @@ try {
         return Promise.resolve();
       },
       update: function (o) {
+        if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         Object.assign(store[c][id], o);
         setTimeout(function () {
@@ -110,6 +118,7 @@ try {
         return Promise.resolve();
       },
       delete: function () {
+        if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         delete store[c][id];
         setTimeout(function () {
