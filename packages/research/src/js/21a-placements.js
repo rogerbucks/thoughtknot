@@ -1,6 +1,6 @@
 /* ---------- placements and sections (spec/36) ----------
  A placement puts one element on one page, in a section and at a place in the page's reading order. A section is a
- named part of a page, at most two levels deep. In this first step both sit beside today's board containers: the
+ named part of a page, at most two levels deep. In this first step both sit beside today's board containers. The
  set-up turns each board container and each group into a section, and each element on it into a placement. It runs
  as one change with one Undo, after a backup, and running it again adds only what is missing. Deleting an element,
  a page or a section takes its placements with it. Views start reading placements in the next step. */
@@ -100,8 +100,8 @@ function secId(pageId, fromId) {
   return 'sc-' + pageId + '-' + fromId;
 }
 
-/* what the set-up should hold for one page: a section per board container and per top-level group, and a
- placement per note, picture, drawing and placed item. A group inside a group stays in its outer section. */
+/* what the set-up should hold for one page. Each board container and each top-level group gets a section. Each
+ note, picture, drawing and placed item gets a placement. A group inside a group stays in its outer section. */
 function plcWanted(tid, pg, home) {
   var secs = [],
     plcs = [],

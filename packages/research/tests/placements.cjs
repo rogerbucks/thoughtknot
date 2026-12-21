@@ -1,5 +1,5 @@
-// spec/36 migration step 2: the set-up turns board containers and groups into sections and the elements on them
-// into placements, as one change with one Undo; a second run adds nothing; deletes take placements along.
+// spec/36 migration step 2. The set-up turns board containers and groups into sections, and their elements into
+// placements, as one change with one Undo. A second run adds nothing. Deletes take placements along.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
