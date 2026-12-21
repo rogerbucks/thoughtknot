@@ -1,0 +1,14 @@
+auto 7
+set up bp1:bi1 bp1:bn0* bp2:bi1 bp2:bn0
+new note bp1:bi1 bp1:bn0* bp1:bn1* bp2:bi1 bp2:bn0 bp2:bn1
+moved bp1:bi1 bp1:bn0* bp2:bi1 bp2:bn0 bp2:bn1*
+page board bp1:bi1 bp1:bn0* bp1:bn1 bp2:bi1 bp2:bn0 bp2:bn1*
+item placed bp1:bi1 bp1:bi2* bp1:bn0* bp1:bn1 bp2:bi1 bp2:bi2 bp2:bn0 bp2:bn1*
+menu item ["Remove from this board",["Delete everywhere"]]
+menu note ["Delete everywhere",[]]
+removed true bp1:bi2* bp1:bn0* bp1:bn1 bp2:bi2 bp2:bn0 bp2:bn1*
+remove undone bp1:bi1 bp1:bi2* bp1:bn0* bp1:bn1 bp2:bi1 bp2:bi2 bp2:bn0 bp2:bn1*
+deleted false bp1:bi1 bp1:bn0* bp1:bn1 bp2:bi1 bp2:bn0 bp2:bn1*
+delete undone true bp1:bi1 bp1:bi2* bp1:bn0* bp1:bn1 bp2:bi1 bp2:bi2 bp2:bn0 bp2:bn1*
+position gone bp1:bi1 bp1:bn0* bp1:bn1 bp2:bi1 bp2:bn0 bp2:bn1*
+errors none
