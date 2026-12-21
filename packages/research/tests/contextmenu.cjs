@@ -1,5 +1,5 @@
 // Context menu: right-click and long-press open actions that fit what was pressed; text fields keep the browser menu.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -46,7 +46,7 @@ const fs = require('fs');
   await p.mouse.click(svg.x + 800, svg.y + 400, { button: 'right' });
   console.log('empty board', await menu());
   await p.click('#ctxmenu .ctxi:text-is("Pick everything")');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log(
     'picked',
     await p.evaluate(() =>
@@ -67,12 +67,12 @@ const fs = require('fs');
     ),
   );
   await p.click('#ctxmenu .ctxi:has-text("Hide")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('hidden by menu', await p.evaluate(() => document.querySelectorAll('svg.board .drag').length));
   const svg2 = await (await p.$('svg.board')).boundingBox();
   await p.mouse.click(svg2.x + 100, svg2.y + 60, { button: 'right' });
   await p.click('#ctxmenu .ctxi:has-text("hidden")');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('shown by menu', await p.evaluate(() => document.querySelectorAll('svg.board .drag').length));
   // a text field keeps the browser's own menu
   const prevented = await p.evaluate(() => {
@@ -96,20 +96,20 @@ const fs = require('fs');
       }),
     );
   });
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('long-press', await menu());
   await p.evaluate(() =>
     document
       .querySelector('svg.board .drag[data-id="n1"]')
       .dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'touch', pointerId: 7 })),
   );
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('no dialog after long-press', await p.evaluate(() => !document.querySelector('dialog[open]')));
   await p.keyboard.press('Escape');
   // a block on a page
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('[data-ctx="container"]');
-  await p.waitForTimeout(900);
+  await settle(p);
   await p.click('[data-ctx="container"] h2', { button: 'right' });
   console.log('page block', await menu());
   await p.click('#ctxmenu .ctxi:text-is("Focus")');

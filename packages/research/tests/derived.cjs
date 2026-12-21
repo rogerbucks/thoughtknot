@@ -2,7 +2,7 @@
 // A recipe is a prompt for Claude or a template with no AI. The new note is saved as not checked and follows its source.
 // It goes out of date when the source or the recipe changes. Only a person's Confirm marks it checked.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 const path = require('path');
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived.js'), 'utf8');
@@ -57,7 +57,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
     };
     __emit('boardels');
   });
-  await p.waitForTimeout(700);
+  await settle(p);
   const all = () => p.evaluate(() => JSON.parse(JSON.stringify(__store.boardels)));
   const derivedFrom = async (src) => {
     const els = await all();
@@ -87,7 +87,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
     }, id);
   const close = async () => {
     await p.keyboard.press('Escape');
-    await p.waitForTimeout(300);
+    await settle(p);
   };
 
   // 1. a C-level summary of a long note, made by Claude: a new note beside it, linked, saved as not checked
@@ -95,7 +95,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
   console.log('source panel', JSON.stringify(await panel()));
   await p.selectOption('#derpanel select[aria-label="Recipe"]', 'p-clevel');
   await p.click('#derpanel button:has-text("Make derived note")');
-  await p.waitForTimeout(900);
+  await settle(p);
   const [d1] = await derivedFrom('n1');
   console.log('made', show(d1));
   const links = Object.values(await all()).filter((e) => e.type === 'link' && e.from === d1.id);
@@ -107,7 +107,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
   await openNote('n2');
   await p.selectOption('#derpanel select[aria-label="Recipe"]', 'p-first');
   await p.click('#derpanel button:has-text("Make derived note")');
-  await p.waitForTimeout(900);
+  await settle(p);
   const [d2] = await derivedFrom('n2');
   console.log('template', show(d2));
   await close();
@@ -122,7 +122,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
   console.log('no tick', await p.textContent('#dlg .ferr'));
   await p.check('#f_ok');
   await p.click('#dlg button[type="submit"]');
-  await p.waitForTimeout(800);
+  await settle(p);
   console.log('confirmed', show((await derivedFrom('n1'))[0]));
   await close();
   console.log('board checked', JSON.stringify(await board(d1.id)));
@@ -175,10 +175,10 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
     __store.boardels.n1.text = 'The cloud move cuts hosting cost by 40%. It needs a new identity provider.';
     __emit('boardels');
   });
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('board stale', JSON.stringify(await board(d1.id)));
   await p.goto('file://' + OUT + '/index.html#outputs');
-  await p.waitForTimeout(600);
+  await settle(p);
   const outs = () =>
     p.evaluate(() => {
       const s = [...document.querySelectorAll('#view section')].find((x) => /Derived notes/.test(x.textContent));
@@ -189,7 +189,7 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
     });
   console.log('outputs', JSON.stringify(await outs()));
   await p.click('#view button:has-text("Rebuild 1 out of date")');
-  await p.waitForTimeout(900);
+  await settle(p);
   console.log('rebuilt', show((await derivedFrom('n1'))[0]));
   console.log('outputs after', JSON.stringify(await outs()));
 
@@ -199,10 +199,10 @@ const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', '84b-derived
     __store.boardels.n2.text = 'Retention is ten years. Ask legal about backups.';
     __emit('boardels');
   }, d2.id);
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('outputs edited', JSON.stringify(await outs()));
   await p.click('#view button:has-text("Rebuild 1 out of date")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('toast', await p.textContent('#toast'));
   console.log('kept', (await all())[d2.id].text);
 

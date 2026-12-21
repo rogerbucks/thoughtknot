@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -16,13 +16,13 @@ const fs = require('fs');
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.fill('#chatIn', 'decision check');
   await p.click('#chatSend');
   await p.waitForFunction(() => window.__lastReply, null, { timeout: 8000 }).catch(() => {});
   console.log('claude', await p.evaluate(() => window.__lastReply));
   await p.goto('file://' + OUT + '/index.html#decisions');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'tab',
     await p.$$eval('#tabs a', (x) => x.some((a) => a.textContent === 'Decisions')),
@@ -33,14 +33,14 @@ const fs = require('fs');
   await p.fill('#f_question', 'Which tier for verification?');
   await p.fill('#f_options', 'Complex | Accurate | Slower\nDefault | Fast | Misses detail');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.click('section.dec:has(h3:text-is("Which tier for verification?")) button:text-is("Decide")');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('needs why', await p.textContent('dialog .ferr'));
   await p.fill('#f_why', 'Verification must not miss detail.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'records',
     JSON.stringify(

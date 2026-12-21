@@ -13,17 +13,18 @@ fs.copyFileSync(path.join(__dirname, 'mock.js'), path.join(out, 'mock.js'));
  * before it, the app's first load can replace them, and its late address change can undo the scenario's next goto. */
 const loaded = (p) =>
   p.waitForFunction(() => /^#overview-t/.test(location.hash) && !!document.querySelector('#sidebody a'));
-/* A fixed wait in a scenario is a floor, not the whole wait. On a busy machine the app's short timers and animations
- * can still be running when it ends. A check then reads a half-done page. So each page counts the
- * app's pending timers of up to 1.5 s and its running finite animations. After the scenario's fixed wait, it also
- * waits until both are zero, for at most 10 s. A loop that never goes quiet costs that cap, never a failure. */
+/* Scenarios never wait a fixed time: on a busy machine any fixed time is too short, and on an idle one too long.
+ * They wait on a condition: a selector, a store value, or settle(page) below. Each page counts the app's pending
+ * short timers and its running finite animations. settle(page) waits until both are zero, then two frames. It skips
+ * any timer longer than `upTo`, 1.5 s by default. Toasts and safety time-outs run that long and change nothing a
+ * scenario checks. Pass a larger `upTo` to wait for a longer debounce, such as the board's watch (4 s). */
 const IDLE = () => {
   if (window.__idle) return;
-  const pend = new Set(),
+  const pend = new Map(),
     set = window.setTimeout,
     clear = window.clearTimeout;
   window.setTimeout = function (fn, ms, ...args) {
-    if (typeof fn !== 'function' || +ms > 1500) return set(fn, ms, ...args);
+    if (typeof fn !== 'function' || +ms > 4500) return set(fn, ms, ...args);
     const id = set(
       function () {
         pend.delete(id);
@@ -32,7 +33,7 @@ const IDLE = () => {
       ms,
       ...args,
     );
-    pend.add(id);
+    pend.set(id, +ms || 0);
     return id;
   };
   window.clearTimeout = function (id) {
@@ -43,25 +44,54 @@ const IDLE = () => {
     (document.getAnimations ? document.getAnimations() : []).some(
       (a) => a.playState === 'running' && a.effect && a.effect.getTiming().iterations !== Infinity,
     );
-  window.__idle = () => pend.size === 0 && !moving();
+  window.__idle = (upTo) => ![...pend.values()].some((ms) => ms <= upTo) && !moving();
 };
-const CAP = 10000;
-async function settled(page, fixed, ms) {
-  await fixed(ms);
+/** The longest a page may stay busy. Past it, the scenario goes on and its own checks decide. */
+const CAP = 30000;
+async function settle(page, upTo = 1500) {
   if (page.isClosed()) return;
   try {
-    await page.waitForFunction(() => !window.__idle || window.__idle(), null, { polling: 20, timeout: CAP });
+    await page.waitForFunction((u) => !window.__idle || window.__idle(u), upTo, { polling: 20, timeout: CAP });
     await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
   } catch (e) {
-    // best effort: a page that closed, navigated or never went quiet just goes on, as it did before
+    // a page that closed or navigated mid-wait just goes on; the scenario's next step or check fails if it matters
+  }
+}
+/** Closes every open dialog with Escape, as a person would, and waits for each close to finish. */
+async function closeDialogs(page) {
+  for (let i = 0; i < 5 && (await page.locator('dialog[open]').count()); i++) {
+    await page.keyboard.press('Escape');
+    await settle(page);
+  }
+}
+/* A goto that changes only the address's hash does not reload: the app routes on its hashchange event, later. On a
+ * busy machine, a late address change from the app's start-up can also land after it. So a goto to a view waits
+ * until the address names that view, setting it again if the app replaced it, and then settles. */
+async function routed(page, url) {
+  const view = (/#([a-z][\w-]*?)(?:-|$)/i.exec(url) || [])[1];
+  if (!view) return settle(page);
+  for (let i = 0; i < 3; i++) {
+    const ok = await page
+      .waitForFunction((v) => new RegExp(`^#${v}(?:-|$)`).test(location.hash), view, { timeout: 5000 })
+      .then(
+        () => true,
+        () => false,
+      );
+    await settle(page);
+    if (ok && (await page.evaluate((v) => new RegExp(`^#${v}(?:-|$)`).test(location.hash), view))) return;
+    await page.evaluate((u) => (location.hash = u.slice(u.indexOf('#'))), url);
   }
 }
 async function settling(page) {
   if (page.__settling) return page;
   page.__settling = true;
   await page.addInitScript(IDLE);
-  const fixed = page.waitForTimeout.bind(page);
-  page.waitForTimeout = (ms) => settled(page, fixed, ms);
+  const go = page.goto.bind(page);
+  page.goto = async (url, opts) => {
+    const r = await go(url, opts);
+    if (/^file:.*#/.test(url)) await routed(page, url);
+    return r;
+  };
   return page;
 }
 function wrapContext(ctx) {
@@ -69,10 +99,13 @@ function wrapContext(ctx) {
   ctx.newPage = async (...a) => settling(await make(...a));
   return ctx;
 }
-/** Playwright's Chrome, whose pages wait for the app to go quiet after each fixed wait (see IDLE above). */
+/** Playwright's Chrome, whose pages count the app's pending work for settle (see IDLE above). When the
+ * test runner shares one browser (THOUGHTKNOT_PW_WS), a scenario connects to it instead of starting its own. Each
+ * scenario still gets fresh contexts, so no store or page state crosses over, and closing only disconnects. */
 const chromium = {
   launch: async (opts) => {
-    const b = await driver.launch(opts);
+    const ws = process.env.THOUGHTKNOT_PW_WS;
+    const b = ws ? await driver.connect(ws) : await driver.launch(opts);
     const page = b.newPage.bind(b),
       context = b.newContext.bind(b);
     b.newPage = async (...a) => settling(await page(...a));
@@ -80,4 +113,4 @@ const chromium = {
     return b;
   },
 };
-module.exports = { chromium, out, loaded, settled };
+module.exports = { chromium, out, loaded, settle, closeDialogs };

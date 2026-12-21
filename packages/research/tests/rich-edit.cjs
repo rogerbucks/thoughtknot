@@ -1,7 +1,7 @@
 // WYSIWYG inline editing (spec/16): Markdown shows formatted while a note is edited and is saved back as Markdown.
 // Nothing from the data becomes markup, a paste never brings HTML in, and an unchanged note is never rewritten.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 // The Markdown module is self-contained, so its own source is loaded beside the app to test it directly.
 const MD = fs.readFileSync(require('path').join(__dirname, '..', 'src', 'js', '76-markdown.js'), 'utf8');
@@ -34,7 +34,7 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
     };
     __emit('boardels');
   }, TABLE);
-  await p.waitForTimeout(700);
+  await settle(p);
   await p.evaluate((src) => {
     window.__md = new Function(src + ';return {mdDom: mdDom, domMd: domMd};')();
   }, MD);
@@ -99,7 +99,7 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
   const open = async (id) => {
     const a = await box(id);
     await p.mouse.dblclick(a.x + 30, a.y + 30);
-    await p.waitForTimeout(250);
+    await settle(p);
     if (!(await p.$('.inl.rich'))) errs.push('no editor for ' + id);
   };
   // 4. The editor shows the formatting: heading, list, bold, table with its alignment
@@ -132,12 +132,12 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
   await p.click('.rich-bar button[aria-label="Add a column to the right"]');
   await p.keyboard.type('fresh');
   await p.keyboard.press('Control+Enter');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('saved table', JSON.stringify(await p.evaluate(() => __store.boardels.n1.text)));
   // 6. An unchanged note is not rewritten, even when its Markdown is not in the editor's own form
   await open('n2');
   await p.keyboard.press('Control+Enter');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('unchanged', JSON.stringify(await p.evaluate(() => __store.boardels.n2.text)));
   // 7. Typing: Ctrl+B, Markdown shortcuts at a line start, and a paste whose HTML is ignored
   await open('n3');
@@ -167,13 +167,13 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
   );
   // clicking away saves
   await p.mouse.click(1200, 900);
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('typed', JSON.stringify(await p.evaluate(() => __store.boardels.n3.text)));
   // 8. Escape cancels
   await open('n3');
   await p.keyboard.type('throw away');
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('escape', JSON.stringify(await p.evaluate(() => __store.boardels.n3.text)), !!(await p.$('.inl.rich')));
   console.log('errors', errs);
   await b.close();
