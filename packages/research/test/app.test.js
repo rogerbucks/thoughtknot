@@ -314,6 +314,19 @@ describe('the research app', () => {
   });
 });
 
+test('the page carries its own screen fonts and loads no font or style from elsewhere', () => {
+  const page = build();
+  assert.doesNotMatch(page, /<link\b[^>]*\bhref="https?:/i, 'no stylesheet or font link to another site');
+  assert.doesNotMatch(page, /@import\s+url\(\s*["']?https?:/i, 'no CSS import from another site');
+  const pins = JSON.parse(readFileSync(join(HERE, 'ui-fonts.json'), 'utf8'));
+  for (const f of pins.fonts)
+    for (const w of f.weights) {
+      const file = readFileSync(join(HERE, 'src', 'fonts', `${f.id}-${w}.ttf`)).toString('base64');
+      assert.ok(page.includes(`font-family:"${f.family}";font-weight:${w};`), `${f.family} ${w} is declared`);
+      assert.ok(page.includes(file), `${f.id}-${w}.ttf is inside the page`);
+    }
+});
+
 test('no scenario waits a fixed time: each waits on a condition, or on settle', () => {
   const fixed = readdirSync(SCENARIOS)
     .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')

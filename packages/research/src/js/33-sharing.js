@@ -36,7 +36,7 @@ function scopedDb(db){
  };
 }
 /* a topic shared in part shows others its name: keep the stub's name in step */
-function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.topics||[]).find(function(t){return t.id===id&&t.stub});if(st&&homeOf(c,id)==='p')SH.raw.doc(sPath('topics')+'/'+id).update({name:f.name,updatedAt:now()}).catch(function(){})}
+function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.topics||[]).find(function(t){return t.id===id&&t.stub});if(st&&homeOf(c,id)==='p')SH.raw.doc(sPath('topics')+'/'+id).update({name:f.name,updatedAt:now()}).catch(function(e){writeFailed('The shared name',e,true)})}
 function startStores(db){
  var C=window.claude;
  return C.use('user').then(function(u){
@@ -166,7 +166,7 @@ function sendToInstance(url){
     if(!m.ok){status.textContent='The copy refused: '+String(m.err||'unknown reason');return}
     sent+=batches[seq].length;seq++;
     if(seq<batches.length){status.textContent='Sent '+sent+' of '+docs.length+'…';hd.update(call(seq))}
-    else{status.textContent='Done: sent '+sent+' records. The copy now matches this workspace.';patch('topics',tp.id,{instance:{url:url,at:(tp.instance&&tp.instance.at)||now(),sentAt:now()}}).catch(function(){})}});
+    else{status.textContent='Done: sent '+sent+' records. The copy now matches this workspace.';patch('topics',tp.id,{instance:{url:url,at:(tp.instance&&tp.instance.at)||now(),sentAt:now()}}).catch(function(e){writeFailed('Where the copy lives',e)})}});
    hd.onStatus(function(s){if(s&&s.status==='blocked')status.textContent='The copy could not open here'+(s.reason?': '+s.reason:'')+'.'});
    status.textContent='Sending '+docs.length+' records…';
   });

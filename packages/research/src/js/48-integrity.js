@@ -88,7 +88,7 @@ function journaled(label,ops,run){
   .then(function(){return head.set({label:label,parts:parts.length,state:'running',at:now()})})
   .then(function(){return run(ops)})
   .then(function(log){return clearJournal(jid,parts.length).then(function(){return log})},
-   function(e){return rollbackOps(e.log||[]).then(function(){return clearJournal(jid,parts.length)}).then(function(){throw e})});
+   function(e){return rollbackOps(e.log||[]).then(function(bad){return bad?null:clearJournal(jid,parts.length)}).then(function(){throw e})});
 }
 function clearJournal(jid,n){var jobs=[SH.raw.doc(jPath(jid)).delete()];for(var i=0;i<n;i++)jobs.push(SH.raw.doc(jPath(jid+'_'+i)).delete());return Promise.all(jobs).catch(function(){})}
 /* Multi-record changes raise rev too (rule 3), so a page holding an older copy merges or is refused.
@@ -102,9 +102,10 @@ function revUndo(op,top){var u=op&&op.undo;if(!u||!u.set)return u;var id=String(
 /* undos of a whole log, in reverse. A restored record also gets past the rev of any step that moved it elsewhere. */
 function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
  return (log||[]).slice().reverse().map(function(op){return revUndo(op,top)})}
-/* undo of every op, in reverse; each undo is safe to repeat and safe for steps that never ran */
-function rollbackOps(ops){var back=revUndos(ops).filter(Boolean);
- return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(){})})}
+/* undo of every op, in reverse. Each undo is safe to repeat and safe for steps that never ran.
+   Every step is tried even when one fails. The result is how many failed, so a half-undone change keeps its journal. */
+function rollbackOps(ops){var back=revUndos(ops).filter(Boolean),bad=0;
+ return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(e){bad++;writeFailed('Undo of a cut-off change',e,true)})}).then(function(){return bad})}
 function recoverJournals(){
  if(!SH.raw||!S.me)return Promise.resolve(0);
  var q;try{q=SH.raw.collection(pPath('journal')).where('state','==','running').get()}catch(e){return Promise.resolve(0)}
@@ -113,7 +114,7 @@ function recoverJournals(){
   return heads.reduce(function(pr,d){var x=d.data(),jid=d.id;return pr.then(function(){
    var reads=[];for(var i=0;i<(x.parts||0);i++)reads.push(SH.raw.doc(jPath(jid+'_'+i)).get());
    return Promise.all(reads).then(function(rs){var ops=[];rs.forEach(function(r){if(r&&r.exists)ops=ops.concat((r.data()||{}).ops||[])});
-    return rollbackOps(ops).then(function(){return clearJournal(jid,x.parts||0)}).then(function(){toast('A change that was cut off ('+(x.label||'change')+') was undone, so nothing is half-done.')})})})},Promise.resolve()).then(function(){return heads.length});
+    return rollbackOps(ops).then(function(bad){if(bad){toast('A change that was cut off ('+(x.label||'change')+') could not be fully undone yet. It is tried again when the app next opens.');return}return clearJournal(jid,x.parts||0).then(function(){toast('A change that was cut off ('+(x.label||'change')+') was undone, so nothing is half-done.')})})})})},Promise.resolve()).then(function(){return heads.length});
  }).catch(function(){return 0});
 }
 

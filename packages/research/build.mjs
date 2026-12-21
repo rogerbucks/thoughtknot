@@ -207,12 +207,26 @@ export function appScript() {
   return files.map((f) => readFileSync(join(SRC_JS, f), 'utf8').replace(/\n+$/, '')).join('\n');
 }
 
+/** The screen fonts in src/fonts/ as @font-face rules with the files inside, so the page loads no font from elsewhere.
+ * ui-font-pack.mjs makes those files from the pins in ui-fonts.json. */
+export function fontFaces() {
+  const pins = JSON.parse(readFileSync(join(HERE, 'ui-fonts.json'), 'utf8'));
+  return pins.fonts
+    .flatMap((f) =>
+      f.weights.map((w) => {
+        const b64 = readFileSync(join(SRC, 'fonts', `${f.id}-${w}.ttf`)).toString('base64');
+        return `@font-face{font-family:"${f.family}";font-weight:${w};font-style:normal;font-display:swap;src:url(data:font/ttf;base64,${b64}) format("truetype")}`;
+      }),
+    )
+    .join('\n');
+}
+
 export function build() {
   const js = appScript();
   const shell = readFileSync(join(SRC, 'shell.html'), 'utf8');
   for (const mark of ['/*@CSS@*/', '<!--@STANDARD@-->', '<!--@DOCS@-->', '/*@JS@*/'])
     if (shell.split(mark).length !== 2) throw new Error(`shell.html must hold ${mark} once`);
-  const css = readFileSync(join(SRC, 'styles.css'), 'utf8');
+  const css = fontFaces() + '\n' + readFileSync(join(SRC, 'styles.css'), 'utf8');
   const std = `<script type="application/json" id="standard-text">${standardText()}</script>${docFontTag()}`;
   return shell
     .replace('/*@CSS@*/', () => css)

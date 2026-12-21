@@ -117,7 +117,7 @@ function nsGuestStart(){
   SH.g[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'g'})});mergeStores(k);render()},function(){})});
  SH.raw.collection(nsBox(me,'done')).onSnapshot(function(snap){snap.docs.forEach(function(d){var r=d.data()||{};
   if(NSH.done.indexOf(d.id)>=0)return;NSH.done.push(d.id);if(!r.ok)toast('The owner\'s app did not save your change: '+(r.why||'no reason given'));
-  SH.raw.doc(nsBox(me,'done')+'/'+d.id).delete().catch(function(){})})},function(){});
+  SH.raw.doc(nsBox(me,'done')+'/'+d.id).delete().catch(function(e){writeFailed('Clearing a done share note',e,true)})})},function(){});
 }
 function nsRoleOf(ws){var r=NSH.roles[ws];return r?r.role:''}
 var NS_META={updatedAt:1,rev:1,_home:1,id:1,grant:1};

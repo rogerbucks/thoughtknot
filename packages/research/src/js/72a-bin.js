@@ -95,7 +95,7 @@ function binPurge(rows){
  return binDropRows(rows);
 }
 function binDropRows(rows){
- return inChunks(rows,function(r){return SH.raw.doc(binPath(r._home,r.id)).delete().then(function(){return typeof verDrop==='function'&&!recNow(r.c,r.rid)?verDrop(r.c,r.rid,r.home):null}).catch(function(){})});
+ return inChunks(rows,function(r){return SH.raw.doc(binPath(r._home,r.id)).delete().then(function(){return typeof verDrop==='function'&&!recNow(r.c,r.rid)?verDrop(r.c,r.rid,r.home):null}).catch(function(e){writeFailed('Emptying the recycle bin',e,true)})});
 }
 function binExpire(){if(!SH.raw||!S.me)return Promise.resolve(0);
  return binLoad().then(function(rows){var old=rows.filter(function(r){return r._home==='p'&&now()-(r.at||0)>BIN.keep});return binDropRows(old).then(function(){return old.length})})}
