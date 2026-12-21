@@ -7,10 +7,11 @@ window.__calls = [];
     return (x / 2147483647) * 0.27;
   };
 })();
-// Older scenarios test the classic layout, so the mock starts there. A scenario sets rb.ui to '2' first to see the
-// new interface, or __appDefault to see the app's own default (the new interface).
+// Scenarios see the app's default interface. A scenario listed in classic-ui.json gets __classicUi.
+// That starts it on the classic layout, unless it also sets __appDefault to check the default.
 try {
-  if (!window.__appDefault && localStorage.getItem('rb.ui') == null) localStorage.setItem('rb.ui', '1');
+  if (window.__classicUi && !window.__appDefault && localStorage.getItem('rb.ui') == null)
+    localStorage.setItem('rb.ui', '1');
 } catch (e) {}
 (function () {
   var store = {},
