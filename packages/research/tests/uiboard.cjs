@@ -1,5 +1,5 @@
 // Interface board: tap for a note, the element menu, Delete with Undo, rings, the context strip, Tools and Reorder.
-const { chromium, out: OUT, loaded } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -90,7 +90,7 @@ const fs = require('fs');
     for (const q of pts.slice(1)) {
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: q.x, y: q.y }] });
     }
-    if (hold) await p.waitForTimeout(hold);
+    if (hold) await settle(p); // the long-press timer fires
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   };
   console.log(
