@@ -9,4 +9,6 @@
 - the Tags action on a note adds typed tags; Claude's suggestions are saved only once pressed
 - with two boxes selected the Tags action changes both in one batch
 - the navigator and the side bar tree filter by tag
+- tags go out as a tags property and come back; a note with no tags keeps its old fingerprint
+- Make a term adds a not-checked term named from the tag to a vocabulary, and the Tags view names it
 - no page errors.
