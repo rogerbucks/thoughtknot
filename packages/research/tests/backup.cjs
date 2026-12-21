@@ -171,6 +171,27 @@ const fs = require('fs');
   await p.click('#backupBtn');
   await settle(p);
   console.log('dialog lists', await p.locator('dialog li').count());
+  await p.waitForFunction(() => /^Your store: /.test((document.querySelector('#storeUse') || {}).textContent || ''));
+  console.log(
+    'store line',
+    await p.evaluate(() =>
+      /^Your store: [\d.]+ MB of 100 MB \(\d+%\)\. Records/.test(document.querySelector('#storeUse').textContent),
+    ),
+  );
+  const refused = await p.evaluate(() =>
+    __gw.gw
+      .put('layout', 'big', { topic: 't1', item: 'i1', container: 'main', x: 1, y: 1, pad: 'x'.repeat(5000) })
+      .then(
+        () => 'saved',
+        (e) => e.message,
+      ),
+  );
+  console.log('budget', refused);
+  const full = await p.evaluate(() => {
+    const B = __store_budget;
+    return B.line({ total: 85 * 1048576, records: 80 * 1048576, logs: 3 * 1048576, snaps: 2 * 1048576, share: 0.85 });
+  });
+  console.log('nearly full', full);
   console.log('errors', errs);
   await b.close();
 })();

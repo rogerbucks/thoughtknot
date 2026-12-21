@@ -3,3 +3,5 @@
 - restore shows its plan, keeps official items official only where they already were, and Undo puts the data back
 - a daily snapshot is kept and loads.
 - a snapshot is stored packed, and an older plain one still loads.
+- Backup and restore shows how full the store is, by records, change logs and snapshots
+- a record over its collection's size budget is refused with its size and the limit
