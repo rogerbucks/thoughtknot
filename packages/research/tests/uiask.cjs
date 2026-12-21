@@ -1,5 +1,5 @@
 // Interface Ask and Draw: the new default, the screen budget, the Ask plan with Confirm and Undo, Draw and page colours.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -46,7 +46,7 @@ const fs = require('fs');
       null,
       { polling: 500 },
     );
-    await p.waitForTimeout(300);
+    await settle(p);
     return { ctx, p };
   };
   const count = (p, type) =>
