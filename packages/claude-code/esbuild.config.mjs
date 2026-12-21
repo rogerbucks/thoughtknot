@@ -31,6 +31,10 @@ await esbuild.build({
   outfile: join(mod, 'hooks/graph.js'),
   platform: 'neutral',
   mainFields: ['module', 'main'],
+  // a mod file may be at most 1 MiB, and every word catalogue rides along: minified, it is about two thirds the size.
+  // keepNames keeps function and class names, which errors and checks may read.
+  minify: true,
+  keepNames: true,
 });
 await esbuild.build({
   ...common,

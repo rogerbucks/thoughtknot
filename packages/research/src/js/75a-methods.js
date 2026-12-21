@@ -18,10 +18,13 @@ function methodItems(){return I.filter(function(i){return isMethodKind(i.kind)})
 function defaultRole(k){return ['process','procedure','workflow','method'].indexOf(k)>=0?'follow':(['framework','guideline'].indexOf(k)>=0?'lens':'check')}
 function roleName(r){var x=METHOD_ROLES.filter(function(y){return y[0]===r})[0];return x?x[1]:r}
 function usesOf(t){return Array.isArray(t&&t.methods)?t.methods:[]}
-function usesHere(){return usesOf(T)}
+/* The last list this page saved, per workspace. The page may redraw from an older copy of the workspace before the
+ store answers, so a list saved later than that copy wins. */
+var USES_SAVED={};
+function usesHere(){var c=T&&USES_SAVED[T.id];return c&&c.at>=(T.updatedAt||0)?c.list:usesOf(T)}
 function cleanUse(u){return {id:u.id,item:u.item,role:u.role,by:u.by||'you',addedAt:u.addedAt||now(),steps:(u.steps||[]).slice(0,STEP_MAX).map(function(s){return {id:s.id,text:str(s.text).slice(0,400),part:s.part||'',state:s.state||'open',evidence:str(s.evidence).slice(0,600),by:s.by||'you',checked:!!s.checked,checkedBy:s.checkedBy||'',checkedAt:s.checkedAt||''}})}}
 // the page's copy of the workspace follows at once, so a second change made before the store answers builds on the first
-function saveUses(list){var t=T,clean=list.map(cleanUse);return patch('topics',t.id,{methods:clean}).then(function(r){t.methods=clean;return r})}
+function saveUses(list){var t=T,clean=list.map(cleanUse),f={methods:clean};return patch('topics',t.id,f).then(function(r){t.methods=clean;USES_SAVED[t.id]={list:clean,at:f.updatedAt||now()};return r})}
 function natCmp(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:'base'})}
 /* the method's parts: "X is part of M" or "M contains X", in ref or code order */
 function methodParts(m){var ids=[];R.forEach(function(r){var l=String(r.label||'').toLowerCase();

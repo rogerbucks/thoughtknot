@@ -6,11 +6,11 @@
 var XT={src:null,rows:[],busy:false};
 var XT_SVC='Claude will read this source\'s page on the web.';
 var XT_SCHEMA='{"entities":[{"kind":"one of the workspace kinds","name":"","code":"","owner":"","definition":"one plain sentence","aka":["other names"],"quote":"exact words, at most 200 characters"}]}';
-function normName(s){return str(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]+/g,'').replace(/\s+/g,' ').trim()}
+function normKey(s){return str(s).toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9\s]+/g,'').replace(/\s+/g,' ').trim()}
 /* the existing element a proposal is, by name, code or other name, ignoring case, accents and punctuation */
-function matchItem(e){var keys=[e.name,e.code].concat(e.aka||[]).map(normName).filter(Boolean);
- return I.find(function(i){var mine=[i.name,i.code].concat(akaList(i.aka)).map(normName).filter(Boolean);return keys.some(function(k){return mine.indexOf(k)>=0})})||null}
-function cleanEntities(d){var seen={};return arr(d&&d.entities).map(function(x){var k=str(x&&x.kind);return {kind:kindIds().indexOf(k)>=0?k:'term',name:trunc(str(x&&x.name),200),code:trunc(str(x&&x.code),60),owner:trunc(str(x&&x.owner),200),definition:trunc(str(x&&x.definition),400),aka:akaList(x&&x.aka),quote:trunc(str(x&&x.quote),200)}}).filter(function(e){var n=normName(e.name);if(!n||seen[n])return false;seen[n]=1;return true}).slice(0,25)}
+function matchItem(e){var keys=[e.name,e.code].concat(e.aka||[]).map(normKey).filter(Boolean);
+ return I.find(function(i){var mine=[i.name,i.code].concat(akaList(i.aka)).map(normKey).filter(Boolean);return keys.some(function(k){return mine.indexOf(k)>=0})})||null}
+function cleanEntities(d){var seen={};return arr(d&&d.entities).map(function(x){var k=str(x&&x.kind);return {kind:kindIds().indexOf(k)>=0?k:'term',name:trunc(str(x&&x.name),200),code:trunc(str(x&&x.code),60),owner:trunc(str(x&&x.owner),200),definition:trunc(str(x&&x.definition),400),aka:akaList(x&&x.aka),quote:trunc(str(x&&x.quote),200)}}).filter(function(e){var n=normKey(e.name);if(!n||seen[n])return false;seen[n]=1;return true}).slice(0,25)}
 function extractFrom(s){
  if(!S.sample)return Promise.reject(new Error('Claude is not available here.'));
  return (typeof svcAllow==='function'?svcAllow('web',XT_SVC):Promise.resolve()).then(function(){XT.src=s;XT.rows=[];XT.busy=true;render();
@@ -24,7 +24,7 @@ function nextRef(kind,taken){var pre=(KINDS.filter(function(k){return k[0]===kin
 /* one change with one Undo: new elements, and new other names on elements that already exist */
 function keepExtract(){var s=XT.src,ops=[],taken={},n=0,m=0;
  XT.rows.filter(function(e){return e.pick}).forEach(function(e){
-  if(e.match){var it=itemById(e.match);if(!it)return;var add=[e.name].concat(e.aka).filter(function(a){return normName(a)!==normName(it.name)&&!akaList(it.aka).some(function(b){return normName(b)===normName(a)})});
+  if(e.match){var it=itemById(e.match);if(!it)return;var add=[e.name].concat(e.aka).filter(function(a){return normKey(a)!==normKey(it.name)&&!akaList(it.aka).some(function(b){return normKey(b)===normKey(a)})});
    if(add.length){m++;ops.push(opUpd('items',it,{aka:akaList(akaList(it.aka).concat(add))}))}return}
   n++;ops.push(opNew('items',T.id,uid(),{topic:T.id,kind:e.kind,ref:nextRef(e.kind,taken),name:e.name,code:e.code,owner:e.owner,version:'',asOf:'',url:s.url,impact:'Medium',status:'not checked',key:false,own:false,note:e.quote?'From the source: \u201c'+e.quote+'\u201d':'From '+s.url,definition:e.definition,aka:e.aka,by:'claude',fromSource:s.id,createdAt:now()}))});
  if(!ops.length){XT.rows=[];render();return Promise.resolve()}
@@ -33,7 +33,7 @@ function keepExtract(){var s=XT.src,ops=[],taken={},n=0,m=0;
 var DUP_SEP='\u0001';
 function dupPairs(){var out=[],seen={};I.forEach(function(a){I.forEach(function(b){if(a.id>=b.id||a.kind!==b.kind)return;
  var k=a.id+DUP_SEP+b.id;if(seen[k]||(a.notDup||[]).indexOf(b.id)>=0||(b.notDup||[]).indexOf(a.id)>=0)return;
- var ka=[a.name,a.code].concat(akaList(a.aka)).map(normName).filter(Boolean),kb=[b.name,b.code].concat(akaList(b.aka)).map(normName).filter(Boolean);
+ var ka=[a.name,a.code].concat(akaList(a.aka)).map(normKey).filter(Boolean),kb=[b.name,b.code].concat(akaList(b.aka)).map(normKey).filter(Boolean);
  var hit=ka.filter(function(x){return kb.indexOf(x)>=0})[0];if(hit){seen[k]=1;out.push({a:a,b:b,why:hit})}})});return out}
 function notDup(p){return opsRun([opUpd('items',p.a,{notDup:(p.a.notDup||[]).concat([p.b.id])})],'Marked as different')}
 function dupPlan(p){return opsRun([opNew('plans',T.id,uid(),{topic:T.id,pri:'Medium',action:'Merge or tell apart: '+nameCode(p.a)+' and '+nameCode(p.b),why:'Both are called "'+p.why+'"',where:p.a.name,when:'',status:'Open',note:'',at:{k:'el',id:p.a.id},createdAt:now()})],'Added to .Plan')}
@@ -48,4 +48,4 @@ var xtRow=evRow;
 evRow=function(s){var tr=xtRow.apply(this,arguments),acts=tr.querySelector('.acts');if(acts)acts.append(h('button',{class:'btn small',type:'button',title:XT_SVC,text:'Extract',onclick:guard(function(){return extractFrom(s)})}));return tr};
 var xtView=VIEWS.evidence;
 VIEWS.evidence=function(){var root=xtView.apply(this,arguments);if(!T)return root;var x=extractSec(),d=dupSec();if(x)root.insertBefore(x,root.children[1]||null);if(d)root.append(d);return root};
-if(window.__ev)Object.assign(window.__ev,{matchItem:matchItem,normName:normName,dupPairs:function(){return dupPairs().map(function(p){return [p.a.name,p.b.name,p.why]})}});
+if(window.__ev)Object.assign(window.__ev,{matchItem:matchItem,normName:normKey,dupPairs:function(){return dupPairs().map(function(p){return [p.a.name,p.b.name,p.why]})}});

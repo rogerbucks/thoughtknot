@@ -26,7 +26,7 @@ what Claude may write.
 | relations | Links between items: from, to, label, strength, why, by |
 | questions | The research queue: text, why, state, result |
 | plans | To-dos: action, why, where, status, stage |
-| sources | Where a fact came from: url, title, owner, how |
+| sources | Where a fact came from: url, title, owner, how; a document read in the app has `how: file` and `file` |
 | reviews | Checks of a workspace: findings with severity |
 | boardels | Board notes, links and groups |
 | layout | Where each item sits on a board |
@@ -39,6 +39,7 @@ what Claude may write.
 | feedback | Reviewer panel notes on an item, link or output |
 | feeds | Data sources the app pulls in: Obsidian, web or a connector |
 | provenance | Each record's change log until a person signs it off: who, when, sources, before and after; written by the app only |
+| highlights | Words kept from a document in the reader: source, page, quote, note and the claim made from them |
 
 Every record carries `topic` (the workspace id), `createdAt` and `updatedAt`, both in epoch milliseconds.
 
