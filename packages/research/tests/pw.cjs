@@ -13,8 +13,8 @@ fs.copyFileSync(path.join(__dirname, 'mock.js'), path.join(out, 'mock.js'));
  * before it, the app's first load can replace them, and its late address change can undo the scenario's next goto. */
 const loaded = (p) =>
   p.waitForFunction(() => /^#overview-t/.test(location.hash) && !!document.querySelector('#sidebody a'));
-/* A fixed wait in a scenario is a floor, not the whole wait. On a busy machine the app's own short timers, debounces
- * and animations can still be running when it ends, and a check then reads a half-done page. So each page counts the
+/* A fixed wait in a scenario is a floor, not the whole wait. On a busy machine the app's short timers and animations
+ * can still be running when it ends. A check then reads a half-done page. So each page counts the
  * app's pending timers of up to 1.5 s and its running finite animations. After the scenario's fixed wait, it also
  * waits until both are zero, for at most 10 s. A loop that never goes quiet costs that cap, never a failure. */
 const IDLE = () => {

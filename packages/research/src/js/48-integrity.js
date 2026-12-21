@@ -97,9 +97,13 @@ function revPath(path){var s=String(path||'').split('/'),id=s.pop(),c=(s.pop()||
 function revUp(path,data,floor){var r=revPath(path);if(!r||!data||typeof data!=='object')return data;
  var held=recNow(r.c,r.id),h=Math.max(floor||0,(held&&held.rev)||0);return (data.rev||0)>h?data:Object.assign({},data,{rev:h+1})}
 function revOps(ops){(ops||[]).forEach(function(op){if(op.set)op.data=revUp(op.set,op.data);else if(op.upd)op.data=revUp(op.upd,op.data)});return ops}
-function revUndo(op){var u=op&&op.undo;if(!u||!u.set)return u;return {set:u.set,data:revUp(u.set,u.data,Math.max((op.data&&op.data.rev)||0,(u.data&&u.data.rev)||0))}}
+function revUndo(op,top){var u=op&&op.undo;if(!u||!u.set)return u;var id=String(u.set).split('/').pop();
+ return {set:u.set,data:revUp(u.set,u.data,Math.max((op.data&&op.data.rev)||0,(u.data&&u.data.rev)||0,(top&&top[id])||0))}}
+/* undos of a whole log, in reverse. A restored record also gets past the rev of any step that moved it elsewhere. */
+function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
+ return (log||[]).slice().reverse().map(function(op){return revUndo(op,top)})}
 /* undo of every op, in reverse; each undo is safe to repeat and safe for steps that never ran */
-function rollbackOps(ops){var back=ops.slice().reverse().map(revUndo).filter(Boolean);
+function rollbackOps(ops){var back=revUndos(ops).filter(Boolean);
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(){})})}
 function recoverJournals(){
  if(!SH.raw||!S.me)return Promise.resolve(0);
