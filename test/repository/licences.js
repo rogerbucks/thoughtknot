@@ -8,7 +8,15 @@ const ALLOWED = new Set(['MIT', 'ISC', 'BSD-2-Clause', 'BSD-3-Clause', 'Apache-2
 // Allowed for one component each and no other. Graphviz: weak copyleft at the file level, distributed unmodified with
 // its notice and a link to its source. SQLite: public domain, with its blessing in place of a licence (spec §20,
 // Roger, 20 Oct 2026).
-const ALLOWED_FOR = { 'EPL-2.0': new Set(['Graphviz']), blessing: new Set(['SQLite']) };
+// The research app's accessible PDF (spec/33; Roger, 21 Dec 2026): the Noto fonts under the font licence, HarfBuzz under
+// its Old MIT wording, and Emscripten's public-domain allocator.
+const ALLOWED_FOR = {
+  'EPL-2.0': new Set(['Graphviz']),
+  blessing: new Set(['SQLite']),
+  'OFL-1.1': new Set(['Noto fonts']),
+  'MIT-Modern-Variant': new Set(['HarfBuzz']),
+  'CC0-1.0': new Set(['emscripten-dlmalloc']),
+};
 // Exceptions that only widen what a licence permits.
 const PERMISSIVE_EXCEPTIONS = new Set(['LLVM-exception']);
 

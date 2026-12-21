@@ -37,7 +37,15 @@ const CRDT = '@automerge/automerge';
 // as the user presses it, sending no note (ES§19); a plug-in link, on Add (§54).
 const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
 const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
-const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts'];
+// The research app's accessible PDF loads its fonts and shaper from the files beside its own page (spec/33), never
+// from another site: the test below holds it to that one relative folder.
+const PDF_PACK_LOADER = 'packages/research/src/js/34c-pdf.js';
+const NETWORK_ALLOWED = [
+  AI_SEND_MODULE,
+  AI_TEST_MODULE,
+  'packages/obsidian/src/outside/outside-link.ts',
+  PDF_PACK_LOADER,
+];
 const AI_SEND_DIALOG = 'packages/obsidian/src/ai/send-dialog.ts';
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
@@ -510,6 +518,11 @@ describe('the shipped source', () => {
   test('no source makes a network request, except the AI send module, the address test and the plug-in link', () => {
     const offenders = sourceFiles().filter((f) => !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)));
     assert.deepEqual(offenders, []);
+  });
+
+  test('the research PDF fetches only its own pdf/ folder beside the page', () => {
+    const calls = read(PDF_PACK_LOADER).match(/fetch\([^)]*\)/g) ?? [];
+    assert.deepEqual(calls, ["fetch('pdf/'+name)"]);
   });
 
   // never_in_background (spec §19): the send module is reached from the send dialog alone. Its Send button is the

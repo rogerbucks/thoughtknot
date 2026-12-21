@@ -7,6 +7,9 @@ function ocFnPlain(t){return String(t==null?'':t).replace(/\[\^(\d+)\]/g,'[$1]')
 function ocPrep(B,keepFn){return (B||[]).filter(function(b){return b&&!b.cite&&!(keepFn&&b.fnNotes)}).map(function(b){if(keepFn)return b;var o=Object.assign({},b);
  if(o.text!=null)o.text=ocFnPlain(o.text);if(o.p!=null)o.p=ocFnPlain(o.p);if(o.ul)o.ul=o.ul.map(ocFnPlain);if(o.table)o.table={head:o.table.head,rows:o.table.rows.map(function(r){return r.map(ocFnPlain)})};return o})}
 function ocIso(){return new Date().toISOString().replace(/\.\d+Z$/,'Z')}
+/* the document font: the primary font named in pdf-fonts.json, else Calibri. Word and PowerPoint name it, and
+ the reader's own fonts stand in where it is not installed. */
+var OC_FONT=(function(){var e=document.getElementById('doc-font');try{return (e&&JSON.parse(e.textContent).name)||'Calibri'}catch(x){return 'Calibri'}})();
 var OC_NS_W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',OC_REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships',OC_PKG='http://schemas.openxmlformats.org/package/2006/relationships';
 var OC_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 function ocRels(list){return OC_XML+'<Relationships xmlns="'+OC_PKG+'">'+list.map(function(r,i){return '<Relationship Id="rId'+(i+1)+'" Type="'+(/^http/.test(r[0])?r[0]:OC_REL+'/'+r[0])+'" Target="'+r[1]+'"/>'}).join('')+'</Relationships>'}
@@ -29,7 +32,7 @@ function toDocx(B,title,refs){B=ocPrep(B,true);var notes=[],refText={};(refs||[]
  var fns=OC_XML+'<w:footnotes xmlns:w="'+OC_NS_W+'"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>'+
   notes.map(function(t,i){return '<w:footnote w:id="'+(i+1)+'"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> '+ocX(t)+'</w:t></w:r></w:p></w:footnote>'}).join('')+'</w:footnotes>';
  var hd=function(id,name,sz,lvl){return '<w:style w:type="paragraph" w:styleId="'+id+'"><w:name w:val="'+name+'"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/>'+(lvl!=null?'<w:outlineLvl w:val="'+lvl+'"/>':'')+'</w:pPr><w:rPr><w:b/><w:sz w:val="'+sz+'"/></w:rPr></w:style>'};
- var styles=OC_XML+'<w:styles xmlns:w="'+OC_NS_W+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'+
+ var styles=OC_XML+'<w:styles xmlns:w="'+OC_NS_W+'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="'+ocX(OC_FONT)+'" w:hAnsi="'+ocX(OC_FONT)+'" w:eastAsia="'+ocX(OC_FONT)+'" w:cs="'+ocX(OC_FONT)+'"/><w:sz w:val="22"/><w:lang w:val="en-GB"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'+
   '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'+hd('Title','Title',40,null)+hd('Heading1','heading 1',30,0)+hd('Heading2','heading 2',25,1)+hd('Heading3','heading 3',23,2)+
   '<w:style w:type="paragraph" w:styleId="ListBullet"><w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="60"/><w:ind w:left="360" w:hanging="360"/></w:pPr></w:style>'+
   '<w:style w:type="paragraph" w:styleId="FootnoteText"><w:name w:val="footnote text"/><w:basedOn w:val="Normal"/><w:pPr><w:spacing w:after="0"/></w:pPr><w:rPr><w:sz w:val="18"/></w:rPr></w:style>'+
@@ -62,7 +65,7 @@ function toPptx(B,title){var P='http://schemas.openxmlformats.org/presentationml
  if(!slides.length)throw new Error('Nothing to put on slides here.');
  var clr=function(n,v){return '<a:'+n+'><a:srgbClr val="'+v+'"/></a:'+n+'>'},x3=function(t){return t+t+t};
  var theme=OC_XML+'<a:theme xmlns:a="'+A+'" name="ThoughtKnot"><a:themeElements><a:clrScheme name="ThoughtKnot">'+clr('dk1','1F2328')+clr('lt1','FFFFFF')+clr('dk2','2F3B4C')+clr('lt2','F2F4F7')+clr('accent1','2F6FED')+clr('accent2','D9822B')+clr('accent3','3A9D5D')+clr('accent4','8E5BD0')+clr('accent5','C2410C')+clr('accent6','0F766E')+clr('hlink','2F6FED')+clr('folHlink','6B4FA3')+'</a:clrScheme>'+
-  '<a:fontScheme name="ThoughtKnot"><a:majorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'+
+  '<a:fontScheme name="ThoughtKnot"><a:majorFont><a:latin typeface="'+ocX(OC_FONT)+'"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="'+ocX(OC_FONT)+'"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme>'+
   '<a:fmtScheme name="ThoughtKnot"><a:fillStyleLst>'+x3('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')+'</a:fillStyleLst><a:lnStyleLst>'+x3('<a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln>')+'</a:lnStyleLst><a:effectStyleLst>'+x3('<a:effectStyle><a:effectLst/></a:effectStyle>')+'</a:effectStyleLst><a:bgFillStyleLst>'+x3('<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>')+'</a:bgFillStyleLst></a:fmtScheme></a:themeElements></a:theme>';
  var master=OC_XML+'<p:sldMaster'+NS+'><p:cSld><p:spTree>'+grp+'</p:spTree></p:cSld><p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst></p:sldMaster>';
  var layout=OC_XML+'<p:sldLayout'+NS+' preserve="1"><p:cSld name="Blank"><p:spTree>'+grp+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
@@ -124,12 +127,12 @@ function toPdf(B,title){B=ocPrep(B,false);var miss={n:0},PW=595.28,PH=841.89,M=5
 /* ---------- save and the Export dialog row. */
 var OC_FMT={docx:'Word',pdf:'PDF',pptx:'PowerPoint'};
 function officeFile(scope,fmt){var B=xBlocks(scope),name=xName(scope),c=citeInfo(B);
- var data=fmt==='docx'?toDocx(B,name,c&&c.style==='footnotes'?c.refs:null):fmt==='pptx'?toPptx(B,name):toPdf(B,name);return {name:name+'.'+fmt,data:data,missing:data.missing||0}}
-function officeSave(scope,fmt){var f=officeFile(scope,fmt),C=window.claude;
- return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){if(!D||!D.save){toast('Saving files is not available here. Open the app in a browser to save a '+OC_FMT[fmt]+' file.');return}
-  return D.save({filename:f.name,data:f.data}).then(function(r){toast((r&&r.status==='delivered'?'Sent.':'Saved '+f.name+'.')+(f.missing?' '+f.missing+' character'+(f.missing===1?'':'s')+' outside Western European letters show as "?" in the PDF.':''))},
+ var data=fmt==='docx'?toDocx(B,name,c&&c.style==='footnotes'?c.refs:null):fmt==='pptx'?toPptx(B,name):toPdf(B,name);var m=data.missing||0;return {name:name+'.'+fmt,data:data,missing:m,note:m?m+' character'+(m===1?'':'s')+' outside Western European letters show as "?" in the PDF.':''}}
+function officeSave(scope,fmt){var f,C=window.claude;
+ return Promise.resolve(officeFile(scope,fmt)).then(function(x){f=x;return C&&C.use?C.use('downloads'):null}).then(function(D){if(!D||!D.save){toast('Saving files is not available here. Open the app in a browser to save a '+OC_FMT[fmt]+' file.');return}
+  return D.save({filename:f.name,data:f.data}).then(function(r){toast((r&&r.status==='delivered'?'Sent.':'Saved '+f.name+'.')+(f.note?' '+f.note:''))},
    function(e){if(e&&e.code==='declined')return;if(e&&e.code==='host_unavailable'){toast('This app cannot save files. Open it in a browser to save.');return}toast('The '+OC_FMT[fmt]+' file could not be saved ('+((e&&e.code)||'error')+').')})})}
 function officeRow(scope){var b=function(label,fmt){return h('button',{class:'btn',type:'button',onclick:function(){Promise.resolve().then(function(){return officeSave(scope,fmt)}).catch(handleErr)},text:label})};
  return h('div',{class:'row',style:'margin-top:8px'},b('Word (.docx)','docx'),b('PDF (.pdf)','pdf'),b('Slides (.pptx)','pptx'))}
 /* test hook: only under the mock runtime */
-if(window.__calls&&window.__store)window.__office={file:function(scope,fmt){var f=officeFile(scope,fmt);return {name:f.name,missing:f.missing,bytes:Array.from(f.data)}},slides:ocSlides};
+if(window.__calls&&window.__store)window.__office={file:function(scope,fmt){return Promise.resolve(officeFile(scope,fmt)).then(function(f){return {name:f.name,missing:f.missing,tagged:!!f.tagged,note:f.note||'',bytes:Array.from(f.data)}})},slides:ocSlides};

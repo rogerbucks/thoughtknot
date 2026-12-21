@@ -75,6 +75,7 @@ of tokens for nothing. Change them only by running the command that makes them.
 - `test/tests-first/` — the record of tests seen failing first, a file per commit; `node scripts/tests-first.mjs --update` writes it.
 - `THIRD_PARTY_NOTICES.md` — made by `node scripts/notices.mjs`. `public-api.json` is no longer committed: the code is the declaration (a local copy: `node scripts/public-api.mjs --update`).
 - `licences/texts/` — the licence texts those notices quote.
+- `packages/research/tests/fixtures/pdf-pack.json` — the PDF scenario's small fonts; `node packages/research/pdf-pack.mjs --fixture`.
 - `test-vault/.obsidian/` — the test vault's settings and plugin copies.
 
 Search one on purpose with `rg --no-ignore PATTERN path`.
