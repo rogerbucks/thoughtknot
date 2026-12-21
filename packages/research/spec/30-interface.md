@@ -114,10 +114,13 @@ the board scrolls inside. Containers on a board show their content, never their 
 | Tap a note | Selects it and opens the element menu |
 | Drag a selected note's link dot | Draws a link to another note |
 | Drag on empty space | Lasso select |
-| Two fingers | Pan and zoom |
+| Two fingers | Pan and zoom, also from Fit |
 | Long-press empty space | The tool ring |
 | Long-press a note | The note ring |
 | Swipe down from the top of the board | Search |
+
+The board stays where the person left it when it is drawn again, for example after their own edit or someone else's.
+The Pan tool drags the board with one finger or the mouse, also from Fit.
 
 On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
 
