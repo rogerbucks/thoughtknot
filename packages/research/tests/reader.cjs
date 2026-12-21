@@ -154,7 +154,16 @@ function docx() {
   const src = await p.evaluate(() => Object.values(__store.sources)[0]);
   console.log(
     'source',
-    JSON.stringify([src.title, src.how, src.kind, src.file.pages, src.file.unit, src.file.sha.length, !!src.file.at]),
+    JSON.stringify([
+      src.title,
+      src.how,
+      src.kind,
+      src.file.pages,
+      src.file.unit,
+      src.file.chunks,
+      src.file.sha.length,
+      !!src.file.at,
+    ]),
   );
   console.log('uploaded', JSON.stringify(await p.evaluate(() => __uploads.map((u) => u.type))));
 
@@ -248,6 +257,19 @@ function docx() {
   });
   await until(() => /one page/.test(document.querySelector('#toast').textContent));
   console.log('cross page', await p.$eval('#toast', (x) => x.textContent));
+
+  // The text is kept in the store: with nothing held in memory, the document opens from it.
+  console.log(
+    'text kept',
+    JSON.stringify(
+      await p.evaluate(() => Object.values(__store.doctexts || {}).map((x) => [x.part, x.text.split('\f').length])),
+    ),
+  );
+  await back();
+  await p.evaluate(() => __rd.drop());
+  await p.click('tr:has-text("Cloud study") button:text-is("Read")');
+  await until(() => document.querySelectorAll('.rdpage').length === 2 && !!document.querySelector('mark.rdclaim'));
+  console.log('from store', await p.$eval('.rdpage .rdp', (x) => x.textContent));
 
   // Find in the document.
   await p.fill('#rdq', 'yearly');

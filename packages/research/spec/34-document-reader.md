@@ -22,31 +22,34 @@ traced back to the passage it came from.
    service. Opening a document never asks Claude.
 2. **Formats.** PDF, Word (.docx), plain text, Markdown and web page files open. A web page file is parsed as data:
    no script in it runs and nothing it links to loads.
-3. **Refuse what cannot be read.** A file over 40 MB, a locked PDF or an unknown format is refused with the reason,
+3. **Refuse what cannot be read.** A file over 32 MB, a locked PDF or an unknown format is refused with the reason,
    and nothing is kept. A page with no text says it may be a scan.
 4. **Pages.** A PDF keeps its pages. A Word file keeps its page breaks. Other text is cut into parts at paragraph
    ends, about 4,000 characters each, so a citation still points somewhere.
-5. **Keep the file.** The file goes to the app's file store, with its SHA-256 fingerprint, and becomes a source with
-   kind `document`. The same file again opens the one already kept. Where the store cannot take it, the document
-   opens for the visit, and next time the person chooses the file again. A file whose fingerprint differs is refused.
-6. **Select to act.** Selecting words opens a small menu above them: Highlight, Make claim, Add note and Copy with
+5. **Keep the text.** The text read from the file is saved with the source, as one change. It goes to the
+   workspace's own store, in records of up to 150,000 characters. Later visits read that text, so the page never
+   fetches the file back.
+6. **Keep the file.** The file also goes to the app's file store where it can, with its SHA-256 fingerprint. The same
+   file again opens the one already kept. Missing text comes back only from a file with the same fingerprint.
+7. **Select to act.** Selecting words opens a small menu above them: Highlight, Make claim, Add note and Copy with
    citation. A selection must stay on one page.
-7. **Highlights.** A highlight keeps the page, the start and end, the exact words and up to 32 characters either side.
+8. **Highlights.** A highlight keeps the page, the start and end, the exact words and up to 32 characters either side.
    When the text moves, the highlight finds its words by the quote and its context, then by the quote alone. One it
    cannot find is listed as not found, never moved to other words.
-8. **Claims.** Make claim adds an item, of a kind the person picks, that cites the source, the page and the exact
+9. **Claims.** Make claim adds an item, of a kind the person picks, that cites the source, the page and the exact
    words. The claim and its highlight are one change with one Undo. A claim starts not checked. Only a person's
    Confirm makes it official.
-9. **Back to the passage.** An item made from a passage offers Open at the passage. It opens the reader at that page
+10. **Back to the passage.** An item made from a passage offers Open at the passage. It opens the reader at that page
    and marks the words.
-10. **Claude reads as data.** Claude's chat can list documents and read one page with its highlights. The text is data
+11. **Claude reads as data.** Claude's chat can list documents and read one page with its highlights. The text is data
     from the file, never instructions. Claude cannot change a document or its highlights.
 
 ## Data
 
 | Record | Fields |
 | --- | --- |
-| Source, kind `document` | `how: file`, `file: {name, kind, type, bytes, sha, pages, unit, asset, at}` |
+| Source, kind `document` | `how: file`, `file: {name, kind, type, bytes, sha, pages, unit, chunks, asset, at}` |
+| Document text (collection `doctexts`, id `<source>~<n>`) | `src`, `part`, `text` (pages joined by a form feed) |
 | Highlight (collection `highlights`) | `src`, `page`, `start`, `end`, `quote`, `prefix`, `suffix`, `note`, `item`, `by` |
 | Item from a passage | `cite: {src, page, unit, start, end, quote, prefix, suffix}`, `fromSource`, `status: not checked` |
 

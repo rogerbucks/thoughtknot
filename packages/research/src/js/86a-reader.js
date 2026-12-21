@@ -2,11 +2,12 @@
 /* Open a PDF, Word, text, Markdown or web page file and read it here, page by page.
  Select words to highlight them, add a note, or make a claim. A claim keeps the source, page and exact words.
  The file is read inside the page. Nothing is sent to any outside service.
- Claims made here start not checked. Only a person's Confirm makes them official. */
+ Claims made here start not checked. Only a person's Confirm makes them official.
+ The text read from the file is kept in the workspace's own store, so the page never fetches the file back. */
 COLL.marks='highlights';KEYOF.highlights='marks';
 VIEWNAMES.push('reader');
-var RD={id:'',busy:'',err:'',q:'',hits:0,cache:{},flash:'',files:{}};
-var RD_MAX=40*1024*1024,RD_PAGES=2000,RD_PART=4000,RD_CTX=32;
+var RD={id:'',busy:'',err:'',q:'',hits:0,cache:{},flash:''};
+var RD_MAX=32*1024*1024,RD_CHUNK=150000,RD_SEP='\f',RD_PAGES=2000,RD_PART=4000,RD_CTX=32;
 var RD_ACCEPT='.pdf,.docx,.txt,.md,.markdown,.html,.htm,application/pdf,text/plain,text/markdown,text/html,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 function rdErr(m){var e=new Error(m);e.reader=true;return e}
 
@@ -229,27 +230,39 @@ function rdSrc(id){return SR.find(function(s){return s.id===id})||null}
 function rdMarks(id){return (S.marks||[]).filter(function(m){return T&&m.topic===T.id&&m.src===id})}
 function rdUnitName(u,n){return (u==='part'?'part ':'p. ')+n}
 function rdAssets(){return typeof imgAssets==='function'?imgAssets():Promise.resolve(null)}
+/* The read text, in records of up to 150,000 characters, under the workspace's own store (collection doctexts). */
+function rdTextPath(tid,id,i){return storePath('doctexts',topicHome(tid))+'/'+id+'~'+i}
+function rdChunks(d){var out=[],buf=[],n=0;d.pages.forEach(function(p){p=p.length>RD_CHUNK?p.slice(0,RD_CHUNK):p;if(buf.length&&n+p.length>RD_CHUNK){out.push(buf);buf=[];n=0}buf.push(p);n+=p.length+1});out.push(buf);return out}
 /* Adds a document: read it first, so a file this reader cannot open is never kept. Then store the file and its source. */
 function rdAdd(file){var kind=rdKind(file.name,file.type);
  if(!kind)return Promise.reject(rdErr('This reader opens PDF, Word (.docx), text, Markdown and web page files.'));
- if(file.size>RD_MAX)return Promise.reject(rdErr('That file is over 40 MB. Split it, or open a smaller copy.'));
+ if(file.size>RD_MAX)return Promise.reject(rdErr('That file is over 32 MB. Split it, or open a smaller copy.'));
  RD.busy='Reading '+file.name;RD.err='';render();
  return file.arrayBuffer().then(function(ab){var u8=new Uint8Array(ab);return Promise.all([rdRead(u8,kind),rdSha(u8)])}).then(function(r){var d=r[0],sha=r[1];
   var dup=rdDocs().find(function(s){return sha&&s.file.sha===sha});if(dup){RD.cache[dup.id]=d;RD.id=dup.id;RD.busy='';render();toast('That document is already here, so it opened.');return dup.id}
   return rdAssets().then(function(A){return A?A.upload(file).then(function(x){return x},function(){return null}):null}).then(function(up){
-   var id=uid(),f={name:trunc(file.name,200),kind:kind,type:trunc(file.type||'',100),bytes:file.size,sha:sha,pages:d.pages.length,unit:d.unit};
+   var id=uid(),ch=rdChunks(d),f={name:trunc(file.name,200),kind:kind,type:trunc(file.type||'',100),bytes:file.size,sha:sha,pages:d.pages.length,unit:d.unit,chunks:ch.length};
    if(up){f.asset=String(up.id||'');f.at=(typeof imgSafeUrl==='function'?imgSafeUrl(up.url):'')||(up.id?'/_blob/'+encodeURIComponent(up.id):'')}
-   RD.cache[id]=d;RD.files[id]=true;
-   return put('sources',id,{topic:T.id,title:trunc(file.name.replace(/\.[^.]+$/,''),300),how:'file',kind:'document',owner:'',file:f,createdAt:now()}).then(function(){
-    RD.id=id;RD.busy='';render();toast(up?'Document added. Select words to highlight them or make a claim.':'Document opened. The file itself could not be kept, so choose it again next time.');return id})})
+   RD.cache[id]=d;
+   /* the source and its text are one change: a cut-off save leaves neither */
+   var ops=[opNew('sources',T.id,id,{topic:T.id,title:trunc(file.name.replace(/\.[^.]+$/,''),300),how:'file',kind:'document',owner:'',file:f,createdAt:now()})];
+   ch.forEach(function(pg,i){var pth=rdTextPath(T.id,id,i);ops.push({set:pth,data:opCheck('doctexts',{topic:T.id,src:id,part:i,text:pg.join(RD_SEP),updatedAt:now(),rev:1}),undo:{del:pth}})});
+   return runOps(ops,'Document added').then(function(){
+    RD.id=id;RD.busy='';render();toast(up?'Document added. Select words to highlight them or make a claim.':'Document added. Its text is kept; the original file could not be stored.');return id})})
  }).catch(function(e){RD.busy='';RD.err=(e&&e.message)||'That file could not be read.';render();throw e})}
-/* Loads a kept document's text. A file that was not kept must be chosen again; its fingerprint must match. */
-function rdLoad(s){if(RD.cache[s.id])return Promise.resolve(RD.cache[s.id]);var f=s.file||{};
- if(!f.at)return Promise.reject(rdErr('This document\'s file was not kept. Choose the file again to read it.'));
- return fetch(f.at).then(function(r){if(!r.ok)throw rdErr('The stored file could not be opened.');return r.arrayBuffer()}).then(function(ab){var u8=new Uint8Array(ab);return rdSha(u8).then(function(sha){
-  if(f.sha&&sha&&sha!==f.sha)throw rdErr('The stored file has changed since it was added, so its highlights may not line up. It was not opened.');return rdRead(u8,f.kind)})}).then(function(d){RD.cache[s.id]=d;return d})}
+/* Loads a kept document's text from the store. Text that is missing must come from the file again, with the same fingerprint. */
+function rdLoad(s){if(RD.cache[s.id])return Promise.resolve(RD.cache[s.id]);var f=s.file||{},n=f.chunks|0;
+ if(!n||!SH.raw)return Promise.reject(rdErr('This document\'s text was not kept. Choose the file again to read it.'));
+ var jobs=[];for(var i=0;i<n;i++)jobs.push(SH.raw.doc(rdTextPath(s.topic,s.id,i)).get());
+ return Promise.all(jobs).then(function(sns){var pages=[];sns.forEach(function(sn){var x=sn&&sn.exists?sn.data():null;if(!x||typeof x.text!=='string')throw rdErr('Part of this document\'s text is missing. Choose the file again to read it.');pages=pages.concat(x.text.split(RD_SEP))});
+  if(f.pages&&pages.length!==f.pages)throw rdErr('This document\'s text does not match its page count. Choose the file again to read it.');
+  var d={unit:f.unit||'page',pages:pages};d.empty=pages.filter(function(p){return !p.trim()}).length;RD.cache[s.id]=d;return d})}
+/* The same file again (by fingerprint) puts its text back in the store. */
 function rdReopen(s,file){return file.arrayBuffer().then(function(ab){var u8=new Uint8Array(ab);return rdSha(u8).then(function(sha){
- if(s.file.sha&&sha!==s.file.sha)throw rdErr('That is a different file from the one first added. Choose '+s.file.name+'.');return rdRead(u8,s.file.kind)})}).then(function(d){RD.cache[s.id]=d;render()})}
+ if(s.file.sha&&sha!==s.file.sha)throw rdErr('That is a different file from the one first added. Choose '+s.file.name+'.');return rdRead(u8,s.file.kind)})}).then(function(d){
+ var ch=rdChunks(d),ops=[opUpd('sources',s,{file:Object.assign({},s.file,{chunks:ch.length,pages:d.pages.length,unit:d.unit})})];
+ ch.forEach(function(pg,i){var pth=rdTextPath(s.topic,s.id,i);ops.push({set:pth,data:opCheck('doctexts',{topic:s.topic,src:s.id,part:i,text:pg.join(RD_SEP),updatedAt:now(),rev:1}),undo:{del:pth}})});
+ RD.cache[s.id]=d;return runOps(ops,'Document text kept again').then(function(){render()})})}
 /* A highlight keeps the exact words and a little text either side (W3C Web Annotation text quote and position selectors). */
 function rdAnchor(text,start,end){return {start:start,end:end,quote:text.slice(start,end),prefix:text.slice(Math.max(0,start-RD_CTX),start),suffix:text.slice(end,end+RD_CTX)}}
 /* Finds a highlight in the page text again: the stored place first, else the quote with its context, else the quote alone. */
@@ -385,4 +398,4 @@ var RD_CSS='.rdpick{position:relative;overflow:hidden;cursor:pointer}.rdfile{pos
  '.rdlab{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}body.labels-on .rdlab{position:static;width:auto;height:auto;clip:auto}'+
  '@media (pointer:coarse){.rdib{min-width:44px;min-height:44px}}.rdlist{list-style:none;padding:0;margin:0}.rdlist li{padding:8px 0;border-bottom:1px solid #E2E2DF}.rdgo{border:0;background:none;color:#4338CA;padding:0;font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}';
 (function(){var st=document.createElement('style');st.textContent=RD_CSS;document.head.appendChild(st)})();
-if(window.__calls&&window.__store)window.__rd={read:rdRead,place:rdPlace,anchor:rdAnchor,cmap:rdCMap,kind:rdKind,tools:rdTools};
+if(window.__calls&&window.__store)window.__rd={read:rdRead,place:rdPlace,anchor:rdAnchor,cmap:rdCMap,kind:rdKind,tools:rdTools,drop:function(){RD.cache={}}};
