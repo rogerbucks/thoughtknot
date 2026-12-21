@@ -102,8 +102,8 @@ function revUndo(op,top){var u=op&&op.undo;if(!u||!u.set)return u;var id=String(
 /* undos of a whole log, in reverse. A restored record also gets past the rev of any step that moved it elsewhere. */
 function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
  return (log||[]).slice().reverse().map(function(op){return revUndo(op,top)})}
-/* undo of every op, in reverse; each undo is safe to repeat and safe for steps that never ran */
-/* every step is tried even when one fails; the result is how many failed, so a half-undone change keeps its journal. */
+/* undo of every op, in reverse. Each undo is safe to repeat and safe for steps that never ran.
+   Every step is tried even when one fails. The result is how many failed, so a half-undone change keeps its journal. */
 function rollbackOps(ops){var back=revUndos(ops).filter(Boolean),bad=0;
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(e){bad++;writeFailed('Undo of a cut-off change',e,true)})}).then(function(){return bad})}
 function recoverJournals(){
