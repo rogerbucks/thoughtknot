@@ -1,7 +1,7 @@
 // Research tools, release 2 (spec/26). Grades come from fixed rules and from Claude; a retraction caps a grade.
 // Accept makes a grade the person's. The gap finder lists gaps that go to .Plan.
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -85,7 +85,7 @@ const fs = require('fs'),
     S.questions = { q1: { topic: 't1', text: 'Which version applies?', state: 'open' } };
     ['items', 'relations', 'sources', 'questions'].forEach(__emit);
   });
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log(
     'rules',
     JSON.stringify(
@@ -98,7 +98,7 @@ const fs = require('fs'),
     ),
   );
   await p.click('button:text-is("Propose from the rules")');
-  await p.waitForTimeout(500);
+  await settle(p);
   const grades = () =>
     p.evaluate(() =>
       Object.entries(__store.items)
@@ -107,9 +107,9 @@ const fs = require('fs'),
     );
   console.log('proposed', JSON.stringify(await grades()));
   await p.click('tr[data-gid="i1"] button:text-is("Accept")');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Ask Claude to grade")');
-  await p.waitForTimeout(600);
+  await settle(p);
   console.log('after Claude', JSON.stringify(await grades()));
   console.log('cap note', await p.evaluate(() => __store.items.d2.grade.why));
   console.log(
@@ -119,7 +119,7 @@ const fs = require('fs'),
     ),
   );
   await p.click('ul.gaps li[data-k="retracted"] button');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log(
     'plan',
     JSON.stringify(await p.evaluate(() => Object.values(__store.plans || {}).map((x) => [x.action, x.pri, x.at]))),

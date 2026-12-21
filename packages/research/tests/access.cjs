@@ -1,6 +1,6 @@
 // Display and accessibility choices (spec/10). Each follows the device by default and can be set for this app.
 // A pause on one device keeps them.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -26,7 +26,7 @@ const fs = require('fs');
     await p.goto('file://' + OUT + '/index.html' + hash);
     await p.reload();
     await p.waitForSelector('#view section');
-    await p.waitForTimeout(300);
+    await settle(p);
   };
   // a motion property no transition can hide: the reduce rule forces transition: none
   const state = () =>
@@ -49,7 +49,7 @@ const fs = require('fs');
     });
   const pick = async (label, value) => {
     await p.selectOption(`#view .setrow:has(b:text-is("${label}")) select`, value);
-    await p.waitForTimeout(300);
+    await settle(p);
   };
   await go('#settings');
   // only this section's own heading, so new sections elsewhere in Settings do not change this output
@@ -77,7 +77,7 @@ const fs = require('fs');
   console.log('target height', await p.$eval('header .btn', (x) => x.getBoundingClientRect().height >= 44));
   // pause on this device: back to the device's settings, choices kept
   await p.keyboard.press('Alt+Shift+A');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('paused', await state());
   console.log('still saved', await p.evaluate(() => JSON.parse(localStorage.getItem('rb.user')).theme));
   console.log(
@@ -92,18 +92,18 @@ const fs = require('fs');
     ),
   );
   await p.click('#dispToggle');
-  await p.waitForTimeout(300);
+  await settle(p);
   console.log('resumed', await state());
   await p.keyboard.press('Alt+Shift+A');
-  await p.waitForTimeout(200);
+  await settle(p);
   await go('#overview');
   console.log('pause survives reload', await state());
   await p.keyboard.press('Alt+Shift+A');
-  await p.waitForTimeout(200);
+  await settle(p);
   // the Standard preset puts every choice back on the device
   await go('#settings');
   await p.click('button:text-is("Standard")');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('standard', await state());
   // the browser's own text size is followed
   await ctx.addInitScript(() => {

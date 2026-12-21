@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -17,7 +17,7 @@ const fs = require('fs');
   });
   const ask = async (q) => {
     await p.goto('file://' + OUT + '/index.html#claude');
-    await p.waitForTimeout(400);
+    await settle(p);
     await p.evaluate(() => {
       window.__lastReply = '';
     });
@@ -28,22 +28,22 @@ const fs = require('fs');
   };
   console.log('before', await ask('fields check'));
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.click('button:text-is("Data model")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog tr:has-text("Frameworks") button:has-text("Fields")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.click('dialog button:text-is("Plan item")');
-  await p.waitForTimeout(500);
+  await settle(p);
   await p.fill('#f_label', 'Risk');
   await p.selectOption('#f_type', 'select');
   await p.fill('#f_options', 'Low');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('one-value choice refused', await p.textContent('dialog .ferr'));
   await p.fill('#f_options', 'Low, High');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log(
     'fields',
     JSON.stringify(
@@ -53,20 +53,20 @@ const fs = require('fs');
     ),
   );
   await p.keyboard.press('Escape');
-  await p.waitForTimeout(300);
+  await settle(p);
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_x_start', '2027-01-04');
   await p.fill('#f_x_done', '150');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('percent refused', await p.textContent('dialog .ferr'));
   await p.fill('#f_x_done', '40');
   await p.fill('#f_x_duration', '30');
   await p.check('#f_x_milestone');
   await p.selectOption('#f_x_risk', 'High');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(500);
+  await settle(p);
   console.log('values', JSON.stringify(await p.evaluate(() => __store.items.i1.f)));
   console.log('row line', await p.textContent('tr:has-text("NIST CSF") .small.mono'));
   console.log('after', await ask('fields check'));

@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium } = require('./pw.cjs');
+const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -17,16 +17,16 @@ const fs = require('fs'),
     if (m.type() === 'error') errs.push(m.text());
   });
   await p.goto('file://' + OUT + '/index.html#data');
-  await p.waitForTimeout(500);
+  await settle(p);
   const rules = async () => {
     if (await p.isVisible('dialog')) await p.keyboard.press('Escape');
     await p.click('button:has-text("Link rules")');
-    await p.waitForTimeout(200);
+    await settle(p);
   };
   // the research kinds arrive in one step, with fields and a shared vocabulary
   await rules();
   await p.click('dialog button:text-is("Add research kinds")');
-  await p.waitForTimeout(800);
+  await settle(p);
   const st = await p.evaluate(() => {
     const t = __store.topics.t1;
     const v = Object.entries(__store.topics).find(([, x]) => x.vocab && x.vocab.kit === 'research-kinds');
@@ -70,7 +70,7 @@ const fs = require('fs'),
     rel('x5', 'a2', 'is part of', 'a1');
     ['items', 'relations'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   await rules();
   console.log(
     'issues',
@@ -89,23 +89,23 @@ const fs = require('fs'),
   await p.keyboard.press('Escape');
   const confirm = async () => {
     await p.click('tr:has-text("Login") button:text-is("Confirm")');
-    await p.waitForTimeout(200);
+    await settle(p);
     await p.fill('#f_owner', 'Alex');
     await p.fill('#f_version', '1');
     await p.fill('#f_asOf', '2026-12-01');
     await p.fill('#f_url', 'https://example.org/login');
     await p.check('#f_ok');
     await p.click('dialog button[type=submit]');
-    await p.waitForTimeout(400);
+    await settle(p);
   };
   await confirm();
   console.log('blocked', await p.textContent('dialog .ferr'), await p.evaluate(() => __store.items.m1.status));
   await rules();
   await p.click('dialog tr:has-text("Login governs") button:text-is("Explain")');
-  await p.waitForTimeout(200);
+  await settle(p);
   await p.fill('#f_why', 'Login rules govern onboarding in this organisation.');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   console.log('explained', await p.evaluate(() => __store.relations.x2.ontoWhy));
   await p.keyboard.press('Escape');
   await confirm();
@@ -115,13 +115,13 @@ const fs = require('fs'),
   await p.fill('#f_label', 'ISO standard');
   await p.selectOption('#f_parent', 'standard');
   await p.click('dialog button[type=submit]');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     __store.items.s1 = { topic: 't1', kind: 'isostandard', ref: 'I1', name: 'ISO 27001', status: 'not checked' };
     __store.relations.x6 = { topic: 't1', from: 'k1', to: 's1', label: 'satisfies', status: 'not checked' };
     ['items', 'relations'].forEach(__emit);
   });
-  await p.waitForTimeout(400);
+  await settle(p);
   await rules();
   console.log(
     'sub-kind',
@@ -132,7 +132,7 @@ const fs = require('fs'),
   // Claude reads the rules and is warned on a draft link
   await p.keyboard.press('Escape');
   await p.goto('file://' + OUT + '/index.html#claude');
-  await p.waitForTimeout(400);
+  await settle(p);
   await p.evaluate(() => {
     window.__lastReply = '';
   });

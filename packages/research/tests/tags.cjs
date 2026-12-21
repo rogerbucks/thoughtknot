@@ -1,6 +1,6 @@
 // Tags: a tags field and inline #words on any record. Filters work in Search, the navigator and the side bar.
 // The Tags view renames, merges and deletes in one batch with Undo. Claude suggests, a person adds.
-const { chromium, out: OUT } = require('./pw.cjs');
+const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -77,13 +77,13 @@ const fs = require('fs');
     '#SECURITY',
   ]) {
     await p.fill('#srchq', q);
-    await p.waitForTimeout(150);
+    await settle(p);
     console.log(q, '|', await head(), JSON.stringify(await hits()));
   }
   console.log('picker', JSON.stringify(await p.$$eval('#sqtag option', (x) => x.map((o) => o.textContent))));
   await p.fill('#srchq', '');
   await p.selectOption('#sqtag', 'evidence');
-  await p.waitForTimeout(150);
+  await settle(p);
   console.log('picked', await p.inputValue('#srchq'), '|', await head());
   // save the filter; it shows in the Tags view and in Search
   await p.fill('#srchq', '#standards -#draft');
@@ -181,10 +181,10 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#nav');
   await p.waitForSelector('#navq');
   await p.fill('#navq', '#evidence');
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log('nav', JSON.stringify(await p.$$eval('#navtagged li a', (x) => x.map((a) => a.textContent))));
   await p.fill('#sideq', '#evidence').catch(() => {});
-  await p.waitForTimeout(200);
+  await settle(p);
   console.log(
     'tree',
     JSON.stringify(await p.$$eval('#sidebody .trow[data-key^="p:"] a', (x) => x.map((a) => a.textContent))),
