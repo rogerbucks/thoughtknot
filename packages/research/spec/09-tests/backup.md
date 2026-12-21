@@ -2,3 +2,4 @@
 - files that are not backups, from a newer app or from another person are refused
 - restore shows its plan, keeps official items official only where they already were, and Undo puts the data back
 - a daily snapshot is kept and loads.
+- a snapshot is stored packed, and an older plain one still loads.

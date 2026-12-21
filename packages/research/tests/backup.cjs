@@ -139,6 +139,35 @@ const fs = require('fs');
   console.log('snapshots', snaps.length, snaps[0].count > 0);
   const snapItems = await p.evaluate((s) => __bk.load(s).then((x) => x.collections.items.length), snaps[0]);
   console.log('snapshot loads items', snapItems);
+  // snapshots are stored packed, and a snapshot from before packing still loads
+  const packed = await p.evaluate((s) => {
+    const part = __store.backup[s.id + '_0'];
+    const plain = JSON.stringify(
+      Object.keys(__store)
+        .filter((c) => !/backup/.test(c))
+        .map((c) => __store[c]),
+    ).length;
+    return [s.z, typeof part.b64, !part.recs, s.bytes < plain].join(' ');
+  }, snaps[0]);
+  console.log('snapshot packed', packed);
+  const old = await p.evaluate(() => {
+    __store.backup.sold_0 = {
+      snap: 'sold',
+      n: 0,
+      recs: [
+        {
+          c: 'items',
+          id: 'i9',
+          home: 'p',
+          data: { topic: 't1', kind: 'term', name: 'Old one', status: 'not checked' },
+        },
+      ],
+    };
+    return __bk
+      .load({ id: 'sold', at: '2026-12-01T00:00:00Z', parts: 1 })
+      .then((x) => x.collections.items.map((r) => r.data.name).join(','));
+  });
+  console.log('older plain snapshot loads', old);
   await p.click('#backupBtn');
   await settle(p);
   console.log('dialog lists', await p.locator('dialog li').count());

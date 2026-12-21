@@ -16,6 +16,7 @@ A person can save all their data to one file, and the app keeps daily snapshots.
 
 - **Must: daily snapshots.** The app keeps a snapshot of the private store in `data/users/<id>/rb/backup`, the newest seven.
 - It skips a day when nothing changed. A snapshot is split into parts of at most 350 KB.
+- **Must: packed snapshots.** Snapshots share the person's store with their data, so each is stored compressed (gzip, as text). A browser that cannot compress stores plain records. Older plain snapshots still restore.
 
 ## Restore
 
