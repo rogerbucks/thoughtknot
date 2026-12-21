@@ -20,3 +20,15 @@ export {
   type MixChoice,
   type MixSide,
 } from './preset-mix.ts';
+// Arbux type (§44, arbux_type): the fonts' names, the switch the settings turn, and the optical size for a zoom.
+export {
+  ARBUX_MONO,
+  ARBUX_SANS,
+  OPSZ_MAX,
+  OPSZ_MIN,
+  UNREADABLE_PX,
+  arbuxOn,
+  opticalSize,
+  useArbux,
+  zoomedType,
+} from './arbux-type.ts';

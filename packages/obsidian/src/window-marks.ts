@@ -4,6 +4,7 @@
 import type { Plugin } from 'obsidian';
 import { markBody } from '@thoughtknot/core';
 import type { Settings } from '@thoughtknot/core';
+import { addArbuxFonts } from './arbux/arbux-fonts';
 
 /** The classes the settings put on a page's body, so that stopping can take them off again. */
 const MARKS = ['thoughtknot-still', 'thoughtknot-reading', 'thoughtknot-easier-reading', 'thoughtknot-arbux'];
@@ -16,8 +17,6 @@ export class WindowMarks {
     owner: Plugin,
     private readonly settings: () => Pick<Settings, 'viewPreset' | 'easierReading'> &
       Partial<Pick<Settings, 'arbuxType'>>,
-    /** Called for each window's page as it is marked: Arbux type adds its fonts there (§44, arbux_type). */
-    private readonly marked: (doc: Document) => void = () => {},
   ) {
     this.docs.add(activeDocument);
     owner.registerEvent(
@@ -35,7 +34,7 @@ export class WindowMarks {
   mark(): void {
     for (const doc of this.docs) {
       markBody(doc.body, this.settings());
-      this.marked(doc);
+      if (this.settings().arbuxType === 'on') addArbuxFonts(doc); // Arbux type's fonts, once on (§44, arbux_type)
     }
   }
 

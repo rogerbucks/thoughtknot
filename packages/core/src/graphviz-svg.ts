@@ -10,7 +10,7 @@ import { COLOUR_TOKENS, impliedLine } from './graphviz-json.ts';
 import type { LaidMarks } from './graphviz-marks.ts';
 import type { MarkPoint } from './plugin-diagrams.ts';
 import { SHADES } from './view-types/density-view.ts';
-import { labelFont } from './layouts/text-width.ts';
+import { labelFont } from './arbux-type.ts';
 
 /** Graphviz's points in one CSS pixel. */
 export const PT = 3 / 4;

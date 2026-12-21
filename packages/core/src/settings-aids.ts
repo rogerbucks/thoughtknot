@@ -71,7 +71,7 @@ export const AID_OPTIONS: Option[] = [
     section: 'Drawing',
     name: 'Arbux type',
     sentence:
-      'Sets the drawings and the panels in Arbux Sans and Arbux Mono, fonts made to stay readable as you zoom: small words get sturdier, more open letters. Boxes are sized for its letters. Off unless you turn it on.',
+      'Draws the graphs and panels in Arbux, a typeface made to stay easy to read as you zoom in and out. Boxes are sized to fit it. Off unless you turn it on.',
     choices: [
       { value: 'on', name: 'On' },
       { value: 'off', name: 'Off' },

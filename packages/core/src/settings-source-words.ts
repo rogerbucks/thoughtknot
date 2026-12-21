@@ -257,7 +257,7 @@ export const SETTINGS_SOURCE_WORDS = {
   'settings.easier-reading.off': 'Off',
   'settings.arbux-type.name': 'Arbux type',
   'settings.arbux-type.sentence':
-    'Sets the drawings and the panels in Arbux Sans and Arbux Mono, fonts made to stay readable as you zoom: small words get sturdier, more open letters. Boxes are sized for its letters. Off unless you turn it on.',
+    'Draws the graphs and panels in Arbux, a typeface made to stay easy to read as you zoom in and out. Boxes are sized to fit it. Off unless you turn it on.',
   'settings.arbux-type.on': 'On',
   'settings.arbux-type.off': 'Off',
   'settings.new-rendering.name': 'New rendering',

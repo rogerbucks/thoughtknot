@@ -31,7 +31,6 @@ import type {
   Settings,
   StyleGraph,
 } from '@thoughtknot/core';
-import { arbuxFontsFor } from './arbux/arbux-fonts';
 import { SENDS_KEPT, addCommands } from './commands';
 import { exportGraph, type ExportAsk, type ExportOutcome } from './export/export';
 import { PNG_PIXEL_LIMIT, rasterise } from './export/png';
@@ -93,11 +92,14 @@ export default class ThoughtKnotPlugin extends Plugin {
     this.settings = settingsFrom(this.saved.settings);
     afterSettings(this); // the routines kept through an update, and Where was I? (ES§74)
     chooseLanguage(this.settings.language); // the language set here, else the host's (§42)
-    this.marks = new WindowMarks(
-      this,
-      () => this.settings,
-      arbuxFontsFor(() => this.settings),
-    ); // §69, and §44's fonts
+    this.marks = new WindowMarks(this, () => this.settings); // the view preset's motion and words (§69)
+    this.outside = new OutsidePlugins(this, {
+      read: () => this.saved.outside ?? {},
+      write: async (outside) => {
+        this.saved = { ...this.saved, outside };
+        await this.saveData(this.saved);
+      },
+    });
     this.app.workspace.onLayoutReady(() => void Promise.all([this.outside.startAll(), watchVaultPreset(this)]));
     this.profiles = new Profiles(this.saved.profile, (profile) =>
       this.saveData((this.saved = { ...this.saved, profile })),

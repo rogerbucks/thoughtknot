@@ -10,7 +10,7 @@
 // Host-free. It keeps the newest layouts in memory, up to a size. A host may give it a store of its own, such as the
 // browser's storage or the local store, to keep layouts between sessions.
 import { sha256 } from './ai-digest.ts';
-import { labelFont } from './layouts/text-width.ts';
+import { labelFont } from './arbux-type.ts';
 import { drawMarksOf } from './drawing-marks.ts';
 import type { DrawMark } from './drawing-marks.ts';
 import type { DiagramSpace } from './plugin-diagrams.ts';

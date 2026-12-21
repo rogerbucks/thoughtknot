@@ -165,7 +165,7 @@ const ARBUX_FONTS = {
   sansItalic: 'ArbuxSans-Italic-ThoughtKnot.woff2',
   mono: 'ArbuxMono-ThoughtKnot.woff2',
 };
-const arbuxFonts = {
+export const arbuxFonts = {
   name: 'arbux-fonts',
   setup(build) {
     build.onResolve({ filter: /^thoughtknot:arbux-fonts$/ }, () => ({ path: 'arbux-fonts', namespace: 'arbux-fonts' }));

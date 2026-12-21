@@ -4,7 +4,6 @@
 // - The fonts have an optical-size axis (opsz, 5 to 72 px). The browser picks it from the CSS font size. But a zooming
 //   view resizes the drawing: 12 px words at a quarter of natural size are 3 px on screen. So `opticalSize` picks it
 //   from the size on screen instead: the font size times the zoom.
-import { labelFont, setLabelFont } from './layouts/text-width.ts';
 
 export const ARBUX_SANS = 'Arbux Sans';
 export const ARBUX_MONO = 'Arbux Mono';
@@ -14,9 +13,15 @@ export const OPSZ_MAX = 72;
 /** Below this many pixels on screen words cannot be read; a view may thicken the frames round them. */
 export const UNREADABLE_PX = 3;
 
+/** The family labels set in Helvetica are drawn and measured in instead, while Arbux type is on. */
+let labelFace: string | undefined;
+
+/** The family labels set in Helvetica are drawn in, when it is not Helvetica (layouts/text-width.ts measures it). */
+export const labelFont = (): string | undefined => labelFace;
+
 /** Turns Arbux type on or off for every drawing laid out from now on. */
 export function useArbux(on: boolean): void {
-  setLabelFont(on ? ARBUX_SANS : undefined);
+  labelFace = on ? ARBUX_SANS : undefined;
 }
 
 /** Whether Arbux type is on. */

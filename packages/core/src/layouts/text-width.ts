@@ -3,6 +3,7 @@
 // for the three families it knows. Each width is in millionths of an em, for the letters from space (32) to tilde (126). Any
 // other character is a quarter-em and a bit for each byte it takes in UTF-8, as Graphviz counts it. A family that is
 // none of these is measured as Times, as Graphviz does. Bold and italic have their own widths where Graphviz has them.
+import { labelFont } from '../arbux-type.ts';
 
 /** Helvetica's widths, used for Helvetica and Arial. */
 const HELVETICA = [
@@ -102,19 +103,8 @@ const ARBUX_OTHER = 720000;
 /** Arbux's width for a wide character (CJK, emoji), drawn by another font. */
 const ARBUX_WIDE = 1000000;
 
-/** The family that labels set in Helvetica are drawn in instead, when one is set (arbux_type). */
-let labelFace: string | undefined;
-
-/** Draws and measures the labels Helvetica would set in `family` instead; undefined goes back to Helvetica. */
-export function setLabelFont(family: string | undefined): void {
-  labelFace = family;
-}
-
-/** The family labels set in Helvetica are drawn in, when it is not Helvetica. */
-export const labelFont = (): string | undefined => labelFace;
-
 const isArbux = (family: string) =>
-  family.toLowerCase() === 'arbux sans' || (labelFace !== undefined && /^(helvetica|arial)$/i.test(family));
+  family.toLowerCase() === 'arbux sans' || (labelFont() !== undefined && /^(helvetica|arial)$/i.test(family));
 
 /** The width of a byte past ASCII, in millionths of an em. */
 const OTHER_BYTE = 277832;
