@@ -18,7 +18,7 @@ VIEWS.overview=function(){
   btn('Set as of today',guard(function(){return patch('topics',T.id,{asOf:today()})}))));
  root.append(sec('Gate before sharing',checks().map(function(c){return h('div',{class:'check'},h('span',{class:'pill '+(c.ok?'ok':(c.block?'bad':'todo')),text:c.ok?'Pass':(c.block?'Fix':'Warn')}),h('div',{class:'t'},h('b',{text:c.title}),h('div',{class:'small mute',text:c.detail+' (rule '+c.rule+')'})),c.ok?null:btn('Open',function(){go(c.view)}))})));
  root.append(sec('Sources',h('p',{text:SR.length+' recorded. Search results add themselves; confirmed items add the owner\'s link.'}),btn('See sources',function(){go('research')})));
- root.append(h('p',null,btn('Delete this topic',function(){askConfirm('Delete topic','Delete "'+T.name+'" and everything in it? This cannot be undone.','Delete',deleteTopic)},'danger ghost')));
+ root.append(h('p',null,btn('Delete this topic',function(){askConfirm('Delete topic','Delete "'+T.name+'" and everything in it? It stays in the recycle bin for 30 days.','Delete',deleteTopic)},'danger ghost')));
  return root;
 };
 
