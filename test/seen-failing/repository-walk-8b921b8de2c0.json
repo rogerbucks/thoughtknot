@@ -1,0 +1,6 @@
+{
+  "file": "test/repository-walk.test.js",
+  "test": "the repository walk lists an entry that is gone by the time it is reached, and does not fail",
+  "seen_failing_first": false,
+  "evidence": "the replay takes test/repository/repo.js from the commit itself, since it is test code, so the fixed walk runs at the parent too; run against the parent's repo.js the test fails with ENOENT"
+}

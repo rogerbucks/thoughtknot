@@ -157,7 +157,20 @@ function uiPanTap(g) {
   S.multi = [];
   render();
 }
+/* Before anything else sees a touch. A second finger, wherever it lands, ends what the first one began on a box, and
+   a tap just before it opens no menu. A first finger means no other is down, even if its lift was never reported. */
+function uiTouchDown(e) {
+  if (!uiNew() || e.pointerType !== 'touch') return;
+  if (e.isPrimary) {
+    UIB.pts.clear();
+    return;
+  }
+  if (S.dropDrag) S.dropDrag();
+  clearTimeout(S.tapT);
+  S.lastTap = null;
+}
 (function () {
+  window.addEventListener('pointerdown', uiTouchDown, true);
   draw = uiKeepScroll(draw);
   var down = uiGDown,
     move = uiGMove,

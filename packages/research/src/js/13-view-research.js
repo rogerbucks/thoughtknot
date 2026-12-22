@@ -29,7 +29,7 @@ function suggestQs(){
  ask(p,{modelTier:'default',cache:false}).then(function(r){
   var list=arr(r.data&&r.data.questions).map(function(x){return {text:str(x&&x.text),why:str(x&&x.why)}}).filter(function(x){return x.text}).slice(0,5);
   if(!list.length){body.replaceChildren(h('p',{text:'No usable suggestions came back. Try again.'}));return}
-  body.replaceChildren(list.map(function(x,i){var b=h('button',{class:'btn small primary',type:'button',text:'Add',onclick:guard(function(){if(openQs().length>=CAP){toast('The queue is full.');return}b.disabled=true;return put('questions',uid(),{topic:T.id,text:x.text,why:x.why,state:'open',createdAt:now()+i})})});return h('div',{class:'check'},h('div',{class:'t'},h('b',{text:x.text}),h('div',{class:'small mute',text:x.why})),b)}));
+  body.replaceChildren(list.map(function(x,i){var b=h('button',{class:'btn small primary',type:'button',text:'Add',onclick:guard(function(){if(openQs().length>=CAP){toast('The queue is full.');return}b.disabled=true;return put('questions',uid(),{topic:T.id,text:x.text,why:x.why,state:'open',createdAt:now()+i})})});return h('div',{class:'check'},h('div',{class:'t'},h('b',{text:x.text}),h('div',{class:'small mute',text:x.why})),b,talkBtn(function(){return {title:x.text,about:'A suggested research question',details:['Why: '+x.why,'Already open: '+openQs().map(function(q){return q.text}).join('; ')],choices:[{label:'Add',run:function(){b.click()}}]}}))}));
  }).catch(function(e){body.replaceChildren(h('p',{text:(e&&e.message)||'Failed.'}));handleErr(e)});
 }
 function qCard(q){
@@ -44,14 +44,16 @@ function qCard(q){
    h('div',{class:'chips'},[['Owner',r.owner],['Version',r.version],['Date',r.date],['Confidence',r.confidence]].filter(function(x){return x[1]}).map(function(x){return h('span',{class:'chip',text:x[0]+': '+x[1]})}),h('span',{class:'pill todo',text:'not checked'})),
    r.sources&&r.sources.length?h('p',{class:'small'},'Sources: ',r.sources.map(function(x,i){return [i?' \u00b7 ':'',ext(x.url,trunc(x.title||x.url,40))]})):h('p',{class:'small mute',text:'No sources came back.'}),
    r.couldNot?h('p',{class:'small mute',text:'Could not confirm: '+r.couldNot}):null);
-  if(r.items&&r.items.length){res.append(h('p',{class:'small'},'Items found: '+r.items.map(function(x){return x.name}).join('; ')+'. '),h('button',{class:'btn small',type:'button',disabled:!!r.itemsSaved,text:r.itemsSaved?'Saved to master data':'Save as master data (not checked)',onclick:guard(function(){return saveItems(q)})}))}
-  if(r.raised&&r.raised.length){res.append(h('p',{class:'small',style:'margin-top:8px'},'This answer raises:'),r.raised.map(function(x,i){return h('div',{class:'row'},h('span',{class:'sp small',text:x.text}),h('button',{class:'btn small',type:'button',disabled:!!x.added,text:x.added?'Added':'Add to queue',onclick:guard(function(){if(openQs().length>=CAP){toast('The queue is full ('+CAP+'). Drop a lower-value question first.');return}
+  if(r.items&&r.items.length){res.append(h('p',{class:'small'},'Items found:'),h('ul',{class:'small ctx-links'},r.items.map(function(x){return h('li',{text:foundText(x)})})),r.itemsSaved?h('button',{class:'btn small',type:'button',disabled:true,text:'Saved to master data'}):h('div',{class:'acts'},talkActs([{label:'Save as master data (not checked)',run:guard(function(){return saveItems(q)})}],function(){return {key:'qi'+q.id,title:'Save what this answer found?',about:q.text,details:r.items.map(foundText).concat('Finding: '+r.finding)}})))}
+  if(r.raised&&r.raised.length){res.append(h('p',{class:'small',style:'margin-top:8px'},'This answer raises:'),r.raised.map(function(x,i){return h('div',{class:'row'},h('span',{class:'sp small'},x.text,x.why?h('span',{class:'mute',text:' '+x.why}):null),x.added?h('button',{class:'btn small',type:'button',disabled:true,text:'Added'}):talkActs([{label:'Add to queue',run:guard(function(){if(openQs().length>=CAP){toast('The queue is full ('+CAP+'). Drop a lower-value question first.');return}
     var nr=Object.assign({},r,{raised:r.raised.map(function(y,j){return j===i?Object.assign({},y,{added:true}):y})});
-    return put('questions',uid(),{topic:T.id,text:x.text,why:x.why,state:'open',createdAt:now()}).then(function(){return patch('questions',q.id,{result:nr})})})}))}))}
+    return put('questions',uid(),{topic:T.id,text:x.text,why:x.why,state:'open',createdAt:now()}).then(function(){return patch('questions',q.id,{result:nr})})})}],function(){return {title:x.text,about:'A question this answer raises: '+q.text,details:['Why: '+(x.why||''),'Finding: '+r.finding]}}))}))}
   c.append(res);
  }
  return c;
 }
+/* an item a search found, with what tells it apart, and whether it is here already */
+function foundText(x){var it=findItem(x.name);return [x.name,x.code,x.kind,x.owner,x.version?'version '+x.version:'',it?'already here as '+nameCode(it):''].filter(Boolean).join(' \u00b7 ')}
 function saveItems(q){
  var r=q.result,k={};I.forEach(function(i){k[i.kind+'|'+i.name.toLowerCase()]=1});
  var cnt={};KINDS.forEach(function(x){cnt[x[0]]=I.filter(function(i){return i.kind===x[0]}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).slice(1),10)||0)},0)});
@@ -60,14 +62,19 @@ function saveItems(q){
   jobs.push(put('items',uid(),{topic:T.id,kind:x.kind,ref:pre+cnt[x.kind],name:x.name,code:x.code,owner:x.owner,version:x.version,asOf:x.asOf,url:'',impact:'Medium',status:'not checked',key:false,own:false,note:'From research: '+trunc(q.text,80),createdAt:now()}))});
  return Promise.all(jobs).then(function(){return patch('questions',q.id,{result:Object.assign({},r,{itemsSaved:true})})}).then(function(){toast(jobs.length+' item'+(jobs.length===1?'':'s')+' saved as not checked.')});
 }
+/* what a finding rests on, for the person and for Claude */
+function findFacts(q){var r=q.result||{};return ['Finding: '+(r.finding||''),'Why it matters: '+(q.why||''),'Owner: '+(r.owner||'unknown'),'Version: '+(r.version||'unknown'),'Date: '+(r.date||'unknown'),'Confidence: '+(r.confidence||'unknown'),'Could not confirm: '+(r.couldNot||'nothing noted')].concat(arr(r.sources).map(function(x){return 'Source: '+(x.title||x.url)}))}
 function findCard(q){
  var r=q.result||{},ok=q.fstatus==='official';
- return h('div',{class:'q done'+(ok?' ok':''),style:'margin-bottom:10px'},h('div',{class:'row'},h('b',{class:'sp',text:q.text}),pill(ok?'official':'not checked')),
-  h('p',{text:r.finding||''}),r.sources&&r.sources.length?h('p',{class:'small'},'Sources: ',r.sources.map(function(x,i){return [i?' \u00b7 ':'',ext(x.url,trunc(x.title||x.url,40))]})):null,
-  h('div',{class:'row'},ok?null:btn('Confirm checked',function(){
+ var back={label:'Back to queue',run:guard(function(){if(openQs().length>=CAP){toast('The queue is full.');return}return patch('questions',q.id,{state:'open'})})};
+ var check={label:'Confirm checked',run:function(){
     openForm('Confirm finding',[{id:'url',label:'Owner\'s source link',type:'url',value:(r.sources&&r.sources[0]&&r.sources[0].url)||'',hint:'Must start with https://'},{id:'ok',type:'check',label:'I opened this page today and it supports the finding and is the owner\'s own source.'}],'Mark official',function(v){
      if(!v.ok)throw new Error('Tick the box once you have checked.');if(!/^https:\/\//.test(v.url))throw new Error('The link must start with https://');
-     return patch('questions',q.id,{fstatus:'official',verifiedAt:today(),verifiedBy:S.me||''}).then(function(){return addSource(v.url,trunc(q.text,60),r.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})})})}),
-   btn('Back to queue',guard(function(){if(openQs().length>=CAP){toast('The queue is full.');return}return patch('questions',q.id,{state:'open'})})),
+     return patch('questions',q.id,{fstatus:'official',verifiedAt:today(),verifiedBy:S.me||''}).then(function(){return addSource(v.url,trunc(q.text,60),r.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})})});
+    formContext(h('div',null,h('b',{text:q.text}),h('ul',{class:'small ctx-links'},findFacts(q).map(function(x){return h('li',{text:x})}))),{key:'fq'+q.id,title:'Is this finding ready to mark official?',about:q.text,details:findFacts(q)})}};
+ return h('div',{class:'q done'+(ok?' ok':''),style:'margin-bottom:10px'},h('div',{class:'row'},h('b',{class:'sp',text:q.text}),pill(ok?'official':'not checked')),
+  h('p',{text:r.finding||''}),r.sources&&r.sources.length?h('p',{class:'small'},'Sources: ',r.sources.map(function(x,i){return [i?' \u00b7 ':'',ext(x.url,trunc(x.title||x.url,40))]})):null,
+  ok?null:h('p',{class:'small mute',text:[r.owner,r.version,r.date,r.confidence?r.confidence+' confidence':'',r.couldNot?'Could not confirm: '+r.couldNot:''].filter(Boolean).join(' \u00b7 ')}),
+  h('div',{class:'row'},ok?btn(back.label,back.run):talkActs([check,back],function(){return {key:'fq'+q.id,title:q.text,about:'A finding, not checked',details:findFacts(q)}}),
    btn('Delete',function(){askConfirm('Delete finding','Delete this finding?','Delete',function(){return del('questions',q.id)})},'danger')));
 }

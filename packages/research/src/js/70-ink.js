@@ -4,7 +4,20 @@
    it reads is saved until the person checks it in a preview, and the whole conversion has one Undo. */
 var INK={cols:{ink:'#1f2937',blue:'#2563eb',red:'#dc2626',green:'#16a34a'},w:2.5,maxPts:1000,maxStrokes:400,snap:18};
 function isInk(e){return !!e&&e.type==='ink'}
-function inksIn(c){c=c||MAIN;return EL.filter(function(e){return isInk(e)&&inC(e,c)})}
+/* strokes drawn but not back from the store yet: they show, and count, like saved ones */
+var INK_WAIT={};
+function inksIn(c){c=c||MAIN;var out=EL.filter(function(e){if(INK_WAIT[e.id])delete INK_WAIT[e.id];return isInk(e)&&inC(e,c)});
+ Object.keys(INK_WAIT).forEach(function(id){var o=INK_WAIT[id].o;if(T&&o.topic===T.id&&inC(o,c))out.push(o)});return out}
+/* the record of a new stroke; the highlighter adds to it (89o) */
+function inkNew(o){return o}
+/* Saves a stroke. A store that is busy or out of reach is asked again, less and less often, and the stroke stays in
+   sight. Only a save that is refused for good takes it away, and says why. */
+function inkSaveNew(o,n){n=n||0;var id=o.id,d=Object.assign({},o);delete d.id;var w=INK_WAIT[id]=INK_WAIT[id]||{o:o};
+ var p=put('boardels',id,d).catch(function(er){
+  if(!/^(unavailable|rate_limited|resource_exhausted|deadline_exceeded|aborted|internal)$/.test((er&&er.code)||'')){delete INK_WAIT[id];render();throw er}
+  if(n===2)toast('Your ink is not saved yet. ThoughtKnot keeps trying, so keep this page open.');
+  return new Promise(function(ok){setTimeout(ok,Math.min(30000,400*Math.pow(2,n)))}).then(function(){return inkSaveNew(o,n+1)})});
+ return n?p:(w.p=p)}
 /* stored points are a flat list [x0,y0,x1,y1,...]; anything that is not a finite number ends the list */
 function inkPts(e){var a=Array.isArray(e.pts)?e.pts:[],out=[];for(var i=0;i+1<a.length&&out.length<INK.maxPts;i+=2){var x=+a[i],y=+a[i+1];if(!isFinite(x)||!isFinite(y))break;out.push({x:x,y:y})}return out}
 function inkCol(e){return INK.cols[e.col]||INK.cols.ink}
@@ -36,21 +49,25 @@ function inkDraw(svg,c){var es=inksIn(c);if(!es.length)return;
  if(!S.fit&&W&&H&&(bx.x+bx.w+120>W||bx.y+bx.h+120>H)){W=Math.max(W,bx.x+bx.w+320);H=Math.max(H,bx.y+bx.h+220);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H)}}
 function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
  var cur=null,erased=[];
+ /* no redraw under the pen: the canvas would be replaced and the stroke lost with it. What was held back is drawn after. */
+ function hold(on){S.dragging=on;if(!on)render()}
  function eraseAt(e){var q=svgPt(svg,e),a=cur&&cur.last||q;if(cur)cur.last=q;
   inksIn(c).forEach(function(r){if(erased.indexOf(r)>=0)return;var ps=inkPts(r);for(var i=0;i<ps.length;i++){var u=ps[i],v=ps[i+1]||u;if(inkSegDist(a,q,u,v)<=8){erased.push(r);var el=svg.querySelector('path.ink[data-id="'+r.id+'"]');if(el)el.remove();return}}})}
  svg.addEventListener('pointerdown',function(e){if(e.button>0)return;
   /* a second finger pans: the stroke the first one began is dropped, not saved */
-  if(typeof uiInkTwo==='function'&&uiInkTwo(e)){if(cur&&cur.path)cur.path.remove();cur=null;return}
-  e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);
-  if(S.ink.erase){erased=[];cur={erase:true};eraseAt(e);return}
-  var p=svgPt(svg,e);cur={ps:[p],path:s('path',{class:'ink',d:inkD([p]),stroke:INK.cols[S.ink.col]||INK.cols.ink,'stroke-width':INK.w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'})};svg.append(cur.path)},true);
- svg.addEventListener('pointermove',function(e){if(!cur)return;e.stopImmediatePropagation();if(cur.erase){eraseAt(e);return}
+  if(typeof uiInkTwo==='function'&&uiInkTwo(e)){if(cur){if(cur.path)cur.path.remove();cur=null;hold(false)}return}
+  /* a palm that touches while the pen draws is not a stroke */
+  if(cur){e.stopImmediatePropagation();e.preventDefault();return}
+  e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);hold(true);
+  if(S.ink.erase){erased=[];cur={erase:true,at:e.pointerId};eraseAt(e);return}
+  var p=svgPt(svg,e);cur={at:e.pointerId,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,ps:[p],path:s('path',{class:'ink',d:inkD([p]),stroke:INK.cols[S.ink.col]||INK.cols.ink,'stroke-width':INK.w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'})};svg.append(cur.path)},true);
+ svg.addEventListener('pointermove',function(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();if(cur.erase){eraseAt(e);return}
   var evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];(evs.length?evs:[e]).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});cur.path.setAttribute('d',inkD(cur.ps))},true);
- function end(e){if(!cur)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;
-  if(d.erase){if(erased.length)inkRemove(erased.slice(),erased.length+' stroke'+(erased.length>1?'s':'')+' erased.').catch(handleErr);return}
-  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
+ function end(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;uiInkUp(e);S.dragging=false;
+  if(d.erase){render();if(erased.length)inkRemove(erased.slice(),erased.length+' stroke'+(erased.length>1?'s':'')+' erased.').catch(handleErr);return}
+  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();render();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
   var flat=[];ps.forEach(function(p){flat.push(Math.round(p.x*10)/10,Math.round(p.y*10)/10)});
-  put('boardels',uid(),{topic:T.id,type:'ink',container:c.cid,uid:S.me||'',pts:flat,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,by:'you',createdAt:now()}).catch(function(er){d.path.remove();handleErr(er)})}
+  inkSaveNew(inkNew({id:uid(),topic:T.id,type:'ink',container:c.cid,uid:S.me||'',pts:flat,col:d.col,w:d.w,by:'you',createdAt:now()})).catch(handleErr);render()}
  svg.addEventListener('pointerup',end,true);svg.addEventListener('pointercancel',end,true);
  svg.addEventListener('dblclick',function(e){e.stopImmediatePropagation()},true);
 }
@@ -59,7 +76,8 @@ function inkSegDist(a,b,u,v){var cross=function(p,q,r){return (q.x-p.x)*(r.y-p.y
  if(cross(a,b,u)*cross(a,b,v)<0&&cross(u,v,a)*cross(u,v,b)<0)return 0;
  var pd=function(p,s0,s1){var dx=s1.x-s0.x,dy=s1.y-s0.y,L=dx*dx+dy*dy,t=L?Math.max(0,Math.min(1,((p.x-s0.x)*dx+(p.y-s0.y)*dy)/L)):0;return Math.hypot(p.x-s0.x-t*dx,p.y-s0.y-t*dy)};
  return Math.min(pd(a,u,v),pd(b,u,v),pd(u,a,b),pd(v,a,b))}
-function inkRemove(list,msg){return elRun(function(){return list.map(elDel)},'Erase strokes',msg)}
+/* a stroke still being saved is saved first, so the removal comes last */
+function inkRemove(list,msg){return Promise.all(list.map(function(e){return INK_WAIT[e.id]&&INK_WAIT[e.id].p})).then(function(){list.forEach(function(e){delete INK_WAIT[e.id]});return elRun(function(){return list.map(elDel)},'Erase strokes',msg)})}
 
 /* ---------- reading a drawing: geometry first ---------- */
 function inkNear(b,p,pad){return p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad}

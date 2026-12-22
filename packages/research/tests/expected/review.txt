@@ -8,5 +8,9 @@ link ["Note \"Audit evidence is thin\"","leads to","Note \"Ask the auditor\""]
 link ["Note \"Ask the auditor\"","","NIST CSF (CSF)"]
 claims 0 left out null
 long backlog 150 {"plans":13} first Confirm the CSF version has done false
+review [true,false]
+overview [true,false]
+rules [true,false]
+settings [true,false]
 saved reviews 2
 errors []
