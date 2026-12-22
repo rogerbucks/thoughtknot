@@ -63,5 +63,6 @@ function exportDialog(scope){
   typeof officeRow==='function'?officeRow(scope):null,
   typeof citeRow==='function'?citeRow(scope):null,
   typeof sendRow==='function'?sendRow(scope):null,
+  typeof ghRow==='function'?ghRow(scope):null,
   h('p',{class:'small mute',text:'To add to a shared Apple Note: Share, choose Notes, then pick the shared note. On the iPhone app, saving a file also opens the share sheet. Trust labels travel with every row, so nothing reads as official unless it is.'})));
 }
