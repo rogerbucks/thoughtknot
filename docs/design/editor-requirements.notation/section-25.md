@@ -324,7 +324,7 @@ controls sheet is a Requirement with section: "25", slice: 10, level: must, rule
 controls sheet -> section 25 : part of
 controls sheet -> test controls sheet : proved by
 
-phone drawing first is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, only the bar's one row may stay beside the drawing. The control sheet must start shut, opened by Controls in the More list or by a panel or details that need it, and shut again by its handle, Escape or closing what opened it. Shut, it must still show a banner, a status or an alert. The diagram types and the ways to show the drawing must sit at the top of the sheet, Draw must wait in the More list while nothing is drawn, and the mini-map must show only while the drawing is bigger than its view (Roger, 22 Dec 2026: chose ""Layout and text first"", from a review where 14% of a phone's card showed the drawing)."
+phone drawing first is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, only the bar's one row may stay beside the drawing. The control sheet must start shut, opened by Controls in the More list or by a panel or details that need it, and shut again by its handle, Escape or closing what opened it. Shut, it must still show a banner, a status or an alert. The diagram types and the ways to show the drawing must sit at the top of the sheet, Draw must wait in the More list while nothing is drawn, and the mini-map must show only while the drawing is bigger than its view, even set to Always (Roger, 22 Dec 2026: chose ""Layout and text first"", from a review where 14% of a phone's card showed the drawing)."
 phone drawing first -> section 25 : part of
 phone drawing first -> test phone drawing first : proved by
 
