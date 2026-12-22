@@ -1,4 +1,4 @@
-choices ["Not stated","One way, from Plan to Test","One way, from Test to Plan","Both ways","No direction","Other: talk it over…"]
+choices ["Not stated","One way, from Plan to Test","One way, from Test to Plan","Both ways","No direction","Other: discuss…"]
 not chosen a | depends on | b | (unset) | my link
 "Plan" depends on "Test". The first needs the second to work or make sense. The person has not set a direction; the label itself reads from the first to the second.
 "Test" sits near "Budget". Direction not stated: this may only be the order they were linked in, so do not assume one.
