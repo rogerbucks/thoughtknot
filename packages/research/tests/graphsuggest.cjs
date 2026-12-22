@@ -22,11 +22,15 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
       // stands in for the ink views, which say what ink means
       .replace(
         'function grInkAll(',
-        `S.inkLinks = {
-          all: () => window.__ink || [],
-          accept: (id, why) => __inkAnswer('accept', id, why),
-          drop: (id, why) => __inkAnswer('drop', id, why),
-        };
+        // the ink views set S.inkLinks later in the load, so the stand-in keeps its place
+        `Object.defineProperty(S, 'inkLinks', {
+          get: () => ({
+            all: () => window.__inkStub || [],
+            accept: (id, why) => __inkAnswer('accept', id, why),
+            drop: (id, why) => __inkAnswer('drop', id, why),
+          }),
+          set: () => {},
+        });
         function grInkAll(`,
       ),
   );
@@ -78,7 +82,7 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
   // one element shows its own, on the map and on the card
   await press('[data-k="n:a4"]');
   console.log('one element', JSON.stringify(await pairs()), '| dashed lines', await p.locator('.gr-hint').count());
-  console.log('based on', JSON.stringify(await all('.gr-sug .ctx-link > .small li')));
+  console.log('based on', JSON.stringify(await all('.gr-sug .ctx-link .ctx-links li')));
   await p.keyboard.press('Escape');
   await settle(p);
 
@@ -153,16 +157,16 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
 
   // ink that joins two elements is suggested first, once per pair, and the ink views keep the answer
   await p.evaluate(() => {
-    window.__ink = [
+    window.__inkStub = [
       { id: 'k1', a: 'a4', b: 'b2', arrow: 'to', why: '', ink: ['s1'] },
       { id: 'k2', a: 'a1', b: 'a2', arrow: 'none', why: 'You drew one ring round these.', ink: ['s2'] },
     ];
     window.__told = [];
     window.__inkAnswer = async (what, id, why) => {
-      const was = __ink;
+      const was = __inkStub;
       __told.push([what, id, why]);
-      window.__ink = was.filter((x) => x.id !== id);
-      return { undo: () => (window.__ink = was) };
+      window.__inkStub = was.filter((x) => x.id !== id);
+      return { undo: () => (window.__inkStub = was) };
     };
     __emit('items');
   });
