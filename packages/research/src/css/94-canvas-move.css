@@ -1,0 +1,6 @@
+/* picked boxes and what can be done with them (89v, 89w) */
+body.ui2 svg.board .note.msel>rect:first-child,body.ui2 svg.board .nd.msel>rect:first-child,body.ui2 svg.board .imgbox.msel>rect:first-child{stroke:var(--tk-accent);stroke-width:2.5;stroke-dasharray:none}
+body.ui2:not(.tk-phone) #tkSign{bottom:88px;left:calc(50% + 34px)}
+/* the resize strips lie over a box's border, so they must not hide it */
+body.ui2 svg.board .drag .rsz{fill:transparent;stroke:none}
+body.ui2 svg.board .drag.sel>.rsz.rb,body.ui2 svg.board .drag.msel>.rsz.rb{fill:var(--tk-accent)}
