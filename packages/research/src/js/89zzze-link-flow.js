@@ -1,6 +1,6 @@
 /* Canvas, flow on a link (spec/40): dots that travel along the line to its arrow. It is a way to show a link, off until
    the person asks. It says nothing new about the two ends, so it never changes the label, the direction or the status. */
-var FLOW = { step: 22, ms: 900, many: 40 };
+var FLOW = { step: 22, ms: 900, many: 150, in: 5 };
 
 /* true when a link shows flow. A link with no arrow has nowhere to flow to, so it stays still. */
 function linkFlow(l) {
@@ -42,22 +42,48 @@ function flowTraced(d) {
     };
   return long ? [half(-1), half(1)] : [];
 }
+/* The two ends of a line, a little further on, under the boxes it joins. A dot then slides out from one box and in
+   under the other, and none blinks on or off at an edge. '' where the line has no plain last point. */
+function flowBeyond(d) {
+  var n = /[a-df-z]/.test(d) ? [] : (d.match(/-?[\d.]+(?:e-?\d+)?/g) || []).map(Number),
+    k = n.length,
+    on = function (x, y, fx, fy) {
+      var far = Math.hypot(x - fx, y - fy);
+      return far ? x + ((x - fx) / far) * FLOW.in + ' ' + (y + ((y - fy) / far) * FLOW.in) : '';
+    };
+  return k < 4 ? ['', ''] : [on(n[0], n[1], n[2], n[3]), on(n[k - 2], n[k - 1], n[k - 4], n[k - 3])];
+}
 /* The dots to lay over a line whose path is d, for heads as linkHeads gives them. With an arrow at both ends they leave
-   the middle for each end. They are drawn for the eye only. */
+   a dot that rests in the middle, for each end. They are drawn for the eye only. */
 function flowPaths(d, heads) {
-  var ways = !heads.from && !heads.to ? [] : heads.from && heads.to ? flowHalves(d) : [d];
-  /* the clock sets where the dots are, so a redraw goes on from the same place and all links keep one beat */
-  var at = -(now() % FLOW.ms);
-  return ways.map(function (w) {
-    return s('path', {
-      class: 'tkflow',
-      d: w,
-      fill: 'none',
-      'aria-hidden': 'true',
-      'pointer-events': 'none',
-      style: 'animation-delay:' + at + 'ms',
-    });
+  if (!heads.from && !heads.to) return [];
+  var end = flowBeyond(d),
+    more = function (path, e) {
+      return e ? path + ' L' + e : path;
+    },
+    both = heads.from && heads.to ? flowHalves(d) : null,
+    ways = both
+      ? both.map(function (w, i) {
+          return more(w, end[i]);
+        })
+      : [more(end[0] ? d.replace(/^M/, 'M' + end[0] + ' L') : d, end[1])],
+    /* the clock sets where the dots are, so a redraw goes on from the same place and all links keep one beat */
+    at = -(now() % FLOW.ms),
+    draw = function (path, cls, style) {
+      return s('path', {
+        class: cls,
+        d: path,
+        fill: 'none',
+        'aria-hidden': 'true',
+        'pointer-events': 'none',
+        style: style,
+      });
+    };
+  var out = ways.map(function (w) {
+    return draw(w, 'tkflow', 'animation-delay:' + at + 'ms');
   });
+  if (both && both[0]) out.push(draw(both[0].split(/ [CL]/)[0] + ' h0.01', 'tkflow-mid', null));
+  return out;
 }
 
 /* ---------- on the canvas ---------- */
@@ -77,7 +103,7 @@ edgeEl = function (a, b, label, cls) {
   );
   return g;
 };
-/* with many of them in view the dots move in fewer, larger steps, so a large canvas stays quick */
+/* with very many in view the dots move 30 times a second in place of every frame, so a large canvas stays quick */
 var flowBoard = boardSvg;
 boardSvg = function () {
   var st = flowBoard.apply(this, arguments),

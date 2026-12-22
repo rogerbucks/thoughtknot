@@ -132,7 +132,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
 - The dots go to the arrow. With an arrow at both ends they leave the middle for each end. A link with no arrow has no
   flow, because nobody said which way it goes. Its flow comes back with its arrow.
 - With less motion, on the device or in Settings, the dots stay and stand still.
-- With more than 40 in view the dots move in larger steps, so a large canvas stays quick.
+- The dots move with every frame of the screen. With more than 150 lines of them in view they move 30 times a second,
+  so a large canvas stays quick.
 - It is only a look. The label, the direction and the status of the link do not change ([02](02-data-model.md)).
 
 ## The right button

@@ -90,7 +90,7 @@ const fs = require('fs');
   const moves = () =>
     p.$eval('#view .tkflow', (e) => {
       const a = getComputedStyle(e);
-      return a.animationName + ' ' + a.animationTimingFunction.replace(/\(.*/, '');
+      return a.animationName + ' ' + a.animationTimingFunction;
     });
 
   console.log('at the start no link flows:', await dots());
@@ -129,7 +129,7 @@ const fs = require('fs');
     'in a drag the dots follow the line',
     await p.$eval('#view .bedge[data-id="l:l1"]', (g) => {
       const f = g.querySelector('.tkflow');
-      return !!f && f.getAttribute('d') === g.querySelector('.edge').getAttribute('d');
+      return !!f && f.getAttribute('d').includes(g.querySelector('.edge').getAttribute('d').slice(1));
     }),
   );
   await p.mouse.up();
@@ -173,7 +173,7 @@ const fs = require('fs');
 
   // many at once move in steps
   await p.evaluate(() => {
-    for (let i = 0; i < 41; i++)
+    for (let i = 0; i < 151; i++)
       __store.boardels['m' + i] = {
         topic: 't1',
         type: 'link',
@@ -185,8 +185,8 @@ const fs = require('fs');
       };
     __emit('boardels');
   });
-  await on('l:m40', 1);
-  console.log('more than 40 at once:', await moves());
+  await on('l:m150', 1);
+  console.log('more than 150 at once:', await moves());
 
   const why = (f) =>
     p.evaluate(
@@ -204,7 +204,7 @@ const fs = require('fs');
     await p.evaluate(() =>
       __flow
         .paths('M0 0 C10 0 20 0 30 0 C40 0 50 0 60 0', { from: true, to: true })
-        .map((d) => [d.split(' ')[0], d.split(' ').pop()].join(' to '))
+        .map((d) => [d.split(' ')[0], d.split(' ').slice(-2).join(' ')].join(' to '))
         .join(' and '),
     ),
   );
