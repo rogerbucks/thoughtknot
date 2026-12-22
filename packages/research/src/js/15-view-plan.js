@@ -42,7 +42,7 @@ function planWhen(r){var row=todoRow(r),st=dueState(row),d=[isoOk(row.start)?day
  return h('div',null,r.when?h('div',{text:r.when}):null,d[0]||d[1]?h('div',{class:'small'+(r.when?' mute':''),text:d[0]&&d[1]?d[0]+' to '+d[1]:d[0]?'From '+d[0]:'Due '+d[1]}):null,st?h('span',{class:'pill '+(st==='overdue'?'bad':'todo'),text:dueWord(row)}):null)}
 /* the Where cell links to the place */
 function whereCell(r){var a=r.at;if(!a||!a.k)return r.where||'';
- var go2=function(){if(a.k==='ws')go('overview');else if(a.k==='page'){openPage(a.id)}else if(a.k==='range'){openPage(a.from)}else if(a.k==='filter'){S.navq=a.q;go('nav')}else if(a.k==='row'){var ps=pagesShowing(a.c);if(ps.length)openPage(ps[0].id);else go('containers')}else openTarget(a.id)};
+ var go2=function(){if(a.k==='ws')go('overview');else if(a.k==='page'){openPage(a.id)}else if(a.k==='range'){openPage(a.from)}else if(a.k==='filter'){S.navq=a.q;go('nav')}else if(a.k==='row'){var ps=pagesShowing(a.c);if(ps.length)openPage(ps[0].id);else go('containers')}else planGoEl(a.id)};
  return h('div',null,h('a',{href:'#',onclick:function(e){e.preventDefault();go2()},text:atLabel(a)}),r.where?h('div',{class:'small mute',text:r.where}):null)}
 function planForm(r,at){
  var ownerList=h('datalist',{id:'planOwners'},Object.keys(S.names).map(function(i){return S.names[i]}).concat(P.map(function(x){return x.owner})).filter(function(x,i,a){return x&&a.indexOf(x)===i}).map(function(n){return h('option',{value:n})}));

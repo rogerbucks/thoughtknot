@@ -27,3 +27,12 @@
 .tk-obsample:hover{background:var(--tk-ground)}
 .tk-obsample:focus-visible{outline:2px solid var(--tk-accent);outline-offset:-2px}
 .sihas p.empty{display:none}
+/* A card and what it is about (45a), and workspace templates (35a) */
+.linkish{border:0;background:none;padding:2px 0;color:var(--link);font:inherit;text-align:left;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.linkish:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.plfrom{margin:2px 0 6px}
+.plabout li{padding:4px 0}
+.pbd.done{background:var(--okbg);color:var(--ok)}
+.plflash{outline:3px solid var(--accent);outline-offset:2px}
+.wtlist li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.wtlist input{flex:1 1 180px;min-width:0}

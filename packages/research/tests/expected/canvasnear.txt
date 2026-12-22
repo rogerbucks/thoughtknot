@@ -3,7 +3,7 @@ the click picks it and opens its bar, clear of it a true
 a click far from everything picks nothing nothing nothing
 near a thin link, the link is shown l:l1
 and picked: l:l1
-its bar: Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Delete
+its bar: Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Show flow, Delete
 a new link has an arrow at end · Arrow on the right
 No arrow: a none b · drawn at neither end
 Arrows on both ends: a both b · drawn at start and end
