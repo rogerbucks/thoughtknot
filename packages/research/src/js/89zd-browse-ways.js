@@ -17,23 +17,28 @@ function brOver(e) {
   return wrap && wrap.querySelector('svg.board');
 }
 function brDragOn(side) {
-  var from = null;
   side.addEventListener('pointerdown', function (e) {
     var b = e.target.closest && e.target.closest('[data-drag]');
     /* a finger scrolls the list; it adds with the + button */
     if (b && e.button === 0 && e.pointerType !== 'touch')
-      from = { id: b.getAttribute('data-drag'), x: e.clientX, y: e.clientY };
+      BR.from = { id: b.getAttribute('data-drag'), x: e.clientX, y: e.clientY };
   });
+}
+/* once, for every time the panel opens */
+(function () {
   window.addEventListener('pointermove', function (e) {
-    if (!from) return;
+    if (!BR.from) return;
     if (!BR.drag) {
-      if (Math.abs(e.clientX - from.x) + Math.abs(e.clientY - from.y) < 6) return;
-      var it = itemById(from.id) || cvRec(from.id);
+      if (Math.abs(e.clientX - BR.from.x) + Math.abs(e.clientY - BR.from.y) < 6) return;
+      var it = itemById(BR.from.id) || cvRec(BR.from.id);
       if (!it) {
-        from = null;
+        BR.from = null;
         return;
       }
-      BR.drag = { id: from.id, ghost: h('div', { id: 'tkBrGhost', text: trunc(it.name || brLine(it.text), 60) }) };
+      /* a picked row takes the other picked ones with it (89zya) */
+      var ids = brPickDrag(BR.from.id),
+        name = ids.length > 1 ? ids.length + ' elements' : trunc(it.name || brLine(it.text), 60);
+      BR.drag = { ids: ids, ghost: h('div', { id: 'tkBrGhost', text: name }) };
       document.body.append(BR.drag.ghost);
       document.body.classList.add('tk-brdrag');
     }
@@ -43,18 +48,20 @@ function brDragOn(side) {
     g.classList.toggle('on', !!brOver(e));
   });
   window.addEventListener('pointerup', function (e) {
-    var d = from && BR.drag;
-    from = null;
+    var d = BR.from && BR.drag;
+    BR.from = null;
     if (!d) return;
     var svg = brOver(e);
     brDropEnd();
     if (!svg) return;
     var p = svgPt(svg, e),
-      z = itemSize({});
-    brAdd(d.id, svg.__c || MAIN, { x: p.x - z.w / 2, y: p.y - z.h / 2 });
+      z = itemSize({}),
+      at = { x: p.x - z.w / 2, y: p.y - z.h / 2 };
+    if (d.ids.length > 1) brAddMany(d.ids, svg.__c || MAIN, at);
+    else brAdd(d.ids[0], svg.__c || MAIN, at);
   });
   var stop = function () {
-    from = null;
+    BR.from = null;
     brDropEnd();
   };
   window.addEventListener('pointercancel', stop);
@@ -68,7 +75,7 @@ function brDragOn(side) {
     },
     true,
   );
-}
+})();
 
 /* ---------- the ways in: the rail, the canvas tools, the phone menu, the command list and the B key ---------- */
 (function () {
@@ -153,6 +160,10 @@ function brDragOn(side) {
   };
   UI_ESC.push(function () {
     if (!brIsOpen()) return false;
+    if (BR.pick) {
+      brPickEnd();
+      return true;
+    }
     brShow(false);
     return true;
   });
