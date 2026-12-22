@@ -235,6 +235,7 @@
     "size": "M",
     "requirements": [
       "mini_map",
+      "mini_map_setting",
       "details_always_visible",
       "details_narrow",
       "quick_info",
@@ -1813,6 +1814,6 @@
   "OB1": {
     "title": "Obsidian on a phone: the drawing first",
     "size": "S",
-    "requirements": ["phone_drawing_first", "type_rail", "mini_map_setting"]
+    "requirements": ["phone_drawing_first", "type_rail"]
   }
 }
