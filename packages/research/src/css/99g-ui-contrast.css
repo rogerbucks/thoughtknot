@@ -1,0 +1,3 @@
+/* muted words on the selection colour take its own text colour: the grey falls just under 4.5 to 1 there */
+@media (hover:hover){body.ui2 .tk-quiet:hover .tk-mute{color:var(--tk-seltext)}}
+body.ui2 .tk-palitem[aria-selected="true"] .tk-mute{color:var(--tk-seltext)}

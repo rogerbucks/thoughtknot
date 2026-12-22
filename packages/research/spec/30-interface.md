@@ -18,6 +18,9 @@ back the classic layout.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): touch targets of at least 44 by 44 pixels here, above the 24 pixel minimum.
 - WCAG 2.2, 2.5.1 Pointer Gestures: every gesture has a single-pointer, visible equivalent.
 - WCAG 2.2, 4.1.2 Name, Role, Value: every icon button has a name and shows pressed and expanded states.
+- WCAG 2.2, 2.5.3 Label in Name: a button's name holds the words and the count shown on it.
+- WCAG 2.2, 2.1.1 Keyboard: a table or picture wider than its place takes the focus, so the arrow keys can scroll it.
+- All WCAG 2.2 A and AA rules that a machine can judge are checked on every view. The check runs on a phone and a desktop, light and dark.
 - WAI-ARIA Authoring Practices 1.2: menu button, dialog and toolbar patterns.
 - Apple Human Interface Guidelines and Material Design 3: controls at the bottom of a phone, within thumb reach.
 
@@ -83,7 +86,8 @@ The app has five jobs. Every other view is reached through search, the command p
 - More views: Orphans, Methods, Evidence, Theses, Blind spots and App docs.
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
-**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
+**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
+([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
 
@@ -151,7 +155,8 @@ Lasso turns off on a phone once it has picked something, so a drag moves the boa
 with one finger or the mouse, also from Fit. A finger that starts on a note pans too, and a tap on a note still opens its
 menu.
 
-On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
+On a desktop a click works as a tap, and Space with a drag pans. The right button held still works as a long-press. Its
+drag is in [40](40-canvas-feel.md).
 
 ### Menus and rings
 
@@ -229,8 +234,8 @@ also works. The order is kept per person on each device.
 **Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
 the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
 
-**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
-command, Ctrl+Z or ⌘Z Undo.
+**Shortcuts** are named in tooltips. On a canvas: V Pointer, N Note, P Draw, I Image, L Connect, T Tools
+and Delete. Anywhere: B Pages and elements, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture

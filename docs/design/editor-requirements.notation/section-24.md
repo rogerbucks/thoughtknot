@@ -103,7 +103,7 @@ note standard -> test notes export : proved by
 note standard -> test notes read : proved by
 
 // the tests that prove them
-test mini map is a Test with proves: "the mini-map appears when the drawing is bigger than its view, outlines the visible part, moves the view on tap and drag in a card and the pane, follows its setting, and shows the whole of a tall or wide drawing", file: packages/obsidian/test/mini-map.test.js, where: repo, status: written
+test mini map is a Test with proves: "the mini-map appears when the drawing is bigger than its view, outlines the visible part, moves the view on tap and drag in a card and the pane, follows its setting, and shows the whole of a tall or wide drawing", file: packages/obsidian/test/mini-map.test.js, where: repo, status: partial
 test space mini map is a Test with proves: "in 2.5D and 3D the mini-map is the whole drawing from above with the floor seen outlined, its near side the narrower; it shows by the setting, marks the picked thing, follows the camera, and a tap or drag on it moves the view there and picks nothing under it", file: "packages/core/test/space-mini-map.test.js, test/space-painters.test.js", where: repo, status: written
 test details open is a Test with proves: "the details panel can stay open beside or below the drawing by a setting, shows the graph summary when nothing is chosen, and goes below the drawing in a narrow card", file: packages/obsidian/test/details-open.test.js, where: repo, status: written
 test quick info is a Test with proves: "pointing, long-press and keyboard focus each open the tooltip with name, kind, first properties, problem count and the first note line, and it never covers the thing", file: packages/obsidian/test/quick-info.test.js, where: repo, status: written

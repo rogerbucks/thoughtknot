@@ -55,8 +55,15 @@ The matrix has two forms. The view offers each one the data supports, and a swit
 
 - **2 × 2.** Things placed by two of their values, one across and one up, with a dashed line at the middle of each axis. Each axis is a field the things share whose values can be ordered. That means numbers, percent, yes or no, and words such as low, medium and high. It also means a choice field's values, in their listed order. It fits when two such fields vary across at least two things.
 - **Quarters.** Each quarter can be given a name, such as "Quick wins". A table under the picture lists each thing, its two values and its quarter.
-- **Moving a thing.** Drag a dot, or focus it and use the arrow keys. Its two values change to match its new place, as one change with Undo. A value keeps its kind: a word snaps to the nearest word, whole numbers stay whole, and yes or no stays yes or no.
-- **Comparison grid.** Things of one kind side by side, one column each, with a row per field they share. It fits when two things of one kind share two fields. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. At most 12 things show at once.
+- **Swap.** One press swaps what is across with what is up. The quarter names turn with it. Picking the field the other axis shows swaps the two as well.
+- **Choosing the axes.** A pair that no thing has both of would show nothing, so the picker says so beside the field. When such a pair is chosen, the view offers pairs that do show something. A chosen axis stays when every value on it becomes the same. When its last value goes, the view says which other field it shows.
+- **Moving a thing.** Drag a dot, or focus it and use the arrow keys. A drag changes only the axis it clearly moved along, so a small slip changes nothing. The new values show during the drag. Escape cancels it. Each move is one change with Undo. A value keeps its kind. A word snaps to the nearest word its kind offers, whole numbers stay whole, and yes or no stays yes or no.
+- **Typing a value.** Select a dot, or press Enter on it, to type its two values.
+- **Things at one spot.** They share one dot that shows how many there are. Select it to list them by name.
+- **Nothing goes missing.** Every thing on the page is either on the matrix or named in the list under it. The list has first the things with no value yet, and selecting one sets it. Then come the kinds that don't have that field at all.
+### Comparison grid
+
+- **What it shows.** Things of one kind side by side, one column each, with a row per field they share. It fits when two things of one kind share two fields. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. At most 12 things show at once.
 - **What it leaves out.** Properties that other views read as structure: conditions and outcomes, next steps and dependencies. A built-in field that holds the same value everywhere, such as the default impact, is left out too.
 
 ## Decision table

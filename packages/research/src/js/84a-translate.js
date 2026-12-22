@@ -121,7 +121,7 @@ function trPanel(id){
  var go=h('button',{class:'btn small',type:'button',text:'Translate',disabled:!S.sample,onclick:function(){var c=add.value;if(!c){toast('Choose a language first.');return}if(n.lang&&trBase(n.lang)===trBase(c)){toast('The note is already in '+trName(c)+'.');return}go.disabled=true;go.textContent='Translating\u2026';run(trRun([trNote(id)],[c],true))}});
  box.append(h('h3',{text:'Languages'}),
   h('div',{class:'frow'},h('label',{class:'small',text:'Written in '}),src),
-  rows.length?h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Language','State','Text',''].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows))):h('p',{class:'small mute',text:'No translations yet.'}),
+  rows.length?scrolls(h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Language','State','Text',''].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows))),'Table: translations'):h('p',{class:'small mute',text:'No translations yet.'}),
   h('div',{class:'frow'},add,go),
   h('p',{class:'small mute',text:S.sample?'Claude\'s translations start as auto, not checked. Only your Confirm marks one verified.':'Claude features are not available in this view. You can still add a translation by hand with Edit.'}));
  return box;
