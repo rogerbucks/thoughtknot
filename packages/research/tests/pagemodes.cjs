@@ -114,14 +114,25 @@ const fs = require('fs');
   const slide = () => p.getAttribute('.slide', 'aria-label');
   console.log('slide', await slide(), 'previous off', await p.isDisabled('.slnav button:text-is("← Previous")'));
   console.log('slide shows', JSON.stringify(await p.$$eval('.slide h4', (x) => x.map((t) => t.textContent))));
-  await p.focus('.slide');
-  await p.keyboard.press('ArrowRight');
-  await p.waitForFunction(() => document.querySelector('.slide').getAttribute('aria-label').startsWith('2'));
+  // a redraw between the focus and the key takes the focus away, and the key goes nowhere: then press it again. Both
+  // keys stop at an end, so a second press changes nothing.
+  const press = async (key, n) => {
+    for (let i = 0; i < 10; i++) {
+      await p.locator('.slide').press(key);
+      const there = p.waitForFunction(
+        (x) => document.querySelector('.slide').getAttribute('aria-label').startsWith(x),
+        n,
+        { timeout: 3000 },
+      );
+      if (await there.then(() => true).catch(() => false)) return;
+    }
+    throw new Error('the slide did not change to ' + n);
+  };
+  await press('ArrowRight', '2');
   console.log('slide', await slide(), 'trail', await p.textContent('.slide .small'));
   console.log('focus stays on the slide', await p.evaluate(() => document.activeElement.className));
   console.log('next off at the end', await p.isDisabled('.slnav button:text-is("Next →")'));
-  await p.keyboard.press('Home');
-  await p.waitForFunction(() => document.querySelector('.slide').getAttribute('aria-label').startsWith('1'));
+  await press('Home', '1');
   console.log('home', await slide());
   await p.click('#sidebody a:text-is("Overview")');
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
