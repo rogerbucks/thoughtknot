@@ -137,7 +137,7 @@ export class GraphView extends Lifecycle {
       toggleSource: (b) => this.source.toggle(b),
       export: () => this.o.exporting && toggleExportForm(root, { ...this.o.exporting, paths: played(this.o) }),
     });
-    const { editing, source } = placed;
+    const { editing, source, more } = placed;
     this.spaces.bar(placed.space, this.o.graph, placed.types.rail, (x, y) => this.aids?.stage?.turnBy(x, y));
     this.editButton = placed.editButton;
     if (this.editButton) {
@@ -178,7 +178,7 @@ export class GraphView extends Lifecycle {
     if (this.o.writeView) this.maker = new ViewMaker(tools, this.o); // a view made by tapping, while edited (§7)
     if (this.o.editing) this.adder = new AddThing(tools, this.o); // a thing added from its text, while edited (§5)
     const card = { svg: () => this.svg, drawn: () => this.drawn, taps: this.taps, zoom: () => this.zoom };
-    this.sketcher = sketchOn(tools, this.o, { ...card, readOnly: this.readOnly, details: () => this.details });
+    this.sketcher = sketchOn(tools, this.o, { ...card, readOnly: this.readOnly, details: () => this.details, more });
     const view = this.o.view;
     const writes: HTMLElement[] = view
       ? renderViewStrip(root, view, () => this.sel.shownNow(this.zoom.view(), this.details.selectedKey()))
