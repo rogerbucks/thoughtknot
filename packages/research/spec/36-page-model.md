@@ -80,7 +80,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
   blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
 - **Edit in place.** Every view edits what it shows. Click a line, or press Enter on it, to edit it there. Enter or
   clicking away saves, and Escape puts the words back. The ⋯ beside it opens the details for everything else.
-- **Outline editing.** Page, section, item and note lines edit in place. An item with a card body has a ▸ that shows
+- **Outline editing.** Page, section, item and note lines edit in place. A part shows under its parent. An item with a card body has a ▸ that shows
   its headings. Show everything lists every block, and heading and text blocks edit in place too.
 - **Kanban editing.** A Kanban card's words edit in place, in the Kanban view and on the canvas. A drag that starts
   on the words still moves the card.
