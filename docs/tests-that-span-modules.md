@@ -964,8 +964,8 @@ after a module nor listed here, and on a listed file that is missing.
   session link, and a test seen failing first. It also covers the workflow that checks this, and the template.
 - `test/repository-scans.test.js` — the source scans behind the one network exception. The AI send module is found
   however it is imported, and Obsidian's `request(` is taken for a request. Every timer and event is found.
-- `test/repository-walk.test.js` — the repository walk the convention tests share. An entry that is gone by the
-  time the walk reaches it, such as a build's part file, is listed and does not fail the walk.
+- `test/repository-walk.test.js` — the repository walk the convention tests share. A build may rename a part file
+  while the walk runs. An entry gone by the time it is reached is listed and does not fail the walk.
 
 ## What CI runs for a change
 

@@ -1,5 +1,5 @@
-// The repository walk the convention tests share. Builds run beside the tests and rename their part files, so an
-// entry can be gone by the time the walk reaches it.
+// The repository walk the naming and layout checks share (naming_conventions). Builds run beside the tests and
+// rename their part files, so an entry can be gone by the time the walk reaches it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

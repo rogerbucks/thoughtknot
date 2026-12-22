@@ -25,8 +25,8 @@ export function walk(rel) {
   });
 }
 
-// The listing already says what each entry is, so a file another job renames or removes meanwhile, such as a build's
-// part file, cannot fail the walk. Only a link is looked up, and one that leads nowhere counts as a file.
+// The listing already says what each entry is. So a file another job renames meanwhile, such as a build's part file,
+// cannot fail the walk. Only a link is looked up, and one that leads nowhere counts as a file.
 function isFolder(entry, child) {
   if (!entry.isSymbolicLink()) return entry.isDirectory();
   try {
