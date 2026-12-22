@@ -14,7 +14,7 @@ function orFind(){
  var broken=[];
  EL.filter(function(e){return e.type==='link'&&(!(item[e.from]||el[e.from])||!(item[e.to]||el[e.to]))}).forEach(function(e){broken.push({k:'els',o:e,label:'Canvas link "'+(e.label||'link')+'"',why:'one end is gone'})});
  R.filter(function(r){return !item[r.from]||!item[r.to]}).forEach(function(r){broken.push({k:'rels',o:r,label:'Relationship "'+(r.label||'relates to')+'"',why:'one end is gone'})});
- LY.filter(function(l){return !item[l.item]||(l.container&&l.container!=='main'&&!cn[l.container])}).forEach(function(l){broken.push({k:'lay',o:l,label:'Position of '+(item[l.item]?nameCode(itemById(l.item)):'a deleted element'),why:item[l.item]?'its section is gone':'its element is gone'})});
+ LY.filter(function(l){return !(item[l.item]||el[l.item])||(l.container&&l.container!=='main'&&!cn[l.container])}).forEach(function(l){broken.push({k:'lay',o:l,label:'Position of '+(item[l.item]?nameCode(itemById(l.item)):el[l.item]?'a note':'a deleted element'),why:item[l.item]||el[l.item]?'its section is gone':'its element is gone'})});
  CM.filter(function(c){return c.target&&!all[c.target]&&!c.pin}).forEach(function(c){broken.push({k:'cms',o:c,label:'Comment "'+trunc(c.text||'',50)+'"',why:'what it was on is gone'})});
  var loose=CN.filter(function(c){return !on[c.id]}).map(function(c){var n=EL.filter(function(e){return e.container===c.id&&e.type==='note'}).length;return {k:'cns',o:c,label:c.name,why:(VIEWKINDS[c.kind]||c.kind)+(c.kind==='board'?', '+n+' note'+(n===1?'':'s'):'')}});
  var placed={};LY.forEach(function(l){if(l.container&&on[l.container])placed[l.item]=1});
@@ -32,7 +32,7 @@ function orDelOps(list){
  var seen={},ops=[];function add(k,o){var key=k+'|'+o.id;if(seen[key])return;seen[key]=1;var p=storePath(COLL[k],o._home)+'/'+o.id;ops.push({del:p,undo:{set:p,data:bare(o)}})}
  list.forEach(function(x){
   if(x.k==='items'){R.forEach(function(r){if(r.from===x.o.id||r.to===x.o.id)add('rels',r)});LY.forEach(function(l){if(l.item===x.o.id)add('lay',l)});EL.forEach(function(e){if(e.type==='link'&&(e.from===x.o.id||e.to===x.o.id))add('els',e)});CM.forEach(function(c){if(c.target===x.o.id)add('cms',c)})}
-  if(x.k==='cns'){EL.forEach(function(e){if(e.container===x.o.id)add('els',e)});LY.forEach(function(l){if(l.container===x.o.id)add('lay',l)});CM.forEach(function(c){if(c.target===x.o.id)add('cms',c)})}
+  if(x.k==='cns'){noteKeepOps(x.o.id).forEach(function(op){var r=gwPathRec(op.upd||op.del);seen[(op.upd?'els':'lay')+'|'+r.id]=1;ops.push(op)});EL.forEach(function(e){if(e.container===x.o.id)add('els',e)});LY.forEach(function(l){if(l.container===x.o.id)add('lay',l)});CM.forEach(function(c){if(c.target===x.o.id)add('cms',c)})}
   add(x.k,x.o);
  });
  return ops;

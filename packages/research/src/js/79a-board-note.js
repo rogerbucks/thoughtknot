@@ -28,9 +28,9 @@ function bnBoards(scope,opts){opts=opts||{};var left=0;
    var l=layOf(it.id,c)||S.tmpPos[lkey(it.id,c)],z=itemSize(l);if(!l){l=freeSlot(taken,null)}
    var b={x:l.x,y:l.y,w:z.w,h:z.h};taken.push(b);var st=it.status||'not checked';
    add(it,'Card',b,it.name+'\n'+(it.kind||'item')+' \u00b7 '+st,{'official':'green','my link':'blue'}[st]||'orange',{status:st})});
-  EL.forEach(function(e){if(e.type!=='note'||!inC(e,c))return;
+  EL.forEach(function(e){if(!noteOn(e,c))return;var at=boxOf(e.id,c);
    if((e.itemIds||[]).concat(e.itemId?[e.itemId]:[]).some(function(x){return bnHeld(itemById(x),opts.keepHeld)})){left++;return}
-   add(e,'Sticky',{x:e.x||0,y:e.y||0,w:noteW(e),h:noteBoxH(e)},trunc(str(e.text),600),e.by==='claude'?'cyan':undefined,e.by==='claude'?{by:'claude'}:{})});
+   add(e,'Sticky',{x:at.x||0,y:at.y||0,w:noteW(e),h:noteBoxH(e)},trunc(str(e.text),600),e.by==='claude'?'cyan':undefined,e.by==='claude'?{by:'claude'}:{})});
   groupsIn(c).forEach(function(g){var gb=groupBox(g,c);if(gb)add(g,'Frame',gb,g.name||g.label||'Group')});
   var link=function(f,t,label){if(ids[f]&&ids[t])out.connectors.push({from:ids[f],to:ids[t],label:label||''})};
   R.forEach(function(r){link(r.from,r.to,relLabel(r)+(r.status==='official'?'':' (not checked)'))});

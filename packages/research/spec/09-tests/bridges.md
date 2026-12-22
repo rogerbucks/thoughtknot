@@ -1,0 +1,8 @@
+- An item here pairs with one in the person's other workspace that has the same name or shares two rare words
+- one shared word is not enough, and samples, notes held from Obsidian and other people's workspaces are left out
+- a client's workspace shows only in that client's work
+- Ask names the other workspace, Turn down keeps no name from it, and Open goes there
+- each claim on the canvas carries its confidence, what holds it back, Shaken or its verdict in words
+- a note carries the tag of its weakest claim, and a plain note or item has none
+- reopening the broken assumption clears Shaken
+- a shared workspace gets no pairs and says why.
