@@ -1,4 +1,4 @@
-/* ---------- PowerPoint with the same slides (spec/47). ----------
+/* ---------- PowerPoint with the same slides (spec/53). ----------
    The file of a page has the slides its Slides view shows. They are always wide and cut to fit. The deck is made inside
    the export (34), after what may not leave the app is taken out. The title slide, the citations and the references
    stay as the export makes them. */

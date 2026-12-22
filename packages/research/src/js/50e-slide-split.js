@@ -1,4 +1,4 @@
-/* ---------- a page cut into slides that fit the screen (spec/47) ----------
+/* ---------- a page cut into slides that fit the screen (spec/53) ----------
    The page's reading order (50c) flows onto slides of one fixed size. A slide starts at each section. It fills until
    the next piece no longer fits, so text never shrinks and nothing is lost below the edge. A group, a note or an item
    that fits on one slide stays whole. A long table goes on with its header repeated. The fit is measured on a hidden

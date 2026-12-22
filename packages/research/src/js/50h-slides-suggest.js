@@ -1,4 +1,4 @@
-/* ---------- Claude's suggestion for the slides (spec/47) ----------
+/* ---------- Claude's suggestion for the slides (spec/53) ----------
    Only on request. Claude reads the page's words and proposes where each slide starts, a title that states its point,
    and what to leave off. It shows as a preview. Nothing is saved until a person presses Use this, and then it is one
    change with Undo. The page's own words never change. Content from an Obsidian vault stays out (spec/19). */

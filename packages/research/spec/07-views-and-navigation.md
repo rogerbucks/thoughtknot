@@ -93,7 +93,7 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
 - **Slides** shows the page and each sub-page in tree order (depth first, six levels) as slides that fit the screen
-  ([47](47-slides.md)). Document shows everything in full on one page; Slides is for showing it a screen at a time.
+  ([53](53-slides.md)). Document shows everything in full on one page; Slides is for showing it a screen at a time.
 - The slide reached is kept for each page until the app is reloaded.
 - **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
   sub-pages themselves. The outer ring holds items outside the page that a relation links to.

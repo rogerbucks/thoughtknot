@@ -1,4 +1,4 @@
-/* ---------- the Slides view (spec/47) ----------
+/* ---------- the Slides view (spec/53) ----------
    One slide large, the whole deck small below it. A press on something on the slide picks it. The bar under the slide
    then starts a slide there, joins it to the slide before, or leaves it off. These change only Slides, for everyone
    who opens the page, each with Undo. The words are the page's own, so Edit changes them in every view. */

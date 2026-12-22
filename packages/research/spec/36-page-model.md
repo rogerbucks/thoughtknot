@@ -151,7 +151,7 @@ branch is a view choice for one person and changes no data.
 Current build: Document is built ([41](41-finding-things.md)) and a page's order can be changed there. Document,
 Outline and Slides read the same order. It is each placement's `at`, a number, so a move writes one record when there
 is room. What sits in no group is read first, then each group. Outline is still one open list of names. Slides keeps a
-layout for each cut, slide title and thing left off ([47](47-slides.md)).
+layout for each cut, slide title and thing left off ([53](53-slides.md)).
 
 ## The Inbox workspace
 
