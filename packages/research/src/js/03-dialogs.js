@@ -15,7 +15,7 @@ function formEl(fields,submit,onSubmit){
   else inp=h('input',{id:id,type:fd.type||'text'});
   if(fd.type==='check')inp.checked=!!fd.value;else if(fd.value!=null)inp.value=fd.value;
   if(fd.placeholder)inp.placeholder=fd.placeholder;
-  inputs[fd.id]=inp;
+  inputs[fd.id]=inp;if(fd.type==='select')talkField(inp,fd,fields,inputs);
   f.append(fd.type==='check'?h('label',{class:'chk',for:id},inp,fd.label):h('div',{class:'fld'},h('label',{for:id,text:fd.label}),inp,fd.hint?h('small',{text:fd.hint}):null));
  });
  var msg=h('p',{class:'ferr',role:'alert'});
