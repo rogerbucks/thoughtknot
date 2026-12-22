@@ -157,10 +157,11 @@ function elmSetParent(id, parentId) {
   if (parentId) f.at = elmKids(parentId).length;
   return gw.patch(c, id, f, { by: 'you', why: parentId ? 'Put inside' : 'Take out' });
 }
-/* a new part of the same kind as its parent, or a note when the parent has no kind */
-function elmAddPart(parentId, text, more) {
+/* a new part's record, ready to save, or null when the parent is gone.
+ A part has its parent's kind, or is a note when the parent has none. */
+function elmPartRec(parentId, text, more) {
   var par = partRec(parentId);
-  if (!par) return Promise.reject(new Error('That element is gone.'));
+  if (!par) return null;
   var id = uid(),
     at = elmKids(parentId).length,
     item = !!recNow('items', parentId),
@@ -182,8 +183,13 @@ function elmAddPart(parentId, text, more) {
           by: 'you',
         };
   Object.assign(rec, { parent: parentId, at: at, createdAt: now() }, more || {});
-  return gw.put(item ? 'items' : 'boardels', id, rec, { by: 'you', why: 'Add a part' }).then(function () {
-    return id;
+  return { c: item ? 'items' : 'boardels', id: id, rec: rec };
+}
+function elmAddPart(parentId, text, more) {
+  var p = elmPartRec(parentId, text, more);
+  if (!p) return Promise.reject(new Error('That element is gone.'));
+  return gw.put(p.c, p.id, p.rec, { by: 'you', why: 'Add a part' }).then(function () {
+    return p.id;
   });
 }
 

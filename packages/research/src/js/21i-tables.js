@@ -55,6 +55,7 @@ function tblCheckCell(col, v) {
   if (col.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) bad();
   if (col.type === 'select' && (col.options || []).indexOf(v) < 0) bad();
   if (/^(text|item)$/.test(col.type) && (typeof v !== 'string' || v.length > 2000)) bad();
+  if (col.type === 'long' && (typeof v !== 'string' || v.length > 20000)) bad();
 }
 function tblCheck(w) {
   if (w.kind === 'del' || (w.c !== 'items' && w.c !== 'boardels')) return;

@@ -62,6 +62,10 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
+- **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
+  shows a value kept in the card's fields, so every view reads it the same way. Long text is a field type.
+- **Block addresses.** Each block has a permanent address, the card id, "#" and the block id. Moving or editing
+  blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
 
 ### Trust, dates and other rules
 
