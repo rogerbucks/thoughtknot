@@ -24,7 +24,13 @@ gw.schema('livelists', function (o, partial) {
   return o;
 });
 gw.cascade('pages', function (id) {
-  return (S.lls || []).filter(function (l) { return l.page === id; }).map(function (l) { return ['livelists', l.id]; });
+  return (S.lls || [])
+    .filter(function (l) {
+      return l.page === id;
+    })
+    .map(function (l) {
+      return ['livelists', l.id];
+    });
 });
 
 /* the query words. kind:standard  status:"not checked"  #cloud  -#draft  due<2027-03-01  owner=Ana  plain words.
@@ -106,8 +112,20 @@ function llPool(ll) {
       };
     };
   var pool = (S.items || []).filter(mine).map(as('items'));
-  pool = pool.concat((S.els || []).filter(function (e) { return e.type === 'note' && mine(e); }).map(as('boardels')));
-  pool = pool.concat((S.pgs || []).filter(function (p) { return mine(p) && String(p.name || '').charAt(0) !== '.'; }).map(as('pages', { kind: 'page' })));
+  pool = pool.concat(
+    (S.els || [])
+      .filter(function (e) {
+        return e.type === 'note' && mine(e);
+      })
+      .map(as('boardels')),
+  );
+  pool = pool.concat(
+    (S.pgs || [])
+      .filter(function (p) {
+        return mine(p) && String(p.name || '').charAt(0) !== '.';
+      })
+      .map(as('pages', { kind: 'page' })),
+  );
   if (ll.scope !== 'page' && ll.scope !== 'subpages') return pool;
   var pages = [ll.page].concat(ll.scope === 'subpages' ? llSubpages(ll.page) : []),
     onPage = {};
@@ -258,7 +276,7 @@ function llGrid(ll) {
   var rows = llRows(ll),
     cols = llCols(ll, rows);
   if (!rows.length) return h('p', { class: 'empty', text: 'No rows match. Change the query or the scope.' });
-  return h(
+  var grid = h(
     'table',
     { class: 'tbl llgrid' },
     h(
@@ -276,29 +294,35 @@ function llGrid(ll) {
     h(
       'tbody',
       null,
-      capRows('live:' + (ll.id || ''), rows, function (x) {
-        return h(
-          'tr',
-          { 'data-id': x.o.id },
-          h(
-            'td',
-            null,
-            h('input', {
-              type: 'checkbox',
-              checked: !!LL.picked[x.o.id],
-              'aria-label': 'Pick ' + (x.o.name || x.o.text || 'row'),
-              onchange: function (e) {
-                LL.picked[x.o.id] = e.target.checked;
-              },
+      capRows(
+        'live:' + (ll.id || ''),
+        rows,
+        function (x) {
+          return h(
+            'tr',
+            { 'data-id': x.o.id },
+            h(
+              'td',
+              null,
+              h('input', {
+                type: 'checkbox',
+                checked: !!LL.picked[x.o.id],
+                'aria-label': 'Pick ' + (x.o.name || x.o.text || 'row'),
+                onchange: function (e) {
+                  LL.picked[x.o.id] = e.target.checked;
+                },
+              }),
+            ),
+            cols.map(function (k) {
+              return llCell(x, k, rows);
             }),
-          ),
-          cols.map(function (k) {
-            return llCell(x, k, rows);
-          }),
-        );
-      }, cols.length + 1),
+          );
+        },
+        cols.length + 1,
+      ),
     ),
   );
+  return [growCount(rows), grid];
 }
 function llForm(ll) {
   var name = h('input', { id: 'llname', value: ll.name || '', placeholder: 'Name', 'aria-label': 'Live list name' }),

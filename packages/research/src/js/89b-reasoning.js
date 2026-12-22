@@ -97,7 +97,7 @@ function claimRow(c,memo){var e=effLevel(c.id,memo),fs=foundations(c.id),pr=c.ve
    pr?h('div',{class:'small cprop'},'Claude proposes '+(VERDICTS[c.kind].filter(function(x){return x[0]===pr.state})[0]||[0,pr.state])[1]+(pr.why?': '+pr.why:''),' ',btn('Review',function(){settleForm(c,pr)})):null),
   td(h('div',{class:'acts'},btn('Rests on\u2026',function(){restForm(c)}),btn(settled(c)?'Reopen':'Settle',function(){settled(c)?settleForm(c,{state:c.kind==='thesis'?'open':'held'}):settleForm(c)}))))}
 function claimTable(list,memo){return tbl(['Ref','Statement','Confidence','Working confidence','Rests on','Verdict',''],list.map(function(c){return claimRow(c,memo)}))}
-function warnList(title,list,say){return list.length?h('div',{class:'cwarn'},h('b',{text:title+' ('+list.length+')'}),h('ul',null,list.slice(0,10).map(function(x){return h('li',{text:say(x)})}))):null}
+function warnList(title,list,say){return list.length?h('div',{class:'cwarn'},h('b',{text:title+' ('+list.length+')'}),fullList(title,h('ul',null,growList('warn:'+title,list,function(x){return h('li',{text:say(x)})})))):null}
 regView('claims',{label:'Theses'});
 VIEWS.claims=function(){
  if(!T)return noTopic();var memo={},root=h('div',{class:'stack'}),open=function(k){return claims(k).filter(function(c){return !settled(c)})},done=claims().filter(settled);

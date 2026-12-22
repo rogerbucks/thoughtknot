@@ -32,7 +32,7 @@ People can comment on the board itself, on a page, and on any element (item, not
 
 ## Preview popup
 
-- With a mouse, resting on a comment for about 0.2 s shows a popup: title, where it is, the last three open comments (author and text), Open thread and Resolve. It closes about 0.3 s after the pointer leaves both the comment and the popup, on Escape, or on a press elsewhere.
+- With a mouse, resting on a comment for about 0.2 s shows a popup: title, where it is, every comment of the thread (author and text), Open thread and Resolve. A long thread scrolls, starting at the newest, and a resolved comment says so. It closes about 0.3 s after the pointer leaves both the comment and the popup, on Escape, or on a press elsewhere.
 - With touch or a pen, pressing and holding for 0.5 s without moving more than 10 px shows the same popup. The release that ends a long-press opens nothing else. The browser's own long-press menu is suppressed on comments.
 - With a keyboard, focusing a comment shows the popup; Enter or Space opens the thread; Escape closes the popup.
 - The popup stays inside the window: below the comment, or above it when there is no room.

@@ -189,13 +189,13 @@ function healthPanel(){if(!T)return;var r=vocabHealth(T),v=vhOf(T),re=function()
   v.fixes.length?h('div',null,h('h3',{text:'Proposed fixes ('+v.fixes.length+')'}),h('ul',{class:'vpick'},v.fixes.map(function(f){
    return h('li',{'data-fix':f.type},h('div',null,h('b',{text:vhText(f)})),f.why?h('div',{class:'small',text:'Why: '+f.why}):null,h('div',{class:'small mute',text:(f.by==='claude'?'Claude':f.by==='check'?'The check':'You')+', not checked'}),
     h('div',{class:'acts'},talkActs([{label:'Confirm',cls:'primary',run:guard(function(){return applyFix(f.id,T).then(re)})},{label:'Reject',run:guard(function(){return rejectFix(f.id,T).then(re)})}],function(){return {key:'fix'+f.id,title:vhText(f),about:'Proposed vocabulary fix, not checked',details:['Why: '+(f.why||'')]}})))}))):null,
-  sigs.map(function(x){var s=x[0],fs=x[1];return h('div',null,h('h3',{text:s[1]+' ('+fs.length+')'}),h('ul',{class:'vpick'},fs.slice(0,40).map(function(f){
-   return h('li',{'data-sig':f.sig},h('span',{text:f.text}),f.growing?h('span',{class:'pill warn',text:'growing'}):null,h('div',{class:'acts'},
+  sigs.map(function(x){var s=x[0],fs=x[1];return h('div',null,h('h3',{text:s[1]+' ('+fs.length+')'}),h('ul',{class:'vpick'},growList('health:'+s[0],fs,function(f){
+   return h('li',{'data-sig':f.sig},h('span',{text:f.text}),f.names?fullList('Not linked yet',h('ul',{class:'small'},growList('names:'+f.key,f.names,function(x){return h('li',{text:x})}))):null,f.growing?h('span',{class:'pill warn',text:'growing'}):null,h('div',{class:'acts'},
     f.fix?btn('Suggest fix',guard(function(){return proposeFixes([vhFixArgs(f.fix)],'check',T).then(function(res){if(res.errors.length)toast(res.errors[0]);re()})})):null,
     f.key.indexOf('cross:')===0&&typeof crosswalkPanel==='function'?btn('Crosswalk',function(){crosswalkPanel(f.vocab,f.also)}):null,f.act?btn(f.act.label,f.act.run):null,
     btn('Dismiss',guard(function(){return dismissFinding(f.key,T).then(re)}))))})))}),
   clear.length?h('p',{class:'small mute',text:'Nothing found for: '+clear.join(', ')+'.'}):null,
-  v.applied.length?h('details',null,h('summary',{text:'Applied fixes ('+v.applied.length+')'}),h('ul',{class:'vpick'},v.applied.slice().reverse().slice(0,30).map(function(a){return h('li',{class:'small',text:a.text+' \u2013 proposed by '+(a.by==='claude'?'Claude':a.by==='check'?'the check':'you')+', confirmed '+new Date(a.at).toISOString().slice(0,10)})}))):null))}
+  v.applied.length?h('details',null,h('summary',{text:'Applied fixes ('+v.applied.length+')'}),h('ul',{class:'vpick'},growList('applied',v.applied.slice().reverse(),function(a){return h('li',{class:'small',text:a.text+' \u2013 proposed by '+(a.by==='claude'?'Claude':a.by==='check'?'the check':'you')+', confirmed '+new Date(a.at).toISOString().slice(0,10)})}))):null))}
 /* the check's own suggestions name concepts by id, which vhFind accepts */
 function vhFixArgs(fx){return fx.type==='merge'?{type:'merge',keep:fx.keep,drop:fx.drop,why:'Same word written two ways, or nearly the same definition.'}:{type:fx.type,word:fx.word,definition:fx.definition,why:'Used in this workspace but not defined.'}}
 /* reached from Master data and from the Library */

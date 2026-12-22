@@ -1,4 +1,14 @@
-first open 200 | Show 200 more (250 not shown)
-after one more 400 | Show 50 more (50 not shown)
-after all 450 |
+heading Frameworks and sources (450)
+first open 200 | rows a screen reader is told of 451
+after scrolling to the end 400
+after a redraw 400
+for the browser's find 450 | left 0
+navigator Elements (450) | 200
+navigator, printed 450
+finder 41 | Ask Claude: frameworkClaude plans it, you confirm
+Ask Claude in sight true
+60 down 1 | in sight true
+blind spots 450 | drawn 200 | tab stop 0
+comparison grid true | 450 things side by side
+more buttons anywhere 0
 errors none

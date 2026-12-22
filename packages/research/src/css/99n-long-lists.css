@@ -1,0 +1,8 @@
+/* Long lists: the mark at the end of a list that is still growing, and the boxes that hold a full list */
+.growend{list-style:none}
+.growend,.growend td{height:1px;padding:0!important;border:0!important}
+.fulllist{max-height:260px;overflow:auto}
+#cmpop .cmall{max-height:min(320px,50dvh)}
+.tk-palist .tk-palitem{flex-shrink:0}
+.tk-palist .tk-palask{position:sticky;bottom:0;background:var(--tk-surface)}
+.tk-palist .tk-palask[aria-selected="true"]{background:var(--tk-sel)}

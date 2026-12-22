@@ -63,8 +63,10 @@ into sight. Every match of the search words is marked too, in text and on boards
 match. A bar at the top says what is marked and how many marks this page holds. The marks stay across views until Clear,
 Escape or a new search.
 
-**Long tables.** A table with more than 200 rows shows the first 200. A button under them shows the next 200 and
-says how many rows are not shown yet. Search still finds every row.
+**Long lists.** A list or table with more than 200 rows draws the first 200. It adds the rest by itself as its
+end comes near the screen. No button is needed, and the heading or a line above has the full count. A redraw keeps the
+rows that were drawn. Printing, the browser's own find on a computer and search marks draw every row first. A screen
+reader is told each row's place and the full count.
 
 ## Standards that apply
 

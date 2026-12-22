@@ -376,6 +376,35 @@ test('views and Claude tools are added through the registry, never by editing a 
 });
 
 // Styles live in src/css, one file per area or module. The style tags still made in code may only go away.
+test('nothing is held back: no "show more" button, no "and N more", and no list cut short (spec/30)', () => {
+  // Use growList or capRows (10b-long-lists.js): the list shows everything and draws the rest as the person scrolls.
+  // These modules are being changed by other open work. Take a name off once its list grows by itself; never add one.
+  const WAITING = ['55c-matrix-tray.js', '89zb-browse.js', '89zc-browse-panel.js'];
+  const banned = [
+    [/\b(?:show|load|view|see) (?:more|all (?:'|\d)|the rest|the next)\b/i, 'a button for the rest'],
+    [/\+ ?['"`] ?more(?: (?:not|are|left|hidden)\b[^'"`]*)?[.)]?['"`]/i, 'a count of what is missing'],
+    [
+      /\bshowing the first\b|\b(?:rows|items|notes|things) not shown\b|['"`][^'"`]*\(?['"`] ?\+ ?\w+ ?\+ ?['"`] not shown/i,
+      'a list cut short',
+    ],
+    [
+      /\.slice\(0, ?(?:[1-9]\d+|[4-9]|[A-Z][A-Z_]+)\) ?\.map\(function ?\(\w+(?:, ?\w+)?\) ?\{ ?return h\(/,
+      'a list cut short in silence',
+    ],
+  ];
+  const found = [];
+  for (const f of readdirSync(join(HERE, 'src/js')).filter((f) => !WAITING.includes(f))) {
+    const code = readFileSync(join(HERE, 'src/js', f), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, ' ')
+      .replace(/\s+/g, ' ');
+    for (const [re, what] of banned) {
+      const m = re.exec(code);
+      if (m) found.push(`${f}: ${what}: ${code.slice(Math.max(0, m.index - 40), m.index + 60)}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});
+
 test('styles live in src/css, and no new module makes its own style tag', () => {
   const OLD_STYLE_TAGS = [
     '37-box-edit.js',

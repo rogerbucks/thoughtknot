@@ -13,7 +13,7 @@ The owner asked for a recycle bin and for version history with comparison. Nothi
 - Deletes made together form one entry, such as a note with its links, or a whole workspace. A change of many records keeps its copies inside the same journaled change ([12](12-integrity-and-security.md)), so a change cut off midway leaves no stray copies.
 - A move is not a delete. Sharing, making private, splitting and merging put no copies in the bin.
 - A position on a board goes into the bin only with the element or block it places.
-- The Recycle bin view lists every workspace's deletions, newest first, with who deleted them, when, the activity and how many days are left.
+- The Recycle bin view lists every workspace's deletions, newest first, with who deleted them, when, the activity and how many days are left. An entry with several records lists each of them by name.
 - It is reached through search and the command palette, like other views outside the five jobs.
 - Restore puts a whole entry back as one journaled change, with Undo. A record whose workspace was also deleted brings the workspace back with it.
 - A restored record is official only if its Confirm stamp came back with it, the same rule as restoring a backup ([18](18-backup-and-restore.md)).
