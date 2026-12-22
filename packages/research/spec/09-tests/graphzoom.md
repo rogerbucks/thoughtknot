@@ -1,0 +1,9 @@
+- Graph has four steps, from the whole workspace to one idea; plus goes closer and minus shows more, and each stops at its end
+- one step out adds the pages that link here and the sub-pages, and says which elements link only to other pages
+- the whole workspace shows every page and what is on no page
+- a group folds and opens in place at any step
+- a page's card lists its links to other groups and opens the page
+- one idea shows every element of the groups it touches, moves to the next one pressed, and Escape goes back to the page
+- Ctrl and the wheel take one step
+- the Blocks look has the same steps
+- a phone shows minus, the step's name and plus, with no sideways scroll and no page errors.

@@ -57,6 +57,7 @@ function draw(){
  if(S.view==='nav'&&ae&&ae.id==='navq')return;
  if(S.view==='search'&&ae&&ae.id==='srchq')return;
  if(ae&&ae.id==='sideq'&&S.view!=='map'&&S.view!=='pages'){drawSide();return}
+ if(grKeep())return;
  var y=window.scrollY,root=$('#view');root.replaceChildren(VIEWS[S.view]());window.scrollTo(0,y);
  document.title='ThoughtKnot';drawSide();
  if(S.loaded.topics)syncHash();S.fromHash=false;

@@ -14,8 +14,9 @@ back under ["Threats"]
 modes ["Canvas","Document","Outline*","Slides","Graph"]
 outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
 container sections gone true
-graph says Security: 2 items inside, 1 sub-page, 1 linked item outside
-graph nodes ["C1 Access control","R1 Data breach","Threats","D1 Vendor contract","Security"]
+graph says 1 element, 0 links
+graph elements ["Access control"]
+sub-pages ["Threats"]
 links out ["C1 Access control → is required by → D1 Vendor contract (on Suppliers)"]
 slide 1 of 2: Controls previous off true
 slide shows ["Controls"]

@@ -1,0 +1,58 @@
+/* the Graph view (89zm to 89znb): groups, highways, dots and the card */
+.gr{--g0:#4338CA;--g1:#0F766E;--g2:#0369A1;--g3:#BE185D;--g4:#B45309;--g5:#7E22CE;--gt:var(--accent);padding:0;overflow:hidden}
+:root[data-theme="dark"] .gr{--g0:#A5B4FC;--g1:#2DD4BF;--g2:#38BDF8;--g3:#F9A8D4;--g4:#FBBF24;--g5:#D8B4FE}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gr{--g0:#A5B4FC;--g1:#2DD4BF;--g2:#38BDF8;--g3:#F9A8D4;--g4:#FBBF24;--g5:#D8B4FE}}
+.gr .c0{--gt:var(--g0)}.gr .c1{--gt:var(--g1)}.gr .c2{--gt:var(--g2)}.gr .c3{--gt:var(--g3)}.gr .c4{--gt:var(--g4)}.gr .c5{--gt:var(--g5)}
+.gr-bar{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);min-height:44px}
+.gr-work{display:grid;grid-template-columns:minmax(0,1fr) 320px;container-type:normal}
+.gr-pic{position:relative;min-width:0}
+.gr-map{display:block;max-width:100%;touch-action:manipulation}
+.gr-map [role=button]{cursor:pointer}
+.gr-hit{fill:transparent!important;stroke:none!important}
+.gr-g rect{fill:var(--gt);fill-opacity:.08;stroke:var(--gt);stroke-opacity:.45;stroke-width:1.5}
+.gr-g.lone rect{fill:none;stroke:var(--mute);stroke-opacity:1;stroke-dasharray:6 5}
+.gr-g[aria-pressed=true] rect{stroke:var(--gt);stroke-opacity:1;stroke-width:3}
+.gr-t{pointer-events:none}
+.gr-map text{fill:var(--ink);font-family:var(--body);paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.gr-ti{font-size:16px;font-weight:600}.gr-map .gr-su{font-size:13px;fill:var(--mute)}.gr-lb{font-size:13px}
+.gr-fold circle{fill:var(--panel);stroke:var(--mute);stroke-width:1.5}.gr-fold path{stroke:var(--ink);stroke-width:2;fill:none}
+.gr-n circle{fill:var(--gt);stroke:var(--panel);stroke-width:2}
+.gr-n.free circle{fill:var(--panel);stroke:var(--mute);stroke-width:2}
+.gr-n.on circle{fill:var(--accent);stroke:var(--link);stroke-width:4}
+.gr-n.on text,.gr-n.hit text{font-weight:600}
+.gr-l{fill:none;stroke:var(--mute);stroke-width:1.3;opacity:.7}.gr-l.on{stroke:var(--link);stroke-width:3;opacity:1}
+.gr-hw{fill:none;stroke-linejoin:round;stroke:color-mix(in srgb,var(--link) 40%,var(--panel))}.gr-tip{fill:color-mix(in srgb,var(--link) 40%,var(--panel))}
+.gr-c rect{fill:var(--panel);stroke:var(--link);stroke-width:2}.gr-map .gr-c text{font-size:14px;font-weight:600;stroke:none}
+.gr-c.on rect{fill:var(--link)}.gr-map .gr-c.on text{fill:var(--panel)}
+.gr .dim{opacity:.22}.gr-l.dim{opacity:.14}
+.gr-map [role=button]:focus{outline:none}
+.gr-map [role=button]:focus-visible :is(rect:not(.gr-hit),circle){stroke:var(--link);stroke-opacity:1;stroke-width:4}
+.gr-pan{position:absolute;z-index:2;box-sizing:border-box;background:var(--panel);border:2px solid var(--link);border-radius:14px;padding:4px 6px 6px}
+.gr-panh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:8px}.gr-panh .btn{min-width:44px;min-height:44px;font-size:20px}
+.gr-pan ul,.gr-list{list-style:none;margin:0;padding:0}.gr-pan li,.gr-list li{border-top:1px solid var(--line)}
+.gr-list li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;justify-content:space-between;padding:6px 0;overflow-wrap:anywhere}
+.gr-go{display:block;flex:1 1 60%;width:100%;min-height:40px;padding:6px 8px;border:0;background:none;color:var(--link);font:inherit;line-height:1.35;text-align:left;cursor:pointer}
+.gr-pan .gr-go{color:var(--ink)}.gr i{font-style:normal;color:var(--mute)}
+.gr-go:hover{background:var(--linkbg)}
+.gr-card{padding:16px;border-left:1px solid var(--line);max-height:80vh;overflow:auto;overflow-wrap:anywhere}
+.gr-card>:first-child{margin-top:0}.gr-card h4{margin:14px 0 4px}
+.gr-lone{border-top:1px solid var(--line);padding:10px 0}
+@media (max-width:1000px){.gr-work{grid-template-columns:minmax(0,1fr)}.gr-card{border-left:0;border-top:1px solid var(--line);max-height:none}}
+.gr-map{user-select:none;-webkit-user-select:none}.gr-drag{pointer-events:none}.gr-n.aim circle{stroke:var(--link);stroke-width:5}
+.gr-props,.gr-to{border:2px solid var(--link);border-radius:12px;padding:10px 12px;margin:8px 0 14px;flex:1 1 100%}
+.gr-props p,.gr-to p{margin:6px 0}.gr-props i{color:var(--link)}.gr :is(.gr-props,.gr-to) label{display:block;margin:8px 0}
+.gr :is(.gr-props,.gr-to) :is(input,textarea){display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font:inherit;font-size:16px}
+.gr-props .row{flex-wrap:wrap}.gr-props summary{padding:10px 0;cursor:pointer}.gr [aria-pressed=true].btn{border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link);color:var(--link)}
+.gr-to .gr-go b,.gr-to .gr-go span{display:block}
+.gr-seg{display:flex}.gr-seg .btn{border-radius:0;margin:0}.gr-seg .btn:first-child{border-radius:8px 0 0 8px}.gr-seg .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.blocks .gr-g:not(.lone) rect{fill:var(--gt);fill-opacity:.05}.blocks .gr-lb{font-size:14px}.blocks .gr-r.on .gr-hw,.blocks .gr-r.on .gr-tip{stroke:var(--link)}.blocks .gr-r.on .gr-hw{fill:none}.blocks .gr-r.on .gr-tip{fill:var(--link)}
+.blocks .gr-n:hover .gr-line{fill:var(--linkbg)!important}.blocks .gr-n.hit .gr-line{fill:color-mix(in srgb,var(--link) 16%,var(--panel))!important}.blocks .gr-n.on .gr-line{fill:var(--linkbg)!important;stroke:var(--link)!important;stroke-width:2}.blocks .gr-n text{stroke:none}
+.blocks .gr-n:focus-visible .gr-line{stroke:var(--link)!important;stroke-width:3}
+.gr-found{max-height:52vh;overflow:auto;overscroll-behavior:contain}
+.gr-bar{flex-wrap:wrap}.gr-seg.gr-zoom .btn{margin-left:-1px}.gr-step{min-width:36px;font-weight:600}.gr-step[aria-disabled]{opacity:.45}
+.gr-g.page rect{stroke-width:2.5;fill:var(--gt);fill-opacity:.04}
+@media (max-width:760px){.gr-zoom .btn:not(.gr-step,[aria-pressed=true]){display:none}.gr-step{min-width:44px}}
+.gr-l.gr-hint{stroke:var(--todo);stroke-width:2.5;stroke-dasharray:7 6;opacity:1}
+.gr-r.hint .gr-hw{stroke:var(--todo);stroke-dasharray:7 6}.gr-map .gr-plus{fill:var(--todo)}.gr-c.on .gr-plus{fill:var(--panel)!important}.gr-plus{color:var(--todo)}
+.gr-hinted{border-left:3px dashed var(--todo)}.gr-sug .gr-list li[data-sug]{display:block;padding:12px 0}.gr-sug .ctx-link{width:100%}
+.gr-in{display:block;margin:10px 0}.gr-in select{display:block;width:100%;min-height:44px;margin-top:4px;font:inherit;font-size:16px}

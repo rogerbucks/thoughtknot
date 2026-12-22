@@ -97,9 +97,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 - **Slides** shows the page and each sub-page in tree order (depth first, six levels) as slides that fit the screen
   ([53](53-slides.md)). Document shows everything in full on one page; Slides is for showing it a screen at a time.
 - The slide reached is kept for each page until the app is reloaded.
-- **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
-  sub-pages themselves. The outer ring holds items outside the page that a relation links to.
-- Under the graph, **Links out of this page** lists each such link with the pages the outside item sits on.
+- **Graph** shows the page's elements, how they link and which are not connected yet ([44](44-graph-view.md)). Its card
+  lists the page's sub-pages and its **links out of this page**, with the pages each outside item sits on.
 - The mode is a view choice for one person and one page, kept in this browser (`rb.pmode`). It changes no data.
 - Focus on a container is unchanged.
 
@@ -109,9 +108,7 @@ Standards that apply:
   none.
 - Each slide is a group with `aria-roledescription="slide"` and a name that gives its place, as in the WAI-ARIA
   Authoring Practices Carousel pattern. Exceptions: no auto-rotation, so no rotation control.
-- The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
-  same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
-  is complete.
+- Graph's own standards are in [44](44-graph-view.md).
 
 ### The page whiteboard
 

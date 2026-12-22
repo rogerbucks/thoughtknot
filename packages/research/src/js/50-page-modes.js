@@ -1,11 +1,10 @@
 /* ---------- page modes: whiteboard (default), outline, slides, graph ----------
    Every page opens as its whiteboard. Outline shows the page's contents and its sub-pages as one indented list.
-   Graph shows what the page holds, where it links to, and what sits just outside it. Both are built from the
+   Graph draws how the page's elements link (89zna). Both are built from the
    page each time and never saved. Slides shows the page, then each sub-page in tree order, one at a time. The mode is a view choice per person and page, kept in this browser. */
 regView('whiteboard',{label:'Canvas',icon:'boards',scope:'page',rank:10});
 regView('outline',{label:'Outline',scope:'page',rank:20,render:function(sc,pg){return outlineView(pg)}});
 regView('slides',{label:'Slides',scope:'page',rank:30,render:function(sc,pg){return slidesView(pg)}});
-regView('graph',{label:'Graph',scope:'page',rank:40,render:function(sc,pg){return graphView(pg)}});
 function pmodeOf(pid){return pageViewOf(pid)||'whiteboard'}
 function setPmode(pid,m){setPageViewOf(pid,m);render()}
 /* what a page holds: each shown container with its items and notes */
@@ -29,27 +28,11 @@ function outlineView(pg){return sec('Outline',h('p',{class:'sowhat',text:'This p
 function pageSphere(pg){
  var inside=pageItemIds(pg,true),out={},links=[];
  R.forEach(function(r){var a=inside[r.from],b=inside[r.to];if(a===b)return;var o=a?r.to:r.from,i=a?r.from:r.to;var oi=I.find(function(x){return x.id===o}),ii=I.find(function(x){return x.id===i});
-  if(!oi||!ii)return;out[o]=oi;links.push({from:ii,to:oi,label:r.label||'links to',outward:!!a})});
+  if(!oi||!ii)return;out[o]=oi;links.push({from:ii,to:oi,label:r.label||'links to',arrow:r.arrow,outward:!!a})});
  var where=function(id){return PG.filter(function(p){return p.id!==pg.id&&pageItemIds(p,false)[id]}).map(function(p){return p.name})};
  return {inside:I.filter(function(i){return inside[i.id]}),subs:kidsOf(pg.id),out:Object.keys(out).map(function(k){return out[k]}),links:links,where:where}}
-function ring(list,r,cx,cy,max){var shown=list.slice(0,max);return shown.map(function(x,k){var a=-Math.PI/2+2*Math.PI*k/Math.max(1,shown.length);return {x:x,px:cx+r*Math.cos(a),py:cy+r*Math.sin(a)}})}
 function nOf(n,one,many){return n+' '+(n===1?one:many)}
 function svgEl(tag,attrs){var e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(var k in attrs)e.setAttribute(k,attrs[k]);return e}
-function graphPicture(pg,G){
- var W=640,H=480,cx=W/2,cy=H/2,svg=svgEl('svg',{viewBox:'0 0 '+W+' '+H,class:'pgraph',role:'img','aria-label':pg.name+': '+nOf(G.inside.length,'item','items')+' inside, '+nOf(G.subs.length,'sub-page','sub-pages')+', '+nOf(G.out.length,'linked item','linked items')+' outside'});
- var r1=ring(G.inside.map(function(i){return {id:i.id,t:itemLabel(i),k:'in'}}).concat(G.subs.map(function(s){return {id:'p'+s.id,t:s.name,k:'sub'}})),120,cx,cy,16),r2=ring(G.out.map(function(i){return {id:i.id,t:itemLabel(i),k:'out'}}),210,cx,cy,20),at={};
- r1.concat(r2).forEach(function(n){at[n.x.id]=n});
- svg.append(svgEl('circle',{cx:cx,cy:cy,r:165,class:'pg-edge'}));
- G.links.forEach(function(l){var a=at[l.from.id],b=at[l.to.id];if(a&&b)svg.append(svgEl('line',{x1:a.px,y1:a.py,x2:b.px,y2:b.py,class:'pg-link'}))});
- r1.forEach(function(n){if(n.x.k==='sub'||at[n.x.id])svg.append(svgEl('line',{x1:cx,y1:cy,x2:n.px,y2:n.py,class:'pg-spoke'}))});
- var node=function(x,y,t,cls){var g=svgEl('g',{class:'pg-node '+cls});g.append(svgEl('circle',{cx:x,cy:y,r:cls==='pg-centre'?14:7}));var tx=svgEl('text',{x:x,y:y+(cls==='pg-centre'?30:20),'text-anchor':'middle'});tx.textContent=t.length>22?t.slice(0,21)+'\u2026':t;g.append(tx);return g};
- r1.concat(r2).forEach(function(n){svg.append(node(n.px,n.py,n.x.t,'pg-'+n.x.k))});
- svg.append(node(cx,cy,pg.name,'pg-centre'));return svg}
-function graphView(pg){var G=pageSphere(pg);
- var list=G.links.length?h('ul',null,G.links.map(function(l){var w=G.where(l.to.id);return h('li',null,itemLabel(l.from)+' '+(l.outward?'\u2192':'\u2190')+' '+l.label+' '+(l.outward?'\u2192':'\u2190')+' '+itemLabel(l.to),w.length?h('span',{class:'small mute',text:' (on '+w.join(', ')+')'}):h('span',{class:'small mute',text:' (on no other page)'}))})):h('p',{class:'empty',text:'Nothing on this page links outside it yet.'});
- return sec('Graph',h('p',{class:'sowhat',text:'The page in the middle, what it and its sub-pages hold in the inner ring, and what they link to outside the page in the outer ring.'}),
-  h('div',{class:'row small mute'},h('span',{text:'Inside: '+nOf(G.inside.length,'item','items')+', '+nOf(G.subs.length,'sub-page','sub-pages')}),h('span',{text:'Outside, linked: '+nOf(G.out.length,'item','items')})),
-  graphPicture(pg,G),h('h3',{text:'Links out of this page'}),list)}
 /* the page, then its sub-pages depth first, as Slides shows them (50e, 50f) */
 function slidePages(pg){var out=[],walk=function(p,d,trail){out.push({pg:p,trail:trail});if(d<6)kidsOf(p.id).forEach(function(k){walk(k,d+1,trail.concat(p.name))})};walk(pg,0,[]);return out}
 /* sub-pages on the whiteboard: each shows on its parent's whiteboard as a card. It can also show as its own

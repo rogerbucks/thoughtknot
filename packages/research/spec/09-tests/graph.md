@@ -1,0 +1,17 @@
+- Graph puts linked elements in groups named after the best-linked one, with one highway for the links between two groups
+- pressing an element lists all it touches, and a highway shows how many of its links take part
+- a highway opens in place and lists its links
+- groups collapse and expand, and Escape lets go
+- Link to offers likely matches with a reason, finds any element on any page, and can show only elements not connected yet
+- the Link to list is always whole, and a long one loads as it is scrolled
+- a link is saved at once, and its verb, direction and reason are saved as they change, with no words lost in a redraw
+- a link can point one way, the other way, both ways or no way, and a highway has arrow heads only where its links point
+- two quick changes to one link are both kept, the last one counts, and neither is called someone else's
+- a verb that sets an order is refused
+- an official link that is changed becomes the person's own link
+- a link can be edited later, and removed with Undo
+- dragging one dot onto another links them
+- an element marked as fine on its own is set aside
+- the Blocks look lists the same elements, lights up what a picked one touches, and is kept with the page
+- a Kanban page groups its cards by column
+- no sideways scroll on a phone, and no page errors.

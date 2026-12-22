@@ -1,0 +1,6 @@
+- a group in Graph takes a name on its card, kept in the page's Graph recipe, with Undo
+- an element moves to another group, or to one of its own, from its card or by dragging its dot, with Undo
+- no link changes when an element moves, and "Let its links decide" takes it back
+- a name stays with its group when its first element leaves, and when links change
+- names and moves hold one step out, and a column has no name field
+- no page errors.
