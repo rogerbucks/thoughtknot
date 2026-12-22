@@ -163,7 +163,8 @@ var FIELD_SETS={
  plan:{label:'Plan item',fields:[['start','Start','date','start'],['end','End','date','end'],['duration','Duration (days)','number','duration'],['milestone','Milestone','bool','milestone'],['dependsOn','Depends on','item','dependsOn'],['pstatus','Status','select','status','Not started,In progress,Blocked,Done'],['powner','Owner','text','owner'],['done','Percent done','percent','percent']]},
  timeline:{label:'Timeline point',fields:[['when','Date','date','date'],['order','Order number','number','order']]},
  place:{label:'Place',fields:[['lat','Latitude','number','lat'],['lon','Longitude','number','lon'],['region','Region','text','region']]},
- column:{label:'Canvas column',fields:[['column','Column','select','column','To do,Doing,Done']]}
+ column:{label:'Canvas column',fields:[['column','Column','select','column','To do,Doing,Done']]},
+ card:{label:'Backlog card',fields:[['priority','Priority','select','priority','High,Medium,Low'],['rationale','Rationale','long'],['outcome','Outcome','long'],['testing','Testing required','long']]}
 };
 var VIEW_NEEDS={
  plan:{label:'Project plan',all:[['start'],['end','duration']]},schedule:{label:'Schedule',all:[['start'],['end','duration']]},

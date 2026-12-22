@@ -1,0 +1,9 @@
+- the parser reads CSV with quotes, tab-separated text and Markdown tables
+- pasting into an element that is not a table makes it one, and the first line names the columns
+- each pasted row gets its own reference
+- a second paste matches columns by name and adds new ones
+- Undo takes the whole paste back
+- a table copies out as Markdown and as CSV, and a cell that looks like a formula is made safe in CSV
+- a paste with no rows is refused and changes nothing
+- the open table has Copy as Markdown, Copy as CSV and Paste rows, and the paste box has a name
+- no page errors.

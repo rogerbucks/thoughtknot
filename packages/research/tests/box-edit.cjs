@@ -193,7 +193,10 @@ const fs = require('fs');
     await p.evaluate(() => Object.values(__store.layout).length),
     await p.textContent('#toast'),
   );
-  // 10. Kanban: drag a card to the Doing column
+  // 10. Kanban: drag a card to the Doing column, in the Kanban view (Canvas shows the cards as free boxes)
+  await p.evaluate(() => __kbc.setMode('p1', 'kanban'));
+  await p.waitForSelector('.kcol[data-stage="Doing"]');
+  await settle(p);
   const card = await (await p.$('.kcard[data-id="pl1"]')).boundingBox(),
     col = await (await p.$('.kcol[data-stage="Doing"]')).boundingBox();
   await p.mouse.move(card.x + 20, card.y + 10);
