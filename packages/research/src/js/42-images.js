@@ -60,7 +60,7 @@ var _imgInline=inlineEdit;inlineEdit=function(svg,id,c){var m=imgById(id);if(m)r
 var _imgFit=fitBox;fitBox=function(id,c){var m=imgById(id);if(!m)return _imgFit(id,c);var old={w:m.w||null,h:m.h||null},w=imgW(m);
  return patch('boardels',id,{w:w,h:Math.round(w/imgAspect(m))}).then(function(){toastUndo('Image fitted to its picture.',function(){return patch('boardels',id,old)})}).catch(handleErr)};
 var _imgResize=resizeTo;resizeTo=function(id,c,r,edge){var m=imgById(id);if(!m)return _imgResize(id,c,r,edge);
- return patch('boardels',id,{x:Math.max(0,Math.round(r.x)),y:Math.max(0,Math.round(r.y)),w:Math.round(r.w),h:Math.round(r.h)}).then(function(){bev('You resized an image "'+imgLabel(m)+'" (image '+id+')')})};
+ return patch('boardels',id,{x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)}).then(function(){bev('You resized an image "'+imgLabel(m)+'" (image '+id+')')})};
 var _imgCopy=copyBox;copyBox=function(b,x,y,c){if(b.kind!=='image')return _imgCopy(b,x,y,c);var o=bare(b.o),id=uid();o.x=x;o.y=y;o.copyOf=b.o.id;o.by='you';o.uid=S.me||'';o.createdAt=now();delete o._home;
  return put('boardels',id,o).then(function(){bev('You copied an image "'+imgLabel(o)+'" (image '+id+')');toastUndo('Copied the image.',function(){return del('boardels',id)})})};
 var _imgState=boardState;boardState=function(){var st=_imgState();st.images=EL.filter(isImg).map(function(m){return {id:m.id,board:cName(m.container||'main'),name:m.name||'',alt:m.alt||'',kind:m.svg?'svg':'image',source:m.url||'',cropped:!!m.crop}});return st};
@@ -145,7 +145,7 @@ function imgAddLink(u,c,p,meta,replace){if(!/^https:\/\//.test(u))return Promise
   return replace?imgReplace(replace,o,meta):imgSave(o,c,p,meta)})}
 function imgSave(o,c,p,meta){c=c||MAIN;imgAllowSvg();var id=uid(),w=Math.min(IMG.maxW,o.nw||IMG.maxW),hh=Math.round(w*(o.nh||300)/(o.nw||400));
  if(!p){p=freeSlot(allBoxes(null,c),null)}reserve(c,p,w,hh);
- var rec=Object.assign({topic:T.id,type:'image',container:c.cid,uid:S.me||'',name:meta.name||o.name||'',alt:meta.alt||'',x:Math.max(0,p.x),y:Math.max(0,p.y),w:w,h:hh,by:'you',createdAt:now()},o);delete rec.bytes;if(meta.name)rec.name=meta.name;
+ var rec=Object.assign({topic:T.id,type:'image',container:c.cid,uid:S.me||'',name:meta.name||o.name||'',alt:meta.alt||'',x:p.x,y:p.y,w:w,h:hh,by:'you',createdAt:now()},o);delete rec.bytes;if(meta.name)rec.name=meta.name;
  return put('boardels',id,rec).then(function(){S.sel=id;bev('You added '+(rec.svg?'an SVG picture':'an image')+' "'+imgLabel(rec)+'"'+(rec.alt?' showing: '+trunc(rec.alt,140):'')+(c.cid!=='main'?' on canvas "'+cName(c.cid)+'"':'')+' (image '+id+')')})}
 function imgReplace(m,o,meta){imgAllowSvg();var old=imgFields(m),w=imgW(m),f={svg:o.svg||null,asset:o.asset||null,src:o.src||null,url:o.url||null,nw:o.nw,nh:o.nh,crop:null,w:w,h:Math.round(w*o.nh/o.nw)};if(meta.name)f.name=meta.name;if(meta.alt)f.alt=meta.alt;
  return patch('boardels',m.id,f).then(function(){bev('You replaced the picture in "'+imgLabel(m)+'" (image '+m.id+')');toastUndo('Picture replaced.',function(){return patch('boardels',m.id,old)})})}

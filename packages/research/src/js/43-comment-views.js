@@ -64,7 +64,7 @@ function cmLayer(c){
 function pinDrag(g,r){
  var d=null;
  g.addEventListener('pointerdown',function(e){e.stopPropagation();var svg=g.ownerSVGElement;if(!svg)return;var p=svgPt(svg,e);d={p0:p,x:r.x,y:r.y,moved:false};try{g.setPointerCapture(e.pointerId)}catch(x){}});
- g.addEventListener('pointermove',function(e){if(!d)return;var p=svgPt(g.ownerSVGElement,e),dx=p.x-d.p0.x,dy=p.y-d.p0.y;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;if(!d.moved)return;d.nx=Math.max(0,Math.round(d.x+dx));d.ny=Math.max(0,Math.round(d.y+dy));g.setAttribute('transform','translate('+d.nx+' '+d.ny+')')});
+ g.addEventListener('pointermove',function(e){if(!d)return;var p=svgPt(g.ownerSVGElement,e),dx=p.x-d.p0.x,dy=p.y-d.p0.y;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;if(!d.moved)return;d.nx=Math.round(d.x+dx);d.ny=Math.round(d.y+dy);g.setAttribute('transform','translate('+d.nx+' '+d.ny+')')});
  g.addEventListener('pointerup',function(e){if(!d)return;var q=d;d=null;e.stopPropagation();
   if(q.moved){patch('comments',r.id,{x:q.nx,y:q.ny}).then(function(){bev('You moved the comment "'+cmTitle(r)+'"')}).catch(handleErr);return}
   if(CMP.long)return;cmHide();cmOpen({pin:r.id})});

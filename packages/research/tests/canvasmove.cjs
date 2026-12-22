@@ -137,15 +137,20 @@ const fs = require('fs');
   console.log('one Undo puts all three back', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
   await drag('b', -400, 0, ['Control']);
   await drop(['Control']);
-  await p.waitForFunction(() => __store.boardels.b.x === 0);
+  await p.waitForFunction(() => __store.boardels.b.x === -360);
   await settle(p);
-  console.log('at the edge they keep their arrangement', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
+  console.log(
+    'past the first corner they keep their arrangement',
+    await drawn(p, 'a'),
+    await drawn(p, 'b'),
+    await drawn(p, 'c'),
+  );
 
   // arrow keys: presses add up into one save
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('Shift+ArrowDown');
-  await p.waitForFunction(() => __store.boardels.b.x === 16);
+  await p.waitForFunction(() => __store.boardels.b.x === -344);
   await settle(p);
   console.log('arrow keys move all three', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
 

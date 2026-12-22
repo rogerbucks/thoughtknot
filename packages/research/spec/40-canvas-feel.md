@@ -1,5 +1,5 @@
 ---
-covers: "How the canvas feels to use: boxes stay where they are dropped, picked boxes act as one, and links follow a drag."
+covers: "How the canvas feels to use: boxes stay where they are dropped, picked boxes act as one, and the view moves and zooms freely."
 ---
 
 # 40. Canvas feel
@@ -12,6 +12,7 @@ behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interfac
 - WCAG 2.2, 2.1.1 Keyboard, and 2.5.7 Dragging Movements: arrow keys move what is picked.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): the sign's buttons are at least 44 by 44 pixels.
 - Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete and Escape. Exceptions: none.
+- Zoom at the pointer, Space and a drag, Shift+1 and Shift+2 follow common design-tool practice too.
 - Ctrl+D or ⌘D for a copy follows common design-tool practice, not a formal standard.
 
 ## Nothing jumps back
@@ -32,7 +33,7 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 
 | Action                | Result                                                                                            |
 | --------------------- | ------------------------------------------------------------------------------------------------- |
-| Drag any picked box   | All of them move and keep their arrangement, also at the canvas's edge                            |
+| Drag any picked box   | All of them move and keep their arrangement                                                       |
 | Arrow keys            | They move 8, or 1 with Shift. Presses that follow each other are one save                         |
 | Ctrl+D or ⌘D, or Copy | Copies of the notes and pictures, with the links between them. The copies are now the picked ones |
 | Delete                | Notes, pictures and group frames go, with their links                                             |
@@ -48,3 +49,37 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 
 **The sign.** With several boxes picked, a sign says how many. It offers Group, Copy, Delete and Clear, on a phone and
 on a computer.
+
+## Getting around
+
+The canvas has no edge. A box can sit left of or above the first corner, and there is room to move on every side.
+
+| Action                                             | Result                                                 |
+| -------------------------------------------------- | ------------------------------------------------------ |
+| Pinch on a trackpad, or Ctrl or ⌘ and the wheel    | Zoom from 10% to 400%. What is under the pointer stays |
+| Wheel, or two fingers on a trackpad                | The canvas moves, also from Fit                        |
+| Space and a drag, or a drag with the middle button | The canvas moves, also when the drag starts on a note  |
+| + and −                                            | One zoom step. The middle of the view stays            |
+| 0                                                  | Actual size, 100%                                      |
+| Shift+1                                            | Fit: every box shows                                   |
+| Shift+2                                            | What is picked fills the view, at most 150%            |
+
+- **The view stays put.** A redraw, or a change by someone else, never moves what is on the screen. Each canvas opens
+  where it was left. A new one opens at its first box.
+- **The dots belong to the canvas.** They move and zoom with it.
+- **The minimap** shows every box, and a frame for the view. It sits above the zoom control on a computer. A press or
+  a drag on it goes there.
+- The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
+- While a note is open for typing, the canvas can move but not zoom, and these keys type.
+
+## Adding ideas fast
+
+- **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
+  change with one Undo. A note left without a word is never saved.
+- **A save that fails gives the words back.** A window shows them, with Save again.
+- **The link dot makes the next note.** A tap on it opens a new note beside the first, already linked. A drag to empty
+  space opens it there. The note and its link are one change.
+- **Pasted text becomes notes.** Each line is one note, without its list mark. Blank lines split the text into
+  paragraphs instead. At most 50 notes come from one paste, and the message says how many lines were left out. They are
+  picked, so they move together, and one Undo takes them all back.
+- A box that is gone, for example after Undo, is no longer selected.

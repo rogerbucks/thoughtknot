@@ -131,7 +131,7 @@ the board scrolls inside. Containers on a board show their content, never their 
 | Tap empty space | A new note at that point, ready to type. Message: "New note added · Undo" |
 | Tap empty space with something selected | Clears the selection |
 | Tap a note | Selects it and opens the element menu |
-| Drag a selected note's link dot | Draws a link to another note |
+| Drag a selected note's link dot | Draws a link to another note. On empty space, or with a tap on the dot, a new linked note opens |
 | Drag on empty space | Moves the board, also from Fit |
 | Drag with Lasso on | Picks the notes inside the loop |
 | Two fingers | Pan and zoom, also from Fit |

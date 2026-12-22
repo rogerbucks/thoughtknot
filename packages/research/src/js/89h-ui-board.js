@@ -51,8 +51,8 @@ function uiNewNote(c, x, y) {
     container: c.cid,
     uid: S.me || '',
     text: '',
-    x: Math.max(0, Math.round(x - TW / 2)),
-    y: Math.max(0, Math.round(y - 20)),
+    x: Math.round(x - TW / 2),
+    y: Math.round(y - 20),
     by: 'you',
     createdAt: now(),
   };

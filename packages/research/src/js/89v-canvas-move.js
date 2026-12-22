@@ -185,16 +185,7 @@ function cvDragStart(d, svg, c) {
       })
       .filter(Boolean);
   }
-  var all = [d].concat(d.mem || []);
-  d.minX = d.x - Math.min.apply(null, all.map(cvX));
-  d.minY = d.y - Math.min.apply(null, all.map(cvY));
   d.bars = cvBars(d, svg, c);
-}
-function cvX(b) {
-  return b.x;
-}
-function cvY(b) {
-  return b.y;
 }
 function cvBars(d, svg, c) {
   var ids = {};

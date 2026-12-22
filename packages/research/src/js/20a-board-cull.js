@@ -23,4 +23,4 @@ function cullFollow(stage,svg,c,shown){
   var k=svgScale(svg),vb=svg.viewBox.baseVal,v={x:vb.x+wrap.scrollLeft*k,y:vb.y+wrap.scrollTop*k,w:wrap.clientWidth*k,h:wrap.clientHeight*k};
   CULL.view[cullKey(c)]=v;
   if(shown.all||S.dragging)return;var B=shown.band,m=CULL.pad/2;
-  if(v.x<B.x0+m&&B.x0>0||v.y<B.y0+m&&B.y0>0||v.x+v.w>B.x1-m||v.y+v.h>B.y1-m)render()})},{passive:true})}
+  if(v.x<B.x0+m||v.y<B.y0+m||v.x+v.w>B.x1-m||v.y+v.h>B.y1-m)render()})},{passive:true})}

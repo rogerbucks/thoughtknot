@@ -1,0 +1,6 @@
+- The canvas opens at its first note, and a note can sit left of or above the old corner
+- Ctrl+wheel zooms at the pointer; the wheel moves the canvas, also out of Fit
+- Space and a drag, or the middle button, moves the canvas and never the note under it
+- A note added further left by someone else moves nothing on the screen
+- Plus and minus zoom around the middle; 0, Shift+1 and Shift+2 set the size
+- The minimap shows every box, has nothing over it, and a press on it goes there
