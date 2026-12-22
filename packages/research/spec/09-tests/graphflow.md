@@ -1,0 +1,4 @@
+- no link flows until a person asks for it on its card, and an official link stays official
+- the dots go to the arrow, leave the middle when there are two, and stop when there is none, which also hides the choice
+- a highway never flows; a picked link's own line along it does, the right way round
+- no page errors.
