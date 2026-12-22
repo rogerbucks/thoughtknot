@@ -89,7 +89,8 @@ const holds = (name) => {
   await p.evaluate(() => __wt.ask('w1'));
   await p.fill('#f_name', 'Any garden');
   await p.click('#dlg button:text-is("Save")');
-  await p.waitForFunction(() => Object.values(__store.templates || {}).some((t) => t.what === 'workspace'));
+  // the page itself holds it, not only the store
+  await p.waitForFunction(() => __tpl.list('workspace').length === 1);
   console.log(
     'saved',
     await p.evaluate(() => {
@@ -151,7 +152,7 @@ const holds = (name) => {
   await p.click('#dlg button:has-text("Rename or remove")');
   await p.fill('.wtlist input', 'Small garden');
   await p.keyboard.press('Tab');
-  await p.waitForFunction(() => Object.values(__store.templates)[0].name === 'Small garden');
+  await p.waitForFunction(() => __tpl.list('workspace')[0].name === 'Small garden');
   await p.click('.wtlist button:text-is("Remove")');
   await p.waitForFunction(() => !Object.keys(__store.templates).length);
   console.log('removed', await p.textContent('#toast span'));
