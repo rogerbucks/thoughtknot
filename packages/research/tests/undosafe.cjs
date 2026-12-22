@@ -109,6 +109,16 @@ const fs = require('fs');
   });
   await settle(p);
   console.log('deleted since', await undo(), await item('u6'));
+  // 6. the places a map's first open gives its items are the app's own, so there is nothing to undo
+  const placed = () => p.evaluate(() => Object.values(__store.layout || {}).filter((l) => l.by === 'auto').length);
+  const before = await placed();
+  await p.goto('file://' + OUT + '/index.html#map-tt1');
+  await p.waitForFunction((n) => Object.values(__store.layout || {}).filter((l) => l.by === 'auto').length > n, before);
+  await settle(p);
+  console.log(
+    'first places are no step',
+    await p.evaluate(() => document.getElementById('tkUndo').getAttribute('aria-disabled')),
+  );
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
 })().catch((e) => {
