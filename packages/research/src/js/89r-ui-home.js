@@ -81,40 +81,67 @@ function uiLostPage() {
   return !!UI.linkPage && !!T && S.view === 'pages' && !!S.loaded.pgs && !pageById(UI.linkPage);
 }
 /* ---------- the screen ---------- */
-function uiPreview(pg) {
-  var at = {};
-  (S.lay || []).forEach(function (l) {
-    at[l.id] = l;
-  });
-  var notes = (S.els || [])
+/* what is on a board: its notes, items and cards. Another workspace's board shows its notes only. */
+function uiPicBoxes(last) {
+  var home = last.t === T ? pcHome(last.p) : null;
+  if (home) {
+    var c = { cid: home.id, filter: {} };
+    return allBoxes(null, c).concat(PCBUSY ? [] : pcLayout({ pg: last.p, cid: home.id }, c));
+  }
+  return (S.els || [])
     .filter(function (e) {
-      return e.type === 'note' && (pg.containers || []).indexOf(e.container) >= 0;
+      return e.type === 'note' && (last.p.containers || []).indexOf(e.container) >= 0;
     })
-    .slice(0, 40)
     .map(function (e) {
-      return Object.assign({ x: 0, y: 0 }, e, at[e.id]);
+      return { x: e.x || 0, y: e.y || 0, w: noteW(e), h: noteBoxH(e), kind: 'note', o: e };
     });
-  if (!notes.length) return null;
-  var side = function (k, fn) {
+}
+function uiPicBox(b) {
+  var o = b.o,
+    note = b.kind === 'note',
+    words = note ? mdPlain(o.text) : b.kind === 'card' ? pcName({ k: o.k, id: o.ref }) : o.name,
+    st = note
+      ? o.hl
+        ? ' tk-hl'
+        : ''
+      : b.kind === 'item'
+        ? ' ' + ({ official: 'ok', 'my link': 'link' }[o.status] || 'todo')
+        : '',
+    rows = Math.max(1, Math.floor((b.h - 14) / 17));
+  return s(
+    'g',
+    { class: 'tk-pic' + st, transform: 'translate(' + b.x + ' ' + b.y + ')' },
+    s('rect', { width: b.w, height: b.h, rx: 10 }),
+    cutLines(wrapPx(words, b.w - 24, 13, !note), rows).map(function (l, i) {
+      return s('text', { x: 12, y: 22 + i * 17, 'font-size': 13, 'font-weight': note ? 400 : 600 }, l);
+    }),
+  );
+}
+/* the top left of the board, at a size its words can be read */
+function uiPreview(last) {
+  var boxes = uiPicBoxes(last);
+  if (!boxes.length) return null;
+  var far = function (fn, k, plus) {
     return fn.apply(
       null,
-      notes.map(function (n) {
-        return n[k];
+      boxes.map(function (b) {
+        return b[k] + (plus ? b[plus] : 0);
       }),
     );
   };
-  var x = side('x', Math.min) - 30,
-    y = side('y', Math.min) - 30;
+  var x = far(Math.min, 'x') - 16,
+    y = far(Math.min, 'y') - 16,
+    w = Math.min(480, far(Math.max, 'x', 'w') + 16 - x),
+    t = Math.min(190, far(Math.max, 'y', 'h') + 16 - y);
+  boxes = boxes
+    .filter(function (b) {
+      return b.x < x + w * 2 && b.y < y + t * 2;
+    })
+    .slice(0, 60);
   return h(
     'div',
     { class: 'tk-homepic', 'aria-hidden': 'true' },
-    s(
-      'svg',
-      { viewBox: [x, y, side('x', Math.max) + TW + 30 - x, side('y', Math.max) + 90 - y].join(' ') },
-      notes.map(function (n) {
-        return s('rect', { x: n.x, y: n.y, width: n.w || TW, height: n.h || 60, rx: 10 });
-      }),
-    ),
+    s('svg', { viewBox: [x, y, w, t].join(' '), preserveAspectRatio: 'xMinYMin meet' }, boxes.map(uiPicBox)),
   );
 }
 function uiHomeLast() {
@@ -127,7 +154,7 @@ function uiHomeLast() {
     h(
       'div',
       { class: 'tk-homecard' },
-      uiPreview(last.p),
+      uiPreview(last),
       h(
         'div',
         { class: 'tk-homerow' },

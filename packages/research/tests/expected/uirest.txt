@@ -1,0 +1,20 @@
+picture Access control | Call the supplier | Second note | Risks
+an official item has its colour Access control
+a note is selected true
+one Back leaves the board Home
+Forward returns Plan
+Close says Not saved yet. Open it again to carry on: your changes are kept.
+nothing saved yet Second note
+another note has its own words Call the supplier 0
+opened again Second note with more | Your unsaved changes are back. Discard them
+Save saves it Second note with more
+and keeps nothing 0
+Cancel drops it Second note with more
+Discard drops it Second note with more
+the menu opens at the bottom true
+results while typing Risks | Ask Claude: ris
+at the top true
+only results show 0
+empty again shows the menu true
+a result opens Risks
+errors []
