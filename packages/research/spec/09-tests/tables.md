@@ -1,0 +1,8 @@
+- making a table gives it typed columns; each row is a part with one cell per column
+- an item row takes the table's kind, a reference of its own and its name from the first cell
+- cells are checked by their column's type; unknown columns, cells outside a table and empty column lists are refused
+- the editor is a real table with a caption, column headers, row headers and cells labelled by column and row
+- a cell edit saves, and turning off the header column drops the row headers
+- removing a column clears its cells in the same change
+- confirming the table leaves its rows as they are
+- no page errors.

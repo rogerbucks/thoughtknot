@@ -1,0 +1,8 @@
+- parts read in order under their parent, and a path reads from the top down
+- a new part goes last, takes its parent's kind and starts not checked; a part can move to another parent
+- a part cannot be its own parent, sit inside its own part, live in another workspace or name a missing parent
+- parts go at most four levels deep
+- splitting a parent off takes its parts; a part split off alone stands alone
+- confirming a parent leaves its parts as they were
+- deleting a parent takes the whole branch, and Undo puts it back
+- no page errors.

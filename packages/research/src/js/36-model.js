@@ -158,7 +158,7 @@ function decisionTool(){return {name:'add_decision',description:'Propose an open
 // A kind can carry extra typed fields. Each field may have a role that views look for
 // (start, end, date, lat...). A view declares the roles it needs; viewFit says whether the
 // items in hand have them, and if not, why the view does not fit (type only when it fits).
-var FTYPES=[['text','Text'],['date','Date'],['number','Number'],['percent','Percent 0-100'],['select','Choice from a list'],['bool','Yes or no'],['item','Link to another item']];
+var FTYPES=[['text','Text'],['date','Date'],['number','Number'],['percent','Percent 0-100'],['select','Choice from a list'],['bool','Yes or no'],['item','Link to another item'],['long','Long text']];
 var FIELD_SETS={
  plan:{label:'Plan item',fields:[['start','Start','date','start'],['end','End','date','end'],['duration','Duration (days)','number','duration'],['milestone','Milestone','bool','milestone'],['dependsOn','Depends on','item','dependsOn'],['pstatus','Status','select','status','Not started,In progress,Blocked,Done'],['powner','Owner','text','owner'],['done','Percent done','percent','percent']]},
  timeline:{label:'Timeline point',fields:[['when','Date','date','date'],['order','Order number','number','order']]},
@@ -208,7 +208,7 @@ function extraInputs(kind,it){return extraFields(kind).map(function(f){var v=fva
  if(f.type==='bool')return {id:'x_'+f.id,type:'check',label:f.label,value:!!v};
  if(f.type==='select')return {id:'x_'+f.id,label:f.label,type:'select',options:[['','Not set']].concat(f.options.map(function(o){return [o,o]})),value:v};
  if(f.type==='item')return {id:'x_'+f.id,label:f.label,type:'select',options:[['','None']].concat(I.filter(function(i){return !it||i.id!==it.id}).map(function(i){return [i.id,nameCode(i)]})),value:v};
- return {id:'x_'+f.id,label:f.label+(f.type==='percent'?' (0-100)':''),type:f.type==='date'?'date':(f.type==='text'?'text':'number'),value:v}})}
+ return {id:'x_'+f.id,label:f.label+(f.type==='percent'?' (0-100)':''),type:f.type==='date'?'date':(f.type==='text'?'text':f.type==='long'?'textarea':'number'),value:v}})}
 function readExtra(kind,v){var o={};extraFields(kind).forEach(function(f){var x=v['x_'+f.id];if(f.type==='number'||f.type==='percent'){if(x===''||x==null)return;x=Number(x);if(isNaN(x))throw new Error(f.label+' must be a number.');if(f.type==='percent'&&(x<0||x>100))throw new Error(f.label+' must be 0 to 100.')}
  if(x===''||x==null)return;o[f.id]=x});return o}
 function extraLine(it){var p=extraFields(it.kind).filter(function(f){var v=fval(it,f);return v!==''&&v!==false}).map(function(f){var v=fval(it,f);if(f.type==='bool')return f.label;if(f.type==='item'){var x=itemById(v);return f.label+': '+(x?x.name:'?')}return f.label+': '+v+(f.type==='percent'?'%':'')});var pl=propLine(it);if(pl)p.push(pl);return p.length?p.join(' \u00b7 '):''}
