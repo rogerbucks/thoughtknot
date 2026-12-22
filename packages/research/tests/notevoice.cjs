@@ -94,7 +94,10 @@ const fs = require('fs');
 
   const { ctx, p } = await start({ width: 1280, height: 800 }, false);
   await open(p);
-  console.log('offers', JSON.stringify(await p.$$eval('.tk-pzbar button', (x) => x.map((e) => e.textContent))));
+  console.log(
+    'offers',
+    JSON.stringify(await p.$$eval('.tk-pzbar button', (x) => x.map((e) => e.textContent).slice(0, 2))),
+  );
 
   // ---------- talking ----------
   await p.evaluate(() => __at(0));
@@ -140,11 +143,11 @@ const fs = require('fs');
   console.log('an emptied phrase', (await body(p))[1], '|', await says(p));
   await undo(p);
   console.log('undone', (await body(p))[1]);
-  await p.click('[data-k="ok"]');
+  await p.click('[data-t="voice"] .tk-pzinfo [data-k="ok"]');
   await settle(p);
-  console.log('checked', (await body(p))[1], '|', await p.innerText('.tk-voside .pill'));
+  console.log('checked', (await body(p))[1], '|', await p.innerText('[data-t="voice"] .tk-pzinfo .pill'));
   await undo(p);
-  console.log('undone', (await body(p))[1], '|', await p.innerText('.tk-voside .pill'));
+  console.log('undone', (await body(p))[1], '|', await p.innerText('[data-t="voice"] .tk-pzinfo .pill'));
 
   // ---------- order, and taking out ----------
   await p.click('.tk-pz:nth-child(2) [data-k="up"]');

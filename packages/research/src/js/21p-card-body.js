@@ -206,21 +206,28 @@ function cardPromote(id, bid) {
     return log;
   });
 }
+/* what a block's words are read as; a module adds what is known about the block */
+function cardWords(b, text) {
+  return text;
+}
 /* the body as plain text, for search, Document and export */
 function cardText(id) {
   var r = partRec(id);
+  var words = function (b) {
+    if (b.t === 'heading') return (b.level === 1 ? '# ' : '## ') + b.text;
+    if (b.t === 'text') return b.text;
+    if (CARD_KINDS[b.t]) return CARD_KINDS[b.t].text(b);
+    if (b.t === 'el') {
+      var e = elmOf(b.e);
+      return e ? e.text : '';
+    }
+    var f = cardField(r, b.f),
+      v = cardValue(r, f);
+    return f && v !== '' ? f.label + ': ' + (v === true ? 'yes' : v === false ? 'no' : v) : '';
+  };
   return cardBody(id)
     .map(function (b) {
-      if (b.t === 'heading') return (b.level === 1 ? '# ' : '## ') + b.text;
-      if (b.t === 'text') return b.text;
-      if (CARD_KINDS[b.t]) return CARD_KINDS[b.t].text(b);
-      if (b.t === 'el') {
-        var e = elmOf(b.e);
-        return e ? e.text : '';
-      }
-      var f = cardField(r, b.f),
-        v = cardValue(r, f);
-      return f && v !== '' ? f.label + ': ' + (v === true ? 'yes' : v === false ? 'no' : v) : '';
+      return cardWords(b, words(b));
     })
     .filter(Boolean)
     .join('\n\n');

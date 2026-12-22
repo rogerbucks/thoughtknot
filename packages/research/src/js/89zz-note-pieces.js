@@ -35,15 +35,19 @@ function pzArrived(id, rev) {
 }
 /* One change to a note's pieces. change(body) gets a copy and returns the new list, or null for no change. Changes run
    one after the other, each on the newest copy, so typing and talking at the same time lose nothing. back(body) is the
-   change that takes this one back: it touches only its own piece, so later pieces stay. */
-function pzEdit(id, change, msg, back) {
+   change that takes this one back: it touches only its own piece, so later pieces stay. by is 'claude' for a change
+   Claude makes. */
+function pzEdit(id, change, msg, back, by) {
   var job = PZ.chain.then(function () {
     var r = recNow('boardels', id);
     if (!r) throw new Error('That note is not here any more.');
     var body = change(cardBody(id).slice());
     if (!body) return false;
     var rev = (r.rev || 0) + 1;
-    return patch('boardels', id, { body: body })
+    var save = function () {
+      return patch('boardels', id, { body: body });
+    };
+    return (by === 'claude' ? asSrc('ai', save) : save())
       .then(function () {
         return pzArrived(id, rev);
       })
@@ -174,7 +178,9 @@ function pzText(id, b) {
     }
     if (!text) return pzDrop(id, b.id, 'Empty text taken out.').catch(handleErr);
     w.was = w.R.base = text;
-    return pzSet(id, b.id, { text: text }, 'Saved.').catch(failed(was));
+    /* words a person changed are theirs */
+    var f = b.by === 'claude' ? { text: text, by: 'you' } : { text: text };
+    return pzSet(id, b.id, f, 'Saved.').catch(failed(was));
   };
   /* the words stay in the box, and the next click outside tries again */
   var failed = function (was) {
@@ -185,6 +191,7 @@ function pzText(id, b) {
     };
   };
   w.set = function (nb) {
+    b = nb;
     if (nb.text !== w.was && !w.el.contains(document.activeElement)) fill(nb.text || '');
   };
   w.focus = function () {

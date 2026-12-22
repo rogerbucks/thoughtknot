@@ -1,0 +1,19 @@
+added ["image Badge reader 600x300","file Policy.txt"] | 2 added.
+shows ["Picture|","File|"] | Policy.txt
+Text, 1 KB
+one Undo []
+kept what it could ["image Badge reader 600x300","file Policy.txt"] | 2 added. All.zip: This kind of file cannot be kept here. Pictures, PDF, Word, text and web pages can.
+one document, not two 1
+described The reader by the north door | The reader by the north door
+pasted while talking ["image Badge reader 600x300","file Policy.txt","image image 20x20 @7"]
+in order ["Picture|","File|","Recording 1|","Picture|Added at 0:07 in Recording 1"]
+on the canvas: Also holds a recording, a picture, a file
+search true true
+export true true
+document true true
+claude true true
+Read opens it Access is reviewed each year.
+an address that is not its own store is refused A picture has its own stored file.
+deleted document: Policy.txt Text, 1 KB This document was deleted. The recycle bin keeps it for 30 days.
+phone fits true
+errors []

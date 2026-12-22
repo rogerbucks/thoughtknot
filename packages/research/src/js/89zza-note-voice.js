@@ -291,23 +291,35 @@ function voPhraseSet(id, bid, was, text) {
   };
   return pzEdit(id, swap(was, next), text ? 'Saved.' : 'Phrase taken out.', swap(next, was));
 }
+/* says whether a person has checked some words, with the button that says they did */
+function pzTrust(label, run) {
+  var pill_ = h('span', null),
+    ok = tbtn(label, 'quiet', function () {
+      run().catch(handleErr);
+    });
+  ok.dataset.k = 'ok';
+  return {
+    el: h('span', { class: 'tk-voside' }, pill_, npCanEdit() ? ok : null),
+    set: function (done) {
+      pill_.className = 'pill ' + (done ? 'link' : 'todo');
+      pill_.textContent = done ? 'Checked by you' : 'Not checked';
+      ok.hidden = done;
+    },
+  };
+}
 function voPiece(id, b) {
   var list = h('ol', { class: 'tk-volist' }),
     rows = [],
-    pill_ = h('span', null),
-    ok = tbtn('Words are right', 'quiet', function () {
-      pzSet(id, b.id, { ok: now() }, 'Marked as checked.').catch(handleErr);
+    trust = pzTrust('Words are right', function () {
+      return pzSet(id, b.id, { ok: now() }, 'Marked as checked.');
     });
-  ok.dataset.k = 'ok';
   var v = { el: list, side: h('span', { class: 'tk-voside' }) },
     len = h('span', { class: 'tk-mute' });
-  v.side.append(len, pill_, npCanEdit() ? ok : '');
+  v.side.append(len, trust.el);
   v.set = function (nb) {
     b = nb;
     len.textContent = pzClock(nb.secs);
-    pill_.className = 'pill ' + (nb.ok ? 'link' : 'todo');
-    pill_.textContent = nb.ok ? 'Checked by you' : 'Not checked';
-    ok.hidden = !!nb.ok;
+    trust.set(!!nb.ok);
     /* a phrase that is being edited stays where it is while others arrive */
     var left = rows.slice();
     rows = nb.p.map(function (x) {

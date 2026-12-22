@@ -34,3 +34,18 @@ body.tk-phone .tk-vowords{padding:10px var(--tk-s1)}
 .tk-pzfile a.tk-btn{text-decoration:none}
 .tk-pzmark{pointer-events:none}
 .tk-pzmark rect{fill:var(--tk-surface);stroke:var(--tk-border)}
+/* details, Find and Summarise */
+.tk-pzs [hidden]{display:none!important}
+.tk-pztop{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--tk-s1)}
+.tk-pztopname{flex:1;min-width:0;font:500 var(--tk-t1)/1.4 var(--tk-font);color:var(--tk-mute);visibility:hidden}
+.tk-pztop.on .tk-pztopname{visibility:visible}
+.tk-pztop>.tk-secondary{flex-basis:100%}
+body.ui2 .tk-pztop .tk-ib[aria-pressed="true"]{background:var(--tk-sel);color:var(--tk-seltext)}
+.tk-pzfind{display:flex;align-items:center;gap:var(--tk-s2)}
+.tk-pzfind input{flex:1;min-width:0;min-height:var(--tk-hit)}
+.tk-pzdim{opacity:.55}
+.tk-pzhit{outline:2px solid var(--tk-accent);outline-offset:2px;border-radius:var(--tk-r-bar)}
+.tk-pzdetail{display:flex;flex-direction:column;gap:var(--tk-s1);margin-top:var(--tk-s2);padding:var(--tk-s2);border-left:3px solid var(--tk-border);background:var(--tk-field);border-radius:0 var(--tk-r-ctl) var(--tk-r-ctl) 0}
+.tk-pzmeta{display:flex;gap:var(--tk-s2);font-size:var(--tk-t1)}
+.tk-pzmeta>span{flex:0 0 72px;color:var(--tk-mute);padding-top:var(--tk-s1)}
+.tk-pzmeta textarea{flex:1;min-width:0;box-sizing:border-box;font:var(--tk-t2)/1.4 var(--tk-font);field-sizing:content}
