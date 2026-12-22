@@ -81,11 +81,12 @@ function nsOwnerStart(){
   nsListen();render();
  },function(){});
 }
-/* one live listener per person, up to NS_LIVE; the rest are read when the owner presses Check for changes */
+/* one live listener per person, up to NS_LIVE; the rest are read when the owner presses Check for changes.
+ A listener the store refused was read once instead: it is cleared, so the next grant change or check tries again. */
 function nsPeople(){var seen={};return NSH.grants.map(function(g){return g.person}).filter(function(p){if(seen[p])return false;seen[p]=1;return true})}
-function nsListen(){nsPeople().slice(0,NS_LIVE).forEach(function(p){if(NSH.subs[p])return;
- NSH.subs[p]=watch(SH.raw.collection(nsBox(p,'ops')),'changes from people',function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})},function(){delete NSH.subs[p]})})}
-function nsCheckAll(){return Promise.all(nsPeople().map(function(p){return SH.raw.collection(nsBox(p,'ops')).get().then(function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})})})).then(function(){return NSH.q})}
+function nsListen(){nsPeople().slice(0,NS_LIVE).forEach(function(p){if(NSH.subs[p])return;var fell=false,drop=function(){fell=true;delete NSH.subs[p]};
+ NSH.subs[p]=watch(SH.raw.collection(nsBox(p,'ops')),'changes from people',function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})},drop,drop);if(fell)delete NSH.subs[p]})}
+function nsCheckAll(){nsListen();return Promise.all(nsPeople().map(function(p){return SH.raw.collection(nsBox(p,'ops')).get().then(function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})})})).then(function(){return NSH.q})}
 var NS_SEEN={};
 function nsTake(p,opId,op){if(NS_SEEN[p+'/'+opId])return;NS_SEEN[p+'/'+opId]=1;NSH.q=NSH.q.then(function(){return new Promise(whenReady)}).then(function(){return nsApply(p,opId,op)}).catch(function(){})}
 function nsHave(g){var man=NSH.man[g.id]||{},have={},lk={};(man.lk||[]).forEach(function(k){lk[k]=1});

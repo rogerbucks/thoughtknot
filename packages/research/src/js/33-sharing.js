@@ -40,10 +40,11 @@ function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.top
 /* ---------- live listeners within the platform's budget ----------
  The store allows 64 live listeners per page; the 65th is refused. Every listener goes through watch(), which
  counts them. Past the budget, or when the store refuses one, the data is read once instead. So it is still
- complete, and the collection is marked not live (SH.still) until the page is reloaded. */
+ complete, and the collection is marked not live (SH.still) until the page is reloaded. fell() tells the caller,
+ so it can try a live listener again later. */
 var SUB_MAX=56;SH.subs=0;SH.still={};
-function watch(ref,label,next,fail){
- function once(){return ref.get().then(function(snap){SH.still[label]=1;next(snap);render()},function(e){if(fail)fail(e)})}
+function watch(ref,label,next,fail,fell){
+ function once(){if(fell)fell();return ref.get().then(function(snap){SH.still[label]=1;next(snap);render()},function(e){if(fail)fail(e)})}
  if(SH.subs>=SUB_MAX){once();return function(){}}
  SH.subs++;var off=null,dead=false;
  try{off=ref.onSnapshot(next,function(e){if(dead)return;dead=true;SH.subs--;once()})}catch(e){SH.subs--;once();return function(){}}
