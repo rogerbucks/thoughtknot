@@ -207,6 +207,8 @@ Every state has a visible way out, and leaving one never loses work.
 9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;
    a window, menu, ring or strip; Draw, Connect, Pan or Lasso; what is picked; then a section that fills the page. Draw
    keeps the strokes and asks what to do with them, as Done does.
+9. **Two fingers are never a tap.** A second finger ends what the first one began on a note. The note stays where it was,
+   and no menu or ring opens.
 
 ## Tools and the context strip
 
