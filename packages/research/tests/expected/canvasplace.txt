@@ -1,0 +1,8 @@
+a click on empty canvas adds nothing true 0
+the Note button adds one in the middle of the view true
+N adds the next one beside it, still in view true true
+a drag from the button carries a note along 1
+and opens it where it is dropped true 0
+Escape puts it back true 0 0
+so does a drop outside the canvas true 0
+errors none
