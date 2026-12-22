@@ -1,0 +1,11 @@
+off at first ""
+asked on | pressed true
+kept a1 | references | a3 | not stated | official | flow true
+ba "on" | offered true
+both "on,on" | offered true
+none "" | offered false
+ab "on" | offered true
+stopped "" | a1 | references | a3 | to | my link | flow false
+a highway ""
+its own line flows | turned the other way true
+errors none

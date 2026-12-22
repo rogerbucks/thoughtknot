@@ -119,6 +119,9 @@ canvas. Kanban cards are not linked here.
 - **Each change is saved as it is made.** There is no form and no Save button.
 - **Edit link** opens the same properties later, beside any link on a card.
 - The direction is one way, the other way, both ways or none. Pressing the chosen one again takes it back to not stated.
+- **Show flow** moves dots along the link's line, to its arrow. It is off until a person asks, and a link with no arrow
+  does not offer it. It is only a look (spec/40), so an official link stays official. The canvas shows it too.
+- Lines between elements flow. A highway never does, as its links can point different ways.
 - A verb that sets an order is refused, as everywhere else. A source must start with `https://`. The reason shows in
   the panel, and the saved link stays as it was.
 - Changing the verb, the match or the direction of an official link makes it the person's own link. What was confirmed
