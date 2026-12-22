@@ -130,6 +130,9 @@ plugin supplies (`LinkHost`, `Exporting`, `ImageSource`) are in the layer. `link
   a row fail. The module says why it is built so.
 - `worker-entry.ts` — what runs inside the worker. `esbuild.config.mjs` bundles it on its own, the layout engine and all, into
   the function `layoutWorker` of the module `thoughtknot:layout-worker` (typed in `bundled-worker.d.ts`).
+- `src/drawing-font.ts` — the theme's own font for the drawings (drawing_follows_theme_font). `drawingFont` reads the
+  interface's font and measures each letter once. `Layouts` sends it with every drawing but an export. `watchDrawingFont`
+  draws the cards again when the theme, the font or its file changes.
 - `refusal-banner.ts` — the banner over a graph shown as text because it is too large to read or draw, took too long, or
   drawing is paused. It shows an icon, and the limit and numbers in words.
 - those words are the core's `hosts/refusal-words.ts`, shared with the browser editor's page. They come in two voices:

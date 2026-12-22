@@ -87,3 +87,4 @@ export {
   withoutMark,
 } from './ai-mark.ts';
 export type { AiMark } from './ai-mark.ts';
+export { FONT_LETTERS, type DrawingFont } from './layouts/drawing-font.ts'; // a drawing's font (ES§25)

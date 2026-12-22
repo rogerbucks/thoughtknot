@@ -17,6 +17,7 @@ import { nextStep } from './layouts/cheaper.ts';
 import { LayoutFailure } from './layout-port.ts';
 export { LayoutFailure, inThreadPort } from './layout-port.ts';
 import { needsPlacing, placedFor } from './layouts/offered.ts';
+import { fontIn, keptAs } from './layouts/drawing-font.ts';
 import { KeptSpots } from './layouts/kept-spots.ts';
 
 /**
@@ -100,13 +101,13 @@ export function serveLayouts(scope: LayoutScope, load: () => Promise<Engine>): v
       const refusal = measured(asked, sourceBytes);
       if (refusal) return { id, refusal };
       const e = await engine;
+      const font = fontIn(e, theme ? undefined : drawing.font); // an export stays in Helvetica
+      const key = (d: { dot: string }) => keptAs(d.dot, font);
       // a large graph's drawing is kept, so one opened again is drawn at once (curves_saved)
       const large = drawing.boxes.length > QUICK_LAYOUT;
       // a big live drawing not kept is shown first in rows, one pass over it, then as it settles (layout_live_loop).
-      // One laid out in no rows, such as a radial one's rings, is not. Its rows would turn into rings a moment later,
-      // and every thing would jump (Roger, 3 Nov 2026: nodes stay put)
-      const kept = large && asked.every((d) => saved.get(d.dot) !== undefined);
-      // nor is one placed as its type places it, such as a radial one's rings: its places are already settled
+      // One placed by its type, such as a radial one's rings, is not: all would jump (Roger, 3 Nov 2026: nodes stay put)
+      const kept = large && asked.every((d) => saved.get(key(d)) !== undefined);
       const rings = asked.some((d) => d.dot.includes(TYPE_STRATEGY));
       // nor is one drawn again with its things kept where they were: it has nothing to settle (things_stay_put)
       const again = !!drawing.kept && Object.keys(drawing.kept).length > 0;
@@ -116,7 +117,7 @@ export function serveLayouts(scope: LayoutScope, load: () => Promise<Engine>): v
       if (rows?.own) scope.postMessage({ id, early: chosen([rows], [svgOf(e, rows.dot, drawing.routing, true)]) });
       // direct and curved links are drawn again from Graphviz's marks (untangle_direct); any other routing is its own
       const drawnOf = (d: (typeof asked)[number]): string => drawnSvg(e, d, drawing.routing);
-      const svgs = asked.map((d) => (!large ? drawnOf(d) : (saved.get(d.dot) ?? saved.keep(d.dot, drawnOf(d)))));
+      const svgs = asked.map((d) => (!large ? drawnOf(d) : (saved.get(key(d)) ?? saved.keep(key(d), drawnOf(d)))));
       return { id, drawn: chosen(asked, svgs, theme && PALETTES[theme]) };
     };
     void answer().then(

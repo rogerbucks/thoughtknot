@@ -15,6 +15,7 @@ import { foldedSource, routedSource } from './fold-source.ts';
 import { flowSource } from './link-flow.ts';
 import { pictureSource } from './picture.ts';
 import { lanedSource, spacedSource } from './spaced-source.ts';
+import type { DrawingFont } from './layouts/drawing-font.ts';
 import type { LaidMarks } from './graphviz-marks.ts';
 import { layoutSvg } from './graphviz-svg.ts';
 import { directLinks } from './direct-links.ts';
@@ -32,6 +33,8 @@ export interface Engine {
   render(source: string): string;
   /** The same layout as drawing marks (spec §43), for a host that draws marks itself. */
   marks?(source: string): LaidMarks;
+  /** Measures and draws in this font from here on; in Helvetica with none (drawing_follows_theme_font). */
+  font?(font: DrawingFont | undefined): void;
 }
 
 /** A drawing ready to show: themed SVG text, the direction chosen, and its natural size in CSS pixels. */

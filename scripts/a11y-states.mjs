@@ -62,7 +62,8 @@ async function ready(page, { theme = 'light', plant } = {}) {
 
 /**
  * Run in the page: two screenshots (base64 PNGs of the same clip) compared round a box. `box` is the box in the clip's own
- * pixels. Gives how many pixels in the band 1 to 6 pixels outside the box changed.
+ * pixels. Gives how many pixels changed in the band from 2 inside the box's edge to 6 outside it. The ring is part of the
+ * focused box, drawn along that edge, so counting only outside it missed most of the ring.
  * It also gives the contrast against the pixels before, for the middle one of them.
  */
 const RING_DIFF = (after, before, box) => `(async () => {
@@ -76,9 +77,8 @@ const RING_DIFF = (after, before, box) => `(async () => {
     return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
   let changed = 0; const contrasts = [];
   for (let y = 0; y < a.height; y++) for (let x = 0; x < a.width; x++) {
-    const dx = Math.max(box.x - x, 0, x - (box.x + box.w)), dy = Math.max(box.y - y, 0, y - (box.y + box.h));
-    const out = Math.max(dx, dy);
-    if (out < 1 || out > 6) continue;
+    const out = Math.max(box.x - x, x - (box.x + box.w), box.y - y, y - (box.y + box.h));
+    if (out < -2 || out > 6) continue;
     const i = (y * a.width + x) * 4;
     if (Math.max(Math.abs(pa[i] - pb[i]), Math.abs(pa[i + 1] - pb[i + 1]), Math.abs(pa[i + 2] - pb[i + 2])) < 48) continue;
     changed++;

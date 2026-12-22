@@ -1175,6 +1175,9 @@ layout as Graphviz's JSON, so `graphviz-marks.ts` turns it into marks as before.
 - `dot-read.ts` — reads a layout source: the graph's, each thing's and each link's attributes, and the groups.
 - `label-of.ts` — a label from its attributes: HTML-like text, or plain text with Graphviz's escapes.
 - `html-label.ts` — an HTML-like label sized as Graphviz sizes it: tables, rows, cells, fonts and line breaks.
+- `drawing-font.ts` — the font a host's page draws in, with each letter's width (drawing_follows_theme_font).
+  - `useFont`: `text-width.ts` then measures in it in Helvetica's place, and `graphviz-svg.ts` writes its name.
+  - `keptAs`: a drawing kept by its source is kept by its font too. An export is always in Helvetica.
 - `text-width.ts` — how wide a text is, letter by letter, as Graphviz estimates it where it has no fonts.
 
 ### The rendering rebuild, `src/render/` (editor spec §73)
