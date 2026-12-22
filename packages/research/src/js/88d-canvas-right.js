@@ -1,6 +1,7 @@
-/* Canvas, the right button (spec/40). Held still, it opens the menu. Dragged, it does the opposite of the chosen tool:
-   it moves the canvas, or with Pan on it picks boxes. A quick right click does nothing. */
-var CVR = { eat: false, end: null, hold: 550, far: 4 };
+/* Canvas, presses (spec/40). Any button held still opens the menu, as a finger does. A drag with the right button does
+   the opposite of the chosen tool: it moves the canvas, or with Pan on it picks boxes. A drag that starts after the menu
+   has opened closes it and carries on, so a slow start is no mistake. A quick right click does nothing. */
+var CVR = { eat: false, end: null, wait: 0, hold: 550, far: 4, away: 10 };
 
 /* the canvas under a point. A redraw may have replaced the one that was pressed. */
 function cvRightAt(x, y) {
@@ -8,15 +9,74 @@ function cvRightAt(x, y) {
     svg = el && el.closest('svg.board');
   return svg && svg.__c && uiWrapOf(svg) ? { el: el, svg: svg } : null;
 }
-function cvRightMenu(x, y) {
+function cvPressMenu(x, y) {
   var at = cvRightAt(x, y),
     t = at && ctxTarget(at.el, x, y);
-  if (t) ctxOpen(t);
+  return !!t && !!ctxOpen(t);
 }
+function cvPressClose() {
+  ctxClose();
+  uiRingClose();
+}
+/* the canvas a press is on, or null when the press is not one for a menu or a drag */
+function cvPressOn(e) {
+  var svg = e.target.closest && e.target.closest('svg.board');
+  if (!uiNew() || e.pointerType === 'touch' || !svg || !svg.__c) return null;
+  /* text being typed keeps the browser's own menu */
+  return e.target.closest('foreignObject,input,textarea,[contenteditable="true"]') ? null : svg;
+}
+/* Follows a press until the button comes up. It opens the menu after wait, unless the pointer moves first.
+   on.drag(event) runs once, when a drag begins. on.up() runs when the button comes up. */
+function cvPress(e, p, wait, on) {
+  var id = e.pointerId,
+    dragged = false,
+    move = function (ev) {
+      var gone = Math.abs(ev.clientX - p.x) + Math.abs(ev.clientY - p.y);
+      if (ev.pointerId !== id || dragged || gone < (p.open ? CVR.away : CVR.far)) return;
+      dragged = true;
+      clearTimeout(CVR.wait);
+      if (p.open) cvPressClose();
+      on.drag(ev);
+      p.open = false;
+    },
+    up = function (ev) {
+      if (ev.pointerId !== id) return;
+      CVR.end();
+      if (on.up) on.up();
+    };
+  CVR.end = function () {
+    CVR.end = null;
+    clearTimeout(CVR.wait);
+    window.removeEventListener('pointermove', move, true);
+    window.removeEventListener('pointerup', up, true);
+    window.removeEventListener('pointercancel', up, true);
+  };
+  if (wait)
+    CVR.wait = setTimeout(function () {
+      p.open = cvPressMenu(p.x, p.y);
+      if (p.open && on.open) on.open();
+    }, wait);
+  window.addEventListener('pointermove', move, true);
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointercancel', up, true);
+}
+/* the click that may follow a press is no click of the person's */
+function cvNoClick() {
+  S.skipClick = true;
+  setTimeout(function () {
+    S.skipClick = false;
+  });
+}
+
+/* ---------- the right button ---------- */
 /* what a drag does: the opposite of the tool the main button has */
 function cvRightDrag(p, e) {
   var at = cvRightAt(p.x, p.y);
   if (!at) return;
+  /* the drag goes on when the pointer leaves the page */
+  try {
+    at.svg.setPointerCapture(e.pointerId);
+  } catch (er) {}
   if (p.tool !== 'pan') {
     cvHand(at.svg, p, e);
     return;
@@ -25,70 +85,89 @@ function cvRightDrag(p, e) {
   S.btool = 'select';
   bgDown(at.svg, p, at.svg.__c);
   S.btool = was;
-  /* no click follows the right button, so the next one counts */
-  window.addEventListener('pointerup', function up() {
-    window.removeEventListener('pointerup', up);
-    S.skipClick = false;
-  });
 }
 function cvRightDown(e) {
-  if (CVR.end) CVR.end();
+  /* Ctrl and the main button is a right click on a Mac */
+  var ctrl = e.ctrlKey && (e.button === 2 || (MAC && e.button === 0)),
+    svg = (e.button === 2 || ctrl) && cvPressOn(e);
   CVR.eat = false;
-  var svg = e.target.closest && e.target.closest('svg.board');
-  /* Ctrl and the right button, like Ctrl-click on a Mac, opens the menu at once */
-  if (!uiNew() || e.button !== 2 || e.ctrlKey || e.pointerType === 'touch' || !svg || !svg.__c) return;
+  if (!svg) return false;
   /* typing counts as a drag too, but a press beside the note ends it */
-  if (S.dragging && !S.endEdit) return;
-  /* text being typed keeps the browser's own menu */
-  if (e.target.closest('foreignObject,input,textarea,[contenteditable="true"]')) return;
-  CVR.eat = true;
+  if (S.dragging && !S.endEdit) return false;
   /* only this handles the press, so what an open menu or note does for any press is done here */
   e.stopPropagation();
-  ctxClose();
-  uiRingClose();
+  cvPressClose();
   uiStripClose();
   uiMenuClose();
   cmHide();
   motionStop();
+  CVR.eat = true;
   if (S.endEdit) {
     S.endEdit();
-    return;
+    return true;
   }
-  var id = e.pointerId,
-    /* bgDown reads this as a press of the main button */
-    p = {
-      x: e.clientX,
-      y: e.clientY,
-      clientX: e.clientX,
-      clientY: e.clientY,
-      pointerId: id,
-      button: 0,
-      shiftKey: e.shiftKey,
-      metaKey: e.metaKey,
-      ctrlKey: false,
-      tool: S.btool || 'select',
-    },
-    timer = setTimeout(function () {
-      end();
-      cvRightMenu(p.x, p.y);
-    }, CVR.hold),
-    move = function (ev) {
-      if (ev.pointerId !== id || Math.abs(ev.clientX - p.x) + Math.abs(ev.clientY - p.y) < CVR.far) return;
-      end();
+  /* bgDown reads this as a press of the main button */
+  var p = {
+    x: e.clientX,
+    y: e.clientY,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    pointerId: e.pointerId,
+    button: 0,
+    shiftKey: e.shiftKey,
+    metaKey: e.metaKey,
+    ctrlKey: false,
+    tool: S.btool || 'select',
+    open: ctrl,
+  };
+  /* with Ctrl the browser's own request opens the menu at once */
+  CVR.eat = !ctrl;
+  cvPress(e, p, ctrl ? 0 : CVR.hold, {
+    drag: function (ev) {
+      CVR.eat = true;
       cvRightDrag(p, ev);
     },
-    end = (CVR.end = function () {
-      CVR.end = null;
-      clearTimeout(timer);
-      window.removeEventListener('pointermove', move, true);
-      window.removeEventListener('pointerup', end, true);
-      window.removeEventListener('pointercancel', end, true);
-    });
-  window.addEventListener('pointermove', move, true);
-  window.addEventListener('pointerup', end, true);
-  window.addEventListener('pointercancel', end, true);
+    /* no click follows the right button, so the next one counts */
+    up: function () {
+      setTimeout(cvNoClick);
+    },
+  });
+  return true;
 }
-window.addEventListener('pointerdown', cvRightDown, true);
+
+/* ---------- the main button held still ---------- */
+/* The press goes on to the canvas as usual, so a drag that follows moves the box or picks boxes. */
+function cvLeftDown(e) {
+  var svg = e.button === 0 && cvPressOn(e);
+  if (!svg || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || S.connect || S.dragging || S.endEdit) return;
+  if (UIB.space || UIB.ring || inkOn(svg.__c) || e.target.closest('.tk-linkdot,.rsz')) return;
+  var p = { x: e.clientX, y: e.clientY };
+  cvPress(e, p, CVR.hold, {
+    /* the canvas then takes the release for the end of a menu press, as after a finger's long press */
+    open: function () {
+      S.ctxTouch = true;
+    },
+    drag: function () {
+      S.ctxTouch = false;
+    },
+    up: function () {
+      if (p.open) cvNoClick();
+    },
+  });
+}
+function cvPressDown(e) {
+  if (CVR.end) CVR.end();
+  if (!cvRightDown(e)) cvLeftDown(e);
+}
+window.addEventListener('pointerdown', cvPressDown, true);
+/* two fingers that scroll while a trackpad is pressed are not holding still */
+window.addEventListener(
+  'wheel',
+  function () {
+    clearTimeout(CVR.wait);
+  },
+  { capture: true, passive: true },
+);
 /* The browser asks for a menu when the button goes down, or on Windows when it comes up. The Menu key still works. */
 window.addEventListener(
   'contextmenu',
