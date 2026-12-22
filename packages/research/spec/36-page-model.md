@@ -108,6 +108,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
 
 - **Recipes.** A recipe holds a page's instructions for one view, stored as settings. Examples: one slide per section,
   titled from the section name; Kanban columns from the status field; Timeline from the start and end fields.
+  - Current build: recipes are records in the workspace, one per page and view, so everyone sees the same set-up.
+    Settings for a whole workspace or the to-do list stay with each person. Page settings kept in the browser move
+    into recipes once, after a backup.
 - **A recipe can hold a hint for Claude** in plain words. Claude's arrangement writes layout only, marked as Claude's,
   and never changes content.
 - **Which views are offered.** A recipe names the fields its view needs. A view is offered only when the page's

@@ -163,7 +163,8 @@ const fs = require('fs');
   await p.waitForFunction(() => !document.querySelector('svg.tl .tl-lanename'));
   console.log(
     'one lane kept per page',
-    await p.evaluate(() => JSON.parse(localStorage.getItem('rb.vrecipe'))['page:p1'].timeline.lane),
+    // the page's timeline recipe is a record in the workspace (spec/36)
+    await p.evaluate(() => __store.recipes['rc-p1-timeline'].settings.lane),
   );
   // to-dos: dates in the form; show as a list, a timeline or a project plan; overdue in words
   await p.goto('file://' + OUT + '/index.html#plan-tt1');

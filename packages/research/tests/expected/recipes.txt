@@ -1,0 +1,11 @@
+moved 1
+recipes rc-rp1-timeline=timeline{"lane":"kind"}
+browser keeps ws
+read {"lane":"kind"}
+again 0
+changed rc-rp1-timeline=timeline{"lane":"kind","zoom":"month"} rc-rp2-matrix=matrix{"mode":"grid"}
+workspace {"zoom":"week"}
+bad view refused: A recipe must name its view.
+bad settings refused: Recipe settings must be an object.
+page gone rc-rp1-timeline=timeline{"lane":"kind","zoom":"month"}
+errors none
