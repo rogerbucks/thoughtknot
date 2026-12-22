@@ -1,0 +1,7 @@
+- Replay its path is offered only for a card that changed stage
+- the steps come from the change log, with the date and who made each, and other edits are left out
+- Play, Back and Forward move through the steps, and the dot stops at the last one
+- with reduced motion the dot goes straight to the end of a step
+- the column a card just reached lights up, and that ends
+- replaying changes nothing
+- no page errors.

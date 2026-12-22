@@ -1,0 +1,14 @@
+column lights up true
+and ends 0
+a card that never moved offers ""
+a card that moved offers "Replay its path"
+["Started at Backlog, 2026-01-01 09:00, by You","Moved to Doing, 2026-01-02 09:00, by Claude","Moved to Next, 2026-01-04 09:00, by You","Moved to Doing, now, by You"]
+starts Backlog | Step 1 of 4. | Path: Backlog, then Doing, then Next, then Doing
+forward Doing | Step 2 of 4.
+back Backlog | Step 1 of 4.
+playing Pause
+played Doing | Step 4 of 4.
+dot 358,70
+dot without motion 358,70
+store Doing,Next
+errors []

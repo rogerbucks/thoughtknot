@@ -1,0 +1,13 @@
+before Search sees only the title and address. Add its words
+nothing given Choose a file or paste the words first.
+after Search looks inside, as it was on DATE. Refresh its words
+rhubarb Inside documents and links (3) / Garden plan (2) / Part 1Beds of rhubarb go by the wall. / Part 3More RHUBÁRB near the gate, and rhubarb jam. / Town council (1) / Part 1Minutes of the meeting. Rhubarb was not discussed. <img src=x onerror=alert(1)>
+no matches shows false
+both words Inside documents and links (1) / Garden plan (1) / Part 3More RHUBÁRB near the gate, and rhubarb jam.
+words are text 0
+none Inside documents and links (0)
+no matches shows true
+opened Garden plan jam
+refreshed Only peas now. rev 2
+undone Beds of rhubar rev 1
+errors []

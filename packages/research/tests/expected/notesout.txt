@@ -1,0 +1,9 @@
+kinds text/html,text/plain
+heading and table true true
+names are text true
+held item left out true
+toast Copied with its formatting. Open a note in Apple Notes and paste.
+older way true
+nothing left on the page 0
+by hand true
+errors []

@@ -3,3 +3,27 @@
 .orhome p{margin:0 0 8px}
 .rdscan{margin-top:8px}
 .rdscanpic canvas{display:block;max-width:100%;height:auto;margin:8px 0;border:1px solid var(--tk-border,var(--line))}
+/* Replay a path (71h) */
+.rpview svg{display:block;min-width:480px;width:100%;height:auto}
+.rpbox rect{fill:var(--panel);stroke:var(--line)}
+.rpbox text{fill:var(--ink)}
+.rpbox.on rect{stroke:var(--accent);stroke-width:3}
+.rpbox.on text{font-weight:700}
+.rparc{fill:none;stroke:var(--line);stroke-width:2;stroke-dasharray:4 4}
+.rparc.gone{stroke:var(--mute);stroke-dasharray:none}
+.rparc.on{stroke:var(--accent);stroke-width:3}
+.rpdot{fill:var(--accent)}
+.rpsay{min-height:3em}
+.rplist li{padding:4px 0}
+.rplist li[aria-current]{font-weight:700}
+/* Search inside documents (44c) and copying with formatting (34e) */
+.sidoc{margin:8px 0}
+.sidoc summary{min-height:24px;cursor:pointer}
+.siwords{margin-top:4px}
+.xrich{position:fixed;left:-9999px;top:0;width:600px;background:#fff;color:#000}
+/* More samples (89ta) */
+.tk-obmore h3{margin:16px 0 8px;font-size:15px}
+.tk-obsample{display:flex;align-items:center;gap:var(--tk-s3);width:100%;min-height:56px;box-sizing:border-box;padding:var(--tk-s2) var(--tk-s4);border:0;background:none;color:var(--tk-ink);text-align:left;font-family:var(--tk-font);cursor:pointer}
+.tk-obsample:hover{background:var(--tk-ground)}
+.tk-obsample:focus-visible{outline:2px solid var(--tk-accent);outline-offset:-2px}
+.sihas p.empty{display:none}

@@ -8,7 +8,7 @@ function obMine(t) {
 }
 function obSample() {
   return (S.topics || []).find(function (t) {
-    return t.sample && obMine(t);
+    return t.sample === true && obMine(t);
   });
 }
 /* the sample opens at its first canvas once the store has sent it back */

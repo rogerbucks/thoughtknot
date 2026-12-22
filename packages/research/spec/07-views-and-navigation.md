@@ -44,6 +44,10 @@ A block on a page offers Focus, collapse, hide for me, export and comments. A si
 
 Each row opens its record or can be picked. Picked elements can be placed on a page's board, and picked containers shown on a page. Delete takes along the links, positions and comments that hang off a record, so nothing new is left broken. Place and Delete each run as one journaled change ([spec/12](12-integrity-and-security.md)) with Undo. Only a workspace's owner can delete from it.
 
+**Inside documents and links.** Under the exact results, Search lists the parts of documents that hold every word. This covers the scopes Whole app and This workspace. Each result opens the reader at that part, with the word marked.
+
+The app cannot open a Claude link by itself, so a linked artifact, Doc or web page starts with only its title and address. Add its words, on the Research view, takes a file or pasted text. It shows the date of the words it holds. Refresh replaces them, with Undo. The words stay in the person's own store and nothing is sent.
+
 **A page for each orphan.** Suggest pages, at the top of the Orphans view, gives each loose element and section a place, with the reason. An element whose links lead to one canvas more than any other gets that canvas, and Claude is not asked about it.
 
 Claude is asked about the rest, 40 records at a time, with the names of the pages and canvases. An element held back from Obsidian is never sent. An answer that names no real place is dropped.

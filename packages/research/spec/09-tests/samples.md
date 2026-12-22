@@ -1,0 +1,5 @@
+- two more samples are offered once the first one is there
+- each is added once, even on a double press, and asking again opens the one already there
+- adding one leaves the first steps as they were
+- nothing in it is official or decided, and its links are whole
+- no page errors.

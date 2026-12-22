@@ -1,0 +1,6 @@
+- a linked artifact has only its title and address until a person adds its words, from a file or a paste
+- Search then lists the parts that hold every word, ignoring case and accents
+- words added this way are shown as text, never as markup
+- a result opens the reader at that part with the word marked
+- new words replace the old ones, and Undo brings the old ones back
+- no page errors.

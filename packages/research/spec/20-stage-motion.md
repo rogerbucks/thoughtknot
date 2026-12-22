@@ -48,8 +48,20 @@ Current build: the motion layer wraps the main drawing step. It notes the spot o
 drawing, it moves changed ones back and glides them home. HTML uses the Web Animations API. SVG boxes tween their
 `transform` attribute.
 
+## The column a card just reached
+
+The Kanban column that a card moved into lights up once, for about a second. With reduced motion it does not.
+
+## Replay a path
+
+- **Where.** "Replay its path" is in the menu of a card or an element, and in its history. It shows only for a thing
+  that changed stage at least once.
+- **What it shows.** A box for each stage, an arrow for each move, and a dot that travels along them. A list under the
+  picture gives each step in words, with its date and who made it.
+- **Controls.** Play, Pause, Back, Forward and a pace. With reduced motion the dot goes straight to the end of a step.
+- **Where it comes from.** The steps are read from the change log ([15](15-provenance.md)). Nothing is stored and
+  nothing is changed. Steps folded into a sign-off are not kept one by one, and the replay says so.
+
 ## Planned
 
-- In state machine, workflow and pipeline views, a dot runs once along the transition taken, and the new state
-  pulses.
-- Replay steps through one thing's stage history from the journal and provenance.
+- In state machine, workflow and pipeline views, a dot runs once along the transition taken.
