@@ -9,9 +9,14 @@ button.tk-homerow .tk-ic{flex:none;rotate:-90deg;color:var(--tk-mute);fill:none;
 .tk-homename{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
 .tk-homename b{font:600 var(--tk-t3)/1.3 var(--tk-font)}
 .tk-homename span{font:var(--tk-t2)/1.3 var(--tk-font);color:var(--tk-mute)}
-.tk-homepic{height:120px;border-bottom:1px solid var(--tk-border);background:var(--tk-ground) radial-gradient(var(--tk-dot) 1px,transparent 1px) 0 0/20px 20px}
+.tk-homepic{height:150px;border-bottom:1px solid var(--tk-border);background:var(--tk-ground) radial-gradient(var(--tk-dot) 1px,transparent 1px) 0 0/20px 20px}
 .tk-homepic svg{display:block;width:100%;height:100%}
-.tk-homepic rect{fill:var(--tk-surface);stroke:var(--tk-mute);stroke-width:1;vector-effect:non-scaling-stroke}
+.tk-homepic rect{fill:var(--tk-surface);stroke:var(--tk-border);stroke-width:1;vector-effect:non-scaling-stroke}
+.tk-homepic text{fill:var(--tk-ink);font-family:var(--tk-font)}
+.tk-homepic .tk-hl rect{fill:var(--tk-hl)}
+.tk-homepic .ok rect{fill:var(--okbg);stroke:var(--ok)}
+.tk-homepic .link rect{fill:var(--linkbg);stroke:var(--link)}
+.tk-homepic .todo rect{fill:var(--todobg);stroke:var(--todo)}
 .tk-homelist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--tk-s2)}
 body.ui2 .tk-home .tk-btn{min-height:44px;font-size:var(--tk-t2);padding:0 var(--tk-s4)}
 body.ui2 .tk-homenew{margin-top:var(--tk-s2)}

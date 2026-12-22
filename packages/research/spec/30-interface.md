@@ -92,6 +92,8 @@ view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
 (Canvas, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
+**Menu search.** Results show while the person types. The menu moves to the top of the screen, clear of the keyboard.
+
 **Share pill.** It reads "Not ready to share · N to fix" and opens Check. Share is the only primary button on the
 screen.
 
@@ -104,7 +106,8 @@ plan.
 
 The app opens on Home, unless a link names a place. Home is about every workspace, so it has no Share button.
 
-1. **Carry on.** The last board opened on this device comes first, with a small picture of it and an Open button.
+1. **Carry on.** The last board opened on this device comes first, with an Open button and a small picture. The picture
+   shows the top left of the board, with the words and status colours of its notes, items and cards.
 2. **Workspaces.** Every workspace follows, the latest change first, with its number of boards. Opening one goes to the
    board last open in it. A workspace with no board opens its report, the Overview.
 3. **First visit.** With no workspace yet, Home is a short welcome with two choices: Explore a sample, or Start a
@@ -186,7 +189,10 @@ Every state has a visible way out, and leaving one never loses work.
    message says so.
 6. **Typing at a readable size.** On a phone, a note on a board drawn small comes up to reading size while it is edited.
    The board goes back to its place after.
-7. **Half-typed comments wait.** The comment box opens again with what was in it.
+7. **Half-typed words wait.** The comment box opens again with what was in it. So does a form, such as Details, that is
+   closed with changes in it. A message says they are kept, and the form offers to discard them. Cancel drops them, and
+   Save saves them.
+8. **Back leaves the board.** Choosing notes adds no steps to the browser's history.
 
 ## Tools and the context strip
 
