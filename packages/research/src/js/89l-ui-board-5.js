@@ -168,7 +168,7 @@ var UI_BOARD_CSS = [
       uiElMenu(id, c || MAIN);
     });
   };
-  /* a long press on a board, or the right button held still (88b), opens a ring; elsewhere the context menu stays */
+  /* a long press on a board, or the right button held still (88c), opens a ring; elsewhere the context menu stays */
   var open = ctxOpen;
   ctxOpen = function (t) {
     /* a pen held still is still drawing */

@@ -212,7 +212,7 @@ function cvPinch(e) {
   uiCamMove(g, [g.cam.m]);
 }
 
-/* ---------- Space or the middle button and a drag. The right button's drag (88b) uses cvHand too. ---------- */
+/* ---------- Space or the middle button and a drag. The right button's drag (88c) uses cvHand too. ---------- */
 function cvHandDown(e) {
   CVC.middle = false;
   var svg = e.target.closest && e.target.closest('svg.board');
