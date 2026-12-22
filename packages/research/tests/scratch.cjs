@@ -246,6 +246,58 @@ const fs = require('fs');
   await p.waitForFunction(() => /4 not filed/.test(document.querySelector('#scrCount')?.textContent));
   console.log('kept', await p.textContent('#scrCount'));
 
+  // drag a note onto a page in the side bar: it is filed there, with Undo
+  await p.click('#scrSide a:text-is("Notes")');
+  const lid = await p.evaluate(
+    (sid) =>
+      Object.keys(__store.boardels).find(
+        (k) => __store.boardels[k].topic === sid && __store.boardels[k].text === 'A loose thought',
+      ),
+    sid,
+  );
+  await p.waitForSelector(`svg.board .drag[data-id="${lid}"]`);
+  await settle(p);
+  const from = await p.$eval(`svg.board .drag[data-id="${lid}"]`, (e) => {
+    e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect();
+    return { x: r.left + 10, y: r.top + 10 };
+  });
+  const to = await p.$eval('#sidebody .trow[data-key="p:p1"]', (e) => {
+    e.scrollIntoView({ block: 'center' });
+    const r = e.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  });
+  await p.mouse.move(from.x, from.y);
+  await p.mouse.down();
+  await p.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 5 });
+  await p.mouse.move(to.x, to.y, { steps: 5 });
+  console.log('page marked', await p.$eval('#sidebody .trow[data-key="p:p1"]', (e) => !!e.style.outline));
+  await p.mouse.up();
+  await p.waitForFunction((id) => __store.boardels[id].topic === 't1', lid);
+  console.log(
+    'dropped on Audits',
+    await p.evaluate((id) => __store.boardels[id].container, lid),
+    '|',
+    await p.textContent('#toast span, #toast'),
+  );
+  await p.click('#toast button');
+  await p.waitForFunction((id) => __store.boardels[id].topic !== 't1', lid);
+  console.log('drop undone', true);
+
+  // Search over all workspaces finds notes in the Inbox
+  await p.goto('file://' + OUT + '/index.html#search-tt1');
+  await p.waitForSelector('#srchq');
+  await p.selectOption('#view label:has-text("Where") select', 'app');
+  await p.fill('#srchq', 'loose thought');
+  await p.waitForFunction(() => /A loose thought/.test(document.querySelector('#view .sqres')?.textContent || ''));
+  console.log(
+    'search finds it',
+    await p.$$eval('#view .sqres li', (r) => r.map((x) => x.textContent.trim()).join(' / ')),
+  );
+  await p.click('#view .sqres a');
+  await p.waitForSelector(`#view svg.board .drag[data-id="${lid}"]`);
+  console.log('opens it in the Inbox', await p.evaluate((sid) => location.hash.indexOf('t' + sid) > 0, sid));
+
   // a thought in the Inbox can be kept as a scratch note instead of broken down
   await p.selectOption('#topicSel', 't1');
   await p.goto('file://' + OUT + '/index.html#inbox-tt1');

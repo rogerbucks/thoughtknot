@@ -8,3 +8,5 @@
 - Break down refuses a group holding a drawing
 - Break down sends the text to the Inbox for a workspace, and Undo brings the note back
 - + Thought keeps a thought as a note, and an Inbox thought can be kept as one instead of broken down.
+- dragging a note onto a page in the side bar outlines the page, files the note there, and Undo brings it back
+- Search over all workspaces finds a note in the Inbox and opens it there

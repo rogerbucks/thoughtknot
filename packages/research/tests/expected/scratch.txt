@@ -23,5 +23,10 @@ mixed refused true
 inbox t1 | in the Inbox | scratch | new | Old idea to keep
 break down undone true
 kept  4 not filed
+page marked true
+dropped on Audits c1 | Filed 1 note into "Audits".Undo
+drop undone true
+search finds it Note A loose thought  in Inbox
+opens it in the Inbox true
 thought kept true
 errors []

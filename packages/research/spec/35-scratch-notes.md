@@ -20,6 +20,8 @@ Thinking often comes before structure. The Inbox gives each person a safe place 
 - **Where they land.** Below what the target board already holds, keeping their layout.
 - **One change.** Everything moves in one journaled batch (`runOps`, spec/12), schema-checked before any write, with provenance for each record (spec/15) and one Undo. Nothing changes trust: notes stay not checked, items keep their status.
 
+- **Drag onto a page.** On the Inbox canvas, dragging a note onto a page in the side bar files it into that page. The row is outlined while the note is over it. It is the same change as File into, with Undo. Any page list may offer it by marking a row with `data-drop-page`.
+
 ## Claude's suggestion
 
 - **Ask Claude where it belongs** sends the notes' text (at most 20 notes, 400 characters each) and the list of places to Claude. Claude answers with one place and a reason.
@@ -32,12 +34,14 @@ Thinking often comes before structure. The Inbox gives each person a safe place 
 - **Archive** moves notes to the Archive board; **Back to the Inbox** returns them. Archived notes are not counted as not filed.
 - **7-day nudge.** When any note in the Inbox is more than 7 days old, a notice offers Show, File into…, Break down…, Archive and Next week. Next week hides it for 7 days. This is the Ephemeral note lifecycle in the backlog.
 
+## Search
+
+Search over all workspaces also reads the Inbox, and names it as Inbox. Only its owner sees it, as with any private record. Opening a result opens the Inbox canvas.
+
 ## For the redesigned interface
 
 The Capture job (spec/30) opens the Inbox workspace. Its badge adds the notes not filed yet (`UI.unfiled`) to the thoughts waiting. The element menu offers File into… through `UI.scratch` when the Inbox is open.
 
 ## Not yet
 
-- Dragging a note from the Inbox onto a page in the side bar.
-- Notes in the Inbox in app-wide Search.
 - Filing glides the note to its new home (stage motion, spec/20).
