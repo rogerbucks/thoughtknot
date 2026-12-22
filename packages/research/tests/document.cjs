@@ -105,7 +105,7 @@ const fs = require('fs');
   await p.click('#dlg .inl.rich');
   await p.keyboard.press('Control+A');
   await p.keyboard.type('Second, now longer');
-  await p.click('#dlg .btn.primary');
+  await p.click('#dlg .dhead button:text-is("Close")');
   await p.waitForFunction(() => /now longer/.test(document.querySelector('.tk-doc').textContent));
   console.log('saved', await p.evaluate(() => __store.boardels.b.text));
   await p.evaluate(() => {
