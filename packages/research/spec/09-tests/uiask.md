@@ -8,5 +8,5 @@
 - Confirm makes every change as one step, marked as Claude's, and one Undo takes it all back
 - Draw turns the dock into the draw bar with the quick colours; a stroke takes the chosen colour
 - The colour selector has Grid, Spectrum and Sliders, and a press on the grid uses that colour
-- Done offers to turn the sketch into notes and links, and Convert opens Claude's checked preview
+- Done only puts the pen away: nothing asks about the sketch
 - On a phone the Ask sheet's Send fits on screen, and Sketch an idea starts Draw with Done in view

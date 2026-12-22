@@ -36,7 +36,8 @@ function ztSec(){var c=ztCfg();
    btn('Download CSL-JSON',guard(cslDownload)),btn('Set up',ztForm)),
   ZT.rows.length?h('div',null,h('ul',{class:'zt'},ZT.rows.map(function(r){var cb=h('input',{type:'checkbox','aria-label':'Keep '+r.title});cb.checked=r.pick;cb.disabled=r.have;cb.onchange=function(){r.pick=cb.checked};
    return h('li',null,h('label',{class:'chk'},cb,h('b',{text:r.title||r.url})),h('span',{class:'small mute',text:' '+[r.owner,r.date,r.have?'already here':''].filter(Boolean).join(' \u00b7 ')}))})),
-   h('div',{class:'row'},btn('Keep ticked',guard(ztImport),'primary'),btn('Discard',function(){ZT.rows=[];render()}))):null)}
+   h('div',{class:'row'},talkActs([{label:'Keep ticked',run:guard(ztImport),cls:'primary'},{label:'Discard',run:function(){ZT.rows=[];render()}}],function(){return {key:'zt'+ZT.q,title:'Which of these sources to keep?',about:'Found in your reference manager for '+ZT.q,
+    details:ZT.rows.map(function(r){return (r.pick?'Ticked: ':'Not ticked: ')+[r.title||r.url,r.owner,r.date,r.have?'already here':''].filter(Boolean).join(' \u00b7 ')})}}))):null)}
 var ztRowW=evRow;
 evRow=function(s){var tr=ztRowW.apply(this,arguments),acts=tr.querySelector('.acts');if(acts&&!s.zSent&&s.by!=='zotero')acts.append(btn('Send to '+ztCfg().server,guard(function(){return ztSend(s)})));return tr};
 var ztView=VIEWS.evidence;

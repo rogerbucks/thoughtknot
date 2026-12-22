@@ -2,3 +2,4 @@
 - Two fingers slide the board, from Fit too, and spreading them zooms in
 - A redraw, such as someone else's edit, keeps the board where it was
 - The Pan tool drags the board with one finger, from Fit too
+- Two fingers on a note, still or moving, open nothing and move no note; a tap still opens its menu

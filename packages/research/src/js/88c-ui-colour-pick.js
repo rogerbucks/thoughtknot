@@ -116,7 +116,8 @@ function pickSliderPane(P) {
 function pickUse(P, hex) {
   P.now = hex;
   if (hex) uiColSet(P.kind, hex);
-  if (P.id) uiNoteSet(P.id, P.kind, hex);
+  if (P.ids) cvColour(P.ids, P.kind, hex);
+  else if (P.id) uiNoteSet(P.id, P.kind, hex);
   else if (S.ink) drawCol(hex);
   pickPaint(P);
 }
@@ -196,13 +197,21 @@ function pickPlace(box, r, forNote) {
   box.style.top =
     Math.max(8, r.top > window.innerHeight - 120 ? r.top - t - 12 : Math.min(window.innerHeight - t - 8, r.top)) + 'px';
 }
-/* o: {id, now, rect}. Without a note it sets the pen or highlighter in hand. */
+/* o: {id, now, rect}, and ids when several notes are picked. Without a note it sets the pen or highlighter in hand. */
 function uiColours(kind, o) {
   o = o || {};
   var box = document.getElementById('tkColours');
   if (box) box.remove();
   box = h('div', { id: 'tkColours', popover: 'auto', role: 'dialog', 'aria-label': UI_COLS[kind].name });
-  var P = { kind: kind, id: o.id, now: o.now || uiColGet(kind), tab: UI_PICKTAB, hsl: [230, 70, 50], box: box };
+  var P = {
+    kind: kind,
+    id: o.id,
+    ids: o.ids,
+    now: o.now || uiColGet(kind),
+    tab: UI_PICKTAB,
+    hsl: [230, 70, 50],
+    box: box,
+  };
   box.addEventListener('click', function (e) {
     var t = e.target.closest('[data-tab],[data-hex]');
     if (!t) return;
