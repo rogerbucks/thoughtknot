@@ -148,7 +148,7 @@ VIEWS.search=function(){
     x.why?h('div',{class:'small mute'},SQ.mode==='exact'?sqMark(x.why,terms):x.why):null)})):(SQ.mode==='exact'?h('p',{class:'empty',text:'No matches. Try fewer words, or a wider scope.'}):null));
  }
  function run(){SQ.q=inp.value;SQ.note='';
-  if(SQ.mode!=='ai'){draw_();return}
+  if(SQ.mode!=='ai'){noteMiss(SQ.q);draw_();return}
   if(!SQ.q.trim()){SQ.ai=null;draw_();return}
   if(!S.sample){SQ.note='Claude features are not available in this view. Exact search still works.';draw_();SQ.note='';return}
   var sc=sqScope();if(!sc.recs.length){SQ.ai={answer:'Nothing to search in '+sc.label+'.',hits:[],sent:0,total:0};draw_();return}
