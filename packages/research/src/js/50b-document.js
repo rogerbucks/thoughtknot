@@ -40,7 +40,13 @@ function docNote(n, at) {
   return h(
     'div',
     { class: 'tk-docel', 'data-id': n.id, 'data-g': at.g, tabindex: '-1' },
-    h('div', { class: 'tk-doctext' }, t.trim() ? mdDom(t) : h('p', { class: 'mute', text: '(empty note)' })),
+    h(
+      'div',
+      { class: 'tk-doctext' },
+      t.trim() ? mdDom(t) : h('p', { class: 'mute', text: '(empty note)' }),
+      prtOf(n, { live: true }),
+      docPartEdit(n),
+    ),
     h(
       'div',
       { class: 'tk-docacts' },
@@ -63,7 +69,8 @@ function docItem(i, at) {
       h('p', null, h('b', { text: nameCode(i) }), ' ', pill(i.status || 'not checked')),
       more ? h('p', { class: 'small mute', text: more }) : null,
       i.definition ? h('p', { text: i.definition }) : null,
-      i.note ? mdDom(i.note) : null,
+      prtOf(i, { live: true }),
+      docPartEdit(i),
     ),
     h(
       'div',

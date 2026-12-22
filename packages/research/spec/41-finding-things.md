@@ -35,6 +35,12 @@ group.
 - Each is one change with Undo. The canvas keeps its places, and a drag on the canvas never changes the order.
 - On a phone, a tap on a paragraph shows its buttons below it.
 
+### What an element holds
+
+- A table, a checklist, card fields and free text, and parts all show in full under the element, in its own order.
+- A part on the same canvas as its parent shows once, inside the parent. Outline lists it there too.
+- A step can be ticked in Document. **Edit table**, **Edit steps** and **Edit card** open the matching editor.
+
 ## Pages and elements panel
 
 A panel lists every page and element of the workspace. It is off until someone opens it, because the content comes
