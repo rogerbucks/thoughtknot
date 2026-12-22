@@ -46,10 +46,11 @@ function runOps(ops,label){
  return journaled(label||'workspace change',revOps(ops),runOpsNow).then(function(x){S.opsLabel=was;return x},function(e){S.opsLabel=was;throw e});
 }
 function runOpsNow(ops){
- /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse */
- var log=[];
- return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)})})
-  .then(function(){return log},function(e){e.log=log;throw e});
+ /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse. */
+ /* A failed step may still have been saved. Those are kept apart, in e.unsure, for the journal to look up. */
+ var log=[],unsure=[];
+ return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)},function(e){unsure.push(op);throw e})})
+  .then(function(){return log},function(e){if(!e||typeof e!=='object')e=new Error(String(e));e.log=log;e.unsure=unsure;throw e});
 }
 /* provenance never blocks or breaks a change */
 function provSafe(op,undo){try{if(typeof provOp==='function')provOp(op,undo)}catch(e){if(window.console)console.warn('provenance',e&&e.message)}}
@@ -70,7 +71,7 @@ function patchOps(list){return list.map(function(x){var p=storePath(COLL[x.k],x.
 function finish(label,log){WS.last={label:label,log:log};render();
  modal(label+' done',h('div',null,h('p',{text:'Moved '+log.length+' changes. Ids, comments, relationships and positions went with them.'}),h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:guard(undoLast),text:'Undo '+label.toLowerCase()}),h('button',{class:'btn primary',type:'button',onclick:function(){dlg.close()},text:'OK'}))))}
 function undoLast(){var u=WS.last;if(!u)return;WS.last=null;return undoOps(u.log).then(function(){if(u.topic){S.wantTopic=u.topic;S.topicId=u.topic;save()}dlg.close();toast(u.label+' undone.');render()})}
-function fail(e){if(e&&e.log&&e.log.length)return undoOps(e.log).then(function(){throw new Error('That did not finish, so nothing was changed: '+(e.message||e))});throw e}
+function fail(e){if(e&&e.undone)throw new Error('That did not finish, so nothing was changed: '+(e.message||e));if(e&&e.log&&e.log.length)return undoOps(e.log).then(function(){throw new Error('That did not finish, so nothing was changed: '+(e.message||e))});throw e}
 /* ---------- dialogs ---------- */
 function wsDialog(){
  if(!T){toast('Pick or create a workspace first.');return}
