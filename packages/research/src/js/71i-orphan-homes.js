@@ -46,9 +46,12 @@ function homeByLinks(x, places) {
     by: 'links',
     why:
       'Linked to ' +
-      trunc(linked[0] || 'an element', 60) +
-      (linked.length > 1 ? ' and ' + (linked.length - 1) + ' more' : '') +
-      ', which is on that page',
+      (linked
+        .map(function (x) {
+          return trunc(x, 60);
+        })
+        .join(', ') || 'an element') +
+      (linked.length > 1 ? ', which are on that page' : ', which is on that page'),
   };
 }
 /* what Claude is told about one loose record; something held back from Obsidian is never sent */
