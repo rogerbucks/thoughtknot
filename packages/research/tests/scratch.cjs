@@ -56,11 +56,11 @@ const fs = require('fs');
     };
     ['containers', 'pages', 'boardels'].forEach(__emit);
   });
-  await p.waitForFunction(() => /Scratch notes/.test(document.querySelector('#scrSide')?.textContent || ''));
+  await p.waitForFunction(() => /Inbox/.test(document.querySelector('#scrSide')?.textContent || ''));
   console.log('side bar', await p.textContent('#scrSide'));
 
   // opening it makes the private Scratch record, kept out of the workspace lists
-  await p.click('#scrSide a:text-is("Scratch notes")');
+  await p.click('#scrSide a:text-is("Notes")');
   await p.waitForFunction(() => Object.values(__store.topics).some((t) => t.scratch));
   await p.waitForSelector('svg.board');
   const sid = await p.evaluate(() => Object.keys(__store.topics).find((k) => __store.topics[k].scratch));
@@ -177,18 +177,18 @@ const fs = require('fs');
   await menuPick('n3', 'Archive');
   await p.waitForFunction((sid) => __store.boardels.n3.container === __store.topics[sid].archive, sid);
   await p.waitForFunction(
-    () => /2 unfiled/.test(document.querySelector('#scrCount')?.textContent) && !document.querySelector('#scrNudge'),
+    () => /2 not filed/.test(document.querySelector('#scrCount')?.textContent) && !document.querySelector('#scrNudge'),
   );
   console.log('archived', await p.textContent('#scrCount'), '| nudge gone', true);
   await p.click('#scrSide a:text-is("Archive")');
   await p.waitForSelector('svg.board .drag[data-id="n3"]');
-  await menuPick('n3', 'Back to Scratch');
+  await menuPick('n3', 'Back to the Inbox');
   await p.waitForFunction(() => __store.boardels.n3.container === 'main');
-  await p.waitForFunction(() => /3 unfiled/.test(document.querySelector('#scrCount')?.textContent));
+  await p.waitForFunction(() => /3 not filed/.test(document.querySelector('#scrCount')?.textContent));
   console.log('back', await p.textContent('#scrCount'));
 
   // Break down refuses a group that holds a drawing, so nothing is lost
-  await p.click('#scrSide a:text-is("Scratch notes")');
+  await p.click('#scrSide a:text-is("Notes")');
   await p.waitForSelector('svg.board .drag[data-id="n3"]');
   await p.evaluate((sid) => {
     __store.boardels.g2 = {
@@ -214,17 +214,19 @@ const fs = require('fs');
     __emit('boardels');
   });
   // Break down sends the text to a workspace's Inbox, and the scratch note goes
-  await p.click('#scrSide a:text-is("Scratch notes")');
+  await p.click('#scrSide a:text-is("Notes")');
   await p.waitForSelector('svg.board .drag[data-id="n3"]');
   await menuPick('n3', 'Break down…');
   await p.click('dialog .btn.primary');
   await p.waitForFunction(() => !__store.boardels.n3);
   console.log(
     'inbox',
-    await p.evaluate(() =>
-      Object.values(__store.captures || {})
-        .map((c) => [c.topic, c.via, c.state, c.text].join(' | '))
-        .join(' / '),
+    await p.evaluate(
+      (sid) =>
+        Object.values(__store.captures || {})
+          .map((c) => [c.fromTopic, c.topic === sid ? 'in the Inbox' : c.topic, c.via, c.state, c.text].join(' | '))
+          .join(' / '),
+      sid,
     ),
   );
   await p.click('#toast button');
@@ -232,7 +234,7 @@ const fs = require('fs');
   console.log('break down undone', true);
 
   // + Thought: keep it as a scratch note instead of the Inbox
-  await p.click('#scrSide a:text-is("Scratch notes")');
+  await p.click('#scrSide a:text-is("Notes")');
   await p.keyboard.press('Alt+n');
   await p.waitForSelector('#capScratch');
   await p.fill('#capText', 'A loose thought');
@@ -241,7 +243,7 @@ const fs = require('fs');
     (sid) => Object.values(__store.boardels).some((e) => e.topic === sid && e.text === 'A loose thought'),
     sid,
   );
-  await p.waitForFunction(() => /4 unfiled/.test(document.querySelector('#scrCount')?.textContent));
+  await p.waitForFunction(() => /4 not filed/.test(document.querySelector('#scrCount')?.textContent));
   console.log('kept', await p.textContent('#scrCount'));
 
   // a thought in the Inbox can be kept as a scratch note instead of broken down
@@ -256,8 +258,8 @@ const fs = require('fs');
     };
     __emit('captures');
   });
-  await p.waitForSelector('section.cap[data-id="c9"] button:text-is("Keep as scratch note")');
-  await p.click('section.cap[data-id="c9"] button:text-is("Keep as scratch note")');
+  await p.waitForSelector('section.cap[data-id="c9"] button:text-is("Keep as a note")');
+  await p.click('section.cap[data-id="c9"] button:text-is("Keep as a note")');
   await p.waitForFunction(() => !__store.captures.c9);
   console.log(
     'thought kept',
