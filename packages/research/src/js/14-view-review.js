@@ -17,7 +17,7 @@ VIEWS.review=function(){
 function boardJson(){
  return JSON.stringify({topic:T.name,scope:T.w5||{},asOf:T.asOf||'',
   items:I.map(function(i){return {ref:i.ref,kind:i.kind,name:i.name,code:i.code,aka:akaList(i.aka),definition:i.definition||'',owner:i.owner,version:i.version,asOf:i.asOf,status:i.status,impact:i.impact,mySuggestion:!!i.own,key:!!i.key,sourceLink:i.url||'',note:i.note||'',feedback:fbSummary(i.id),disputed:disputed(i.id)}}),
-  relationships:R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return {from:a?a.name:'?',label:r.label,strength:r.strength||'',to:b?b.name:'?',status:r.status,why:r.why||'',source:r.sourceUrl||'',madeBy:whoMade(r)}}),
+  relationships:R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return {from:a?a.name:'?',label:r.label,strength:r.strength||'',to:b?b.name:'?',status:r.status,why:r.why||'',source:r.sourceUrl||'',madeBy:whoMade(r),reads:linkWords(r)}}),linkRule:LINK_RULE,
   openQuestions:openQs().map(function(q){return q.text}),
   findings:Q.filter(function(q){return q.state==='answered'}).map(function(q){return {question:q.text,finding:(q.result||{}).finding,status:q.fstatus}}),board:boardState(),comments:CM.map(function(x){var it=itemById(x.target),n=EL.find(function(e){return e.id===x.target}),c=cById(x.target);return {on:it?it.name:(n?(n.type==='group'?'group '+n.label:'note '+n.id):(c?'section '+c.name:'?')),by:x.by==='claude'?'Claude':whoName(x.uid),text:x.text}})});
 }
