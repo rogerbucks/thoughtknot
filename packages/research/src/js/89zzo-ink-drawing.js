@@ -340,8 +340,10 @@ function inkShowDrawing(id) {
   if (!at) {
     var pg = pagesShowing(e.container || 'main')[0];
     S.sel = '';
-    if (pg) openPage(pg.id);
-    else go('map');
+    if (pg) {
+      if (pmodeOf(pg.id) !== 'whiteboard') setPageViewOf(pg.id, 'whiteboard');
+      openPage(pg.id);
+    } else go('map');
   } else if (at.v === 'reader') rdOpen(String(at.id || at.from || at.ids[0]).split(':')[1]);
   else if (at.k === 'place') inkPicOpen(at.id, '');
   else if (at.page && pageById(at.page)) {

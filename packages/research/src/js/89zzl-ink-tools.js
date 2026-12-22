@@ -32,6 +32,8 @@ function inkDock() {
     on = sh && inkOn(sh),
     phone = uiPhone(),
     dock = document.getElementById('tkDock');
+  /* room under the view, so the bar never covers what is last in it */
+  document.body.classList.toggle('tk-inkdock', !!sh && !phone && uiNew());
   if (!sh) return;
   if (phone && on) {
     var bar = document.getElementById('tkBottom');

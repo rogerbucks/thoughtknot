@@ -123,3 +123,7 @@ svg.board .inkaway {
   max-width: 100%;
   height: auto;
 }
+/* the Draw button floats at the bottom of a view with no canvas */
+body.ui2.tk-inkdock #view {
+  padding-bottom: 88px;
+}
