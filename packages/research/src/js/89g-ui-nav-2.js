@@ -319,7 +319,7 @@ var UI_NAV_CSS = [
   '.tk-mute{color:var(--tk-mute)}',
   '.tk-title{display:flex;flex-direction:column;min-width:0}',
   '.tk-title b{font:600 var(--tk-t3)/1.2 var(--tk-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-  '.tk-sub{font:var(--tk-t1) var(--tk-font);color:var(--tk-mute)}',
+  '.tk-sub{font:var(--tk-t1) var(--tk-font);color:var(--tk-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.tk-seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--tk-r-ctl);background:var(--tk-sunken)}',
   '.tk-segbtn{display:inline-flex;align-items:center;gap:6px;border:0;background:none;border-radius:6px;padding:0 10px;min-height:32px;font:500 var(--tk-t2) var(--tk-font);color:var(--tk-mute);cursor:pointer}',
   '.tk-segbtn[aria-pressed="true"]{background:var(--tk-surface);color:var(--tk-ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}',

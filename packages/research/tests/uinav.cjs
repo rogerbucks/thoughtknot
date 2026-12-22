@@ -41,6 +41,7 @@ const fs = require('fs');
     });
     await p.addInitScript(() => {
       localStorage.setItem('rb.ui', '2');
+      localStorage.setItem('rb.guide', '1');
     });
     await p.goto('file://' + OUT + '/index.html#overview');
     // a phone keeps the navigator folded, so wait for the app's own address change instead of its tree
@@ -181,7 +182,7 @@ const fs = require('fs');
   );
   await p.click('#tkSheet .tk-segbtn[data-mode="graph"]');
   await p.waitForFunction(() => !document.querySelector('#tkSheet[open]'));
-  await p.waitForFunction(() => document.querySelector('#tkTop .tk-sub').textContent === 'Graph');
+  await p.waitForFunction(() => document.querySelector('#tkTop .tk-sub').textContent.endsWith('Graph'));
   console.log('the menu switches the view to', await p.$eval('#tkTop .tk-sub', (e) => e.textContent));
   await p.click('#tkMenuBtn');
   await p.waitForSelector('#tkSheet[open]');

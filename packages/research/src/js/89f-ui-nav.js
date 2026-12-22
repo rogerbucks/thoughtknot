@@ -4,7 +4,7 @@
    view switch, the share pill and Share. Phone: a top bar with the title and Share. A bottom bar holds Menu, the
    Ask-or-do field and Tools. Every other view is reached through search, the command palette or the menu. */
 var UI_JOBS = [
-  { id: 'home', view: 'overview', icon: 'home', label: 'Home' },
+  { id: 'home', view: 'home', icon: 'home', label: 'Home' },
   { id: 'capture', view: 'inbox', icon: 'capture', label: 'Capture' },
   { id: 'boards', view: 'pages', icon: 'boards', label: 'Boards' },
   { id: 'check', view: 'review', icon: 'check', label: 'Check' },
@@ -37,6 +37,7 @@ function uiUnfiled() {
 }
 function uiJobOf(v) {
   if (v === 'pages' || v === 'map' || v === 'containers') return 'boards';
+  if (v === 'overview') return 'home';
   var j = UI_JOBS.find(function (x) {
     return x.view === v;
   });
@@ -61,6 +62,7 @@ function uiPage() {
 }
 function uiTitle() {
   var pg = uiPage();
+  if (!T && (S.view === 'pages' || S.view === 'overview')) return viewLabel('home');
   return pg ? pg.name : viewLabel(S.view);
 }
 function uiEl(id, tag, attrs) {
@@ -220,6 +222,17 @@ function uiShareBtn() {
     },
   });
 }
+/* under a board's name on a phone: its workspace, and the view when it is not the board itself */
+function uiSub(pg) {
+  var m = uiModesFor(pg).find(function (x) {
+    return x[0] === pmodeOf(pg.id);
+  });
+  return T.name + (m && m[0] !== 'whiteboard' ? ' \u00b7 ' + m[1] : '');
+}
+/* Home is about every workspace, so it has nothing of its own to share */
+function uiShares() {
+  return !!T && S.view !== 'home';
+}
 function uiTop() {
   var top = uiEl('tkTop', 'header', { 'aria-label': 'Page' });
   var pg = uiPage(),
@@ -234,9 +247,7 @@ function uiTop() {
         pg
           ? h('span', {
               class: 'tk-sub',
-              text: (uiModesFor(pg).find(function (m) {
-                return m[0] === pmodeOf(pg.id);
-              }) || UI_MODES[0])[1],
+              text: uiSub(pg),
             })
           : null,
       ),
@@ -253,7 +264,7 @@ function uiTop() {
         },
       }),
     );
-    kids.push(uiShareBtn());
+    if (uiShares()) kids.push(uiShareBtn());
   } else {
     uiCrumbMenu();
     kids.push(
@@ -265,7 +276,7 @@ function uiTop() {
           popovertarget: 'tkCrumbMenu',
           'aria-label': 'Where you are: switch board',
         },
-        h('span', { class: 'tk-mute', text: T ? T.name : 'ThoughtKnot' }),
+        h('span', { class: 'tk-mute', text: uiShares() ? T.name : 'ThoughtKnot' }),
         h('span', { class: 'tk-mute', text: '\u203a' }),
         h('b', { text: uiTitle() }),
         icon('chevron', 16),
@@ -275,7 +286,7 @@ function uiTop() {
     if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 3)));
     if (ms.length > 3) kids.push(uiMoreViews(pg, ms.slice(3)));
     kids.push(h('span', { class: 'tk-grow' }));
-    if (fixes)
+    if (fixes && uiShares())
       kids.push(
         h(
           'button',
@@ -290,7 +301,7 @@ function uiTop() {
           'Not ready to share \u00b7 ' + fixes + ' to fix',
         ),
       );
-    kids.push(uiShareBtn());
+    if (uiShares()) kids.push(uiShareBtn());
   }
   top.replaceChildren.apply(top, kids);
 }

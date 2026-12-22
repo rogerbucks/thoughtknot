@@ -271,12 +271,4 @@ var UI_BOARD_CSS = [
       if (S.btool === 'pan' && UIB.spaceWas !== 'pan') S.btool = UIB.spaceWas;
     }
   });
-  /* the gesture guide once, the first time the new interface opens on a touch screen */
-  setTimeout(function () {
-    var seen = '1';
-    try {
-      seen = localStorage.getItem('rb.guide');
-    } catch (e) {}
-    if (uiNew() && !seen && matchMedia('(pointer:coarse)').matches && !window.__noGuide && !dlg.open) uiGuide();
-  }, 1500);
 })();

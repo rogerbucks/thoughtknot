@@ -71,7 +71,7 @@ The app has five jobs. Every other view is reached through search, the command p
 
 | Job | Holds | Badge |
 | --- | --- | --- |
-| Home | Recent topics and what changed | None |
+| Home | The last board, then every workspace | None |
 | Capture | Inbox, scratch notes and voice capture | Count of unfiled items |
 | Boards | The pages and boards of the current workspace | None |
 | Check | The sharing gate: fixes first, passes collapsed | Count of fixes |
@@ -87,7 +87,8 @@ The app has five jobs. Every other view is reached through search, the command p
 With labels on, it widens to 232 px and lists the workspace's boards. The top bar holds the breadcrumb, which also
 switches boards and workspaces, the view switch (Board, Outline, Slides), the share pill and Share.
 
-**Phone.** The top bar holds only the title, the current view, help and Share with its fix-count badge. The bottom bar
+**Phone.** The top bar holds the board's name with its workspace under it, help, and Share with its fix-count badge. The
+view is named too when it is not Board. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
 (Board, Outline, Slides, Graph). The five jobs, the workspace's boards, Settings and the labels setting follow.
 
@@ -98,6 +99,21 @@ screen.
 finds the five jobs, every view, the workspace's boards, other workspaces, items by name and the workspace actions.
 Arrow keys move and Enter runs. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
 plan.
+
+## The first screen
+
+The app opens on Home, unless a link names a place. Home is about every workspace, so it has no Share button.
+
+1. **Carry on.** The last board opened on this device comes first, with a small picture of it and an Open button.
+2. **Workspaces.** Every workspace follows, the latest change first, with its number of boards. Opening one goes to the
+   board last open in it. A workspace with no board opens its report, the Overview.
+3. **First visit.** With no workspace yet, Home is a short welcome with two choices: Start a workspace, or Look at an
+   example. The gesture guide waits until the first board opens.
+4. **A link opens its board.** A link to something deleted, or not shared with this person, opens Home with a message
+   that says so. It never opens another board in its place. If the workspace arrives a moment later, the link opens.
+5. **The person can choose.** "Open the app on" in Settings offers Home, My last board, Overview and other views.
+
+Which boards were opened last is kept on the device only.
 
 ## Board canvas
 
@@ -203,7 +219,7 @@ command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture
-guide, which shows once on first use on a touch screen.
+guide, which shows once on a touch screen, when the first board opens.
 
 ## Ask or do
 

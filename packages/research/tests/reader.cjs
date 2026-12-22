@@ -130,7 +130,7 @@ function docx() {
     }
     throw new Error('the file was never picked up');
   };
-  await p.goto('file://' + OUT + '/index.html');
+  await p.goto('file://' + OUT + '/index.html#overview');
   await loaded(p);
   await p.goto('file://' + OUT + '/index.html#reader');
   await until(() => !!document.querySelector('input.rdfile'));

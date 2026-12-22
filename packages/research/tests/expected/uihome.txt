@@ -1,0 +1,21 @@
+first visit Home | Welcome to ThoughtKnot | Start a workspace | Look at an example
+no guide over the welcome true
+opens on #home Home
+workspaces, newest change first Cloud security / 2 boards, changed June 15, 2020 | Supplier risk / 1 board, changed June 15, 2020
+carry on before any board was opened Start / Cloud security
+Home has nothing to share true
+a workspace opens its board Suppliers / Supplier risk
+coming back Roadmap / Cloud security, (a moment ago)
+its picture has the notes 2
+Open goes to it Roadmap / Cloud security | guide again 0
+Menu goes back to Home Home
+a link opens its board Roadmap / Cloud security
+a link to nothing Home | This link points to a board you can’t open. It was deleted, or it isn’t shared with you.
+workspaces still listed 2 | address kept #pages-tzz9-ppz9
+the workspace arrives, and the link opens Late board / Shared late
+another workspace can be opened instead Roadmap / Cloud security
+a deleted board says so too Home
+set to the last board Roadmap / Cloud security
+set to the report Overview
+desktop: Home is current page | 0 share buttons
+errors []

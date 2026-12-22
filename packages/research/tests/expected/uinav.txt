@@ -18,14 +18,14 @@ anything else is a request to Claude Ask Claude: what is missing here
 labels widen the rail 232
 and list the boards Security, Suppliers
 phone: no rail true
-phone top bar 52 px, SecurityBoard
+phone top bar 52 px, SecurityTest topic
 Share carries the fix count 2
 bottom bar Menu | Ask or do… | Tools
 bottom bar at the bottom 0
 touch targets at least 44 px true
 menu opens with search first tkMenuQ
 menu holds View this page as, Board, Outline, Slides, Graph, Go to, Home, Capture, Boards, Check, Ask Claude, Boards in Test topic, Security, Suppliers, Settings, Show labels on all buttons
-the menu switches the view to Graph
+the menu switches the view to Test topic · Graph
 labels from the menu 2
 no sideways scroll true
 errors []
