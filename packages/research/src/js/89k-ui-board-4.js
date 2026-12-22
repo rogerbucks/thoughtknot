@@ -121,8 +121,9 @@ function uiGuide() {
     ['Tap empty space', 'New note there'],
     ['Tap a note', 'Its menu'],
     ['Drag a selected note\u2019s dot', 'Link it to another note'],
-    ['Drag on empty space', 'Lasso select'],
-    ['Two fingers', 'Pan and zoom'],
+    ['Drag on empty space', 'Move the board'],
+    ['Two fingers', 'Move and zoom'],
+    ['Lasso, in Tools or the ring', 'Draw around notes to pick them'],
     ['Long-press', 'The tool ring, or a note\u2019s ring'],
     ['Swipe down from the top of the board', 'Search'],
   ];
@@ -195,7 +196,7 @@ function uiGDown(g, e) {
     inkOn(g.svg.__c)
   )
     return;
-  /* empty space, one finger: wait to see whether it is a tap, a lasso or a swipe */
+  /* empty space, one finger: wait to see whether it is a tap, a drag or a swipe */
   var w0 = uiWrapOf(g.svg),
     top = w0 ? w0.getBoundingClientRect().top : 0;
   g.pend = {
@@ -249,12 +250,13 @@ function uiGMove(g, e) {
     p.ly = e.clientY;
     return;
   }
-  /* a drag on empty space: lasso */
   if (S.endEdit) S.endEdit();
-  var was = S.btool;
-  S.btool = 'lasso';
+  /* a drag on empty space moves the board, unless Lasso is on */
+  if (S.btool !== 'lasso') {
+    uiPanFrom(g, p, e);
+    return;
+  }
   bgDown(g.svg, p.e, g.svg.__c);
-  S.btool = was;
 }
 function uiGUp(g, e) {
   if (!uiNew()) return;

@@ -1,3 +1,4 @@
+one finger on empty space moves the board true none
 a small board pans right and down true
 a tap on a note keeps the board where it is true Actions for Second note
 sign: Pan is on: drag to move Done
@@ -13,6 +14,7 @@ an open menu does not follow to another board true
 a tap that closes Tools adds nothing true 0
 the next tap adds a note 1
 left without a word, it is not kept 0
+sign: Lasso: draw around notes Done
 sign: 2 notes picked Group Clear
 its menu closes true
 words typed into it are kept That note was deleted while you typed. Your words are in a new note.

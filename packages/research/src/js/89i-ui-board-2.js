@@ -97,9 +97,7 @@ function uiBoardSlices(c, p) {
       render();
     }),
     uiAct('lasso', 'Lasso', function () {
-      S.btool = 'lasso';
-      toast('Lasso: draw around the notes to pick them.');
-      render();
+      uiLassoOn();
     }),
     uiAct('ask', 'Ask Claude', function () {
       if (UI.askOpen) UI.askOpen();

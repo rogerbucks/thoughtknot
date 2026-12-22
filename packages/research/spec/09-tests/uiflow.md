@@ -6,3 +6,4 @@
 - Words typed into a note that someone else deletes are kept in a new note
 - A request to Claude, its reply and half-typed words survive putting the sheet away
 - A note on a wide board opens for typing at a readable size
+- One finger on empty space moves the board, and Lasso, from Tools, picks notes and then turns itself off
