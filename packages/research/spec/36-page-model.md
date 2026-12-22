@@ -223,6 +223,10 @@ changes nothing.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
+   - Current build: a page's Canvas is its first board. A move or resize there writes a layout for that page,
+     view and element, and the size stays the element's. An element nobody moved on that page sits where the
+     board keeps it, so nothing moved when this started. The same board on another page, or on the Main canvas,
+     keeps its own places. Reading the board's places again is the way back, with no change to the data.
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,

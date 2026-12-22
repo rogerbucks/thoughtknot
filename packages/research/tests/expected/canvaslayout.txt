@@ -1,0 +1,11 @@
+nothing moves at the start 40,80 | 340,240 | 640,80
+moved on the first page 140,120 | 340,240 | 700,80
+its layouts p1,canvas,boardels,a,140,120,you / p1,canvas,items,i1,700,80,you
+the board keeps 40,80,340,240,-,640,80
+resized p1,canvas,boardels,b,340,240,you / 40,80,340,240,270,640,80
+undone none / 40,80,340,240,-,640,80
+on the second page 40,80 | 340,240 | 640,80
+back on the first 140,120 | 340,240 | 700,80
+switched off 40,80 | 340,240 | 640,80
+switched on 140,120 | 340,240 | 700,80
+no page errors
