@@ -75,7 +75,7 @@ function nsSaveGrant(g){
 }
 /* ---------- the owner's side: grants, manifests and changes sent back ---------- */
 function nsOwnerStart(){
- SH.raw.collection(nsGPath()).onSnapshot(function(snap){
+ watch(SH.raw.collection(nsGPath()),'sharing',function(snap){
   NSH.grants=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id})}).filter(function(g){return !nsGrantOk(g)});
   NSH.grants.forEach(function(g){if(NSH.man[g.id])return;SH.raw.doc(nsShare(g.person,'meta')+'/'+g.id).get().then(function(sn){if(sn&&sn.exists)NSH.man[g.id]=sn.data()||{}}).catch(function(){})});
   nsListen();render();
@@ -84,10 +84,10 @@ function nsOwnerStart(){
 /* one live listener per person, up to NS_LIVE; the rest are read when the owner presses Check for changes */
 function nsPeople(){var seen={};return NSH.grants.map(function(g){return g.person}).filter(function(p){if(seen[p])return false;seen[p]=1;return true})}
 function nsListen(){nsPeople().slice(0,NS_LIVE).forEach(function(p){if(NSH.subs[p])return;
- NSH.subs[p]=SH.raw.collection(nsBox(p,'ops')).onSnapshot(function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})},function(){delete NSH.subs[p]})})}
+ NSH.subs[p]=watch(SH.raw.collection(nsBox(p,'ops')),'changes from people',function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})},function(){delete NSH.subs[p]})})}
 function nsCheckAll(){return Promise.all(nsPeople().map(function(p){return SH.raw.collection(nsBox(p,'ops')).get().then(function(snap){snap.docs.forEach(function(d){nsTake(p,d.id,d.data()||{})})})})).then(function(){return NSH.q})}
 var NS_SEEN={};
-function nsTake(p,opId,op){if(NS_SEEN[p+'/'+opId])return;NS_SEEN[p+'/'+opId]=1;NSH.q=NSH.q.then(function(){return nsApply(p,opId,op)}).catch(function(){})}
+function nsTake(p,opId,op){if(NS_SEEN[p+'/'+opId])return;NS_SEEN[p+'/'+opId]=1;NSH.q=NSH.q.then(function(){return new Promise(whenReady)}).then(function(){return nsApply(p,opId,op)}).catch(function(){})}
 function nsHave(g){var man=NSH.man[g.id]||{},have={},lk={};(man.lk||[]).forEach(function(k){lk[k]=1});
  Object.keys(man.h||{}).forEach(function(k){var i=k.indexOf('/'),c=k.slice(0,i),id=k.slice(i+1);have[k]=lk[k]?{locked:true}:(recNow(c,id)||{id:id})});return have}
 /* a field changed since the person last saw it, and they changed it too: refused, named, never overwritten */
@@ -112,10 +112,10 @@ function nsSoon(ws){if(!SH.owner||!nsGrantsFor(ws).length)return;clearTimeout(NS
 var NS_READ=Object.keys(COLL).filter(function(k){return !NS_SKIP[COLL[k]]});
 function nsGuestStart(){
  var me=S.me;
- SH.raw.collection(nsShare(me,'meta')).onSnapshot(function(snap){NSH.roles={};snap.docs.forEach(function(d){var m=d.data()||{};if(m.ws)NSH.roles[m.ws]={role:m.role,grant:d.id,name:m.name}});render()},function(){});
- NS_READ.forEach(function(k){SH.raw.collection(nsShare(me,COLL[k])).onSnapshot(function(snap){
+ watch(SH.raw.collection(nsShare(me,'meta')),'what is shared with you',function(snap){NSH.roles={};snap.docs.forEach(function(d){var m=d.data()||{};if(m.ws)NSH.roles[m.ws]={role:m.role,grant:d.id,name:m.name}});render()},function(){});
+ NS_READ.forEach(function(k){watch(SH.raw.collection(nsShare(me,COLL[k])),'shared '+COLL[k],function(snap){
   SH.g[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'g'})});mergeStores(k);render()},function(){})});
- SH.raw.collection(nsBox(me,'done')).onSnapshot(function(snap){snap.docs.forEach(function(d){var r=d.data()||{};
+ watch(SH.raw.collection(nsBox(me,'done')),'answers to your changes',function(snap){snap.docs.forEach(function(d){var r=d.data()||{};
   if(NSH.done.indexOf(d.id)>=0)return;NSH.done.push(d.id);if(!r.ok)toast('The owner\'s app did not save your change: '+(r.why||'no reason given'));
   SH.raw.doc(nsBox(me,'done')+'/'+d.id).delete().catch(function(e){writeFailed('Clearing a done share note',e,true)})})},function(){});
 }
