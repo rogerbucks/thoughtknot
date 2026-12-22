@@ -1,15 +1,39 @@
 /* ---------- Matrix view (spec/38) ----------
    Two forms: a 2 x 2 and a comparison grid.
    The 2 x 2 places things by two of their values, such as impact and effort. A line marks the middle of each
-   axis. Drag a card, or use the arrow keys, to change its values, with Undo. The comparison grid shows things
-   side by side, one column each, with a row per field. It marks values that differ from the rest of the row,
-   and a cell can be edited in place. */
+   axis. The dots, and the list of things with no place yet, are in 55b. The comparison grid shows things side by
+   side, one column each, with a row per field. It marks values that differ from the rest of the row, and a cell
+   can be edited in place. */
 /* every field the rows use: own fields, typed fields and properties, each with a reader */
 var MX_OWN = [
   ['impact', 'Impact', 'items'],
   ['pri', 'Priority', 'plans'],
   ['owner', 'Owner', ''],
 ];
+/* The typed fields of every kind here, one entry for each field id. Two kinds can share a field and offer different
+   choices, so the choices are joined, and kinds keeps each kind's own list. */
+function mxTyped(rows) {
+  var by = {},
+    out = [],
+    seen = {};
+  rows.forEach(function (r) {
+    if (r.ref.c !== 'items' || seen[r.rec.kind]) return;
+    seen[r.rec.kind] = 1;
+    extraFields(r.rec.kind).forEach(function (f) {
+      var o = by[f.id],
+        opts = f.type === 'select' ? f.options || [] : [];
+      if (!o) out.push((o = by[f.id] = { id: f.id, label: f.label, type: f.type, levels: null, kinds: {} }));
+      o.kinds[r.rec.kind] = opts;
+      if (f.type !== 'select') return;
+      o.levels = (o.levels || []).concat(
+        opts.filter(function (x) {
+          return (o.levels || []).indexOf(x) < 0;
+        }),
+      );
+    });
+  });
+  return out;
+}
 function mxFields(rows) {
   var out = [],
     seen = {};
@@ -34,18 +58,17 @@ function mxFields(rows) {
       { levels: o[0] === 'impact' || o[0] === 'pri' ? ['Low', 'Medium', 'High'] : null },
     );
   });
+  mxTyped(rows).forEach(function (f) {
+    add(
+      'f:' + f.id,
+      f.label,
+      function (x) {
+        return x.rec.f && x.rec.f[f.id] != null ? x.rec.f[f.id] : '';
+      },
+      { levels: f.levels, type: f.type, kinds: f.kinds },
+    );
+  });
   rows.forEach(function (r) {
-    if (r.ref.c === 'items' && typeof extraFields === 'function')
-      extraFields(r.rec.kind).forEach(function (f) {
-        add(
-          'f:' + f.id,
-          f.label,
-          function (x) {
-            return x.rec.f && x.rec.f[f.id] != null ? x.rec.f[f.id] : '';
-          },
-          { levels: f.type === 'select' ? f.options : null, type: f.type },
-        );
-      });
     Object.keys(r.rec.props || {}).forEach(function (k) {
       add('p:' + k, k, function (x) {
         return (x.rec.props || {})[k] != null ? x.rec.props[k] : '';
@@ -74,7 +97,8 @@ function mxNum(v, fd) {
   if (s === 'yes' || s === 'no') return s === 'yes' ? 1 : 0;
   return s !== '' && !isNaN(Number(s)) ? Number(s) : null;
 }
-function mxAxes(rows) {
+/* the fields that can be an axis; keep lists chosen ones, which stay even when every value is now the same */
+function mxAxes(rows, keep) {
   return mxFields(rows).filter(function (fd) {
     if (typeof CMP_SKIP !== 'undefined' && CMP_SKIP.test(fd.key)) return false;
     var vs = rows
@@ -84,6 +108,7 @@ function mxAxes(rows) {
       .filter(function (x) {
         return x != null;
       });
+    if (keep && keep.indexOf(fd.key) >= 0) return vs.length > 0;
     return (
       vs.length >= 2 &&
       vs.some(function (x) {
@@ -108,8 +133,8 @@ function mxScale(rows, fd) {
       })
         ? ['Low', 'Medium', 'High']
         : null),
-    lo = Math.min.apply(null, vs),
-    hi = Math.max.apply(null, vs);
+    lo = vs.length ? Math.min.apply(null, vs) : 0,
+    hi = vs.length ? Math.max.apply(null, vs) : 1;
   if (words) ((lo = Math.min(lo, 0)), (hi = Math.max(hi, words.length - 1)));
   if (fd.type === 'percent') ((lo = 0), (hi = 100));
   return {
@@ -128,13 +153,22 @@ function mxScale(rows, fd) {
       }),
   };
 }
+/* the nearest choice that this kind of thing offers */
+function mxNearest(fd, kind, i) {
+  var own = (fd.kinds && fd.kinds[kind]) || fd.levels,
+    best = own[0];
+  own.forEach(function (x) {
+    if (Math.abs(fd.levels.indexOf(x) - i) < Math.abs(fd.levels.indexOf(best) - i)) best = x;
+  });
+  return best;
+}
 /* turn a position back into a value of the field's own sort */
-function mxValue(t, sc, fd) {
+function mxValue(t, sc, fd, kind) {
   var raw = sc.lo + t * (sc.hi - sc.lo);
   if (sc.bool) return raw >= 0.5;
   if (sc.words) {
     var i = Math.max(0, Math.min(sc.words.length - 1, Math.round(raw)));
-    return fd.levels ? fd.levels[i] : sc.words[i];
+    return fd.levels ? mxNearest(fd, kind, i) : sc.words[i];
   }
   if (sc.ints) return Math.round(raw);
   return Math.round(raw * 10) / 10;
@@ -143,79 +177,6 @@ var MX_W = 560,
   MX_VW = 700,
   MX_H = 420,
   MX_PAD = 46;
-function mxCard(r, X, Y, sx, sy) {
-  var vx = mxNum(X.get(r), X),
-    vy = mxNum(Y.get(r), Y),
-    px = MX_PAD + ((vx - sx.lo) / (sx.hi - sx.lo)) * (MX_W - 2 * MX_PAD),
-    py = MX_H - MX_PAD - ((vy - sy.lo) / (sy.hi - sy.lo)) * (MX_H - 2 * MX_PAD),
-    g = svgEl('g', {
-      class: 'mx-card',
-      tabindex: '0',
-      role: 'button',
-      'data-id': r.ref.id,
-      'data-x': String(X.get(r)),
-      'data-y': String(Y.get(r)),
-      'aria-label':
-        r.title + ': ' + X.label + ' ' + X.get(r) + ', ' + Y.label + ' ' + Y.get(r) + '. Arrow keys change them.',
-    }),
-    t = svgEl('text', { x: px + 9, y: py + 4, class: 'tl-label' });
-  g.append(svgEl('circle', { cx: px, cy: py, r: 7, class: 'mx-dot' }));
-  t.textContent = trunc(r.title, 26);
-  g.append(t);
-  var save = function (tx, ty) {
-    var ch = [];
-    var nx = mxValue(tx, sx, X),
-      ny = mxValue(ty, sy, Y);
-    if (String(nx) !== String(X.get(r))) ch.push({ row: r, role: X.key, src: X.key, value: nx });
-    if (String(ny) !== String(Y.get(r))) ch.push({ row: r, role: Y.key, src: Y.key, value: ny });
-    if (ch.length) setRoles(ch, '"' + trunc(r.title, 40) + '" moved on the matrix').catch(handleErr);
-  };
-  var tx0 = (px - MX_PAD) / (MX_W - 2 * MX_PAD),
-    ty0 = (MX_H - MX_PAD - py) / (MX_H - 2 * MX_PAD);
-  mxDrag(g, function (dx, dy, box) {
-    save(Math.max(0, Math.min(1, tx0 + dx / box)), Math.max(0, Math.min(1, ty0 - dy / box)));
-  });
-  g.addEventListener('focus', function () {
-    S.pvFocus = r.ref.id;
-  });
-  if (S.pvFocus === r.ref.id)
-    setTimeout(function () {
-      if (g.isConnected) g.focus({ preventScroll: true });
-    }, 0);
-  g.addEventListener('keydown', function (e) {
-    var stx = sx.words ? 1 / Math.max(1, sx.hi - sx.lo) : 0.1,
-      sty = sy.words ? 1 / Math.max(1, sy.hi - sy.lo) : 0.1,
-      m = { ArrowRight: [stx, 0], ArrowLeft: [-stx, 0], ArrowUp: [0, sty], ArrowDown: [0, -sty] }[e.key];
-    if (!m) return;
-    e.preventDefault();
-    save(Math.max(0, Math.min(1, tx0 + m[0])), Math.max(0, Math.min(1, ty0 + m[1])));
-  });
-  return g;
-}
-/* a drag in screen pixels, scaled to the drawing; reports the move on release */
-function mxDrag(g, done) {
-  g.addEventListener('pointerdown', function (e) {
-    if (e.button) return;
-    var x0 = e.clientX,
-      y0 = e.clientY,
-      svg = g.ownerSVGElement,
-      k = svg ? svg.getBoundingClientRect().width / MX_VW : 1;
-    g.setPointerCapture(e.pointerId);
-    var move = function (ev) {
-      g.setAttribute('transform', 'translate(' + (ev.clientX - x0) / k + ',' + (ev.clientY - y0) / k + ')');
-    };
-    var up = function (ev) {
-      g.removeEventListener('pointermove', move);
-      g.removeEventListener('pointerup', up);
-      g.removeAttribute('transform');
-      var dx = (ev.clientX - x0) / k,
-        dy = (ev.clientY - y0) / k;
-      if (Math.abs(dx) + Math.abs(dy) > 4) done(dx, dy, MX_W - 2 * MX_PAD);
-    };
-    g.addEventListener('pointermove', move);
-    g.addEventListener('pointerup', up);
-  });
-}
 /* the picture: frame, middle lines, axis names, quarter names and one dot per thing */
 function mxSvg(both, A, q) {
   var svg = svgEl('svg', {
@@ -251,28 +212,33 @@ function mxSvg(both, A, q) {
   ].forEach(function (p, i) {
     if (q[i]) lab(p[0], p[1], q[i], 'mx-qname');
   });
-  both.forEach(function (r) {
-    svg.append(mxCard(r, A.X, A.Y, A.sx, A.sy));
+  mxDots(both, A).forEach(function (g) {
+    svg.append(g);
   });
   return svg;
 }
-/* the two axis pickers and the quarter names */
-function mxControls(axes, A, q, key) {
+/* the two axis pickers, the swap between them and the quarter names. Picking the field the other axis shows swaps
+   the two. A field that shares no thing with the other axis says so, because that pair would show nothing. */
+function mxControls(axes, A, q, key, rows) {
+  var swap = function () {
+    setViewRecipe(key, 'matrix', { x: A.Y.key, y: A.X.key, q: [q[3] || '', q[1] || '', q[2] || '', q[0] || ''] });
+  };
   var pick = function (label, cur, other, k) {
     var s = h(
       'select',
       { 'aria-label': label },
-      axes
-        .filter(function (a) {
-          return a !== other;
-        })
-        .map(function (a) {
-          return h('option', { value: a.key, text: a.label });
-        }),
+      axes.map(function (a) {
+        var none = a !== other && a !== cur && !mxShare(rows, a, other);
+        return h('option', {
+          value: a.key,
+          text: a.label + (none ? ' (nothing in common)' : ''),
+        });
+      }),
     );
     s.value = cur.key;
     s.addEventListener('change', function () {
-      var o = {};
+      if (s.value === other.key) return swap();
+      var o = { x: A.X.key, y: A.Y.key };
       o[k] = s.value;
       setViewRecipe(key, 'matrix', o);
     });
@@ -290,7 +256,10 @@ function mxControls(axes, A, q, key) {
       },
     );
   });
-  return h('div', { class: 'row tl-ctl' }, pick('Across', A.X, A.Y, 'x'), pick('Up', A.Y, A.X, 'y'), names);
+  var turn = btn('\u21c4 Swap', swap, 'mx-swap');
+  turn.setAttribute('aria-label', 'Swap across and up');
+  turn.title = 'Swap across and up';
+  return h('div', { class: 'row tl-ctl' }, pick('Across', A.X, A.Y, 'x'), turn, pick('Up', A.Y, A.X, 'y'), names);
 }
 /* the same in words: each thing, its two values and its quarter */
 function mxTable(both, A, q) {
@@ -320,39 +289,23 @@ function mxTable(both, A, q) {
   );
 }
 function mxQuad(rows, rc, key) {
-  var axes = mxAxes(rows),
-    X =
-      axes.find(function (a) {
-        return a.key === rc.x;
-      }) || axes[0],
-    Y =
-      axes.find(function (a) {
-        return a.key === rc.y && a !== X;
-      }) ||
-      axes.find(function (a) {
-        return a !== X;
-      }),
+  var axes = mxAxes(rows, [rc.x, rc.y]),
+    A = mxPair(axes, rows, rc),
+    X = A.X,
+    Y = A.Y,
     both = rows.filter(function (r) {
-      return mxNum(X.get(r), X) != null && mxNum(Y.get(r), Y) != null;
+      return mxAt(r, X) != null && mxAt(r, Y) != null;
     }),
-    A = { X: X, Y: Y, sx: mxScale(both, X), sy: mxScale(both, Y) },
-    q = rc.q || ['', '', '', ''],
-    left = rows.length - both.length;
+    q = rc.q || ['', '', '', ''];
+  A.sx = mxScale(both, X);
+  A.sy = mxScale(both, Y);
   return h(
     'div',
     null,
-    mxControls(axes, A, q, key),
-    h('div', { class: 'tl-wrap' }, mxSvg(both, A, q)),
-    left
-      ? h('p', {
-          class: 'small mute',
-          text:
-            nOf(left, 'thing lacks', 'things lack') +
-            ' one of the two values, so ' +
-            (left === 1 ? 'it is' : 'they are') +
-            ' left out.',
-        })
-      : null,
-    mxTable(both, A, q),
+    mxControls(axes, A, q, key, rows),
+    mxLost(rows, axes, rc),
+    both.length ? h('div', { class: 'tl-wrap' }, mxSvg(both, A, q)) : mxNone(axes, A, rows, key),
+    mxTray(rows, A, key),
+    both.length ? mxTable(both, A, q) : null,
   );
 }
