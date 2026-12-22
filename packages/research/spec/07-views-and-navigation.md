@@ -86,14 +86,14 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 ## Page modes: whiteboard, outline, slides and graph
 
-**Planned:** these modes become views over one page model ([36](36-page-model.md)). Whiteboard becomes Canvas, Outline becomes Document with a collapse switch, and the Board tab becomes the Map.
+**Planned:** these modes become views over one page model ([36](36-page-model.md)). Whiteboard becomes Canvas, and the Board tab becomes the Map.
 
-- Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to **Outline**,
-  **Slides** or **Graph**. One mode shows at a time.
+- Every page opens in **Whiteboard** mode, described below. Buttons beside the page title switch to
+  **Document** ([41](41-finding-things.md)), **Outline**, **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
 - **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
-  Outline is the document view with everything on one page; Slides is for reviewing the same content in sequence.
+  Document shows everything in full on one page; Slides is for reviewing the same content in sequence.
 - Each slide shows the page's place in the tree, its name, and each container with its items, trust labels,
   definitions and notes in full. Notes keep their Markdown formatting.
 - Previous and Next buttons, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. Focus stays
