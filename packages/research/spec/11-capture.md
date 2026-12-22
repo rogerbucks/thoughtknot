@@ -27,9 +27,17 @@ Speak or type a train of thought; the app keeps it raw and breaks it down later.
 - Break down again first undoes what an earlier run made, so nothing is made twice.
 - A failure saves the error on the capture and keeps everything else; nothing is official at any point. Delete removes the capture and its to-do, never the records it made.
 
-## Other routes in
+## From a Claude chat
 
-Any route that can write the person's private store can add a capture: a record in `captures` with `topic`, `text`, `via` (`chat` or `claude-app`), `by: claude`, `state: new` and `createdAt`. The app breaks it down the next time that workspace is open. The planned route is a capture tool in the ThoughtKnot connector, so a person can speak to Claude (for example voice mode in the Claude mobile app) and say "capture this".
+A thought can come from any Claude chat that can use the person's own artifacts, such as the Claude app on a phone.
+
+1. **Teaching the chat.** "Capture from a Claude chat…" in the Inbox shows the words to give Claude, with Copy. They go into a chat once, or into a Claude project's instructions to keep them. After that, "capture this" is enough. They hold the address of the person's private store, which only their own Claude can write to.
+2. **What the chat leaves.** One new record in the private `captures`: `text`, `for` (a workspace name, or empty), `state: arrived` and `createdAt`. It never changes a record that is there.
+3. **Taking it in.** The next time the app is open, it moves the thought into the Inbox with its Break down to-do, as one journaled change. It reads only those fields and drops all others, so a chat cannot claim a check, or say what a breakdown made.
+4. **Which workspace.** The one with that name. With no name, the only workspace there is. Otherwise the Inbox card offers "Break down into…".
+5. **Nothing is lost.** An empty or over-long thought still shows in the Inbox, with the reason it did not run. If taking it in fails, the record stays as it arrived, and the next time the app opens it is tried again. Two open copies of the app take it in once.
+
+The app needs no new permission for this: the chat writes with the person's own access.
 
 ## Desktop app
 
