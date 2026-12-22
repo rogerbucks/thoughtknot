@@ -269,3 +269,4 @@ body.tk-brdrag * {
   cursor: grabbing !important;
   user-select: none;
 }
+body.ui2 :is(.tk-i-browse,.tk-i-document){color:var(--tk-c-sky)}
