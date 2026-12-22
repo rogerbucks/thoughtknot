@@ -22,6 +22,6 @@ batch [["batch"],["follow-up","risk/high","evidence","batch"]]
 nav ["Plain note","Evidence board"]
 tree ["Controls"]
 vault {"line":"tags: [\"standards/iso\",\"security\"]","back":["standards/iso","security","audit"],"take":{"tags":["standards/iso","security","audit"]},"plainHasTags":false,"plainHash":true,"spaced":["a","b","c/d"]}
-term form Evidence Our words (Local: Test topic) ["Our words (Local: Test topic)","Security terms (Global)"]
+term form Evidence Our words (Local: Test topic) ["Our words (Local: Test topic)","Security terms (Global)","Other: talk it over…"]
 term ["v3","term","Evidence",["evidence"],"not checked",["v3"]]   term: Evidence in Our words
 errors []
