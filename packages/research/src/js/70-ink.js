@@ -45,7 +45,7 @@ function inkDraw(svg,c){var es=inksIn(c);if(!es.length)return;
  /* over the notes, so writing on one never goes behind it. Highlighter strokes of one colour are one layer: where they cross they are no darker. */
  var on=inkOn(c)?' live':'',g=s('g',{class:'inklayer'+on}),hl={};
  es.forEach(function(e){var ps=inkPts(e),col=inkCol(e);if(!ps.length)return;var to=g;
-  if(e.hl)to=hl[col]=hl[col]||s('g',{class:'inklayer inkhl'+on});to.append(inkPath(ps,col,inkWide(e),e.id))});
+  if(e.hl)to=hl[col]=hl[col]||s('g',{class:'inklayer inkhl'+on});to.append(inkStyled(inkPath(ps,col,inkWide(e),e.id),e.hl?'':e.tip,svg,ps))});
  Object.keys(hl).forEach(function(k){svg.append(hl[k])});svg.append(g);
  var W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),bx=inkBox([].concat.apply([],es.map(inkPts)));
  if(!S.fit&&W&&H&&(bx.x+bx.w+120>W||bx.y+bx.h+120>H)){W=Math.max(W,bx.x+bx.w+320);H=Math.max(H,bx.y+bx.h+220);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H)}}
@@ -65,9 +65,9 @@ function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
   e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);hold(true);
   if(S.ink.erase){cur={at:e.pointerId,rub:inkRub(svg,c)};cur.rub.at(svgPt(svg,e));return}
   var p=svgPt(svg,e);cur={at:e.pointerId,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,ps:[p],hl:DRAW.tool==='hl'&&uiNew()};
-  cur.path=inkPath([p],INK.cols[cur.col]||INK.cols.ink,cur.w);cur.top=cur.hl?s('g',{class:'inklayer inkhl'},cur.path):cur.path;svg.append(cur.top)},true);
+  cur.path=inkStyled(inkPath([p],INK.cols[cur.col]||INK.cols.ink,cur.w),cur.hl||!uiNew()?'':inkTipNow(),svg,[p]);cur.top=cur.hl?s('g',{class:'inklayer inkhl'},cur.path):cur.path;svg.append(cur.top)},true);
  svg.addEventListener('pointermove',function(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();if(cur.rub){inkEvents(e).forEach(function(ev){cur.rub.at(svgPt(svg,ev))});return}
-  inkEvents(e).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});cur.path.setAttribute('d',inkD(cur.ps))},true);
+  inkEvents(e).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});inkTrace(cur.path,[cur.ps])},true);
  function end(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;uiInkUp(e);S.dragging=false;
   if(d.rub){d.rub.done().catch(handleErr);return}
   var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.top.remove();render();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}

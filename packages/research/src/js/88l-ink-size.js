@@ -19,9 +19,9 @@ function inkSizeSet(tool, v) {
   } catch (e) {}
   drawTool(tool);
 }
-/* a dot as big as the stroke; the eraser's is a ring, as it leaves nothing */
+/* a dot that grows with the stroke; the eraser's is a ring, as it leaves nothing */
 function inkDot(tool, v, max) {
-  var px = Math.max(3, Math.min(max, tool === 'eraser' ? v * 0.62 : v)) + 'px',
+  var px = Math.max(3, Math.min(max, v * ({ eraser: 0.62, pen: 1.8 }[tool] || 1))) + 'px',
     dot = h('i', { class: tool === 'eraser' ? 'tk-ring' : null });
   dot.style.width = dot.style.height = px;
   return h('span', { class: 'tk-dot', 'aria-hidden': 'true' }, dot);
@@ -33,14 +33,17 @@ function inkSizeName(tool) {
 function inkSizeBtn() {
   var t = DRAW.tool,
     b = ibtn({
-      label: INK_SIZES[t].name + ': ' + inkSizeName(t).toLowerCase(),
+      label:
+        t === 'pen'
+          ? 'Pen style and size: ' + inkTipName(inkTipNow()).toLowerCase() + ', ' + inkSizeName(t).toLowerCase()
+          : INK_SIZES[t].name + ': ' + inkSizeName(t).toLowerCase(),
       id: 'tkInkSize',
       cls: 'tk-sizebtn',
       onclick: function () {
         inkSizes(this);
       },
     });
-  b.prepend(inkDot(t, inkSize(t), 20));
+  b.prepend(t === 'pen' && inkTipNow() !== 'pen' ? inkSample(inkTipNow()) : inkDot(t, inkSize(t), 20));
   b.querySelector('.tk-lab').textContent = 'Size';
   return b;
 }
@@ -52,7 +55,13 @@ function inkSizes(btn) {
   if (old) old.remove();
   var box = h(
     'div',
-    { id: 'tkSizes', popover: 'auto', role: 'group', 'aria-label': INK_SIZES[t].name },
+    {
+      id: 'tkSizes',
+      popover: 'auto',
+      role: 'group',
+      'aria-label': t === 'pen' ? 'Pen style and size' : INK_SIZES[t].name,
+    },
+    t === 'pen' ? inkTips() : null,
     INK_SIZES[t].all.map(function (v, i) {
       return h(
         'button',

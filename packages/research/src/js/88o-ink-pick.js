@@ -287,7 +287,7 @@ function inkShift(dx, dy) {
     INKP.live[e.id] = { pts: e.pts, dx: dx, dy: dy };
     INK_SEEN.delete(e);
     [].forEach.call(document.querySelectorAll('#view path.ink[data-id="' + e.id + '"]'), function (p) {
-      p.setAttribute('d', inkD(inkPts(e)));
+      inkTrace(p, [inkPts(e)]);
     });
   });
   inkMark();

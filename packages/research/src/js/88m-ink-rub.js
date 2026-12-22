@@ -60,7 +60,7 @@ function inkRub(svg, c) {
           }),
         );
         var path = svg.querySelector('path.ink[data-id="' + e.id + '"]');
-        if (path) path.setAttribute('d', left[e.id].map(inkD).join(' '));
+        if (path) inkTrace(path, left[e.id]);
       });
     },
     done: function () {

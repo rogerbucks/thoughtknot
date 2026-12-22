@@ -113,9 +113,11 @@ function uiFill() {
       h('span', { text: say + '\u2026' }),
     );
   };
-  /* strokes keep their colour as written, and a highlighter stroke says that it is one */
+  /* strokes keep their colour as written, and a stroke says when it is a highlighter's or has a pen style */
   inkNew = function (o) {
-    return DRAW.tool === 'hl' ? Object.assign(o, { hl: true }) : o;
+    if (DRAW.tool === 'hl') o.hl = true;
+    else if (uiNew() && inkTipNow() !== 'pen') o.tip = inkTipNow();
+    return o;
   };
   var col = inkCol;
   inkCol = function (e) {
