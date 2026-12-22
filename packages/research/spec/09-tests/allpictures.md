@@ -1,0 +1,5 @@
+- Analyse all pictures shows how far it is, and Stop lets the pictures under way finish
+- one Undo takes back every finding it saved
+- a picture already read is left alone, and its confirmed finding stays
+- every new finding is not checked
+- no page errors.

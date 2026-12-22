@@ -14,6 +14,10 @@ dragged first A red squ SecondEdi FirstA bo NIST CSF  [Money] CostsEdit [Risks] 
 the canvas order FirstA bo NIST CSF  SecondEdi A red squ [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages] | a=0 i1=1 b=2 m=3 c=4 d=5 e=6
 undone A red squ SecondEdi FirstA bo NIST CSF  [Money] CostsEdit [Risks] In a grou Also in i [Sub-pages]
 sections c1,c0
+Escape puts the box away, nothing saved true Edit note First
+typed in place "First\n\nA **bold** claim, in full.\n\n- one\n- two, said better and **more**" FirstA bold claim, in full.onetwo, said better and more
+bold shows as bold bold
+Undo brings back the words true
 Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
 phone: buttons wait for a tap true
 big enough true

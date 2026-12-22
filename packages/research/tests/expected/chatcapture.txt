@@ -1,0 +1,22 @@
+named {"inInbox":true,"for":"t2","state":"new","by":"claude","made":[],"keys":"by,createdAt,fromTopic,made,plan,rev,state,text,topic,uid,updatedAt,via","todo":["t2 Break down: \"Ask the auditor about scope\""]}
+unknown name {"inInbox":true,"for":"","state":"new","by":"claude","made":[],"keys":"by,createdAt,fromTopic,made,plan,rev,state,text,topic,uid,updatedAt,via","todo":["Inbox Break down: \"A thought for nowhere\""]}
+no words It arrived with no words. Delete it, and ask Claude to capture the thought again.
+odd id gone true {"inInbox":true,"for":"t1","state":"new","by":"claude","made":[],"keys":"by,createdAt,fromTopic,made,plan,rev,state,text,topic,uid,updatedAt,via","todo":["t1 Break down: \"Odd address\""]}
+second look true 4 and 3
+cards Odd address (For: Test topic) / A thought with no words (Not for a workspace yet) / A thought for nowhere (Not for a workspace yet) / Ask the auditor about scope (For: Second topic)
+When I say "capture this", save my thought in my ThoughtKnot app.
+
+1. Find my artifact named "ThoughtKnot" with your artifact tools. Use only one that I own.
+2. Write one new document to its database. The path is `data/users/u1/rb/captures/<id>`.
+   Make up a new id: "chat" and 12 random small letters and digits.
+3. Set exactly this:
+   `{"text": "<my words>", "for": "<workspace>", "state": "arrived", "createdAt": <now, in milliseconds>}`
+   - text: my words, as I said them. If I ask you to capture the conversation, write a short, true summary instead.
+   - for: the workspace I name. Leave it empty if I name none.
+4. If the id is taken, make up another. Never change or delete a document that is already there, and read no others.
+5. Tell me in one line that it is saved. If you cannot write to the app, say so and give me the text to paste.
+
+A thought is never official. The app breaks it down, and I check what comes out.
+shown word for word true
+failed save {"text":"Keep me","for":"Test topic","state":"arrived","createdAt":9}
+errors none

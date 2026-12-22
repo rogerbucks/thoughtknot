@@ -1,0 +1,11 @@
+- only what the person confirmed is offered, newest first, and each thing that stays gives its reason
+- a finding is included, and a decision or a plain sign-off is not
+- an item from Obsidian, and an item that names it, both stay
+- the request holds the confirmed fields and no other record, workspace name or person
+- text with backticks cannot close its block
+- a wrong repository name stops the copy
+- a record that changes while the dialog is open stops the copy
+- after copying, the changes are marked as handed over, and Undo takes that back
+- a change that was edited and confirmed again is offered again
+- the app calls no outside service
+- no page errors.

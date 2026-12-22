@@ -9,6 +9,6 @@ a new page opens with the same notes, their link and their shape [ 'From Ideas',
 and they stay on the first c0
 one Undo takes the page away, and the first one is back 5
 a summary is one note by Claude, linked to what it is from, not checked [ 'claude', 'a c', 'auto', 'a c' ]
-on a phone the sign has them 2 picked | Tools | Colour | Copy | Remove | Clear 0
+on a phone the sign has them 2 picked | Tools | Colour | Copy | Template | Remove | Clear 0
 Tools lists 11
 errors none

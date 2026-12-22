@@ -205,11 +205,11 @@ describe('the research app', () => {
     assert.deepEqual(found, []);
   });
 
-  test('the desktop app asks only for shortcuts and the menu bar, and captures on Alt+Shift+N', () => {
+  test('the desktop app asks only for shortcuts, the menu bar and file access, and captures on Alt+Shift+N', () => {
     const page = build();
     const tag = /<script type="application\/json" id="claude-artifacts-manifest">(.*?)<\/script>/.exec(page);
     assert.ok(tag, 'the page has a claude-artifacts-manifest tag');
-    assert.deepEqual(JSON.parse(tag[1]).permissions.sort(), ['menu-bar', 'shortcuts']);
+    assert.deepEqual(JSON.parse(tag[1]).permissions.sort(), ['full-access', 'menu-bar', 'shortcuts']);
     const src = readFileSync(join(HERE, 'src/js/79-desktop.js'), 'utf8');
     assert.match(src, /var DESK_KEY='Alt\+Shift\+N';/);
   });

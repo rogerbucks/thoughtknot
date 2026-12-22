@@ -5,7 +5,7 @@ address names it true
 count  3 not filed
 nudge 1 note in your Inbox over a week old. File, break down or archive it.
 share refused Your Inbox is private. File notes into a workspace to share them.
-menu Comments | Archive | Tags… | Edit group | File into… | Break down… | Version history
+menu Comments | Archive | Tags… | Edit group | File into… | Break down… | Version history | Save group as template | Use it somewhere else…
 places w:t1=Test topic › Main canvas / p:p1=Audits / c:c1=▸ Audit board / p:p2=Empty page / __talk=Other: discuss…
 suggestion Claude suggests: ▸ Audit board — It is about audits.A suggestion only. Nothing moves until you press File.Use this
 nothing moved yet true
@@ -19,9 +19,15 @@ new board Empty page canvas | true | link removed
 undone page 2
 archived  2 not filed | nudge gone true
 back  3 not filed
+note dialog File into File into…
 mixed refused true
 inbox t1 | in the Inbox | scratch | new | Old idea to keep
 break down undone true
 kept  4 not filed
+page marked true
+dropped on Audits c1 | Filed 1 note into "Audits".Undo
+drop undone true
+search finds it Note A loose thought  in Inbox
+opens it in the Inbox true
 thought kept true
 errors []
