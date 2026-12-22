@@ -1,0 +1,13 @@
+moved Inbox | true | Notes | c1:t1 c2:t2
+backup first true
+toast 2 captured thoughts moved into your Inbox.
+second pass changes nothing true
+capture badge 3
+opens the Inbox true
+notes card Notes not filed yet | 2 notes
+cards c2=For: Second topic / c1=For: Test topic
+changed to For: Second topic
+undone true
+new thought s1 | t1 | t1
+File into from the menu File into…
+errors []
