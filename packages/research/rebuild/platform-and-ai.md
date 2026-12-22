@@ -25,7 +25,8 @@ flowchart TB
 | File store | Pictures and documents | Keep files up to 32 MB, private to the owner | Pictures by web address only |
 | Downloads | Exports and backups | Save a file the app made | A box to copy from |
 | Dictation | Spoken notes | Speech to text on the device, or a named service | Typing |
-| Desktop shell | Dock icon, menu bar, global key | Any wrapper for a web page | The browser only |
+| Microphone | Keeping the sound of a spoken note, only if the person chooses to | Record in short parts to the private store | Words without sound |
+| Desktop shell | Dock icon, menu bar, global key, and reading and writing one vault folder | Any wrapper for a web page | The browser only |
 | Connectors | Notes to and from other apps | One small adapter for each app, off until used | Copy and paste |
 | Offline copy | Not there today | Optional | The app says it is offline and keeps unsaved words |
 
@@ -58,6 +59,7 @@ flowchart TB
 | Archive a source | Standard, web | The address | Archive address, date, exact quote, clause |
 | Grade evidence | Standard | Sources of a finding | Strong, moderate, weak or unknown, with one reason |
 | Look up a standard | Standard, web | Its name or code | Official title, code, status, edition, committee, what replaced it |
+| Read scanned pages | Standard, images | Pictures of the pages, only when asked | The words, with [unclear] where it cannot read |
 | Look through a lens | Strong | Theses, assumptions, open questions | Up to 60 probes: lens, type, kind of knowing, text, why, what it touches |
 
 ### Making and changing
@@ -71,6 +73,7 @@ flowchart TB
 | Derived note | Standard | The sources and a recipe | Plain text within the word limit |
 | Write for an audience | Strong | Records the audience may see | Title, text, why it leads as it does |
 | Translate | Standard | Up to a batch of notes | The language written in, and each translation |
+| Suggest slides | Standard | The page's words, only when asked | Where to cut, a title for each slide, what to leave off |
 | Discuss | Standard | One choice, its context, the talk so far | A reply, and a changed proposal when asked |
 
 The changes in "Ask or do" are: add a note, edit a note, link, highlight, set a status, group, and delete a note. The status may be "Not checked" or "My link", never "Official".
@@ -85,6 +88,8 @@ The changes in "Ask or do" are: add a note, edit a note, link, highlight, set a 
 | Extract from a source | Standard, web | The page | Items with exact quotes of 200 characters |
 | Suggest tags | Standard | An element and the tags in use | Tags, existing ones first |
 | Suggest a place | Standard | Notes and a list of places | One place from the list, or none, and why |
+| Suggest a Kanban order | Strong | Open cards and what they need first | What each card adds. The app works out the order |
+| Sum up a discussion | Standard | One thread, only when asked | A summary and what is still open |
 | Fix a vocabulary | Standard | What the health check found | A type and a reason for each fix |
 
 ## Tools the AI may use
