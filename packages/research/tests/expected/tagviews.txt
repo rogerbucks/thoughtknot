@@ -1,0 +1,26 @@
+before ["n1 translate(60 120) shown","n2 translate(60 300) shown","n3 translate(400 120) shown"]
+tags #draft, 2 here; #security, 3 here; #standards, 2 here; #standards/iso, 1 here
+focus kept security
+canvas #security 3 of 6 Show all ["n1 translate(60 120) shown","n2 translate(60 300) dim","n3 translate(400 120) dim"]
+card true
+all #security and #draft 0 of 6 Show all
+any #security, or #draft 5 of 6 Show all
+left out #security, leaving out #draft 3 of 6 Show all | #draft, 2 here, left out; #security, 3 here, shown; #standards, 2 here; #standards/iso, 1 here
+let go #security 3 of 6 Show all
+said Showing #security: 3 of 6.
+document | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
+outline | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
+slides | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
+graph | #security 3 of 6 Show all | ISO 27001, NIST CSF
+timeline | #security 3 of 6 Show all | ISO 27001, NIST CSF
+too little Too little here matches the filter to draw this view.
+outside drawing 3,3
+show all 0 ISO 27001, Draft cloud, NIST CSF
+written []
+other page 0
+kanban #security 1 of 2 Show all Read the logs
+master data #standards, leaving out #standards/iso 1 of 3 Show all | NIST CSF
+plan true
+phone #standards 2 of 6 Show all
+phone sheet in reach true
+errors []
