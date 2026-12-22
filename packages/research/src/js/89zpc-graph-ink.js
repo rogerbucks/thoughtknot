@@ -1,9 +1,10 @@
 /* ---------- Graph, links that ink implies (spec/44).
    Ink drawn from one element to another may mean a link. The ink views (89zzm) work out which, and keep the answer.
-   Graph shows each one as a suggested link. The two parts can land in either order, so Graph asks before it calls. */
+   Graph shows each one as a suggested link.
+   The ink views set S.inkLinks = { all(topicId), accept(id, reason), drop(id, reason) }. Until then there are none. */
 function grInkAll() {
-  if (typeof inkImplied !== 'function') return [];
-  return (inkImplied(T.id) || []).map(function (x) {
+  if (!S.inkLinks) return [];
+  return S.inkLinks.all(T.id).map(function (x) {
     return {
       key: 'ink:' + x.id,
       pair: bridgeKey(x.a, x.b),
@@ -58,14 +59,14 @@ function grInkDone(v, x, say, done) {
 }
 function grInkAccept(v, x, why) {
   var st = v.M.st;
-  return inkImpliedAccept(x.ink, why || '').then(function (done) {
+  return S.inkLinks.accept(x.ink, why || '').then(function (done) {
     st.sel = st.sel === x.b ? x.b : x.a;
     st.road = st.group = '';
     grInkDone(v, x, 'Linked. Saved as your own link.', done);
   });
 }
 function grInkDrop(v, x, why) {
-  return inkImpliedDrop(x.ink, why || '').then(function (done) {
+  return S.inkLinks.drop(x.ink, why || '').then(function (done) {
     grInkDone(v, x, 'Turned down. Your ink stays as it is.', done);
   });
 }

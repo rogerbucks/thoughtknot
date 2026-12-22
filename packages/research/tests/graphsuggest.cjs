@@ -18,7 +18,17 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
     OUT + '/index.html',
     fs
       .readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'), 'utf8')
-      .replace('<script>', '<script src="mock.js"></script><script>'),
+      .replace('<script>', '<script src="mock.js"></script><script>')
+      // stands in for the ink views, which say what ink means
+      .replace(
+        'function grInkAll(',
+        `S.inkLinks = {
+          all: () => window.__ink || [],
+          accept: (id, why) => __inkAnswer('accept', id, why),
+          drop: (id, why) => __inkAnswer('drop', id, why),
+        };
+        function grInkAll(`,
+      ),
   );
   const b = await chromium.launch({ executablePath: process.env.CHROME });
   const errs = [];
@@ -143,20 +153,17 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
 
   // ink that joins two elements is suggested first, once per pair, and the ink views keep the answer
   await p.evaluate(() => {
-    let ink = [
+    window.__ink = [
       { id: 'k1', a: 'a4', b: 'b2', arrow: 'to', why: '', ink: ['s1'] },
       { id: 'k2', a: 'a1', b: 'a2', arrow: 'none', why: 'You drew one ring round these.', ink: ['s2'] },
     ];
     window.__told = [];
-    const answer = (what) => async (id, why) => {
-      const was = ink;
-      window.__told.push([what, id, why]);
-      ink = ink.filter((x) => x.id !== id);
-      return { undo: () => (ink = was) };
+    window.__inkAnswer = async (what, id, why) => {
+      const was = __ink;
+      __told.push([what, id, why]);
+      window.__ink = was.filter((x) => x.id !== id);
+      return { undo: () => (window.__ink = was) };
     };
-    window.inkImplied = () => ink;
-    window.inkImpliedAccept = answer('accept');
-    window.inkImpliedDrop = answer('drop');
     __emit('items');
   });
   await p.keyboard.press('Escape');
