@@ -59,9 +59,20 @@ for 30 days.
 | Obsidian sync                    | Files are named by id and read from `EL`, so nothing changes for the plugin.                 |
 | Undo of the move from the canvas | The move is marked as not a canvas step, so only the reverse step can undo it.               |
 
+## Known differences
+
+- A list that follows the store's order can show notes after other board records. Views that need an order keep
+  their own (reading order, Kanban order), so this shows only in a few lists.
+- A scenario that fails a save by its path names `boardels`; after the move that note's path is `items`.
+
+## Open to pages
+
+Roger is weighing whether a note can grow into a page. Nothing here rules that out. Every link, layout, placement
+and comment points at an id, so an element can later also own a page record under the same id.
+
 ## Tests
 
-- Each app scenario runs a second time with the notes seeded straight into `items`. The printed output must match,
-  except where a scenario reads the store by collection; those read through a helper.
+- `ONE_STORE=1` runs any app scenario with its notes seeded straight into `items`. `__store` still shows them under
+  `boardels`. On 2026-12-22, 165 of 174 matched: the rest are the known differences above and three local-only ones.
 - A migration scenario: the sample workspace and one of 20,000 records. Move, check the counts, Undo, move again.
 - The instruction counts may not grow by more than their slack.

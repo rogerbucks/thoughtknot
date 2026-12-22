@@ -30,10 +30,9 @@ try {
       moved++;
       if (store.topics && store.topics[o.topic]) store.topics[o.topic].oneStore = true;
     });
-    if (moved) {
-      emit('items');
-      emit('topics');
-    }
+    // a scenario that changes a note and says so for boardels: the note is in items now
+    emit('items');
+    if (moved) emit('topics');
   }
   function isNote(o) {
     return !!o && o.type === 'note' && !o.kind;
@@ -86,6 +85,15 @@ try {
     return new Proxy(store, {
       get: function (t, k) {
         return k === 'boardels' || k === 'items' ? (store[k] ? view(k) : undefined) : store[k];
+      },
+      // a scenario that sets the whole boardels list drops the notes kept with the items too
+      set: function (t, k, v) {
+        if (k === 'boardels' && store.items)
+          Object.keys(store.items).forEach(function (id) {
+            if (isNote(store.items[id])) delete store.items[id];
+          });
+        store[k] = v;
+        return true;
       },
     });
   }

@@ -1,5 +1,5 @@
-/* ---------- the move into one store, and the way back (spec/36, step 3, stage 2) ----------
- It runs only when the person asks, once every collection has loaded, after a full backup. It is one journaled change.
+/* ---------- the move into one store, and the way back (spec/36, step 3, stage 2). ---------- */
+/* It runs only when the person asks, once every collection has loaded, after a full backup. It is one journaled change.
  Counts of what the person sees are taken before and after; any difference undoes it at once.
  The reverse step puts each kind-less element back among the notes in the same way. */
 var ONEM = { wait: 8000 };
@@ -93,7 +93,12 @@ function oneRun(tid, back) {
       return oneSettled(function () {
         return oneDone(tid, back) && oneCounts(tid) === before;
       }).then(function (ok) {
-        ONEM.last = { before: before, after: oneCounts(tid), left: oneLeft(tid, back), flag: !!(oneTopic(tid) || {}).oneStore };
+        ONEM.last = {
+          before: before,
+          after: oneCounts(tid),
+          left: oneLeft(tid, back),
+          flag: !!(oneTopic(tid) || {}).oneStore,
+        };
         if (ok) return moved;
         return oneApply(tid, !back).then(function () {
           throw new Error('The counts did not match after the change, so it was put back. Nothing was lost.');
@@ -138,4 +143,12 @@ function oneApply(tid, back) {
   );
 }
 if (window.__calls && window.__store)
-  window.__onem = { topic: oneTopic, apply: oneApply, counts: oneCounts, run: oneRun, moveOps: oneMoveOps, backOps: oneBackOps, cfg: ONEM };
+  window.__onem = {
+    topic: oneTopic,
+    apply: oneApply,
+    counts: oneCounts,
+    run: oneRun,
+    moveOps: oneMoveOps,
+    backOps: oneBackOps,
+    cfg: ONEM,
+  };

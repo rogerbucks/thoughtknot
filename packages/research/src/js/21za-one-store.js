@@ -2,7 +2,7 @@
  Design: docs/design/one-store.md. After the move a note is an items record with type 'note' and no kind. The views
  still read it in S.els and EL, and items without a kind never reach S.items or I. Saves decide in one place where a
  note's record lives. The move itself runs only when the person asks, after a backup, and has a reverse step. */
-var ONE = { notes: [] };
+var ONE = { notes: [], orig: new WeakMap() };
 function oneIsNote(o) {
   return !!o && o.type === 'note' && !o.kind;
 }
@@ -26,12 +26,21 @@ mergeStores = function (k) {
     have[o.id] = 1;
   });
   /* mid-move both can exist for a moment: the boardels copy wins, so nothing shows twice */
-  S.els = (S.els || []).concat(
+  var all = (S.els || []).concat(
     ONE.notes.filter(function (n) {
       return !have[n.id];
     }),
   );
+  /* A store that lists records by id keeps that order, so notes draw above and below the rest as before. */
+  S.els = oneById(S.els) && oneById(ONE.notes) ? all.sort(oneCmp) : all;
 };
+function oneCmp(a, b) {
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+}
+function oneById(list) {
+  for (var i = 1; i < (list || []).length; i++) if (oneCmp(list[i - 1], list[i]) > 0) return false;
+  return true;
+}
 
 /* ---------- saving: where a note's record lives ---------- */
 /* 'items' or 'els' for the record id in store home ('p' or 's'), as the stores last said; '' when it is in neither */
@@ -89,6 +98,7 @@ function onePlan(ops, raw) {
     if (op.set) q.set = np;
     else if (op.upd) q.upd = np;
     else q.del = np;
+    ONE.orig.set(q, op);
     return q;
   });
 }
@@ -114,6 +124,13 @@ runOpsNow = function (ops) {
     if (e && e.log) e.log = logical(e.log);
     throw e;
   });
+};
+/* provenance and versions name the record as the app knows it, wherever it is stored */
+var oneProv = provSafe;
+provSafe = function (op) {
+  var args = [].slice.call(arguments);
+  args[0] = ONE.orig.get(op) || op;
+  return oneProv.apply(this, args);
 };
 /* a cut-off change is rolled back from the journal with these undos */
 var oneRevUndos = revUndos;
