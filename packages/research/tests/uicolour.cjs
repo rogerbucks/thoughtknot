@@ -43,8 +43,16 @@ const fs = require('fs');
       S.pages = { p1: { topic: 't1', name: 'Plan', containers: ['c0'], at: 1 } };
       ['items', 'layout', 'containers', 'boardels', 'pages'].forEach(__emit);
     });
-    await p.evaluate(() => (location.hash = location.hash.replace('overview', 'pages') + '-pp1'));
-    await p.waitForSelector('#view svg.board .drag[data-id="n1"]');
+    // a late address change from the start of the app can replace this one, so it is set until the page shows
+    await p.waitForFunction(
+      (to) => {
+        if (document.querySelector('#view svg.board .drag[data-id="n1"]')) return true;
+        location.hash = to;
+        return false;
+      },
+      (await p.evaluate(() => location.hash)).replace('overview', 'pages') + '-pp1',
+      { polling: 500 },
+    );
     await settle(p);
   };
   // the lowest contrast of the icons shown inside sel, against the ground each one sits on
