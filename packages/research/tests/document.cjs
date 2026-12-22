@@ -115,8 +115,11 @@ const fs = require('fs');
   await p.waitForSelector('.tk-doc h2:text-is("Frameworks")');
   console.log('two sections', await p.$$eval('.tk-doc h2', (x) => x.map((e) => e.textContent).join(', ')));
   console.log('a table stays a table', await p.$$eval('.tk-doc table', (x) => x.length));
-  await p.reload();
-  await p.waitForSelector('#tkTop');
+  /* away and back in one page load: Chrome may drop the storage of a file page that reloads at once */
+  await p.click('.tk-doc a:text-is("Details"), .tk-dockids button:text-is("Details")');
+  await p.waitForFunction(() => /-pp2/.test(location.hash) && !document.querySelector('.tk-doc'));
+  await p.goBack();
+  await p.waitForSelector('.tk-doc');
   console.log('kept for this page', await p.evaluate(() => JSON.parse(localStorage.getItem('rb.pmode')).p1));
   await ctx.close();
 
