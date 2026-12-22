@@ -4,6 +4,6 @@
 - An answer without a reason works and keeps nothing extra, and one that fails to save keeps the words
 - An item held back from Obsidian is shown, and its name and details are not sent
 - Neither value of a clash with a vault is sent
-- Reasons can be read and changed under Decisions, and go to Claude with the next search for blind spots
+- Reasons can be read and changed under Decisions, and go to Claude with the next search for blind spots, and with a review
 - Marking an item official shows the item, and a pick in the conversation still asks for the tick
 - On a phone the two items stack

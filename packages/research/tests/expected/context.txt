@@ -12,6 +12,7 @@ kept 2
 read later [ 'No date', 'Vendor policy ↔ Data residency' ]
 changed true
 reason as a question true
+the review reads them apart 0 / true
 Claude learns true
 clash true true
 confirm shows [ 'Vendor policy' ]

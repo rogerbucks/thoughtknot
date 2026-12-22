@@ -23,9 +23,11 @@ function splitPlan(sel,cross){
  var crossing=inTopic('rels',tid).filter(function(r){return moved(r.from)!==moved(r.to)});
  crossing.forEach(function(r){var other=moved(r.from)?r.to:r.from;if((cross[r.id]||'bring')==='bring')add('items',byId('items',other))});
  var drop=[],patches=[];
+ /* a note shown on a moved page but kept on another one stays, so its place here goes */
+ Object.keys(move).forEach(function(x){var m=move[x];if(m.k==='lay'&&byId('els',m.o.item)&&!has('els',m.o.item)){delete move[x];drop.push(m)}});
  inTopic('rels',tid).forEach(function(r){if(moved(r.from)&&moved(r.to))add('rels',r);else if(moved(r.from)||moved(r.to))drop.push({k:'rels',o:r})});
  /* main board positions of moved items go too; positions in containers that stay are dropped */
- inTopic('lay',tid).forEach(function(l){if(!has('items',l.item)||has('lay',l.id))return;if(!l.container||l.container==='main')add('lay',l);else drop.push({k:'lay',o:l})});
+ inTopic('lay',tid).forEach(function(l){if(!moved(l.item)||has('lay',l.id))return;if(!l.container||l.container==='main')add('lay',l);else drop.push({k:'lay',o:l})});
  inTopic('els',tid).forEach(function(e){if(e.type==='link'&&!has('els',e.id)&&(moved(e.from)||moved(e.to))){if(moved(e.from)&&moved(e.to))add('els',e);else drop.push({k:'els',o:e})}});
  inTopic('cms',tid).forEach(function(cm){if(moved(cm.target)||has('pgs',cm.target)||has('cns',cm.target))add('cms',cm)});
  /* pages that stay stop showing containers that leave */

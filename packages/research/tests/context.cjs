@@ -145,6 +145,17 @@ const fs = require('fs');
     'reason as a question',
     await p.evaluate(() => Object.values(__store.questions).some((q) => q.text === 'Different laws, checked')),
   );
+  await view('review');
+  await p.click('button:text-is("Run a new review")');
+  await settle(p);
+  const read = [].concat(JSON.parse(await last())).map((m) => m.content || m)[0];
+  const own = JSON.parse(read.split('Board JSON:\n')[1].split('\n')[0]).decisions;
+  console.log(
+    'the review reads them apart',
+    own.length,
+    '/',
+    /Earlier suggestions.*Different laws, checked/.test(read),
+  );
   await view('blindspots');
   await p.click('button:text-is("Look for blind spots")');
   await p.click('dialog button:text-is("Surprise me")');
