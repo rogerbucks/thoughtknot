@@ -3,6 +3,8 @@
 
 /** The values added since, each with its day. */
 export const VALUES_LATER = [
+  // the scale a drawing's smallest words need (drawing_words_readable), 22 Dec 2026
+  'WORDS_SCALE',
   // a loose line turned into GQL, by code or with AI (ES§47, line_to_gql_code and line_to_gql_ai), 24 Nov 2026
   'aiOnFor',
   'convertLine',

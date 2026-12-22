@@ -153,7 +153,6 @@
     "packages/core/src/db-source-words.ts": 1,
     "packages/core/src/deferred.ts": 8,
     "packages/core/src/detail-levels-source-words.ts": 1,
-    "packages/core/src/details-nav.ts": 1,
     "packages/core/src/display-source-words.ts": 10,
     "packages/core/src/display/button.ts": 1,
     "packages/core/src/display/code.ts": 2,

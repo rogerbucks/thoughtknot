@@ -1,11 +1,12 @@
 // The size of a card's viewport (spec §3, §15, §25): how large the drawing's viewport is drawn, and the size the zoom is
 // told. In a note it is as tall as the drawing fitted to its width, as a note sizes a drawing. It goes up to the share
 // of the window the settings allow (note_height_capped). A taller drawing is fitted inside it, so what follows it stays
-// in reach. Scrolled across, it is as tall as the drawing, up to a smaller part of the window. The page may have given
+// in reach. Scrolled across, it is as tall as the drawing, up to a smaller part of the window. It
+// grows past that part only to keep the drawing's words big enough to read (drawing_words_readable). The page may have given
 // a viewport no size yet, or no longer. The card may be hidden by display: none or another tab, or not yet laid out.
 // Then it is drawn at the drawing's own size, but the zoom is told it has none. So it keeps its view, a zoom saved as
 // shown among it, for when the card shows (zoom_fit_recomputed).
-import type { Mode, Size } from '@thoughtknot/core';
+import { WORDS_SCALE, type Mode, type Size } from '@thoughtknot/core';
 
 /** A viewport as measured: an element, or its size read once and held (graph-view.ts). */
 export type Measured = Pick<HTMLElement, 'clientWidth' | 'clientHeight'>;
@@ -27,7 +28,10 @@ export function viewportSize(
   const width = viewport.clientWidth || drawn.width;
   if (mode !== 'note') return { width, height: viewport.clientHeight || drawn.height };
   const most = activeWindow.innerHeight * (tallest ?? Infinity);
-  if (across) return { width, height: Math.min(drawn.height, activeWindow.innerHeight * ACROSS_HEIGHT, most) };
+  if (across) {
+    const readable = Math.max(activeWindow.innerHeight * ACROSS_HEIGHT, drawn.height * WORDS_SCALE);
+    return { width, height: Math.min(drawn.height, readable, most) };
+  }
   return { width, height: Math.min(drawn.height * Math.min(1, width / drawn.width), most) };
 }
 

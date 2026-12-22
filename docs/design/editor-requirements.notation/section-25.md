@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 86 rules and 52 tests, with 180 links. A test shared by two sections is listed
+This section holds 87 rules and 53 tests, with 182 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -328,6 +328,10 @@ phone drawing first is a Requirement with section: "25", slice: 10, level: must,
 phone drawing first -> section 25 : part of
 phone drawing first -> test phone drawing first : proved by
 
+drawing words readable is a Requirement with section: "25", slice: 10, level: must, rule: "A drawing's smallest words, a thing's kind, a link's label and a group's name, must be drawn at 11.5 points, about 15 pixels, at natural size. A word under 12 pixels on screen counts as too small to read. On a phone, a network or lanes whose words would be smaller than that at the card's width must open fitted to its height, scrolled across, and its card may grow to keep them readable, up to the drawing height setting. Zooming out must still show the whole drawing. A name inside its box must stay in that box at the edge of the view, never over another thing (Roger, 22 Dec 2026: chose ""Layout and text first""; this reverses the 9 and 10.5 points locked on 6 Oct 2026)."
+drawing words readable -> section 25 : part of
+drawing words readable -> test drawing words : proved by
+
 controls keys is a Requirement with section: "25", slice: 10, level: must, rule: "Each view must list its key controls as data, most used first. One shared dock must draw them: the first five as buttons in its body, the rest under More. The 3D view, the globe among its ways, must list its turns, tilts and how it is shown so, with help under More, and its [ key must fold the dock. A 2D card must list the View menu’s ladder of detail and its small-labels switch so, and the menu and the dock must agree. On a tablet, a folded dock of key controls must be a rail of their icons."
 controls keys -> section 25 : part of
 controls keys -> test controls keys : proved by
@@ -406,6 +410,7 @@ test controls chip is a Test with proves: "the lines under the bar sit in the ch
 test controls zen is a Test with proves: "Zen view opens full screen with one button left that closes it, hides and shows the panels in full screen, and its styles hide all but the drawing and its mini-map", file: packages/obsidian/test/full-screen-zen.test.js, where: repo, status: written
 test controls sheet is a Test with proves: "On a phone the chip and docks sit in the Controls tab of one sheet; it starts shut, Controls in More opens it, and its handle steps through three heights, then shuts it; choosing a thing turns it to Details at peek and closing turns it back; off a phone there is none, and its styles lay it over the foot of the drawing", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: partial
 test phone drawing first is a Test with proves: "On a phone the sheet starts shut; Controls in More and the View button raise it, and Escape, its handle or the View button shuts it with the focus kept; the types and ways are in it, Draw waits in More, and no mini-map covers a drawing wholly in view", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
+test drawing words is a Test with proves: "the smallest words are 11.5 points and 12 pixels is the least that can be read; on a phone a network or lanes too wide to read when fitted scroll across instead, their card grows to keep the words readable within the height setting, zooming out still shows the whole drawing, and a name in a box stays in it", file: "packages/core/test/drawing-words.test.js, packages/core/test/viewport-size.test.js, packages/core/test/readable-words.test.js", where: repo, status: written
 test controls keys is a Test with proves: "Key controls show five in the dock body and the rest under More; the 3D view lists its moves in that dock with help under More and folds it with [; on a tablet a folded dock of key controls is a rail of icons", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
 test controls view is a Test with proves: "A 2D card has a View dock in the corner with less detail, more detail and small labels; its buttons step the ladder and turn the switch, and the menu agrees", file: packages/obsidian/test/controls-view.test.js, where: repo, status: written
 test controls uncover is a Test with proves: "Each floating card covers a strip from the edge nearest it; one off the drawing or hidden covers nothing, and covers add up edge by edge; a thing under the docks is aimed at the part left clear", file: packages/obsidian/test/controls-cover.test.js, where: repo, status: written

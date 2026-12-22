@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/types-table.test.js",
+  "test": "a drawing wider than its card > on a phone, a network or lanes shrink to the card only while their smallest words can still be read",
+  "seen_failing_first": false,
+  "evidence": "Moved here unchanged from drawing-words.test.js, where it was seen failing before its code in ec8dcb322 (drawing_words_readable)."
+}

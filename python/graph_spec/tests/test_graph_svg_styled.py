@@ -269,8 +269,8 @@ class Styled(unittest.TestCase):
         given = self._rendered(graph_svg.render_args(texts, "trip"))
         self.assertTrue(given)
         for source in given:
-            self.assertIn('<font point-size="9">open: always</font>', source)
-            self.assertIn('<font point-size="9">open: dawn</font>', source)
+            self.assertIn('<font point-size="11.5">open: always</font>', source)
+            self.assertIn('<font point-size="11.5">open: dawn</font>', source)
 
     def _rendered(self, args):
         """The sources graph_svg.render hands Graphviz for `args`, one for each direction."""

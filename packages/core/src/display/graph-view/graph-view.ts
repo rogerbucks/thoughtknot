@@ -237,7 +237,7 @@ export class GraphView extends Lifecycle {
     this.details.view = () => this.zoom.view(); // where a link that takes the card's tab leaves it (§18)
     const slot = mode === 'note' ? root.createDiv({ cls: 'thoughtknot-edit-slot' }) : null;
 
-    // on a phone, a wide tree, flow or timeline is fitted to its height and scrolled across only (wide_types_phone)
+    // on a phone, a wide drawing is fitted to its height and scrolled across only (wide_types_phone)
     const room = Math.min(this.viewport.clientWidth || Infinity, activeWindow.innerWidth || Infinity);
     const type = this.o.diagram?.choice.drawn ?? 'network';
     this.across = !!this.table || (mode === 'note' && scrollsOneWay(type, isPhone(), this.o.drawn.width, room));

@@ -5,7 +5,7 @@
   <g paint="display:inline">
     <rect width="480" height="360" x="0" y="0" rx="8">
     <text>
-      <tspan x="8" y="17"> force view of reader
+      <tspan x="8" y="19.5"> force view of reader
     <svg viewBox="0 0 351 249" width="468" height="332" x="6" y="22">
       <g id="p2" transform="scale(1 1) rotate(0) translate(0 249)">
         <g id="p3">
@@ -23,25 +23,25 @@
           <path d="M183.33,-245.92C183.33,-245.92 201.33,-245.92 201.33,-245.92 207.33,-245.92 207.33,-245.92 207.33,-239.92 207.33,-239.92 207.33,-233.17 207.33,-233.17 207.33,-227.17 207.33,-227.17 201.33,-227.17 201.33,-227.17 183.33,-227.17 183.33,-227.17 177.33,-227.17 177.33,-227.17 177.33,-233.17 177.33,-233.17 177.33,-239.92 177.33,-239.92 177.33,-245.92 177.33,-245.92 183.33,-245.92" paint="fill:rgba(2, 122, 255, 0.16);stroke:rgb(56, 146, 246)">
           <text x="192.33" y="-233.4" text-anchor="middle" paint="fill:rgb(218, 218, 218);stroke:rgb(30, 30, 30);stroke-width:5.25px"> E
 
-<svg viewBox="0 0 421 89" width="561.33" height="118.67" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:15px;font-weight:400;font-style:normal;color:rgb(218, 218, 218);display:block;visibility:visible">
-  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 63.6)" paint="display:inline">
+<svg viewBox="0 0 432 92" width="576" height="122.67" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:15px;font-weight:400;font-style:normal;color:rgb(218, 218, 218);display:block;visibility:visible">
+  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 66.6)" paint="display:inline">
     <g id="p2">
-      <path d="M385.55,-47.4C385.55,-47.4 289.7,-47.4 289.7,-47.4 283.7,-47.4 277.7,-41.4 277.7,-35.4 277.7,-35.4 277.7,-3 277.7,-3 277.7,3 283.7,9 289.7,9 289.7,9 385.55,9 385.55,9 391.55,9 397.55,3 397.55,-3 397.55,-3 397.55,-35.4 397.55,-35.4 397.55,-41.4 391.55,-47.4 385.55,-47.4" paint="fill:rgba(233, 151, 63, 0.16);fill-opacity:0;stroke:rgb(229, 168, 102);stroke-width:1">
-      <text x="311.24" y="-26.6" text-anchor="start" paint="fill:rgb(179, 179, 179);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> QUESTION
-      <text x="296.98" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> Which device?
+      <path d="M396.11,-50.4C396.11,-50.4 300.26,-50.4 300.26,-50.4 294.26,-50.4 288.26,-44.4 288.26,-38.4 288.26,-38.4 288.26,-3 288.26,-3 288.26,3 294.26,9 300.26,9 300.26,9 396.11,9 396.11,9 402.11,9 408.11,3 408.11,-3 408.11,-3 408.11,-38.4 408.11,-38.4 408.11,-44.4 402.11,-50.4 396.11,-50.4" paint="fill:rgba(233, 151, 63, 0.16);fill-opacity:0;stroke:rgb(229, 168, 102);stroke-width:1">
+      <text x="314.47" y="-27.1" text-anchor="start" paint="fill:rgb(179, 179, 179);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> QUESTION
+      <text x="307.54" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> Which device?
     <g id="p3">
-      <path d="M223.7,-47.4C223.7,-47.4 137.57,-47.4 137.57,-47.4 131.57,-47.4 125.57,-41.4 125.57,-35.4 125.57,-35.4 125.57,-3 125.57,-3 125.57,3 131.57,9 137.57,9 137.57,9 223.7,9 223.7,9 229.7,9 235.7,3 235.7,-3 235.7,-3 235.7,-35.4 235.7,-35.4 235.7,-41.4 229.7,-47.4 223.7,-47.4" paint="fill:rgba(250, 153, 205, 0.16);stroke:rgb(242, 169, 208);stroke-width:2">
-      <text x="161.22" y="-26.6" text-anchor="start" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> OPTION
-      <text x="144.85" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);stroke:rgb(30, 30, 30);stroke-width:5.25px"> Large reader
+      <path d="M234.26,-50.4C234.26,-50.4 148.13,-50.4 148.13,-50.4 142.13,-50.4 136.13,-44.4 136.13,-38.4 136.13,-38.4 136.13,-3 136.13,-3 136.13,3 142.13,9 148.13,9 148.13,9 234.26,9 234.26,9 240.26,9 246.26,3 246.26,-3 246.26,-3 246.26,-38.4 246.26,-38.4 246.26,-44.4 240.26,-50.4 234.26,-50.4" paint="fill:rgba(250, 153, 205, 0.16);stroke:rgb(242, 169, 208);stroke-width:2">
+      <text x="166.39" y="-27.1" text-anchor="start" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> OPTION
+      <text x="155.41" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);stroke:rgb(30, 30, 30);stroke-width:5.25px"> Large reader
     <g id="p4">
-      <path d="M235.7,-19.2C235.7,-19.2 235.7,-19.2 235.7,-19.2 256.7,-19.2 256.7,-19.2 277.7,-19.2 277.7,-19.2 277.7,-19.2 277.7,-19.2" paint="stroke:rgb(117, 222, 220);stroke-width:1">
-      <polygon points="270.7,-16.75 277.7,-19.2 270.7,-21.65 270.7,-16.75" paint="fill:rgb(117, 222, 220);stroke:rgb(117, 222, 220);stroke-width:1">
-      <text x="256.7" y="-24.97" text-anchor="middle" paint="fill:rgb(150, 221, 219);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> answers
+      <path d="M246.26,-20.7C246.26,-20.7 246.26,-20.7 246.26,-20.7 267.26,-20.7 267.26,-20.7 288.26,-20.7 288.26,-20.7 288.26,-20.7 288.26,-20.7" paint="stroke:rgb(117, 222, 220);stroke-width:1">
+      <polygon points="281.26,-18.25 288.26,-20.7 281.26,-23.15 281.26,-18.25" paint="fill:rgb(117, 222, 220);stroke:rgb(117, 222, 220);stroke-width:1">
+      <text x="267.26" y="-14.37" text-anchor="middle" paint="fill:rgb(150, 221, 219);fill-opacity:0.95;stroke:rgb(30, 30, 30);stroke-width:5.25px"> answers
     <g id="p5">
-      <path d="M71.57,-47.4C71.57,-47.4 21,-47.4 21,-47.4 15,-47.4 9,-41.4 9,-35.4 9,-35.4 9,-3 9,-3 9,3 15,9 21,9 21,9 71.57,9 71.57,9 77.57,9 83.57,3 83.57,-3 83.57,-3 83.57,-35.4 83.57,-35.4 83.57,-41.4 77.57,-47.4 71.57,-47.4" paint="fill:rgba(2, 122, 255, 0.16);stroke:rgb(56, 146, 246);stroke-width:2">
-      <text x="25.12" y="-26.6" text-anchor="start" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> REASON
-      <text x="42.11" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);stroke:rgb(30, 30, 30);stroke-width:5.25px"> E
+      <path d="M82.13,-50.4C82.13,-50.4 21,-50.4 21,-50.4 15,-50.4 9,-44.4 9,-38.4 9,-38.4 9,-3 9,-3 9,3 15,9 21,9 21,9 82.13,9 82.13,9 88.13,9 94.13,3 94.13,-3 94.13,-3 94.13,-38.4 94.13,-38.4 94.13,-44.4 88.13,-50.4 82.13,-50.4" paint="fill:rgba(2, 122, 255, 0.16);stroke:rgb(56, 146, 246);stroke-width:2">
+      <text x="24.52" y="-27.1" text-anchor="start" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> REASON
+      <text x="47.39" y="-6.3" text-anchor="start" paint="fill:rgb(218, 218, 218);stroke:rgb(30, 30, 30);stroke-width:5.25px"> E
     <g id="p6">
-      <path d="M83.57,-19.2C83.57,-19.2 83.57,-19.2 83.57,-19.2 104.57,-19.2 104.57,-19.2 125.57,-19.2 125.57,-19.2 125.57,-19.2 125.57,-19.2" paint="stroke:rgb(179, 179, 179);stroke-width:3">
-      <polygon points="118.57,-16.75 125.57,-19.2 118.57,-21.65 118.57,-16.75" paint="fill:rgb(179, 179, 179);stroke:rgb(179, 179, 179);stroke-width:3">
-      <text x="115.07" y="-6.49" text-anchor="middle" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> ⚠ favours (estimated)
+      <path d="M94.13,-20.7C94.13,-20.7 94.13,-20.7 94.13,-20.7 115.13,-20.7 115.13,-20.7 136.13,-20.7 136.13,-20.7 136.13,-20.7 136.13,-20.7" paint="stroke:rgb(179, 179, 179);stroke-width:3">
+      <polygon points="129.13,-18.25 136.13,-20.7 129.13,-23.15 129.13,-18.25" paint="fill:rgb(179, 179, 179);stroke:rgb(179, 179, 179);stroke-width:3">
+      <text x="125.63" y="-27.02" text-anchor="middle" paint="fill:rgb(179, 179, 179);stroke:rgb(30, 30, 30);stroke-width:5.25px"> ⚠ favours (estimated)

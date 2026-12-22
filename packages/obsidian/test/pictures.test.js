@@ -73,7 +73,10 @@ describe('pictures for readers in Obsidian', () => {
       const lines = note(env).split('\n');
       assert.equal(lines[lines.indexOf('```', 3) + 1].replace(/^!\[[^\]]*\]/, ''), `(${LINK})`);
       assert.match(lines[lines.indexOf('```', 3) + 1], /^!\[Graph people: 2 things, 1 link\./);
-      assert.match(env.state.files.get(PICTURE), /^<svg[\s\S]*Drawn by ThoughtKnot from Work\/People\.md/);
+      const picture = env.state.files.get(PICTURE);
+      assert.match(picture, /^<svg/);
+      // its words, as read: a line that wraps is still one sentence
+      assert.match(picture.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), /Drawn by ThoughtKnot from Work\/People\.md/);
     } finally {
       env.uninstall();
     }

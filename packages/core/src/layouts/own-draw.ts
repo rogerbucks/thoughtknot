@@ -6,6 +6,7 @@ import type { DrawMark } from '../drawing-marks.ts';
 import { directLinks } from '../direct-links.ts';
 import type { LaidMarks } from '../graphviz-marks.ts';
 import { layoutSvg } from '../graphviz-svg.ts';
+import { STYLE } from '../layout.ts';
 import { colourToken } from '../graphviz-json.ts';
 import { MARGIN, marksShape, ownSpots } from './own-engine.ts';
 import { PICK_ATTRIBUTE, kindsOf } from './fingerprint.ts';
@@ -259,6 +260,9 @@ function fitted(
   return { ...laid, space: { width, height }, marks };
 }
 
+/** The size of a group's or a lane's name, in CSS pixels: a kind's, as the source and the Python library write it. */
+const GROUP_NAME = (STYLE.kind_font_size * 4) / 3;
+
 /** The marks and part of each group's box and its name, drawn under everything else, as Graphviz draws them. */
 function groupMarks(laid: LaidMarks, boxes: readonly GroupBox[], groups: readonly SourceGroup[]): LaidMarks {
   if (!boxes.length) return laid;
@@ -275,9 +279,9 @@ function groupMarks(laid: LaidMarks, boxes: readonly GroupBox[], groups: readonl
         style,
         kind: 'label',
         x: b.x,
-        y: y + 15,
+        y: y + GROUP_NAME * 1.2,
         text: b.label,
-        size: 12,
+        size: GROUP_NAME,
         anchor: 'middle',
         font: 'Helvetica',
       },

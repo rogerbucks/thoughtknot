@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/explore-saved.test.js",
+  "test": "the reader picture shows the exploration saved, and says what it leaves out",
+  "seen_failing_first": false,
+  "evidence": "The larger words of ec8dcb322 (drawing_words_readable) broke the caption over lines, which failed it. This later commit only joins the lines before reading them, so it passes on its parent."
+}

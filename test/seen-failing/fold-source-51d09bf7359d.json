@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/fold-source.test.js",
+  "test": "a busy hub folded > draws its links as one stub, joined to it, marked with their count",
+  "seen_failing_first": false,
+  "evidence": "Its text sizes were 9 points until ec8dcb322 raised them to 11.5 (drawing_words_readable), which failed it. This later commit only brought the test up to the code, so it passes on its parent."
+}

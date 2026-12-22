@@ -188,7 +188,8 @@ describe('where the note is edited', () => {
       const { el } = await show(env, RADIAL, 0);
       const vp = el.querySelector('.thoughtknot-viewport');
       const tap = (key) => {
-        const at = { target: box(el, key), pointerId: 31, pointerType: 'touch', button: 0, clientX: 40, clientY: 30 };
+        // at the card's corner, off every box, so the box tapped is the target's
+        const at = { target: box(el, key), pointerId: 31, pointerType: 'touch', button: 0, clientX: 4, clientY: 4 };
         vp.dispatch('pointerdown', at);
         vp.dispatch('pointerup', at);
       };
