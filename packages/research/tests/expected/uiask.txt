@@ -1,7 +1,7 @@
 a new device gets the new interface true
 desktop budget {"boardTop":56,"barsShare":6,"reachesBottom":true,"canvasFills":true} true
 the old Tools switch is gone true
-a click on far empty canvas adds a note 4
+N adds a note 4
 suggestions What is missing from this canvas?, Summarise this canvas, Group notes by status, Sketch an idea (draw)
 answer Supplier risk is missing.
 Claude will Add a note: "Supplier risk" | Link "Start here" to "Second idea" (leads to)
@@ -17,8 +17,7 @@ colour chosen #4338CA
 a stroke in that colour #4338CA
 selector tabs Grid, Spectrum, Sliders
 a colour from the grid light blue
-Done asks Turn your sketch into notes and links?
-Convert opens the checked preview true
+Done asks nothing true
 the dock is back true
 phone budget {"boardTop":52,"barsShare":14,"reachesBottom":true,"canvasFills":true} true
 Send fits on screen true

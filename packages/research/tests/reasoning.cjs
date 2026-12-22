@@ -151,7 +151,7 @@ const fs = require('fs'),
   console.log('false knowns', JSON.stringify(await p.$$eval('section.qfk li', (x) => x.map((y) => y.textContent))));
   console.log(
     'bridges',
-    JSON.stringify(await p.$$eval('tr.bridge td:first-child', (x) => x.map((y) => y.textContent))),
+    JSON.stringify(await p.$$eval('li.bridge .ctx-link', (x) => x.map((y) => y.getAttribute('aria-label')))),
   );
   // Claude looks through three lenses; proposals come back, a repeat and an unknown item are dropped
   await p.click('button:text-is("Look for blind spots")');
@@ -193,7 +193,7 @@ const fs = require('fs'),
   await settle(p);
   console.log('left', JSON.stringify(await p.$$eval('tr.probe b', (x) => x.map((y) => y.textContent))));
   // a bridge becomes a question
-  await p.click('tr.bridge:first-child button:text-is("Ask as a question")');
+  await p.click('li.bridge:first-child button:text-is("Ask as a question")');
   await settle(p);
   console.log(
     'questions',

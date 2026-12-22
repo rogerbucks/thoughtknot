@@ -7,8 +7,12 @@ var REVIEW_CAPS = { decisions: 60, plans: 150, claims: 80, links: 200 };
 function reviewCut(list, cap) {
   return list.length > cap ? { shown: list.slice(0, cap), leftOut: list.length - cap } : { shown: list, leftOut: 0 };
 }
+// Answers to suggestions go to the reviewer apart, without the ones about held items (18c).
 function reviewDecisions() {
-  return decsHere().map(function (d) {
+  var own = decsHere().filter(function (d) {
+    return !isAnswered(d);
+  });
+  return own.map(function (d) {
     var picked = d.status === 'open' || d.chosen == null ? null : (d.options || [])[d.chosen];
     return {
       question: d.question,

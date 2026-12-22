@@ -83,6 +83,15 @@ See spec/17.
 - A concept in the Research kinds vocabulary carries `kindId`, the kind it describes.
 - A crosswalk link is a `relations` record with label `maps to` or `differs from`, joining concepts in two vocabularies.
 
+### Which way a link points
+
+- A `relations` record and a canvas link may hold `arrow`: `none` (no direction), `to` (one way) or `both`. No `arrow`
+  means nobody has said. A link without it is drawn as before, with an arrow head at its end.
+- To point a link the other way, `from` and `to` swap. So the label always reads from the first to the second.
+- Only a person sets `arrow`. A write by the AI that changes it is refused. A direction change on an official link
+  makes it the person's own link again.
+- Existing records are not changed.
+
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.
 
 ## Standards that apply

@@ -14,7 +14,7 @@ A research board fails in three ways: facts drift between pages, guesses get pre
 2. **Trust labels are enforced, not requested.** Everything starts `not checked`. Only a human Confirm click, stamped with the date, makes anything `official`. Editing an official item drops it back.
 3. **Research is a capped loop.** Orange questions (max 12) go to search, come back as findings, get confirmed at the owner's source, and raise new questions. Nothing a model returns skips the human check.
 4. **Right model for the cost of being wrong.** Sweeps on the default tier. Verification and review on the complex tier. The quick tier is not used for research.
-5. **A gate before sharing.** Blocking checks: no unchecked High-impact items, complete official records, fresh as-of date, queue cap, no order-implying labels, no broken relationships, a review newer than the last change.
+5. **Checks before sharing ("Ready to share?").** Blocking checks: no unchecked High-impact items, complete official records, fresh as-of date, queue cap, no order-implying labels, no broken relationships, a review newer than the last change.
 6. **Adversarial review with tests.** A reviewer that has not seen the work must give a falsifiable test per finding. No test means it is labelled opinion.
 7. **Private by default.** Data stays in the artifact database. Sharing is a separate, deliberate act: Copy report leaves out Plan, Rules and Review. Anything that must not leave does not go in the app.
 

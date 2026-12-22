@@ -1,0 +1,11 @@
+- a new link can point one way, the other way, both ways or no way, and says nothing when the person does not choose
+- pointing a link the other way swaps its ends, so the label still reads the right way round
+- the direction can be changed later on a relationship and on a canvas link, and splitting a canvas link keeps it
+- undoing a split brings the link back as it was
+- changing a direction can be undone, and both ends come back
+- Claude reads each link in words, with both names, the label's meaning and the direction
+- a link nobody set reads as "not stated"
+- the AI cannot set a direction, and a value that is not one of the three is refused
+- a direction change makes an official link the person's own again
+- the relationship map draws a head at each end the link points to, and none where there is no direction
+- no page errors.

@@ -10,6 +10,9 @@ name: Stuck pull requests
 # it moves to main nothing runs it (1 Nov 2026: #1430, #1671). Only a push starts the checks, and a push made with the
 # workflow's own token starts nothing, so this labels it checks-missing and comments once, asking the owner to merge main
 # in and push. It waits until the head is 20 minutes old and no check is still running, so a fresh push is not flagged.
+#
+# Every pull request's conversation is locked (lock-conversations.yml), and the workflow's token may not comment on a
+# locked one. So a refused comment is a warning: the label stays, and the loop goes on to the next pull request.
 on:
   push:
     branches: [main]
@@ -50,7 +53,7 @@ jobs:
             pushed=$(gh api "repos/$REPO/commits/$sha" --jq '.commit.committer.date | fromdateiso8601')
             if [ "$state" = blocked ] && [ "$checks" = missing ] && [ $((now - pushed)) -gt 1200 ] && [ "$flagged" = false ]; then
               gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=checks-missing' --silent
-              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="This pull request has auto-merge on and every job is green, but a required check (CodeQL or dependency-review) never ran on its head, so it cannot merge. This happens to a pull request that moved to main when the branch it was stacked on merged. Owner: merge main into the branch and push; the push starts the checks."
+              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="This pull request has auto-merge on and every job is green, but a required check (CodeQL or dependency-review) never ran on its head, so it cannot merge. This happens to a pull request that moved to main when the branch it was stacked on merged. Owner: merge main into the branch and push; the push starts the checks." || echo "::warning::#$n is locked, so it is labelled without a comment"
               echo "flagged #$n: checks missing"
             elif [ "$checks" != missing ] && [ "$flagged" = true ]; then
               gh api -X DELETE "repos/$REPO/issues/$n/labels/checks-missing" --silent
@@ -58,7 +61,7 @@ jobs:
             fi
             if [ "$state" = dirty ] && [ "$labelled" = false ]; then
               gh api -X POST "repos/$REPO/issues/$n/labels" -f 'labels[]=merge-conflict' --silent
-              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="This pull request has auto-merge on, but it conflicts with main, so it cannot merge. Owner: merge main into the branch, resolve the conflict and push."
+              gh api -X POST "repos/$REPO/issues/$n/comments" --silent -f body="This pull request has auto-merge on, but it conflicts with main, so it cannot merge. Owner: merge main into the branch, resolve the conflict and push." || echo "::warning::#$n is locked, so it is labelled without a comment"
               echo "flagged #$n"
             elif [ "$state" != dirty ] && [ "$state" != unknown ] && [ "$labelled" = true ]; then
               gh api -X DELETE "repos/$REPO/issues/$n/labels/merge-conflict" --silent

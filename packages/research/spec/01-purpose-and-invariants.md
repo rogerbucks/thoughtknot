@@ -21,7 +21,7 @@ Users: one owner by default; colleagues the owner shares with. Reader preference
 2. **Trust labels.** Every item and relationship is `not checked`, `my link` (unofficial) or `official`. New things start `not checked`. Only a person's Confirm makes something `official`, stamped with the date. Editing an official item drops it back to `not checked`. The AI can never set `official`.
 3. **Capped research loop.** At most 12 open questions per workspace.
 4. **Right model for the cost of being wrong.** Broad search on the default tier. Verification, review, rule checks and board-following on the strongest tier.
-5. **A gate before sharing.** Blocking checks (section 9) must pass before a workspace is called ready to share.
+5. **Checks before sharing ("Ready to share?").** Blocking checks (section 9) must pass before a workspace is called ready to share.
 6. **Reviews carry tests.** Every review finding gives a falsifiable test, or it is labelled opinion.
 7. **Private by default.** See section 11.
 8. **The person's layout is sacred.** Positions a person sets are never moved by the app or the AI, except by an explicit tidy that can be undone.
