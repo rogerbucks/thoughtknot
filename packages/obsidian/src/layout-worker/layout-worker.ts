@@ -16,6 +16,7 @@
 import { LayoutRunner, PAGE_LIMITS, inThreadPort, serveLayouts } from '@thoughtknot/core';
 import type { Drawn, Engine, GraphDrawing, LayoutLimits, LayoutPort, LayoutReply, Refusal } from '@thoughtknot/core';
 import type { ExportTheme, Told } from '@thoughtknot/core';
+import { drawingFont } from '../drawing-font';
 import { layoutWorker } from 'thoughtknot:layout-worker';
 
 /** What is said once in the console, for each thing the runner tells. */
@@ -76,7 +77,8 @@ export class Layouts {
    * themed in that fixed palette, as an export is. An export is laid out here too, under the same limits (spec §16).
    */
   draw(drawing: GraphDrawing, owner?: object, theme?: ExportTheme): Promise<Drawn | Refusal | null> {
-    return this.runner.draw(drawing, owner, theme);
+    const font = theme ? undefined : drawingFont(); // the theme's own (drawing_follows_theme_font)
+    return this.runner.draw(font ? { ...drawing, font } : drawing, owner, theme);
   }
 
   /** Lets layouts run again after they were stopped for too many in a row. */

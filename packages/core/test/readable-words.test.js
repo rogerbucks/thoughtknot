@@ -134,6 +134,18 @@ test('a name past the edge of the view is nudged back in, so it is not cut off',
   assert.equal(away.x, 400, 'a thing out of view keeps its name where it is');
 });
 
+// proves: drawing_words_readable
+test('a name inside its box is nudged only as far as its box goes, so it never lies over another thing', () => {
+  const view = { left: 0, top: 0, right: 200, bottom: 100 };
+  const room = { left: 170, top: 30, right: 250, bottom: 70 };
+  const [cut] = readableWords([{ ...boxed('a', 210, 50), room }], 1, [], view);
+  const half = (6 * cut.size * LETTER) / 2;
+  assert.ok(cut.x < 210, 'nudged towards the view');
+  assert.ok(cut.x - half >= room.left, 'and stopped at its own box');
+  const [tight] = readableWords([{ ...boxed('a', 210, 50), room: { ...room, left: 210 - half - 1 } }], 1, [], view);
+  assert.equal(tight.x, 210, 'a name with no room to spare stays where it is');
+});
+
 // proves: names_readable_any_zoom
 test('zoomed far in, a name stops growing at the ceiling, so its thing shows larger and the name stays readable', () => {
   const [mid] = readableWords([word('a', 100, 50)], 1.2);

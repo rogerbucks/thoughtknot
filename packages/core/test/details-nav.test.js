@@ -194,8 +194,8 @@ describe('the move to a chosen thing', () => {
     assert.ok(MOVE_MS > 0 && MOVE_MS <= 300);
   });
 
-  test('too small to read means the drawing’s words would be under 11 pixels', () => {
-    assert.ok(Math.abs(READABLE_SCALE * STYLE.font_size * (4 / 3) - 11) < 1e-9);
+  test('too small to read means the drawing’s words would be under 12 pixels', () => {
+    assert.ok(Math.abs(READABLE_SCALE * STYLE.font_size * (4 / 3) - 12) < 1e-9);
   });
 });
 

@@ -465,7 +465,7 @@ the user saves a view as shown (untangle-saved.ts).
   - `VIEW_SWITCHES`, and `switchName`, each switch's name from the catalogue.
   - `startingSwitches`: from the settings' defaults, the style graph's merging and a view's switches saved as shown
     (view_switch_defaults).
-  - `labelsHidden` and `LABEL_SCALE`: a link's label under 11 pixels is hidden (untangle_labels).
+  - `labelsHidden` and `LABEL_SCALE`: a link's label under 12 pixels is hidden (untangle_labels).
   - `ViewState`: one card's switches and the folds opened since. It folds a styled drawing for its layout (`folded`). It
     offers a hub's fold from its details (`hub`). It gives the switches a view saves (`saved`).
   - These are the drawing's alone, never written to the note (view_switch_view_only).
@@ -475,7 +475,7 @@ the user saves a view as shown (untangle-saved.ts).
     with each of its links.
   - `Trail`: the things chosen from them, back and forward.
   - `glideAt` and `MOVE_MS`: the brief eased move to a chosen thing.
-  - `READABLE_SCALE`: below it a thing's words are under 11 pixels, too small to read.
+  - `READABLE_SCALE`: below it a thing's words are under 12 pixels, too small to read.
   - `pointerTo`: the arrow at the view's edge pointing to a selection out of sight.
   - `sheetLimit` and `coverOf`: how tall the details sheet may be, and how much of a viewport it covers.
 
@@ -1080,9 +1080,12 @@ seven `DIAGRAM_TYPES`. style-checks.ts and style-conflicts.ts check a Diagram's 
     a tree out down and the other types across, unless a direction is set.
   - The Python library judges and lays out alike (`graphspec/style/diagram_types.py`). It is held byte for byte on
     `python/graph_spec/tests/type_cases.json` by `test/layout-parity.test.js`.
+
+#### The table, and drawings wider than a phone
+
 - `types-table.ts` — the table, which the host draws as a plain table (`tableOf`: Thing, Kind and each property, and each
   link). Also the way in to a graph of more than `LARGE_GRAPH` things (`wayIn`, large_way_in). Also which types scroll
-  one way only on a phone (`scrollsOneWay`).
+  one way only on a phone (`scrollsOneWay`), and the scale its smallest words need to be read (`WORDS_SCALE`).
 
 #### A timeline's order and what it shows
 
@@ -1172,6 +1175,9 @@ layout as Graphviz's JSON, so `graphviz-marks.ts` turns it into marks as before.
 - `dot-read.ts` — reads a layout source: the graph's, each thing's and each link's attributes, and the groups.
 - `label-of.ts` — a label from its attributes: HTML-like text, or plain text with Graphviz's escapes.
 - `html-label.ts` — an HTML-like label sized as Graphviz sizes it: tables, rows, cells, fonts and line breaks.
+- `drawing-font.ts` — the font a host's page draws in, with each letter's width (drawing_follows_theme_font).
+  - `useFont`: `text-width.ts` then measures in it in Helvetica's place, and `graphviz-svg.ts` writes its name.
+  - `keptAs`: a drawing kept by its source is kept by its font too. An export is always in Helvetica.
 - `text-width.ts` — how wide a text is, letter by letter, as Graphviz estimates it where it has no fonts.
 
 ### The rendering rebuild, `src/render/` (editor spec §73)

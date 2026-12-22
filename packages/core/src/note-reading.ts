@@ -1,6 +1,7 @@
 // What reading a note's graph blocks gives (spec §3). It gives each graph ready to draw: its boxes, its links, and the
 // estimates drawn where what was written was a near miss. It gives the problems too, each with its block, its line and
 // its fix.
+import type { DrawingFont } from './layouts/drawing-font.ts';
 import type { World } from '@thoughtknot/graph-spec';
 import type { CertaintyLevel } from './certainty-drawn.ts';
 import type { Estimate } from './estimates.ts';
@@ -121,6 +122,8 @@ export interface GraphDrawing {
   placed?: Record<string, [number, number]>;
   /** Each thing's spot as its card showed it last, for our own engine to keep it there (§68, things_stay_put). */
   kept?: Record<string, [number, number]>;
+  /** The page's own font, measured, for the words to be drawn in; Helvetica with none (drawing_follows_theme_font). */
+  font?: DrawingFont;
   /** What its View menu folds and merges (spec §25, untangle-fold.ts); none, nothing. */
   folding?: Folding;
   /** The boxes its style graph draws a picture on (spec §18, picture.ts), room kept for each; none, no picture. */

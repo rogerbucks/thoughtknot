@@ -18,7 +18,7 @@ export { DIRECTORY, workspaceStorage } from './workspace-storage.ts';
 export type { WorkspaceFiles } from './workspace-storage.ts';
 export type { Span } from './blocks.ts';
 export type { Block, Box, Link, GraphDrawing, Problem, NoteReading, ThingNote, DiagramPlan } from './note-reading.ts';
-export { layoutSource, drawingSource, STYLE } from './layout.ts';
+export { WORDS_SCALE, layoutSource, drawingSource, STYLE } from './layout.ts';
 export { explain, distance, hops } from './estimates.ts';
 export type { Estimate } from './estimates.ts';
 export { estimateFix, type EstimateFix } from './estimate-fix.ts';

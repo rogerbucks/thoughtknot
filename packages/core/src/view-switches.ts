@@ -5,10 +5,9 @@
 // graph is drawn, never the note. It is saved with the graph only when the user saves the view
 // (view_switch_view_only). A large network with no groups written is drawn in the groups its links make. Their links
 // are merged unless the user turns that off (untangle_found_groups).
-import { READABLE_PX } from './details-nav.ts';
 import { edgesOf } from './focus.ts';
 import type { FocusEdge, Kept } from './focus.ts';
-import { STYLE } from './layout.ts';
+import { READABLE_PX, STYLE } from './layout.ts';
 import type { GraphDrawing } from './note-reading.ts';
 import type { Settings } from './settings.ts';
 import { linksOf } from './style.ts';

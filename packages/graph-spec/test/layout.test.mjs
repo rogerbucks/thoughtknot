@@ -105,7 +105,7 @@ describe('the layout source', () => {
       assert.match(box(key), /, style="rounded,filled,dashed"\];$/, key);
       assert.match(
         box(key),
-        /<font point-size="9" color="#0000fe">✎ SUGGESTED NAME<\/font><\/td><\/tr><\/table>>/,
+        /<font point-size="11.5" color="#0000fe">✎ SUGGESTED NAME<\/font><\/td><\/tr><\/table>>/,
         key,
       );
     }

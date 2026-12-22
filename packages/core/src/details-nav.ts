@@ -8,7 +8,7 @@
 // Pure: the host draws it.
 import gs from '@thoughtknot/graph-spec';
 import type { Bounds } from './hits.ts';
-import { STYLE } from './layout.ts';
+import { READABLE_PX, STYLE } from './layout.ts';
 import { formatList } from './locale-formats.ts';
 import type { NoteReading } from './note-reading.ts';
 import type { Clear, Place, Size, View } from './zoom.ts';
@@ -172,11 +172,7 @@ export class Trail {
 /** How long the move to a chosen thing takes, in milliseconds: brief, so it shows where the view went and never waits. */
 export const MOVE_MS = 240;
 
-/** The smallest a drawing's words may be on the screen, in pixels, before a thing is too small to read. */
-/** The fewest pixels a word may be drawn at and still be read (§25): a thing's words, and a link's label. */
-export const READABLE_PX = 11;
-
-/** The scale below which a thing's words are too small to read (details_choose_moves): its words under 11 pixels. */
+/** The scale below which a thing's words are too small to read (details_choose_moves): its words under 12 pixels. */
 export const READABLE_SCALE = READABLE_PX / ((STYLE.font_size * 4) / 3);
 
 const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);

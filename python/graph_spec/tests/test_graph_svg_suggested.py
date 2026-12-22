@@ -38,7 +38,8 @@ class SuggestedBoxes(unittest.TestCase):
         for key in ("large_reader", "eyes"):
             self.assertTrue(box(source, key).endswith(', style="rounded,filled,dashed"];'), key)
             self.assertIn(
-                '<font point-size="9" color="#0000fe">✎ SUGGESTED NAME</font></td></tr></table>>',
+                '<font point-size="11.5" color="#0000fe">✎ SUGGESTED NAME</font>'
+                "</td></tr></table>>",
                 box(source, key),
             )
         self.assertNotIn("dashed", box(source, "q"))

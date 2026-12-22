@@ -4,6 +4,8 @@
 // other character is a quarter-em and a bit for each byte it takes in UTF-8, as Graphviz counts it. A family that is
 // none of these is measured as Times, as Graphviz does. Bold and italic have their own widths where Graphviz has them.
 
+import { fontNow } from './drawing-font.ts';
+
 /** Helvetica's widths, used for Helvetica and Arial. */
 const HELVETICA = [
   277832, 277832, 354980, 556152, 556152, 889160, 666992, 190918, 333008, 333008, 389160, 583984, 277832, 333008,
@@ -80,7 +82,9 @@ const OTHER_BYTE = 277832;
 /** The widths for a font family, by its name as a layout source writes it. */
 function widthsOf(family: string, bold: boolean, italic: boolean): number[] {
   const f = family.toLowerCase();
-  if (f === 'helvetica' || f === 'arial') return bold ? HELVETICA_BOLD : HELVETICA;
+  // the locked style's font, or the page's own in its place (drawing_follows_theme_font)
+  const { plain = HELVETICA, bold: heavy = HELVETICA_BOLD } = fontNow() ?? {};
+  if (f === 'helvetica' || f === 'arial') return bold ? heavy : plain;
   if (/^courier( new)?$/.test(f)) return COURIER;
   if (bold) return italic ? TIMES_BOLD_ITALIC : TIMES_BOLD;
   return italic ? TIMES_ITALIC : TIMES;

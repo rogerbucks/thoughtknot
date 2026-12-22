@@ -146,7 +146,8 @@ test('the reader picture shows the exploration saved, and says what it leaves ou
   const drawn = (key) => new RegExp(`>${key}</text>`).test(svg);
   assert.ok(['a', 'a1', 'a2'].every(drawn), 'the centre and the things shown');
   assert.ok(!['idea', 'b', 'c', 'far'].some(drawn), 'nothing else');
-  assert.match(svg, /explored from a: 3 of 7 things/);
+  // The caption is broken over lines to fit the picture, so its lines are joined before it is read.
+  assert.match(svg.replace(/<\/tspan><tspan[^>]*>/g, ' '), /explored from a: 3 of 7 things/);
   const whole = await picture(NOTE);
   assert.ok(
     ['idea', 'far'].every((k) => new RegExp(`>${k}</text>`).test(whole)),

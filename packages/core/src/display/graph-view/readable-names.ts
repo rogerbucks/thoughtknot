@@ -55,7 +55,8 @@ function wordOf(text: Element, group: string): Word {
       anchor: a === 'middle' || a === 'end' ? a : 'start',
       letters: [...(text.textContent ?? '')].length,
     };
-    if (within(outlineOf(text.parentElement), w.x, w.y - w.size / 3)) w.inside = true;
+    const box = outlineOf(text.parentElement);
+    if (box && within(box, w.x, w.y - w.size / 3)) Object.assign(w, { inside: true, room: box });
     drawn.set(text, w);
   }
   return w;
