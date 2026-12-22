@@ -295,7 +295,7 @@ function cvKeyDown(e, c) {
     function (e) {
       var bd = uiNew() && uiBoard(),
         t = e.target;
-      if (!bd || e.altKey || S.dragging || !e.key || document.querySelector('dialog[open]')) return;
+      if (!bd || e.altKey || S.dragging || BR.drag || !e.key || document.querySelector('dialog[open]')) return;
       if (
         t.closest &&
         t.closest('input,textarea,select,[contenteditable="true"],[role="menu"],[role="toolbar"],[popover]')
