@@ -8,12 +8,15 @@
 var TRUST=['not checked','my link','official'];
 var LONG_FIELDS={text:1,body:1,detail:1,note:1,definition:1,why:1,summary:1,content:1,md:1,result:1};
 function IntegrityError(msg,kind){var e=new Error(msg);e.integrity=kind||'schema';return e}
-/* the source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync' */
+/* The source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync'. It is 'restore' when a
+ person puts back an earlier copy. What that person decided then comes back only with its stamp. */
 /* Runs can overlap, because Claude may call several tools at once.
  So each run adds its own entry and removes only that entry when done. The newest open entry wins.
  Restoring a saved value would leave 'ai' stuck, and a person's later Confirm would be refused. */
 S.srcRuns=[];
 function writeSrc(){var r=S.srcRuns;return S.writeSrc||(r.length?r[r.length-1].src:'you')}
+/* a person is making this write, by a click or by putting back an earlier copy */
+function byPerson(){return /^(you|restore)$/.test(writeSrc())}
 function asSrc(src,fn){var me={src:src};S.srcRuns.push(me);var done=function(){var i=S.srcRuns.indexOf(me);if(i>=0)S.srcRuns.splice(i,1)};
  try{var r=fn();return Promise.resolve(r).then(function(x){done();return x},function(e){done();throw e})}catch(e){done();return Promise.reject(e)}}
 function checkVal(k,v,path){
@@ -36,7 +39,7 @@ function validateRec(c,o,partial){
  if('topic' in o&&o.topic!=null&&typeof o.topic!=='string')throw IntegrityError('Workspace id must be text.');
  if('status' in o&&(c==='items'||c==='relations')&&o.status&&TRUST.indexOf(o.status)<0)throw IntegrityError('Unknown trust label: '+o.status);
  /* only a person's Confirm makes something official (spec/01 principle 2) */
- if(o.status==='official'&&(c==='items'||c==='relations')&&writeSrc()!=='you'&&!(writeSrc()==='sync'&&o.verifiedAt)){
+ if(o.status==='official'&&(c==='items'||c==='relations')&&writeSrc()!=='you'&&!(/^(sync|restore)$/.test(writeSrc())&&o.verifiedAt)){
   var ex=recNow(c,o.id||'');if(!ex||ex.status!=='official')throw IntegrityError('Only a person can mark something official.','trust')}
  if('name' in o&&o.name!=null&&typeof o.name!=='string')throw IntegrityError('Name must be text.');
  return o;
