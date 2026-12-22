@@ -176,11 +176,8 @@ const fs = require('fs');
 
   // ---------- phone ----------
   ({ ctx, p } = await start({ width: 390, height: 844 }, true));
-  q = await p.$eval('#view .drag[data-id="a"] rect', (g) => {
-    const r = g.getBoundingClientRect();
-    return { x: r.left + 60, y: r.top + 250 };
-  });
-  await p.touchscreen.tap(q.x, q.y);
+  await p.tap('#tkToolsBtn');
+  await p.tap('#tkStrip [aria-label="Note"]');
   await p.keyboard.type('Typed');
   await p.evaluate(() => document.activeElement.blur());
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.text === 'Typed'));
