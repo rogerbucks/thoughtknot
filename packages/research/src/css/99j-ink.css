@@ -1,0 +1,10 @@
+/* the size of the pen, the highlighter and the eraser (spec/14) */
+.tk-sizebtn .tk-dot{width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.tk-dot i{display:block;border-radius:50%;background:currentColor}
+.tk-dot i.tk-ring{background:none;border:2px solid currentColor;box-sizing:border-box}
+#tkSizes{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);background:var(--tk-surface);color:var(--tk-ink);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#tkSizes:popover-open{display:flex;gap:4px}
+#tkSizes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:60px;height:72px;border:0;border-radius:var(--tk-r-ctl);background:none;color:inherit;font:500 12px var(--tk-font);cursor:pointer}
+#tkSizes button:hover{background:var(--tk-sunken)}
+#tkSizes button[aria-pressed="true"]{background:var(--tk-sel);color:var(--tk-seltext)}
+#tkSizes .tk-dot{width:42px;height:42px;display:flex;align-items:center;justify-content:center}

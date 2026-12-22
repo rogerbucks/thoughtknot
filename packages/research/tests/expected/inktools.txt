@@ -1,0 +1,22 @@
+desktop the canvas stays still under the stroke: true
+desktop drawn: highlighter 36 long 200, pen 6 long 200 | the pen is still Pen size: thick
+desktop the eraser in hand opens its sizes: Fine, Medium, Thick, Extra
+desktop rubbed through the middle: highlighter 36 long 200, pen 6 long 90, pen 6 long 90 | Erased.Undo
+desktop one Undo: highlighter 36 long 200, pen 6 long 200
+desktop rubbed off the end: highlighter 36 long 200, pen 6 long 180
+desktop rubbed along all of it: highlighter 36 long 200 | 1 stroke erased.Undo
+desktop highlighted, the words stay as dark: true the paper is coloured: true
+desktop a second pass is no darker: true
+desktop ink lies over the notes: true
+desktop errors none
+phone the canvas stays still under the stroke: true
+phone drawn: highlighter 36 long 190, pen 6 long 190 | the pen is still Pen size: thick
+phone the eraser in hand opens its sizes: Fine, Medium, Thick, Extra
+phone rubbed through the middle: highlighter 36 long 190, pen 6 long 90, pen 6 long 90 | Erased.Undo
+phone one Undo: highlighter 36 long 190, pen 6 long 190
+phone rubbed off the end: highlighter 36 long 190, pen 6 long 170
+phone rubbed along all of it: highlighter 36 long 190 | 1 stroke erased.Undo
+phone highlighted, the words stay as dark: true the paper is coloured: true
+phone a second pass is no darker: true
+phone ink lies over the notes: true
+phone errors none

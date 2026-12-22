@@ -1,0 +1,5 @@
+- On a desktop and a phone, pen, highlighter and eraser each keep their size, and the eraser in hand opens its sizes
+- A rub through the middle of a line leaves two, and one Undo joins them again
+- A rub off the end shortens the line, and a rub along all of it removes it
+- The canvas stays still when the first stroke is drawn on a fitted canvas
+- Under the highlighter the words stay as dark, a second pass is no darker, and ink lies over the notes

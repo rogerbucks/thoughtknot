@@ -8,8 +8,12 @@ Draw on any board with a mouse, pen or finger, then turn the drawing into notes 
 
 ## Drawing
 
-- **Draw.** Every board has a Draw button in its top right corner, over the board, so the layout never shifts. While drawing, a pointer (mouse, pen or finger) draws a stroke instead of moving boxes or adding notes; four pen colours; Eraser removes every stroke the eraser path touches (within 8 units) with one Undo per rub; Undo last stroke removes the person's own latest stroke; Clear drawing asks first and has Undo. Done drawing returns to normal editing.
-- **Strokes.** Strokes sit above images and beneath notes and items, never move, and are private or shared like the board's notes. Each stroke is simplified (Ramer-Douglas-Peucker, tolerance 1.2) and holds at most 1,000 points; a board holds at most 400 strokes.
+- **Draw.** Every board has a Draw button in its top right corner, over the board, so the layout never shifts. While drawing, a pointer (mouse, pen or finger) draws a stroke instead of moving boxes or adding notes; four pen colours; Eraser removes the part of a stroke that its ring touches (below); Undo last stroke removes the person's own latest stroke; Clear drawing asks first and has Undo. Done drawing returns to normal editing.
+- **Strokes.** Strokes lie over images, notes and items, never move, and are private or shared like the board's notes. Each stroke is simplified (Ramer-Douglas-Peucker, tolerance 1.2) and holds at most 1,000 points; a board holds at most 400 strokes.
+- **Highlighter.** It is see-through like a real pen: words and ink under it stay readable, in a light and a dark theme. Strokes of one colour never get darker where they cross. A stroke saved with `hl` is a highlighter stroke.
+- **Eraser.** A ring shows its size. It takes away only what it touches: a line rubbed in the middle becomes two, and each keeps its colour, size and time. One rub is one change with one Undo, however many lines it touches.
+- **Sizes.** Pen, Highlighter and Eraser each have four sizes: Fine, Medium, Thick and Extra. Each keeps its own on the device. The size button in the draw bar shows the size in hand and opens the four. The eraser in hand opens them too.
+- **The canvas stays still.** A canvas that is fitted to the screen is held at that zoom when Draw starts, so a stroke outside the fit never moves it.
 - **No stroke is lost.** The canvas is never drawn again under a pen: a change that arrives during a stroke is shown once it ends. A new stroke shows and counts at once, before it is saved. A hand resting on the screen while a pen draws makes no stroke.
 - **A save that fails is tried again.** The wait between tries grows to 30 seconds at most. After the third try a message says the ink is not saved yet. Only a save refused for good takes the stroke away, and says why.
 

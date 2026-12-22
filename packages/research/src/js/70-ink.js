@@ -42,30 +42,35 @@ function inkBar(c){
  var n=inksIn(c).length;if(n)bar.append(h('button',{class:'btn small',type:'button',onclick:function(){inkExtract(c)},title:'Find boxes, arrows and writing in the drawing and offer them as notes and links to check first',text:'Turn drawing into notes ('+n+')'}));
  return bar}
 function inkDraw(svg,c){var es=inksIn(c);if(!es.length)return;
- var first=[].slice.call(svg.querySelectorAll(':scope>.drag')).find(function(g){return !g.classList.contains('imgbox')})||null,g=s('g',{class:'inklayer'+(inkOn(c)?' live':'')});
- es.forEach(function(e){var ps=inkPts(e);if(ps.length)g.append(s('path',{class:'ink','data-id':e.id,d:inkD(ps),stroke:inkCol(e),'stroke-width':Math.min(12,Math.max(1,+e.w||INK.w)),fill:'none','stroke-linecap':'round','stroke-linejoin':'round'}))});
- svg.insertBefore(g,first);
+ /* over the notes, so writing on one never goes behind it. Highlighter strokes of one colour are one layer: where they cross they are no darker. */
+ var on=inkOn(c)?' live':'',g=s('g',{class:'inklayer'+on}),hl={};
+ es.forEach(function(e){var ps=inkPts(e),col=inkCol(e);if(!ps.length)return;var to=g;
+  if(e.hl)to=hl[col]=hl[col]||s('g',{class:'inklayer inkhl'+on});to.append(inkPath(ps,col,inkWide(e),e.id))});
+ Object.keys(hl).forEach(function(k){svg.append(hl[k])});svg.append(g);
  var W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),bx=inkBox([].concat.apply([],es.map(inkPts)));
  if(!S.fit&&W&&H&&(bx.x+bx.w+120>W||bx.y+bx.h+120>H)){W=Math.max(W,bx.x+bx.w+320);H=Math.max(H,bx.y+bx.h+220);svg.setAttribute('width',W);svg.setAttribute('height',H);svg.setAttribute('viewBox','0 0 '+W+' '+H)}}
+function inkWide(e){return Math.min(40,Math.max(1,+e.w||INK.w))}
+function inkPath(ps,col,w,id){return s('path',{class:'ink','data-id':id||null,d:inkD(ps),stroke:col,'stroke-width':w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'})}
+/* every place the pointer was since the last event, so a quick line stays round */
+function inkEvents(e){var l=e.getCoalescedEvents?e.getCoalescedEvents():[];return l.length?l:[e]}
 function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
- var cur=null,erased=[];
+ var cur=null;
  /* no redraw under the pen: the canvas would be replaced and the stroke lost with it. What was held back is drawn after. */
  function hold(on){S.dragging=on;if(!on)render()}
- function eraseAt(e){var q=svgPt(svg,e),a=cur&&cur.last||q;if(cur)cur.last=q;
-  inksIn(c).forEach(function(r){if(erased.indexOf(r)>=0)return;var ps=inkPts(r);for(var i=0;i<ps.length;i++){var u=ps[i],v=ps[i+1]||u;if(inkSegDist(a,q,u,v)<=8){erased.push(r);var el=svg.querySelector('path.ink[data-id="'+r.id+'"]');if(el)el.remove();return}}})}
  svg.addEventListener('pointerdown',function(e){if(e.button>0)return;
   /* a second finger pans: the stroke the first one began is dropped, not saved */
-  if(typeof uiInkTwo==='function'&&uiInkTwo(e)){if(cur){if(cur.path)cur.path.remove();cur=null;hold(false)}return}
+  if(typeof uiInkTwo==='function'&&uiInkTwo(e)){if(cur){if(cur.path)(cur.top||cur.path).remove();cur=null;hold(false)}return}
   /* a palm that touches while the pen draws is not a stroke */
   if(cur){e.stopImmediatePropagation();e.preventDefault();return}
   e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);hold(true);
-  if(S.ink.erase){erased=[];cur={erase:true,at:e.pointerId};eraseAt(e);return}
-  var p=svgPt(svg,e);cur={at:e.pointerId,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,ps:[p],path:s('path',{class:'ink',d:inkD([p]),stroke:INK.cols[S.ink.col]||INK.cols.ink,'stroke-width':INK.w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'})};svg.append(cur.path)},true);
- svg.addEventListener('pointermove',function(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();if(cur.erase){eraseAt(e);return}
-  var evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];(evs.length?evs:[e]).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});cur.path.setAttribute('d',inkD(cur.ps))},true);
+  if(S.ink.erase){cur={at:e.pointerId,rub:inkRub(svg,c)};cur.rub.at(svgPt(svg,e));return}
+  var p=svgPt(svg,e);cur={at:e.pointerId,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,ps:[p],hl:DRAW.tool==='hl'&&uiNew()};
+  cur.path=inkPath([p],INK.cols[cur.col]||INK.cols.ink,cur.w);cur.top=cur.hl?s('g',{class:'inklayer inkhl'},cur.path):cur.path;svg.append(cur.top)},true);
+ svg.addEventListener('pointermove',function(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();if(cur.rub){inkEvents(e).forEach(function(ev){cur.rub.at(svgPt(svg,ev))});return}
+  inkEvents(e).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});cur.path.setAttribute('d',inkD(cur.ps))},true);
  function end(e){if(!cur||e.pointerId!==cur.at)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;uiInkUp(e);S.dragging=false;
-  if(d.erase){render();if(erased.length)inkRemove(erased.slice(),erased.length+' stroke'+(erased.length>1?'s':'')+' erased.').catch(handleErr);return}
-  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();render();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
+  if(d.rub){d.rub.done().catch(handleErr);return}
+  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.top.remove();render();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
   var flat=[];ps.forEach(function(p){flat.push(Math.round(p.x*10)/10,Math.round(p.y*10)/10)});
   inkSaveNew(inkNew({id:uid(),topic:T.id,type:'ink',container:c.cid,uid:S.me||'',pts:flat,col:d.col,w:d.w,by:'you',createdAt:now()})).catch(handleErr);render()}
  svg.addEventListener('pointerup',end,true);svg.addEventListener('pointercancel',end,true);

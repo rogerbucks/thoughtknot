@@ -11,7 +11,7 @@ the request leaves out feed notes true
 Confirm makes the changes, marked as Claude’s link:leads to, note:Supplier risk
 message Done: What is missing.
 one Undo takes it all back true
-draw bar Pen, Highlighter, Eraser, Quick colours, black #1C1C1E, indigo #4338CA, dark green #15803D, orange #B45309, yellow #EAB308, Colour, Undo stroke
+draw bar Pen, Highlighter, Eraser, Quick colours, black #1C1C1E, indigo #4338CA, dark green #15803D, orange #B45309, yellow #EAB308, Colour, Pen size: medium, Undo stroke
 hint Drawing. Two fingers still pan.
 colour chosen #4338CA
 a stroke in that colour #4338CA

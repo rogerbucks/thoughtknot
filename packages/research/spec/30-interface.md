@@ -269,8 +269,9 @@ types or speaks a request, or picks a suggestion.
 Draw is the only real mode. On a phone it starts from Sketch an idea in the Ask sheet, the tool ring or Tools. On a
 desktop the dock's Draw button starts it.
 
-- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, Colour, Undo stroke and Done.
-  On a desktop it also has the quick colours and the canvas's 3 most used. On a phone Colour and Done always show.
+- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, Colour, Size, Undo stroke and
+  Done. On a desktop it also has the quick colours and the canvas's 3 most used. On a phone Colour and Done always
+  show.
 - A second finger pans and drops the stroke the first one began. Holding the pen still never opens a ring.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
