@@ -1,0 +1,6 @@
+- the owner with a shared workspace has more collections than the store's live-listener cap, yet every collection loads
+- the page stays within the cap of 64 live listeners
+- with a lower cap, the collections past it are read once, so the data is complete, and the page names them as not live
+- a collection that never answers shows the out-of-date banner
+- a save to a collection that has not loaded is refused, and the stored record is kept
+- a collection the store refuses never counts as loaded: the page names it and refuses saves to it

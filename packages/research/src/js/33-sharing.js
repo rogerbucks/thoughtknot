@@ -37,6 +37,54 @@ function scopedDb(db){
 }
 /* a topic shared in part shows others its name: keep the stub's name in step */
 function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.topics||[]).find(function(t){return t.id===id&&t.stub});if(st&&homeOf(c,id)==='p')SH.raw.doc(sPath('topics')+'/'+id).update({name:f.name,updatedAt:now()}).catch(function(e){writeFailed('The shared name',e,true)})}
+/* ---------- live listeners within the platform's budget ----------
+ The store allows 64 live listeners per page; the 65th is refused. Every listener goes through watch(), which
+ counts them. Past the budget, or when the store refuses one, the data is read once instead. So it is still
+ complete, and the collection is marked not live (SH.still) until the page is reloaded. fell() tells the caller,
+ so it can try a live listener again later. */
+var SUB_MAX=56;SH.subs=0;SH.still={};
+function watch(ref,label,next,fail,fell){
+ function once(){if(fell)fell();return ref.get().then(function(snap){SH.still[label]=1;next(snap);render()},function(e){if(fail)fail(e)})}
+ if(SH.subs>=SUB_MAX){once();return function(){}}
+ SH.subs++;var off=null,dead=false;
+ try{off=ref.onSnapshot(next,function(e){if(dead)return;dead=true;SH.subs--;once()})}catch(e){SH.subs--;once();return function(){}}
+ return function(){if(dead)return;dead=true;SH.subs--;if(off)off()};
+}
+/* A collection that could not be read, or has not answered, never counts as loaded: the page waits, names it, and
+ refuses saves to it. The console line lets a check of the live app say which one. */
+function storeLog(what,keys,e){try{console.warn('ThoughtKnot store: '+what+' '+keys.map(function(k){return COLL[k]}).join(', ')+(e?': '+(e.message||e.code||e):''))}catch(x){}}
+function storeNote(){
+ var bad=Object.keys(S.storeErr||{}),names=function(l){return l.map(function(k){return COLL[k]}).join(', ')};
+ if(bad.length)return 'Could not read your '+names(bad)+', so they may be missing here. Reload to try again.';
+ if(S.slow&&S.slow.length)return 'Your data may be out of date: the store has not answered yet for your '+names(S.slow)+'.';
+ return '';
+}
+/* not live: named for the person, so a stale view is never silent */
+function stillNote(){var l=Object.keys(SH.still);return l.length?'Not updating live: '+l.join(', ')+'. Reload to see changes made elsewhere.':''}
+/* A save to a collection this page has not read yet has no stored copy to check against. It
+ could overwrite a record the page never saw. So it is refused until that collection has loaded. */
+function notLoaded(w){var k=KEYOF[w.c];if(!k||!SH.raw||S.loaded[k])return false;
+ return !w.path||w.path.indexOf(pPath(''))===0||w.path.indexOf('shared_')===0}
+gw.guard(function(w){if(notLoaded(w))throw IntegrityError('Your '+w.c+' have not loaded yet, so nothing was saved. Try again in a moment.','stale')});
+/* the mock runtime's scenarios read the listener budget */
+if(window.__calls&&window.__store)window.__subs={live:function(){return SH.subs},still:function(){return Object.keys(SH.still).sort()},ready:function(){return !!SH.ready},slow:function(){return !!(S.slow&&S.slow.length)},
+ has:function(c,id){return !!recNow(c,id)},unloaded:function(){return Object.keys(COLL).filter(function(k){return !S.loaded[k]})}};
+/* work that must wait until every collection has loaded */
+SH.wait=[];function whenReady(fn){if(SH.ready)fn();else SH.wait.push(fn)}
+function takeP(k,snap,done){var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
+ if(!S.loaded[k]){S.loaded[k]=1;done(k)}else if(echoOnly(k,was))return;render()}
+function takeS(k,snap){SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render()}
+/* The app-wide shared area is read by the owner and the app's Editors only (spec/37). Every shared record belongs
+ to a shared workspace or its stub, so the other shared collections are followed only once one exists. */
+function watchShared(db){
+ var on=false;
+ watch(db.collection(sPath('topics')),'shared workspaces',function(snap){takeS('topics',snap);
+  if(on||!snap.docs.length)return;on=true;
+  Object.keys(COLL).forEach(function(k){if(k!=='topics')watch(db.collection(sPath(COLL[k])),'shared '+COLL[k],function(sn){takeS(k,sn)})})});
+}
+/* data saved before private storage: read once for the owner's offer to move it, and again after a move */
+function readLegacy(){if(!SH.owner||!SH.raw)return Promise.resolve();
+ return Promise.all(Object.keys(COLL).map(function(k){return SH.raw.collection(COLL[k]).get().then(function(snap){SH.legacy[k]=snap.docs},function(){})})).then(function(){render()})}
 function startStores(db){
  var C=window.claude;
  return C.use('user').then(function(u){
@@ -45,21 +93,13 @@ function startStores(db){
  }).then(function(r){
   S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');
   SH.raw=db;S.db=scopedDb(db);
-  var slow=setTimeout(function(){S.slow=true;render()},10000),n=0,total=Object.keys(COLL).length;
-  Object.keys(COLL).forEach(function(k){
-   db.collection(pPath(COLL[k])).onSnapshot(function(snap){
-    var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
-    if(!S.loaded[k]){S.loaded[k]=1;n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput()}}
-    else if(echoOnly(k,was))return;
-    render();
-   },function(){toast('Could not read your '+COLL[k]+'.')});
-   /* the app-wide shared area is readable by the owner and the app's Editors only (spec/37) */
-   if(SH.owner||SH.editor)db.collection(sPath(COLL[k])).onSnapshot(function(snap){
-    SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render();
-   },function(){});
-   /* data saved before private storage: only the app owner sees the offer to move it */
-   if(SH.owner)db.collection(COLL[k]).onSnapshot(function(snap){SH.legacy[k]=snap.docs;render()},function(){});
-  });
+  /* after 10 s the banner and the console name each collection still unread, for a check of the live app */
+  var slow=setTimeout(function(){S.slow=Object.keys(COLL).filter(function(k){return !S.loaded[k]});storeLog('no answer yet from',S.slow);render()},10000),n=0,total=Object.keys(COLL).length;
+  function done(k){if(S.slow)S.slow=S.slow.filter(function(x){return x!==k});if(S.storeErr)delete S.storeErr[k];n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput();SH.wait.splice(0).forEach(function(f){f()})}}
+  /* your own records first, so they always get a live listener */
+  Object.keys(COLL).forEach(function(k){watch(db.collection(pPath(COLL[k])),COLL[k],function(snap){takeP(k,snap,done)},function(e){S.storeErr=S.storeErr||{};S.storeErr[k]=1;storeLog('could not read',[k],e);toast('Could not read your '+COLL[k]+'.');render()})});
+  if(SH.owner||SH.editor)watchShared(db);
+  readLegacy();
   listenInput();nsStart();
  }).catch(function(){S.dbNull=true;S.noUser=true;draw()});
 }
@@ -77,7 +117,7 @@ function moveLegacy(){
  /* copy and read back first, then delete; journaled so a cut-off move is rolled back (spec/12) */
  var ops=[];jobs.forEach(function(j){ops.push({set:pPath(j.c)+'/'+j.id,data:j.o,check:true,undo:{del:pPath(j.c)+'/'+j.id}})});jobs.forEach(function(j){ops.push({del:j.c+'/'+j.id,undo:{set:j.c+'/'+j.id,data:j.o}})});
  return runOps(ops,'move to private storage').then(function(){done=jobs.length})
-  .then(function(){SH.moving='';toast('Moved '+done+' records. Your workspaces are now private to you.');render()},function(e){SH.moving='';render();throw e});
+  .then(function(){SH.moving='';SH.legacy={};toast('Moved '+done+' records. Your workspaces are now private to you.');readLegacy()},function(e){SH.moving='';render();throw e});
 }
 /* ---------- moving documents between stores ---------- */
 function move(list,to){
