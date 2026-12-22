@@ -45,7 +45,20 @@ On a CI failure, read only the failed job's log: `gh run view <id> --log-failed`
   (CONTRIBUTING.md, "Tests seen failing first"). A doc: `node scripts/plain-docs.mjs`.
 - **More of the same.** A dependency: `node scripts/notices.mjs`. A slice done: `node scripts/readme-status.mjs --write`.
   A fixed sleep removed: `node scripts/fixed-sleeps.mjs --tighten`.
-- **Merging.** Mark it ready. Once its full CI run is green, turn on auto-merge, as a merge commit. No "all good" needed.
+- **Merging.** Mark it ready. No "all good" needed. The Auto-merge workflow (`dependabot-merge.yml`) turns auto-merge on,
+  and the bot merges it as a merge commit once CI is green. Never merge or turn auto-merge on yourself: the merge
+  commit would then carry a person's name.
+- **If auto-merge stays off** after you mark it ready, turn it back to a draft, wait 30 seconds, and mark it ready again.
+
+## Standing approvals
+
+Roger has already said yes to these (22 Dec 2026), so do not ask again:
+
+- An AI session may open, update and mark ready its own pull requests in `thoughtknot` and `skillknot`.
+- The merge coordinator may add the `fixes-main` label to a pull request that repairs a red `main`.
+
+Neither covers merging, a release, the repository's settings or a check that fails. Never add a claude.ai session link
+to a commit or a pull request.
 
 ## Where things live
 
