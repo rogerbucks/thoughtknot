@@ -77,7 +77,7 @@ The app has five jobs. Every other view is reached through search, the command p
 | Home       | The last board, then every workspace            | None                   |
 | Capture    | Inbox, scratch notes and voice capture          | Count of unfiled items |
 | Pages      | The pages and canvases of the current workspace | None                   |
-| Check      | The sharing gate: fixes first, passes collapsed | Count of fixes         |
+| Check      | "Ready to share?": fixes first, passes collapsed | Count of fixes         |
 | Ask Claude | A conversation about the workspace              | None                   |
 
 **Moved to search and the palette.**
@@ -86,7 +86,8 @@ The app has five jobs. Every other view is reached through search, the command p
 - More views: Orphans, Methods, Evidence, Theses, Blind spots and App docs.
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
-**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
+**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
+([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
 
@@ -133,8 +134,7 @@ the board scrolls inside. Containers on a board show their content, never their 
 
 | Gesture                                 | Result                                                                                          |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Tap empty space                         | A new note at that point, ready to type. Message: "New note added · Undo"                       |
-| Tap empty space with something selected | Clears the selection                                                                            |
+| Tap empty space                         | Clears the selection, and adds nothing                                                          |
 | Tap a note                              | Selects it and opens the element menu                                                           |
 | Drag a selected note's link dot         | Draws a link to another note. On empty space, or with a tap on the dot, a new linked note opens |
 | Drag on empty space                     | Moves the board, also from Fit                                                                  |
@@ -154,8 +154,8 @@ Lasso turns off on a phone once it has picked something, so a drag moves the boa
 with one finger or the mouse, also from Fit. A finger that starts on a note pans too, and a tap on a note still opens its
 menu.
 
-On a desktop a click works as a tap, and Space with a drag pans. The right button held still works as a long-press. Its
-drag is in [40](40-canvas-feel.md).
+On a desktop a click works as a tap, but adds no note on empty space. Space with a drag pans. The right button held
+still works as a long-press. The mouse's own rules are in [40](40-canvas-feel.md).
 
 ### Menus and rings
 
@@ -191,10 +191,10 @@ Every state has a visible way out, and leaving one never loses work.
 
 1. **A mode says it is on.** On a phone, a sign above the bottom bar names Pan, Lasso, linking or the notes picked, with
    Done, Cancel, Group or Clear. A computer shows it only when several boxes are picked.
-2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does not add a note as well.
+2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does nothing else.
 3. **Leaving a board tidies up.** The note being typed is saved. Menus, rings, strips and sheets close. Linking, picks and
    Draw turn off, and so do Pan and Lasso on a phone.
-4. **An empty new note is not kept.** A note made by a tap and left without a word goes again.
+4. **An empty new note is not kept.** A note left without a word goes again.
 5. **Someone else deletes the note.** Its menu closes. If it was being typed in, the words go into a new note, and a
    message says so.
 6. **Typing at a readable size.** On a phone, a note on a board drawn small comes up to reading size while it is edited.
@@ -206,13 +206,15 @@ Every state has a visible way out, and leaving one never loses work.
 9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;
    a window, menu, ring or strip; Draw, Connect, Pan or Lasso; what is picked; then a section that fills the page. Draw
    keeps the strokes and asks what to do with them, as Done does.
+9. **Two fingers are never a tap.** A second finger ends what the first one began on a note. The note stays where it was,
+   and no menu or ring opens.
 
 ## Tools and the context strip
 
 Tools is a grey wrench icon, never a coloured plus. It opens every tool in the context strip, and a second press closes
 it.
 
-**Tools, in their default order:** Image, Table, Draw, Pan, Lasso, Group, Tidy up, Fit, Export, Voice, Connect,
+**Tools, in their default order:** Note, Image, Table, Draw, Pan, Lasso, Group, Tidy up, Fit, Export, Voice, Connect,
 Comment and Ask Claude. The last chip is Reorder.
 
 Away from a board, Tools offers only what works there: Table, Export, Voice and Ask Claude.
@@ -233,8 +235,8 @@ also works. The order is kept per person on each device.
 **Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
 the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
 
-**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
-command, Ctrl+Z or ⌘Z Undo.
+**Shortcuts** are named in tooltips. On a canvas: V Pointer, N Note, P Draw, I Image, L Connect, T Tools
+and Delete. Anywhere: B Pages and elements, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture
@@ -248,8 +250,8 @@ types or speaks a request, or picks a suggestion.
 1. **About what is selected.** With a note or item selected, the sheet says so, and the request is about it.
 2. **A plan first.** Claude answers in plain words and lists each change it proposes under "Claude will". Nothing
    changes yet.
-3. **Confirm or Change.** Confirm makes every change as one step, with Undo in the message. Change puts the request
-   back in the field to edit.
+3. **Confirm or Discuss.** Confirm makes every change as one step, with Undo in the message. Discuss opens a
+   conversation about the plan ([42](42-talk-it-over.md)). One of its choices puts the request back in the field to edit.
 4. **Only safe changes.** Claude can add, edit, link, highlight, group or delete notes, and set an item to Not checked
    or My link. It can never mark anything official: only the person's Confirm does that. A proposed change it can't
    make is left out, and the sheet says how many were left out.
@@ -274,8 +276,7 @@ desktop the dock's Draw button starts it.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
   marks a whole note.
-- **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
-  note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
+- **Done** only puts the pen away. Nothing pops up about the ink: what to do with it is up to the person.
 
 ## Colour
 

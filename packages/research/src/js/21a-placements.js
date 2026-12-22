@@ -149,13 +149,12 @@ function plcWanted(tid, pg, home) {
       if (e.container === cid && e.topic === tid && PLC.placed[e.type]) place('boardels', e.id);
     });
     (S.lay || []).forEach(function (l) {
-      var it =
-        l.container === cid &&
-        l.topic === tid &&
-        (S.items || []).some(function (i) {
-          return i.id === l.item;
-        });
-      if (it) place('items', l.item);
+      if (l.container !== cid || l.topic !== tid) return;
+      var its = function (x) {
+        return x.id === l.item;
+      };
+      if ((S.items || []).some(its)) place('items', l.item);
+      else if ((S.els || []).some(its)) place('boardels', l.item);
     });
   });
   return { secs: secs, plcs: plcs };

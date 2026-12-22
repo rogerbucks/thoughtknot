@@ -132,7 +132,7 @@ document.addEventListener('pointerover',function(e){if(e.pointerType!=='mouse')r
 document.addEventListener('pointerout',function(e){if(e.pointerType!=='mouse')return;if(!cmAt(e)&&!cmInPop(e.target))return;var to=e.relatedTarget;if(cmInPop(to)||(to&&CMP.node&&CMP.node.contains(to)))return;clearTimeout(CMP.showT);CMP.hideT=setTimeout(cmHide,320)});
 document.addEventListener('pointerdown',function(e){
  if(!cmInPop(e.target)&&CMP.el&&!(CMP.node&&CMP.node.contains(e.target)))cmHide();
- if(e.pointerType==='mouse')return;var n=cmAt(e);if(!n)return;CMP.x=e.clientX;CMP.y=e.clientY;clearTimeout(CMP.lp);
+ if(e.pointerType==='mouse')return;if(!e.isPrimary){clearTimeout(CMP.lp);CMP.lp=0;return}var n=cmAt(e);if(!n)return;CMP.x=e.clientX;CMP.y=e.clientY;clearTimeout(CMP.lp);
  CMP.lp=setTimeout(function(){CMP.lp=0;CMP.long=true;cmShow(n)},500)},true);
 document.addEventListener('pointermove',function(e){if(CMP.lp&&Math.abs(e.clientX-CMP.x)+Math.abs(e.clientY-CMP.y)>10){clearTimeout(CMP.lp);CMP.lp=0}},true);
 function cmUp(){clearTimeout(CMP.lp);CMP.lp=0;if(CMP.long){clearTimeout(S.tapT);S.lastTap=null;setTimeout(function(){CMP.long=false},450)}}

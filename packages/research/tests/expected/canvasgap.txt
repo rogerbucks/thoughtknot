@@ -5,4 +5,6 @@ Ctrl places it exactly 254
 a box in the gap takes the magnet away 342
 its own two gaps have one each 470
 beside two boxes in a column 320 true
+in a small gap the middle wins, and shows 150 bar, 150 bar, 150 bar, 150 bar, 150 bar
+the edges of the gap still have their own magnets 135 165
 errors none

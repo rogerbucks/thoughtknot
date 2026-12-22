@@ -12,10 +12,11 @@ linking ends with the board: none
 leaving saves the open note, and the new board shows true
 an open menu does not follow to another board true
 a tap that closes Tools adds nothing true 0
-the next tap adds a note 1
+the next tap adds nothing either 0
+Note in Tools adds one 1
 left without a word, it is not kept 0
 sign: Lasso: draw around notes Done
-sign: 2 picked Group Copy Delete Clear
+sign: 2 picked Group Colour Copy Delete Clear
 its menu closes true
 words typed into it are kept That note was deleted while you typed. Your words are in a new note.
 a half-typed comment waits: Half a comment
@@ -27,5 +28,5 @@ Confirm changes the board it was asked about c0
 Stop gives the request back: Never mind
 a small note comes up to reading size, on screen true true
 and the board goes back after true
-Tools away from a board: Table, Export, Voice, Ask Claude, Filter, Reorder
+Tools away from a board: Add existing, Table, Export, Voice, Ask Claude, Filter, Reorder
 errors []
