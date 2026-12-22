@@ -1,5 +1,5 @@
 ---
-covers: "Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, steps, evidence, Confirm and Claude's tools."
+covers: "Standards, frameworks, policies, processes, procedures and workflows that the research follows or checks against: roles, where they apply, steps, evidence, Confirm and Claude's tools."
 ---
 
 # Methods the research uses
@@ -30,6 +30,15 @@ The workspace may not yet have the research kinds (standard, policy, process, pr
 
 The role suggested is the one for the item's kind. A person can change it at any time.
 
+## Where a method applies
+
+1. A method applies to the whole workspace, or to one page and every page under it. The whole workspace is the default.
+2. **Must:** the same method can be in use in several places. Each use has its own steps, states, evidence and confirmations. It can be in use only once in the same place.
+3. In the Methods view, **Applies to** moves a method to another place. Its steps, evidence and confirmations go with it, and Undo moves it back.
+4. Once a method applies to a page, **Show methods for** narrows the Methods view to what applies on one page. That includes methods from the pages above it and from the whole workspace.
+5. Right-click (or long-press) a page: **Methods for this page**. The command list has it too. It lists what applies there, where each method comes from and its progress. **Use a method here** starts one for that page.
+6. **Must:** deleting a page keeps its methods. They show **Deleted page** and apply nowhere until the page is restored or a person picks another place.
+
 ## Steps
 
 1. **Must:** when a method is first used, its steps come from its parts, in code or ref order (natural sort). Its parts are items linked to it with "is part of", or that it "contains". If it has none, they come from a numbered (`1.`, `1)`) or bulleted (`-`, `*`, `•`) list in its note. If it has neither, it starts with no steps.
@@ -46,15 +55,16 @@ Claude reads the methods with `get_methods` before research and is told to follo
 
 | Tool | What it does | Refused when |
 | --- | --- | --- |
-| `get_methods` | Each method's name, kind, role, progress and steps (number, text, state, evidence, confirmed). | |
-| `use_method` | Starts using an existing item as a method; marked added by Claude. | The item does not exist, is not a method kind, or is already in use. |
+| `get_methods` | Each method's name, kind, role, where it applies, progress and steps (number, text, state, evidence, confirmed). With a page, only what applies there. | No page has that name. |
+| `use_method` | Starts using an existing item as a method; marked added by Claude. With a page, only for that page and its sub-pages. | The item does not exist, is not a method kind, or is already in use there. |
 | `draft_steps` | Drafts steps for a method in use that has none, as Claude's. It sees a change saved just before, even before the page redraws. | The method already has steps (the person edits them). |
 | `record_step` | Sets a step to done, open or not applicable, with evidence, as Claude's and not checked. | Done without evidence; the step was confirmed by a person. |
+
+When a method is in use in several places, `draft_steps` and `record_step` need the page. The nearest use wins: that page, then the pages above it, then the whole workspace.
 
 **Must:** Claude cannot confirm a step. The save check refuses any write by someone other than the person that confirms a step not already confirmed. It says "Only a person can confirm a step.", whatever route the write takes.
 
 ## Planned
 
-- Methods for one page and its sub-pages, not only the whole workspace.
 - Link a step's evidence to items and sources by picker, not only text.
 - A board badge on a method's parts showing done and confirmed.
