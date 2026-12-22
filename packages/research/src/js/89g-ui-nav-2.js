@@ -8,12 +8,8 @@ function uiMenu() {
     placeholder: 'Search or type a command',
     'aria-label': 'Search or type a command',
   });
-  q.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      d.close();
-      uiPalette(q.value);
-    }
+  var found = uiFinder(q, 'tkMenuList', function () {
+    d.close();
   });
   var item = function (ic, label, fn, cur) {
     return h(
@@ -41,6 +37,7 @@ function uiMenu() {
   add(d, [
     h('div', { class: 'tk-grab', 'aria-hidden': 'true' }),
     h('div', { class: 'tk-sheetsearch' }, icon('search', 18), q),
+    found.list,
     pg ? h('div', { class: 'tk-sheethead', text: 'View this page as' }) : null,
     pg ? uiViewSwitch(pg, uiModesFor(pg)) : null,
     h('div', { class: 'tk-sheethead', text: 'Go to' }),
@@ -83,6 +80,7 @@ function uiMenu() {
       d.close();
     });
   });
+  uiFindTop(d, q);
   if (!d.open) d.showModal();
   uiBottom();
 }
@@ -210,87 +208,12 @@ function uiPalette(text) {
     'aria-label': 'Search or command',
     autocomplete: 'off',
   });
-  var list = h('div', { class: 'tk-palist', role: 'listbox', id: 'tkPalList', 'aria-label': 'Results' });
-  var all = uiCommands(),
-    shown = [],
-    at = 0;
-  var pick = function (c) {
+  var found = uiFinder(q, 'tkPalList', function () {
     d.close();
-    c.run();
-  };
-  var fill = function () {
-    var v = q.value.trim();
-    shown = v ? uiMatch(v, all).slice(0, 12) : all.slice(0, 12);
-    if (
-      v &&
-      !shown.some(function (c) {
-        return c.label.toLowerCase() === v.toLowerCase();
-      })
-    )
-      shown.push({
-        label: 'Ask Claude: ' + v,
-        hint: 'Claude plans it, you confirm',
-        icon: 'ask',
-        ask: true,
-        run: function () {
-          UI.ask(v);
-        },
-      });
-    if (v && T)
-      I.filter(function (i) {
-        return (i.name || '').toLowerCase().indexOf(v.toLowerCase()) >= 0;
-      })
-        .slice(0, 5)
-        .forEach(function (i) {
-          shown.splice(shown.length - 1, 0, {
-            label: i.name,
-            hint: 'Item',
-            icon: 'note',
-            run: function () {
-              S.sel = i.id;
-              go('data');
-            },
-          });
-        });
-    at = Math.min(at, Math.max(0, shown.length - 1));
-    list.replaceChildren.apply(
-      list,
-      shown.map(function (c, i) {
-        return h(
-          'button',
-          {
-            type: 'button',
-            role: 'option',
-            class: 'tk-palitem' + (c.ask ? ' tk-palask' : ''),
-            'aria-selected': i === at ? 'true' : 'false',
-            onclick: function () {
-              pick(c);
-            },
-          },
-          icon(c.icon, 18),
-          h('span', { class: 'tk-pallab', text: c.label }),
-          h('span', { class: 'tk-mute', text: c.hint }),
-        );
-      }),
-    );
-  };
-  q.addEventListener('input', function () {
-    at = 0;
-    fill();
-  });
-  q.addEventListener('keydown', function (e) {
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      at = Math.max(0, Math.min(shown.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)));
-      fill();
-    } else if (e.key === 'Enter' && shown[at]) {
-      e.preventDefault();
-      pick(shown[at]);
-    }
   });
   q.value = text || '';
-  fill();
-  d.replaceChildren(h('div', { class: 'tk-palq' }, icon('search', 20), q), list);
+  found.fill();
+  d.replaceChildren(h('div', { class: 'tk-palq' }, icon('search', 20), q), found.list);
   if (!d.open) d.showModal();
   q.focus();
 }
