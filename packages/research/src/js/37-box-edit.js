@@ -57,9 +57,9 @@ function noteG(b,cls){var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,M
   s('text',{class:'code',x:10,y:16,'font-size':10.5},truncPx((n.by==='claude'?'Claude':whoName(n.uid))+(n.itemId?' \u2192 item':'')+(n.copyOf?' \u00b7 copy, not checked':''),b.w-20,10.5)),
   L.map(function(l,k){return s('text',{x:10,y:34+k*17,'font-size':13},l)}),cmBadge(n.id,b.w),edgeHandles(b.w,b.h,'note'))}
 /* ---------- snap magnets ---------- */
-/* the middle of the gap between two neighbours in a row or a column: a parent above two children, say. A box in the
-   gap splits it in two, but a frame around both neighbours does not. It pulls from further away than an edge and wins
-   over one: in a small gap the edges are close by, and another box may line up with the same place. */
+/* The middle of the gap between two neighbours in a row or a column: a parent above two children, say. A box in the
+   gap splits it in two, but a frame around both neighbours does not. The middle pulls from further away than an edge,
+   and wins over one. In a small gap the edges are close by. Another box may also line up with the same place. */
 function gapMagnets(r,o,tol,cand){
  [['x','y','w','h'],['y','x','h','w']].forEach(function(k){
   var X=k[0],Y=k[1],W=k[2],H=k[3],at=r[X]+r[W]/2;
