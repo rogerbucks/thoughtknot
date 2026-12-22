@@ -94,18 +94,29 @@ var ICONS = {
   done: 'M5 12l5 5l9-10',
   pen: 'M4 20l4-1l11-11l-3-3L5 16z',
   chevron: 'M6 9l6 6l6-6',
+  textcol: 'M6 19L12 4l6 15M8.2 13.5h7.6',
 };
-/* an icon as an SVG element; the name is one of ICONS, an unknown name draws nothing */
-function icon(name, size) {
-  var px = size || 20;
+/* an icon as an SVG element; the name is one of ICONS, an unknown name draws nothing. Its class gives it its tint.
+   bar: the colour the tool will use, drawn as a bar under the icon */
+function icon(name, size, bar) {
+  var px = size || 20,
+    tall = bar ? 30 : 24;
   return s(
     'svg',
-    { class: 'tk-ic', viewBox: '0 0 24 24', width: px, height: px, 'aria-hidden': 'true', focusable: 'false' },
+    {
+      class: 'tk-ic tk-i-' + name,
+      viewBox: '0 0 24 ' + tall,
+      width: px,
+      height: (px * tall) / 24,
+      'aria-hidden': 'true',
+      focusable: 'false',
+    },
     s('path', { d: ICONS[name] || '' }),
+    bar ? s('rect', { class: 'tk-icbar', x: 2, y: 23.5, width: 20, height: 5.5, rx: 1.5, fill: bar }) : null,
   );
 }
 /* an icon button: a real button with an accessible name and a tooltip that names its shortcut. Its label shows when
-   the labels setting is on. o: {icon, label, key, kind ('quiet' | 'secondary' | 'primary'), pressed, expanded, id, onclick} */
+   the labels setting is on. o: {icon, label, key, kind ('quiet' | 'secondary' | 'primary'), pressed, expanded, id, onclick, bar (a colour)} */
 function ibtn(o) {
   var b = h(
     'button',
@@ -114,12 +125,12 @@ function ibtn(o) {
       class: 'tk-btn tk-' + (o.kind || 'quiet') + ' tk-ib' + (o.cls ? ' ' + o.cls : ''),
       id: o.id || null,
       'aria-label': o.label,
-      title: o.key ? o.label + ' (' + o.key + ')' : o.label,
+      title: (o.key ? o.label + ' (' + o.key + ')' : o.label) + (o.bar ? ': ' + uiColName(o.bar) : ''),
       'aria-pressed': o.pressed == null ? null : o.pressed ? 'true' : 'false',
       'aria-expanded': o.expanded == null ? null : o.expanded ? 'true' : 'false',
       onclick: o.onclick || null,
     },
-    o.icon ? icon(o.icon, o.size) : null,
+    o.icon ? icon(o.icon, o.size, o.bar) : null,
     h('span', { class: 'tk-lab', text: o.label }),
     o.badge ? h('span', { class: 'tk-badge', text: String(o.badge) }) : null,
   );

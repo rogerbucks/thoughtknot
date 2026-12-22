@@ -1,180 +1,4 @@
 /* Interface Ask and Draw, part 3 of 3 (spec/30). */
-/* the picker's state: P.pick (the colour), P.tab, P.hsl, P.palNow (the palette as last saved, ahead of the store's
-   echo), P.body and P.paint */
-function pickTabs(P) {
-  var tabs = [
-    ['grid', 'Grid'],
-    ['spectrum', 'Spectrum'],
-    ['sliders', 'Sliders'],
-  ];
-  return h(
-    'div',
-    { class: 'tk-seg', role: 'tablist' },
-    tabs.map(function (t) {
-      var on = P.tab === t[0] ? 'true' : 'false';
-      return h(
-        'button',
-        { type: 'button', role: 'tab', class: 'tk-segbtn', 'aria-selected': on, 'aria-pressed': on, 'data-tab': t[0] },
-        h('span', { text: t[1] }),
-      );
-    }),
-  );
-}
-function pickGridPane(P) {
-  return h(
-    'div',
-    { class: 'tk-grid' },
-    pickerGrid().map(function (hex) {
-      return h('button', {
-        type: 'button',
-        class: 'tk-cell',
-        'aria-label': hex,
-        title: hex,
-        style: 'background:' + hex,
-        'aria-pressed': hex === P.pick ? 'true' : 'false',
-        'data-hex': hex,
-      });
-    }),
-  );
-}
-function pickSpectrumPane(P) {
-  var pane = h('div', { class: 'tk-spectrum', role: 'img', 'aria-label': 'Spectrum: click to pick a colour' });
-  pane.addEventListener('click', function (e) {
-    var r = pane.getBoundingClientRect();
-    P.pick = hslHex(
-      Math.round(((e.clientX - r.left) / r.width) * 360),
-      90,
-      Math.round(90 - ((e.clientY - r.top) / r.height) * 80),
-    );
-    P.paint();
-  });
-  return pane;
-}
-function pickSliderPane(P) {
-  var rows = [
-    ['Hue', 0, 360],
-    ['Saturation', 1, 100],
-    ['Lightness', 2, 100],
-  ];
-  return h(
-    'div',
-    { class: 'tk-sliders' },
-    rows.map(function (sl) {
-      var inp = h('input', { type: 'range', min: 0, max: sl[2], value: P.hsl[sl[1]], 'aria-label': sl[0] });
-      inp.addEventListener('input', function () {
-        P.hsl[sl[1]] = +inp.value;
-        P.pick = hslHex(P.hsl[0], P.hsl[1], P.hsl[2]);
-        var sw = P.body.querySelector('.tk-pickswatch');
-        if (sw) sw.style.background = P.pick;
-      });
-      inp.addEventListener('change', P.paint);
-      return h('label', { class: 'tk-slider' }, h('span', { text: sl[0] }), inp);
-    }),
-  );
-}
-/* save the page's palette, then repaint with it and say so */
-function pickSave(P, pg, pal, msg, undo) {
-  return patch('pages', pg.id, { palette: pal })
-    .then(function () {
-      P.palNow = pal;
-      if (undo) toastUndo(msg, undo);
-      else toast(msg);
-      P.paint();
-    })
-    .catch(handleErr);
-}
-function pickAdd(P, pal) {
-  var pg = S.view === 'pages' && S.page && pageById(S.page);
-  if (!pg) toast('Open a page to keep colours with it.');
-  else if (pal.length >= 8) toast('A page keeps 8 colours at most. Remove one first.');
-  else pickSave(P, pg, pal.concat([P.pick]), 'Added to this page\u2019s colours.');
-}
-function pickRemove(P, pal, hex) {
-  var pg = S.view === 'pages' && S.page && pageById(S.page);
-  if (!pg) return;
-  var next = pal.filter(function (x) {
-    return x !== hex;
-  });
-  if (!next.length) {
-    toast('A page keeps at least one colour.');
-    return;
-  }
-  var before = Array.isArray(pg.palette) ? pg.palette.slice() : UI_PALETTE.slice();
-  pickSave(P, pg, next, 'Removed from this page\u2019s colours.', function () {
-    return patch('pages', pg.id, { palette: before });
-  });
-}
-/* the page's own colours; pressing one removes it from the page */
-function pickOwn(P, pal) {
-  return h(
-    'div',
-    { class: 'tk-pagecols', 'aria-label': 'This page\u2019s colours' },
-    h('span', { class: 'small mute', text: 'This page:' }),
-    pal.map(function (hex) {
-      return h('button', {
-        type: 'button',
-        class: 'tk-swatch tk-rmcol',
-        'aria-label': 'Remove ' + hex + ' from this page',
-        title: 'Remove ' + hex,
-        style: 'background:' + hex,
-        onclick: function () {
-          pickRemove(P, pal, hex);
-        },
-      });
-    }),
-  );
-}
-function pickPaint(P) {
-  var pal = P.palNow || pagePalette(),
-    onPal = pal.some(function (x) {
-      return x.toLowerCase() === P.pick.toLowerCase();
-    }),
-    pane = P.tab === 'grid' ? pickGridPane(P) : P.tab === 'spectrum' ? pickSpectrumPane(P) : pickSliderPane(P),
-    onPage = S.view === 'pages' && S.page && pageById(S.page);
-  var foot = h(
-    'div',
-    { class: 'tk-pickfoot' },
-    h('span', { class: 'tk-pickswatch', style: 'background:' + P.pick }),
-    h('code', { text: P.pick }),
-    h('span', { class: 'tk-grow' }),
-    onPal ? null : tbtn('+ Add to page', 'secondary', pickAdd.bind(null, P, pal), 'tkAddColour'),
-    tbtn(
-      'Use',
-      'primary',
-      function () {
-        dlg.close();
-        drawCol(P.pick);
-      },
-      'tkUseColour',
-    ),
-  );
-  var why =
-    'This colour is not on the page\u2019s palette. Adding it keeps everyone who edits this page on the same colours.';
-  P.body.replaceChildren(
-    pickTabs(P),
-    pane,
-    onPage ? pickOwn(P, pal) : null,
-    foot,
-    onPal ? null : h('p', { class: 'small mute', text: why }),
-  );
-}
-function pickerOpen() {
-  var P = { pick: (S.ink && S.ink.col) || UI_PALETTE[0], tab: 'grid', hsl: [230, 70, 50], palNow: null };
-  P.body = h('div', { id: 'tkPicker' });
-  P.paint = function () {
-    pickPaint(P);
-  };
-  /* tabs and grid cells are drawn fresh on each paint, so one listener serves them all */
-  P.body.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-tab],[data-hex]');
-    if (!t) return;
-    if (t.dataset.tab) P.tab = t.dataset.tab;
-    else P.pick = t.dataset.hex;
-    P.paint();
-  });
-  P.paint();
-  modal('Colours', P.body);
-}
 /* ---------- styles ---------- */
 var UI_ASK_CSS = [
   '.tk-asksheet{padding-bottom:20px}',
@@ -202,30 +26,20 @@ var UI_ASK_CSS = [
   '.tk-planbar{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}',
   'body.ui2 #tkBottom.tk-drawing,body.ui2 #tkDock.tk-drawing{gap:4px;overflow-x:auto}',
   '#tkDrawDone{position:sticky;right:0;flex:none;box-shadow:-8px 0 8px var(--tk-surface)}',
-  'body.tk-phone .tk-drawing .tk-swatch{width:30px;height:30px;flex:none}',
   'body.tk-phone .tk-drawing>*{flex:none}',
   '.tk-swatches{display:flex;gap:6px;align-items:center}',
   '.tk-swatch{width:28px;height:28px;border-radius:50%;border:2px solid var(--tk-surface);box-shadow:0 0 0 1px var(--tk-border);cursor:pointer;flex:none}',
   'body.tk-phone .tk-swatch{width:32px;height:32px}',
-  '.tk-swatch[aria-pressed="true"]{box-shadow:0 0 0 2px var(--tk-accent)}',
-  '.tk-pagecols{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}',
-  '.tk-rmcol{position:relative}',
-  '.tk-rmcol::after{content:"\\00d7";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font:700 14px var(--tk-font);text-shadow:0 0 2px #000;opacity:0}',
-  '.tk-rmcol:hover::after,.tk-rmcol:focus-visible::after{opacity:1}',
   '#tkHint{position:fixed;z-index:55;top:60px;left:50%;transform:translateX(-50%);background:var(--tk-dark);color:#fff;border-radius:999px;padding:6px 14px;font:500 var(--tk-t1) var(--tk-font);pointer-events:none;white-space:nowrap}',
   'body:not(.tk-phone) #tkHint{top:56px;left:calc(50% + 34px)}',
   'body.ui2 svg.board path.ink.tk-hlstroke{opacity:.35}',
-  '#tkPicker .tk-seg{display:flex;margin-bottom:12px}',
-  '#tkPicker .tk-segbtn{flex:1;justify-content:center}',
   '.tk-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}',
   '.tk-cell{aspect-ratio:1;border:0;border-radius:3px;cursor:pointer;min-width:0;padding:0}',
-  '.tk-cell[aria-pressed="true"]{outline:2px solid var(--tk-ink);outline-offset:1px}',
   '.tk-spectrum{height:180px;border-radius:var(--tk-r-ctl);cursor:crosshair;background:linear-gradient(to bottom,rgba(255,255,255,.9),rgba(255,255,255,0) 50%,rgba(0,0,0,0) 50%,rgba(0,0,0,.9)),linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}',
   '.tk-sliders{display:flex;flex-direction:column;gap:10px}',
   '.tk-slider{display:flex;align-items:center;gap:12px}',
   '.tk-slider span{width:90px}',
   '.tk-slider input{flex:1}',
-  '.tk-pickfoot{display:flex;align-items:center;gap:8px;margin-top:12px}',
   '.tk-pickswatch{width:32px;height:32px;border-radius:var(--tk-r-ctl);border:1px solid var(--tk-border)}',
 ].join('\n');
 /* ---------- screen budget: a board page's canvas fills the screen below the top bar ---------- */

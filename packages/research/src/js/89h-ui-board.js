@@ -109,17 +109,6 @@ function uiDelete(id) {
     })
     .catch(handleErr);
 }
-function uiHighlight(id) {
-  var r = EL.find(function (e) {
-    return e.id === id && e.type === 'note';
-  });
-  if (!r) return Promise.resolve();
-  return patch('boardels', id, { hl: !r.hl })
-    .then(function () {
-      toast(r.hl ? 'Highlight cleared.' : 'Highlighted.');
-    })
-    .catch(handleErr);
-}
 function uiLinkFrom(id) {
   S.connect = true;
   S.from = id;
@@ -223,9 +212,20 @@ function uiActs(id, c) {
           'Highlight',
           function () {
             uiMenuClose();
-            uiHighlight(id);
+            uiNoteColour(id, 'hl');
           },
-          { pressed: !!b.o.hl },
+          { pressed: !!b.o.hl, bar: uiNoteCol(b.o, 'hl') || uiColGet('hl') },
+        )
+      : null,
+    textcol: note
+      ? uiAct(
+          'textcol',
+          'Text colour',
+          function () {
+            uiMenuClose();
+            uiNoteColour(id, 'text');
+          },
+          { pressed: !!uiNoteCol(b.o, 'text'), bar: uiNoteCol(b.o, 'text') || uiColGet('text') },
         )
       : null,
     link: uiAct('link', 'Link', function () {

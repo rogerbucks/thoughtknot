@@ -11,13 +11,12 @@ the request leaves out feed notes true
 Confirm makes the changes, marked as Claude’s link:leads to, note:Supplier risk
 message Done: What is missing.
 one Undo takes it all back true
-draw bar Pen, Highlighter, Eraser, Page colours, Colour #1C1C1E, Colour #4338CA, Colour #15803D, Colour #B45309, Colour #EAB308, More colours, Undo stroke
+draw bar Pen, Highlighter, Eraser, Quick colours, black #1C1C1E, indigo #4338CA, dark green #15803D, orange #B45309, yellow #EAB308, Colour, Undo stroke
 hint Drawing. Two fingers still pan.
 colour chosen #4338CA
 a stroke in that colour #4338CA
-picker tabs Grid, Spectrum, Sliders
-added to the page 6
-removed again, with Undo Removed from this page’s colours.
+selector tabs Grid, Spectrum, Sliders
+a colour from the grid light blue
 Done asks Turn your sketch into notes and links?
 Convert opens the checked preview true
 the dock is back true
