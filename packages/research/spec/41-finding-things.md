@@ -15,7 +15,10 @@ Document shows a page from top to bottom, like a written document. It is one of 
 - Notes show in full, with their formatting. Items show their name, status, owner, version, definition and note.
   Pictures show with their name as a caption, and their alt text for screen readers.
 - The order is the page's reading order ([36](36-page-model.md)). A drag on the canvas never changes it.
-- Edit beside a note or item opens its form. The change shows in every view.
+- **Typing in place.** Edit beside a note, or a double click on its words, opens them for typing where they are.
+  The formatting is the canvas's own. A click elsewhere, Escape or Ctrl and Enter keeps the words. Undo takes them back.
+- A double click on an item's name or definition does the same. Edit beside an item opens its form, and the button
+  with three dots beside a note opens its details. A change shows in every view.
 - A section shown as a table, list or Kanban keeps that form.
 - Pen strokes stay on the canvas, and a line says how many there are. What a person hid for themselves stays hidden.
 - Links to the sub-pages close the document.

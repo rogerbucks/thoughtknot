@@ -1,0 +1,113 @@
+/* linked copies (spec/49): the tag under a copy, where it can go, and the word-by-word comparison */
+.cp-tag {
+  cursor: pointer;
+}
+.cp-tag rect {
+  fill: var(--tk-surface);
+  stroke: var(--tk-border);
+}
+.cp-tag text {
+  fill: var(--tk-ink);
+}
+.cp-tag path {
+  fill: none;
+  stroke: var(--tk-accent);
+  stroke-width: 2.4;
+}
+.cp-tag.loud rect {
+  fill: var(--tk-ink);
+  stroke: var(--tk-ink);
+}
+.cp-tag.loud text {
+  fill: var(--tk-surface);
+}
+.cp-tag.loud path {
+  stroke: var(--tk-surface);
+}
+.cp-tag:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 2px;
+}
+.cp-how {
+  border: 0;
+  padding: 0;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 6px;
+}
+.cp-how label {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+}
+.cp-how label:has(:checked) {
+  border-color: var(--tk-accent);
+  box-shadow: inset 0 0 0 1px var(--tk-accent);
+}
+.cp-how input {
+  width: auto;
+  flex: none;
+}
+.cp-how small {
+  display: block;
+  color: var(--tk-ink);
+}
+.cp-dialog input[type='search'] {
+  width: 100%;
+  min-height: 44px;
+}
+.cp-places ul,
+.cp-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.cp-places button {
+  width: 100%;
+  min-height: 44px;
+  text-align: start;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--tk-border);
+  background: none;
+  color: var(--tk-ink);
+  font: inherit;
+  cursor: pointer;
+}
+.cp-places button:hover,
+.cp-places button:focus-visible {
+  background: var(--tk-sunken);
+}
+.cp-diff {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--tk-sunken);
+}
+.cp-diff ins {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.cp-panel .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cp-list li {
+  display: grid;
+  gap: 4px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--tk-border);
+}
+.cp-places h3,
+.cp-field h3 {
+  margin: 16px 0 4px;
+}
+.cp-diff del + ins {
+  margin-inline-start: 4px;
+}

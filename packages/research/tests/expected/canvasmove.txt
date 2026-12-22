@@ -13,7 +13,7 @@ Ctrl+D copies the notes and their links 2 the copies are picked true
 Delete takes all the picked notes off the page true and keeps them true | Took 3 boxes off this page.Undo
 Select all and Delete Took 5 boxes off this page.Undo | the item is still in the workspace true
 Undo brings back every box 4 links kept true
-phone sign 2 picked | Tools | Colour | Copy | Remove | Clear
+phone sign 2 picked | Tools | Colour | Copy | Template | Remove | Clear
 the sign fits the screen true
 one finger moves both picked notes the same way true and leaves the third true
 errors none

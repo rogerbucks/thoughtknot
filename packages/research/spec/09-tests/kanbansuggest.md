@@ -1,0 +1,10 @@
+- the suggestion puts needed cards first, then fixes, then what helps the goal most
+- a need already on record counts even when Claude leaves it out
+- nothing moves before Accept
+- Accept is one change: the order, and a place and reason on cards that have neither
+- a reason the person wrote is kept, and no stage or trust status changes
+- Undo puts everything back in one step
+- Turn down changes nothing, and its reason goes to Claude the next time
+- the words of a card about an item held back from Obsidian are not sent
+- a loop of needs, and an answer that cannot be read, still give an order, and the screen says so
+- no page errors.

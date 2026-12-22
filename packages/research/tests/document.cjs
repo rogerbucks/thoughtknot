@@ -98,11 +98,11 @@ const fs = require('fs');
   console.log('the pen is the only tool here', (await p.$$('#tkDock #tkDockDraw')).length);
   await p.hover('.tk-docel[data-id="b"]');
   await p.click('.tk-docel[data-id="b"] .tk-docedit');
-  await p.click('#dlg .inl.rich');
+  await p.waitForSelector('.tk-docel[data-id="b"] .inl.rich');
   await p.keyboard.press('Control+A');
   await p.keyboard.type('Second, now longer');
-  await p.click('#dlg .dhead button:text-is("Close")');
-  await p.waitForFunction(() => /now longer/.test(document.querySelector('.tk-doc').textContent));
+  await p.click('.tk-doc h1');
+  await p.waitForFunction(() => /now longer/.test(__store.boardels.b.text));
   console.log('saved', await p.evaluate(() => __store.boardels.b.text));
   await p.evaluate(() => {
     __store.pages.p1.containers = ['c0', 'c1'];

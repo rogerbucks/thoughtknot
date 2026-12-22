@@ -1,0 +1,5 @@
+- Copy for Apple Notes puts formatted text and plain text on the clipboard
+- a name is copied as text, never as markup, and an item held back from Obsidian is left out
+- when the clipboard is refused, the older way copies the same page
+- when that is refused too, the copy box opens with the plain text
+- no page errors.

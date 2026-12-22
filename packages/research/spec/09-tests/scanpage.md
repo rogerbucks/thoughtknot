@@ -1,0 +1,8 @@
+- A PDF with scanned pages opens, says how many pages have no words, and sends nothing until the button is pressed
+- a JPEG page and a packed black and white page reach Claude as pictures with the right size and colours
+- a page packed in a fax format is named, with what to do about it
+- the words are marked as read by Claude and not checked, and the scan can be shown beside them
+- one Undo takes the words back
+- on a later visit the same file is asked for, and a different file is refused
+- the words are kept for the next visit
+- no page errors.
