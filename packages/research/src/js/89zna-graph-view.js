@@ -14,6 +14,7 @@ regView('graph', {
 function grState(pid) {
   return (GRS[pid] = GRS[pid] || {
     zoom: 'page',
+    quiet: false,
     centre: '',
     shut: {},
     sel: '',
@@ -29,39 +30,6 @@ function grState(pid) {
 }
 function grAlone(pid) {
   return viewRecipe('page:' + pid, 'graph').alone || [];
-}
-/* everything one drawing needs, worked out once per redraw */
-function grModel(pg) {
-  var st = grState(pg.id),
-    scene = grScene(pg, st),
-    C = scene.C,
-    G = scene.G,
-    roads = graphRoads(C, G),
-    by = {};
-  G.list.forEach(function (g) {
-    by[g.id] = g;
-  });
-  if (!G.of[st.sel]) st.sel = '';
-  if (!by[st.group]) st.group = '';
-  var road = roads.find(function (r) {
-    return r.k === st.road;
-  });
-  if (!road) st.road = '';
-  var keep = null;
-  if (st.sel) {
-    keep = {};
-    keep[st.sel] = 1;
-    C.links.forEach(function (l) {
-      if (l.a === st.sel) keep[l.b] = 1;
-      if (l.b === st.sel) keep[l.a] = 1;
-    });
-  } else if (road) {
-    keep = {};
-    road.links.forEach(function (l) {
-      keep[l.a] = keep[l.b] = 1;
-    });
-  }
-  return { pg: pg, C: C, G: G, by: by, roads: roads, road: road, keep: keep, st: st, blocks: grBlocks(pg.id) };
 }
 function graphView(pg) {
   var pic = h('div', { class: 'gr-pic' }),
@@ -117,6 +85,7 @@ function grShow2(v) {
         (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
     }),
     h('span', { class: 'sp' }),
+    M.sug.length || st.quiet ? grSugBtn(v) : null,
     M.C.els.length ? grLooks(v) : null,
     all > 1
       ? h('button', {
@@ -275,6 +244,7 @@ function grPaint(v, L, pan) {
         }),
       );
   });
+  lines.append.apply(lines, grSugLines(v, L, way, at));
   svg.append(lines);
   M.G.list.forEach(function (g, n) {
     grName(v, L, g, svg);
@@ -337,7 +307,8 @@ function grName(v, L, g, svg) {
         b.y + 44,
         (g.page ? g.sub + ', ' : '') +
           nOf(g.ids.length, 'element', 'elements') +
-          (g.lone ? ', ' + (g.sub ? 'on no page' : 'nothing links here') : ''),
+          (g.lone ? ', ' + (g.sub ? 'on no page' : 'nothing links here') : '') +
+          (g.sug ? ', +' + g.sug + ' suggested' : ''),
       ),
     ),
   );

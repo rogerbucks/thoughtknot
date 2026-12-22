@@ -1,0 +1,17 @@
+button Suggested links 3 | pairs ["Audit log","Backup plan","Access rules","Sign in","Access rules","Door locks"]
+groups say ["3 elements, +1 suggested","2 elements","2 elements, nothing links here"] | highways ["2 links +1","+1"]
+why ["Why it is suggested: Both link to Access rules and Sign in, but not to each other.","Why it is suggested: Both link to Audit log and Backup plan, but not to each other.","Why it is suggested: Separate parts of the map that share: vault."]
+answers ["Accept","Turn down","Discuss"]
+one element ["Access rules","Door locks"] | dashed lines 1
+based on ["Access rules: \"Who may open the vault.\"","Door locks: \"Keeps the vault shut at night.\""]
+hidden Suggested links 0 0
+turned down 0 | Turned down. It will not be suggested again. | [ 'Turn down: They are the same step' ]
+taken back 1
+accepted a1 | relates to | a2 | my link | you | Sign in decides access | open Linked: Access rules relates to Sign in
+undone 5 links
+asked true | held sent false | direction told true
+from Claude ["Why it is suggested: A restore needs access.","How sure: Claude’s own judgement. Nobody has checked it.","If you accept: the two are linked as \"relates to\", as your own link. You can then say more about it, and undo it."]
+kept as [["bridge","b:a1|b2","new","claude"]]
+links still 5
+phone: extra width 0
+errors none

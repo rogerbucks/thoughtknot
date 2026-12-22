@@ -286,6 +286,8 @@ try {
         }),
       });
     }
+    // missing links in Graph (89zpa): the scenario sets the answer
+    if (/^Find links that are missing/.test(txt)) return Promise.resolve({ text: JSON.stringify(window.__answer) });
     // blind-spot lenses (89c-blind-spots): one find per kind of answer, plus one repeat that must be dropped
     if (/You look for blind spots in a piece of research/.test(txt))
       return Promise.resolve({

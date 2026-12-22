@@ -135,9 +135,9 @@ function grSceneIdea(st, C, G) {
   st.centre = id;
   if (!st.road && !st.group) st.sel = id;
   near[G.of[id]] = 1;
-  C.links.forEach(function (l) {
-    if (l.a === id) near[G.of[l.b]] = 1;
-    if (l.b === id) near[G.of[l.a]] = 1;
+  C.links.concat(st.quiet ? [] : grSuggestAll()).forEach(function (l) {
+    if (l.a === id && G.of[l.b]) near[G.of[l.b]] = 1;
+    if (l.b === id && G.of[l.a]) near[G.of[l.a]] = 1;
   });
   var of = {};
   Object.keys(G.of).forEach(function (x) {
@@ -166,6 +166,43 @@ function grScene(pg, st) {
   var C = pageContents(pg.id),
     G = graphGroups(C, grAlone(pg.id));
   return st.zoom === 'idea' ? grSceneIdea(st, C, G) : { C: C, G: G };
+}
+
+/* everything one drawing needs, worked out once per redraw */
+function grModel(pg) {
+  var st = grState(pg.id),
+    scene = grScene(pg, st),
+    C = scene.C,
+    G = scene.G,
+    roads = graphRoads(C, G),
+    by = {};
+  G.list.forEach(function (g) {
+    by[g.id] = g;
+  });
+  var M = grSugModel({ pg: pg, C: C, G: G, by: by, roads: roads, st: st, blocks: grBlocks(pg.id) });
+  if (!G.of[st.sel]) st.sel = '';
+  if (!by[st.group]) st.group = '';
+  var road = roads.find(function (r) {
+    return r.k === st.road;
+  });
+  if (!road) st.road = '';
+  var keep = null;
+  if (st.sel) {
+    keep = {};
+    keep[st.sel] = 1;
+    C.links.forEach(function (l) {
+      if (l.a === st.sel) keep[l.b] = 1;
+      if (l.b === st.sel) keep[l.a] = 1;
+    });
+  } else if (road) {
+    keep = {};
+    road.links.forEach(function (l) {
+      keep[l.a] = keep[l.b] = 1;
+    });
+  }
+  M.road = road;
+  M.keep = keep && grSugKeep(M, keep, road);
+  return M;
 }
 
 /* ---------- moving between the steps ---------- */
@@ -260,6 +297,7 @@ function grCardFar(v) {
         ? 'This page in its groups, with the pages nearest to it: the page above, its sub-pages, and pages that link here.'
         : 'Every page as one group, and what is on no page. An element on several pages shows on the first one.',
     }),
+    grLookBtn(v),
     pages.length ? h('h4', { text: 'Pages' }) : null,
     pages.length
       ? grList(
@@ -281,6 +319,7 @@ function grCardFar(v) {
           }),
         )
       : h('p', { class: 'mute', text: 'No other page is linked to this one yet.' }),
+    grSugSec(v, M.sug),
   ];
 }
 /* one page, picked at a far step: open it, and what its links reach */
@@ -307,5 +346,6 @@ function grCardOther(v, g) {
           }),
         )
       : h('p', { class: 'mute', text: 'Nothing here links to the other groups yet.' }),
+    grSugSec(v, grSugIn(M, g)),
   ];
 }

@@ -40,8 +40,8 @@ other page ["Lost passwordThreats page"]
 listed under ["In the same group","On other pages"] Linked. The other element is on another page, so it is listed on this card.
 set aside ["Around Access rules","Around Backup plan"] | 8 elements, 9 links, 1 highway
 blocks ["Access rules","Sign in","Audit log","Password length","Backup plan","Restore test","Copies off site"] | kept true
-lit lines 3 lit highways 1
-collapsed list keeps what is lit 5
+lit lines 4 lit highways 1
+collapsed list keeps what is lit 6
 back to dots 7
 Kanban ["Backlog","Doing"] 2
 phone: extra width 0

@@ -52,3 +52,6 @@
 .gr-bar{flex-wrap:wrap}.gr-seg.gr-zoom .btn{margin-left:-1px}.gr-step{min-width:36px;font-weight:600}.gr-step[aria-disabled]{opacity:.45}
 .gr-g.page rect{stroke-width:2.5;fill:color-mix(in srgb,var(--gt) 4%,var(--panel))}
 @media (max-width:760px){.gr-zoom .btn:not(.gr-step,[aria-pressed=true]){display:none}.gr-step{min-width:44px}}
+.gr-l.gr-hint{stroke:var(--todo);stroke-width:2.5;stroke-dasharray:7 6;opacity:1}
+.gr-r.hint .gr-hw{stroke:var(--todo);stroke-dasharray:7 6}.gr-map .gr-plus{fill:var(--todo)}.gr-c.on .gr-plus{fill:var(--panel)!important}.gr-plus{color:var(--todo)}
+.gr-hinted{border-left:3px dashed var(--todo)}.gr-sug .gr-list li[data-sug]{display:block;padding:12px 0}.gr-sug .ctx-link{width:100%}

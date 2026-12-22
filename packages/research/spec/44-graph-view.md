@@ -70,6 +70,23 @@ Four steps change how much Graph shows. From left to right they are:
 - On a phone, the bar shows minus, the name of the step and plus.
 - The step is not saved. It stays while the app is open.
 
+## Suggested links
+
+A suggestion is a pair of items that nothing links yet. Nothing is linked until a person accepts.
+
+- **Where they come from.** The app works most of them out itself (spec/27). Two items share links but have none between
+  them, or they sit apart and share words few others use. Each item keeps the two closest to it.
+- **Ask Claude to look harder** sends the items shown, and the reasons a person gave before. It adds up to ten pairs. An
+  item held back from Obsidian is never sent.
+- **On the map** they are amber and dashed. A highway shows how many it carries as +N. A group's name says how many are
+  inside it. Picking an element draws its own.
+- **On the card** each one uses the shared suggestion card (spec/42). It shows both items, why it is suggested, what that
+  rests on, how sure it is, and what accepting changes.
+- **Accept** saves a link of the person's own and opens its properties. It is never official. **Turn down** means it is
+  not suggested again. Both take a reason, and neither needs one. Both have Undo.
+- **Discuss** opens a conversation with Claude about that pair.
+- One button shows or hides them all. They start shown.
+
 ## Linking two elements
 
 1. **Drag one dot onto another**, or press **Link to** on an element's card. On a phone, use Link to.

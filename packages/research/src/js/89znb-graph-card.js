@@ -7,10 +7,16 @@ function grRoad(v, L, r, w, lines, marks, pan) {
           return l.a === st.sel || l.b === st.sel;
         }).length
       : 0,
-    on = mine || st.road === r.k,
+    /* one that only carries suggestions lights up for them too */
+    on =
+      mine ||
+      st.road === r.k ||
+      r.sug.some(function (x) {
+        return st.sel && (x.a === st.sel || x.b === st.sel);
+      }),
     dim = M.keep && !on ? ' dim' : '',
     n = r.links.length,
-    wide = 5 + Math.min(6, n) * 4,
+    wide = n ? 5 + Math.min(6, n) * 4 : 3,
     in1 = r.to[w.p],
     in2 = r.to[w.q],
     P = in1 ? [w.s[0] + w.u[0] * 13, w.s[1] + w.u[1] * 13] : w.s,
@@ -19,7 +25,7 @@ function grRoad(v, L, r, w, lines, marks, pan) {
   lines.append(
     s(
       'g',
-      { class: 'gr-r' + dim + (on ? ' on' : '') },
+      { class: 'gr-r' + dim + (on ? ' on' : '') + (n ? '' : ' hint') },
       s('path', { class: 'gr-hw', 'stroke-width': wide, d: 'M' + P + ' ' + mid }),
       in1 ? grHead(w.s, w.u, wide) : null,
       in2 ? grHead(w.e, w.v, wide) : null,
@@ -31,23 +37,28 @@ function grRoad(v, L, r, w, lines, marks, pan) {
     if (w.at[1] > L.pan.y - 20 && w.at[1] < L.pan.y + L.pan.h + 20 && w.at[0] > x - 40 && w.at[0] < x + L.pan.w + 20)
       return;
   }
-  var t = mine ? mine + ' of ' + n : nOf(n, 'link', 'links'),
-    half = t.length * 4 + 11,
+  var more = r.sug.length,
+    t = !n ? '' : mine ? mine + ' of ' + n : nOf(n, 'link', 'links'),
+    plus = more ? '+' + more : '',
+    /* read out as it is shown, then explained */
+    said =
+      [t, plus].filter(Boolean).join(' ') + (plus ? ', with ' + more + ' suggested' : mine ? ' links' : ''),
+    half = (t.length + plus.length + (t && plus ? 1 : 0)) * 4 + 11,
     cx = Math.min(w.at[0], L.W - half - 3),
     cy = w.at[1],
-    g = grBtn(
-      'gr-c' + (on ? ' on' : dim),
-      'r:' + r.k,
-      grPair(M, w.p, w.q) + ': ' + (mine ? t + ' links' : t),
-      function () {
-        grPick(v, 'road', r.k);
-      },
-    );
+    g = grBtn('gr-c' + (on ? ' on' : dim), 'r:' + r.k, grPair(M, w.p, w.q) + ': ' + said, function () {
+      grPick(v, 'road', r.k);
+    });
   g.setAttribute('aria-expanded', st.road === r.k ? 'true' : 'false');
   g.append(
     s('rect', { class: 'gr-hit', x: cx - half - 6, y: cy - 22, width: half * 2 + 12, height: 44 }),
     s('rect', { x: cx - half, y: cy - 14, width: half * 2, height: 28, rx: 14 }),
-    grText('', cx, cy + 5, t),
+    s(
+      'text',
+      { x: cx, y: cy + 5, 'text-anchor': 'middle' },
+      t + (t && plus ? ' ' : ''),
+      plus ? s('tspan', { class: 'gr-plus' }, plus) : null,
+    ),
   );
   marks.append(g);
 }
@@ -109,6 +120,9 @@ function grPanel(v) {
       null,
       r.links.map(function (l, i) {
         return h('li', null, grGo(v, 'p:' + i, l.a, grSay(M, l)));
+      }),
+      r.sug.map(function (x, i) {
+        return h('li', { class: 'gr-hinted' }, grGo(v, 'q:' + i, x.a, grSugSay(M, x)));
       }),
     ),
   );
@@ -194,6 +208,7 @@ function grCardEl(v, e) {
     near.length ? grList(near) : null,
     far.length ? h('h4', { text: 'By highway' }) : null,
     far.length ? grList(far) : null,
+    grSugSec(v, grSugOf(M, e.id)),
     away.length ? h('h4', { text: 'On other pages' }) : null,
     away.length ? grList(away) : null,
     near.length || far.length ? null : grLone(v, e, true),
@@ -210,6 +225,7 @@ function grCardRoad(v) {
         return grLinkRow(v, l);
       }),
     ),
+    grSugSec(v, r.sug),
   ];
 }
 function grLinkRow(v, l) {
@@ -229,6 +245,7 @@ function grCardGroup(v, g) {
       g.ids.map(function (id) {
         return grLone(v, M.C.by[id]);
       }),
+      grSugSec(v, grSugIn(M, g)),
     );
   var inside = M.C.links.filter(function (l) {
     return M.G.of[l.a] === g.id && M.G.of[l.b] === g.id;
@@ -244,6 +261,7 @@ function grCardGroup(v, g) {
         return grLinkRow(v, l);
       }),
     ),
+    grSugSec(v, grSugIn(M, g)),
   ];
 }
 /* the page as a whole: how the groups were made, what was set aside, and the links that leave the page */
@@ -264,6 +282,8 @@ function grCardPage(v) {
       class: 'small mute',
       text: 'Press an element to see what it touches. Press a highway to list its links.',
     }),
+    grLookBtn(v),
+    grSugSec(v, M.sug),
     M.G.alone.length ? grAside(v) : null,
     subs.length ? h('h3', { text: 'Sub-pages' }) : null,
     subs.length
