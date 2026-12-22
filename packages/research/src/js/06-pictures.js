@@ -6,8 +6,8 @@ function loopSvg(c){
  boxes.forEach(function(b,i){var x=10+i*160;nodes.push(s('g',{class:'nd '+b[2]},s('rect',{x:x,y:22,width:140,height:70,rx:10}),s('text',{x:x+70,y:52,'text-anchor':'middle','font-size':14,'font-weight':600},b[0]),s('text',{x:x+70,y:72,'text-anchor':'middle','font-size':12},b[1])))});
  var arr2=arrows.map(function(a,i){var x1=150+i*160,x2=170+i*160;return s('g',null,s('path',{class:'edge',d:'M'+x1+' 57 L'+(x2-4)+' 57','marker-end':'url(#ah)'}),s('text',{x:(x1+x2)/2,y:46,'text-anchor':'middle','font-size':11},a))});
  var back=s('g',null,s('path',{class:'edge dash',d:'M720 92 C720 150 80 150 80 92','marker-end':'url(#ah)'}),s('text',{x:400,y:148,'text-anchor':'middle','font-size':12},'answers raise new questions; the queue never grows past '+CAP));
- return h('div',{class:'svgwrap'},s('svg',{viewBox:'0 0 800 166',role:'img','aria-label':'Research loop: questions, search, finding, you confirm, new questions'},
-  s('defs',null,s('marker',{id:'ah',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))),nodes,arr2,back));
+ return scrolls(h('div',{class:'svgwrap'},s('svg',{viewBox:'0 0 800 166',role:'img','aria-label':'Research loop: questions, search, finding, you confirm, new questions'},
+  s('defs',null,s('marker',{id:'ah',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))),nodes,arr2,back)),'Picture: research loop');
 }
 function statusBar(st){
  function seg(c,n,l){return n?h('div',{class:c,style:'flex:'+n+' 1 0',text:l+' '+n}):null}
@@ -32,7 +32,7 @@ function mapSvg(items,rels){
  });
  var nodes=items.map(function(it){var p=pos[it.id],st={'official':'ok','my link':'link'}[it.status]||'todo';
   return s('g',{class:'nd '+st},s('rect',{x:p.x,y:p.y,width:W,height:H,rx:10}),s('text',{x:p.x+12,y:p.y+24,'font-size':13,'font-weight':600},trunc(it.name,24)),s('text',{class:'code',x:p.x+12,y:p.y+43,'font-size':11.5},trunc((it.code||it.kind)+(it.version?'  '+ver(it.version):''),28)),it.key?s('text',{x:p.x+W-18,y:p.y+22,'font-size':14},'\u2605'):null)});
- return h('div',{class:'svgwrap'},s('svg',{viewBox:'0 0 '+width+' '+height,style:'max-width:'+width+'px',role:'img','aria-label':'Relationship map'},
+ return scrolls(h('div',{class:'svgwrap'},s('svg',{viewBox:'0 0 '+width+' '+height,style:'max-width:'+width+'px',role:'img','aria-label':'Relationship map'},
   s('defs',null,s('marker',{id:'ah2',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))),
-  edges.map(function(e){e.setAttribute('marker-end','url(#ah2)');return e}),nodes,labs));
+  edges.map(function(e){e.setAttribute('marker-end','url(#ah2)');return e}),nodes,labs)),'Picture: relationship map');
 }

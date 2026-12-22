@@ -104,6 +104,7 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
 .fld label{font-weight:600;font-size:13px}
 .fld small{color:var(--mute)}
 .chk{display:flex;gap:8px;align-items:center}
+.chk input[type=checkbox]{width:24px;height:24px;flex:none}
 .frow{display:flex;gap:8px;justify-content:flex-end}
 .ferr{color:var(--bad);margin:0;min-height:1em;font-size:14px}
 .cmp td:first-child{font-weight:600}

@@ -1,0 +1,4 @@
+planted faults found button-name, color-contrast, label, target-size
+faults 0
+every view checked in every look true
+errors []
