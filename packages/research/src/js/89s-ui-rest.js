@@ -1,4 +1,4 @@
-/* ---------- interface, the rest of the phone flows (spec/30) ---------- */
+/* Interface, the rest of the phone flows (spec/30). */
 /* a search field with its results under it, filled while the person types: the palette and the phone menu share it */
 function uiFinder(q, id, done) {
   var list = h('div', { class: 'tk-palist', role: 'listbox', id: id, 'aria-label': 'Results' });
