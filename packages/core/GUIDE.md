@@ -737,7 +737,8 @@ never data.
   - A free note, or a box or ellipse with words, is a new thing named by its words.
   - A line, an arrow or a stroke from one thing to another is a link. Its words name the type; else the usual type.
   - What the graph holds already is not offered. The host writes it beside the graph (`noteWithProposal`).
-- `display/graph-view/sketch-tool.ts` — Draw on the card's tools row, with the pen, box, ellipse, line, arrow and note.
+- `display/graph-view/sketch-tool.ts` — Draw on the card's tools row, with the pen, box, ellipse, line, arrow and note. The list
+  of tools is in `sketch-tool-list.ts`. On a phone Draw waits in the More list while nothing is drawn.
   - A drag draws, and letting go writes the drawing through the host (`ViewOptions.sketching`).
   - A first tap on a drawing selects it and says what it is, with Delete. A second tap centres it.
   - By keyboard, Draw on the selected thing makes the tool's drawing on it. Next drawing selects each in turn.

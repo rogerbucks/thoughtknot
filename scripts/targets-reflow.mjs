@@ -156,12 +156,16 @@ const tab = (label) =>
 /** Opens the More list of the bar, where a phone keeps Fit (bar_one_row_phone). */
 const MORE = `document.querySelector('.thoughtknot-bar-more > button').click()`;
 
+/** Opens the phone's control sheet from the More list (phone_drawing_first). */
+const CONTROLS = `document.querySelector('.thoughtknot-bar-more-list button[aria-label="Controls"]').click()`;
+
 /**
  * The Claude Code host's views: the note opened, then each of the choosers under its graph opened. At a phone's width
  * the edit pane shows its Drawing and its Text as tabs, one at a time. So each view is measured narrow on each tab. The
- * Drawing is measured once more with More open, since a phone keeps Fit there.
+ * Drawing is measured again with More open, since a phone keeps Fit there. It is measured once more with the control
+ * sheet open. A phone keeps the types, and the ways to show the drawing, there.
  */
-const PHONE_TABS = [[tab('Text')], [tab('Drawing')], [tab('Drawing'), MORE]];
+const PHONE_TABS = [[tab('Text')], [tab('Drawing')], [tab('Drawing'), MORE], [tab('Drawing'), MORE, CONTROLS]];
 export const PAGE_VIEWS = [
   { name: 'page', steps: [], tabs: PHONE_TABS },
   { name: 'compare', steps: [press('Compare with…')], tabs: PHONE_TABS },
