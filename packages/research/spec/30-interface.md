@@ -18,6 +18,9 @@ back the classic layout.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): touch targets of at least 44 by 44 pixels here, above the 24 pixel minimum.
 - WCAG 2.2, 2.5.1 Pointer Gestures: every gesture has a single-pointer, visible equivalent.
 - WCAG 2.2, 4.1.2 Name, Role, Value: every icon button has a name and shows pressed and expanded states.
+- WCAG 2.2, 2.5.3 Label in Name: a button's name holds the words and the count shown on it.
+- WCAG 2.2, 2.1.1 Keyboard: a table or picture wider than its place takes the focus, so the arrow keys can scroll it.
+- All WCAG 2.2 A and AA rules that a machine can judge are checked on every view. The check runs on a phone and a desktop, light and dark.
 - WAI-ARIA Authoring Practices 1.2: menu button, dialog and toolbar patterns.
 - Apple Human Interface Guidelines and Material Design 3: controls at the bottom of a phone, within thumb reach.
 

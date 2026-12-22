@@ -1,0 +1,4 @@
+- A choice that holds most of a field's items, a choice nobody uses and a concept with a long flat list are each found.
+- A vague link used too often is found, and so is a reference vocabulary with few crosswalk links. Half linked is enough.
+- A search counts from its second miss. It stays on the device, out of the store and out of what Claude gets.
+- Adding the word as another name is a proposal, applied only by Confirm.

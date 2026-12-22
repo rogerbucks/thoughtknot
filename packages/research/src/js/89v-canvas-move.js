@@ -11,8 +11,15 @@ var cvStored = boxOf;
 boxOf = function (id, c) {
   var b = cvStored.apply(this, arguments);
   if (!b || b.kind === 'group') return b;
-  var h = CVM.hold[cvKey(id, c)],
-    v = CVM.live;
+  var v = CVM.live,
+    any = false,
+    h;
+  /* most draws hold no place, so they skip the key */
+  for (h in CVM.hold) {
+    any = true;
+    break;
+  }
+  h = any && CVM.hold[cvKey(id, c)];
   if (h) {
     b.x = h.x;
     b.y = h.y;
