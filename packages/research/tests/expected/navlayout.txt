@@ -1,5 +1,5 @@
 wide nav-land side-on side 0,0,260,900 main left 260
-tree ScratchScratch notes emptyWorkspaces▾Test topic currentCanvas▾Pages 2 pages▾Parent page▾Child pageMain canvas sectionSpace section▾Sections 1 not on a pageLoose table Tab
+tree InboxNotes emptyWorkspaces▾Test topic currentCanvas▾Pages 2 pages▾Parent page▾Child pageMain canvas sectionSpace section▾Sections 1 not on a pageLoose table Table▾ViewsOv
 here Canvas
 after open page: here Child page | crumb You are here: Test topic › Parent page › Child page
 collapsed parent hides child true
