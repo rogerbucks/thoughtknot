@@ -9,5 +9,6 @@
 - a link can be edited later, and removed with Undo
 - dragging one dot onto another links them
 - an element marked as fine on its own is set aside
+- the Blocks look lists the same elements, lights up what a picked one touches, and is kept with the page
 - a Kanban page groups its cards by column
 - no sideways scroll on a phone, and no page errors.

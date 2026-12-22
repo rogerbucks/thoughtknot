@@ -116,13 +116,25 @@ function grRows(groups, shut, cols) {
   }
   return out;
 }
-/* W: the width there is. shut: collapsed groups. gap: the height an opened highway needs, and which one it is. */
-function grLayout(G, roads, W, shut, keep, open) {
+/* blocks: each group as a list (89zo). W: the width there is. shut: collapsed groups. gap: the height an opened highway needs, and which one it is. */
+function grLayout(G, roads, W, shut, keep, open, blocks) {
   var one = W < GR.wide,
     cols = one ? 1 : 2,
     w = one ? Math.min(600, W - 56) : Math.min(GR.max, W / 2 - 104),
     groups = grOrder(G.list, roads, cols),
-    out = { W: W, one: one, w: w, dots: {}, box: {}, place: {}, fold: {}, mid: [], pan: null },
+    out = {
+      W: W,
+      one: one,
+      w: w,
+      dots: {},
+      box: {},
+      place: {},
+      fold: {},
+      mid: [],
+      pan: null,
+      blocks: blocks,
+      line: {},
+    },
     rows = grRows(groups, shut, cols),
     y = 14;
   rows.forEach(function (row, at) {
@@ -132,7 +144,7 @@ function grLayout(G, roads, W, shut, keep, open) {
               return keep && keep[x];
             })
           : g.ids;
-        return g.gone ? { dots: [], h: 0, w: w } : grSlots(ids, w, W, one, g.wide);
+        return g.gone ? { dots: [], h: 0, w: w } : (blocks ? grLines : grSlots)(ids, w, W, one, g.wide);
       }),
       hgt = Math.max.apply(
         null,
@@ -145,9 +157,12 @@ function grLayout(G, roads, W, shut, keep, open) {
       if (g.gone) return;
       var gw = parts[n].w,
         cx = one ? 8 + w / 2 : gw > w ? W / 2 : n ? W * 0.75 : W * 0.25,
-        top = y + (hgt - parts[n].h) / 2,
+        /* lists in one row share its height; dots sit in the middle of it */
+        tall = blocks ? hgt : parts[n].h,
+        top = y + (hgt - tall) / 2,
         here = {};
-      out.box[g.id] = { x: cx - gw / 2, y: top, w: gw, h: parts[n].h, cx: cx, cy: top + parts[n].h / 2 };
+      out.box[g.id] = { x: cx - gw / 2, y: top, w: gw, h: tall, cx: cx, cy: top + tall / 2 };
+      out.line[g.id] = parts[n].line;
       out.place[g.id] = { row: at, col: n };
       parts[n].dots.forEach(function (d) {
         here[d.id] = 1;

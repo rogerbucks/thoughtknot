@@ -19,7 +19,7 @@ function grRoad(v, L, r, w, lines, marks, pan) {
   lines.append(
     s(
       'g',
-      { class: 'gr-r' + dim },
+      { class: 'gr-r' + dim + (on ? ' on' : '') },
       s('path', { class: 'gr-hw', 'stroke-width': wide, d: 'M' + P + ' ' + mid }),
       in1 ? grHead(w.s, w.u, wide) : null,
       in2 ? grHead(w.e, w.v, wide) : null,

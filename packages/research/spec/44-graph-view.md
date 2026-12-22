@@ -32,6 +32,13 @@ Grouping follows modularity (Newman, 2004). It is a method from network research
   150 elements starts collapsed.
 - On a narrow screen the groups stand in one column, and nothing scrolls sideways.
 
+## Two looks
+
+- **Graph**, the first one, draws each element as a dot with its links.
+- **Blocks** lists each group's elements by name, one line each, best-linked first. It suits reading and research. Links
+  inside a group are not drawn. Pressing an element lights up the lines and the highways it touches.
+- Both looks share the groups, the highways, the card and linking by hand. The choice is part of the page's recipe.
+
 Groups, highways and places are worked out from the page each time. They are never saved.
 
 ## Pressing things

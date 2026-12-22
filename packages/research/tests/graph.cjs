@@ -192,6 +192,23 @@ const LINKS = [
   await press('.gr-card button:text-is("Fine on its own")');
   console.log('set aside', JSON.stringify(await all('.gr-ti')), '|', await text('.gr-bar [role=status]'));
 
+  // the Blocks look: the same groups as lists, kept with the page
+  await press('[data-k="look:Blocks"]');
+  await p.waitForSelector('.gr-map.blocks');
+  const kept = () =>
+    p.evaluate(() => JSON.stringify(Object.values(__store.recipes).map((x) => x.settings || x.set || x)));
+  console.log('blocks', JSON.stringify(await all('.gr-n text')), '| kept', (await kept()).includes('"look":"blocks"'));
+  await press('[data-k="n:a3"]');
+  console.log('lit lines', await p.locator('.gr-n.hit').count(), 'lit highways', await p.locator('.gr-r.on').count());
+  await press('[data-k="f:hub:b1"]');
+  console.log('collapsed list keeps what is lit', await p.locator('.gr-n').count());
+  await press('[data-k="f:hub:b1"]');
+  await p.keyboard.press('Escape');
+  await settle(p);
+  await press('[data-k="look:Graph"]');
+  await p.waitForSelector('.gr-map:not(.blocks)');
+  console.log('back to dots', await p.locator('.gr-n').count());
+
   await open('p3');
   console.log('Kanban', JSON.stringify(await all('.gr-ti')), await p.locator('.gr-n').count());
   await p.setViewportSize({ width: 390, height: 844 });

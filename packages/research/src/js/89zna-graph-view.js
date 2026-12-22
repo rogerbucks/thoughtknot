@@ -66,7 +66,7 @@ function grModel(pg) {
       keep[l.a] = keep[l.b] = 1;
     });
   }
-  return { pg: pg, C: C, G: G, by: by, roads: roads, road: road, keep: keep, st: st };
+  return { pg: pg, C: C, G: G, by: by, roads: roads, road: road, keep: keep, st: st, blocks: grBlocks(pg.id) };
 }
 function graphView(pg) {
   var pic = h('div', { class: 'gr-pic' }),
@@ -120,6 +120,7 @@ function grShow2(v) {
         (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
     }),
     h('span', { class: 'sp' }),
+    M.C.els.length ? grLooks(v) : null,
     all > 1
       ? h('button', {
           type: 'button',
@@ -166,7 +167,7 @@ function grMove(v, key) {
     open.h = pan.offsetHeight || 90 + M.road.links.length * 40;
     pan.style.visibility = '';
   }
-  var to = grLayout(M.G, M.roads, v.w, st.shut, M.keep, open),
+  var to = grLayout(M.G, M.roads, v.w, st.shut, M.keep, open, M.blocks),
     was = st.was;
   st.was = to;
   cancelAnimationFrame(v.raf);
@@ -235,7 +236,7 @@ function grPaint(v, L, pan) {
       return L.dots[id] || L.fold[id];
     },
     svg = s('svg', {
-      class: 'gr-map',
+      class: 'gr-map' + (L.blocks ? ' blocks' : ''),
       viewBox: '0 0 ' + L.W + ' ' + L.H,
       width: L.W,
       height: L.H,
@@ -254,7 +255,8 @@ function grPaint(v, L, pan) {
     way[r.k] = grWay(r, L, d > 1 ? far++ : 0);
     grRoad(v, L, r, way[r.k], lines, marks, pan);
   });
-  M.C.links.forEach(function (l) {
+  /* a list shows its links by lighting up lines and highways */
+  (L.blocks ? [] : M.C.links).forEach(function (l) {
     var a = M.G.of[l.a],
       b = M.G.of[l.b],
       on = st.sel ? l.a === st.sel || l.b === st.sel : a !== b && st.road === grKey(a, b);
@@ -277,7 +279,7 @@ function grPaint(v, L, pan) {
   M.G.list.forEach(function (g, n) {
     grName(v, L, g, svg);
     g.ids.forEach(function (id) {
-      if (L.dots[id]) svg.append(grDot(v, M.C.by[id], L.dots[id], g.lone ? -1 : n % 6));
+      if (L.dots[id]) svg.append(grDot(v, L, M.C.by[id], L.dots[id], g.lone ? -1 : n % 6));
     });
   });
   svg.append(marks);
@@ -305,7 +307,7 @@ function grBox(v, L, g, n) {
       },
     );
   if (M.st.group === g.id) e.setAttribute('aria-pressed', 'true');
-  e.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 40 }));
+  e.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: L.blocks ? 14 : 40 }));
   return e;
 }
 function grTitle(t, max) {
@@ -351,12 +353,12 @@ function grName(v, L, g, svg) {
   );
   svg.append(t);
 }
-function grDot(v, e, p, n) {
+function grDot(v, L, e, p, n) {
   var M = v.M,
     deg = M.G.deg[e.id] || 0,
     r = deg ? 6 + Math.min(8, deg * 0.9) : 6.5,
     on = M.st.sel === e.id,
-    lines = grWrap(e.name, 18),
+    lines = L.blocks ? [trunc(e.name, Math.floor((L.line[M.G.of[e.id]] - 44) / 7.2))] : grWrap(e.name, 18),
     /* a name cut short on the map is read out as it is shown, so speech control can press it; the card has it whole */
     shown = lines.join(' '),
     g = grBtn(
@@ -371,6 +373,7 @@ function grDot(v, e, p, n) {
       },
     );
   if (on) g.setAttribute('aria-pressed', 'true');
+  if (L.blocks) return grLine(g, p, L.line[M.G.of[e.id]], lines[0]);
   g.append(
     s('rect', { class: 'gr-hit', x: p[0] - 58, y: p[1] - 18, width: 116, height: GR.row - 8 }),
     s('circle', { cx: p[0], cy: p[1], r: r }),

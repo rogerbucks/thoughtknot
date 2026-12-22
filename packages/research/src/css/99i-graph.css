@@ -44,3 +44,7 @@
 .gr :is(.gr-props,.gr-to) :is(input,textarea){display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font:inherit;font-size:16px}
 .gr-props .row{flex-wrap:wrap}.gr-props summary{padding:10px 0;cursor:pointer}.gr [aria-pressed=true].btn{border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link);color:var(--link)}
 .gr-to .gr-go b,.gr-to .gr-go span{display:block}
+.gr-seg{display:flex}.gr-seg .btn{border-radius:0;margin:0}.gr-seg .btn:first-child{border-radius:8px 0 0 8px}.gr-seg .btn:last-child{border-radius:0 8px 8px 0;margin-left:-1px}
+.blocks .gr-g:not(.lone) rect{fill:color-mix(in srgb,var(--gt) 5%,var(--panel))}.blocks .gr-lb{font-size:14px}.blocks .gr-r.on .gr-hw,.blocks .gr-r.on .gr-tip{stroke:var(--link)}.blocks .gr-r.on .gr-hw{fill:none}.blocks .gr-r.on .gr-tip{fill:var(--link)}
+.blocks .gr-n:hover .gr-line{fill:var(--linkbg)!important}.blocks .gr-n.hit .gr-line{fill:color-mix(in srgb,var(--link) 16%,var(--panel))!important}.blocks .gr-n.on .gr-line{fill:var(--linkbg)!important;stroke:var(--link)!important;stroke-width:2}.blocks .gr-n text{stroke:none}
+.blocks .gr-n:focus-visible .gr-line{stroke:var(--link)!important;stroke-width:3}
