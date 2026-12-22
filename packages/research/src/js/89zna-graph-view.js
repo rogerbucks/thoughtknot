@@ -13,6 +13,8 @@ regView('graph', {
 });
 function grState(pid) {
   return (GRS[pid] = GRS[pid] || {
+    zoom: 'page',
+    centre: '',
     shut: {},
     sel: '',
     road: '',
@@ -30,9 +32,10 @@ function grAlone(pid) {
 }
 /* everything one drawing needs, worked out once per redraw */
 function grModel(pg) {
-  var C = pageContents(pg.id),
-    st = grState(pg.id),
-    G = graphGroups(C, grAlone(pg.id)),
+  var st = grState(pg.id),
+    scene = grScene(pg, st),
+    C = scene.C,
+    G = scene.G,
     roads = graphRoads(C, G),
     by = {};
   G.list.forEach(function (g) {
@@ -70,6 +73,7 @@ function graphView(pg) {
     act = document.activeElement,
     old = GR_LIVE && GR_LIVE.pg.id === pg.id && GR_LIVE.root.contains(act) ? act.getAttribute('data-k') : '';
   GR_LIVE = v;
+  grZoomWheel(v);
   grShow(v);
   /* the width is only known once the view is on the page */
   if (typeof ResizeObserver === 'function')
@@ -102,6 +106,7 @@ function grShow2(v) {
       return st.shut[g.id];
     }).length;
   v.bar.replaceChildren(
+    grZoomBar(v),
     h('span', {
       class: 'small mute',
       role: 'status',
@@ -207,13 +212,16 @@ function grPick(v, what, id) {
 UI_ESC.push(function () {
   if (S.view !== 'pages' || pmodeOf(S.page) !== 'graph') return false;
   var st = GRS[S.page];
-  if (!st || !(st.sel || st.road || st.group)) return false;
+  var idea = st && st.zoom === 'idea';
+  if (!st || !(st.sel || st.road || st.group || idea)) return false;
   grSettle();
   if (st.aim || st.made || st.edit) {
     grAim(st, '');
     render();
     return true;
   }
+  /* one idea is always picked, so letting go of it steps back to the page */
+  if (idea && !st.road && !st.group) st.zoom = 'page';
   st.sel = st.road = st.group = '';
   render();
   return true;
@@ -291,7 +299,7 @@ function grBox(v, L, g, n) {
         return M.keep[x];
       }),
     e = grBtn(
-      'gr-g' + (g.lone ? ' lone' : ' c' + (n % 6)) + (off ? ' dim' : ''),
+      'gr-g' + (g.lone ? ' lone' : ' c' + (n % 6)) + (g.page ? ' page' : '') + (off ? ' dim' : ''),
       'g:' + g.id,
       g.name + ', ' + nOf(g.ids.length, 'element', 'elements'),
       function () {
@@ -299,7 +307,7 @@ function grBox(v, L, g, n) {
       },
     );
   if (M.st.group === g.id) e.setAttribute('aria-pressed', 'true');
-  e.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: L.blocks ? 14 : 40 }));
+  e.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: L.blocks || g.page ? 14 : 40 }));
   return e;
 }
 function grTitle(t, max) {
@@ -327,7 +335,9 @@ function grName(v, L, g, svg) {
         'gr-su',
         b.cx,
         b.y + 44,
-        nOf(g.ids.length, 'element', 'elements') + (g.lone ? ', nothing links here' : ''),
+        (g.page ? g.sub + ', ' : '') +
+          nOf(g.ids.length, 'element', 'elements') +
+          (g.lone ? ', ' + (g.sub ? 'on no page' : 'nothing links here') : ''),
       ),
     ),
   );

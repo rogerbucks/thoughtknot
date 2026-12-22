@@ -49,3 +49,6 @@
 .blocks .gr-n:hover .gr-line{fill:var(--linkbg)!important}.blocks .gr-n.hit .gr-line{fill:color-mix(in srgb,var(--link) 16%,var(--panel))!important}.blocks .gr-n.on .gr-line{fill:var(--linkbg)!important;stroke:var(--link)!important;stroke-width:2}.blocks .gr-n text{stroke:none}
 .blocks .gr-n:focus-visible .gr-line{stroke:var(--link)!important;stroke-width:3}
 .gr-found{max-height:52vh;overflow:auto;overscroll-behavior:contain}
+.gr-bar{flex-wrap:wrap}.gr-seg.gr-zoom .btn{margin-left:-1px}.gr-step{min-width:36px;font-weight:600}.gr-step[aria-disabled]{opacity:.45}
+.gr-g.page rect{stroke-width:2.5;fill:color-mix(in srgb,var(--gt) 4%,var(--panel))}
+@media (max-width:760px){.gr-zoom .btn:not(.gr-step,[aria-pressed=true]){display:none}.gr-step{min-width:44px}}

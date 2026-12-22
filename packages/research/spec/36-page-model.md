@@ -20,7 +20,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | Term | Meaning |
 | --- | --- |
 | Workspace | One research subject. The only word the interface uses for it. |
-| Map | The workspace's Graph view: pages, themes and key items as nodes, with clusters to open. It does not show every element. |
+| Map | The Graph view at its Whole workspace step: each page as a group, with its elements and the links between pages (spec/44). |
 | Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. |
 | Inbox | A built-in private workspace per person for captures and notes not filed yet. |
 | Representation | Another form of an element, such as the words in an image, alt text, recognised ink text or layout boxes. |

@@ -120,7 +120,8 @@ function grCard(v) {
     st = M.st;
   if (st.sel) return grCardEl(v, M.C.by[st.sel]);
   if (M.road) return grCardRoad(v);
-  if (st.group) return grCardGroup(v, M.by[st.group]);
+  if (st.group) return (M.by[st.group].page ? grCardOther : grCardGroup)(v, M.by[st.group]);
+  if (st.zoom === 'out' || st.zoom === 'all') return grCardFar(v);
   return grCardPage(v);
 }
 function grList(rows) {
@@ -220,7 +221,9 @@ function grCardGroup(v, g) {
     return [
       h('h3', { text: g.name }),
       h('p', {
-        text: 'Nothing on this page links to these yet. Each one is either a gap in your research, or fine on its own.',
+        text: g.sub
+          ? 'No page holds these. Link one to an element, or place it on a page.'
+          : 'Nothing on this page links to these yet. Each one is either a gap in your research, or fine on its own.',
       }),
     ].concat(
       g.ids.map(function (id) {
@@ -312,9 +315,9 @@ function grSetAlone(v, list, msg) {
 function grAside(v) {
   var M = v.M;
   return h(
-    'details',
+    'div',
     null,
-    h('summary', { text: 'Fine on their own (' + M.G.alone.length + ')' }),
+    h('h3', { text: 'Fine on their own' }),
     grList(
       M.G.alone.map(function (id) {
         return h(

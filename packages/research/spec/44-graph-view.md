@@ -50,6 +50,26 @@ Groups, highways and places are worked out from the page each time. They are nev
 - **Nothing.** The card says how the groups were made. It lists the sub-pages and the links out of the page.
 - The same press again, or Escape, lets go.
 
+## Zoom steps
+
+Four steps change how much Graph shows. From left to right they are:
+
+1. **Whole workspace.** Every page is a group, and elements on no page have a group of their own. An element on several
+   pages shows on the first one.
+2. **One step out.** This page keeps its groups. The page above, its sub-pages and every page with a linked element are
+   one group each.
+3. **This page.** Graph starts here.
+4. **One idea.** One element, with the groups it touches. Each group shows all its elements, and the linked ones are lit.
+
+- **Plus** goes right and closer. **Minus** goes left and shows more. A pinch on a trackpad, or Ctrl and the wheel, takes
+  one step.
+- A group opens and folds in place, and the step stays the same.
+- Everything else works in every step: the two looks, the highways, the cards and linking.
+- A page's card opens that page. "Fine on its own" is a choice about this page, so only the two near steps offer it.
+- In One idea, pressing another element moves there. Escape goes back to This page.
+- On a phone, the bar shows minus, the name of the step and plus.
+- The step is not saved. It stays while the app is open.
+
 ## Linking two elements
 
 1. **Drag one dot onto another**, or press **Link to** on an element's card. On a phone, use Link to.

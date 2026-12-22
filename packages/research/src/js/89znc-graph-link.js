@@ -166,11 +166,15 @@ function grDrag(v, L, svg) {
 /* ---------- an element nothing links to ---------- */
 function grLone(v, e, bare) {
   var M = v.M,
-    st = M.st;
+    st = M.st,
+    /* what is fine on its own is said for this page, so only a near step offers it */
+    far = st.zoom === 'all' || st.zoom === 'out';
   return h(
     'div',
     { class: 'gr-lone' },
-    bare ? h('p', { text: 'Nothing on this page links to it yet.' }) : h('b', { text: e.full }),
+    bare
+      ? h('p', { text: far ? 'Nothing shown here links to it yet.' : 'Nothing on this page links to it yet.' })
+      : h('b', { text: e.full }),
     bare || !e.text || e.text === e.full ? null : h('p', { class: 'small', text: e.text }),
     h(
       'div',
@@ -182,9 +186,11 @@ function grLone(v, e, bare) {
             grFindFocus(v);
           })
         : null,
-      btn('Fine on its own', function () {
-        grSetAlone(v, grAlone(M.pg.id).concat(e.id), 'Marked as fine on its own.');
-      }),
+      far
+        ? null
+        : btn('Fine on its own', function () {
+            grSetAlone(v, grAlone(M.pg.id).concat(e.id), 'Marked as fine on its own.');
+          }),
     ),
     st.aim === e.id && !bare ? grLinkTo(v, e) : null,
   );
