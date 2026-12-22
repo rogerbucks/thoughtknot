@@ -29,7 +29,7 @@ research app spec standalone is a Requirement with section: "81", slice: 10, lev
 research app spec standalone -> section 81 : part of
 research app spec standalone -> test research app spec standalone : proved by
 
-research app desktop is a Requirement with section: "81", slice: 10, level: should, rule: "The research app should offer to install itself as a Claude desktop app, and once installed it should open capture from a global Alt+Shift+N shortcut and a menu bar item, asking only for the shortcuts and menu-bar permissions."
+research app desktop is a Requirement with section: "81", slice: 10, level: should, rule: "The research app should offer to install itself as a Claude desktop app, and once installed it should open capture from a global Alt+Shift+N shortcut and a menu bar item, asking only for the shortcuts, menu-bar and full-access permissions. It uses full access only to sync the vault folder the owner names."
 research app desktop -> section 81 : part of
 research app desktop -> test research app desktop : proved by
 
@@ -52,7 +52,7 @@ research app obsidian plugin -> test research app obsidian plugin : proved by
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app spec standalone is a Test with proves: "no file of the research app spec names a work stream, a source module, a repository path or a pull request", file: packages/research/test/app.test.js, where: repo, status: written
-test research app desktop is a Test with proves: "the research app page asks for only the shortcuts and menu-bar desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: written
+test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: written
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: packages/research/test/app.test.js, where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
 test research app own requirements is a Test with proves: "the research app embeds every section 81 requirement with its tests, their status and a link to propose a change", file: packages/research/test/app.test.js, where: repo, status: written
