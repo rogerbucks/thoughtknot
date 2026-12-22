@@ -88,9 +88,9 @@ const fs = require('fs');
     await p.evaluate(() => [...document.querySelectorAll('#cfMore, .cf-toolbtn')].every((e) => !e.offsetWidth)),
   );
   await p.keyboard.press('n');
-  await p.waitForSelector('#view .drag.editing');
+  await p.waitForSelector('#tkNote.tk-npfresh');
   console.log('N adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
-  await p.waitForSelector('#view [contenteditable="true"]');
+  await p.waitForSelector('#tkNote.tk-npfresh [contenteditable="true"]:focus');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('#view svg.board .drag').length === 3);
 

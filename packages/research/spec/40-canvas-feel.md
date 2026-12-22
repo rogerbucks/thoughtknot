@@ -160,7 +160,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   that note's menu, and on empty space it is the tools.
 - The menu stays when the button comes up. No note is added and nothing is selected by that release.
 - A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
-- A held press does nothing extra while a drawing tool or a link is on, or while a note is open for typing.
+- A held press does nothing extra while a drawing tool, Lasso or a link is on, or while a note is open for typing.
+- A redraw during a press, such as a change by someone else, does not end the drag that follows.
 
 ## Adding ideas fast
 
@@ -170,8 +171,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   nothing.
 - **A click on empty canvas adds nothing.** It only clears what is selected. A tap on a phone does the
   same. There, Note comes first in Tools, and is in the ring a long press opens.
-- **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
-  change with one Undo. A note left without a word is never saved.
+- **A new note opens for typing and drawing at once**, in the editor ([47](47-note-pieces.md)). It waits for no save. It is saved with its words when the typing ends, as one
+  change with one Undo. A note left without a word is never saved, unless it holds a piece ([47](47-note-pieces.md)).
 - **A save that fails gives the words back.** A window shows them, with Save again.
 - **The link dot makes the next note.** A tap on it opens a new note beside the first, already linked. A drag to empty
   space opens it there. The note and its link are one change.

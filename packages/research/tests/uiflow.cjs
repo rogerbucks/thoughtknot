@@ -167,10 +167,10 @@ const fs = require('fs');
   await tap(EMPTY);
   console.log('a tap that closes Tools adds nothing', !(await has('#tkStrip')), (await kinds('note')) - n0);
   await tap(EMPTY);
-  console.log('the next tap adds nothing either', await p.$$eval('#view .drag.editing', (x) => x.length));
+  console.log('the next tap adds nothing either', await p.$$eval('#tkNote.tk-npfresh', (x) => x.length));
   await tool('Note');
-  console.log('Note in Tools adds one', await p.$$eval('#view .drag.editing', (x) => x.length));
-  await tap(await spot('#tkToolsBtn'));
+  console.log('Note in Tools adds one', await p.$$eval('#tkNote.tk-npfresh', (x) => x.length));
+  await press('#dlg .dhead button:last-child');
   await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.container === 'c0').length === n, n0);
   console.log('left without a word, it is not kept', (await kinds('note')) - n0);
   await tap(EMPTY);
@@ -188,6 +188,8 @@ const fs = require('fs');
       [4, c1[1] - 50],
     ];
   await touch('touchStart', [loop[0]]);
+  // a slow start is still a lasso: with it on, a finger held still opens no tool ring
+  await settle(p);
   for (let i = 1; i < loop.length; i++)
     for (let k = 1; k <= 6; k++)
       await touch('touchMove', [

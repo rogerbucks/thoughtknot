@@ -91,7 +91,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
 
 - Every place that has open .Plan actions shows a badge with the count (☐ n): pages in the Pages tree and the Navigator, the open page's header (always, with 0), table and list rows, elements in the Navigator and boxes on the board, and the current workspace in the Navigator. Other workspaces show their open count, read-only.
 - A page's count includes actions on that page, on an ancestor with "include subpages", on a range that holds it and on a saved filter that matches it. An element's count includes actions on any row that shows it, and a row's count includes actions on its element.
-- Clicking a badge lists the actions that cover the place, each with Edit and Done, plus **Add action here** (attached to that place) and **Open in .Plan** (the .Plan view filtered to that place). Rows have **+ action**. Item, note, group and container dialogs show a ".Plan here" block under comments.
+- A place whose cards are all done shows a green badge (☑ n) instead, so the way back to them stays. Cards that an element shares with others count too (spec/06).
+- Clicking a badge lists the actions that cover the place, each with Open card, Edit and Done, plus **Add action here** (attached to that place) and **Open in .Plan** (the .Plan view filtered to that place). Rows have **+ action**. Item, note, group and container dialogs show a ".Plan here" block under comments.
 - With a Navigator filter typed, the Pages section offers **Add action for these n pages**, which saves the filter on the action.
 - Claude's `add_plan` tool takes an optional page (name, with subpages), item (name or code) or workspace flag, and refuses an unknown page or item.
 - Badges are buttons with an accessible name that says the count and place (WAI-ARIA button pattern); on the board they are drawn in the box and the box dialog carries the actions.

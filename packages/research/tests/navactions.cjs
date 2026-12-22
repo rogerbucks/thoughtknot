@@ -105,10 +105,14 @@ const fs = require('fs');
   await p.focus('#sidebody .trow[data-key="p:p3"] a');
   await p.keyboard.press('Control+x');
   await p.focus('#sidebody .trow[data-key="p:p1"] a');
+  // the message says when a move can be taken back, so Undo waits for the paste's own
+  await p.evaluate(() => (document.querySelector('#toast').textContent = ''));
   await p.keyboard.press('Control+v');
+  await p.waitForFunction(() => /^Moved/.test(document.querySelector('#toast').textContent));
   await settle(p);
   console.log('cut and paste', await order());
   await p.keyboard.press('Control+z');
+  await p.waitForFunction(() => !__store.pages.p3.parent);
   await settle(p);
   console.log('Ctrl+Z', await order());
   // the row menu

@@ -207,7 +207,8 @@ function uiGDown(g, e) {
   /* empty space, one finger: wait to see whether it is a tap, a drag or a swipe */
   var w0 = uiWrapOf(g.svg),
     top = w0 ? w0.getBoundingClientRect().top : 0;
-  g.pend = {
+  g.pend = UIB.pend = {
+    g: g,
     e: e,
     x: e.clientX,
     y: e.clientY,
@@ -216,14 +217,15 @@ function uiGDown(g, e) {
     sel: UIB.down.sel,
     shut: UIB.shut,
   };
-  /* hold still for half a second: the tool ring */
+  /* hold still for half a second: the tool ring. Lasso has none, or a slow start would lose what is being drawn. */
   var mine = g.pend;
-  setTimeout(function () {
-    if (g.pend !== mine) return;
-    g.pend = null;
-    S.skipClick = true;
-    uiRing({ kind: 'board', svg: g.svg, x: mine.x, y: mine.y });
-  }, 550);
+  if (S.btool !== 'lasso')
+    setTimeout(function () {
+      if (g.pend !== mine) return;
+      g.pend = null;
+      S.skipClick = true;
+      uiRing({ kind: 'board', svg: g.svg, x: mine.x, y: mine.y });
+    }, 550);
   e.stopPropagation();
 }
 function uiGMove(g, e) {
@@ -246,6 +248,13 @@ function uiGMove(g, e) {
   if (UIB.swipe) {
     UIB.swipe.ly = e.clientY;
     return;
+  }
+  /* a redraw between the press and the first move made a new canvas: the drag goes on there */
+  var held = UIB.pend;
+  if (!g.pend && held && held.e.pointerId === e.pointerId && held.g !== g && held.g.pend === held) {
+    held.g.pend = null;
+    held.g = g;
+    g.pend = held;
   }
   if (!g.pend) return;
   var dx = e.clientX - g.pend.x,

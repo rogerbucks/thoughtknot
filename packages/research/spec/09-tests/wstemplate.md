@@ -1,0 +1,8 @@
+- a workspace saves as a template with its pages, sections, notes, elements and links, and without its to-dos and sources
+- New workspace offers nothing, the ready-made starts and the person's own templates
+- the new workspace has its own ids, keeps its links, references and rules, and every element starts not checked
+- the workspace it came from stays as it was
+- one Undo takes the whole new workspace away
+- a ready-made start gives its pages, with a Kanban for the work, and an empty workspace still works
+- a template can be renamed and removed
+- no page errors.
