@@ -1294,7 +1294,8 @@
   font-size: var(--gn-font-size-s);
 }
 /* On a phone the chip and the docks sit in one sheet at the foot of the drawing, in reach of a thumb (controls_sheet).
-   It lies over the drawing, which keeps its size. It has three heights: a strip, half the drawing, or all of it. */
+   It lies over the drawing, which keeps its size. Shut at first, it has three heights: a strip, half the drawing, or
+   all of it (phone_drawing_first). */
 .thoughtknot-over > .thoughtknot-phone-sheet {
   position: absolute;
   top: var(--thoughtknot-room, 60vh);
@@ -1308,11 +1309,27 @@
   box-shadow: var(--gn-shadow-l);
   transition: height 0.2s ease;
 }
+/* Shut, it is gone, but for a line that must not be missed: a filter's or an exploration's banner, or a status */
+.thoughtknot-over > .thoughtknot-phone-sheet.is-shut {
+  display: none;
+}
+.thoughtknot-over
+  > .thoughtknot-phone-sheet.is-shut:has(
+    .thoughtknot-chip-body
+      > :is(.thoughtknot-untangle, .thoughtknot-type-plugin, [role='status'], [role='alert']):not([hidden], :empty)
+  ) {
+  display: flex;
+}
+.thoughtknot-phone-sheet.is-shut
+  :is(.thoughtknot-phone-sheet-handle, .thoughtknot-phone-sheet-tabs, .thoughtknot-rail, .thoughtknot-dock) {
+  display: none;
+}
 .thoughtknot-phone-sheet.is-peek {
   height: max(7.5rem, calc(0.18 * var(--thoughtknot-room, 60vh)));
 }
+/* on a short drawing half is too little to use, so it rises further, never past the drawing */
 .thoughtknot-phone-sheet.is-half {
-  height: calc(0.5 * var(--thoughtknot-room, 60vh));
+  height: min(max(15rem, calc(0.5 * var(--thoughtknot-room, 60vh))), var(--thoughtknot-room, 60vh));
 }
 .thoughtknot-phone-sheet.is-full {
   height: var(--thoughtknot-room, 60vh);
@@ -1331,6 +1348,10 @@
   gap: var(--gn-space-1);
   padding: 0 var(--gn-space-2);
   border-bottom: 1px solid var(--gn-border);
+}
+/* one tab alone is no choice, so the row waits until something is chosen */
+.thoughtknot-phone-sheet-tabs:has(> .thoughtknot-phone-sheet-tab[hidden]) {
+  display: none;
 }
 .thoughtknot-phone-sheet-tab {
   flex: 1;
@@ -1354,6 +1375,28 @@
   display: flex;
   flex-direction: column;
   gap: var(--gn-space-2);
+}
+/* The types and the ways to show the drawing, at the top of the sheet's controls (type_rail). Buttons wrap, and an open
+   list takes its own row under them, so nothing is cut off by the sheet. */
+.thoughtknot-phone-sheet-pane > .thoughtknot-rail {
+  --thoughtknot-rail-button: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--gn-space-half-1);
+  margin-bottom: var(--gn-space-2);
+}
+.thoughtknot-phone-sheet-pane > .thoughtknot-rail > .thoughtknot-rail-space {
+  flex-direction: row;
+  border: 0;
+  padding: 0;
+}
+.thoughtknot-phone-sheet-pane > .thoughtknot-rail > :is(.thoughtknot-rail-list, .thoughtknot-turn-pad) {
+  position: static;
+  flex: 1 0 100%;
+  order: 1;
+  max-width: 100%;
+  max-height: none;
+  box-shadow: none;
 }
 .thoughtknot-phone-sheet-pane > .thoughtknot-details {
   margin: 0;
@@ -4531,7 +4574,7 @@ body.thoughtknot-easier-reading
   --thoughtknot-sheet: max(7.5rem, 18%);
 }
 .thoughtknot-view:has(.thoughtknot-phone-sheet.is-half) {
-  --thoughtknot-sheet: 50%;
+  --thoughtknot-sheet: min(max(15rem, 50%), 100%);
 }
 /* On a phone the control sheet lies over the foot of the drawing. So the mini-map rides just above it at each of its
    heights, never hidden (Roger, 1 Nov 2026: the mini-map is always visible). The sheet's heights are shares of
@@ -4540,7 +4583,7 @@ body.thoughtknot-easier-reading
   inset-block-end: calc(max(7.5rem, 18%) + var(--gn-space-2));
 }
 .thoughtknot-view:has(.thoughtknot-phone-sheet.is-half) .thoughtknot-mini-map {
-  inset-block-end: calc(50% + var(--gn-space-2));
+  inset-block-end: calc(min(max(15rem, 50%), 100%) + var(--gn-space-2));
 }
 .thoughtknot-stage-mini {
   inline-size: 160px;
