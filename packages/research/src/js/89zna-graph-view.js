@@ -348,6 +348,8 @@ function grDot(v, L, e, p, n) {
         grPick(v, 'sel', e.id);
       },
     );
+  /* ink drawn on the map holds on to the element, as it does in every other view */
+  g.setAttribute('data-id', e.id);
   if (on) g.setAttribute('aria-pressed', 'true');
   if (L.blocks) return grLine(g, p, L.line[M.G.of[e.id]], lines[0]);
   g.append(
