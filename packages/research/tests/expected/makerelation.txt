@@ -8,7 +8,7 @@ k7 can
 menu k1 true
 menu k2 false
 bar Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Make a relation, Delete
-relation a | depends on | b | to | my link | you | From the workshop
+relation a | depends on | b | to | true | my link | you | From the workshop
 comment moved
 line gone true
 drawn as the relation, once 1 | 0

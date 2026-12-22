@@ -28,7 +28,7 @@ const fs = require('fs');
     S.relations = { r1: { topic: 't1', from: 'b', to: 'c', label: 'references', status: 'my link', by: 'you' } };
     S.boardels = {
       n1: { topic: 't1', type: 'note', text: 'An idea', x: 60, y: 60, by: 'you' },
-      k1: link('a', 'b', 'depends on', { arrow: 'to', note: 'From the workshop' }),
+      k1: link('a', 'b', 'depends on', { arrow: 'to', flow: true, note: 'From the workshop' }),
       k2: link('a', 'c', ''),
       k3: link('n1', 'a', 'explains'),
       k4: link('c', 'b', 'references'),
@@ -82,7 +82,7 @@ const fs = require('fs');
     const r = Object.entries(__store.relations).find(([id]) => id !== 'r1');
     return r && Object.assign({ id: r[0] }, r[1]);
   });
-  console.log('relation', [made.from, made.label, made.to, made.arrow, made.status, made.by, made.note].join(' | '));
+  console.log('relation', [made.from, made.label, made.to, made.arrow, made.flow, made.status, made.by, made.note].join(' | '));
   console.log('comment', (await p.evaluate(() => __store.comments.m1.target)) === made.id ? 'moved' : 'lost');
   console.log('line gone', await p.evaluate(() => !__store.boardels.k1));
   console.log(

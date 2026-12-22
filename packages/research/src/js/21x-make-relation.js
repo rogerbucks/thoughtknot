@@ -42,6 +42,8 @@ function mkRelOps(l, id) {
     },
     moved = {};
   if (a) rec.arrow = a;
+  /* a line that shows its flow keeps it as a relation (PR 2977) */
+  if (l.flow === true) rec.flow = true;
   var ops = [opNew('relations', rec.topic, id, rec)];
   (S.cms || []).forEach(function (cm) {
     if (cm.target !== l.id) return;
