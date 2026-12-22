@@ -92,7 +92,17 @@ try {
   function held(c) {
     return (window.__holdRead || []).indexOf(c) >= 0;
   }
+  // window.__failRead lists collections the store refuses to read.
+  function refused(c) {
+    return (window.__failRead || []).indexOf(c) >= 0;
+  }
   function listen(c, fn, err) {
+    if (refused(c)) {
+      setTimeout(function () {
+        if (err) err({ code: 'permission_denied', message: 'not allowed' });
+      });
+      return function () {};
+    }
     if (window.__live >= (window.__subCap || 64)) {
       setTimeout(function () {
         if (err) err({ code: 'resource_exhausted', message: 'too many listeners' });
@@ -218,6 +228,7 @@ try {
           );
         },
         get: function () {
+          if (refused(c)) return Promise.reject({ code: 'permission_denied', message: 'not allowed' });
           return held(c) ? new Promise(function () {}) : Promise.resolve(snapOf(c));
         },
         where: function (f, op, v) {

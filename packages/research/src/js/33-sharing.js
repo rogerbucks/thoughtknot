@@ -49,6 +49,15 @@ function watch(ref,label,next,fail){
  try{off=ref.onSnapshot(next,function(e){if(dead)return;dead=true;SH.subs--;once()})}catch(e){SH.subs--;once();return function(){}}
  return function(){if(dead)return;dead=true;SH.subs--;if(off)off()};
 }
+/* A collection that could not be read, or has not answered, never counts as loaded: the page waits, names it, and
+ refuses saves to it. The console line lets a check of the live app say which one. */
+function storeLog(what,keys,e){try{console.warn('ThoughtKnot store: '+what+' '+keys.map(function(k){return COLL[k]}).join(', ')+(e?': '+(e.message||e.code||e):''))}catch(x){}}
+function storeNote(){
+ var bad=Object.keys(S.storeErr||{}),names=function(l){return l.map(function(k){return COLL[k]}).join(', ')};
+ if(bad.length)return 'Could not read your '+names(bad)+', so they may be missing here. Reload to try again.';
+ if(S.slow&&S.slow.length)return 'Your data may be out of date: the store has not answered yet for your '+names(S.slow)+'.';
+ return '';
+}
 /* not live: named for the person, so a stale view is never silent */
 function stillNote(){var l=Object.keys(SH.still);return l.length?'Not updating live: '+l.join(', ')+'. Reload to see changes made elsewhere.':''}
 /* A save to a collection this page has not read yet has no stored copy to check against. It
@@ -57,12 +66,12 @@ function notLoaded(w){var k=KEYOF[w.c];if(!k||!SH.raw||S.loaded[k])return false;
  return !w.path||w.path.indexOf(pPath(''))===0||w.path.indexOf('shared_')===0}
 gw.guard(function(w){if(notLoaded(w))throw IntegrityError('Your '+w.c+' have not loaded yet, so nothing was saved. Try again in a moment.','stale')});
 /* the mock runtime's scenarios read the listener budget */
-if(window.__calls&&window.__store)window.__subs={live:function(){return SH.subs},still:function(){return Object.keys(SH.still).sort()},ready:function(){return !!SH.ready},slow:function(){return !!S.slow},
+if(window.__calls&&window.__store)window.__subs={live:function(){return SH.subs},still:function(){return Object.keys(SH.still).sort()},ready:function(){return !!SH.ready},slow:function(){return !!(S.slow&&S.slow.length)},
  has:function(c,id){return !!recNow(c,id)},unloaded:function(){return Object.keys(COLL).filter(function(k){return !S.loaded[k]})}};
 /* work that must wait until every collection has loaded */
 SH.wait=[];function whenReady(fn){if(SH.ready)fn();else SH.wait.push(fn)}
 function takeP(k,snap,done){var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
- if(!S.loaded[k]){S.loaded[k]=1;done()}else if(echoOnly(k,was))return;render()}
+ if(!S.loaded[k]){S.loaded[k]=1;done(k)}else if(echoOnly(k,was))return;render()}
 function takeS(k,snap){SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render()}
 /* The app-wide shared area is read by the owner and the app's Editors only (spec/37). Every shared record belongs
  to a shared workspace or its stub, so the other shared collections are followed only once one exists. */
@@ -83,10 +92,11 @@ function startStores(db){
  }).then(function(r){
   S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');
   SH.raw=db;S.db=scopedDb(db);
-  var slow=setTimeout(function(){S.slow=true;render()},10000),n=0,total=Object.keys(COLL).length;
-  function done(){n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput();SH.wait.splice(0).forEach(function(f){f()})}}
+  /* after 10 s the banner and the console name each collection still unread, for a check of the live app */
+  var slow=setTimeout(function(){S.slow=Object.keys(COLL).filter(function(k){return !S.loaded[k]});storeLog('no answer yet from',S.slow);render()},10000),n=0,total=Object.keys(COLL).length;
+  function done(k){if(S.slow)S.slow=S.slow.filter(function(x){return x!==k});if(S.storeErr)delete S.storeErr[k];n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput();SH.wait.splice(0).forEach(function(f){f()})}}
   /* your own records first, so they always get a live listener */
-  Object.keys(COLL).forEach(function(k){watch(db.collection(pPath(COLL[k])),COLL[k],function(snap){takeP(k,snap,done)},function(){toast('Could not read your '+COLL[k]+'.')})});
+  Object.keys(COLL).forEach(function(k){watch(db.collection(pPath(COLL[k])),COLL[k],function(snap){takeP(k,snap,done)},function(e){S.storeErr=S.storeErr||{};S.storeErr[k]=1;storeLog('could not read',[k],e);toast('Could not read your '+COLL[k]+'.');render()})});
   if(SH.owner||SH.editor)watchShared(db);
   readLegacy();
   listenInput();nsStart();

@@ -55,9 +55,13 @@ const SEED =
   p = await open(() => {
     window.__holdRead = ['highlights'];
   });
-  await p.waitForFunction(() => /store has not answered/.test(document.querySelector('#banner').textContent), null, {
-    timeout: 20000,
-  });
+  await p.waitForFunction(
+    () => /store has not answered yet for your highlights/.test(document.querySelector('#banner').textContent),
+    null,
+    {
+      timeout: 20000,
+    },
+  );
   console.log('held', JSON.stringify(await state(p)));
   const said = await p.evaluate(() =>
     __gw.gw.put('highlights', 'h1', { topic: 't1', text: 'stale' }).then(
@@ -67,6 +71,24 @@ const SEED =
   );
   console.log('save while unread:', said);
   console.log('stored copy kept:', await p.evaluate(() => __store.highlights.h1.text));
+  await p.close();
+
+  // a collection the store refuses: never counted as loaded, named on the page, and saves to it are refused
+  p = await open(() => {
+    window.__failRead = ['highlights'];
+  });
+  await p.waitForFunction(() => /Could not read your highlights/.test(document.querySelector('#banner').textContent));
+  await settle(p);
+  console.log('refused', JSON.stringify(await state(p)));
+  console.log(
+    'save while refused:',
+    await p.evaluate(() =>
+      __gw.gw.put('highlights', 'h1', { topic: 't1', text: 'stale' }).then(
+        () => 'saved',
+        (e) => e.message,
+      ),
+    ),
+  );
   await p.close();
 
   console.log('errors', errs.length ? errs : 'none');

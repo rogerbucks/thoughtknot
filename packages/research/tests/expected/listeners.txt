@@ -6,4 +6,6 @@ cap 20 says not live: true
 held {"ready":false,"slow":true,"unloaded":"marks","highlight":false,"underCap":true}
 save while unread: Your highlights have not loaded yet, so nothing was saved. Try again in a moment.
 stored copy kept: kept
+refused {"ready":false,"slow":false,"unloaded":"marks","highlight":false,"underCap":true}
+save while refused: Your highlights have not loaded yet, so nothing was saved. Try again in a moment.
 errors none
