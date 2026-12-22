@@ -32,6 +32,8 @@ A stroke is not kept as a place on the screen. It is kept by what it was drawn o
 - **Changed words.** When the words are gone the ink does not show. It comes back if they do.
 - **Highlighter in the reader** makes one of the document's own highlights, so it is listed there and can become a claim.
 - **Eraser.** A line along words loses the words that are rubbed. A ring round several items lets go of the one that is rubbed. Undo in the drawing bar takes back an erase as well as a stroke.
+- **Taking an item off a page** takes its ink out of sight with it. The ink stays on the item, so both are back with Undo,
+  or when the item is put on a page again.
 - **Deleting an item** takes its ink with it. One Undo brings both back.
 
 **How it is stored.** The strokes are the ones of spec/14, in the container `~ink`, with `at`: what they hold on to, the view and the page. Points are parts of that thing's own frame.

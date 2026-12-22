@@ -35,10 +35,12 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   // ---------- on a canvas ----------
   await p.pen();
   /* a place on the canvas, on the screen */
-  const o = await p.evaluate(() => {
-    const m = document.querySelector('#view svg.board').getScreenCTM();
-    return [m.e, m.f];
-  });
+  const corner = () =>
+    p.evaluate(() => {
+      const m = document.querySelector('#view svg.board').getScreenCTM();
+      return [m.e, m.f];
+    });
+  let o = await corner();
   const at = (x, y) => [o[0] + x, o[1] + y];
   await p.draw([at(600, 420), at(660, 380), at(720, 420), at(660, 470), at(602, 424)]);
   await p.draw([at(640, 420), at(680, 424)]);
@@ -83,11 +85,17 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   await p.mode('document');
   const doc = p.locator('#view .tk-docel:has(.inksmall)');
   console.log('in the document:', await doc.count(), 'with', await doc.locator('path.ink').count(), 'strokes');
-  await p.evaluate(() => {
-    const [id] = Object.entries(__store.items).find(([, i]) => i.kind === 'drawing');
-    __ink.open(id);
-  });
-  await p.mode('canvas');
+  await p.click('#tkRail [data-ds]');
+  await p.click('.ds-row .ds-go');
+  await p.waitForSelector('#view svg.board');
+  await settle(p);
+  const talk = (await p.locator('#dlg[open], #tkNote').first().innerText()).includes('Is this the right place?');
+  console.log('its row in Discussions:', await p.locator('.inkglow').count(), 'strokes picked, thread open', talk);
+  await p.keyboard.press('Escape');
+  await settle(p);
+  /* it scrolled the drawing to the middle */
+  o = await corner();
+  await p.hit(...at(500, 560));
   await p.hit(...at(660, 381));
   console.log('one click takes all of it:', await p.locator('.inkglow').count());
   await p.keyboard.press('Delete');
@@ -159,6 +167,11 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
     __emit('boardels');
   });
   await p.mode('canvas');
+  await p.evaluate(() =>
+    document.querySelector('#view path.ink[data-id="k2"]').scrollIntoView({ block: 'center', inline: 'center' }),
+  );
+  await settle(p);
+  o = await corner();
   await p.mouse.move(...at(60, 320));
   await p.mouse.down();
   await p.mouse.move(...at(700, 470), { steps: 5 });

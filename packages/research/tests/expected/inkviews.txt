@@ -13,7 +13,10 @@ picked: Convert: link "move the data" and "agree the budget"
 converted: n3 to n4
 picture: a place on Site plan
 on the canvas too: true
-a note deleted, its ink goes too: 2 then 0
+in the document: 7 strokes, 0 dots | 2 on the note
+note taken off the page: 6 strokes, 0 dots | 2 kept with it
+one Undo: 7 strokes, 0 dots | 2 on the note
+deleted for good, its ink goes too: 0
 one Undo brings both back: 2
 table: ring "Pick a supplier Compare three" in Pick a supplier
 Kanban: a line from Call them to Visit the depot
