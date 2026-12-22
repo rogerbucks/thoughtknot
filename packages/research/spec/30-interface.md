@@ -178,7 +178,7 @@ on screen. Lifting the finger that opened it presses nothing.
 Remove from this page.
 
 **Delete.** Remove from this page is in the element menu, the note ring and the action strip. The Delete key does the
-same on a desktop. It keeps the element and its links ([41](41-finding-things.md)), never asks, and has Undo. For good is
+same on a desktop. It keeps the element and its links ([41](41-finding-things.md)), never asks, and has Undo. Deleting for good is
 in the Pages and elements panel. A picture, a drawing or a group frame is deleted at once, with Undo.
 
 **Highlight and Text colour.** On a plain note, a press uses the chosen colour at once. The colour selector opens with it,
