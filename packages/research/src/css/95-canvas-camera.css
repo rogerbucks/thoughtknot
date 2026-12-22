@@ -6,3 +6,14 @@ body.ui2 #view .mmwrap{position:fixed;right:16px;bottom:72px;z-index:44;backgrou
 body.ui2 .mm{touch-action:none}
 body.ui2 .mm .mmvp{stroke:var(--tk-accent);stroke-width:2;vector-effect:non-scaling-stroke}
 body.ui2 .mm .mmb{stroke-width:1;vector-effect:non-scaling-stroke}
+/* no room for the dock and the zoom on one line (88h): the zoom goes up, and then the minimap and the sign */
+body.ui2 #tkDock{width:max-content}
+body.ui2.tk-tight #tkZoom{bottom:84px}
+body.ui2.tk-tight #view .mmwrap{bottom:142px}
+body.ui2.tk-tight:not(.tk-phone) #tkSign{bottom:142px}
+body.ui2.tk-nomap #view .mmwrap{visibility:hidden}
+body.ui2.tk-phone #view .mmwrap{display:none}
+/* beside the open panel the sign starts at the panel's edge, with its buttons closer */
+body.ui2.tk-tight.tk-browse:not(.tk-phone) #tkSign{left:364px;transform:none;max-width:calc(100vw - 372px)}
+body.ui2.tk-tight.tk-browse.tk-labels:not(.tk-phone) #tkSign{left:528px;max-width:calc(100vw - 536px)}
+body.ui2.tk-tight.tk-browse:not(.tk-phone) #tkSign button{padding:0 6px}

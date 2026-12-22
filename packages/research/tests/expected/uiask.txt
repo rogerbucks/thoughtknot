@@ -17,8 +17,7 @@ colour chosen #4338CA
 a stroke in that colour #4338CA
 selector tabs Grid, Spectrum, Sliders
 a colour from the grid light blue
-Done asks Turn your sketch into notes and links?
-Convert opens the checked preview true
+Done asks nothing true
 the dock is back true
 phone budget {"boardTop":52,"barsShare":14,"reachesBottom":true,"canvasFills":true} true
 Send fits on screen true
