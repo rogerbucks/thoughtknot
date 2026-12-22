@@ -46,6 +46,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   free properties, tags and one provenance log (spec/15).
 - **Kind brings research checks.** An element with a kind (standard, claim, person and so on) joins the research
   checks, trust labels and Master data. An element with no kind is a plain note.
+- **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
+  in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
+  keeps its own trust label, so confirming a parent never confirms its parts.
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.
