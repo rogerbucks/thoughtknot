@@ -95,8 +95,8 @@ function grDegree(links) {
   });
   return d;
 }
-/* Elements that link to each other more than chance would give: start with each on its own, then keep joining the two
-   groups that gain the most (greedy modularity). The same page always gives the same groups. */
+/* Elements that link to each other more than chance would give. Each starts on its own, then the two groups
+   that gain the most are joined, again and again (greedy modularity). The same page always gives the same groups. */
 function grCommunities(ids, links) {
   var m = links.length,
     deg = grDegree(links),
