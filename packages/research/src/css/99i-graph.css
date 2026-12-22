@@ -48,3 +48,4 @@
 .blocks .gr-g:not(.lone) rect{fill:color-mix(in srgb,var(--gt) 5%,var(--panel))}.blocks .gr-lb{font-size:14px}.blocks .gr-r.on .gr-hw,.blocks .gr-r.on .gr-tip{stroke:var(--link)}.blocks .gr-r.on .gr-hw{fill:none}.blocks .gr-r.on .gr-tip{fill:var(--link)}
 .blocks .gr-n:hover .gr-line{fill:var(--linkbg)!important}.blocks .gr-n.hit .gr-line{fill:color-mix(in srgb,var(--link) 16%,var(--panel))!important}.blocks .gr-n.on .gr-line{fill:var(--linkbg)!important;stroke:var(--link)!important;stroke-width:2}.blocks .gr-n text{stroke:none}
 .blocks .gr-n:focus-visible .gr-line{stroke:var(--link)!important;stroke-width:3}
+.gr-found{max-height:52vh;overflow:auto;overscroll-behavior:contain}

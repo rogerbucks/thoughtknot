@@ -28,8 +28,8 @@ Grouping follows modularity (Newman, 2004). It is a method from network research
   for each direction they run. Links with no direction give it no arrow.
 - **Not connected yet.** Elements that nothing on the page links to have a group of their own. A person can link each
   one, or mark it as fine on its own. That choice is part of the page's Graph recipe, and it can be put back.
-- Groups start open. Each one collapses and expands, and one button does all of them. A page with more than
-  150 elements starts collapsed.
+- **Groups start open**, however many elements there are. Nothing is hidden before a person asks. Each group collapses
+  and expands, and one button does all of them.
 - On a narrow screen the groups stand in one column, and nothing scrolls sideways.
 
 ## Two looks
@@ -55,9 +55,10 @@ Groups, highways and places are worked out from the page each time. They are nev
 1. **Drag one dot onto another**, or press **Link to** on an element's card. On a phone, use Link to.
 2. **Link to is a search.** It finds any element in the workspace, whichever page it is on. Every word typed must be in
    the name, the text or the place.
-3. **Before a person types**, it offers up to five likely matches. They share words that few other elements use, and
+3. **Before a person types**, it lists every element, with the likely matches first. They share words that few other elements use, and
    each one says which words. This runs in the app and sends nothing to Claude.
 4. **Only elements not connected yet** narrows the list to those.
+5. **The list is always whole.** It never cuts off with a count or a button. More rows are added as a person scrolls.
 
 Items link to items as a relation. A note links to an item as a note about it. Two notes link when they are on the same
 canvas. Kanban cards are not linked here.
