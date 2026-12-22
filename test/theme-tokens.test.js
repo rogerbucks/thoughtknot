@@ -67,10 +67,13 @@ describe('the interface is styled through the design tokens alone', () => {
       const system = /@media \((?:forced-colors: active|prefers-contrast: more)\) \{[^{}]*\{[^{}]*\}\s*\}/g;
       // and so does Easier reading, a setting's class on the body: it raises the three text-spacing tokens (NEURO-9)
       const easier = /body\.thoughtknot-easier-reading\s+:is\([^{}]*\)\s*\{[^{}]*\}/g;
+      // and so does Arbux type, a setting's class on the body: it gives the two typeface tokens (ES§44, arbux_type)
+      const arbux = /body\.thoughtknot-arbux\s+:is\([^{}]*\)\s*\{[^{}]*\}/g;
       const elsewhere = [
         ...rest
           .replace(system, '')
           .replace(easier, '')
+          .replace(arbux, '')
           .matchAll(/(--gn-[a-z0-9-]+)\s*:/g),
       ].map((m) => m[1]);
       assert.deepEqual(elsewhere, [], 'a token is mapped from the host’s theme in one place');

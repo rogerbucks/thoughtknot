@@ -34,7 +34,7 @@ import { bindViewportEvents } from './viewport-events';
 import { FullScreen } from './full-screen';
 import { Aids } from './viewer-aids';
 import { showProfile } from './profile-shown';
-import { Measuring, viewportSize, zoomSize } from './viewport-size';
+import { Measuring, markZoom, viewportSize, zoomSize } from './viewport-size';
 import { LayoutGlide } from './layout-glide-svg';
 import type { ViewOptions } from './view-options';
 
@@ -363,7 +363,7 @@ export class GraphView extends Lifecycle {
       '--thoughtknot-touch': this.zoom.touchAction(),
       '--thoughtknot-text-scale': String(v.scale / (this.zoom.fitScale() || 1)), // a table's words, fitted at 1 (§15)
     });
-    this.viewport.toggleClass('is-zoomed', this.zoom.zoomedIn());
+    markZoom(this.viewport, v.scale, this.zoom.zoomedIn()); // zoomed in, and the names' optical size (ES§44, arbux_type)
     this.aids.viewChanged(v);
     this.sel.viewChanged(); // the arrow to a selection out of view follows (§25)
     this.edits.place(); // and the editor beside it (§72)

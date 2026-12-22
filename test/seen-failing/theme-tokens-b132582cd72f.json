@@ -1,0 +1,6 @@
+{
+  "file": "test/theme-tokens.test.js",
+  "test": "the interface is styled through the design tokens alone > styles.css defines every design token in its one mapping block, and none anywhere else",
+  "seen_failing_first": false,
+  "evidence": "The test was widened to allow Arbux type's body block (ES§44 arbux_type) to give the two typeface tokens, as Easier reading's gives its three. The block was already there at the parent, giving the tokens only, so the widened test passes there; the change it allows came first, in this PR."
+}

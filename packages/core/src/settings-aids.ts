@@ -66,4 +66,15 @@ export const AID_OPTIONS: Option[] = [
       { value: 'off', name: 'Off' },
     ],
   },
+  {
+    key: 'arbuxType',
+    section: 'Drawing',
+    name: 'Arbux type',
+    sentence:
+      'Draws the graphs and panels in Arbux, a typeface made to stay easy to read as you zoom in and out. Boxes are sized to fit it. Off unless you turn it on.',
+    choices: [
+      { value: 'on', name: 'On' },
+      { value: 'off', name: 'Off' },
+    ],
+  },
 ];

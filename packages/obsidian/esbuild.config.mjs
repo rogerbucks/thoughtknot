@@ -158,6 +158,31 @@ export const vaultCore = {
   },
 };
 
+// Arbux type (editor spec ES§44, arbux_type): the three font subsets in packages/obsidian/fonts, as base64. So main.js
+// carries them. They are decoded on first use, once a window turns Arbux type on.
+const ARBUX_FONTS = {
+  sans: 'ArbuxSans-ThoughtKnot.woff2',
+  sansItalic: 'ArbuxSans-Italic-ThoughtKnot.woff2',
+  mono: 'ArbuxMono-ThoughtKnot.woff2',
+};
+export const arbuxFonts = {
+  name: 'arbux-fonts',
+  setup(build) {
+    build.onResolve({ filter: /^thoughtknot:arbux-fonts$/ }, () => ({ path: 'arbux-fonts', namespace: 'arbux-fonts' }));
+    build.onLoad({ filter: /.*/, namespace: 'arbux-fonts' }, () => {
+      const files = Object.entries(ARBUX_FONTS).map(([k, f]) => [k, join(here, 'fonts', f)]);
+      const parts = files.map(([k, f]) => `${k}: bytes(${JSON.stringify(readFileSync(f).toString('base64'))})`);
+      return {
+        contents:
+          'const bytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));\n' +
+          `let fonts;\nexport function arbuxFonts() {\n  return (fonts ??= { ${parts.join(', ')} });\n}\n`,
+        loader: 'js',
+        watchFiles: files.map(([, f]) => f),
+      };
+    });
+  },
+};
+
 // Exported so scripts/quality-metrics.mjs measures the bundle this build makes, not a copy of its settings.
 export const options = {
   absWorkingDir: here,
@@ -177,7 +202,7 @@ export const options = {
   minifySyntax: true,
   logLevel: 'info',
   write: false,
-  plugins: [layoutWorker, pluginWorker, documentWorker, vaultCore, swapIn],
+  plugins: [layoutWorker, pluginWorker, documentWorker, vaultCore, swapIn, arbuxFonts],
 };
 
 // --watch (npm run dev): rebuild on every save, for installing into a test vault. Only when run, never when imported.

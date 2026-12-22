@@ -10,6 +10,7 @@
 // Host-free. It keeps the newest layouts in memory, up to a size. A host may give it a store of its own, such as the
 // browser's storage or the local store, to keep layouts between sessions.
 import { sha256 } from './ai-digest.ts';
+import { labelFont } from './arbux-type.ts';
 import { drawMarksOf } from './drawing-marks.ts';
 import type { DrawMark } from './drawing-marks.ts';
 import type { DiagramSpace } from './plugin-diagrams.ts';
@@ -47,10 +48,12 @@ export const coreDigest: Digest = async (text) => sha256(text);
 /**
  * The key a layout is saved by: a digest of what is laid out, such as a group's layout source, and the version. A
  * digest no one can match on purpose, so a note cannot be written to show another note's saved drawing. `digest` must
- * be SHA-256, so a key is the same whichever host made it.
+ * be SHA-256, so a key is the same whichever host made it. Labels drawn in another font than the source names
+ * (arbux_type) are laid out to that font's widths, so they are saved apart.
  */
 export async function layoutKey(source: string, digest: Digest = coreDigest): Promise<string> {
-  return `layout:${LAYOUT_CACHE_VERSION}:${await digest(source)}`;
+  const font = labelFont();
+  return `layout:${LAYOUT_CACHE_VERSION}:${font ? `${font}:` : ''}${await digest(source)}`;
 }
 
 /** A saved layout read back, or null when it is not one: broken, changed, or of marks no drawing may hold. */

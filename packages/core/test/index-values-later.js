@@ -91,4 +91,14 @@ export const VALUES_LATER = [
   'boardOutline',
   'boardSvg',
   'readBoard',
+  // Arbux type: the fonts' names, the switch and the optical size for a zoomed drawing (ES§44, arbux_type), 22 Dec 2026
+  'ARBUX_MONO',
+  'ARBUX_SANS',
+  'OPSZ_MAX',
+  'OPSZ_MIN',
+  'UNREADABLE_PX',
+  'arbuxOn',
+  'opticalSize',
+  'useArbux',
+  'zoomedType',
 ];
