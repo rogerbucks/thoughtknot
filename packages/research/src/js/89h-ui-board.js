@@ -39,7 +39,7 @@ function uiTitleOf(b) {
     ? b.o.name
     : b.kind === 'group'
       ? b.o.label || 'Group'
-      : trunc(String(b.o.text || '(empty note)').split('\n')[0], 60);
+      : trunc(String(b.o.text || noWords(b.o)).split('\n')[0], 60);
 }
 /* ---------- a new note where the person tapped, ready to type; one Undo takes it back ---------- */
 function uiNewNote(c, x, y) {

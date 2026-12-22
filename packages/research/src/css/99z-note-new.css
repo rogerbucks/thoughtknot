@@ -1,0 +1,10 @@
+/* The tools of a note while it is typed on the canvas (spec/47) */
+.tk-nnbar{display:flex;gap:2px;padding:0 0 4px;border-bottom:1px solid var(--tk-border)}
+.tk-nntool{flex:1 1 0;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px 0;border:0;border-radius:var(--tk-r-ctl);background:transparent;color:var(--tk-ink);font:500 11px/1.2 var(--tk-font);cursor:pointer}
+.tk-nntool .tk-ic{width:20px;height:20px}
+.tk-nntool:hover,.tk-nntool[aria-pressed="true"]{background:var(--tk-sel);color:var(--tk-seltext)}
+.tk-nntool:focus-visible{outline:2px solid var(--tk-accent);outline-offset:-2px}
+.tk-nn .rich-bar{display:none}
+.tk-nn.tk-nnformat .rich-bar{display:flex}
+/* the sheet keeps its height, so a button is still under the finger when the words are left and their tools go */
+body.nav-port #dlg:has(#tkNote){height:85vh}
