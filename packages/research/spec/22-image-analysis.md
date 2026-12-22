@@ -25,6 +25,16 @@ checked, with where it came from. Only the person's Confirm makes a finding offi
   merge when their distance is under 48. Up to six are kept, each with a share of at least 1 per cent, as `#rrggbb N%`.
 - **Without Claude**, or where it cannot see pictures, only the palette is saved, and the person is told why.
 
+## Many pictures at once
+
+- **Where.** Analyse all pictures here, in the menu of any picture on a canvas that holds more than one. The search box
+  also offers it for the open canvas and for the whole workspace.
+- **Which ones.** Pictures with no findings, and those that changed since they were read. A linked picture whose
+  website is not allowed yet is left out.
+- **While it runs.** Two pictures are read at a time. A line shows how far it is, with Stop. After Stop, the pictures
+  under way finish, and what was read stays.
+- **At the end** one line says how many were read, and why any failed. One Undo takes back every finding it saved.
+
 ## Findings as properties
 
 - Findings are saved on the image record as `props`: sentiment, layout, relations, text, objects, data and palette.

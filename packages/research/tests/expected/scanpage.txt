@@ -1,0 +1,12 @@
+opened ["Typed cover page.","","",""]
+offer 3 pages have no words, so they are probably scanned. Claude can copy out the words. The page pictures are sent to Claude only when you press the button. Read 3 pages with Claude
+sent before the press 0
+read ["Typed cover page.","Scan 300x200 400 555 / Owners sign   here.","Scan 240x100 000 555 / Owners sign   here.",""]
+toast Read 2 of 3 pages. 1 could not be read: page 4 is stored in a way this app cannot open. Save the scan again as a PDF with JPEG pictures.Undo
+marked ["Not checked Claude read these words from the scan.","Not checked Claude read these words from the scan."]
+source ["claude",[2,3],1]
+scan shown 300x200
+undone ["Typed cover page.","","",""] [null,null,1]
+other file That is a different file from the one first added. Choose Old report.pdf.
+kept ["Typed cover page.","Scan 300x200 400 555 / Owners sign   here.","Scan 240x100 000 555 / Owners sign   here.",""]
+errors []

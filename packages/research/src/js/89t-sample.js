@@ -90,11 +90,11 @@ function smpAt(col, row) {
   return { x: 40 + col * 270, y: 60 + row * 110 };
 }
 /* the workspace's own kinds and verbs: a thesis, an assumption and what one rests on */
-function smpModel() {
+function smpModel(more) {
   return {
     kinds: CLAIM_KINDS.map(function (k) {
       return { id: k[0], label: k[1], prefix: k[2], meaning: k[3] };
-    }),
+    }).concat(more || []),
     verbs: ['rests on', 'contradicts'].map(function (v) {
       return { verb: v, inverse: CLAIM_VERBS[v].inverse, meaning: CLAIM_VERBS[v].meaning };
     }),
@@ -117,6 +117,7 @@ function smpItem(x, at) {
     own: true,
     note: x[4] ? '' : x[5],
   };
+  if (x[6]) o.props = x[6];
   if (!x[4]) return o;
   o.conf = { level: x[4], why: x[5], by: 'you', at: at };
   o.verdict = { state: x[1] === 'thesis' ? 'open' : 'held', by: 'you', at: at };
@@ -145,8 +146,9 @@ function smpPageOps(add, id, pg, n) {
   });
 }
 /* every step that makes the sample, as one list: the workspace's id starts the id of everything in it */
-function smpOps(tid, at) {
-  var ops = [],
+function smpOps(tid, at, from) {
+  var smp = from || SMP,
+    ops = [],
     id = function (key) {
       return tid + key;
     },
@@ -154,15 +156,15 @@ function smpOps(tid, at) {
       ops.push(opNew(c, tid, rid, Object.assign(c === 'topics' ? {} : { topic: tid }, o, { createdAt: at })));
     };
   add('topics', tid, {
-    name: SMP.name,
-    w5: SMP.w5,
+    name: smp.name,
+    w5: smp.w5,
     asOf: '',
     rules: [],
     reviewers: [],
-    sample: true,
-    model: smpModel(),
+    sample: smp.id || true,
+    model: smpModel(smp.kinds),
   });
-  SMP.items.forEach(function (x) {
+  smp.items.forEach(function (x) {
     add('items', id(x[0]), smpItem(x, at));
   });
   add('relations', id('rel'), {
@@ -173,10 +175,10 @@ function smpOps(tid, at) {
     by: 'you',
     why: '',
   });
-  SMP.pages.forEach(function (pg, n) {
+  smp.pages.forEach(function (pg, n) {
     smpPageOps(add, id, pg, n);
   });
-  SMP.todos.forEach(function (x, i) {
+  smp.todos.forEach(function (x, i) {
     add('plans', id('todo' + i), {
       action: x[0],
       why: x[1],
@@ -191,9 +193,9 @@ function smpOps(tid, at) {
   add(
     'decisions',
     id('dec'),
-    Object.assign({ status: 'open', chosen: null, why: '', effects: '', by: 'you' }, SMP.decision),
+    Object.assign({ status: 'open', chosen: null, why: '', effects: '', by: 'you' }, smp.decision),
   );
-  add('questions', id('ask'), { text: SMP.question[0], why: SMP.question[1], state: 'open' });
+  add('questions', id('ask'), { text: smp.question[0], why: smp.question[1], state: 'open' });
   add('livelists', id('list'), {
     name: 'Not checked yet',
     scope: 'ws',

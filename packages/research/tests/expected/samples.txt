@@ -1,0 +1,6 @@
+offered ["Choosing a cargo bike / Compare options side by side, then decide","Studying a book / Study a text: its ideas, its words and your doubts"]
+added Sample: a community garden | Sample: choosing a cargo bike | Sample: studying a book
+steps unchanged true
+again adds nothing 3
+pages 3, options Longtail 70,Front box 86,Folding 60, not official true, decided false, links whole true
+errors []

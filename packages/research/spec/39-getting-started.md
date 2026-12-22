@@ -34,6 +34,10 @@ offers them the sample in one card, above the list. It goes when they have a wor
 - **Remove the sample** deletes it with anything the person added to it, after they confirm. It has Undo, and it stays in
   the recycle bin for 30 days.
 
+**More samples.** While the person has the first sample, two more are offered under the steps, and by searching for
+"sample". Choosing a cargo bike compares options side by side. Studying a book collects its ideas, words and doubts.
+They follow the same rules, and adding one does not change the first steps.
+
 If it cannot be saved, a message says so. It names the likely reason: the app was shared to view only.
 
 ## First steps
