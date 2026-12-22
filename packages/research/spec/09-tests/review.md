@@ -2,3 +2,4 @@
 - It gets the backlog, open and high-priority actions first, with place, owner, due date and status.
 - It gets links between notes named by the notes' words, and is told to look for something before calling it missing.
 - A backlog too long to send is cut, and the reviewer is told how many actions were left out.
+- The checks before sharing are called "Ready to share?" in Review, Overview, Rules and Settings, and the old name is gone.

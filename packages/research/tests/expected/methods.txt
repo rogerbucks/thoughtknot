@@ -11,6 +11,6 @@ ai use in use with 0 steps
 ai draft drafted 2 steps as not checked
 ai draft again refused: This method already has steps. The person edits them.
 get_methods [["NIST CSF","lens",0,2,0],["Vendor review","follow",2,3,1],["Onboarding","follow",0,2,0]]
-claude pill Claude: not checked Confirm
+claude pill Claude: not checked ConfirmDiscuss
 in use ["NIST CSF","Vendor review"]
 errors []

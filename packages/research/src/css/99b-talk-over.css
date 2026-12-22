@@ -1,4 +1,4 @@
-/* Other: talk it over (18a) */
+/* Discuss a choice (18a) */
 #tkTalk{box-sizing:border-box;width:min(640px,94vw);max-height:85vh;overflow:auto;padding:16px;border:1px solid var(--tk-border,var(--line));border-radius:var(--tk-r-sheet,18px);background:var(--tk-surface,var(--bg));color:var(--tk-ink,var(--ink))}
 #tkTalk::backdrop{background:rgba(0,0,0,.3)}
 body.tk-phone #tkTalk{inset:auto 0 0;margin:0;width:100%;max-width:none;border-radius:var(--tk-r-sheet) var(--tk-r-sheet) 0 0}

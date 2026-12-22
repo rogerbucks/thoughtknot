@@ -128,6 +128,18 @@ const fs = require('fs'),
     'has done',
     two.json.plans.some((x) => x.status === 'Done'),
   );
+  // the checks before sharing go by one name, and the old one is gone from these views
+  for (const v of ['review', 'overview', 'rules', 'settings']) {
+    await p.evaluate((x) => (location.hash = x), v);
+    await settle(p);
+    console.log(
+      v,
+      await p.evaluate(() => {
+        const text = document.querySelector('#view').textContent;
+        return JSON.stringify([text.includes('Ready to share?'), /\bgates?\b/i.test(text)]);
+      }),
+    );
+  }
   console.log('saved reviews', await p.evaluate(() => Object.keys(window.__store.reviews).length));
   console.log('errors', JSON.stringify(errs));
   await b.close();

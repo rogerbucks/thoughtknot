@@ -65,9 +65,9 @@ function echoOnly(k,was){
  return true}
 function clip(b,px,py){var cx=b.x+b.w/2,cy=b.y+b.h/2,dx=px-cx,dy=py-cy;if(!dx&&!dy)return {x:cx,y:cy};var sx=dx?(b.w/2)/Math.abs(dx):1e9,sy=dy?(b.h/2)/Math.abs(dy):1e9,k=Math.min(sx,sy);return {x:cx+dx*k,y:cy+dy*k}}
 function edgeEl(a,b,label,cls,id){
- var ac={x:a.x+a.w/2,y:a.y+a.h/2},bc={x:b.x+b.w/2,y:b.y+b.h/2},p1=clip(a,bc.x,bc.y),p2=clip(b,ac.x,ac.y);
- var g=s('g',{class:'bedge','data-id':id||''},s('path',{class:'edge '+cls,d:'M'+p1.x+' '+p1.y+' L'+p2.x+' '+p2.y,'marker-end':'url(#ahb)'}));
- if(label){var lx=(p1.x+p2.x)/2,ly=(p1.y+p2.y)/2,lw=Math.max(34,String(label).length*6.4+12);g.append(s('g',{class:'elab'},s('rect',{x:lx-lw/2,y:ly-10,width:lw,height:20,rx:5}),s('text',{x:lx,y:ly+4,'text-anchor':'middle'},label)))}
+ var ln=cvLinkLine(a,b);
+ var g=s('g',{class:'bedge','data-id':id||''},s('path',{class:'edge '+cls,d:ln.d,'marker-end':'url(#ahb)'}));
+ if(label){var lx=ln.x,ly=ln.y,lw=Math.max(34,String(label).length*6.4+12);g.append(s('g',{class:'elab'},s('rect',{x:lx-lw/2,y:ly-10,width:lw,height:20,rx:5}),s('text',{x:lx,y:ly+4,'text-anchor':'middle'},label)))}
  return g;
 }
 function bev(text){S.bev.push({t:now(),text:text});if(S.bev.length>40)S.bev.shift();queueWatch()}
@@ -106,7 +106,10 @@ function boardSvg(c){
   drag={id:id,g:g,b:b,p0:p,dx:p.x-b.x,dy:p.y-b.y,x:b.x,y:b.y,moved:false,edge:hz?hz.getAttribute('data-edge'):'',tol:SNAP*svgScale(svg)};
   if(!drag.edge&&b.kind==='group')drag.mem=leaves(b.o).concat(subGroups(b.o).map(function(x){return x.id})).map(function(m){var mb=boxOf(m,c),mg=svg.querySelector('.drag[data-id="'+m+'"]');return mb&&mg?{id:m,kind:mb.kind,x:mb.x,y:mb.y,g:mg}:null}).filter(Boolean);
   cvDragStart(drag,svg,c);
-  drag.oth=others(drag);S.dragging=true;try{svg.setPointerCapture(e.pointerId)}catch(x){}
+  drag.oth=others(drag);S.dragging=true;
+  /* a second finger makes it a pinch: the box goes back, and the lift is neither a tap nor a drop */
+  S.dropDrag=function(){var d=drag;S.dropDrag=null;drag=null;S.dragging=false;clearGuides(svg);dragHint(null);if(d&&d.moved)render()};
+  try{svg.setPointerCapture(e.pointerId)}catch(x){}
  });
  svg.addEventListener('pointermove',function(e){if(!drag)return;var d=drag,p=svgPt(svg,e),mode=dragMode(e),ddx=p.x-d.p0.x,ddy=p.y-d.p0.y;if(Math.abs(ddx)+Math.abs(ddy)>3)d.moved=true;if(!d.moved)return;
   var b=d.b,r,res;
@@ -122,8 +125,8 @@ function boardSvg(c){
   drawGuides(svg,res.guides,mode==='free'||mode==='copy'||d.many?[]:previewFrames(d.id,{x:x,y:y,w:b.w,h:b.h},c));cvDragLinks(d,c,mode==='copy'?b:{x:x,y:y});dragHint(e,mode);
  });
  svg.addEventListener('pointerup',function(e){
-  if(!drag)return;if(S.ctxTouch){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);return} /* a long-press opened the context menu */
-  var d=drag;drag=null;S.dragging=false;clearGuides(svg);dragHint(null);if(d.moved)S.skipClick=true;
+  if(!drag)return;if(S.ctxTouch){drag=null;S.dropDrag=null;S.dragging=false;clearGuides(svg);dragHint(null);return} /* a long-press opened the context menu */
+  var d=drag;drag=null;S.dropDrag=null;S.dragging=false;clearGuides(svg);dragHint(null);if(d.moved)S.skipClick=true;
   if(!d.moved){S.skipClick=true;if(e.shiftKey||e.metaKey||e.ctrlKey){var mi=S.multi.indexOf(d.id);if(mi>=0)S.multi.splice(mi,1);else S.multi.push(d.id);render();return}
    if(S.connect){clickBox(d.id,c);return}
    var t=now(),lt=S.lastTap;clearTimeout(S.tapT);
@@ -140,7 +143,7 @@ function boardSvg(c){
   if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+b.h/2,c);
   render();
  });
- svg.addEventListener('pointercancel',function(){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);render()});
+ svg.addEventListener('pointercancel',function(){if(drag)S.dropDrag=null;drag=null;S.dragging=false;clearGuides(svg);dragHint(null);render()});
  svg.addEventListener('click',function(e){if(S.skipClick){S.skipClick=false;return}if(!e.target.closest('.drag')&&!e.target.closest('.bedge')&&(S.sel||S.from||S.multi.length)){S.sel='';S.from='';S.multi=[];render()}});
  svg.addEventListener('dblclick',function(e){if(e.target.closest('.drag')||e.target.closest('.bedge')||now()-(S.boxDbl||0)<600)return;var p=svgPt(svg,e);noteForm(null,Math.round(p.x-TW/2),Math.round(p.y-20),c)});
  var wrap=h('div',{class:'boardwrap'+(S.fit?' fit':'')+(S.btool==='pan'?' pantool':'')},svg);var st=h('div',{class:'bstage'},boardBar(c,svg),wrap,S.fit||!boxes.length?null:miniMap(wrap,svg,c));cullFollow(st,svg,c,shown);return st;

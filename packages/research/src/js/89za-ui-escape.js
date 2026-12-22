@@ -16,7 +16,7 @@ function escTaken(t) {
 function escStep() {
   var bd = uiBoard();
   if (bd && inkOn(bd.c)) {
-    /* the strokes stay; Done asks what to do with them */
+    /* the strokes stay */
     drawDone(bd.c);
     return true;
   }
