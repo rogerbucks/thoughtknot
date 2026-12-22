@@ -266,6 +266,9 @@ function sndUrl(a) {
       return sndBytes(x.b64);
     });
     var blob = new Blob(bits, { type: a.type });
+    /* kept as well, so saving it never reads its own address back */
+    SND.blobs = SND.blobs || {};
+    SND.blobs[a.sid] = blob;
     return (SND.urls[a.sid] = URL.createObjectURL(blob));
   });
 }

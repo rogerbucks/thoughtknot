@@ -38,7 +38,15 @@ const CRDT = '@automerge/automerge';
 const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
 const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
 const PDF_LOADER = 'packages/research/src/js/34c-pdf.js'; // fetches its own pdf/ folder only (research app test)
-const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts', PDF_LOADER];
+// reads back only the copy of a PDF the app itself stored as an asset (86b sets file.at), to show its pages in a note
+const PDF_COPY = 'packages/research/src/js/89zzv-note-pdf.js';
+const NETWORK_ALLOWED = [
+  AI_SEND_MODULE,
+  AI_TEST_MODULE,
+  'packages/obsidian/src/outside/outside-link.ts',
+  PDF_LOADER,
+  PDF_COPY,
+];
 const AI_SEND_DIALOG = 'packages/obsidian/src/ai/send-dialog.ts';
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 

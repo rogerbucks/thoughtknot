@@ -146,11 +146,7 @@ function sndSave(id, b) {
   return Promise.all([C && C.use ? C.use('downloads') : null, sndUrl(b.a)])
     .then(function (r) {
       if (!r[0]) throw new Error('Saving files is not available here.');
-      return fetch(r[1])
-        .then(function (x) {
-          return x.blob();
-        })
-        .then(function (blob) {
+      return Promise.resolve((SND.blobs || {})[b.a.sid]).then(function (blob) {
           return r[0].save({ filename: pzName(id, b) + (/mp4/.test(b.a.type) ? '.m4a' : '.webm'), data: blob });
         });
     })
