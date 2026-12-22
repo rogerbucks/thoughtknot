@@ -239,6 +239,9 @@ function uiFill() {
     svg.style.height = '100%';
     return;
   }
+  /* once for each drawing: a redraw that waits for the end of a drag or an edit keeps the same one */
+  if (svg.__room) return;
+  svg.__room = true;
   /* widen the drawing area, not the zoom: the view box grows with the svg, so one unit stays one unit times the zoom */
   var z = bZoom(),
     w = +svg.getAttribute('width'),
@@ -246,9 +249,9 @@ function uiFill() {
     vb = (svg.getAttribute('viewBox') || '').split(' ').map(Number),
     W = Math.max(w, Math.ceil(wrap.clientWidth / z)),
     H = Math.max(hh, Math.ceil(wrap.clientHeight / z));
-  /* on a phone, room on every side, so any note can be moved to the middle of the screen */
-  var px = uiPhone() ? Math.round((wrap.clientWidth * 0.45) / z) : 0,
-    py = uiPhone() ? Math.round((wrap.clientHeight * 0.45) / z) : 0;
+  /* nearly a screen of room on every side, so the canvas never seems to end */
+  var px = Math.round((wrap.clientWidth * 0.9) / z),
+    py = Math.round((wrap.clientHeight * 0.9) / z);
   W += 2 * px;
   H += 2 * py;
   if (W === w && H === hh) return;

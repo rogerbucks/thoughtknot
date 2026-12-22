@@ -103,7 +103,7 @@ function copyBare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;de
 /* ---------- board: resize, fit, inline edit, copy, move to ---------- */
 function resizeTo(id,c,r,edge){var b=boxOf(id,c);if(!b)return Promise.resolve();r={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)};
  /* keep a side the user did not drag automatic: a width drag leaves the height following the text */
- var old=b.kind==='note'?b.o:(layOf(id,c)||{}),f={x:Math.max(0,r.x),y:Math.max(0,r.y),w:/[lr]/.test(edge)?r.w:(old.w||null),h:/[tb]/.test(edge)?r.h:(old.h||null)};
+ var old=b.kind==='note'?b.o:(layOf(id,c)||{}),f={x:r.x,y:r.y,w:/[lr]/.test(edge)?r.w:(old.w||null),h:/[tb]/.test(edge)?r.h:(old.h||null)};
  if(b.kind==='note')return patch('boardels',id,f).then(function(){bev('You resized a note (note '+id+')')});
  if(b.kind==='item')return saveItemLay(id,c,f);
  var base=groupBox(b.o,c,0,null,true)||b;return patch('boardels',id,{minW:r.w>base.w+2?r.w:0,minH:r.h>base.h+2?r.h:0});
@@ -233,6 +233,6 @@ document.addEventListener('keydown',function(e){
  if(S.view!=='map'||!S.sel||dlg.open||S.dragging||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test((e.target&&e.target.tagName)||''))return;
  var b=boxOf(S.sel,MAIN);if(!b||b.kind==='group')return;
  var st=e.shiftKey?1:8,dx={ArrowLeft:-st,ArrowRight:st}[e.key]||0,dy={ArrowUp:-st,ArrowDown:st}[e.key]||0;
- if(dx||dy){e.preventDefault();var at=kbFrom(b);moveBox(b.o.id,b.kind,Math.max(0,at.x+dx),Math.max(0,at.y+dy),MAIN).catch(handleErr);return}
+ if(dx||dy){e.preventDefault();var at=kbFrom(b);moveBox(b.o.id,b.kind,at.x+dx,at.y+dy,MAIN).catch(handleErr);return}
  if(e.key==='Enter'||e.key==='F2'){var g=document.querySelector('#view .drag[data-id="'+S.sel+'"]');if(g){e.preventDefault();inlineEdit(g.closest('svg'),S.sel,MAIN)}}
 });

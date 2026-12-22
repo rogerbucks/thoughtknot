@@ -1,0 +1,8 @@
+/* the canvas camera (89x): the dots belong to the canvas, so they move and zoom with it */
+body.ui2 #view .boardwrap{background-image:none;scrollbar-width:none}
+body.ui2 #view .boardwrap::-webkit-scrollbar{display:none}
+body.ui2 #view .boardwrap svg.board{background-image:radial-gradient(var(--tk-dot) 1px,transparent 1px);background-size:var(--cv-dot,20px) var(--cv-dot,20px)}
+body.ui2 #view .mmwrap{position:fixed;right:16px;bottom:72px;z-index:44;background:var(--tk-surface);border-color:var(--tk-border);border-radius:var(--tk-r-ctl)}
+body.ui2 .mm{touch-action:none}
+body.ui2 .mm .mmvp{stroke:var(--tk-accent);stroke-width:2;vector-effect:non-scaling-stroke}
+body.ui2 .mm .mmb{stroke-width:1;vector-effect:non-scaling-stroke}

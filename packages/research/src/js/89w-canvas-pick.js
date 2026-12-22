@@ -85,8 +85,8 @@ function cvCopyRec(r, c, dx, dy) {
   delete o.fromInk;
   return Object.assign(o, {
     container: c.cid,
-    x: Math.max(0, Math.round((r.x || 0) + dx)),
-    y: Math.max(0, Math.round((r.y || 0) + dy)),
+    x: Math.round((r.x || 0) + dx),
+    y: Math.round((r.y || 0) + dy),
     copyOf: r.id,
     by: 'you',
     uid: S.me || '',
@@ -170,16 +170,8 @@ function cvNudge(ids, c, dx, dy) {
       })
       .filter(Boolean);
   }
-  var low = function (k) {
-    return Math.min.apply(
-      null,
-      n.list.map(function (m) {
-        return m[k];
-      }),
-    );
-  };
-  n.dx = Math.max(-low('x'), n.dx + dx);
-  n.dy = Math.max(-low('y'), n.dy + dy);
+  n.dx += dx;
+  n.dy += dy;
   n.list.forEach(function (m) {
     CVM.hold[cvKey(m.id, c)] = { id: m.id, c: c, x: m.x + n.dx, y: m.y + n.dy, done: Promise.resolve() };
   });

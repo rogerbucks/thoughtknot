@@ -79,7 +79,7 @@ var UI_BOARD_CSS = [
   'body.ui2 #view .cf-tool,body.ui2 #view .cf-hide,body.ui2 #view .bbar,body.ui2 #view .pcadd,body.ui2 #view .inkbar:not(.on),body.ui2 #view .pcoffer{display:none!important}',
   'body.ui2 #view .pcanvas{border:0;background:none;padding:0}',
   'body.ui2.tk-board{overflow:hidden;overscroll-behavior:none}',
-  'body.ui2 #view .boardwrap{height:calc(100vh - 84px);background-color:var(--tk-ground);background-image:radial-gradient(var(--tk-dot) 1px,transparent 1px);background-size:20px 20px;border:0;border-radius:0;overscroll-behavior:contain}',
+  'body.ui2 #view .boardwrap{height:calc(100vh - 84px);background-color:var(--tk-ground);border:0;border-radius:0;overscroll-behavior:contain}',
   'body.ui2.tk-phone #view .boardwrap{height:calc(100vh - 136px);touch-action:none}',
   'body.ui2 svg.board .note>rect:first-child{fill:var(--tk-surface);stroke:var(--tk-border);stroke-width:1;stroke-dasharray:none;rx:10px}',
   'body.ui2 svg.board .note.cl>rect:first-child{fill:var(--tk-sunken);stroke:var(--tk-mute);stroke-dasharray:4 3}',

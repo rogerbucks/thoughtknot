@@ -221,7 +221,7 @@ const fs = require('fs');
     delete __store.boardels.n2;
     __emit('boardels');
   });
-  await tap(EMPTY);
+  await tap([300, 250]);
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.text === 'Words I typed'));
   await p.waitForFunction(() => /deleted while you typed/.test(document.querySelector('#toast').textContent));
   console.log('words typed into it are kept', await p.$eval('#toast', (e) => e.textContent));

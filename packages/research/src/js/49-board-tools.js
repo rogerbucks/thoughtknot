@@ -2,7 +2,7 @@
  hide and show, edge labels and split; collapse and hide on pages ----------
  View settings only: they never change data, sharing or export. They are saved per person
  (user settings), so each person keeps their own view of each board and page. */
-var BZ_STEPS=[0.25,0.33,0.5,0.67,0.8,1,1.25,1.5,2];
+var BZ_STEPS=[0.1,0.25,0.33,0.5,0.67,0.8,1,1.25,1.5,2,3,4];
 function bview(){return userSet('boardView')||{}}
 function bkey(c){return (T?T.id:'')+'_'+((c&&c.cid)||'main')}
 function bHiddenList(c){return (bview()[bkey(c)]||{}).hidden||[]}
@@ -78,7 +78,7 @@ function splitEdge(L,label,text,c){
  var home=T._home||'p',P_=function(k,id){return storePath(COLL[k],home)+'/'+id},nid=uid(),l1=uid(),l2=uid(),t0=now();
  var x=Math.round((a.x+a.w/2+b.x+b.w/2)/2-TW/2),y=Math.round((a.y+a.h/2+b.y+b.h/2)/2-30);
  var base={topic:T.id,container:L.container||c.cid,by:'you',createdAt:t0,updatedAt:t0,rev:1};
- var note=Object.assign({type:'note',uid:S.me||'',text:text,x:Math.max(0,x),y:Math.max(0,y)},base),
+ var note=Object.assign({type:'note',uid:S.me||'',text:text,x:x,y:y},base),
   e1=Object.assign({type:'link',from:L.from,to:nid,label:label},base),e2=Object.assign({type:'link',from:nid,to:L.to,label:label},base);
  try{if(typeof validateRec==='function'){validateRec('boardels',note);validateRec('boardels',e1);validateRec('boardels',e2)}}catch(err){return Promise.reject(err)}
  var orig=bare(L),ops=[{set:P_('els',nid),data:note,undo:{del:P_('els',nid)}},{set:P_('els',l1),data:e1,undo:{del:P_('els',l1)}},{set:P_('els',l2),data:e2,undo:{del:P_('els',l2)}},{del:P_('els',L.id),undo:{set:P_('els',L.id),data:orig}}];
