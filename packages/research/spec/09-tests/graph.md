@@ -4,6 +4,8 @@
 - groups collapse and expand, and Escape lets go
 - Link to offers likely matches with a reason, finds any element on any page, and can show only elements not connected yet
 - a link is saved at once, and its verb, direction and reason are saved as they change, with no words lost in a redraw
+- a link can point one way, the other way, both ways or no way, and a highway has arrow heads only where its links point
+- two quick changes to one link are both kept, the last one counts, and neither is called someone else's
 - a verb that sets an order is refused
 - an official link that is changed becomes the person's own link
 - a link can be edited later, and removed with Undo

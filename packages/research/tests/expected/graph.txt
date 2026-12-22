@@ -8,6 +8,9 @@ opened highway Audit log and Backup plan | ["Backup plan references Audit log"]
 closed 0
 collapsed: dots 0 Expand all
 expanded: dots 8
+highway heads none 0
+highway heads both 2
+highway heads not stated 1
 focus in the search search
 likely ["Lost passwordThreats page. Both mention password"]
 not connected ["Office plants","Lost password"]
@@ -16,9 +19,19 @@ none Nothing matches. Try fewer letters or another word.
 linked at once z1 relates to a1 | Linked. Saved as your own link.
 verb z1 depends on a1 | Saved.
 typing kept Rules need strong passwords
-saved ["a1","depends on","z1","Rules need strong passwords","my link"]
+ways ["Access rules → Password length","Password length → Access rules","Both ways","No direction"]
+way both ["z1","a1","both"] | Linked: Password length depends on Access rules
+two saves Rules need strong passwords today | Saved. | merged 0
+way both ["z1","a1",""] | Linked: Password length depends on Access rules
+way none ["z1","a1","none"] | Linked: Password length depends on Access rules
+way none ["z1","a1",""] | Linked: Password length depends on Access rules
+way both ["z1","a1","both"] | Linked: Password length depends on Access rules
+way ab ["a1","z1","to"] | Linked: Access rules depends on Password length
+way ba ["z1","a1","to"] | Linked: Password length depends on Access rules
+saved ["z1","depends on","a1","Rules need strong passwords today","my link"]
 refused That suggests an order. Use a neutral verb unless the source sets one. | still depends on
-later Link: Access rules depends on Password length | Rules need strong passwords
+there and back depends on
+later Link: Password length depends on Access rules | Rules need strong passwords today
 removed 7 Link removed.
 undone 8
 trust my link | Saved. It is your own link now, no longer official.

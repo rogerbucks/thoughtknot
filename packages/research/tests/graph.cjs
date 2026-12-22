@@ -99,6 +99,20 @@ const LINKS = [
   await press('[data-k=all]');
   console.log('expanded: dots', await p.locator('.gr-n').count());
 
+  // a highway points where its links do
+  for (const arrow of ['none', 'both', undefined]) {
+    await p.evaluate((x) => {
+      const l = Object.values(__store.relations).find(
+        (r) => __store.items[r.from].name.startsWith('Backup') && __store.items[r.to].name.startsWith('Audit'),
+      );
+      if (x) l.arrow = x;
+      else delete l.arrow;
+      __emit('relations');
+    }, arrow);
+    await settle(p);
+    console.log('highway heads', arrow || 'not stated', await p.locator('.gr-tip').count());
+  }
+
   // Link to: likely matches with a reason, then a search over every page
   await press('[data-k="n:z1"]');
   await press('.gr-card button:text-is("Link to…")');
@@ -124,13 +138,41 @@ const LINKS = [
   await p.evaluate(() => __emit('relations'));
   await settle(p);
   console.log('typing kept', await p.inputValue('.gr-props textarea'));
-  await press('.gr-props button:text-is("Swap direction")');
+  // which way it points: a press turns it, and pressing the chosen one again clears it
+  const ways = '.gr-props [data-f="way"]';
+  const way = async (x) => {
+    await press(ways + '[data-pick="' + x + '"]');
+    const l = await p.evaluate(() => Object.values(__store.relations).pop());
+    console.log('way', x, JSON.stringify([l.from, l.to, l.arrow]), '|', await text('.gr-props > b'));
+  };
+  // words still in a box and a press straight after: both are kept, and nothing says someone else made a change
+  await p.fill('.gr-props textarea', 'Rules need strong passwords today');
+  console.log('ways', JSON.stringify(await all(ways)));
+  await way('both');
+  console.log(
+    'two saves',
+    (await p.evaluate(() => Object.values(__store.relations).pop())).why,
+    '|',
+    await text('.gr-props [role=status]'),
+    '| merged',
+    await p.locator('#toast:has-text("someone else")').count(),
+  );
+  for (const x of ['both', 'none', 'none', 'both', 'ab', 'ba']) await way(x);
   const last = () => p.evaluate(() => Object.values(__store.relations).pop());
   const r = await last();
   console.log('saved', JSON.stringify([r.from, r.label, r.to, r.why, r.status]));
   await p.locator('.gr-props label:has-text("own words") input').fill('comes after');
   await p.locator('.gr-props label:has-text("own words") input').blur();
   console.log('refused', await text('.gr-props [role=status]'), '| still', (await last()).label);
+  // two presses in one moment, there and back: the last one counts
+  await p.evaluate(() => {
+    const b = document.querySelector('.gr-props [data-pick="maps to"]'),
+      c = document.querySelector('.gr-props [data-pick="depends on"]');
+    b.click();
+    c.click();
+  });
+  await settle(p);
+  console.log('there and back', (await last()).label);
   await press('.gr-props button:text-is("Close")');
   await press('.gr-card button:text-is("Edit link")');
   console.log('later', await text('.gr-props > b'), '|', await p.inputValue('.gr-props textarea'));

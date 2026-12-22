@@ -63,7 +63,9 @@ function grSay(M, l) {
     b = M.C.by[l.b].name;
   return [
     h('span', { text: a }),
-    h('i', { text: ' ' + l.verb + (l.two ? ', both ways, ' : ' ') }),
+    h('i', {
+      text: ' ' + l.verb + (l.heads.from && l.heads.to ? ', both ways, ' : l.heads.to ? ' ' : ', no direction, '),
+    }),
     h('span', { text: b }),
   ];
 }
@@ -284,7 +286,8 @@ function grCardPage(v) {
       ? grList(
           out.links.map(function (l) {
             var w = out.where(l.to.id),
-              arrow = l.outward ? ' \u2192 ' : ' \u2190 ';
+              sign = linkSign(l),
+              arrow = ' ' + (sign === '\u2192' && !l.outward ? '\u2190' : sign) + ' ';
             return h(
               'li',
               null,

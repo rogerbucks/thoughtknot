@@ -25,7 +25,7 @@ Grouping follows modularity (Newman, 2004). It is a method from network research
   best-linked element.
 - **Few links.** When under 30% of the elements are linked, the page groups by section, Kanban column or kind instead.
 - **Highways.** All links between two groups become one highway. It shows how many links it carries, and an arrow
-  for each direction they run.
+  for each direction they run. Links with no direction give it no arrow.
 - **Not connected yet.** Elements that nothing on the page links to have a group of their own. A person can link each
   one, or mark it as fine on its own. That choice is part of the page's Graph recipe, and it can be put back.
 - Groups start open. Each one collapses and expands, and one button does all of them. A page with more than
@@ -69,6 +69,7 @@ canvas. Kanban cards are not linked here.
   optional.
 - **Each change is saved as it is made.** There is no form and no Save button.
 - **Edit link** opens the same properties later, beside any link on a card.
+- The direction is one way, the other way, both ways or none. Pressing the chosen one again takes it back to not stated.
 - A verb that sets an order is refused, as everywhere else. A source must start with `https://`. The reason shows in
   the panel, and the saved link stays as it was.
 - Changing the verb, the match or the direction of an official link makes it the person's own link. What was confirmed

@@ -60,29 +60,32 @@ function grKey(a, b) {
   return a < b ? a + '|' + b : b + '|' + a;
 }
 /* Every link between two elements on the page, one per pair: relations, a canvas's own lines, and the items a note
-   is about. two = each names the other. */
+   is about. two = each names the other. heads = the ends an arrow points to, as in linkHeads. */
 function grLinks(by) {
   var out = {},
     list = [];
-  var link = function (from, to, verb, coll, id) {
+  var link = function (from, to, verb, coll, rec) {
     if (!by[from] || !by[to] || from === to) return;
     var k = grKey(from, to),
-      l = out[k];
+      l = out[k],
+      h = linkHeads(rec);
     if (l) {
-      if (l.a !== from) l.two = true;
+      var turned = l.a !== from;
+      if (turned) l.two = true;
+      l.heads = { from: l.heads.from || (turned ? h.to : h.from), to: l.heads.to || (turned ? h.from : h.to) };
       return;
     }
-    l = out[k] = { k: k, a: from, b: to, verb: verb, two: false, coll: coll, id: id };
+    l = out[k] = { k: k, a: from, b: to, verb: verb, two: false, heads: h, coll: coll, id: rec.id };
     list.push(l);
   };
   R.forEach(function (r) {
-    link(r.from, r.to, relLabel(r) || 'relates to', 'relations', r.id);
+    link(r.from, r.to, relLabel(r) || 'relates to', 'relations', r);
   });
   EL.forEach(function (e) {
-    if (e.type === 'link') link(e.from, e.to, e.label || 'links to', 'boardels', e.id);
+    if (e.type === 'link') link(e.from, e.to, e.label || 'links to', 'boardels', e);
     else if (e.type === 'note')
       (e.itemIds || (e.itemId ? [e.itemId] : [])).forEach(function (x) {
-        link(e.id, x, 'is about', 'boardels', e.id);
+        link(e.id, x, 'is about', 'boardels', e);
       });
   });
   return list;
@@ -268,8 +271,8 @@ function graphRoads(C, G) {
       out.push(r);
     }
     r.links.push(l);
-    r.to[b] = 1;
-    if (l.two) r.to[a] = 1;
+    if (l.heads.to) r.to[b] = 1;
+    if (l.heads.from) r.to[a] = 1;
   });
   return out;
 }

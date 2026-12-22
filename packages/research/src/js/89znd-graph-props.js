@@ -76,6 +76,8 @@ function grProps(v, l, title) {
     st = M.st,
     r = Object.assign({}, grRec(l)),
     rel = l.coll === 'relations',
+    /* one order for the two names, however the link is turned */
+    ends = [r.from, r.to].sort(),
     say = h('p', {
       class: 'small mute',
       role: 'status',
@@ -97,11 +99,16 @@ function grProps(v, l, title) {
       grPropTrust(r, fix);
       Object.assign(r, fix);
       paint();
-      return patch(l.coll, l.id, fix).then(
+      /* one save at a time: two at once would look like a change made by someone else */
+      v.saving = Promise.resolve(v.saving).then(function () {
+        return patch(l.coll, l.id, fix);
+      });
+      return v.saving.then(
         function () {
           tell(fix.status ? 'Saved. It is your own link now, no longer official.' : 'Saved.');
         },
         function (e) {
+          v.saving = null;
           tell('Not saved.');
           handleErr(e);
         },
@@ -110,7 +117,7 @@ function grProps(v, l, title) {
     set = function (f, val) {
       var fix;
       try {
-        fix = grPropFix(r, f, val);
+        fix = f === 'way' ? grPointFix(r, ends, val) : grPropFix(r, f, val);
       } catch (e) {
         tell(e.message);
         return;
@@ -121,22 +128,19 @@ function grProps(v, l, title) {
       head.replaceChildren(title + ': ' + grNameOf(M, r.from) + ' ', h('i', { text: r.label || 'links to' }));
       head.append(' ' + grNameOf(M, r.to));
       box.querySelectorAll('[data-pick]').forEach(function (b) {
-        b.setAttribute('aria-pressed', r[b.getAttribute('data-f')] === b.getAttribute('data-pick') ? 'true' : 'false');
+        var f = b.getAttribute('data-f'),
+          now = f === 'way' ? grPoint(r, ends) : r[f];
+        b.setAttribute('aria-pressed', now === b.getAttribute('data-pick') ? 'true' : 'false');
       });
       var close = box.querySelector('.gr-close');
       if (close) close.hidden = String(r.label).toLowerCase() !== 'maps to';
     };
   box.append(head, say);
-  add(box, grPropFields(r, rel, set));
+  add(box, grPropFields(r, rel, set, l.two ? null : grPoints(M, ends)));
   box.append(
     h(
       'div',
       { class: 'row' },
-      l.two
-        ? null
-        : btn('Swap direction', function () {
-            keep({ from: r.to, to: r.from });
-          }),
       btn('Remove link', function () {
         grUnlink(v, l);
       }),
@@ -153,7 +157,28 @@ function grProps(v, l, title) {
 function grNameOf(M, id) {
   return M.C.by[id] ? M.C.by[id].name : grShort((itemById(id) || {}).name || 'an element');
 }
-function grPropFields(r, rel, set) {
+/* the direction as the panel offers it: from the first name to the second, the other way, both or none */
+function grPoints(M, ends) {
+  var a = grNameOf(M, ends[0]),
+    b = grNameOf(M, ends[1]);
+  return [
+    ['ab', a + ' \u2192 ' + b, 'One way, from ' + a + ' to ' + b],
+    ['ba', b + ' \u2192 ' + a, 'One way, from ' + b + ' to ' + a],
+    ['both', 'Both ways', 'It holds in each direction'],
+    ['none', 'No direction', 'The two are linked as equals'],
+  ];
+}
+function grPoint(r, ends) {
+  var w = linkArrow(r);
+  return w === 'to' ? (r.from === ends[0] ? 'ab' : 'ba') : w;
+}
+/* pressing the one already chosen takes it back to not stated */
+function grPointFix(r, ends, want) {
+  if (want === grPoint(r, ends)) want = '';
+  if (want === 'ab' || want === 'ba') want = r.from === ends[want === 'ab' ? 0 : 1] ? 'to' : 'from';
+  return linkTurn(r, want);
+}
+function grPropFields(r, rel, set, ways) {
   var chips = function (f, list) {
       return h(
         'div',
@@ -201,6 +226,8 @@ function grPropFields(r, rel, set) {
       }),
     ),
     line('Or in your own words', 'label', 'input'),
+    ways ? h('p', { class: 'small', text: 'Which way does it point?' }) : null,
+    ways ? chips('way', ways) : null,
   ];
   if (!rel) return out;
   return out.concat([

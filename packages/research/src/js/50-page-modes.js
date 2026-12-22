@@ -26,7 +26,7 @@ function outlineView(pg){return sec('Outline',h('p',{class:'sowhat',text:'This p
 function pageSphere(pg){
  var inside=pageItemIds(pg,true),out={},links=[];
  R.forEach(function(r){var a=inside[r.from],b=inside[r.to];if(a===b)return;var o=a?r.to:r.from,i=a?r.from:r.to;var oi=I.find(function(x){return x.id===o}),ii=I.find(function(x){return x.id===i});
-  if(!oi||!ii)return;out[o]=oi;links.push({from:ii,to:oi,label:r.label||'links to',outward:!!a})});
+  if(!oi||!ii)return;out[o]=oi;links.push({from:ii,to:oi,label:r.label||'links to',arrow:r.arrow,outward:!!a})});
  var where=function(id){return PG.filter(function(p){return p.id!==pg.id&&pageItemIds(p,false)[id]}).map(function(p){return p.name})};
  return {inside:I.filter(function(i){return inside[i.id]}),subs:kidsOf(pg.id),out:Object.keys(out).map(function(k){return out[k]}),links:links,where:where}}
 function nOf(n,one,many){return n+' '+(n===1?one:many)}
