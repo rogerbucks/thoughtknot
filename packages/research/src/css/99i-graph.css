@@ -21,7 +21,7 @@
 .gr-n.on circle{fill:var(--accent);stroke:var(--link);stroke-width:4}
 .gr-n.on text,.gr-n.hit text{font-weight:600}
 .gr-l{fill:none;stroke:var(--mute);stroke-width:1.3;opacity:.7}.gr-l.on{stroke:var(--link);stroke-width:3;opacity:1}
-.gr-hw{fill:none;stroke:color-mix(in srgb,var(--link) 40%,var(--panel))}.gr-tip{fill:color-mix(in srgb,var(--link) 40%,var(--panel))}
+.gr-hw{fill:none;stroke-linejoin:round;stroke:color-mix(in srgb,var(--link) 40%,var(--panel))}.gr-tip{fill:color-mix(in srgb,var(--link) 40%,var(--panel))}
 .gr-c rect{fill:var(--panel);stroke:var(--link);stroke-width:2}.gr-map .gr-c text{font-size:14px;font-weight:600;stroke:none}
 .gr-c.on rect{fill:var(--link)}.gr-map .gr-c.on text{fill:var(--panel)}
 .gr .dim{opacity:.22}.gr-l.dim{opacity:.14}
