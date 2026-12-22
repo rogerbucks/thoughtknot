@@ -37,21 +37,25 @@ function inkApart(a, b, near) {
 /* the stroke under a point: the nearest one within reach, a finger reaching further than a mouse.
    over: on a note only the stroke itself counts, or the note could not be pressed beside it. */
 function inkHit(svg, c, e, over) {
-  var list = inksIn(c);
-  if (!list.length) return null;
-  var p = svgPt(svg, e),
-    far = (over ? 3 : e.pointerType === 'touch' ? 16 : 8) * svgScale(svg),
-    best = null,
-    d = 1e9;
-  list.forEach(function (r) {
+  var far = (over ? 3 : e.pointerType === 'touch' ? 16 : 8) * svgScale(svg),
+    near = cvNearInk(svgPt(svg, e), far, c);
+  return near && inkOne(near.id, c);
+}
+function inkOne(id, c) {
+  return inksIn(c).find(function (r) {
+    return r.id === id;
+  });
+}
+/* For a press that is beside several things: the nearest stroke within reach of a point, as {id, d}, or null. Both
+   are in canvas units, and d is 0 on the stroke itself. */
+function cvNearInk(p, reach, c) {
+  var best = null;
+  inksIn(c || (uiBoard() || {}).c || MAIN).forEach(function (r) {
     var g = inkGeo(r),
-      reach = far + inkWide(r) / 2;
-    if (!g.ps.length || !inkNear(g.b, p, reach)) return;
-    var x = inkApart([p], g.ps, 0) - inkWide(r) / 2;
-    if (x <= far && x < d) {
-      d = x;
-      best = r;
-    }
+      half = inkWide(r) / 2;
+    if (!g.ps.length || !inkNear(g.b, p, reach + half)) return;
+    var d = Math.max(0, inkApart([p], g.ps, 0) - half);
+    if (d <= reach && (!best || d < best.d)) best = { id: r.id, d: d };
   });
   return best;
 }
@@ -174,6 +178,9 @@ function inkTake(ids, c) {
 /* hit: the stroke pressed. The first click takes its word, or its group. A click on what is picked goes wider, to the
    whole phrase, and then back. more: Shift adds the word to what is picked, or takes it away. */
 function inkPick(hit, c, more) {
+  c = c || (uiBoard() || {}).c || MAIN;
+  if (typeof hit === 'string') hit = inkOne(hit, c);
+  if (!hit) return;
   var had = INKP.c === c ? INKP.ids : [],
     unit = inkUnit(hit, c),
     on = had.indexOf(hit.id) >= 0;

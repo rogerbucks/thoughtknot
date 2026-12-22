@@ -37,7 +37,7 @@ function inkMenu() {
     );
   if (ways.length)
     acts.unshift(
-      uiAct('convert', 'Convert', ways[0].run, { first: true, tip: 'Convert: ' + ways[0].label.toLowerCase() }),
+      uiAct('convert', 'Convert', inkConvertPicked, { first: true, tip: 'Convert: ' + ways[0].label.toLowerCase() }),
     );
   var m = h(
     'div',
@@ -141,9 +141,7 @@ function inkMore() {
 
 /* ---------- the actions ---------- */
 function inkById(id) {
-  return inksIn(INKP.c).find(function (e) {
-    return e.id === id;
-  });
+  return inkOne(id, INKP.c);
 }
 /* the group the picked strokes are, if they are exactly one */
 function inkGroupOf() {

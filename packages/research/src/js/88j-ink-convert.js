@@ -44,6 +44,11 @@ function inkWays() {
     way('Keep it as a drawing', { draw: true }),
   ].filter(Boolean);
 }
+/* what the Convert button does with the ink that is picked */
+function inkConvertPicked() {
+  var way = inkWays()[0];
+  return way ? Promise.resolve(way.run()) : Promise.resolve();
+}
 function inkTouching(r, c) {
   var b = inkGeo(r).b;
   return inkIds(
