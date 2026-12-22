@@ -160,7 +160,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   that note's menu, and on empty space it is the tools.
 - The menu stays when the button comes up. No note is added and nothing is selected by that release.
 - A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
-- A held press does nothing extra while a drawing tool or a link is on, or while a note is open for typing.
+- A held press does nothing extra while a drawing tool, Lasso or a link is on, or while a note is open for typing.
+- A redraw during a press, such as a change by someone else, does not end the drag that follows.
 
 ## Adding ideas fast
 
