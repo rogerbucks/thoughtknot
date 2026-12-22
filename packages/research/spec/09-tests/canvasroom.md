@@ -1,0 +1,3 @@
+- The dock, the zoom with Undo and Redo, the minimap, the sign and the side panel never overlap, from 768 to 1440 wide
+- It holds with the pages and elements panel open, and with several notes picked
+- A phone shows no minimap
