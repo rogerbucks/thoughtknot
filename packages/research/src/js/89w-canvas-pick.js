@@ -17,7 +17,10 @@ function cvDeletePlan(ids, c) {
     dead = {};
   ids.forEach(function (id) {
     var r = cvRec(id);
-    if (r) {
+    if (r && notePlaces(id) > 1) {
+      out.ops = out.ops.concat(noteOffOps(id, c));
+      out.off++;
+    } else if (r) {
       dead[id] = 1;
       out.ops.push(elDel(r));
       out.gone++;
@@ -47,7 +50,7 @@ function cvDelete(ids, c) {
   var p = cvDeletePlan(ids, c),
     say = [];
   if (p.gone) say.push('Deleted ' + cvBoxes(p.gone) + '.');
-  if (p.off) say.push('Took ' + (p.off === 1 ? '1 item' : p.off + ' items') + ' off this canvas.');
+  if (p.off) say.push('Took ' + cvBoxes(p.off) + ' off this canvas.');
   if (p.stay === 1) say.push('1 box stays: delete it in Master data.');
   if (p.stay > 1) say.push(p.stay + ' boxes stay: delete them in Master data.');
   if (!p.ops.length) {
@@ -64,7 +67,7 @@ function cvDelete(ids, c) {
   )
     .then(function () {
       p.ops.forEach(function (op) {
-        delete S.tmpPos[String(op.del).split('/').pop()];
+        if (op.del) delete S.tmpPos[String(op.del).split('/').pop()];
       });
       S.sel = '';
       S.multi = [];
@@ -154,6 +157,42 @@ function cvArrived(ids) {
       if (all || now() - t0 > CVM.wait) ok();
       else setTimeout(look, 40);
     })();
+  });
+}
+/* ---------- Colour ---------- */
+/* Gives every picked note one colour, or none, as one change. Items keep the colours that show their status. */
+function cvColour(ids, kind, hex) {
+  var notes = ids.map(cvRec).filter(function (r) {
+    return r && r.type === 'note' && uiNoteCol(r, kind) !== hex;
+  });
+  return elRun(
+    function () {
+      return patchOps(
+        notes.map(function (r) {
+          return { k: 'els', o: r, f: kind === 'text' ? { tc: hex } : { hl: !!hex, hlc: hex } };
+        }),
+      );
+    },
+    'Colour ' + notes.length + (notes.length === 1 ? ' note' : ' notes'),
+    (hex ? 'Coloured ' : 'Took the colour off ') + notes.length + (notes.length === 1 ? ' note.' : ' notes.'),
+  ).catch(handleErr);
+}
+/* the colour selector for the picked notes; nothing changes until a colour is chosen */
+function cvColours(c) {
+  var ids = cvWithin(cvPicked(c)).filter(function (id) {
+      var r = cvRec(id);
+      return r && r.type === 'note';
+    }),
+    sign = document.getElementById('tkSign');
+  if (!ids.length) {
+    toast('Pick notes to colour. Items keep the colour of their status.');
+    return;
+  }
+  uiColours('hl', {
+    id: ids[0],
+    ids: ids,
+    now: uiNoteCol(cvRec(ids[0]), 'hl'),
+    rect: sign && sign.getBoundingClientRect(),
   });
 }
 /* ---------- arrow keys ---------- */
@@ -246,7 +285,10 @@ function cvKeyDown(e, c) {
       var bd = uiNew() && uiBoard(),
         t = e.target;
       if (!bd || e.altKey || S.dragging || !e.key || document.querySelector('dialog[open]')) return;
-      if (t.closest && t.closest('input,textarea,select,[contenteditable="true"],[role="menu"],[role="toolbar"]'))
+      if (
+        t.closest &&
+        t.closest('input,textarea,select,[contenteditable="true"],[role="menu"],[role="toolbar"],[popover]')
+      )
         return;
       if (UIB.ring || UIB.strip || inkOn(bd.c) || !cvKeyDown(e, bd.c)) return;
       e.preventDefault();
@@ -266,6 +308,12 @@ function cvKeyDown(e, c) {
     p.splice(
       p.length - 1,
       0,
+      [
+        'Colour',
+        function () {
+          cvColours(bd.c);
+        },
+      ],
       [
         'Copy',
         function () {

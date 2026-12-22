@@ -5,7 +5,7 @@ function xBlocks(scope){
  var itemRows=function(its){return its.map(function(i){return [i.name+(i.code?' ('+i.code+')':''),i.kind,i.status||'not checked',[i.owner,i.version&&ver(i.version),i.asOf].filter(Boolean).join(', ')]})};
  var itemsTable=function(its){its=its.filter(open);return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)},ids:its.map(function(i){return 'i:'+i.id})}:{p:'No items.'}};
  var relList=function(its){its=its.filter(open);var ids={};its.forEach(function(i){ids[i.id]=1});var rs=R.filter(function(r){return ids[r.from]&&ids[r.to]});
-  return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' \u2192 '+itemById(r.to).name+' ('+(r.status||'my link')+')'}),ids:rs.map(function(r){return 'r:'+r.id})}:null};
+  return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' '+linkSign(r)+' '+itemById(r.to).name+' ('+(r.status||'my link')+')'}),ids:rs.map(function(r){return 'r:'+r.id})}:null};
  if(scope.kind==='page'){var pg=PG.find(function(p){return p.id===scope.id});if(!pg)return B;
   B.push({h:1,text:pg.name},{p:T.name+' \u00b7 '+stamp});
   if(/^\./.test(pg.name))B.push({p:'Internal page: not part of the publishable set.'});

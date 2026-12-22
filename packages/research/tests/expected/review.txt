@@ -1,0 +1,16 @@
+told to look first true
+decision ["Which framework is the spine?","decided","ISO 27001","Clients ask for it",false]
+decision ["Who owns it?","open","","",true]
+plan ["High","Confirm the CSF version","NIST CSF (CSF)","Alex","2027-01-10","Open"]
+plan ["Low","Tidy names","","","","Open"]
+plan ["High","Read the standard","","","","Done"]
+link ["Note \"Audit evidence is thin\"","leads to","Note \"Ask the auditor\""]
+link ["Note \"Ask the auditor\"","","NIST CSF (CSF)"]
+claims 0 left out null
+long backlog 150 {"plans":13} first Confirm the CSF version has done false
+review [true,false]
+overview [true,false]
+rules [true,false]
+settings [true,false]
+saved reviews 2
+errors []

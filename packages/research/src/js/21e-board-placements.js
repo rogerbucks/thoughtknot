@@ -59,16 +59,11 @@ function plfElPages(w, el) {
       });
     };
   if (el.c === 'boardels') {
-    var e = w.els.find(function (x) {
-      return x.id === el.id;
-    });
+    var e = plfNote(w, el.id);
     if (e && PLC.placed[e.type] && e.container) add(plfPagesOf(w, e.topic, e.container));
   }
   /* a note given a kind keeps its id, so an element is whichever of the two holds the id */
-  var live = w.items.some(function (i) {
-    return i.id === el.id;
-  });
-  if (!live) return out;
+  if (plfColl(w, el.id) !== 'items' && !plfNote(w, el.id)) return out;
   w.lay.forEach(function (l) {
     if (l.item === el.id && l.container) add(plfPagesOf(w, l.topic, l.container));
   });
@@ -91,13 +86,17 @@ function plfTouched(st, A, B) {
   var els = {},
     add = function (c, id) {
       if (id) els[c + '/' + id] = { c: c, id: id };
+    },
+    /* a place on a canvas names an item, or a note that is on other canvases too */
+    placed = function (id) {
+      add(plfColl(A, id) === 'items' || !(plfNote(A, id) || plfNote(B, id)) ? 'items' : 'boardels', id);
     };
   Object.keys(st).forEach(function (k) {
     var s = st[k],
       r = s.after || s.before || {};
     if (s.c === 'boardels') add('boardels', s.id);
     if (s.c === 'items') add('items', s.id);
-    if (s.c === 'layout') add('items', r.item || (s.before && s.before.item));
+    if (s.c === 'layout') placed(r.item || (s.before && s.before.item));
     if (s.c !== 'pages') return;
     var was = (s.before && s.before.containers) || [],
       now = (s.after && s.after.containers) || [];
@@ -108,7 +107,7 @@ function plfTouched(st, A, B) {
           if (e.container === cid && PLC.placed[e.type]) add('boardels', e.id);
         });
         w.lay.forEach(function (l) {
-          if (l.container === cid) add('items', l.item);
+          if (l.container === cid) placed(l.item);
         });
       });
     });
@@ -169,6 +168,12 @@ function plfOps(ops) {
   });
   return out;
 }
+/* a canvas element of any type, in one state of the store */
+function plfNote(w, id) {
+  return w.els.find(function (e) {
+    return e.id === id;
+  });
+}
 function plfColl(w, id) {
   return w.items.some(function (i) {
     return i.id === id;
@@ -188,13 +193,13 @@ function plfData(w, pid, el, home, next) {
     next[pid] = placementsOn(pid).reduce(function (m, p) {
       return Math.max(m, (p.at || 0) + 1);
     }, 0);
-  var rec =
-      el.c === 'boardels'
-        ? w.els.find(function (x) {
-            return x.id === el.id;
-          })
-        : null,
-    cid = rec ? rec.container : plfItemBoard(w, pid, el.id),
+  var rec = el.c === 'boardels' ? plfNote(w, el.id) : null,
+    own =
+      rec &&
+      plfPagesOf(w, rec.topic, rec.container).some(function (p) {
+        return p.id === pid;
+      }),
+    cid = own ? rec.container : plfItemBoard(w, pid, el.id),
     sec = cid && secById(secId(pid, cid)) ? secId(pid, cid) : '';
   return { topic: plfPageTopic(w, pid), page: pid, el: el, section: sec, at: next[pid]++, home: !!home };
 }

@@ -87,7 +87,7 @@ A second list shows up to eight pairs of an item here and an item in another wor
 2. **Must:** a client's workspace is only named in that client's workspaces. General work can be named anywhere.
 3. **Must:** items held back from Obsidian are left out, and so are workspaces other people shared with the person.
 4. **Must:** a workspace that is shared, in whole or in part, gets no such list, and the view says why. A question made from a pair names the other item, and others would read it.
-5. **Ask as a question** adds an open question here that names the other item and its workspace. **Open it there** goes to the item. **Turn down** hides the pair for good and keeps no name from the other workspace.
+5. **Ask as a question** adds an open question here that names the other item and its workspace. **Open it there** goes to the item. **Turn down** hides the pair for good and keeps no name from the other workspace. A reason given with an answer is kept without that name too.
 6. Scratch notes, sample workspaces and vocabularies are not compared.
 
 ## Claude
