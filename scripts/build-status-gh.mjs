@@ -117,8 +117,8 @@ export function parentOf(run, repo, sha) {
 /**
  * The text of the requirements at a ref (a branch, a tag or a commit), read through the API as data, joined into one
  * note. It is null when the ref holds none. The folder's files come in one GraphQL query, so a run spends one call on
- * them, not two for each file. Where that query fails or a file's text comes back cut, each file is read by REST: its
- * size is asked for first, and it is downloaded only if it is no larger than MAX_FILE_BYTES. Throws Unreadable for a
+ * them, not two for each file. Where that query fails or a text comes back cut, each file is read by REST. Its size is
+ * asked for first, and it is downloaded only if it is no larger than MAX_FILE_BYTES. Throws Unreadable for a
  * file over that, and the failure itself for any other. A ref from before the split holds the one note, and one from
  * before that the graph file. So those are read when no folder is.
  */
@@ -139,8 +139,8 @@ export const FOLDER_QUERY =
   'query($owner: String!, $name: String!, $expr: String!) { repository(owner: $owner, name: $name) { object(expression: $expr) { ... on Tree { entries { name type object { ... on Blob { byteSize isTruncated text } } } } } } }';
 
 /**
- * A folder's Markdown files at a ref as [{name, text}], from one GraphQL query. It is null where the query fails, the
- * ref holds no such folder, or any file's text is missing or cut; the caller then reads by REST. Throws Unreadable for
+ * A folder's Markdown files at a ref as [{name, text}], from one GraphQL query. It is null where the query fails or the
+ * ref holds no such folder. It is null too where any text is missing or cut; the caller then reads by REST. Throws Unreadable for
  * a file larger than MAX_FILE_BYTES, as the REST reader does.
  */
 function folderInOneQuery(run, repo, ref, path) {
