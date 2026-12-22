@@ -34,4 +34,5 @@ Kanban ["Backlog","Doing"] 2
 phone: extra width 0
 long list 120 matches | at first under 120 true
 scrolled to the end 120
+glides to closed Expand all
 errors none
