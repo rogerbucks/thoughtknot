@@ -129,7 +129,6 @@ function mxDot(pile, A, side) {
     tip = svgEl('title', {});
   tip.textContent = many
     ? pile
-        .slice(0, MX_LIST)
         .map(function (p) {
           return p.r.title;
         })
