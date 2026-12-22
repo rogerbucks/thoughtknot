@@ -1,5 +1,5 @@
-// The context of a choice: each suggestion shows the items involved, why it is suggested, an optional reason that is kept
-// with the answer, and Discuss.
+// The context of a choice. Each suggestion shows the items involved, why it is suggested, and Discuss. An optional reason is
+// kept with the answer.
 const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
