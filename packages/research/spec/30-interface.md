@@ -275,8 +275,7 @@ desktop the dock's Draw button starts it.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
   marks a whole note.
-- **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
-  note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
+- **Done** only puts the pen away. Nothing pops up about the ink: what to do with it is up to the person.
 
 ## Colour
 
