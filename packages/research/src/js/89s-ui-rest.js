@@ -11,59 +11,72 @@ function uiFinder(q, id, done) {
   };
   var fill = function () {
     var v = q.value.trim();
-    shown = v ? uiMatch(v, all).slice(0, 12) : all.slice(0, 12);
-    if (
-      v &&
-      !shown.some(function (c) {
-        return c.label.toLowerCase() === v.toLowerCase();
-      })
-    )
-      shown.push({
-        label: 'Ask Claude: ' + v,
-        hint: 'Claude plans it, you confirm',
-        icon: 'ask',
-        ask: true,
-        run: function () {
-          UI.ask(v);
-        },
-      });
+    shown = v ? uiMatch(v, all) : all.slice();
+    var same = shown.some(function (c) {
+      return c.label.toLowerCase() === v.toLowerCase();
+    });
     if (v && T)
-      I.filter(function (i) {
-        return (i.name || '').toLowerCase().indexOf(v.toLowerCase()) >= 0;
-      })
-        .slice(0, 5)
-        .forEach(function (i) {
-          shown.splice(shown.length - 1, 0, {
-            label: i.name,
-            hint: 'Item',
-            icon: 'note',
-            run: function () {
-              S.sel = i.id;
-              go('data');
-            },
-          });
+      I.forEach(function (i) {
+        if ((i.name || '').toLowerCase().indexOf(v.toLowerCase()) < 0) return;
+        shown.push({
+          label: i.name,
+          hint: 'Item',
+          icon: 'note',
+          run: function () {
+            S.sel = i.id;
+            go('data');
+          },
         });
+      });
+    /* asking Claude is always last, and stays in sight under a long list */
+    var ask =
+      !v || same
+        ? []
+        : [
+            {
+              label: 'Ask Claude: ' + v,
+              hint: 'Claude plans it, you confirm',
+              icon: 'ask',
+              ask: true,
+              run: function () {
+                UI.ask(v);
+              },
+            },
+          ];
+    var found = shown;
+    shown = found.concat(ask);
     at = Math.min(at, Math.max(0, shown.length - 1));
+    var row = function (c, i) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          role: 'option',
+          class: 'tk-palitem' + (c.ask ? ' tk-palask' : ''),
+          'aria-selected': i === at ? 'true' : 'false',
+          onclick: function () {
+            pick(c);
+          },
+        },
+        icon(c.icon, 18),
+        h('span', { class: 'tk-pallab', text: c.label }),
+        h('span', { class: 'tk-mute', text: c.hint }),
+      );
+    };
     list.replaceChildren.apply(
       list,
-      shown.map(function (c, i) {
-        return h(
-          'button',
-          {
-            type: 'button',
-            role: 'option',
-            class: 'tk-palitem' + (c.ask ? ' tk-palask' : ''),
-            'aria-selected': i === at ? 'true' : 'false',
-            onclick: function () {
-              pick(c);
-            },
-          },
-          icon(c.icon, 18),
-          h('span', { class: 'tk-pallab', text: c.label }),
-          h('span', { class: 'tk-mute', text: c.hint }),
-        );
-      }),
+      growList('find:' + id + ':' + v, found, row, {
+        first: 40,
+        least: Math.min(at + 1, found.length),
+        end: h('span'),
+      }).concat(
+        ask.map(function (c) {
+          return row(c, found.length);
+        }),
+      ),
     );
+    var on = list.querySelector('[aria-selected="true"]');
+    if (on && at) on.scrollIntoView({ block: 'nearest' });
   };
   q.addEventListener('input', function () {
     at = 0;

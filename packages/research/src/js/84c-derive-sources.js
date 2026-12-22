@@ -192,7 +192,7 @@ function derPlace(ids, cid) {
   var on = function (s, c) {
     var r = derRef(s),
       o = derRecOf(s);
-    if (r.k === 'note') return inC(o, c);
+    if (r.k === 'note') return noteOn(o, c);
     return r.k === 'item' && !!layOf(r.id, c);
   };
   var home = function (s) {

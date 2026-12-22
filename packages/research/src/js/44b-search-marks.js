@@ -108,6 +108,7 @@ function sqmApply() {
     sqmBar(0);
     return;
   }
+  growAll(root); // a match further down a long list counts too
   var n = (sqmRecord(root) ? 1 : 0) + sqmHtml(root) + sqmSvg(root);
   sqmBar(n);
 }

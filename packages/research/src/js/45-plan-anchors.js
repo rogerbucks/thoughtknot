@@ -93,14 +93,13 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
  var pT=pageTree,deep=0;pageTree=function(pid,depth){deep++;var out;try{out=pT(pid,depth)}finally{deep--}
   if(deep||!T)return out;var flat=[];(function w(id,d){if(d>12)return;kidsOf(id).forEach(function(p){flat.push(p);w(p.id,d+1)})})(pid,0);
   if(flat.length===out.length)out.forEach(function(li,i){var b=planBadge({k:'page',id:flat[i].id});if(b)li.append(' ',b)});return out};
+ var nE=navEl;navEl=function(e){var li=nE.apply(this,arguments),b=planBadge({k:'el',id:e.id});if(b)li.append(' ',b);return li};
  var nR=navResults;navResults=function(q){var out=nR(q);if(!T)return out;q=(q||'').trim().toLowerCase();
   var lis=function(prefix){var sc=[].find.call(out.querySelectorAll('section'),function(x){var t=x.querySelector('h2');return t&&t.textContent.indexOf(prefix)===0});return sc?[].slice.call(sc.querySelectorAll('ul.navl > li')):[]};
   var ws=S.topics.filter(function(t){return navMatch(q,t.name)||!q||t.id===S.topicId}),wl=lis('Workspaces (');
   if(ws.length===wl.length)wl.forEach(function(li,i){var cur=ws[i].id===S.topicId,all=plansAtTopic(ws[i].id).length;var wb=cur?planBadge({k:'ws'}):null;if(wb)li.append(' ',wb);if(!cur&&all)li.append(' ',h('span',{class:'small mute',title:'Open .Plan actions in that workspace',text:'\u2610 '+all}))});
   var pg=PG.filter(function(p){return navMatch(q,pageText(p))}),pl=lis('Pages (');
   if(pg.length===pl.length)pl.forEach(function(li,i){var b=planBadge({k:'page',id:pg[i].id});if(b)li.append(' ',b)});
-  var els=I.filter(function(i){return navMatch(q,i.name+' '+(i.code||'')+' '+(i.note||''))}).map(function(i){return i.id}).concat(EL.filter(function(e){return e.type==='note'&&navMatch(q,e.text)}).map(function(n){return n.id})).slice(0,200),el=lis('Elements (');
-  if(els.length===el.length)el.forEach(function(li,i){var b=planBadge({k:'el',id:els[i]});if(b)li.append(' ',b)});
   if(q&&pg.length){var hd=[].find.call(out.querySelectorAll('section'),function(x){var t=x.querySelector('h2');return t&&t.textContent.indexOf('Pages (')===0});
    if(hd)hd.append(h('div',{class:'row',style:'margin-top:6px'},btn('Add action for these '+pg.length+' pages',function(){planForm(null,{k:'filter',q:q})}),h('span',{class:'small mute',text:'Saves this filter on the action, so pages that match later are covered too.'})))}
   return out};

@@ -111,7 +111,7 @@ function mergeDialog(){
  var prev=h('div',{class:'small',role:'status'}),A=T;
  function preview(){var b=others.find(function(t){return t.id===sel.value}),pl=mergePlan(sel.value);
   prev.replaceChildren(h('p',{text:'Moves '+pl.moves.length+' records from "'+(b&&b.name)+'" into "'+A.name+'", then removes the empty "'+(b&&b.name)+'".'+(A._home==='s'?' This workspace is shared, so they become visible to everyone who can open the app.':'')}),
-   pl.dups.length?h('div',null,h('h4',{text:pl.dups.length+' possible duplicate'+(pl.dups.length>1?'s':'')+' (kept apart, flagged for review)'}),h('ul',null,pl.dups.slice(0,30).map(function(d){return h('li',{text:nameCode(d.b)+' looks like '+nameCode(d.a)})}))):h('p',{class:'mute',text:'No look-alike items found.'}))}
+   pl.dups.length?h('div',null,h('h4',{text:pl.dups.length+' possible duplicate'+(pl.dups.length>1?'s':'')+' (kept apart, flagged for review)'}),fullList('Possible duplicates',h('ul',null,growList('dups:'+sel.value,pl.dups,function(d){return h('li',{text:nameCode(d.b)+' looks like '+nameCode(d.a)})})))):h('p',{class:'mute',text:'No look-alike items found.'}))}
  sel.addEventListener('change',preview);
  var box=h('div',{class:'stack'},h('div',{class:'fld'},h('label',{for:'f_wsfrom',text:'Merge this workspace into "'+A.name+'"'}),sel),prev,
   h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){dlg.close()},text:'Cancel'}),h('button',{class:'btn primary',type:'button',onclick:guard(function(){

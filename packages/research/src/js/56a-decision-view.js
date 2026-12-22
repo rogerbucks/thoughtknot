@@ -124,16 +124,16 @@ function dtFindings(chk, cs, rules) {
         ' both match some cases and give different outcomes.',
     );
   });
-  chk.gaps.slice(0, 8).forEach(function (c) {
+  chk.gaps.forEach(function (c) {
     items.push('Not covered: ' + dtCaseText(c, cs) + '.');
   });
-  if (chk.gaps.length > 8) items.push(chk.gaps.length - 8 + ' more cases are not covered.');
-  if (chk.capped) items.push('Only the first ' + DT_CASES + ' cases were checked.');
+  if (chk.capped)
+    items.unshift('There are too many cases to check them all. This check covers ' + DT_CASES + ' of them.');
   return items.length
     ? h(
         'ul',
         { class: 'dt-find' },
-        items.map(function (t) {
+        growList('dtfind', items, function (t) {
           return h('li', { text: t });
         }),
       )

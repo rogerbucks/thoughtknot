@@ -176,12 +176,14 @@ const fs = require('fs');
   console.log(
     'menu holds',
     await p.$$eval(
-      '#tkSheet .tk-sheethead, #tkSheet .tk-sheetitem span:not(.tk-badge), #tkSheet .tk-segbtn span, #tkSheet .tk-sheetlabels',
+      '#tkSheet .tk-sheethead, #tkSheet .tk-sheetitem span:not(.tk-badge), #tkSheet .tk-vpname b, #tkViewAll, #tkSheet .tk-sheetlabels',
       (x) => x.map((e) => e.textContent).join(', '),
     ),
   );
-  await p.click('#tkSheet .tk-segbtn[data-mode="graph"]');
-  await p.waitForFunction(() => !document.querySelector('#tkSheet[open]'));
+  await p.click('#tkViewAll');
+  await p.waitForSelector('#tkViews[open]');
+  await p.click('#tkViews [data-mode="graph"]');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
   await p.waitForFunction(() => document.querySelector('#tkTop .tk-sub').textContent.endsWith('Graph'));
   console.log('the menu switches the view to', await p.$eval('#tkTop .tk-sub', (e) => e.textContent));
   await p.click('#tkMenuBtn');

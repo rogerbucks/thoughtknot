@@ -2,7 +2,7 @@ cat "Security" holds 11 of 12 Documents and standards (92%) in Area. Split it? [
 cat "Safety" is a choice of Area that none of 12 Documents and standards use. Retire it? [Edit choices,Dismiss,Discuss]
 cat 14 concepts sit directly under Control in Team glossary. Group them under a few narrower concepts? [Show tree,Dismiss,Discuss]
 vague "references" is 8 of 10 links (80%) in this workspace. A more exact link says how two things connect. [Dismiss,Discuss]
-cover 2 of 6 concepts (33%) in NIST glossary are linked to Team glossary. Not linked yet: Threat, Impact, Likelihood and 1 more. [Crosswalk,Dismiss,Discuss]
+cover 2 of 6 concepts (33%) in NIST glossary are linked to Team glossary. Not linked yet (4): [Crosswalk,Dismiss,Discuss]
 score Workspace score 75 / 100
 clear Nothing found for: Missing terms, One word, two meanings, Hidden synonyms, Growing "Other" buckets, Searches that find nothing.
 crosswalk [ 'Team glossary', 'NIST glossary' ]

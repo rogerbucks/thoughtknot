@@ -111,16 +111,15 @@ function cmHide(){clearTimeout(CMP.showT);clearTimeout(CMP.hideT);if(CMP.el)CMP.
 function cmShow(node){
  clearTimeout(CMP.hideT);if(CMP.node===node&&CMP.el)return;cmHide();
  var spec=cmSpecOf(node),th=cmThreadOf(spec);if(!th.length)return;
- var open=th.filter(function(x){return !x.resolved}),shown=(open.length?open:th).slice(-3),root=th[0];
+ var open=th.filter(function(x){return !x.resolved}),root=th[0];
  var pop=h('div',{id:'cmpop',role:'dialog','aria-label':'Comment preview'},
   h('div',{class:'cmpt',text:cmTitle(root)}),
   h('div',{class:'small mute',text:spec.pin?'On '+cmLabel(root.target):'On '+cmLabel(spec.target)}),
-  shown.map(function(x){return h('div',{class:'cmpc'},h('b',{text:cmWho(x)+': '}),trunc(x.text,180))}),
-  th.length>shown.length?h('div',{class:'small mute',text:'+'+(th.length-shown.length)+' more'}):null,
+  scrolls(h('div',{class:'cmall fulllist'},th.map(function(x){return h('div',{class:'cmpc'},h('b',{text:cmWho(x)+': '}),x.text,x.resolved&&open.length?h('span',{class:'small mute',text:' (resolved)'}):null)})),'Comments'),
   open.length?null:h('div',{class:'small mute',text:'Resolved'}),
   h('div',{class:'frow'},h('button',{class:'btn small primary',type:'button',onclick:function(){cmHide();cmOpen(spec)},text:'Open thread'}),
    open.length?h('button',{class:'btn small',type:'button',onclick:function(){cmSetResolved(open,true).then(function(){bev('You resolved a comment thread on '+cmLabel(root.target))}).catch(handleErr);cmHide()},text:'Resolve'}):null));
- document.body.append(pop);CMP.el=pop;CMP.node=node;
+ document.body.append(pop);CMP.el=pop;CMP.node=node;var all=pop.querySelector('.cmall');all.scrollTop=all.scrollHeight;
  var r=node.getBoundingClientRect(),pw=pop.offsetWidth,ph=pop.offsetHeight,left=Math.max(8,Math.min(r.left,innerWidth-pw-8)),top=r.bottom+6;
  if(top+ph>innerHeight-8)top=Math.max(8,r.top-ph-6);pop.style.left=left+'px';pop.style.top=top+'px';
 }

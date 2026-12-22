@@ -1,0 +1,7 @@
+- the top bar holds four quick views that keep their places, and a new one replaces the one used longest ago
+- the keys 1 to 4 and G work, and do nothing while a person types
+- the gallery groups the views, puts those good for this page first, and fades the ones that cannot help yet
+- a question finds a view, and Enter picks it
+- resting on a card peeks, and Escape puts the page back with nothing saved
+- a page's default view is saved with the page, opens on another device, gives way to a person's own choice, and has Undo
+- on a phone the menu shows the quick views as pictures, and All views opens the gallery as a sheet.

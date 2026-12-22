@@ -163,22 +163,24 @@ const fs = require('fs');
   await openPage('pp3');
   await p.waitForSelector('#tkTop .tk-segbtn');
   console.log('top bar', await p.$$eval('#tkTop .tk-segbtn', (x) => x.map((e) => e.dataset.mode).join(' ')));
+  await p.click('#tkView');
+  await p.waitForSelector('#tkViews:popover-open');
   console.log(
-    'more views',
-    await p.$$eval('#tkTop select.tk-more option', (x) => x.map((e) => e.value || e.textContent).join(' ')),
+    'good for this page',
+    await p.$$eval('#tkViews section:first-child [data-mode]', (x) => x.map((e) => e.dataset.mode).join(' ')),
   );
-  await p.selectOption('#tkTop select.tk-more', 'workflow');
+  await p.click('#tkViews [data-mode="workflow"]');
   await p.waitForSelector('svg.wf');
-  console.log('workflow from the list', await p.$$eval('svg.wf .wf-step', (x) => x.length));
-  // on a phone the menu lists every view that fits, each with its icon
+  console.log('workflow from the gallery', await p.$$eval('svg.wf .wf-step', (x) => x.length));
+  // on a phone the menu has the views used last, each with its icon
   await p.setViewportSize({ width: 390, height: 844 });
   await p.waitForSelector('#tkMenuBtn:visible');
   await settle(p);
   await p.click('#tkMenuBtn');
-  await p.waitForSelector('#tkSheet[open] .tk-segbtn[data-mode="workflow"]');
+  await p.waitForSelector('#tkSheet[open] [data-mode="workflow"]');
   console.log(
     'phone menu views',
-    await p.$$eval('#tkSheet .tk-segbtn', (x) =>
+    await p.$$eval('#tkSheet [data-mode]', (x) =>
       x.map((e) => e.dataset.mode + (e.querySelector('path[d]:not([d=""])') ? '' : ' (no icon)')).join(' '),
     ),
   );

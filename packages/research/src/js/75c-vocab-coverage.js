@@ -240,10 +240,10 @@ function vcCover(t) {
         vocabById(vid).name +
         ' are linked to ' +
         vocabById(home).name +
-        '. Not linked yet: ' +
-        left.slice(0, 3).map(vLabel).join(', ') +
-        (left.length > 3 ? ' and ' + (left.length - 3) + ' more' : '') +
-        '.',
+        '. Not linked yet (' +
+        left.length +
+        '):',
+      names: left.map(vLabel),
       act: {
         label: 'Crosswalk',
         run: function () {

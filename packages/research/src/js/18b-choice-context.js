@@ -1,28 +1,14 @@
 /* ---------- The context of a choice (spec/42). ---------- */
 /* A choice about items shows those items, and why the choice is there, so nobody has to leave the screen to decide.
    Claude gets the same facts when the choice is talked over (18a). */
-var CTX_LINKS = 3;
 
-/* A short list. What does not fit opens in place, so "and 2 more" always shows the two. */
+/* Every line, in a box that scrolls when there are many. */
 function ctxList(texts, name) {
-  var line = function (t) {
-      return h('li', { text: t });
-    },
-    more = texts.slice(CTX_LINKS);
   if (!texts.length) return null;
-  return h(
-    'div',
-    { class: 'small' },
-    h('ul', { class: 'ctx-links', 'aria-label': name }, texts.slice(0, CTX_LINKS).map(line)),
-    more.length
-      ? h(
-          'details',
-          null,
-          h('summary', { text: 'and ' + more.length + ' more' }),
-          h('ul', { class: 'ctx-links' }, more.map(line)),
-        )
-      : null,
-  );
+  var line = function (t) {
+    return h('li', { text: t });
+  };
+  return fullList(name, h('ul', { class: 'small ctx-links', 'aria-label': name }, growList(name, texts, line)));
 }
 
 /* The kind, code, owner and version, in one line. */
@@ -80,12 +66,12 @@ function ctxItem(i, where) {
 function ctxRow(items) {
   items = items.filter(Boolean);
   if (!items.length) return null;
-  return h(
-    'div',
-    { class: 'ctx-row' },
-    items.map(function (i) {
-      return ctxItem(i);
-    }),
+  var card = function (i) {
+    return ctxItem(i);
+  };
+  return scrolls(
+    h('div', { class: 'ctx-row fulllist' }, growList('ctx:' + items[0].id, items, card, { first: 24, end: h('span') })),
+    'What this is about',
   );
 }
 /* The same facts as lines for Claude. An item held back from Obsidian gives none, also as another item's link. */
@@ -140,7 +126,7 @@ function itemsNamed(text, most) {
     .sort(function (a, b) {
       return b.name.length - a.name.length;
     })
-    .slice(0, most || 3);
+    .slice(0, most);
 }
 
 /* ---------- A suggested link, the same card on every screen. ---------- */

@@ -360,27 +360,6 @@ function uiModesFor(pg) {
     return own || m;
   });
 }
-/* the desktop bar shows four views; the rest, such as the planning views that fit, sit in one list */
-function uiMoreViews(pg, rest) {
-  var cur = pmodeOf(pg.id),
-    s = h(
-      'select',
-      { class: 'tk-more', 'aria-label': 'More views' },
-      h('option', { value: '', text: 'More views' }),
-      rest.map(function (m) {
-        return h('option', { value: m[0], text: m[1] });
-      }),
-    );
-  s.value = rest.some(function (m) {
-    return m[0] === cur;
-  })
-    ? cur
-    : '';
-  s.addEventListener('change', function () {
-    if (s.value) setPmode(pg.id, s.value);
-  });
-  return s;
-}
 /* a planning view that does not fit says why, and how to make it fit */
 function noFit(label, why) {
   return sec(label, h('p', { class: 'empty', text: why }));

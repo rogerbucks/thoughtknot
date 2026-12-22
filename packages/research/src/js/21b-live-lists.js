@@ -258,7 +258,7 @@ function llGrid(ll) {
   var rows = llRows(ll),
     cols = llCols(ll, rows);
   if (!rows.length) return h('p', { class: 'empty', text: 'No rows match. Change the query or the scope.' });
-  return h(
+  var grid = h(
     'table',
     { class: 'tbl llgrid' },
     h(
@@ -299,6 +299,7 @@ function llGrid(ll) {
       }, cols.length + 1),
     ),
   );
+  return [growCount(rows), grid];
 }
 function llForm(ll) {
   var name = h('input', { id: 'llname', value: ll.name || '', placeholder: 'Name', 'aria-label': 'Live list name' }),

@@ -179,31 +179,6 @@ function uiCrumbMenu() {
   m.replaceChildren.apply(m, rows);
   return m;
 }
-function uiViewSwitch(pg, modes) {
-  var cur = pmodeOf(pg.id);
-  return h(
-    'div',
-    { class: 'tk-seg', role: 'group', 'aria-label': 'View this page as' },
-    modes.map(function (m) {
-      return h(
-        'button',
-        {
-          type: 'button',
-          class: 'tk-segbtn',
-          'aria-pressed': cur === m[0] ? 'true' : 'false',
-          'data-mode': m[0],
-          'aria-label': m[1],
-          title: m[1],
-          onclick: function () {
-            setPmode(pg.id, m[0]);
-          },
-        },
-        icon(m[2], 18),
-        h('span', { text: m[1] }),
-      );
-    }),
-  );
-}
 var UI_MODES = [
   ['whiteboard', 'Canvas', 'boards'],
   ['document', 'Document', 'document'],
@@ -286,9 +261,7 @@ function uiTop() {
         icon('chevron', 16),
       ),
     );
-    var ms = pg ? uiModesFor(pg) : [];
-    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 4)));
-    if (ms.length > 4) kids.push(uiMoreViews(pg, ms.slice(4)));
+    if (pg) kids.push(uiViewBtns(pg));
     kids.push(h('span', { class: 'tk-grow' }));
     if (fixes && uiShares())
       kids.push(
