@@ -1,10 +1,10 @@
-side bar ScratchScratch notes empty
-made Scratch notes | true | Scratch notes:main .Archive:own board
+side bar InboxNotes empty
+made Inbox | true | Notes:main .Archive:own board
 in workspace picker Test topic
 address names it true
-count  3 unfiled
-nudge 1 scratch note over a week old. File, break down or archive it.
-share refused Scratch notes are private. File them into a workspace to share them.
+count  3 not filed
+nudge 1 note in your Inbox over a week old. File, break down or archive it.
+share refused Your Inbox is private. File notes into a workspace to share them.
 menu Comments | Archive | Tags… | Edit group | File into… | Break down… | Version history | Save group as template | Use it somewhere else…
 places w:t1=Test topic › Main canvas / p:p1=Audits / c:c1=▸ Audit board / p:p2=Empty page / __talk=Other: discuss…
 suggestion Claude suggests: ▸ Audit board — It is about audits.A suggestion only. Nothing moves until you press File.Use this
@@ -12,16 +12,16 @@ nothing moved yet true
 picked c:c1
 filed n1:t1/c1 n2:t1/c1 g1:t1/c1 l1:t1/c1 l2:gone n3:scratch m1:t1 a1:t1
 placed below 40,140,300
-toast Filed 1 scratch note into "Audit board". 1 link to notes left behind removed.
+toast Filed 1 note into "Audit board". 1 link to notes left behind removed.
 provenance true
 undone n1:scratch n2:scratch g1:scratch l1:scratch l2:scratch n3:scratch m1:scratch a1:scratch
 new board Empty page canvas | true | link removed
 undone page 2
-archived  2 unfiled | nudge gone true
-back  3 unfiled
+archived  2 not filed | nudge gone true
+back  3 not filed
 mixed refused true
-inbox t1 | scratch | new | Old idea to keep
+inbox t1 | in the Inbox | scratch | new | Old idea to keep
 break down undone true
-kept  4 unfiled
+kept  4 not filed
 thought kept true
 errors []
