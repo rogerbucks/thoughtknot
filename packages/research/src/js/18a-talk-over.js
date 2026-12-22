@@ -250,7 +250,7 @@ function talkDraw() {
 }
 
 /* ---------- where it is offered ---------- */
-/* a button beside a row of choices; make() gives the spec when it is pressed, so it is never out of date */
+/* A button beside a row of choices. make() gives the spec when it is pressed, so it is never out of date. */
 function talkBtn(make) {
   if (!S.sample) return null;
   return btn(TALK_OTHER, function () {
