@@ -5,13 +5,15 @@ function noteH(n){return noteBoxH(n)}
 function lkey(id,c){return c&&c.cid!=='main'?T.id+'_'+c.cid+'_'+id:T.id+'_'+id}
 function layOf(id,c){return idxOf(LY).get(lkey(id,c))}
 function inC(e,c){return (e.container||'main')===(c?c.cid:'main')}
+/* a note is on its own canvas, and on each other canvas that holds a place for it (89ze) */
+function noteOn(e,c){return e.type==='note'&&(inC(e,c)||!!layOf(e.id,c))}
 function itemsIn(c){var f=c&&c.filter||{};if(!c||c.view||c.cid==='main'||!c.cid||f.kind||f.status)return I.filter(function(i){return matchF(i,f)});
  return I.filter(function(i){return layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]||(i.fromNote&&EL.some(function(e){return e.id===i.fromNote&&inC(e,c)}))})}
 function matchF(i,f){f=f||{};return (!f.kind||i.kind===f.kind)&&(!f.status||(i.status||'not checked')===f.status)}
 var MAIN={cid:'main',filter:{}};
 function boxOf(id,c){
  c=c||MAIN;var it=itemById(id);if(it){var l=layOf(id,c)||S.tmpPos[lkey(id,c)]||{x:24,y:24};var z=itemSize(l);return {x:l.x,y:l.y,w:z.w,h:z.h,kind:'item',o:it}}
- var n=EL.find(function(e){return e.id===id&&e.type==='note'});if(n)return {x:n.x,y:n.y,w:noteW(n),h:noteBoxH(n),kind:'note',o:n};
+ var n=EL.find(function(e){return e.id===id&&e.type==='note'});if(n){var np=(!inC(n,c)&&layOf(n.id,c))||n;return {x:np.x,y:np.y,w:noteW(n),h:noteBoxH(n),kind:'note',o:n}}
  var gr=EL.find(function(e){return e.id===id&&e.type==='group'});if(gr)return groupBox(gr,c);
  return null;
 }
@@ -28,7 +30,7 @@ function freeSlot(taken,near){
  if(!near)st.from=480;
  return {x:24,y:24+taken.length*80};
 }
-function allBoxes(except,c){c=c||MAIN;var out=[];itemsIn(c).forEach(function(i){if(i.id!==except&&(layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]))out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.type==='note'&&e.id!==except&&inC(e,c))out.push(boxOf(e.id,c))});(S.resv[c.cid]||[]).forEach(function(r){if(now()-r.t<60000)out.push(r)});return out}
+function allBoxes(except,c){c=c||MAIN;var out=[];itemsIn(c).forEach(function(i){if(i.id!==except&&(layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]))out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.id!==except&&noteOn(e,c))out.push(boxOf(e.id,c))});(S.resv[c.cid]||[]).forEach(function(r){if(now()-r.t<60000)out.push(r)});return out}
 function reserve(c,p,w,h){(S.resv[c.cid]=S.resv[c.cid]||[]).push({x:p.x,y:p.y,w:w,h:h,t:now()})}
 /* every item gets a saved place once, so nothing shifts when something new arrives */
 function placeItems(c){
@@ -74,7 +76,7 @@ function svgPt(svg,e){var p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;ret
 function boardSvg(c){
  c=c||MAIN;placeItems(c);
  var boxes=[],maxX=900,maxY=520,inb={};
- itemsIn(c).forEach(function(it){inb[it.id]=1;boxes.push(boxOf(it.id,c))});EL.forEach(function(e){if(e.type==='note'&&inC(e,c)){inb[e.id]=1;boxes.push(boxOf(e.id,c))}});
+ itemsIn(c).forEach(function(it){inb[it.id]=1;boxes.push(boxOf(it.id,c))});EL.forEach(function(e){if(noteOn(e,c)){inb[e.id]=1;boxes.push(boxOf(e.id,c))}});
  /* boxes the person hid from their own view (stream H) */
  boxes=boxes.filter(function(b){if(typeof bHidden==='function'&&bHidden(c,b.o.id)){delete inb[b.o.id];return false}return true});
  if(!boxes.length)maxY=240;
@@ -167,15 +169,15 @@ function noteForm(n,x,y,c){
 function delNote(n){var ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});return Promise.all(ls.map(function(l){return del('boardels',l.id)})).then(function(){return del('boardels',n.id)}).then(function(){S.sel='';bev('You deleted a note: "'+trunc(n.text,100)+'"')})}
 function connectForm(a,b,c){
  c=c||MAIN;var A=boxOf(a,c),B=boxOf(b,c),both=A.kind==='item'&&B.kind==='item';
- openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'}],'Connect',function(v){
-  var nm=function(x){return x.kind==='item'?x.o.name:'note "'+trunc(x.o.text,60)+'"'};
+ openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'},linkArrowField({},linkEnd(a),linkEnd(b))],'Connect',function(v){
+  var ends=Object.assign({from:a,to:b,label:v.label},linkTurn({from:a,to:b},v.arrow));
   if(both){if(!v.label)throw new Error('Name the relationship.');if(ORDER_WORDS.test(v.label))throw new Error('That label implies an order. Use a neutral verb.');
-   return put('relations',uid(),{topic:T.id,from:a,to:b,label:v.label,status:'my link',note:'drawn on the canvas',by:'you',createdAt:now()}).then(function(){bev('You connected '+nm(A)+' '+v.label+' '+nm(B))})}
-  return put('boardels',uid(),{topic:T.id,type:'link',container:c.cid,from:a,to:b,label:v.label,by:'you',createdAt:now()}).then(function(){bev('You linked '+nm(A)+' to '+nm(B)+(v.label?' ('+v.label+')':''))});
+   return put('relations',uid(),Object.assign({topic:T.id},ends,{status:'my link',note:'drawn on the canvas',by:'you',createdAt:now()})).then(function(){bev('You connected '+linkWords(ends))})}
+  return put('boardels',uid(),Object.assign({topic:T.id,type:'link',container:c.cid},ends,{by:'you',createdAt:now()})).then(function(){bev('You linked '+linkWords(ends))});
  });
 }
 function boardState(){return {notes:EL.filter(function(e){return e.type==='note'}).map(function(n){return {id:n.id,board:cName(n.container||'main'),by:n.by,text:n.text,becameItems:(n.itemIds||(n.itemId?[n.itemId]:[])).map(function(x){return (itemById(x)||{}).name}).filter(Boolean)}}),
- links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||''}})}}
+ links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||'',reads:linkWords(l)}})}}
 var WATCH_PRE='You are watching a research workspace while the person works on it. You see the canvas and what they just changed. Your job: keep up with them. If a note names a document, framework, standard or term, turn it into a master data item with derive_item (it lands as not checked and stays next to their note). Fill version, code and owner only with what the note itself says; leave them blank rather than guess, because a guessed version reads as fact. If a note asks or implies a question worth researching, add it with add_question. If two items they linked should be a relationship, add_relationship. Use add_note only for a short, useful remark placed beside the element it is about. Never move, edit or delete what the person made, and never claim anything is official. Do nothing if nothing useful follows. Reply in one or two plain sentences saying what you did, or "Nothing to add."';
 function watchTools(){
  var base=chatTools().filter(function(t){return ['get_board','add_question','add_relationship'].indexOf(t.name)>=0});

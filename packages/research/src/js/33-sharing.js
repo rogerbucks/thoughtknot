@@ -136,7 +136,7 @@ function topicDocs(tid){var out=[];Object.keys(COLL).forEach(function(k){if(k===
 function partDocs(kind,id){
  var out=[],seen={};function addDoc(k,o){if(!o||seen[k+o.id])return;seen[k+o.id]=1;out.push({c:COLL[k],o:o})}
  function byId(k,i){return (S[k]||[]).find(function(o){return o.id===i})}
- function container(cid){addDoc('cns',byId('cns',cid));(S.els||[]).forEach(function(e){if(e.container===cid&&e.topic===T.id)addDoc('els',e)});(S.lay||[]).forEach(function(l){if(l.container===cid&&l.topic===T.id){addDoc('lay',l);addDoc('items',byId('items',l.item))}})}
+ function container(cid){addDoc('cns',byId('cns',cid));(S.els||[]).forEach(function(e){if(e.container===cid&&e.topic===T.id)addDoc('els',e)});(S.lay||[]).forEach(function(l){if(l.container===cid&&l.topic===T.id){addDoc('lay',l);addDoc('items',byId('items',l.item));addDoc('els',byId('els',l.item))}})}
  if(kind==='page'){var pg=byId('pgs',id);addDoc('pgs',pg);((pg&&pg.containers)||[]).forEach(container)}
  else if(kind==='container')container(id);
  else if(kind==='item')addDoc('items',byId('items',id));
