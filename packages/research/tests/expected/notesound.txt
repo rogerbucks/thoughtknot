@@ -12,7 +12,7 @@ moved to recording 1 at 10 | Appears at 0:10.
 other recording recording 2 at 0
 pressed a time recording 1 at 12 | Appears at 0:12.
 undone recording 2 at 0
-no recording none | No longer tied to a recording.
+no recording none | No longer tied to a timeline.
 closed true
 sound deleted true 2 phrases | Sound deleted. The words stay. | parts left 2
 undone true
@@ -21,4 +21,4 @@ unused: day 1 2 | day 20 2 | day 32 1
 cut off, then found again 1 recording with sound
 refused The microphone is not allowed here, so there is no sound. Recording kept. | on false | Only words now.
 sound without words true 0 phrases | phone fits true
-page errors 0 
+page errors 0

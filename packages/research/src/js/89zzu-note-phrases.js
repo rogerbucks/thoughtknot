@@ -110,6 +110,7 @@ function voPiece(id, b) {
     b = nb;
     len.textContent = pzClock(nb.secs);
     trust.set(!!nb.ok);
+    trust.el.hidden = !!nb.line;
     /* a phrase that is being edited stays where it is while others arrive */
     var left = rows.slice();
     rows = nb.p.map(function (x) {

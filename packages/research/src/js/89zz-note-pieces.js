@@ -136,7 +136,12 @@ function pzVoices(id) {
     });
 }
 function pzName(id, b) {
-  if (b.t === 'voice') return 'Recording ' + (cardAt(pzVoices(id), b.id) + 1);
+  if (b.t === 'voice') {
+    var like = pzVoices(id).filter(function (v) {
+      return !v.line === !b.line;
+    });
+    return (b.line ? 'Timeline ' : 'Recording ') + (cardAt(like, b.id) + 1);
+  }
   return { text: 'Text', heading: 'Heading', el: 'Linked element', field: 'Field' }[b.t] || 'Piece';
 }
 /* when a piece was added, as words, while its recording is still in the note */
@@ -206,7 +211,7 @@ function pzText(id, b) {
 /* a new text piece is kept only once it has words. While a recording runs, it notes the time. */
 function pzType(id) {
   var body = pzBody(id),
-    d = { id: cardNewId(body), t: 'text', text: '' },
+    d = { id: cardNewId(body), t: 'text', text: '', at: now() },
     q = typeof voCue === 'function' ? voCue(id) : null;
   if (q) d.cue = q;
   PZ.draft = d;

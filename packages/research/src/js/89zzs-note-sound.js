@@ -41,7 +41,7 @@ function sndList() {
 
 /* ---------- the switch ---------- */
 function sndCan() {
-  return !!(window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  return !!(!SND.none && window.MediaRecorder && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
 }
 function sndGet() {
   try {
@@ -77,7 +77,7 @@ function sndTurn(on) {
       npSay(
         e && e.name === 'NotFoundError'
           ? 'No microphone was found.'
-          : 'The microphone is not allowed yet. If you just allowed it, press Talk.',
+          : 'The microphone is not allowed here yet, so Talk keeps only the words. If you just allowed it, press Talk.',
       );
     },
   );
@@ -269,29 +269,6 @@ function sndUrl(a) {
     return (SND.urls[a.sid] = URL.createObjectURL(blob));
   });
 }
-function sndSave(id, b) {
-  var C = window.claude;
-  return Promise.all([C && C.use ? C.use('downloads') : null, sndUrl(b.a)])
-    .then(function (r) {
-      if (!r[0]) throw new Error('Saving files is not available here.');
-      return fetch(r[1])
-        .then(function (x) {
-          return x.blob();
-        })
-        .then(function (blob) {
-          return r[0].save({ filename: pzName(id, b) + (/mp4/.test(b.a.type) ? '.m4a' : '.webm'), data: blob });
-        });
-    })
-    .then(
-      function () {
-        npSay('Sound saved to your device.');
-      },
-      function (e) {
-        if (!e || e.code !== 'declined') npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
-      },
-    );
-}
-
 /* ---------- space, and tidying up ---------- */
 /* bytes of kept sound as stored: text takes a third more than the sound */
 function sndUse() {
@@ -359,6 +336,20 @@ function sndTidyOne(x, held) {
       writeFailed('Tidying kept sound', e, true);
     });
   }, SND.clean);
+  /* where the app says there is no microphone, as in the phone apps, the switch is not shown */
+  var C = window.claude;
+  if (C && C.use)
+    Promise.resolve(C.use('permissions'))
+      .then(function (P) {
+        return P && P.state ? P.state('microphone') : '';
+      })
+      .then(function (x) {
+        if (x !== 'unavailable') return;
+        SND.none = true;
+        var c = document.querySelector('.tk-pzsound');
+        if (c) c.remove();
+      })
+      .catch(function () {});
   /* the switch sits under the buttons, where the browser can record at all */
   var bar = pzBar;
   pzBar = function () {

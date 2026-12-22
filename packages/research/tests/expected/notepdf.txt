@@ -23,4 +23,4 @@ the wrong file: That is a different file. Choose Access policy.pdf.
 the right file ["255,0,0"]
 other documents ["Closed","Text"]
 phone fits true
-page errors 0 
+page errors 0

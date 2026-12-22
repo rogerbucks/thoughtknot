@@ -1,5 +1,5 @@
 ---
-covers: "What a note holds besides its words: more text, recordings with their sound and times, pictures, files and PDF pages."
+covers: 'What a note holds besides its words: more text, recordings with their sound and times, pictures, files and PDF pages.'
 ---
 
 # 47. The pieces of a note
@@ -9,7 +9,7 @@ A note is its words, and any number of pieces under them. A piece is typed text,
 
 ## The list
 
-- **Adding.** Buttons under the pieces add them: Type, Talk, and Photo or file. A piece goes in at once. Nothing asks for
+- **Adding.** Buttons under the pieces add them: Type, Talk, Photo or file, and Timeline. A piece goes in at once. Nothing asks for
   details first.
 - **Editing.** Every piece is edited where it is. A click outside saves it. Escape puts the old words back.
 - **Order.** Each piece has Move up, Move down and Take out. A piece taken out comes back where it was with Undo.
@@ -34,7 +34,7 @@ A note is its words, and any number of pieces under them. A piece is typed text,
 ## Keeping the sound
 
 - **Must: off until chosen.** A switch under the buttons says "Keep the sound when I talk". It is off at first, and each
-  device remembers its own choice. Turning it on asks for the microphone.
+  device remembers its own choice. Turning it on asks for the microphone. It is not shown where there is none.
 - **Must: private.** The sound goes to the private store of the person who recorded it, also when the workspace is
   shared. Other people see the words, and are told that the sound is not theirs to play.
 - **Saved as it goes.** The sound is saved a minute at a time. A page that closes in the middle loses at most the last
@@ -46,16 +46,22 @@ A note is its words, and any number of pieces under them. A piece is typed text,
 - **Saving it.** A button saves the sound as a file on the device. Backups hold the words, not the sound.
 - **Space.** Kept sound may take up to 40 MB in all, which is about 4 hours.
 
-## The timeline of a recording
+## Timelines
 
-- **Looking at a moment.** Each recording has a slider. Moving it shows what was being said then, marks the piece added
+- **No sound needed.** A timeline is a list of moments. It plays with the sound when that was kept, and by a clock when it
+  was not. The clock goes on to the next moment after three seconds with nothing new.
+- **With no talking.** The Timeline button starts and stops a timeline of its own. What is added while it runs keeps its
+  moment. One that ends with nothing added goes away again.
+- **Replaying the note.** "Replay this note" goes through all its pieces and words in the order they were added. It works
+  for every note with at least two of them, however they were made.
+- **Looking at a moment.** Each timeline has a slider. Moving it shows what was being said then, marks the piece added
   last, and fades what came later. Nothing moves or scrolls. "Show the whole note" ends it.
-- **Playing.** When the sound is kept, Play moves the slider along with it. Pressing the time of a phrase or of a piece
-  goes to that moment.
-- **Several timelines.** Each recording has a colour, and the pieces tied to it carry the same one. The name of the
-  recording says it in words too.
-- **Changing the time.** A clock button on each piece picks the recording and the second. Pressing a time in a recording
-  does the same. "No recording" unties it. Each change has an Undo.
+- **Playing.** Play moves the slider along. Pressing the time of a phrase or of a piece goes to that moment.
+- **Several timelines.** Each one has a colour, and the pieces tied to it carry the same one. Its name says it in words
+  too: Recording 1, Timeline 1 and so on.
+- **Changing the time.** A clock button on each piece picks the timeline and the second. Pressing a time in a recording
+  does the same. "No timeline" unties it. Each change has an Undo.
+- **Must: a replay changes nothing.** It only marks and fades what is on screen.
 
 ## Pictures and files
 
@@ -97,11 +103,12 @@ The pieces are the blocks of the note's card body ([36](36-page-model.md)), insi
 bin, version history, backup, sharing, copies and moves take them along with no rules of their own. Every save checks
 each piece: a recording has a length and a list of phrases, and each phrase has words and a time.
 
-| Kind | Holds |
-| --- | --- |
-| Text | Markdown text |
+| Kind      | Holds                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------- |
+| Text      | Markdown text                                                                                                       |
 | Recording | When it was made, its length, its phrases with their times, when a person checked the words, and where its sound is |
-| Picture | Its stored file, name, size and description |
-| File | The document it points at or its stored file, its name, and how it shows |
+| Timeline  | When it was started and its length                                                                                  |
+| Picture   | Its stored file, name, size and description                                                                         |
+| File      | The document it points at or its stored file, its name, and how it shows                                            |
 
-Any piece can also hold its details, and its time: which recording, and the second in it.
+Any piece can also hold its details, and its time: which timeline, and the second in it.

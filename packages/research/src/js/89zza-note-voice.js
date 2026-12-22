@@ -27,6 +27,7 @@ cardKind('voice', {
     sndCheck(b.a);
   },
   text: function (b) {
+    if (b.line) return 'Timeline, ' + pzClock(b.secs);
     return (
       'Recording, ' +
       pzClock(b.secs) +
@@ -56,9 +57,10 @@ function voCue(id) {
   return voOn(id) ? { tl: VO.bid, t: voSecs() } : null;
 }
 /* start() must run straight from the press, with nothing awaited first */
-function voStart(id) {
-  var d = S.dict;
-  if (!d && !sndWanted()) {
+/* quiet: a timeline with no talking. The clock runs, and what is added keeps its moment. */
+function voStart(id, quiet) {
+  var d = quiet ? null : S.dict;
+  if (!d && !quiet && !sndWanted()) {
     pzType(id);
     npSay(
       'Talking into a note works in the Claude app on a computer, and in Chrome or Edge. Here, press the microphone on your keyboard.',
@@ -66,7 +68,7 @@ function voStart(id) {
     return;
   }
   if (voOn() || (d && d.active())) {
-    npSay('Something else is listening. Stop it first.');
+    npSay(voOn() && VO.quiet ? 'A timeline is running. Stop it first.' : 'Something else is listening. Stop it first.');
     return;
   }
   var body = pzBody(id),
@@ -74,6 +76,7 @@ function voStart(id) {
   Object.assign(VO, {
     id: id,
     bid: cardNewId(body),
+    quiet: !!quiet,
     after: last ? last.id : '',
     t0: now(),
     at: now(),
@@ -84,11 +87,12 @@ function voStart(id) {
     gone: false,
   });
   /* the sound starts from the same press; without dictation it is all there is */
-  sndStart(id, VO.bid);
+  if (!quiet) sndStart(id, VO.bid);
   VO.tick = setInterval(voShow, 1000);
   VO.off = [];
   voShow();
   if (d) voListen(d);
+  if (quiet) rpBegin(id, VO.bid);
 }
 function voListen(d) {
   VO.off = [
@@ -117,7 +121,7 @@ function voListen(d) {
   });
 }
 function voStop() {
-  if (S.dict && S.dict.active()) S.dict.stop().catch(function () {});
+  if (!VO.quiet && S.dict && S.dict.active()) S.dict.stop().catch(function () {});
   else voEnd('stopped');
 }
 /* adds the phrases that wait. They leave the queue only once they are saved, so a failed save loses none. */
@@ -173,6 +177,7 @@ function voEnd(why) {
   });
   VO.off = [];
   VO.live = '';
+  if (VO.quiet) return rpEnd(id, bid, voSecs());
   var said = why && ['stopped', 'viewer_stopped', 'hidden'].indexOf(why) < 0 ? capMicWhy(why) : '',
     finish = function () {
       VO.bid = '';
@@ -224,14 +229,15 @@ function voEnd(why) {
 /* the button, the running time and the words being heard, without drawing the note again */
 function voShow() {
   var b = document.getElementById('tkPzTalk'),
-    on = voOn(PZ.id);
+    on = voOn(PZ.id) && !VO.quiet;
   if (b) {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.lastChild.textContent = on ? 'Stop ' + pzClock(voSecs()) : 'Talk';
   }
   var el = document.getElementById('tkPzLive');
   if (!el) return;
-  el.hidden = !on;
+  el.hidden = !voOn(PZ.id);
+  rpShow();
   var words = VO.wait
     .map(function (x) {
       return x.x;
@@ -239,7 +245,8 @@ function voShow() {
     .concat(VO.live)
     .join(' ')
     .trim();
-  el.textContent = words || 'Listening\u2026';
+  if (VO.quiet) words = 'The timeline is running. What you add keeps its moment.';
+  el.textContent = words || (SND.on && SND.on.rec ? 'Listening, and keeping the sound\u2026' : 'Listening\u2026');
 }
 (function () {
   pieceKind('voice', voPiece);
@@ -251,7 +258,7 @@ function voShow() {
         icon: 'voice',
         label: 'Talk',
         run: function () {
-          if (voOn(id)) voStop();
+          if (voOn(id) && !VO.quiet) voStop();
           else voStart(id);
         },
       },

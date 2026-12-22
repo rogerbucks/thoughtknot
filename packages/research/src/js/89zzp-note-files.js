@@ -233,7 +233,7 @@ var PZ_SIGNS = [
 function pzSigns(n) {
   return PZ_SIGNS.filter(function (x) {
     return n.body.some(function (b) {
-      return b.t === x[0];
+      return b.t === x[0] && !b.line;
     });
   });
 }

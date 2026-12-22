@@ -8,7 +8,10 @@ ICONS.clock = 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2';
 
 function tlEnd(b) {
   var last = b.p.length ? b.p[b.p.length - 1].t : 0;
-  return Math.max(b.secs || 0, last, b.a ? b.a.off + b.a.secs : 0);
+  var cues = pzBody(PZ.id).map(function (x) {
+    return x.cue && x.cue.tl === b.id ? x.cue.t : 0;
+  });
+  return Math.max.apply(null, [b.secs || 0, last, b.a ? b.a.off + b.a.secs : 0].concat(cues));
 }
 /* the phrase being said at a time: the last one that has begun */
 function tlPhrase(b, t) {
@@ -29,6 +32,8 @@ function tlNow(body, bid, t) {
 /* marks what is current. It changes no place and scrolls nothing. */
 function tlShow() {
   if (!PZ.el) return;
+  if (TL.bid === RP.id) return rpMark();
+  RP.el.hidden = true;
   var body = pzBody(PZ.id),
     v = TL.bid && body[cardAt(body, TL.bid)],
     cur = v ? tlNow(body, TL.bid, TL.t) : '';
@@ -51,6 +56,7 @@ function tlShow() {
 }
 function tlStop() {
   if (TL.audio) TL.audio.pause();
+  clearInterval(TL.tick);
   TL.playing = false;
 }
 /* back to the whole note */
@@ -97,16 +103,17 @@ function tlLoad(b) {
     });
   });
 }
-/* shows a moment, and plays from it when play is set and the sound is kept */
+/* shows a moment, and plays from it when play is set: the sound, or without it the pieces and words alone */
 function tlGo(bid, t, play) {
-  var b = pzBlock(PZ.id, bid);
+  var b = bid === RP.id ? RP.all : pzBlock(PZ.id, bid);
   if (!b) return Promise.resolve();
   if (TL.pick && TL.pick(bid, t)) return Promise.resolve();
   if (TL.bid !== bid) tlStop();
   TL.bid = bid;
   TL.t = Math.max(0, Math.min(t, tlEnd(b)));
   tlShow();
-  if (!b.a || (!play && !TL.playing)) return Promise.resolve();
+  if (!play && !TL.playing) return Promise.resolve();
+  if (!b.a) return Promise.resolve(rpPlay(b));
   return tlLoad(b)
     .then(function (au) {
       if (TL.bid !== bid || !PZ.el) return;
@@ -120,6 +127,30 @@ function tlGo(bid, t, play) {
       tlShow();
       npSay('It does not play: ' + ((e && e.message) || 'try again') + '.');
     });
+}
+
+/* the sound as a file on the device */
+function sndSave(id, b) {
+  var C = window.claude;
+  return Promise.all([C && C.use ? C.use('downloads') : null, sndUrl(b.a)])
+    .then(function (r) {
+      if (!r[0]) throw new Error('Saving files is not available here.');
+      return fetch(r[1])
+        .then(function (x) {
+          return x.blob();
+        })
+        .then(function (blob) {
+          return r[0].save({ filename: pzName(id, b) + (/mp4/.test(b.a.type) ? '.m4a' : '.webm'), data: blob });
+        });
+    })
+    .then(
+      function () {
+        npSay('Sound saved to your device.');
+      },
+      function (e) {
+        if (!e || e.code !== 'declined') npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
+      },
+    );
 }
 
 /* ---------- the line on a recording ---------- */
@@ -167,6 +198,7 @@ function tlLine(id, b0) {
   };
   L.set = function (nb, t, on) {
     b = nb;
+    t = Math.min(t, tlEnd(b));
     var playing = on && TL.playing,
       word = playing ? 'Pause' : 'Play';
     range.max = tlEnd(b);
@@ -181,7 +213,7 @@ function tlLine(id, b0) {
       play.querySelector('.tk-lab').textContent = word;
     }
     all.hidden = !on;
-    play.hidden = save.hidden = drop.hidden = !b.a;
+    save.hidden = drop.hidden = !b.a;
   };
   return L;
 }
@@ -197,11 +229,11 @@ function tlTiming(id, bid) {
     if (was.dataset.of === bid) return;
   }
   var b = pzBlock(id, bid),
-    pick = h('select', { 'aria-label': 'Recording' }),
+    pick = h('select', { 'aria-label': 'Timeline' }),
     range = h('input', { type: 'range', min: 0, step: 0.5, 'aria-label': 'When it appears' }),
     time = h('span', { class: 'tk-votime' });
   if (!row || !b) return;
-  pick.append(h('option', { value: '', text: 'No recording' }));
+  pick.append(h('option', { value: '', text: 'No timeline' }));
   pzVoices(id).forEach(function (v) {
     pick.append(h('option', { value: v.id, text: pzName(id, v) }));
   });
@@ -215,7 +247,7 @@ function tlTiming(id, bid) {
   };
   var set = function (q) {
     show(q);
-    pzSet(id, bid, { cue: q }, q ? 'Appears at ' + pzClock(q.t) + '.' : 'No longer tied to a recording.').catch(
+    pzSet(id, bid, { cue: q }, q ? 'Appears at ' + pzClock(q.t) + '.' : 'No longer tied to a timeline.').catch(
       handleErr,
     );
   };
@@ -241,7 +273,7 @@ function tlTiming(id, bid) {
         'div',
         { id: 'tkPzTiming', class: 'tk-pztiming', 'data-of': bid, role: 'group', 'aria-label': 'When it appears' },
         h('div', { class: 'tk-tlrow' }, pick, range, time),
-        h('p', { class: 'tk-mute', text: 'Or press a time in the recording.' }),
+        h('p', { class: 'tk-mute', text: 'Or press a time in a recording.' }),
       ),
     );
   pick.focus();
