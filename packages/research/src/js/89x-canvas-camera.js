@@ -343,4 +343,12 @@ function cvZoomKey(e, c) {
   /* a press ends a zoom that is still settling, so it lands on the canvas as drawn */
   window.addEventListener('pointerdown', cvWheelEnd, true);
   window.addEventListener('pointerdown', cvHandDown, true);
+  /* Windows starts its own scrolling on a middle press */
+  window.addEventListener(
+    'mousedown',
+    function (e) {
+      if (e.button === 1 && uiNew() && e.target.closest && e.target.closest('svg.board')) e.preventDefault();
+    },
+    true,
+  );
 })();
