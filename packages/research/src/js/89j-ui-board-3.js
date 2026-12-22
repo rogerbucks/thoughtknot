@@ -78,6 +78,7 @@ function uiStripOpen(chips, from, key, reorder) {
 }
 /* ---------- Tools: every tool in the strip, in the person's order ---------- */
 var UI_TOOLS = [
+  ['note', 'Note', 'note', 'N'],
   ['image', 'Image', 'image', 'I'],
   ['table', 'Table', 'table'],
   ['draw', 'Draw', 'draw', 'P'],
@@ -103,6 +104,8 @@ function uiToolOrder() {
   var ids = UI_TOOLS.map(function (t) {
     return t[0];
   });
+  /* an order saved before Note was a tool still starts with it */
+  if (saved.length && saved.indexOf('note') < 0) saved.unshift('note');
   return saved
     .filter(function (x) {
       return ids.indexOf(x) >= 0;
@@ -125,6 +128,9 @@ function uiToolRun(id) {
     return true;
   };
   ({
+    note: function () {
+      if (need()) cvNewHere(c);
+    },
     image: function () {
       if (need()) imgAddForm(c);
     },

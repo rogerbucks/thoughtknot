@@ -2,7 +2,7 @@ one canvas 1 cards ["Controls","▤ Threats"]
 note on the same board 1
 stacked blocks gone 0
 table inside its card Access control
-board says Canvas for page Security: notes, links and cards. Double-click empty space to add a note. Drag anything to move it.
+board says Canvas for page Security: notes, links and cards. Press N to add a note. Drag anything to move it.
 Controls at translate(24 131)
 moved to translate(776 164) | saved p1 c c1 c0 520 360
 sub-page as outline in its card 1

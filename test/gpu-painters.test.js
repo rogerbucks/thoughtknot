@@ -223,11 +223,11 @@ describe('the painters on the graphics chip, in a real browser', () => {
     async () => {
       const out = JSON.parse(await browser.run('paintHighlight().then(JSON.stringify)'));
       const ring = [1, 3, 5].map((i) => parseInt(out.ring.slice(i, i + 2), 16));
-      /** How many pixels of a picture are near the ring's colour. */
+      /** How many pixels of a picture are near the ring's colour, at least half opaque as the middle rows are judged. */
       const ringed = ({ pixels }) => {
         let n = 0;
         for (let i = 0; i < pixels.length; i += 4)
-          if (pixels[i + 3] > 200 && ring.every((c, k) => Math.abs(pixels[i + k] - c) < 24)) n++;
+          if (pixels[i + 3] >= 128 && ring.every((c, k) => Math.abs(pixels[i + k] - c) < 24)) n++;
         return n;
       };
       const at = (pic, x, y) => pic.pixels.slice((y * pic.width + x) * 4, (y * pic.width + x) * 4 + 4);

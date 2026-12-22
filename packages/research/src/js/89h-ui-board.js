@@ -1,6 +1,6 @@
 /* ---------- interface board (spec/30) ---------- */
 /* Gestures, the element menu, rings, Delete with Undo, the context strip and Tools.
-   Phone and tablet gestures: a tap on empty space makes a note. A tap on a note opens its menu. Drag a selected note's
+   Phone and tablet gestures: a tap on a note opens its menu. Drag a selected note's
    dot to link it. Drag on empty space to move the board. Two fingers pan and zoom. A long-press opens a ring. A swipe down from
    the board's top edge searches. Desktop: click is a tap, the right button held a long-press, Space and drag pans. Every gesture
    also has a visible way in. */
