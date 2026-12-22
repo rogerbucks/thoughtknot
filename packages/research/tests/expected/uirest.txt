@@ -4,13 +4,13 @@ a note is selected true
 one Back leaves the board Home
 Forward returns Plan
 Close says Not saved yet. Open it again to carry on: your changes are kept.
-nothing saved yet Second note
-another note has its own words Call the supplier 0
-opened again Second note with more | Your unsaved changes are back. Discard them
-Save saves it Second note with more
+nothing saved yet Backup
+another item has its own words Logging 0
+opened again Backup with more | Your unsaved changes are back. Discard them
+Save saves it Backup with more
 and keeps nothing 0
-Cancel drops it Second note with more
-Discard drops it Second note with more
+Cancel drops it Backup with more
+Discard drops it Backup with more
 the menu opens at the bottom true
 results while typing Risks | Ask Claude: ris
 at the top true

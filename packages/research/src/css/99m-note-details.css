@@ -1,0 +1,46 @@
+/* Note details (spec/46): one note, or several, in the panel on the right or the sheet at the bottom */
+#dlg:has(#tkNote) .dhead{gap:var(--tk-s1)}
+#dlg:has(#tkNote) .dhead h2{flex:1;outline:none}
+.tk-np{display:flex;flex-direction:column;gap:var(--tk-s3);font:var(--tk-t2)/1.45 var(--tk-font);color:var(--tk-ink)}
+.tk-np .tk-mute{color:var(--tk-mute)}
+.tk-np p{margin:0;overflow-wrap:anywhere}
+.tk-npsay{display:flex;align-items:center;gap:var(--tk-s2);min-height:var(--tk-hit)}
+.tk-npsay:empty{display:none}
+.tk-npmenu{display:flex;flex-direction:column;padding:var(--tk-s1);border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);background:var(--tk-surface)}
+.tk-npmenu[hidden]{display:none}
+.tk-npmenu .tk-btn{justify-content:flex-start}
+/* the formatting buttons come with the cursor, so the words are what shows first */
+.tk-npwords .rich-bar{display:none}
+.tk-npwords:focus-within .rich-bar{display:flex}
+.tk-npwords .rich-dlg .inl.rich{font-size:var(--tk-t3);min-height:88px;padding:var(--tk-s1)}
+body.tk-phone .tk-npwords .rich-bar button{min-width:36px;height:36px}
+.tk-npparts,.tk-nppart{display:flex;flex-direction:column;gap:var(--tk-s2)}
+.tk-npparts{gap:var(--tk-s4)}
+.tk-nppart[data-part="todo"],.tk-nppart[data-part="version"],.tk-nppart[data-part="comments"],.tk-nppart[data-part="dates"]{padding-top:var(--tk-s3);border-top:1px solid var(--tk-border)}
+body.ui2 .tk-nplab{margin:0;font:500 var(--tk-t1)/1.4 var(--tk-font);color:var(--tk-mute)}
+.tk-npchips{display:flex;flex-wrap:wrap;gap:var(--tk-s2)}
+.tk-npchip{display:inline-flex;align-items:center;max-width:100%;min-height:var(--tk-hit);padding-left:var(--tk-s3);border-radius:18px;background:var(--tk-sel);color:var(--tk-seltext)}
+.tk-npchip>span{overflow-wrap:anywhere;padding-right:var(--tk-s1)}
+.tk-npchip>span:last-child{padding-right:var(--tk-s3)}
+.tk-npx{display:grid;place-items:center;flex:none;width:var(--tk-hit);height:var(--tk-hit);border:0;border-radius:18px;background:transparent;color:inherit;cursor:pointer}
+body.ui2 .tk-np .tk-npline{justify-content:flex-start;align-self:flex-start;text-align:left}
+body.ui2 .tk-np .tk-btn{max-width:100%;overflow-wrap:anywhere}
+.tk-nplist{display:flex;flex-direction:column;border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);max-height:260px;overflow:auto}
+body.ui2 .tk-nplist .tk-btn{justify-content:flex-start;flex:none;text-align:left}
+.tk-npfield,.tk-nprow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--tk-s2)}
+.tk-npfield input{flex:1;min-width:0;min-height:var(--tk-hit);box-sizing:border-box}
+.tk-nprow>b{flex:1}
+.tk-nplang,.tk-npver{display:flex;flex-direction:column;gap:var(--tk-s2);padding:var(--tk-s3);border-radius:var(--tk-r-bar);background:var(--tk-field)}
+.tk-nplang textarea{width:100%;box-sizing:border-box;font:var(--tk-t3)/1.45 var(--tk-font)}
+.tk-npprop{display:flex;align-items:center;gap:var(--tk-s3)}
+.tk-npprop>span:first-child{flex:0 0 72px}
+.tk-npprop input,.tk-npprop select{flex:1;min-width:0;min-height:var(--tk-hit)}
+.tk-nptodo{display:flex;align-items:center;gap:var(--tk-s2)}
+.tk-nptodo input{flex:none;width:20px;height:20px}
+body.ui2 .tk-nptodo .tk-btn{flex:1;justify-content:flex-start;text-align:left}
+body.ui2 .tk-np .tk-npmore{justify-content:flex-start;gap:var(--tk-s3);padding:var(--tk-s2);text-align:left}
+.tk-npmore>span{display:flex;flex-direction:column;gap:2px}
+.tk-npmore .tk-mute{font-weight:400}
+body.ui2 .tk-nmchip[aria-pressed="mixed"],body.ui2 .tk-nmchip[aria-pressed="false"]{border-style:dashed}
+.tk-npcodes{margin:var(--tk-s2) 0}
+body.ui2 #tkLangs .tk-btn[aria-pressed="true"]::before{content:"\2713"}

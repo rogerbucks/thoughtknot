@@ -133,7 +133,7 @@ const fs = require('fs');
   await p.click('#dlg .inl.rich');
   await p.keyboard.press('Control+A');
   await p.keyboard.type('Shared and edited');
-  await p.click('#dlg .btn.primary');
+  await p.click('#dlg .dhead button:text-is("Close")');
   await p.waitForFunction(() => __store.boardels.b.text === 'Shared and edited');
   await p.click('#tkTop [data-mode="whiteboard"]');
   await page(p, 'p2');
