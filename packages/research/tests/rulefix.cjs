@@ -31,6 +31,14 @@ const fs = require('fs');
   console.log('placed after rule 10', st.order[i + 1] && st.order[i + 1].startsWith('t0:'));
   console.log('plan', JSON.stringify(st.plans));
   console.log('fixed badge', await p.$$eval('span.pill.ok', (x) => x.some((y) => y.textContent === 'Fixed')));
+  // the fix holds: the finding offers no second Fix, and the rule still stands after leaving the view and coming back
+  console.log('fix buttons left', await p.$$eval('button', (x) => x.filter((y) => y.textContent === 'Fix').length));
+  const rule = st.rules[st.rules.length - 1].text;
+  await p.evaluate(() => (location.hash = '#overview'));
+  await p.waitForFunction((t) => !document.querySelector('#view').textContent.includes(t), rule);
+  await p.evaluate(() => (location.hash = '#rules'));
+  await p.waitForFunction((t) => document.querySelector('#view').textContent.includes(t), rule);
+  console.log('rules after coming back', await p.evaluate(() => __store.topics.t1.rules.length));
   console.log('errors', errs);
   await b.close();
 })();
