@@ -44,6 +44,16 @@ const fs = require('fs');
       });
     }),
   );
+  console.log(
+    'one collection missing',
+    await p.evaluate(() => {
+      __lyt.loaded(false, 'rels');
+      return __lyt.auto('t1', true).then((r) => {
+        __lyt.loaded(true, 'rels');
+        return r.made + ' ' + Object.keys(__store.layouts || {}).length;
+      });
+    }),
+  );
   // 1. this browser's sub-page formats move into layouts; formats for unknown pages stay behind
   console.log('moved', await p.evaluate(() => __lyt.auto('t1', true).then((r) => r.made)));
   await p.waitForFunction(() => Object.keys(__store.layouts || {}).length > 0);
