@@ -62,11 +62,39 @@ A note can be on several canvases, as an item can. Adding it from the panel give
 - The words, the size, the links and the comments are the note's own, so they are the same everywhere. Each canvas keeps
   its own place for it, and a drag changes that place only.
 - The canvas where a note was made is its home. The store keeps every other place as a layout record that names the note.
-- **Remove from this canvas** and the Delete key take it off one canvas. When that is its home, the next canvas becomes
-  the home. **Delete everywhere** asks first, then takes the note, its links and its places as one change with Undo.
+- Taking it off its home makes the next canvas it is on the home ([below](#taking-off-a-page-and-deleting)).
 - Deleting a canvas keeps each note that is on another one too.
 - A shared page takes its notes along, whatever their home, and the vault hold still applies ([19](19-obsidian-sync.md)).
 - A page that moves to another workspace leaves behind a note whose home stays, and drops its place.
+
+## Taking off a page, and deleting
+
+On a page, Delete never loses anything. Deleting for good happens in one place, the panel.
+
+- **Remove from this page** is on the bar of a picked note or item, in its ring and under the Delete key. It takes the
+  element off every canvas of that page. Several picked boxes leave as one change.
+- The element stays in the workspace, with its words, links and comments. On no page, the panel says "Not on a page".
+- A note taken off its only page has the Main canvas as its home, which no page shows.
+- The tick on a panel row takes the element off the page too. The + puts it back in its old place, while that is free.
+- A link needs both its ends to be drawn. It is kept while one end is away, and shows again when that end is back.
+- A group forgets a box that leaves. A group with nothing left goes.
+- A picture, a drawing, a link and a group frame belong to their canvas, so Delete deletes them. So it does an empty
+  note, a note in the Inbox, and a note that is only on the Main canvas.
+- An item that a canvas shows by a filter, or because of the note it came from, leaves too. The canvas lists it as taken
+  off, and the + takes it off that list.
+- In Document view each note and item has the same Remove. In a table, a list or a Kanban, Remove takes the row off that
+  section. "Put back" under it brings back every row taken off.
+
+### Deleting for good, and sections
+
+- **Delete** is in the menu at the end of a panel row, under the names of the pages the element is on. It takes the
+  element, its links, relationships, places and comments as one change. It does not ask. The message names the pages.
+- Each of these has Undo. What is deleted stays in the recycle bin ([31](31-recycle-bin-and-versions.md)).
+- **Sections** are listed in the panel: each table, list and Kanban, and each canvas that is not one page's own. The tick
+  takes a section off the open page and the + adds it.
+- Deleting a section or a page there keeps the notes and items that were on it, and the links between them. Its
+  drawings, pictures and frames go. A page takes along the sections no other page shows. Its sub-pages move up one level.
+- Hide for me is gone from the canvas. The panel names what was hidden before, and Show brings it back.
 
 ## Standards that apply
 

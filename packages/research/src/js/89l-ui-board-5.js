@@ -240,7 +240,7 @@ var UI_BOARD_CSS = [
       }
       if (mod || !bd) return;
       var k = e.key.toLowerCase();
-      if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel && uiIsEl(S.sel)) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel && (uiIsEl(S.sel) || itemById(S.sel))) {
         e.preventDefault();
         e.stopPropagation();
         uiDelete(S.sel);

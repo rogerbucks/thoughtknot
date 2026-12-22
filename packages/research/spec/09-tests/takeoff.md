@@ -1,0 +1,9 @@
+- A note's bar has Remove from this page, and More offers no Hide and no delete.
+- A note taken off its only page is kept with its link. The panel says it is not on a page, and Undo puts it back.
+- Its group forgets it. Delete takes an item off the page and keeps the item.
+- The tick in the panel takes a note or an item off, and the + puts it back in the same place.
+- A link to something still on the page is kept, is not drawn meanwhile, and shows again after the +.
+- Delete on several picked boxes takes them all off as one change with one Undo.
+- What was hidden before is named in the panel, and Show brings it back.
+- Delete in the row menu removes the note and its links for good, names its pages, and has Undo.
+- On a phone the bar's button is big enough, and the row menu deletes.

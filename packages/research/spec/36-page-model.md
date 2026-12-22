@@ -99,9 +99,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   on the Map. A page's properties may hold its colour palette, which the Canvas and Slides views use.
 - **Placements.** Placing an element on a page adds a placement and leaves the element unchanged. The same element on
   two pages has two placements and one record.
-- **Remove and delete.** Remove from page takes away one placement. Delete everywhere removes the element, every
-  placement, and its layouts, decorations and connectors, as one journaled change with Undo (spec/12). When an
-  element sits on more than one page, its menu offers Remove from this page first.
+- **Remove and delete.** Remove from this page takes away the placement and keeps the element. Deleting it for good is
+  in the Pages and elements panel ([41](41-finding-things.md)). It removes the element, every placement, and its
+  layouts, decorations and connectors, as one journaled change with Undo (spec/12).
 - **Home page.** A note written on a page has that page as its home. Moving or deleting the page takes its homed notes
   with it, so nothing is left on no page.
 - **Reading order.** Each page has one reading order of its sections and placements. Document, Outline, Slides, the

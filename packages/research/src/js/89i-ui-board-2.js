@@ -25,7 +25,7 @@ function uiElMenu(id, c) {
     phone = uiPhone() || document.body.classList.contains('tk-coarse');
   var list = phone
     ? uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'del'])
-    : uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'comment', 'status', 'tags', 'ask', 'details']);
+    : uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'comment', 'status', 'tags', 'ask', 'details', 'del']);
   var more = {
     icon: 'more',
     label: 'More actions',

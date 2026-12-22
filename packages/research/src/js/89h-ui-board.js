@@ -181,7 +181,12 @@ function uiExtraActs(tags, tt) {
     })
     .filter(function (x) {
       /* the menu has its own Edit, Comment, Link and Delete */
-      return x.a.id !== 'tags' && x.label && !/^(delete|edit|comments?|connect|pick|unpick)\b/i.test(x.label);
+      return (
+        x.a.id !== 'tags' &&
+        x.a.id !== 'note.del' &&
+        x.label &&
+        !/^(delete|edit|comments?|connect|pick|unpick)\b/i.test(x.label)
+      );
     })
     .map(function (x) {
       return uiAct('more', x.label, function () {

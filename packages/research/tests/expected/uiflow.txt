@@ -16,7 +16,7 @@ the next tap adds nothing either 0
 Note in Tools adds one 1
 left without a word, it is not kept 0
 sign: Lasso: draw around notes Done
-sign: 2 picked Group Colour Copy Delete Clear
+sign: 2 picked Group Colour Copy Remove Clear
 its menu closes true
 words typed into it are kept That note was deleted while you typed. Your words are in a new note.
 a half-typed comment waits: Half a comment

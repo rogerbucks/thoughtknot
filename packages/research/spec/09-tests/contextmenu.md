@@ -1,7 +1,7 @@
 - Right-click on an item, a note, a link, empty board, a page block and a side bar link each shows its own actions
 - focus starts on the first and arrows move
 - Escape closes
-- Pick everything then Hide for me hides both boxes and Show brings them back
+- a picked box offers nothing to hide
 - a text field keeps the browser menu
 - a touch long-press on a note opens its menu without opening the note
 - Focus from a page block's menu opens it focused

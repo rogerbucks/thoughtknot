@@ -113,20 +113,20 @@ const fs = require('fs');
   let q = await at(p, 'b');
   await p.mouse.click(q.x, q.y);
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => !__store.boardels.b);
+  await p.waitForFunction(() => __store.boardels.b.container === 'main');
   await settle(p);
-  const links = () => p.evaluate(() => Object.values(__store.boardels).filter((e) => e.type === 'link').length);
-  console.log('deleted with its links', await all(p), await links());
+  const links = () => p.$$eval('#view svg.board .bedge[data-id^="l:"]', (x) => x.length);
+  console.log('taken off with its links', await all(p), await links());
   await p.keyboard.press('Control+z');
-  await p.waitForFunction(() => !!__store.boardels.b && !!__store.boardels.l1 && !!__store.boardels.l2);
+  await p.waitForFunction(() => __store.boardels.b.container !== 'main');
   await said(p, 'undone');
   console.log('undo brings it back with them', await all(p), await links());
   await p.keyboard.press('Control+Shift+z');
-  await p.waitForFunction(() => !__store.boardels.b);
+  await p.waitForFunction(() => __store.boardels.b.container === 'main');
   await said(p, 'done again');
-  console.log('redo deletes it again', await all(p), await links());
+  console.log('redo takes it off again', await all(p), await links());
   await p.click('#tkUndo');
-  await p.waitForFunction(() => !!__store.boardels.b);
+  await p.waitForFunction(() => __store.boardels.b.container !== 'main');
   await said(p, 'undone');
 
   // the message's own Undo is a step back as well

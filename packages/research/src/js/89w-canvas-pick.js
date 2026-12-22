@@ -10,49 +10,60 @@ function cvBoxes(n) {
   return n === 1 ? '1 box' : n + ' boxes';
 }
 /* ---------- Delete ---------- */
-/* The steps that take the picked boxes away. Notes, pictures and group frames go, with their links. An item leaves
-   this canvas and stays in the workspace. A box that can do neither stays, and is counted. */
+/* The steps that take the picked boxes away. A note or an item leaves the page and stays in the workspace. A picture or
+   a group frame goes, with its links. A box that can do neither stays, and is counted. */
 function cvDeletePlan(ids, c) {
   var out = { ops: [], gone: 0, off: 0, stay: 0 },
-    dead = {};
+    dead = {},
+    left = [],
+    listed = [],
+    cids = {},
+    taken = allBoxes(null, MAIN);
   ids.forEach(function (id) {
     var r = cvRec(id);
-    if (r && notePlaces(id) > 1) {
-      out.ops = out.ops.concat(noteOffOps(id, c));
+    if (noteCanLeave(id, c)) {
+      var from = offCids(id, c);
+      from.forEach(function (cid) {
+        cids[cid] = 1;
+      });
+      out.ops = out.ops.concat(noteLeaveOps(id, from, taken), offPlaceOps(id, from));
+      left.push(id);
       out.off++;
     } else if (r) {
       dead[id] = 1;
       out.ops.push(elDel(r));
       out.gone++;
     } else if (itemById(id) && plfOwnBoard(id, c)) {
-      out.ops = out.ops.concat(dropOps([{ k: 'lay', o: layOf(id, c) }]));
+      out.ops = out.ops.concat(dropOps([{ k: 'lay', o: layOf(id, c) }]), offPlaceOps(id, [c.cid]));
+      left.push(id);
+      out.off++;
+    } else if (itemCanLeave(id, c)) {
+      listed.push(id);
       out.off++;
     } else out.stay++;
   });
   var links = EL.filter(function (e) {
     return e.type === 'link' && !dead[e.id] && (dead[e.from] || dead[e.to]);
   });
-  /* a group whose every box goes would be left as an empty frame nobody can see */
-  var empty = EL.filter(function (e) {
-    return (
-      e.type === 'group' &&
-      !dead[e.id] &&
-      (e.members || []).length &&
-      e.members.every(function (m) {
-        return dead[m];
-      })
-    );
-  });
-  out.ops = links.map(elDel).concat(out.ops, empty.map(elDel));
+  /* a group forgets the boxes that go, and goes with its last one */
+  if (listed.length) out.ops = out.ops.concat(itemListOps(listed, c.cid));
+  cids[c.cid] = 1;
+  out.ops = links.map(elDel).concat(out.ops, groupLeaveOps(left.concat(Object.keys(dead)), Object.keys(cids)));
   return out;
+}
+/* true when any picked box would be kept, only off the page */
+function cvLeaves(c) {
+  return cvPicked(c).some(function (id) {
+    return itemById(id) ? itemCanLeave(id, c) : noteCanLeave(id, c);
+  });
 }
 function cvDelete(ids, c) {
   var p = cvDeletePlan(ids, c),
     say = [];
   if (p.gone) say.push('Deleted ' + cvBoxes(p.gone) + '.');
-  if (p.off) say.push('Took ' + cvBoxes(p.off) + ' off this canvas.');
-  if (p.stay === 1) say.push('1 box stays: delete it in Master data.');
-  if (p.stay > 1) say.push(p.stay + ' boxes stay: delete them in Master data.');
+  if (p.off) say.push('Took ' + cvBoxes(p.off) + ' off this ' + (uiPage() ? 'page' : 'canvas') + '.');
+  if (p.stay === 1) say.push('1 box stays: every item is on this canvas.');
+  if (p.stay > 1) say.push(p.stay + ' boxes stay: every item is on this canvas.');
   if (!p.ops.length) {
     toast(say.join(' '));
     return Promise.resolve();
@@ -62,7 +73,7 @@ function cvDelete(ids, c) {
     function () {
       return p.ops;
     },
-    'Delete ' + cvBoxes(p.gone + p.off),
+    (p.gone ? 'Delete ' : 'Remove ') + cvBoxes(p.gone + p.off),
     say.join(' '),
   )
     .then(function () {
@@ -71,7 +82,7 @@ function cvDelete(ids, c) {
       });
       S.sel = '';
       S.multi = [];
-      bev('You deleted ' + cvBoxes(p.gone + p.off));
+      bev('You ' + (p.gone ? 'deleted ' : 'removed ') + cvBoxes(p.gone + p.off));
       render();
     })
     .catch(handleErr);
@@ -321,7 +332,7 @@ function cvKeyDown(e, c) {
         },
       ],
       [
-        'Delete',
+        cvLeaves(bd.c) ? 'Remove' : 'Delete',
         function () {
           cvDelete(cvPicked(bd.c), bd.c);
         },

@@ -121,8 +121,7 @@ function brPlaces(w) {
   var names = w.page.map(function (pid) {
     return (pageById(pid) || {}).name || '';
   });
-  if (!names.length) return 'Not on a page yet';
-  return 'On ' + names[0] + (names.length > 1 ? ' and ' + (names.length - 1) + ' more' : '');
+  return names.length ? 'On ' + names.join(', ') : 'Not on a page';
 }
 
 /* ---------- the canvas things are added to ---------- */
@@ -158,9 +157,10 @@ function brMiddle(v) {
   return m;
 }
 /* the free place nearest the middle of the view, looking outwards in rings */
-function brSpot(c) {
+function brSpot(c, id) {
   var v = cvFirst(),
-    z = itemSize({}),
+    n = cvRec(id),
+    z = n && n.type === 'note' ? { w: noteW(n), h: noteBoxH(n) } : itemSize({}),
     bs = allBoxes(null, c);
   if (!v || (v.svg.__c || MAIN).cid !== c.cid) return freeSlot(bs, null);
   var m = brMiddle(v),
@@ -189,7 +189,7 @@ function brAdd(id, c, at) {
     toast('Only the person who shared this workspace can add to it.');
     return Promise.resolve();
   }
-  var p = at || brSpot(c),
+  var p = at || offPlace(id, c) || brSpot(c, id),
     k = lkey(id, c),
     note = it.type === 'note',
     name = note ? brLine(it.text) : it.name;
@@ -197,7 +197,15 @@ function brAdd(id, c, at) {
     function () {
       var x = Math.round(p.x),
         y = Math.round(p.y);
-      return [opNew('layout', T.id, k, { topic: T.id, item: id, container: c.cid, x: x, y: y, by: 'you' })];
+      var r = recNow('containers', c.cid),
+        place = { topic: T.id, item: id, container: c.cid, x: x, y: y, by: 'you' },
+        ops = recNow('layout', k) ? [] : [opNew('layout', T.id, k, place)];
+      if (!r || (r.hidden || []).indexOf(id) < 0) return ops;
+      /* it was taken off a canvas that shows it by a filter: it comes off that list */
+      var off = r.hidden.filter(function (i) {
+        return i !== id;
+      });
+      return ops.concat([opUpd('containers', r, { hidden: off })]);
     },
     'Add to canvas',
     'Added "' + trunc(name, 60) + '". It is the same ' + (note ? 'note' : 'item') + ', not a copy.',
@@ -206,6 +214,8 @@ function brAdd(id, c, at) {
       bev('You brought ' + (note ? 'note "' + name + '"' : nameCode(it)) + ' onto canvas "' + cName(c.cid) + '"');
       S.multi = [];
       S.sel = id;
+      /* something hidden here before Hide went shows again when it is added */
+      if (bHidden(c, id)) return brUnhide(c, [id]);
       render();
     })
     .catch(handleErr);

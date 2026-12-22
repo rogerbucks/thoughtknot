@@ -1,8 +1,7 @@
 toolbar Select | Lasso | Pan | Zoom out | Zoom in | Fit everything on screen | Actual size | Minimise the toolbar
 rectangle picks i1,i2
 lasso picks i3
-hidden from view true data kept true show button 1 hidden, show
-shown again true
+offers to hide 0
 zoom 80% 888px
 actual 100%
 pan scrolls true

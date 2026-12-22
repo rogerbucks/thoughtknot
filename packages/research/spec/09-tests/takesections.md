@@ -1,0 +1,6 @@
+- Remove in Document view takes a note off the page, with Undo.
+- An item leaves a canvas that shows it by a filter, and the + puts it back in its place.
+- The panel lists sections. The tick takes a table off the page and the + puts it back.
+- Deleting a section keeps its items, and Undo brings back the section and its spot on the page.
+- Deleting a page keeps its notes and the link between them, drops its drawings, and moves its sub-page up. Undo restores it.
+- On a phone the tick takes a section off too.

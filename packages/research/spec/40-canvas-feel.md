@@ -54,7 +54,7 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 | Drag any picked box   | All of them move and keep their arrangement                                                       |
 | Arrow keys            | They move 8, or 1 with Shift. Presses that follow each other are one save                         |
 | Ctrl+D or ⌘D, or Copy | Copies of the notes and pictures, with the links between them. The copies are now the picked ones |
-| Delete                | Notes, pictures and group frames go, with their links                                             |
+| Delete                | Notes and items leave the page and are kept. Pictures and group frames are deleted                |
 | Colour                | One highlight colour for every picked note, or none                                               |
 | Escape, or Clear      | Nothing is picked                                                                                 |
 
@@ -62,14 +62,14 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 - Colour uses the same selector as a single note ([30](30-interface.md)). Opening it changes nothing. Items keep the
   colour that shows their status.
 - Moving several boxes changes no group. Dropping a single box in or out of a group still does.
-- Deleting picked items takes them off this canvas only. They stay in the workspace. An item that a filter shows here
-  stays, and the message says so.
+- Picked notes and items stay in the workspace ([41](41-finding-things.md)). On the Main
+  canvas every item stays, and the message says so.
 - Each copy is marked "copy, not checked" and keeps the id of its original. Copies of several boxes have no "copy of"
   links drawn, so the canvas stays readable. Items are not copied this way.
 - Dragging a box that is not picked moves only that box.
 
-**The sign.** With several boxes picked, a sign says how many. It offers Group, Copy, Delete and Clear, on a phone and
-on a computer.
+**The sign.** With several boxes picked, a sign says how many. It offers Group, Copy, Remove and Clear, on a phone and
+on a computer. With only pictures or frames picked, Remove reads Delete.
 
 ## Getting around
 
