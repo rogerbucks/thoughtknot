@@ -4,6 +4,8 @@ ThoughtKnot is this app's product name. What the earlier ThoughtKnot taught it i
 
 A single-file Claude artifact that runs the research whiteboard standard as a working app, instead of a canvas that has to be hand-built and hand-checked.
 
+To build the same app in another system, start with the [rebuild pack](rebuild/README.md).
+
 ## The principle
 
 **The data is the source of truth. A picture is a view of it.**
