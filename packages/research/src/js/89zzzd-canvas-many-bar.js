@@ -21,7 +21,7 @@ function cvManyActs(ids, c) {
     /* the note panel puts its own function here */
     UI.notesMany && notes.length > 1 ? act('details', 'Details', () => UI.notesMany(notes)) : null,
     act('ask', 'Ask Claude', () => uiAskOpen()),
-    act('delete', 'Delete', () => cvDelete(ids, c), { bar_: true, danger: true, key: 'Delete' }),
+    act('delete', cvLeaves(c) ? 'Remove' : 'Delete', () => cvDelete(ids, c), { bar_: true, danger: true, key: 'Delete' }),
   ].filter(Boolean);
 }
 function cvManyIds() {
