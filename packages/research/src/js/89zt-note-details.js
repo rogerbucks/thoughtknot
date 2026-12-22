@@ -46,7 +46,7 @@ function npSave(id, f, label, msg) {
 }
 
 /* ---------- the words ---------- */
-/* Clicking outside saves, and Escape puts the old words back. An empty note is never saved. */
+/* Clicking outside saves, and Escape puts the old words back. A note keeps some words, unless it holds pieces. */
 function npWords(n) {
   var w = { id: n.id, was: String(n.text || ''), el: h('div', { class: 'tk-npwords' }) };
   w.dirty = function () {
@@ -73,32 +73,61 @@ function npWords(n) {
       return true;
     }
   };
+  /* words typed on the canvas, saved from here (89zzya) */
+  w.put = function (text) {
+    var was = w.was;
+    w.fill(text);
+    w.was = was;
+    w.R.base = was;
+    return w.save();
+  };
   w.save = function () {
     if (!w.dirty()) return Promise.resolve();
     var text = w.R.md(),
       was = w.was;
-    if (!text) {
+    if (!text && !pzBody(w.id).length) {
       w.fill(was);
       npSay('A note needs some words, so the old ones are back.');
       return Promise.resolve();
     }
     w.was = text;
     w.R.base = text;
-    return patch('boardels', w.id, { text: text })
+    w.busy = true;
+    /* pieces added now wait for the words, and the words for the pieces before them */
+    var job = PZ.chain
       .then(function () {
-        bev('You edited a note: "' + trunc(text, 140) + '" (note ' + w.id + ')');
-        toastUndo('Saved.', function () {
-          return patch('boardels', w.id, { text: was });
-        });
-        render();
+        return nnFirst(w.id, { text: text });
       })
+      .then(function (first) {
+        if (first) return render();
+        var rev = ((recNow('boardels', w.id) || {}).rev || 0) + 1;
+        return patch('boardels', w.id, { text: text }).then(function () {
+          return pzArrived(w.id, rev).then(function () {
+            return w.said(text, was);
+          });
+        });
+      });
+    PZ.chain = job.catch(function () {});
+    return job
       .catch(function (e) {
         /* the words stay in the editor, and the next click outside tries again */
         w.was = was;
         w.R.base = was;
         handleErr(e);
         npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
+        /* the note is closed and was never saved: a window gives the words back */
+        if (!npOn() && nnOwn(w.id)) cvLost(nnOwn(w.id), text);
+      })
+      .then(function () {
+        w.busy = false;
       });
+  };
+  w.said = function (text, was) {
+    bev('You edited a note: "' + trunc(text, 140) + '" (note ' + w.id + ')');
+    toastUndo('Saved.', function () {
+      return patch('boardels', w.id, { text: was });
+    });
+    render();
   };
   w.el.addEventListener('focusout', function (e) {
     if (!w.el.contains(e.relatedTarget)) w.save();
@@ -144,7 +173,10 @@ function npDraw(force) {
   if (!NP.ids.length) return dlg.close();
   if (NP.words) {
     var n = cvRec(NP.id);
-    if (n.text !== NP.words.was && !NP.words.el.contains(a)) NP.words.fill(n.text);
+    /* words on their way to the store are not taken back by the older copy */
+    if (!NP.words.busy && (n.text || '') !== NP.words.was && !NP.words.el.contains(a)) NP.words.fill(n.text);
+    var more = document.getElementById('tkNoteMore');
+    if (more) more.hidden = nnNew(NP.id);
   }
   var sig = npSign();
   /* a button that is being pressed stays where it is until the press is over */
