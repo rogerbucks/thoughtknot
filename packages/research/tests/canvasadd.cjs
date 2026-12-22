@@ -177,14 +177,14 @@ const fs = require('fs');
   const n0 = (await notes(p)).length;
   await paste('- Alpha\n- Beta\n\u2022 Gamma\n4. Delta');
   await saved(p, 'Delta');
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   console.log(
     'pasted lines',
     (await notes(p)).slice(n0).join(' | '),
     '|',
     await p.$eval('#toast', (e) => e.textContent),
   );
-  console.log('they are picked', await p.$eval('#tkSign', (e) => e.textContent));
+  console.log('they are picked', await p.$eval('#tkMany [role="status"]', (e) => e.textContent));
   await p.click('#toast button');
   await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.type === 'note').length === n, n0);
   await paste('A paragraph\nof two lines\n\nAnother one');

@@ -99,7 +99,7 @@ const fs = require('fs');
   };
   for (const id of ['top', 'a', 'b']) await pick(id);
   const was = await revs();
-  await p.click('#tkSign button:text-is("Colour")');
+  await p.click('#tkMany [data-tool="highlighter"]');
   await p.waitForSelector('#tkColours');
   console.log('the sign offers Colour, and opening it changes nothing', (await revs()) === was, await cols());
   await p.click('#tkColours [data-hex="#22C55E"] >> nth=0');

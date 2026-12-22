@@ -1,0 +1,5 @@
+- Two or more picked objects have one bar, which covers none of them and follows the canvas
+- A link in order skips what is linked already; a group is made at once and named in place
+- A new page opens with the same notes, their links and their layout, and no copies; one Undo goes back
+- A summary is one note by Claude, linked to its sources and not checked
+- On a phone the sign offers the same actions

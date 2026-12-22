@@ -247,6 +247,9 @@ var UI_BOARD_CSS = [
       } else if (k === 'n') {
         e.preventDefault();
         cvNewHere(bd.c);
+      } else if (k === 's') {
+        e.preventDefault();
+        shapeTools();
       } else if (k === 't') {
         e.preventDefault();
         uiTools();

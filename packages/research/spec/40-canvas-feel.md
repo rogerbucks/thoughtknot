@@ -71,6 +71,20 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 **The sign.** With several boxes picked, a sign says how many. It offers Group, Copy, Remove and Clear, on a phone and
 on a computer. With only pictures or frames picked, Remove reads Delete.
 
+## A bar for several
+
+- **Two or more picked objects have one bar.** It is beside them, never on top of them, and follows the canvas. It says
+  how many are picked. It steps aside during a drag, and Escape clears it with the picks.
+- **On the bar:** New page with these, Copy, Summarise, Group, Colour, Tags and Delete. More adds Link in order, Tidy,
+  Details and Ask Claude. On a phone the same list is under Tools in the sign.
+- **Each acts at once.** None asks first. Undo takes it back. Tags opens its own window, because it needs words.
+- **New page with these** opens a page with the same notes and items, in the same layout and with their links. They are
+  not copies, and they stay on the first page too. A picture lives on one canvas, so it is copied. Drawings are left
+  out, and the message says so. Undo goes back to the first page.
+- **Summarise** makes one note beside them. It is by Claude, linked to each source, and not checked. The rules for
+  derived notes and for held content apply (spec 29).
+- **Group** makes the group first and opens its name for typing.
+
 ## Getting around
 
 The canvas has no edge. A box can sit left of or above the first corner, and there is room to move on every side.
@@ -95,6 +109,20 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   a drag on it goes there.
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
 - While a note is open for typing, the canvas can move but not zoom, and these keys type.
+
+## Picking by a click
+
+- **A click on or near something picks the closest one.** Near is 10 screen pixels, or 22 for a finger, at any zoom. It
+  works for thin links and ink as well as for boxes.
+- With a mouse, an outline shows what a click would pick.
+- A note, picture or link comes before the group frame around it.
+- **A click on the same place again goes to what lies beneath,** and then round to the top one.
+- **A bar opens beside what was picked.** It holds the actions for that kind of object, and never lies on top of it.
+  Escape, a drag or a click elsewhere puts it away. Details are one press away, and never open by themselves.
+
+**The bar of a link** has its label, its arrow and Delete. The arrow is at neither end, on the left, on the right, or at
+both ends. For a link that stands, that is top and bottom. The choice is saved as the link's direction
+([02](02-data-model.md)). A new link keeps the arrow at its end. Each choice is one change with one Undo.
 
 ## The right button
 
@@ -139,6 +167,18 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   paragraphs instead. At most 50 notes come from one paste, and the message says how many lines were left out. They are
   picked, so they move together, and one Undo takes them all back.
 - A box that is gone, for example after Undo, is no longer selected.
+
+## Shapes
+
+- **Eight shapes.** Rectangle, rounded, ellipse, diamond, triangle, hexagon, slanted and drum. Shapes is in the dock
+  beside Note, in Tools on a phone, and on S.
+- **One press makes one.** It opens for typing in the middle of the view. A shape can also be dragged to its place.
+- **A shape is a note with an outline.** Its record is a note with one more field, `shape`. So it holds text, links,
+  tags, comments and colours, and it shows in search, Document and Outline.
+- **A shape may have no words.** It then goes by the name of its shape. A plain note without words is still not saved.
+- **Any note can become a shape, and go back.** Shape is under More on its tools. Everything else about it stays.
+- **Text sits in the middle and stays inside.** The shape grows when its words need more room.
+- **A link ends on the outline**, not on the box around it.
 
 ## Undo and Redo
 

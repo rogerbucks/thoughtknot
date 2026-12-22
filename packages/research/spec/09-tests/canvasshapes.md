@@ -1,0 +1,4 @@
+- S lists eight shapes; one press makes one, ready for its words, and a drag puts it where it is dropped
+- A shape stays without words
+- A note becomes a shape and keeps its words, colour and size; one Undo takes it back
+- A link ends on the outline of a shape, and the outline follows a resize

@@ -16,8 +16,10 @@ function cvLinkLine(a, b) {
     return { d: 'M' + p.x + ' ' + p.y + ' L' + q.x + ' ' + q.y, x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 };
   }
   if (across) {
-    p = { x: right ? a.x + a.w : a.x, y: a.y + a.h / 2 };
-    q = { x: right ? b.x : b.x + b.w, y: b.y + b.h / 2 };
+    var ia = shapeInset(a.o, a.w, a.h),
+      ib = shapeInset(b.o, b.w, b.h);
+    p = { x: right ? a.x + a.w - ia : a.x + ia, y: a.y + a.h / 2 };
+    q = { x: right ? b.x + ib : b.x + b.w - ib, y: b.y + b.h / 2 };
   } else {
     p = { x: a.x + a.w / 2, y: down ? a.y + a.h : a.y };
     q = { x: b.x + b.w / 2, y: down ? b.y : b.y + b.h };

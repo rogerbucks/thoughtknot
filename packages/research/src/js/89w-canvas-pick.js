@@ -194,7 +194,7 @@ function cvColours(c) {
       var r = cvRec(id);
       return r && r.type === 'note';
     }),
-    sign = document.getElementById('tkSign');
+    sign = document.getElementById('tkMany') || document.getElementById('tkSign');
   if (!ids.length) {
     toast('Pick notes to colour. Items keep the colour of their status.');
     return;
