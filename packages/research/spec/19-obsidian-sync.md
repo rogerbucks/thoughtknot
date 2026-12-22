@@ -121,6 +121,7 @@ In the ThoughtKnot desktop app, a workspace syncs with a vault folder on disk di
   - a note with edits the app has not taken in yet;
   - a note that changed on disk while the sync ran;
   - a note that is not ThoughtKnot's, such as the owner's own note in that folder.
+  - a note under a folder that is a link, since a link could lead outside the vault.
 - A note keeps its place when its item is renamed, so a vault link to it still works.
 - Each note is written beside its place first, then moved over it. A note is never left half written.
 - Sync never deletes a file, and a sync with nothing new writes nothing.

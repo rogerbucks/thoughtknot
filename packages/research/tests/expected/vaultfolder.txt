@@ -15,5 +15,6 @@ own note "# Mine\n"
 third Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 3 unchanged, 0 new links. Wrote 1 note, 3 already the same.
 settled note true
 again Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 3 unchanged, 0 new links. Wrote 0 notes, 4 already the same. writes 0
+linked folder Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 0 unchanged, 0 new links. Wrote 1 note, 0 already the same. Left as they are: 4 notes in a linked folder. writes 1 new note true
 path kept ~/Vault
 errors []

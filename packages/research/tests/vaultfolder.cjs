@@ -39,7 +39,12 @@ function fakeDesktop(state) {
         Object.keys(disk).forEach((k) => {
           if (!k.startsWith(n)) return;
           const rest = k.slice(n.length).split('/');
-          seen[rest[0]] = seen[rest[0]] || { name: rest[0], isFile: rest.length === 1, isDirectory: rest.length > 1 };
+          seen[rest[0]] = seen[rest[0]] || {
+            name: rest[0],
+            isFile: rest.length === 1,
+            isDirectory: rest.length > 1,
+            isSymbolicLink: (window.__links || []).includes(n + rest[0]),
+          };
         });
         return Object.keys(seen).length ? Promise.resolve(Object.values(seen)) : err('ENOENT');
       },
@@ -172,6 +177,30 @@ function fakeDesktop(state) {
     await p.textContent(section + ' p.small'),
     'writes',
     (await p.evaluate(() => window.__writes)) - before,
+  );
+  // A folder in the vault that is a link could lead outside it: nothing is written through it.
+  await p.evaluate(() => {
+    window.__links = ['/disk/Vault/ThoughtKnot/Test topic/Frameworks and sources'];
+    __store.items.i4 = {
+      topic: 't1',
+      kind: 'framework',
+      name: 'Least privilege',
+      definition: 'Only what is needed.',
+      status: 'not checked',
+    };
+    __emit('items');
+  });
+  await settle(p);
+  const linked = await p.evaluate(() => window.__writes);
+  await p.click(section + ' button:text-is("Sync now")');
+  await settle(p);
+  console.log(
+    'linked folder',
+    await p.textContent(section + ' p.small'),
+    'writes',
+    (await p.evaluate(() => window.__writes)) - linked,
+    'new note',
+    (await disk('Least privilege')) === null,
   );
   console.log('path kept', await p.evaluate(() => localStorage.getItem('rb.vaultPath.t1')));
   console.log('errors', JSON.stringify(errs));
