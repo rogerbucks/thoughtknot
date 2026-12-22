@@ -47,10 +47,10 @@ function partLinks(partId){if(!partId)return 0;return R.filter(function(r){retur
 /* ---------- integrity: only a person confirms a step ---------- */
 function methodsCheck(c,id,o){if(c!=='topics'||!o||!('methods' in o))return;var m=o.methods;
  if(!Array.isArray(m))throw IntegrityError('Methods must be a list.');if(m.length>METHOD_MAX)throw IntegrityError('A workspace can use up to '+METHOD_MAX+' methods.');
- if(writeSrc()==='you')return;
+ if(byPerson())return;
  var old={};usesOf(recNow('topics',id)||(T&&T.id===id?T:null)).forEach(function(u){(u.steps||[]).forEach(function(s){if(s.checked)old[u.id+'/'+s.id]=1})});
  m.forEach(function(u){(u.steps||[]).forEach(function(s){if(s.checked&&!old[u.id+'/'+s.id])throw IntegrityError('Only a person can confirm a step.','trust')})})}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{methodsCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw.apply(this,arguments)}})();
+gw.guard(function(w){methodsCheck(w.c,w.id,w.data)});
 /* ---------- the Methods view ---------- */
 function useForm(pre,page){
  page=str(page);var ms=methodItems().filter(function(i){return !useAt(i.id,page)});
