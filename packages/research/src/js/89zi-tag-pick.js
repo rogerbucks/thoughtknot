@@ -1,6 +1,6 @@
 /* The tag filter, part 2 (spec/32): choosing the tags, and the ways in. */
 /* ---------- choosing tags ---------- */
-/* the filter as buttons can show it: tags in, tags out, and any or all; null when it was typed in a longer form */
+/* The filter as buttons can show it: tags in, tags out, and any or all. Null when it was typed in a longer form. */
 function tvModel(ex) {
   if (!ex) return { inc: [], not: [], any: false };
   var one = ex.groups.every(function (g) {
