@@ -1,0 +1,7 @@
+- a merge into an element that is gone is refused
+- the picker lists the workspace's elements and narrows as you type
+- the note's words join the element's notes, and the element's trust label stays
+- the note's relation and links move to the element, and a link that would join it to itself goes
+- the note's comment and part move to the element, and the note goes
+- one Undo puts everything back
+- no page errors.

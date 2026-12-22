@@ -226,6 +226,8 @@ changes nothing.
    - Current build: notes and items read as one element. Give it a kind turns a note into an item in place, with
      Undo. It keeps the id, spot, links, comments and placements, and starts not checked. Notes are still stored
      apart from items.
+   - Merge into an element: a note's menu offers it. The note's words join the element's notes. Its links,
+     relations, comments and parts move to the element, and the note goes. It is one change with one Undo.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
    and history.
 
