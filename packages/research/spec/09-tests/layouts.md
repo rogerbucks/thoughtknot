@@ -1,3 +1,4 @@
+- nothing moves until every collection has loaded once
 - sub-page formats kept in this browser move into layouts once; formats for unknown pages stay behind
 - the parent page reads the layout, and a second move adds nothing
 - changing a format updates its layout or makes a new one

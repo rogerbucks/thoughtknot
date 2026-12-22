@@ -1,4 +1,4 @@
-first visit Home | Welcome to ThoughtKnot | Start a workspace | Look at an example
+first visit Home | Welcome to ThoughtKnot | Explore a sample | Start a workspace
 no guide over the welcome true
 opens on #home Home
 workspaces, newest change first Cloud security / 2 canvases, changed June 15, 2020 | Supplier risk / 1 canvas, changed June 15, 2020
