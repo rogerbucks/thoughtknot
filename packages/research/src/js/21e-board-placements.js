@@ -63,8 +63,8 @@ function plfElPages(w, el) {
       return x.id === el.id;
     });
     if (e && PLC.placed[e.type] && e.container) add(plfPagesOf(w, e.topic, e.container));
-    return out;
   }
+  /* a note given a kind keeps its id, so an element is whichever of the two holds the id */
   var live = w.items.some(function (i) {
     return i.id === el.id;
   });
@@ -155,7 +155,11 @@ function plfOps(ops) {
       var id = plcId(pid, el.id);
       if (made[id]) return;
       made[id] = 1;
-      if (now.indexOf(pid) >= 0 && !plcLive(id)) {
+      var cur = recNow('placements', id),
+        c = plfColl(A, el.id);
+      if (now.indexOf(pid) >= 0 && plcLive(id) && cur && cur.el.c !== c && !st['placements/' + id])
+        out.push(opUpd('placements', cur, { el: { c: c, id: el.id } }));
+      else if (now.indexOf(pid) >= 0 && !plcLive(id)) {
         out.push(opNew('placements', plfPageTopic(A, pid), id, plfData(A, pid, el, !home, next)));
         home = true;
       } else if (now.indexOf(pid) < 0 && plcLive(id) && recNow('placements', id)) {
@@ -164,6 +168,13 @@ function plfOps(ops) {
     });
   });
   return out;
+}
+function plfColl(w, id) {
+  return w.items.some(function (i) {
+    return i.id === id;
+  })
+    ? 'items'
+    : 'boardels';
 }
 function plfPageTopic(w, pid) {
   var p = w.pgs.find(function (x) {

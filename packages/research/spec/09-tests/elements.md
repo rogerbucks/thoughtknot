@@ -1,0 +1,6 @@
+- a note and an item read the same way, as an element with or without a kind
+- giving a note a kind makes it an item with the same id, spot, link and placement, not checked
+- the note's first line names the item and the rest becomes its note
+- Undo puts the note back as it was, but not once the item has changed, for example by a Confirm
+- only a note can be given a kind, and only a kind the workspace knows
+- no page errors.

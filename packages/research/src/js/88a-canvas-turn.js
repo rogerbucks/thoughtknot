@@ -19,7 +19,7 @@ function cvAfter(op) {
   return op.upd ? Object.assign({}, cvBefore(op), op.data) : op.data;
 }
 /* One write of a step, taken from one version to the other. It touches only the fields the step changed, so a later
-   change to another field stays. Null when someone else changed the same field, or the record is not as expected. */
+   change to another field stays. A record goes only when nothing in it changed since. Null when someone else changed the same field, or the record is not as expected. */
 function cvTurn(op, from, to) {
   var path = cvOpPath(op),
     p = binPathParts(path),
@@ -27,7 +27,7 @@ function cvTurn(op, from, to) {
   if (!p || !!cur !== !!from) return null;
   if (!cur) return { set: path, data: Object.assign({}, to) };
   var now_ = bare(cur),
-    keys = to ? cvDiff(from, to) : ['text', 'label', 'x', 'y', 'container'];
+    keys = to ? cvDiff(from, to) : p.c === 'layout' ? ['x', 'y', 'container'] : cvDiff(from, now_);
   if (
     !keys.every(function (k) {
       return cvSame(now_[k], from[k]);

@@ -1,0 +1,11 @@
+read en1=-:Cloud rules ei1=term:Old term nope=none
+before note:Cloud rules no item no spot link:en1>ei1 placed:ep1:boardels
+given no note item:term|T8|Cloud rules|Why they matter here|not checked|2026-01-02T00:00:00Z spot:30,60 link:en1>ei1 placed:ep1:items
+reads as term:Cloud rules
+undone note:Cloud rules no item no spot link:en1>ei1 placed:ep1:boardels
+after a change false no note item:term|T8|Cloud rules|Why they matter here|official|2026-01-02T00:00:00Z spot:30,60 link:en1>ei1 placed:ep1:items
+an item refused: Only a note can be given a kind.
+a link refused: Only a note can be given a kind.
+bad kind refused: That kind is not in this workspace.
+plain stays note
+errors none
