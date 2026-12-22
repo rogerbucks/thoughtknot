@@ -37,6 +37,7 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 9. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
 10. **Must: complete data before saving.** The store allows a fixed number of live listeners per page. Past that number, a collection is read once instead, so it still loads in full. The page names any collection that is not updating live. A save to a collection the page has not read yet is refused. It could otherwise overwrite a record the page never saw. Changes sent from a share wait until every collection has loaded.
 11. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
+12. **Must: Undo never writes over a later change.** Every Undo first checks each record it would put back. If one was edited, confirmed, made again or deleted since, nothing is undone and the person is told which record and why. A newer copy with the same fields still undoes. An Undo that keeps another person's newer fields counts as unchanged.
 
 ## Security rules
 

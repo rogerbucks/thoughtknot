@@ -185,43 +185,39 @@ function askSheet(c) {
   if (!d.open) d.showModal();
 }
 /* ---------- Draw: the one real mode ---------- */
-var UI_PALETTE = ['#1C1C1E', '#4338CA', '#15803D', '#B45309', '#EAB308'];
-var DRAW = { start: 0, c: null, tool: 'pen' };
-function pagePalette() {
-  var pg = S.view === 'pages' && S.page && pageById(S.page);
-  var p = pg && Array.isArray(pg.palette) && pg.palette.length ? pg.palette : UI_PALETTE;
-  return p
-    .filter(function (x) {
-      return /^#[0-9a-f]{6}$/i.test(x);
-    })
-    .slice(0, 8);
+var DRAW = { start: 0, c: null, tool: 'pen', last: 'pen' };
+/* the pen and the highlighter each draw in their own colour; the eraser keeps the colour of the tool before it */
+function drawKind() {
+  return (DRAW.tool === 'eraser' ? DRAW.last : DRAW.tool) === 'hl' ? 'hl' : 'pen';
 }
 function drawCol(hex) {
-  INK.cols[hex] = hex;
-  S.ink.col = hex;
-  S.ink.erase = false;
-  if (DRAW.tool === 'eraser') DRAW.tool = 'pen';
-  render();
+  uiColSet(drawKind(), hex);
+  drawTool(DRAW.last);
 }
 function drawTool(t) {
   DRAW.tool = t;
+  if (t !== 'eraser') DRAW.last = t;
+  var col = uiColGet(drawKind());
+  INK.cols[col] = col;
+  S.ink.col = col;
   S.ink.erase = t === 'eraser';
-  if (t === 'hl' && !/^#/.test(S.ink.col || '')) drawCol('#EAB308');
-  if (t === 'hl') {
-    INK.cols['#EAB308'] = '#EAB308';
-    if (S.ink.col === UI_PALETTE[0]) S.ink.col = '#EAB308';
-  }
   INK.w = t === 'hl' ? 14 : 3;
   render();
+}
+/* Pen or Highlighter: the first press takes it up, and a press on the one in hand opens its colours */
+function drawPick(t, btn) {
+  if (DRAW.tool === t) drawColours(btn);
+  else drawTool(t);
+}
+function drawColours(btn) {
+  uiColours(drawKind(), { rect: btn.getBoundingClientRect() });
 }
 function drawEnter(c, tool) {
   if (inkOn(c)) {
     drawDone(c);
     return;
   }
-  var col = (S.ink && S.ink.col) || pagePalette()[0];
-  INK.cols[col] = col;
-  S.ink = { cid: c.cid, col: col, erase: false };
+  S.ink = { cid: c.cid, col: uiColGet('pen'), erase: false };
   DRAW.start = now();
   DRAW.c = c;
   uiMenuClose();
@@ -277,60 +273,56 @@ function drawUndo(c) {
 }
 /* the draw bar: it takes the place of the bottom bar, or of the dock on a desktop */
 function drawBar(c) {
-  var pal = pagePalette(),
-    cur = (S.ink && S.ink.col) || '';
+  var kind = drawKind(),
+    tool = function (ic, label, id, t) {
+      return ibtn({
+        icon: ic,
+        label: label,
+        id: id,
+        pressed: DRAW.tool === t,
+        bar: t === 'eraser' ? null : uiColGet(t),
+        onclick: function () {
+          if (t === 'eraser') drawTool(t);
+          else drawPick(t, this);
+        },
+      });
+    };
+  /* a computer's bar has the quick colours and the canvas's 3 most used. A phone's has room for Colour only. */
+  var quick = uiPhone()
+    ? null
+    : h(
+        'div',
+        { class: 'tk-swatches', role: 'group', 'aria-label': 'Quick colours' },
+        UI_COLS[kind].quick
+          .concat(
+            uiPageCols()
+              .filter(function (x) {
+                return UI_COLS[kind].quick.indexOf(x) < 0;
+              })
+              .slice(0, 3),
+          )
+          .map(function (hex) {
+            return uiSwatch(hex, DRAW.tool === 'eraser' ? '' : uiColGet(kind));
+          }),
+      );
+  if (quick)
+    quick.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-hex]');
+      if (t) drawCol(t.dataset.hex);
+    });
   return [
-    ibtn({
-      icon: 'pen',
-      label: 'Pen',
-      id: 'tkPen',
-      pressed: DRAW.tool === 'pen',
-      onclick: function () {
-        drawTool('pen');
-      },
-    }),
-    ibtn({
-      icon: 'highlighter',
-      label: 'Highlighter',
-      id: 'tkHl',
-      pressed: DRAW.tool === 'hl',
-      onclick: function () {
-        drawTool('hl');
-      },
-    }),
-    ibtn({
-      icon: 'eraser',
-      label: 'Eraser',
-      id: 'tkEraser',
-      pressed: DRAW.tool === 'eraser',
-      onclick: function () {
-        drawTool('eraser');
-      },
-    }),
+    tool('pen', 'Pen', 'tkPen', 'pen'),
+    tool('highlighter', 'Highlighter', 'tkHl', 'hl'),
+    tool('eraser', 'Eraser', 'tkEraser', 'eraser'),
     h('span', { class: 'tk-docksep' }),
-    h(
-      'div',
-      { class: 'tk-swatches', role: 'group', 'aria-label': 'Page colours' },
-      pal.map(function (hex) {
-        return h('button', {
-          type: 'button',
-          class: 'tk-swatch',
-          'aria-label': 'Colour ' + hex,
-          title: hex,
-          'aria-pressed': cur.toLowerCase() === hex.toLowerCase() && DRAW.tool !== 'eraser' ? 'true' : 'false',
-          style: 'background:' + hex,
-          onclick: function () {
-            drawCol(hex);
-          },
-        });
-      }),
-    ),
+    quick,
     ibtn({
       icon: 'palette',
-      label: 'More colours',
+      label: 'Colour',
       id: 'tkWheel',
+      bar: uiColGet(kind),
       onclick: function () {
-        pickerOpen(c);
+        drawColours(this);
       },
     }),
     h('span', { class: 'tk-docksep' }),
@@ -351,33 +343,4 @@ function drawBar(c) {
       'tkDrawDone',
     ),
   ];
-}
-/* ---------- the colour picker: Grid, Spectrum and Sliders, and + Add to page ---------- */
-function hslHex(hh, ss, ll) {
-  ss /= 100;
-  ll /= 100;
-  var k = function (n) {
-      return (n + hh / 30) % 12;
-    },
-    a = ss * Math.min(ll, 1 - ll),
-    f = function (n) {
-      return Math.round(255 * (ll - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)))));
-    };
-  return (
-    '#' +
-    [f(0), f(8), f(4)]
-      .map(function (x) {
-        return x.toString(16).padStart(2, '0');
-      })
-      .join('')
-      .toUpperCase()
-  );
-}
-function pickerGrid() {
-  /* 12 hues across, 8 shades down, the first column greys */
-  var out = [];
-  for (var r = 0; r < 8; r++)
-    for (var col = 0; col < 12; col++)
-      out.push(col === 0 ? hslHex(0, 0, 95 - r * 12.5) : hslHex((col - 1) * 33, 85, 88 - r * 10));
-  return out;
 }
