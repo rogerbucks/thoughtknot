@@ -323,3 +323,6 @@ function inkToComment(list) {
       handleErr(er);
     });
 }
+
+/* for the canvas's own press: the ink nearest to a point, and picking it */
+UIB.ink = { near: cvNearInk, pick: inkPick };
