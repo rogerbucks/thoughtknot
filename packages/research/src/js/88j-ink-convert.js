@@ -154,7 +154,7 @@ function inkPlan(an, r, o) {
       return;
     }
     x.id = uid();
-    p.notes.push({ id: x.id, text: t.text || t.name, b: x.b, box: true, ids: x.ids });
+    p.notes.push({ id: x.id, text: t.text || t.name, b: x.b, box: true, shape: x.kind, ids: x.ids });
     use(x);
   });
   an.free.forEach(function (f, i) {
@@ -260,6 +260,7 @@ function inkMake(c, ids, p, why) {
           fromInk: n.ids.slice(0, 200),
         });
         if (n.box) o.h = Math.max(MINH.note, Math.round(n.b.h));
+        if (n.shape) o.shape = n.shape;
         return elAdd(n.id, o);
       });
       p.links.forEach(function (l) {

@@ -1,0 +1,7 @@
+- Ink on words holds on to them: in a narrower window, on slides and in the reader's text
+- The eraser takes single words off a mark, and Undo in the bar brings them back
+- A ring round two rows becomes a group; in another view each has a dot, and a press shows the ink
+- A line with a head between two items becomes a link that points that way
+- Ink on a picture shows on its canvas; a table and a Kanban take ink too
+- Hide ink and show it again; the same on a phone
+- Deleting a note takes its ink too, and one Undo brings both back

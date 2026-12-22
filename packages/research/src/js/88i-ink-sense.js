@@ -31,7 +31,7 @@ function inkSense(c, only) {
   var open = [],
     shapes = [];
   parts.forEach(function (x) {
-    if (inkLoop(x.ps)) shapes.push({ ids: [x.id], b: x.b });
+    if (inkLoop(x.ps)) shapes.push({ ids: [x.id], b: x.b, kind: inkShapeKind(x.ps) });
     else open.push(x);
   });
   inkJoined(open).forEach(function (j) {
@@ -40,6 +40,7 @@ function inkSense(c, only) {
         return x.id;
       }),
       b: inkSpanOf(j.parts),
+      kind: inkShapeKind(j.ps),
     });
   });
   shapes = shapes.filter(function (s0) {

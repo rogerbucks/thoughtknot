@@ -4,6 +4,11 @@
    hear no presses themselves, so the nearest stroke is found by measuring. */
 var INKP = { c: null, ids: [], hit: '', live: {}, drag: null, tap: null, ate: false, gap: 28, mark: null };
 
+/* what ink can be picked on: {svg, c}. Other views add their own (spec/52). */
+function inkBoard() {
+  return uiBoard();
+}
+
 /* ---------- which stroke, and which sketch ---------- */
 var INK_SEEN = new WeakMap();
 /* a stroke's points and their frame, worked out once for each record; a moved stroke is a new record */
@@ -50,7 +55,7 @@ function inkOne(id, c) {
    are in canvas units, and d is 0 on the stroke itself. */
 function cvNearInk(p, reach, c) {
   var best = null;
-  inksIn(c || (uiBoard() || {}).c || MAIN).forEach(function (r) {
+  inksIn(c || (inkBoard() || {}).c || MAIN).forEach(function (r) {
     var g = inkGeo(r),
       half = inkWide(r) / 2;
     if (!g.ps.length || !inkNear(g.b, p, reach + half)) return;
@@ -178,7 +183,7 @@ function inkTake(ids, c) {
 /* hit: the stroke pressed. The first click takes its word, or its group. A click on what is picked goes wider, to the
    whole phrase, and then back. more: Shift adds the word to what is picked, or takes it away. */
 function inkPick(hit, c, more) {
-  c = c || (uiBoard() || {}).c || MAIN;
+  c = c || (inkBoard() || {}).c || MAIN;
   if (typeof hit === 'string') hit = inkOne(hit, c);
   if (!hit) return;
   var had = INKP.c === c ? INKP.ids : [],
@@ -239,7 +244,7 @@ function inkMark() {
   var old = INKP.mark;
   if (old) old.remove();
   INKP.mark = null;
-  var bd = INKP.ids.length && uiBoard(),
+  var bd = INKP.ids.length && inkBoard(),
     b = bd && bd.c.cid === INKP.c.cid && inkPickBox();
   if (!b) return;
   var pad = 10,

@@ -138,6 +138,22 @@ function inkJoined(open) {
   }
   return out;
 }
+/* Which regular shape a drawn loop is most like: diamond, triangle, ellipse, or none for a box. It goes by how much of
+   its frame it fills, and whether it reaches the corners. When it is not clear, it is a box. */
+function inkShapeKind(ps) {
+  var b = inkBox(ps),
+    hull = inkHull(ps),
+    fill = inkRound(hull) / Math.max(1, b.w * b.h),
+    near = function (x, y) {
+      return hull.some(function (p) {
+        return Math.hypot((p.x - b.x) / b.w - x, (p.y - b.y) / b.h - y) < 0.2;
+      });
+    },
+    top = near(0, 0) || near(1, 0),
+    foot = [near(0, 1), near(1, 1)];
+  if (fill < 0.68 && !top) return foot[0] && foot[1] ? 'triangle' : foot[0] || foot[1] ? '' : 'diamond';
+  return fill >= 0.68 && fill < 0.83 && !top && !foot[0] && !foot[1] ? 'ellipse' : '';
+}
 function inkMid(b) {
   return { x: b.x + b.w / 2, y: b.y + b.h / 2 };
 }

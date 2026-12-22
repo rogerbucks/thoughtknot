@@ -42,6 +42,7 @@ Convert turns the picked ink into what it most likely is. It works at once, asks
 | -------------------------------------- | -------------------------------------------------------- |
 | Writing                                | A note, or one for each piece of writing                 |
 | A loop or four sides, however rough    | A note of that size, with the words in it                |
+| A diamond, triangle or circle          | A note of that shape                                     |
 | A line between two boxes               | A link with no direction                                 |
 | A line with a head at one end, or both | A link that points that way, or both ways                |
 | A loop around boxes or notes           | A group that holds them, named by the writing at its top |
@@ -51,6 +52,7 @@ Convert turns the picked ink into what it most likely is. It works at once, asks
 | Highlighter over a note                | A highlight on the words it covers                       |
 
 - **Rough shapes.** A loop may be left open, or go round twice. A line may stop short of its box. An arrow may be one stroke.
+- **Shapes.** A note keeps its shape as `shape`: `diamond`, `triangle` or `ellipse`. A shape that is not clear is a plain note.
 - **Direction.** A line never becomes an arrow unless a head was drawn. `arrow` on the link is `none`, `to` or `both`.
 - **Words that cannot be read** are never guessed. Loose writing stays as ink and a message says so. A box still becomes a note, with no words.
 - **Ink that changed** while Claude was reading it is not converted.

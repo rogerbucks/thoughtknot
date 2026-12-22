@@ -17,8 +17,8 @@ body.ui2 svg.board.overink{cursor:pointer}
 body.ui2 svg.board .inklayer:focus{outline:none}
 body.ui2 svg.board .inklayer:focus-visible path{filter:drop-shadow(0 0 3px var(--tk-accent))}
 body.ui2 svg.board .inkpicked{pointer-events:none}
-body.ui2 svg.board .inkglow{fill:none;stroke:var(--tk-mylink);stroke-opacity:.28;stroke-linecap:round;stroke-linejoin:round}
-body.ui2 svg.board .inkframe{fill:var(--tk-mylink);fill-opacity:.04;stroke:var(--tk-mylink);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+body.ui2 svg.board .inkglow,.inksheet .inkglow{fill:none;stroke:var(--tk-mylink);stroke-opacity:.28;stroke-linecap:round;stroke-linejoin:round}
+body.ui2 svg.board .inkframe,.inksheet .inkframe{fill:var(--tk-mylink);fill-opacity:.04;stroke:var(--tk-mylink);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
 #tkElMenu .tk-first{background:#fff;color:#1C1C1E;font-weight:700;padding:0 12px}
 #tkElMenu .tk-first .tk-ic{color:#1C1C1E}
 #tkElMenu .tk-first:hover,#tkElMenu .tk-first:focus-visible{background:#E4E3FA}

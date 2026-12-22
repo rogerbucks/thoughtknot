@@ -253,7 +253,7 @@ function inkNames(layer, c) {
   draw = function () {
     var r = drawn.apply(this, arguments);
     if (INKP.ids.length) {
-      var bd = uiBoard(),
+      var bd = inkBoard(),
         left = inkPicked().map(function (e) {
           return e.id;
         });
@@ -271,7 +271,7 @@ window.addEventListener(
   'scroll',
   function () {
     var m = INKP.ids.length && !INKP.drag && document.getElementById('tkElMenu'),
-      bd = m && uiBoard(),
+      bd = m && inkBoard(),
       b = bd && inkPickBox();
     if (b) inkPlaceBy(m, bd.svg, b, true);
   },

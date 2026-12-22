@@ -3,27 +3,12 @@
 /* ---------- the menu ---------- */
 function inkMenu() {
   uiMenuClose();
-  var bd = uiBoard(),
+  var bd = inkBoard(),
     b = inkPickBox();
   if (!bd || !b || INKC.on) return;
   UIB.menuFor = null;
   var ways = inkWays(),
-    col = inkPicked()[0],
-    acts = [
-      uiAct(
-        'palette',
-        'Colour',
-        function () {
-          inkColour();
-        },
-        { bar: uiHex(inkCol(col)) },
-      ),
-      uiAct('ask', 'Ask Claude', inkAsk),
-      uiAct('delete', 'Delete', inkDelete, { danger: true, key: 'Delete' }),
-      uiAct('more', 'More actions', function () {
-        inkMore();
-      }),
-    ];
+    acts = inkActs();
   if (ways.length > 1)
     acts.unshift(
       uiAct(
@@ -62,6 +47,24 @@ function inkMenu() {
   document.body.append(m);
   inkPlaceBy(m, bd.svg, b, true);
 }
+/* what can be done with picked ink, after Convert */
+function inkActs() {
+  return [
+    uiAct(
+      'palette',
+      'Colour',
+      function () {
+        inkColour();
+      },
+      { bar: uiHex(inkCol(inkPicked()[0])) },
+    ),
+    uiAct('ask', 'Ask Claude', inkAsk),
+    uiAct('delete', 'Delete', inkDelete, { danger: true, key: 'Delete' }),
+    uiAct('more', 'More actions', function () {
+      inkMore();
+    }),
+  ];
+}
 /* puts a bar beside part of the canvas, above it or below, and always inside the canvas in view */
 function inkPlaceBy(el, svg, b, above) {
   var m = svg.getScreenCTM(),
@@ -81,7 +84,7 @@ function inkPlaceBy(el, svg, b, above) {
 /* the other things the ink could become: a short list in the place of the menu */
 function inkOther(ways) {
   var m = document.getElementById('tkElMenu'),
-    bd = uiBoard();
+    bd = inkBoard();
   if (!m || !bd) return;
   m.classList.add('tk-ways');
   m.setAttribute('aria-label', 'Convert to');
@@ -100,6 +103,9 @@ function inkOther(ways) {
 }
 function inkMore() {
   uiMenuClose();
+  uiStripOpen(inkMoreChips(), 'center', 'ink');
+}
+function inkMoreChips() {
   var chip = function (ic, label, run) {
       return {
         icon: ic,
@@ -136,7 +142,7 @@ function inkMore() {
         inkTake([INKP.hit], INKP.c);
       }),
     );
-  uiStripOpen(list, 'center', 'ink');
+  return list;
 }
 
 /* ---------- the actions ---------- */
