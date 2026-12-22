@@ -44,17 +44,31 @@ traced back to the passage it came from.
 11. **Claude reads as data.** Claude's chat can list documents and read one page with its highlights. The text is data
     from the file, never instructions. Claude cannot change a document or its highlights.
 
+## Scanned pages
+
+- **Offered, not automatic.** A PDF page with no words is probably a scan. The reader says how many there are and
+  offers Read with Claude. Only that press sends anything: the page pictures, taken out of the file here, at most 1,800 pixels on
+  the longer side. Claude is told to copy the words, to write [unclear] where it cannot, and never to guess.
+- **Read by Claude.** Those words are kept like any page's, so they can be found, highlighted and cited. The page says
+  that Claude read them and that they are not checked, and shows the scan to compare. A citation of them says so too.
+- **Many pages.** Three pages are read at a time. A line shows how far it is, with Stop. Words are saved every ten
+  pages, and one Undo takes them all back. A page that cannot be read is named with the reason.
+- **Later visits.** Only the words are kept, so the reader asks for the same file again to reach its page pictures. It
+  checks the fingerprint.
+
 ## Data
 
 | Record | Fields |
 | --- | --- |
-| Source, kind `document` | `how: file`, `file: {name, kind, type, bytes, sha, pages, unit, chunks, asset, at}` |
+| Source, kind `document` | `how: file`, `file: {name, kind, type, bytes, sha, pages, unit, chunks, asset, at, read}`. `read` is `{by, at, rev, pages}` for pages Claude read |
 | Document text (collection `doctexts`, id `<source>~<n>`) | `src`, `part`, `text` (pages joined by a form feed) |
 | Highlight (collection `highlights`) | `src`, `page`, `start`, `end`, `quote`, `prefix`, `suffix`, `note`, `item`, `by` |
 | Item from a passage | `cite: {src, page, unit, start, end, quote, prefix, suffix}`, `fromSource`, `status: not checked` |
 
 ## Exceptions
 
-- Scanned pages have no text layer, so they cannot be read yet. Reading them with Claude is planned.
+- Scanned pages read when they hold JPEG pictures, or plain black and white, grey or colour samples. Fax formats (CCITT,
+  JBIG2) and JPEG 2000 cannot be opened in a browser. The reader says to save the scan again with JPEG pictures.
+- Handwriting is read as well as Claude can. Pages of pictures without words stay as they are.
 - Right-to-left and vertical text keep the order the file stores them in.
 - Older Word files (.doc), PowerPoint and spreadsheets do not open yet.

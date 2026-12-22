@@ -1,0 +1,12 @@
+before none
+suggested Claude suggests Plants. It is about plants. / Claude suggests Plants › Plants canvas. A tomato is a plant. / Suggested: Tools › Tools canvas. Linked to Placed, which is on that page.
+note 2 of 5 have no suggestion. Tick those and place them yourself.
+nothing saved yet t1_c1_i1 | p1:c1 p2:c2
+held name sent false
+linked one sent false
+after turning down Claude suggests Plants › Plants canvas. A tomato is a plant. / Suggested: Tools › Tools canvas. Linked to Placed, which is on that page.
+placed t1_c1_i1,t1_c1_i2,t1_c2_i3 | p1:c1 p2:c2
+undone t1_c1_i1 | p1:c1 p2:c2
+reason Does Tomato belong on Plants › Plants canvas? It grows
+statuses not checked
+errors []

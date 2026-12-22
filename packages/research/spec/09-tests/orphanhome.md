@@ -1,0 +1,6 @@
+- Suggest pages gives an element the canvas its links lead to, without asking Claude about it
+- Claude is asked about the rest, and an answer that names no real place is dropped
+- an element held back from Obsidian is never sent
+- nothing is saved until a suggestion is accepted, and Accept all is one change with one Undo
+- turning one down removes it, and an answer with a reason is kept as a decision
+- no page errors.

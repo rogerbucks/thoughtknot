@@ -255,6 +255,7 @@ try {
         return t.name;
       }),
     });
+    window.__lastImages = opts.images || [];
     var tools = {};
     (opts.tools || []).forEach(function (t) {
       tools[t.name] = t;

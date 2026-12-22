@@ -1,0 +1,10 @@
+menu Analyse all 4 pictures here
+progress Reading picture 1 of 3… Stop
+stopped Read 2 pictures, saved as not checked. Stopped with 1 left.Undo
+asked 2 im1:palette+objects+text im2:palette+objects+text im3:objects im4:
+undone im1: im2: im3:objects im4:
+all Read 3 pictures, saved as not checked.Undo
+im1:palette+objects+text im2:palette+objects+text im3:objects im4:palette+objects+text
+trust not checked not checked official not checked
+again Every picture here has been read already. 5
+errors []

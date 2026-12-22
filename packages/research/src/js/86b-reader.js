@@ -45,7 +45,7 @@ function rdLoad(s){if(RD.cache[s.id])return Promise.resolve(RD.cache[s.id]);var 
 /* The same file again (by fingerprint) puts its text back in the store. */
 function rdReopen(s,file){return file.arrayBuffer().then(function(ab){var u8=new Uint8Array(ab);return rdSha(u8).then(function(sha){
  if(s.file.sha&&sha!==s.file.sha)throw rdErr('That is a different file from the one first added. Choose '+s.file.name+'.');return rdRead(u8,s.file.kind)})}).then(function(d){
- var ch=rdChunks(d),ops=[opUpd('sources',s,{file:Object.assign({},s.file,{chunks:ch.length,pages:d.pages.length,unit:d.unit})})];
+ var ch=rdChunks(d),ops=[opUpd('sources',s,{file:Object.assign({},s.file,{chunks:ch.length,pages:d.pages.length,unit:d.unit,read:null})})];
  ch.forEach(function(pg,i){var pth=rdTextPath(s.topic,s.id,i);ops.push({set:pth,data:opCheck('doctexts',{topic:s.topic,src:s.id,part:i,text:pg.join(RD_SEP),updatedAt:now(),rev:1}),undo:{del:pth}})});
  RD.cache[s.id]=d;return runOps(ops,'Document text kept again').then(function(){render()})})}
 /* A highlight keeps the exact words and a little text either side (W3C Web Annotation text quote and position selectors). */
@@ -145,7 +145,7 @@ VIEWS.reader=function(){
  jump.addEventListener('keydown',function(e){if(e.key==='Enter'){var n=Math.max(1,Math.min(d.pages.length,parseInt(jump.value,10)||1));rdGoTo(n)}});
  RD.hits=0;var body=h('div',{class:'rdbody',lang:''});for(var n=1;n<=d.pages.length;n++)body.append(rdPageEl(s,d,n));
  head.append(h('div',{class:'row rdtools'},find,jump,h('span',{class:'small mute',role:'status',text:d.pages.length+(d.unit==='part'?' parts':' pages')+(RD.q.trim().length>1?' \u00b7 '+RD.hits+' found':'')+(d.empty?' \u00b7 '+d.empty+' without text':'')})));
- if(d.empty===d.pages.length)head.append(h('p',{class:'ferr',role:'alert',text:'No text could be read. The file may be scanned pictures of pages, which this reader cannot read yet.'}));
+ if(d.empty===d.pages.length)head.append(h('p',{class:'ferr',role:'alert',text:s.file.kind==='pdf'?'No text could be read. The pages may be scanned pictures.':'No text could be read in this file.'}));
  rdWatch(body,s);
  body.addEventListener('click',function(e){var m=e.target.closest&&e.target.closest('mark.rdm');if(!m||!window.getSelection().isCollapsed)return;var mk=(S.marks||[]).find(function(x){return x.id===m.getAttribute('data-mark')});if(mk)rdMarkMenu(mk,s,m)});
  root.append(h('div',{class:'rdcols'},h('section',{class:'card rddoc'},body),h('aside',{class:'card rdside','aria-label':'Highlights and claims'},h('h2',{text:'Highlights and claims'}),rdMarkList(s,d))));
