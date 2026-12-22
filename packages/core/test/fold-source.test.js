@@ -86,7 +86,7 @@ describe('a busy hub folded', () => {
   test('draws its links as one stub, joined to it, marked with their count', () => {
     const lines = dot.split('\n');
     assert.deepEqual(lines.slice(-3), [
-      '  "hub: 1" [id="fold_hub_1", label="13 links", shape=box, style="rounded,dashed", fontsize=9, color="#0000fe", fontcolor="#0000fe"];',
+      '  "hub: 1" [id="fold_hub_1", label="13 links", shape=box, style="rounded,dashed", fontsize=11.5, color="#0000fe", fontcolor="#0000fe"];',
       '  "hub" -> "hub: 1" [id="fold_hub_1_link", style=dashed, dir=none, color="#0000fe"];',
       '}',
     ]);
@@ -103,7 +103,7 @@ describe('a group folded', () => {
     assert.ok(!dot.includes('subgraph cluster_'), 'no box around things no longer drawn');
     assert.ok(
       dot.includes(
-        '  "group: 1" [id="fold_group_1", label=<Red team<br/><font point-size="9">2 things</font>>, style="rounded", color="#0000fe", fontcolor="#0000fe"];',
+        '  "group: 1" [id="fold_group_1", label=<Red team<br/><font point-size="11.5">2 things</font>>, style="rounded", color="#0000fe", fontcolor="#0000fe"];',
       ),
     );
   });
@@ -135,7 +135,7 @@ describe('links between two groups merged', () => {
     assert.deepEqual(lines.slice(-4), [
       '  "trunk: 1 in" [id="trunk_1_in", shape=point, width=0.08, label="", color="#0000fe"];',
       '  "trunk: 1 out" [id="trunk_1_out", shape=point, width=0.08, label="", color="#0000fe"];',
-      '  "trunk: 1 in" -> "trunk: 1 out" [id="trunk_1", dir=none, penwidth=2.5, label="2 links", fontsize=9, fontcolor="#0000fe"];',
+      '  "trunk: 1 in" -> "trunk: 1 out" [id="trunk_1", dir=none, penwidth=2.5, label="2 links", fontsize=11.5, fontcolor="#0000fe"];',
       '}',
     ]);
   });

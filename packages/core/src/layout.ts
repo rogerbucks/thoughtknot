@@ -9,7 +9,7 @@ import type { GraphDrawing } from './note-reading.ts';
 export type Style = typeof STYLE;
 export { STYLE };
 
-/** The fewest pixels a word may be drawn at and still be read (§25, drawing_words_readable): a name or a label. */
+/** The fewest pixels a word may be drawn at and still be read (ES§25, drawing_words_readable): a name or a label. */
 export const READABLE_PX = 12;
 
 /** The scale at which a drawing's smallest words, its kinds and its links' labels, are the least that can be read. */

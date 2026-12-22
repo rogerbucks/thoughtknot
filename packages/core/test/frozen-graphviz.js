@@ -11,8 +11,8 @@ import { layoutMarks } from '../src/graphviz-marks.ts';
 const key = (dot) => createHash('sha256').update(dot).digest('hex').slice(0, 16);
 
 /**
- * `dot` with the text sizes Graphviz was asked with: a kind at 9 points and a link's label at 10.5, both 11.5 since 22
- * Dec 2026 (drawing_words_readable). The tests that ask check how links run between the boxes, not the size of words.
+ * `dot` with the text sizes Graphviz was asked with: a kind at 9 points and a link's label at 10.5. Both are 11.5 since
+ * 22 Dec 2026 (drawing_words_readable). The tests that ask check how links run between the boxes, not the size of words.
  */
 const asAsked = (dot) =>
   dot

@@ -1080,6 +1080,9 @@ seven `DIAGRAM_TYPES`. style-checks.ts and style-conflicts.ts check a Diagram's 
     a tree out down and the other types across, unless a direction is set.
   - The Python library judges and lays out alike (`graphspec/style/diagram_types.py`). It is held byte for byte on
     `python/graph_spec/tests/type_cases.json` by `test/layout-parity.test.js`.
+
+#### The table, and drawings wider than a phone
+
 - `types-table.ts` — the table, which the host draws as a plain table (`tableOf`: Thing, Kind and each property, and each
   link). Also the way in to a graph of more than `LARGE_GRAPH` things (`wayIn`, large_way_in). Also which types scroll
   one way only on a phone (`scrollsOneWay`), and the scale its smallest words need to be read (`WORDS_SCALE`).

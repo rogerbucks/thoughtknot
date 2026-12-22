@@ -71,7 +71,7 @@ describe('each nudge', () => {
     const nudged = nudgedSource(dot, style.nudges, keys);
     const added = nudged.split('\n').filter((l) => l.includes('subgraph'));
     const box = (n, label, members) =>
-      `  subgraph cluster_${n} {label=<${label}>; fontname="Helvetica"; fontsize=9; fontcolor="#0000fe"; ` +
+      `  subgraph cluster_${n} {label=<${label}>; fontname="Helvetica"; fontsize=11.5; fontcolor="#0000fe"; ` +
       `color="#0000fe"; style="rounded"; ${members}}`;
     assert.deepEqual(added, [box(1, 'Dry &quot;land&quot;', '"home"; "park"; '), box(2, 'Water', '"lake"; ')]);
     assert.match(nudged, /^digraph[^\n]*\{\n {2}newrank=true;/, 'groups lay out with newrank, so none is dropped');
