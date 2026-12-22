@@ -21,7 +21,7 @@ mini map is a Requirement with section: "24", slice: 4, level: must, rule: "When
 mini map -> section 24 : part of
 mini map -> test mini map : proved by
 
-mini map setting is a Requirement with section: "24", slice: 4, level: must, rule: "Whether the mini-map shows must be a setting: Off, When the drawing does not fit, or Always (the default, so the mini-map is always on screen unless turned off)."
+mini map setting is a Requirement with section: "24", slice: 4, level: must, rule: "Whether the mini-map shows must be a setting: Off, When the drawing does not fit, or Always (the default, so the mini-map is always on screen unless turned off). On a phone, Always must show it only when the drawing does not fit (phone_drawing_first)."
 mini map setting -> section 24 : part of
 mini map setting -> test mini map : proved by
 

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 85 rules and 51 tests, with 178 links. A test shared by two sections is listed
+This section holds 86 rules and 52 tests, with 180 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -320,9 +320,13 @@ controls zen is a Requirement with section: "25", slice: 10, level: must, rule: 
 controls zen -> section 25 : part of
 controls zen -> test controls zen : proved by
 
-controls sheet is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, the chip and the control docks must sit in one sheet over the foot of the drawing, never shrinking it. It must have a Controls tab and a Details tab, and three heights its handle steps through: peek, half and full. Choosing a thing must turn it to Details, opening at peek; closing the details must turn it back to Controls. Its targets must be 44 px."
+controls sheet is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, the chip and the control docks must sit in one sheet over the foot of the drawing, never shrinking it. It must have a Controls tab and a Details tab, and three heights its handle steps through, peek, half and full, before it shuts. Choosing a thing must turn it to Details, opening at peek; closing the details must turn it back to Controls. Its targets must be 44 px."
 controls sheet -> section 25 : part of
 controls sheet -> test controls sheet : proved by
+
+phone drawing first is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, only the bar's one row may stay beside the drawing. The control sheet must start shut, opened by Controls in the More list or by a panel or details that need it, and shut again by its handle, Escape or closing what opened it. Shut, it must still show a banner, a status or an alert. The diagram types and the ways to show the drawing must sit at the top of the sheet, Draw must wait in the More list while nothing is drawn, and the mini-map must show only while the drawing is bigger than its view (Roger, 22 Dec 2026: chose ""Layout and text first"", from a review where 14% of a phone's card showed the drawing)."
+phone drawing first -> section 25 : part of
+phone drawing first -> test phone drawing first : proved by
 
 controls keys is a Requirement with section: "25", slice: 10, level: must, rule: "Each view must list its key controls as data, most used first. One shared dock must draw them: the first five as buttons in its body, the rest under More. The 3D view, the globe among its ways, must list its turns, tilts and how it is shown so, with help under More, and its [ key must fold the dock. A 2D card must list the View menu’s ladder of detail and its small-labels switch so, and the menu and the dock must agree. On a tablet, a folded dock of key controls must be a rail of their icons."
 controls keys -> section 25 : part of
@@ -400,7 +404,8 @@ test controls dock is a Test with proves: "the explore dock floats over the draw
 test controls stay closed is a Test with proves: "a dock closed stays closed when drawn again, after a restart too, and the 3D tips close with their own button", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
 test controls chip is a Test with proves: "the lines under the bar sit in the chip in the corner, none left in the flow; it folds and opens by its button, kept for the session; folded it keeps the banner, statuses and alerts", file: packages/obsidian/test/controls-chip.test.js, where: repo, status: written
 test controls zen is a Test with proves: "Zen view opens full screen with one button left that closes it, hides and shows the panels in full screen, and its styles hide all but the drawing and its mini-map", file: packages/obsidian/test/full-screen-zen.test.js, where: repo, status: written
-test controls sheet is a Test with proves: "On a phone the chip and docks sit in the Controls tab of one sheet; its handle steps through three heights; choosing a thing turns it to Details at peek and closing turns it back; off a phone there is none, and its styles lay it over the foot of the drawing", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
+test controls sheet is a Test with proves: "On a phone the chip and docks sit in the Controls tab of one sheet; it starts shut, Controls in More opens it, and its handle steps through three heights, then shuts it; choosing a thing turns it to Details at peek and closing turns it back; off a phone there is none, and its styles lay it over the foot of the drawing", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
+test phone drawing first is a Test with proves: "On a phone the sheet starts shut; Controls in More and the View button raise it, and Escape, its handle or the View button shuts it with the focus kept; the types and ways are in it, Draw waits in More, and no mini-map covers a drawing wholly in view", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
 test controls keys is a Test with proves: "Key controls show five in the dock body and the rest under More; the 3D view lists its moves in that dock with help under More and folds it with [; on a tablet a folded dock of key controls is a rail of icons", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
 test controls view is a Test with proves: "A 2D card has a View dock in the corner with less detail, more detail and small labels; its buttons step the ladder and turn the switch, and the menu agrees", file: packages/obsidian/test/controls-view.test.js, where: repo, status: written
 test controls uncover is a Test with proves: "Each floating card covers a strip from the edge nearest it; one off the drawing or hidden covers nothing, and covers add up edge by edge; a thing under the docks is aimed at the part left clear", file: packages/obsidian/test/controls-cover.test.js, where: repo, status: written
