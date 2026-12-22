@@ -18,7 +18,7 @@ Precedence where two levels set the same thing: workspace, then user, then app, 
 
 - **Pin the navigator open** (default: the app setting for new people, which defaults to on). See [Views and navigation](07-views-and-navigation.md).
 - **Claude follows the board** (default on): the default for workspaces that do not set their own. The Board's own checkbox is a per-device override; changing this setting clears it.
-- **Open the app on**: where I left off (default), Overview, Navigator, Board or Pages. Used only when the app opens with no address. A new person gets the app setting instead.
+- **Open the app on**: Home (default), my last board, Overview, Navigator, Board or Pages. The classic layout has where I left off in place of the first two. Used only when the app opens with no address. A new person gets the app setting instead.
 - **Break down captured thoughts in the background** (default on): set from the switch in the Inbox. See [Capture](11-capture.md).
 - **Export format**: Markdown (default), web page or CSV; shown first in the Export dialog.
 - **Show notes in**: as written (default) or a language. The board shows a current translation where one exists. See [Note languages and translation](21-translation.md).

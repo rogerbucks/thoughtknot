@@ -7,7 +7,7 @@
 var USER_DEF={pinNav:true,watch:true,openView:'last',exportFmt:'md',textSize:'device',motion:'device',contrast:'device',theme:'device',spacing:'normal',links:'plain',focus:'normal',targets:'normal',minimap:true,topTabs:false,boardBar:'open',boardView:{},pageView:{}};
 /* presets are named by need, never by diagnosis; each choice still saves on its own (lesson from the earlier ThoughtKnot) */
 var PRESETS=[['Standard',{textSize:'device',motion:'device',contrast:'device',theme:'device',spacing:'normal',links:'plain',focus:'normal',targets:'normal',minimap:true}],['Easier to read',{textSize:'large',contrast:'more',motion:'device',spacing:'wide',links:'underline',focus:'strong',minimap:true}],['Fewer distractions',{motion:'less',minimap:false,textSize:'device',contrast:'device'}]];
-var APP_DEF={newUserPinNav:true,newUserView:'overview'};
+var APP_DEF={newUserPinNav:true,newUserView:'home'};
 var WS_DEF={cap:12,freshDays:30,watch:'',cmDisplay:'icon'};
 var SET={user:null,app:null,started:false};
 var DISP_LABEL={textSize:'Text size',motion:'Motion',contrast:'Contrast',theme:'Light or dark',spacing:'Text spacing',links:'Links',focus:'Keyboard focus',targets:'Click and tap targets'};
@@ -83,7 +83,10 @@ function applyWsSettings(){
  var w=wsSet('watch');S.watch=w==='on'?true:w==='off'?false:!!userSet('watch');
 }
 /* the view to open on a fresh load with no address: a new person gets the app's choice, others their own */
-function firstView(){var v=SET.user?userSet('openView'):appSet('newUserView');return v==='last'?'':(VIEWNAMES.indexOf(v)>=0?v:'')}
+function firstView(){var v=SET.user?userSet('openView'):appSet('newUserView');
+ if(!uiNew())return ['last','board','home'].indexOf(v)>=0?'':(VIEWNAMES.indexOf(v)>=0?v:'');
+ if(v==='board'){var b=uiSeenBoards(),t=Object.keys(b).sort(function(x,y){return b[y].at-b[x].at})[0];if(t){uiAim(t,b[t].p);return 'pages'}}
+ return VIEWNAMES.indexOf(v)>=0?v:'home'}
 regView('settings',{label:'Settings',place:'app',rank:30});
 VIEWS.settings=function(){
  var root=h('div',{class:'stack'});
@@ -91,7 +94,7 @@ VIEWS.settings=function(){
  var chk=function(val,fn){var c=h('input',{type:'checkbox'});c.checked=!!val;c.addEventListener('change',function(){Promise.resolve(fn(c.checked)).then(function(){toast('Saved.')}).catch(handleErr)});return c};
  var sel=function(val,opts,fn){var x=h('select',null,opts.map(function(o){return h('option',{value:o[0],text:o[1],selected:String(o[0])===String(val)})}));x.addEventListener('change',function(){Promise.resolve(fn(x.value)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
  var num=function(val,min,max,fn){var x=h('input',{type:'number',min:min,max:max,value:val,style:'width:6em'});x.addEventListener('change',function(){var n=Math.max(min,Math.min(max,parseInt(x.value,10)||min));x.value=n;Promise.resolve(fn(n)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
- var views=[['last','Where I left off'],['overview','Overview'],['nav','Navigator'],['map','Board'],['pages','Pages']];
+ var views=(uiNew()?[['last','Home'],['board','My last board']]:[['last','Where I left off']]).concat([['overview','Overview'],['nav','Navigator'],['map','Board'],['pages','Pages']]),first=uiNew()?[['home','Home']].concat(views.slice(2)):views.slice(1);
  root.append(sec('Your settings',h('p',{class:'sowhat',text:'These follow you to every device. Nobody else can see them.'}),
   row('Show the top tabs too',chk(userSet('topTabs'),function(v){return saveUser({topTabs:v})}),'Every view is in the navigator. Turn this on to keep the row of tabs above the page as well.'),
   row('Pin the navigator open',chk(userSet('pinNav'),function(v){return saveUser({pinNav:v})}),'Docked beside the page and stays open. You can still unpin it on any screen.'),
@@ -122,10 +125,10 @@ VIEWS.settings=function(){
   row('Claude follows this board',sel(wsSet('watch'),[['','Use my setting'],['on','On'],['off','Off']],function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveWs({watch:v})})),
   row('Show comments as',sel(wsSet('cmDisplay'),CMMODES,function(v){return saveWs({cmDisplay:v})}),'An icon, a title link or a card. A page or a single comment can choose its own.'),
   row('Name and scope',btn('Edit topic',editTopic))));
- var own=!!(SH&&SH.owner);
+ var own=!!(SH&&SH.owner),firstNew=appSet('newUserView');if(!uiNew()&&firstNew==='home')firstNew='overview';
  root.append(sec('App settings',h('p',{class:'sowhat',text:own?'For everyone who opens this copy of the app. Only you, the owner, can change them.':'Set by the app owner. Shown so you know what applies.'}),
   row('New people start with the navigator pinned',own?chk(appSet('newUserPinNav'),function(v){return saveApp({newUserPinNav:v})}):h('span',{text:appSet('newUserPinNav')?'Yes':'No'})),
-  row('New people open the app on',own?sel(appSet('newUserView'),views.slice(1),function(v){return saveApp({newUserView:v})}):h('span',{text:(views.find(function(x){return x[0]===appSet('newUserView')})||['',''])[1]})),
+  row('New people open the app on',own?sel(firstNew,first,function(v){return saveApp({newUserView:v})}):h('span',{text:(first.find(function(x){return x[0]===firstNew})||['',''])[1]})),
   h('p',{class:'small mute',text:'Some things are not settings, on purpose: nothing becomes official without your Confirm, Claude\'s additions always start as not checked, and private records never leave by export.'})));
  return root;
 };
