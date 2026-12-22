@@ -1,0 +1,6 @@
+confirmed since refused: "Made" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone. "Made/official"
+untouched edit undone "Term 2/"
+edited since refused: "Theirs" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone. "Theirs/"
+made again since refused: "New 5" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone. "New 5/"
+deleted since refused: "Term 6" was deleted since, and Undo would bring it back. Nothing was undone. null
+errors none

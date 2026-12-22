@@ -1,0 +1,6 @@
+- Undo of a change refuses once the record was confirmed since, and the Confirm stays
+- Undo of an edit nobody touched since puts the old value back
+- Undo of an edit refuses once someone else edited the record since
+- Undo of a delete refuses once the record was made again
+- Undo of an edit refuses once the record was deleted since, so it does not come back
+- No page errors
