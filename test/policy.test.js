@@ -37,10 +37,9 @@ const CRDT = '@automerge/automerge';
 // as the user presses it, sending no note (ES§19); a plug-in link, on Add (§54).
 const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
 const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
-const PDF_LOADER = 'packages/research/src/js/34c-pdf.js'; // fetches its own pdf/ folder only (research app test)
-const PDF_COPY = 'packages/research/src/js/89zzv-note-pdf.js'; // reads back only the PDF copy the app stored (86b)
-const OUTSIDE_LINK = 'packages/obsidian/src/outside/outside-link.ts';
-const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, OUTSIDE_LINK, PDF_LOADER, PDF_COPY];
+// the research app's PDF loader fetches its own pdf/ folder; a note's PDF view reads back only the copy it stored (86b)
+const PDF_READS = ['packages/research/src/js/34c-pdf.js', 'packages/research/src/js/89zzv-note-pdf.js'];
+const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts', ...PDF_READS];
 const AI_SEND_DIALOG = 'packages/obsidian/src/ai/send-dialog.ts';
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
