@@ -14,6 +14,7 @@ pasted lines Alpha | Beta | Gamma | Delta | 4 notes added from what you pasted.U
 they are picked 4 pickedGroupColourCopyDeleteClear
 blank lines split paragraphs 2
 a middle press pastes nothing 0
-phone: a tap opens a note for typing true
+phone: a tap on empty canvas adds nothing true true
+phone: Note in Tools opens one for typing true
 phone: saved 1
 errors none

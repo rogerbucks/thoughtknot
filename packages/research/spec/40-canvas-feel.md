@@ -88,6 +88,9 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - **The view stays put.** A redraw, or a change by someone else, never moves what is on the screen. Each canvas opens
   where it was left. A new one opens at its first box.
 - **The dots belong to the canvas.** They move and zoom with it.
+- **The controls never cover each other.** The dock and the zoom share a line while both fit. With less room the zoom goes
+  one line up, and the minimap stays above it. The minimap steps aside when the sign for picked boxes needs its place.
+  A phone has no minimap.
 - **The minimap** shows every box, and a frame for the view. It sits above the zoom control on a computer. A press or
   a drag on it goes there.
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
@@ -117,11 +120,16 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   that note's menu, and on empty space it is the tools.
 - The menu stays when the button comes up. No note is added and nothing is selected by that release.
 - A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
-- A quick click is as before: on empty space it adds a note. A held press does nothing extra while a drawing tool or a
-  link is on, or while a note is open for typing.
+- A held press does nothing extra while a drawing tool or a link is on, or while a note is open for typing.
 
 ## Adding ideas fast
 
+- **Note adds one in the middle.** The Note button, or N, puts a new note in the free place nearest the middle of the
+  view. When every place in view is taken, it goes a little beside the middle, on top.
+- **A note can be dragged from the button.** It opens where it is dropped. Escape, or a drop outside the canvas, adds
+  nothing.
+- **A click on empty canvas adds nothing.** It only clears what is selected. A tap on a phone does the
+  same. There, Note comes first in Tools, and is in the ring a long press opens.
 - **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
   change with one Undo. A note left without a word is never saved.
 - **A save that fails gives the words back.** A window shows them, with Save again.

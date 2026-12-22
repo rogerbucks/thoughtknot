@@ -246,8 +246,7 @@ var UI_BOARD_CSS = [
         uiDelete(S.sel);
       } else if (k === 'n') {
         e.preventDefault();
-        var p = freeSlot(allBoxes(null, bd.c), null);
-        uiNewNote(bd.c, p.x + TW / 2, p.y + 20);
+        cvNewHere(bd.c);
       } else if (k === 't') {
         e.preventDefault();
         uiTools();
