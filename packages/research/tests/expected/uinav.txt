@@ -24,7 +24,7 @@ bottom bar Menu | Ask or do… | Tools
 bottom bar at the bottom 0
 touch targets at least 44 px true
 menu opens with search first tkMenuQ
-menu holds View this page as, Canvas, Document, Outline, Slides, Graph, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
+menu holds View this page as, Canvas, Document, Outline, Slides, Graph, Filter by tag, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
 the menu switches the view to Test topic · Graph
 labels from the menu 2
 no sideways scroll true
