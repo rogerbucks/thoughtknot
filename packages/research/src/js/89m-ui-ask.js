@@ -1,4 +1,4 @@
-/* ---------- interface: the Ask-or-do bar, Draw and the page palette (spec/30) ---------- */
+/* ---------- interface: the Ask-or-do bar, Draw and its colours (spec/30) ---------- */
 /* Ask: Claude never edits straight away. It shows a plan of every change, and nothing happens until Confirm. Change
    goes back to the request. After Confirm, one Undo takes the whole change back, and provenance keeps the request. */
 var ASK = { about: '', plan: null, busy: false, draft: '', asked: '', c: null, topic: '', run: 0 };
