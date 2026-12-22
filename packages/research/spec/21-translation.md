@@ -19,7 +19,7 @@ A note can be read in other languages. Claude translates it, and a person checks
 
 - **On request.** The note's details have a Languages part ([46](46-note-details.md)). Choose a language and press Translate. Translate again replaces a translation that is not verified.
 - **Automatically.** Settings has a button for each common language, and a field for any other code. Claude then translates new and changed notes by itself, a few per call. Each note's text is tried once per set of languages, so a failure does not repeat.
-- **By hand.** Edit writes or fixes a translation. It is saved as edited, not checked. When the note changes, Claude never replaces an edited or verified translation by itself: it is marked out of date, and Translate again replaces an edited one.
+- **By hand.** Edit writes or fixes a translation. It is saved as edited, not checked. When the note changes, Claude never replaces an edited or verified translation by itself. It is marked out of date, and Translate again replaces an edited one.
 - Claude is told to keep the meaning and tone, Markdown marks, names, codes, numbers, dates and links. It keeps a standard's official title as written.
 - A note already written in the target language is not translated into it.
 
