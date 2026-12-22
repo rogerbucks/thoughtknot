@@ -15,7 +15,7 @@ function grRoad(v, L, r, w, lines, marks, pan) {
     in2 = r.to[w.q],
     P = in1 ? [w.s[0] + w.u[0] * 13, w.s[1] + w.u[1] * 13] : w.s,
     /* the arrow head takes the last stretch, so the band stops short of it */
-    mid = in2 ? w.mid.replace(/[^ ]+$/, [w.e[0] + w.v[0] * 13, w.e[1] + w.v[1] * 13].join(',')) : w.mid;
+    mid = in2 ? w.mid.replace(/[^ L]+$/, [w.e[0] + w.v[0] * 13, w.e[1] + w.v[1] * 13].join(',')) : w.mid;
   lines.append(
     s(
       'g',

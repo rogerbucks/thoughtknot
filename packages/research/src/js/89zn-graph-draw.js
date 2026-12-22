@@ -35,6 +35,21 @@ function grOrder(groups, roads, cols) {
     });
     return sum;
   };
+  /* groups with no highway go below those that have one, so no highway has to pass them */
+  var met = {};
+  roads.forEach(function (r) {
+    met[r.a] = met[r.b] = 1;
+  });
+  if (roads.length) {
+    last = list
+      .filter(function (g) {
+        return !met[g.id];
+      })
+      .concat(last);
+    list = list.filter(function (g) {
+      return met[g.id];
+    });
+  }
   /* a workspace with very many groups keeps the simple order */
   var c = list.length > 24 ? 0 : cost(list),
     better = c > 0;
@@ -220,6 +235,8 @@ function grWay(r, L, lane) {
       m = e + (L.W - 13 - (lane % 3) * 9 - e) / 0.75;
     return grCurve(p, q, [e, a.cy], [m, a.cy + 20], [m, b.cy - 20], [e, b.cy], [1, 0], [1, 0], 0.24);
   }
+  /* a group over the full width stands between them: go round it, through the gaps between the rows */
+  if (grWideBetween(L, A.row, B.row)) return grRound(p, q, a, b, L, [L.mid[A.row], L.mid[B.row - 1]], lane);
   var c = L.W / 2 + ((lane % 5) - 2) * 14,
     s1 = A.col ? a.x : a.x + a.w,
     s2 = B.col ? b.x : b.x + b.w,
@@ -230,6 +247,21 @@ function grWay(r, L, lane) {
     w = grCurve(p, q, [s1, y1], [c, y1], [c, y2], [s2, y2], u, v, 0.5);
   w.mid = ['C', [c, y1], [c, y1], [c, y1 + 40], 'L', [c, y2 - 40], 'C', [c, y2], [c, y2], [s2, y2]].join(' ');
   w.at = [c, y1 + 60];
+  return w;
+}
+function grWideBetween(L, from, to) {
+  return Object.keys(L.box).some(function (id) {
+    var row = L.place[id].row;
+    return row > from && row < to && L.box[id].w > L.w;
+  });
+}
+function grRound(p, q, a, b, L, mid, lane) {
+  var x = L.W - 5 - (lane % 3) * 5,
+    s1 = [a.cx, a.y + a.h],
+    e1 = [b.cx, b.y],
+    w = grCurve(p, q, s1, s1, e1, e1, [0, 1], [0, -1], 0.5);
+  w.mid = ['L' + [a.cx, mid[0]], 'L' + [x, mid[0]], 'L' + [x, mid[1]], 'L' + [b.cx, mid[1]], 'L' + e1].join(' ');
+  w.at = [(a.cx + x) / 2, mid[0]];
   return w;
 }
 /* from one row to the next: straight down when the two overlap, else across in the gap between the rows */
