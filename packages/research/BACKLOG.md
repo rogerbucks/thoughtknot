@@ -133,6 +133,12 @@ The owner asked for this on 20 Dec 2026. Spec 27 holds the design.
 
 Next: bridges across the owner's workspaces; confidence and shaken marks on board notes.
 
+### Getting started with a sample workspace (built)
+
+The owner agreed to this on 22 Dec 2026. Spec 39 holds the design: a welcome, a made-up sample workspace and first steps on Home.
+
+Next: more samples for other kinds of work, and starting a workspace from a template.
+
 ## Export and integrations (stream E)
 
 What an artifact can and cannot do:

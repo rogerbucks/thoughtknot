@@ -1,0 +1,6 @@
+- The welcome says what the app does, and Explore a sample adds one private workspace and opens its first canvas
+- Everything in the sample is not checked and undecided, and asking for it again adds nothing
+- The first steps tick themselves from a note, a link, a request to Claude, a decision and a workspace of the person's own
+- The steps can be hidden and brought back from search
+- Removing the sample deletes all of it, and Undo brings all of it back
+- Someone with only shared work is offered the sample, and a save that fails says why and leaves nothing behind
