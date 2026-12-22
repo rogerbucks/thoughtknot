@@ -12,10 +12,18 @@ function mkRelWhyNot(l) {
   if (l.from === l.to) return 'An element cannot relate to itself.';
   if (ORDER_WORDS.test(l.label))
     return 'That label implies an order. Use a neutral verb unless the source defines one.';
-  var twin = (S.rels || []).some(function (r) {
-    return (r.from === l.from && r.to === l.to) || (r.from === l.to && r.to === l.from);
-  });
-  return twin ? 'These two elements are already related.' : '';
+  /* the same claim twice is refused; a different relation between the same two is a new claim */
+  var verb = String(l.label).trim().toLowerCase(),
+    twin = (S.rels || []).some(function (r) {
+      var same = (r.from === l.from && r.to === l.to) || (r.from === l.to && r.to === l.from);
+      return (
+        same &&
+        String(r.label || '')
+          .trim()
+          .toLowerCase() === verb
+      );
+    });
+  return twin ? 'These two elements are already related this way.' : '';
 }
 /* the relation, the line's comments moved to it, and the line gone: one list of changes */
 function mkRelOps(l, id) {

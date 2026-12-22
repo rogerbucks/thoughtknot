@@ -1,4 +1,4 @@
-- a line becomes a relation only with a label, two elements as its ends, no order word, and no relation between them yet
+- a line becomes a relation only with a label, two elements as its ends, no order word, and no relation with that label between them yet
 - the context menu offers Make a relation only on a line that can become one
 - the line's bar offers it before Delete
 - the relation takes the line's ends, label, direction and note, as "my link" by you

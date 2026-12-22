@@ -31,7 +31,8 @@ const fs = require('fs');
       k1: link('a', 'b', 'depends on', { arrow: 'to', note: 'From the workshop' }),
       k2: link('a', 'c', ''),
       k3: link('n1', 'a', 'explains'),
-      k4: link('c', 'b', 'sits near'),
+      k4: link('c', 'b', 'references'),
+      k7: link('c', 'b', 'sits near'),
       k5: link('a', 'c', 'comes before'),
       k6: link('c', 'a', 'sits beside'),
     };
@@ -48,7 +49,7 @@ const fs = require('fs');
   await settle(p);
 
   // which lines can become a relation, and why the others can't
-  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'k6'])
+  for (const id of ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'])
     console.log(
       id,
       (await p.evaluate(
