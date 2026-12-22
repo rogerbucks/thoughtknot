@@ -46,7 +46,7 @@ function trPut(id,c,t){var n=trNote(id);if(!n)return Promise.reject(new Error('T
 
 /* ---------- Claude translates ---------- */
 function trPrompt(notes,langs){
- return 'You translate notes on a research board. Keep the meaning and tone. Keep Markdown marks, names, codes, numbers, dates and links exactly. Do not add, explain or shorten anything. Never translate the words of a standard\'s official title: keep them as written.\n'+
+ return 'You translate notes on a research workspace. Keep the meaning and tone. Keep Markdown marks, names, codes, numbers, dates and links exactly. Do not add, explain or shorten anything. Never translate the words of a standard\'s official title: keep them as written.\n'+
   'Target languages (BCP 47): '+JSON.stringify(langs)+'.\nNotes: '+JSON.stringify(notes.map(function(n){return {id:n.id,text:n.text}}))+'\n'+
   'Return ONLY JSON: {"notes":[{"id":"","source":"BCP 47 code of the language the note is written in","translations":{"<code>":"the translated text"}}]}';
 }
@@ -159,7 +159,7 @@ VIEWS.settings=function(){
  mine.addEventListener('change',function(){Promise.resolve(saveUser({noteLang:mine.value})).then(function(){toast('Saved.');render()}).catch(handleErr)});
  var lab=function(f,t,hint){return h('div',{class:'setrow'},h('label',{class:'setlab',for:f.id},h('b',{text:t}),h('span',{class:'small mute',text:hint})),f)};
  var sec2=sec('Languages',h('p',{class:'sowhat',text:'Notes can be read in your language. A translation is marked auto until a person checks it against the original.'}),
-  lab(mine,'Show notes in','Where a current translation exists, the board shows it with the language code. A tick means a person verified it.'));
+  lab(mine,'Show notes in','Where a current translation exists, the canvas shows it with the language code. A tick means a person verified it.'));
  if(T){var ws=h('input',{type:'text',id:'set-trauto',value:wsSet('trLangs')||'',placeholder:'for example: en, de, ja',style:'width:16em'});
   ws.addEventListener('change',function(){var l=trList(ws.value).join(', ');ws.value=l;Promise.resolve(saveWs({trLangs:l})).then(function(){toast(l?'Claude will translate this workspace\'s notes into '+l+'.':'Automatic translation is off.')}).catch(handleErr)});
   sec2.append(lab(ws,'Translate this workspace\'s notes into','Language codes. Claude translates new and changed notes by itself, as auto, not checked. Leave empty to turn it off.'))}

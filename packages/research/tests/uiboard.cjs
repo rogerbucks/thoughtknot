@@ -103,7 +103,9 @@ const fs = require('fs');
   console.log('tap on empty space adds a note there', (await notes(p)) - n0);
   await p.waitForSelector('#view textarea, #view [contenteditable="true"]');
   console.log('ready to type', true);
-  await p.keyboard.press('Escape');
+  await p.keyboard.type('An idea');
+  await p.keyboard.press('Control+Enter');
+  await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.text === 'An idea'));
   console.log('message', await p.$eval('#toast', (e) => e.textContent));
   await p.click('#toast button');
   await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.type === 'note').length === n, n0);
@@ -220,7 +222,10 @@ const fs = require('fs');
   await p.waitForSelector('#tkPal[open]');
   console.log('swipe down from the top opens search', true);
   await p.keyboard.press('Escape');
-  // drag on empty space: lasso
+  // Lasso, from Tools: a drag draws around the notes
+  await p.click('#tkToolsBtn');
+  await p.click('#tkStrip [aria-label="Lasso"]');
+  await settle(p);
   n2 = await at(p, '#view .drag[data-id="n1"]');
   await touch([
     { x: n2.left - 20, y: n2.top - 20 },
@@ -245,7 +250,10 @@ const fs = require('fs');
   await p.mouse.click(bd.left + 700, bd.top + 120);
   await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.type === 'note').length === n + 1, n0);
   console.log('a click on empty space adds a note', true);
+  await p.waitForSelector('#view [contenteditable="true"]');
   await p.keyboard.press('Escape');
+  await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.type === 'note').length === n, n0);
+  await settle(p);
   n2 = await at(p, '#view .drag[data-id="n2"]');
   await p.mouse.click(n2.left + 30, n2.top + 20);
   await p.waitForSelector('#tkElMenu');

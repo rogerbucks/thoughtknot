@@ -1,0 +1,6 @@
+- The first visit shows a welcome with nothing over it, and the gesture guide waits for the first board
+- Home lists every workspace, latest change first, and a workspace opens at the board last open in it
+- Coming back shows the last board first, with its picture, and Open goes to it
+- A link opens its board, and the phone's top bar names the workspace
+- A link to a missing workspace or board says so, and still opens if the workspace arrives late
+- Settings can open the app on the last board or the report instead

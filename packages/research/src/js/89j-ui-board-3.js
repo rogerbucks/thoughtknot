@@ -82,6 +82,7 @@ var UI_TOOLS = [
   ['table', 'Table', 'table'],
   ['draw', 'Draw', 'draw', 'P'],
   ['pan', 'Pan', 'pan'],
+  ['lasso', 'Lasso', 'lasso'],
   ['group', 'Group', 'group'],
   ['tidy', 'Tidy up', 'tidy'],
   ['fit', 'Fit', 'fit'],
@@ -118,7 +119,7 @@ function uiToolRun(id) {
   uiStripClose();
   var need = function () {
     if (!bd) {
-      toast('Open a board first.');
+      toast('Open a canvas first.');
       return false;
     }
     return true;
@@ -134,13 +135,19 @@ function uiToolRun(id) {
       if (need()) UI.draw(c, 'pen');
     },
     pan: function () {
-      S.btool = S.btool === 'pan' ? (uiPhone() ? 'lasso' : 'select') : 'pan';
-      toast(S.btool === 'pan' ? 'Pan: drag to move around the board.' : 'Pan off.');
+      S.btool = S.btool === 'pan' ? 'select' : 'pan';
+      toast(S.btool === 'pan' ? 'Pan: drag to move around the canvas.' : 'Pan off.');
       render();
+    },
+    lasso: function () {
+      if (S.btool === 'lasso') {
+        S.btool = 'select';
+        render();
+      } else uiLassoOn();
     },
     group: function () {
       if (S.multi.length > 1) groupSel(c);
-      else toast('Pick two or more notes first: drag around them.');
+      else toast('Pick two or more notes first, with Lasso.');
     },
     tidy: function () {
       if (need())
@@ -173,8 +180,15 @@ function uiToolRun(id) {
     },
   })[id]();
 }
+/* away from a board, only the tools that work there */
+var UI_ANYWHERE = ['table', 'export', 'voice', 'ask'];
 function uiToolChips() {
-  return uiToolOrder().map(function (id) {
+  var ids = uiToolOrder();
+  if (!uiBoard())
+    ids = ids.filter(function (id) {
+      return UI_ANYWHERE.indexOf(id) >= 0;
+    });
+  return ids.map(function (id) {
     var t = UI_TOOLS.find(function (x) {
       return x[0] === id;
     });
@@ -183,7 +197,14 @@ function uiToolChips() {
       icon: t[2],
       label: t[1],
       key: t[3],
-      pressed: id === 'pan' ? S.btool === 'pan' : id === 'fit' ? !!S.fit : id === 'connect' ? !!S.connect : null,
+      pressed:
+        id === 'pan' || id === 'lasso'
+          ? S.btool === id
+          : id === 'fit'
+            ? !!S.fit
+            : id === 'connect'
+              ? !!S.connect
+              : null,
       run: function () {
         uiToolRun(id);
       },

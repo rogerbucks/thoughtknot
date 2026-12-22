@@ -21,6 +21,8 @@ function uiCamStart(g, pts) {
   var q = g.svg.createSVGPoint();
   q.x = m.x;
   q.y = m.y;
+  /* no redraw swaps the board under the fingers */
+  S.dragging = true;
   return {
     m0: m,
     m: m,
@@ -35,6 +37,7 @@ function uiCamStart(g, pts) {
 function uiCamMove(g, pts) {
   var c = g.cam;
   c.m = uiCamMid(pts);
+  if (c.off) c.m = { x: c.m.x - c.off.x, y: c.m.y - c.off.y };
   if (pts.length > 1) c.k = uiCamSpan(pts) / c.d0;
   g.svg.style.transformOrigin = c.ox + 'px ' + c.oy + 'px';
   g.svg.style.transform =
@@ -46,6 +49,7 @@ function uiCamEnd(g) {
   g.camId = null;
   S.skipClick = true;
   g.svg.style.transform = '';
+  S.dragging = false;
   S.bzoom = Math.max(BZ_STEPS[0], Math.min(BZ_STEPS[BZ_STEPS.length - 1], c.s0 * c.k));
   S.fit = false;
   /* drawn now, not on the next frame, so the scroll below lands on the new board */
@@ -61,23 +65,97 @@ function uiCamEnd(g) {
   w.scrollLeft += at.x - c.m.x;
   w.scrollTop += at.y - c.m.y;
 }
-/* a redraw keeps each board where it was scrolled to. An edit, a reply or someone else's change must not jump the
-   board back to its corner. */
+/* where the person is: the workspace, the view and the page. A selection is not a place. */
+function uiPlace() {
+  return [S.topicId || '', S.view, S.view === 'pages' ? S.page || '' : ''].join('|');
+}
+/* a board seen for the first time opens at its first corner, not in the empty room around it */
+function uiHome(w) {
+  var vb = w.querySelector('svg.board') && w.querySelector('svg.board').viewBox.baseVal,
+    z = bZoom();
+  return vb && vb.width ? [Math.max(0, -vb.x * z - 8), Math.max(0, -vb.y * z - 8)] : [0, 0];
+}
+/* a redraw keeps each board where it was scrolled to. A tap on a note, an edit, a reply or someone else's change must
+   not jump the board back to its corner. Coming back to a board brings back its place too. */
 function uiKeepScroll(d0) {
+  UIB.at = {};
   return function () {
-    var key = location.hash,
-      kept = [].map.call(document.querySelectorAll('#view .boardwrap'), function (w) {
+    var old = [].slice.call(document.querySelectorAll('#view .boardwrap')),
+      was = UIB.place,
+      fit = !!old[0] && old[0].classList.contains('fit');
+    if (was && old.length && !fit)
+      UIB.at[was] = old.map(function (w) {
         return [w.scrollLeft, w.scrollTop];
-      }),
-      r = d0.apply(this, arguments);
-    if (uiNew() && key === location.hash)
-      [].forEach.call(document.querySelectorAll('#view .boardwrap'), function (w, i) {
-        if (!kept[i]) return;
-        w.scrollLeft = kept[i][0];
-        w.scrollTop = kept[i][1];
       });
+    var r = d0.apply(this, arguments);
+    if (!uiNew() || S.dragging) return r;
+    var place = (UIB.place = uiPlace()),
+      kept = fit && was === place ? null : UIB.at[place];
+    if (S.fit) return r;
+    [].forEach.call(document.querySelectorAll('#view .boardwrap'), function (w, i) {
+      var at = (kept && kept[i]) || uiHome(w);
+      w.scrollLeft = at[0];
+      w.scrollTop = at[1];
+    });
     return r;
   };
+}
+/* the Pan tool moves the board wherever the finger lands, on a note too. A tap on a note still opens its menu. */
+function uiPanDown(g, e) {
+  var on = e.target.closest('.drag'),
+    touch = e.pointerType === 'touch',
+    pan = S.btool === 'pan' || UIB.space;
+  if (!pan || g.cam || UIB.pts.size || inkOn(g.svg.__c)) return false;
+  if (e.target.closest('foreignObject,.tk-linkdot') || (!touch && (on || !S.fit))) return false;
+  if (S.endEdit) S.endEdit();
+  g.cam = uiCamStart(g, [{ x: e.clientX, y: e.clientY }]);
+  if (!g.cam) return false;
+  g.camId = e.pointerId;
+  g.cam.tap = on ? on.getAttribute('data-id') : '';
+  uiMenuClose();
+  if (touch) UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try {
+    g.svg.setPointerCapture(e.pointerId);
+  } catch (er) {}
+  return true;
+}
+/* a one-finger drag on empty space that has just begun: the board follows from where the finger landed */
+function uiPanFrom(g, p, e) {
+  g.cam = uiCamStart(g, [p]);
+  if (!g.cam) return;
+  g.camId = e.pointerId;
+  g.cam.moved = true;
+  try {
+    g.svg.setPointerCapture(e.pointerId);
+  } catch (er) {}
+  uiCamMove(g, [{ x: e.clientX, y: e.clientY }]);
+}
+/* a second finger joins a one-finger pan: carry on from here with both */
+function uiPanJoin(g, e) {
+  UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  var pts = Array.from(UIB.pts.values()),
+    m = uiCamMid(pts),
+    c = g.cam;
+  c.off = { x: m.x - c.m.x, y: m.y - c.m.y };
+  c.d0 = uiCamSpan(pts) || 1;
+  c.moved = true;
+  g.camId = null;
+}
+/* the finger lifts without moving: a tap on a note opens its menu, on empty space it clears the selection */
+function uiPanTap(g) {
+  var id = g.cam.tap;
+  g.cam = null;
+  g.camId = null;
+  S.dragging = false;
+  S.skipClick = true;
+  if (S.ctxTouch || UIB.ring) return;
+  if (id) {
+    clickBox(id, g.svg.__c);
+    return;
+  }
+  S.sel = '';
+  S.multi = [];
+  render();
 }
 (function () {
   draw = uiKeepScroll(draw);
@@ -88,29 +166,32 @@ function uiKeepScroll(d0) {
       return Array.from(UIB.pts.values());
     };
   uiGDown = function (g, e) {
-    /* the Pan tool from Fit: there is nothing to scroll, so move the picture instead */
-    if (uiNew() && S.fit && (S.btool === 'pan' || UIB.space) && !e.target.closest('.drag')) {
-      g.cam = uiCamStart(g, [{ x: e.clientX, y: e.clientY }]);
-      g.camId = e.pointerId;
-      if (g.cam) {
-        try {
-          g.svg.setPointerCapture(e.pointerId);
-        } catch (er) {}
-        e.stopPropagation();
-        e.preventDefault();
-        return;
-      }
+    if (uiNew() && uiPanDown(g, e)) {
+      e.stopPropagation();
+      if (e.pointerType !== 'touch') e.preventDefault();
+      return;
+    }
+    if (uiNew() && g.cam && g.camId != null && e.pointerType === 'touch') {
+      uiPanJoin(g, e);
+      e.stopPropagation();
+      return;
     }
     down.apply(this, arguments);
     /* two fingers: take over from the scrolling pan, which cannot move a board drawn to fit */
     if (g.two && !g.cam) {
       g.two = null;
       g.cam = uiCamStart(g, pts());
+      if (g.cam) g.cam.moved = true;
     }
   };
   uiGMove = function (g, e) {
     if (g.cam && g.camId != null) {
-      if (e.pointerId === g.camId) uiCamMove(g, [{ x: e.clientX, y: e.clientY }]);
+      if (e.pointerId === g.camId) {
+        var c = g.cam;
+        if (UIB.pts.has(e.pointerId)) UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (Math.abs(e.clientX - c.m0.x) + Math.abs(e.clientY - c.m0.y) >= 8) c.moved = true;
+        if (c.moved) uiCamMove(g, [{ x: e.clientX, y: e.clientY }]);
+      }
       e.stopPropagation();
       return;
     }
@@ -123,7 +204,8 @@ function uiKeepScroll(d0) {
   uiGUp = function (g, e) {
     if (g.cam && (g.camId == null || e.pointerId === g.camId)) {
       UIB.pts.delete(e.pointerId);
-      uiCamEnd(g);
+      if (g.cam.moved) uiCamEnd(g);
+      else uiPanTap(g);
       e.stopPropagation();
       return;
     }

@@ -1,9 +1,9 @@
 /* ---------- interface: the Ask-or-do bar, Draw and the page palette (spec/30) ---------- */
 /* Ask: Claude never edits straight away. It shows a plan of every change, and nothing happens until Confirm. Change
    goes back to the request. After Confirm, one Undo takes the whole change back, and provenance keeps the request. */
-var ASK = { req: '', about: '', plan: null, busy: false };
+var ASK = { about: '', plan: null, busy: false, draft: '', asked: '', c: null, topic: '', run: 0 };
 var UI_SUGGEST = {
-  board: ['What is missing from this board?', 'Summarise this board', 'Group notes by status'],
+  board: ['What is missing from this canvas?', 'Summarise this canvas', 'Group notes by status'],
   note: ['Find a source for this', 'Link to related notes', 'Mark as checked'],
 };
 /* ---------- the plan ---------- */
@@ -42,12 +42,12 @@ function askContext(c) {
   };
 }
 var ASK_PRE =
-  'You help a person change or understand a research board. You never change it yourself: you propose a plan, and the ' +
+  'You help a person change or understand a research workspace. You never change it yourself: you propose a plan, and the ' +
   'person confirms it. Reply with JSON only: {"answer": "a short reply in plain words", "changes": [...]}. Each change ' +
   'is one of: {"op":"add_note","text":"...","near":"<note or item id>"}, {"op":"edit_note","id":"...","text":"..."}, ' +
   '{"op":"link","from":"<id>","to":"<id>","label":"a word or two"}, {"op":"highlight","id":"<note id>"}, ' +
   '{"op":"status","id":"<item id>","status":"not checked" or "my link"}, {"op":"group","ids":["..."],"label":"..."}, ' +
-  '{"op":"delete_note","id":"<note id>"}. Use only ids from the board. Never mark anything official: only the person can, ' +
+  '{"op":"delete_note","id":"<note id>"}. Use only ids from the canvas. Never mark anything official: only the person can, ' +
   'with Confirm. You have no web access here; if the request needs a search, say so in the answer and propose no change. ' +
   'If the request asks a question, answer it and leave changes empty.';
 function askPrompt(req, about, c) {
@@ -192,7 +192,13 @@ function askRun(req, c) {
     return;
   }
   var sel = ASK.about && boxOf(ASK.about, c);
+  var run = ++ASK.run;
   ASK.busy = true;
+  ASK.plan = null;
+  ASK.draft = '';
+  ASK.asked = req;
+  ASK.c = c;
+  ASK.topic = T.id;
   askSheet(c);
   S.sample(
     [
@@ -204,6 +210,8 @@ function askRun(req, c) {
     { modelTier: 'default', cache: false },
   )
     .then(function (res) {
+      /* stopped, or a newer request took its place */
+      if (run !== ASK.run) return;
       var d = parseJson(res && res.text) || {};
       ASK.busy = false;
       ASK.plan = {
@@ -211,11 +219,14 @@ function askRun(req, c) {
         answer: String(d.answer || ''),
         changes: Array.isArray(d.changes) ? d.changes.slice(0, 40) : [],
       };
-      askSheet(c);
+      askArrived(c);
     })
     .catch(function (e) {
+      if (run !== ASK.run) return;
       ASK.busy = false;
-      askSheet(c);
+      ASK.draft = req;
+      if (askShown()) askSheet(c);
+      uiBottom();
       handleErr(e);
     });
 }
@@ -246,16 +257,19 @@ function askPlanConfirm(c) {
     });
 }
 /* ---------- the sheet: request, suggestions, then Claude's plan ---------- */
+/* done with this request: close the sheet and forget the plan. askHide only puts the sheet away. */
 function askClose() {
-  var d = document.getElementById('tkAskSheet');
-  if (d && d.open) d.close();
-  ASK.plan = null;
-  ASK.busy = false;
+  askDrop();
+  askHide();
 }
 function uiAskOpen(id) {
   var bd = uiBoard();
+  /* a request still running, or a plan not yet answered, comes back as it was */
+  if (ASK.busy || ASK.plan) {
+    askSheet(ASK.c);
+    return;
+  }
   ASK.about = id || S.sel || '';
-  ASK.plan = null;
   if (!bd) {
     uiPalette('');
     return;

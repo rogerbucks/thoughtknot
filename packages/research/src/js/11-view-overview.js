@@ -1,13 +1,13 @@
 regView('overview',{label:'Overview',rank:10});
 VIEWS.overview=function(){
  if(!T){return h('div',{class:'stack'},
-  sec('Start a research topic',h('p',{text:'One app for the whole research whiteboard standard: facts with trust labels, a relationship map, a capped research queue, a review and a plan.'}),loopSvg(null),
-   h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:newTopic,text:'Start a topic'}),h('button',{class:'btn',type:'button',onclick:guard(exampleTopic),text:'Try an example topic'}))),
+  sec('Start a research workspace',h('p',{text:'One app for the whole research whiteboard standard: facts with trust labels, a relationship map, a capped research queue, a review and a plan.'}),loopSvg(null),
+   h('div',{class:'row'},h('button',{class:'btn primary',type:'button',onclick:newTopic,text:'Start a workspace'}),h('button',{class:'btn',type:'button',onclick:guard(exampleTopic),text:'Try an example workspace'}))),
   sec('Read first',h('p',{text:'This app holds the research board standard itself (version 2026-12-20.6); read it in full under How it works. Open "How it works" for the standard laid out, and ".Rules" for the 24 rules and how this app enforces each.'})))}
  var st=stats(),g=gate(),w=T.w5||{},rl=lastReview();
  var root=h('div',{class:'stack'});
  root.append(h('section',{class:'card'},
-  h('div',{class:'hero'},h('h1',{text:T.name}),h('span',{class:'pill '+(g.ready?'ok':'bad'),text:g.ready?'Ready to share':'Not ready to share'}),h('span',{class:'sp'}),btn('Edit topic',editTopic),btn('Copy report',showReport),btn('Export',function(){exportDialog()})),
+  h('div',{class:'hero'},h('h1',{text:T.name}),h('span',{class:'pill '+(g.ready?'ok':'bad'),text:g.ready?'Ready to share':'Not ready to share'}),h('span',{class:'sp'}),btn('Edit workspace',editTopic),btn('Copy report',showReport),btn('Export',function(){exportDialog()})),
   h('p',{class:'sowhat',text:countLine()+(g.ready?'. Every gate check passes.':'. '+g.fails.length+' gate check'+(g.fails.length>1?'s':'')+' to fix before sharing.')}),
   h('div',{style:'margin:12px 0 6px'},statusBar(st)),legend()));
  root.append(sec('Research loop',loopSvg({open:openQs().length,found:Q.filter(function(q){return q.state==='answered'&&q.fstatus!=='official'}).length,off:st.off})));
@@ -19,7 +19,7 @@ VIEWS.overview=function(){
   btn('Set as of today',guard(function(){return patch('topics',T.id,{asOf:today()})}))));
  root.append(sec('Gate before sharing',checks().map(function(c){return h('div',{class:'check'},h('span',{class:'pill '+(c.ok?'ok':(c.block?'bad':'todo')),text:c.ok?'Pass':(c.block?'Fix':'Warn')}),h('div',{class:'t'},h('b',{text:c.title}),h('div',{class:'small mute',text:c.detail+' (rule '+c.rule+')'})),c.ok?null:btn('Open',function(){go(c.view)}))})));
  root.append(sec('Sources',h('p',{text:SR.length+' recorded. Search results add themselves; confirmed items add the owner\'s link.'}),btn('See sources',function(){go('research')})));
- root.append(h('p',null,btn('Delete this topic',function(){askConfirm('Delete topic','Delete "'+T.name+'" and everything in it? It stays in the recycle bin for 30 days.','Delete',deleteTopic)},'danger ghost')));
+ root.append(h('p',null,btn('Delete this workspace',function(){askConfirm('Delete workspace','Delete "'+T.name+'" and everything in it? It stays in the recycle bin for 30 days.','Delete',deleteTopic)},'danger ghost')));
  return root;
 };
 

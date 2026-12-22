@@ -24,8 +24,8 @@ function qForm(){openForm('Add question',[{id:'text',label:'Question',type:'text
  if(!v.text)throw new Error('Write the question.');if(openQs().length>=CAP)throw new Error('The queue is full ('+CAP+'). Drop a lower-value question first.');
  return put('questions',uid(),{topic:T.id,text:v.text,why:v.why,state:'open',createdAt:now()})})}
 function suggestQs(){
- var body=h('div',null,h('p',{class:'mute',text:'Reading the scope and the board…'}));modal('Suggested questions',body);
- var p='Topic: '+T.name+'. Scope: '+JSON.stringify(T.w5||{})+'. Already on the board: '+I.map(function(i){return i.name}).slice(0,40).join('; ')+'. Existing questions: '+Q.map(function(q){return q.text}).slice(0,20).join(' | ')+'.\nSuggest up to 5 research questions that move the board forward. Each must be answerable from an owner\'s published source. Return ONLY JSON: {"questions":[{"text":"","why":"one line"}]}';
+ var body=h('div',null,h('p',{class:'mute',text:'Reading the scope and the canvas…'}));modal('Suggested questions',body);
+ var p='Workspace: '+T.name+'. Scope: '+JSON.stringify(T.w5||{})+'. Already on the canvas: '+I.map(function(i){return i.name}).slice(0,40).join('; ')+'. Existing questions: '+Q.map(function(q){return q.text}).slice(0,20).join(' | ')+'.\nSuggest up to 5 research questions that move the canvas forward. Each must be answerable from an owner\'s published source. Return ONLY JSON: {"questions":[{"text":"","why":"one line"}]}';
  ask(p,{modelTier:'default',cache:false}).then(function(r){
   var list=arr(r.data&&r.data.questions).map(function(x){return {text:str(x&&x.text),why:str(x&&x.why)}}).filter(function(x){return x.text}).slice(0,5);
   if(!list.length){body.replaceChildren(h('p',{text:'No usable suggestions came back. Try again.'}));return}

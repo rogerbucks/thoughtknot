@@ -57,7 +57,7 @@ function uiMenu() {
       if (n) b.append(h('span', { class: 'tk-badge', text: String(n) }));
       return b;
     }),
-    PG.length ? h('div', { class: 'tk-sheethead', text: 'Boards in ' + (T ? T.name : '') }) : null,
+    PG.length ? h('div', { class: 'tk-sheethead', text: 'Canvases in ' + (T ? T.name : '') }) : null,
     PG.map(function (p) {
       return item(
         'note',
@@ -118,7 +118,7 @@ function uiCommands() {
   PG.forEach(function (p) {
     out.push({
       label: p.name,
-      hint: 'Board',
+      hint: 'Canvas',
       icon: 'boards',
       run: function () {
         openPage(p.id);
@@ -165,8 +165,8 @@ function uiCommands() {
         exportDialog();
       },
     ],
-    ['New topic', 'plus', newTopic],
-    ['Edit topic', 'edit', editTopic],
+    ['New workspace', 'plus', newTopic],
+    ['Edit workspace', 'edit', editTopic],
     ['Backup', 'export', typeof backupDialog === 'function' ? backupDialog : null],
     ['Split or merge', 'group', typeof splitDialog === 'function' ? splitDialog : null],
   ].forEach(function (a) {
@@ -319,7 +319,7 @@ var UI_NAV_CSS = [
   '.tk-mute{color:var(--tk-mute)}',
   '.tk-title{display:flex;flex-direction:column;min-width:0}',
   '.tk-title b{font:600 var(--tk-t3)/1.2 var(--tk-font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-  '.tk-sub{font:var(--tk-t1) var(--tk-font);color:var(--tk-mute)}',
+  '.tk-sub{font:var(--tk-t1) var(--tk-font);color:var(--tk-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
   '.tk-seg{display:inline-flex;gap:2px;padding:2px;border-radius:var(--tk-r-ctl);background:var(--tk-sunken)}',
   '.tk-segbtn{display:inline-flex;align-items:center;gap:6px;border:0;background:none;border-radius:6px;padding:0 10px;min-height:32px;font:500 var(--tk-t2) var(--tk-font);color:var(--tk-mute);cursor:pointer}',
   '.tk-segbtn[aria-pressed="true"]{background:var(--tk-surface);color:var(--tk-ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}',

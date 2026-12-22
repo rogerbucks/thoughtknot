@@ -42,7 +42,7 @@ function draw(){
  var sig=S.topics.map(function(t){return t.id+t.name}).join('|')+'|'+S.topicId;
  if(sig!==S.hsig){S.hsig=sig;var sel=$('#topicSel');sel.replaceChildren.apply(sel,S.topics.slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}).map(function(t){return h('option',{value:t.id,text:t.name})}));sel.value=S.topicId||'';sel.disabled=!S.topics.length}
  var fails=T?checks().filter(function(c){return c.block&&!c.ok}).length:0,oq=T?openQs().length:0;
-  var tabs=$('#tabs');tabs.replaceChildren.apply(tabs,VIEWNAMES.map(function(v){
+  var tabs=$('#tabs');tabs.replaceChildren.apply(tabs,VIEWNAMES.filter(function(v){return v!=='home'}).map(function(v){
   var b=v==='research'&&oq?h('span',{class:'bd',text:oq}):(v==='review'&&fails?h('span',{class:'bd red',text:fails}):(v==='plan'&&P.length?h('span',{class:'bd',text:P.length}):viewBadge(v)));
   return h('a',{href:'#'+v,'aria-current':S.view===v?'page':null},viewLabel(v),b)}));
  var ban=$('#banner'),notes=[];
@@ -66,8 +66,8 @@ window.addEventListener('hashchange',function(){if((location.hash||'').slice(1)=
 dlg.addEventListener('close',function(){render()});
 
 function start(prev){
- var fv=location.hash?'':firstView();
- if(fv)S.view=fv;else if(prev&&prev.view&&VIEWNAMES.indexOf(prev.view)>=0&&!location.hash)S.view=prev.view;else readHash();
+ var back=!location.hash&&prev&&VIEWNAMES.indexOf(prev.view)>=0,fv=location.hash||back?'':firstView();
+ if(back)S.view=prev.view;else if(fv)S.view=fv;else readHash();
  if(prev&&prev.topicId)S.topicId=prev.topicId;
  draw();
  var C=window.claude;

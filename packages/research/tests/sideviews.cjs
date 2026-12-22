@@ -22,7 +22,7 @@ const fs = require('fs');
     __store.containers = { c1: { topic: 't1', name: 'Loose table', kind: 'table', filter: {} } };
     __emit('containers');
   });
-  await p.waitForSelector('#sidebody a:text-is("Containers")');
+  await p.waitForSelector('#sidebody a:text-is("Sections")');
   const links = await p.$$eval('#sidebody a', (x) => x.map((a) => a.textContent));
   for (const t of ['Search', 'Inbox', 'Data sources']) console.log('side bar has', t, links.includes(t));
   // Every view in the app: the top tabs list them all, so each tab's label must be a side bar link too.

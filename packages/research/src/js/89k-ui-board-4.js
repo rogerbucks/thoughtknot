@@ -45,7 +45,7 @@ function uiDock() {
     return;
   }
   if (!dock) {
-    dock = h('div', { id: 'tkDock', role: 'toolbar', 'aria-label': 'Board tools' });
+    dock = h('div', { id: 'tkDock', role: 'toolbar', 'aria-label': 'Canvas tools' });
     document.body.append(dock);
   }
   var c = bd.c,
@@ -121,10 +121,11 @@ function uiGuide() {
     ['Tap empty space', 'New note there'],
     ['Tap a note', 'Its menu'],
     ['Drag a selected note\u2019s dot', 'Link it to another note'],
-    ['Drag on empty space', 'Lasso select'],
-    ['Two fingers', 'Pan and zoom'],
+    ['Drag on empty space', 'Move the canvas'],
+    ['Two fingers', 'Move and zoom'],
+    ['Lasso, in Tools or the ring', 'Draw around notes to pick them'],
     ['Long-press', 'The tool ring, or a note\u2019s ring'],
-    ['Swipe down from the top of the board', 'Search'],
+    ['Swipe down from the top of the canvas', 'Search'],
   ];
   modal(
     'Gestures',
@@ -161,7 +162,7 @@ function uiGDown(g, e) {
   if (!uiNew()) return;
   uiMenuClose();
   UIB.lastType = e.pointerType;
-  UIB.down = { x: e.clientX, y: e.clientY, sel: !!(S.sel || S.multi.length || S.from) };
+  UIB.down = { x: e.clientX, y: e.clientY, sel: !!(S.sel || S.multi.length || S.from), shut: UIB.shut };
   if (e.pointerType !== 'touch') {
     if (UIB.space && !e.target.closest('.drag')) {
       S.btool = 'pan';
@@ -173,6 +174,7 @@ function uiGDown(g, e) {
   if (UIB.pts.size === 2) {
     /* g.two fingers: pan and zoom, whatever the first finger started */
     g.pend = null;
+    if (S.dropDrag) S.dropDrag();
     var a = Array.from(UIB.pts.values()),
       w = uiWrapOf(g.svg);
     g.two = {
@@ -194,10 +196,18 @@ function uiGDown(g, e) {
     inkOn(g.svg.__c)
   )
     return;
-  /* empty space, one finger: wait to see whether it is a tap, a lasso or a swipe */
+  /* empty space, one finger: wait to see whether it is a tap, a drag or a swipe */
   var w0 = uiWrapOf(g.svg),
     top = w0 ? w0.getBoundingClientRect().top : 0;
-  g.pend = { e: e, x: e.clientX, y: e.clientY, edge: e.clientY - top < 28, t: now(), sel: UIB.down.sel };
+  g.pend = {
+    e: e,
+    x: e.clientX,
+    y: e.clientY,
+    edge: e.clientY - top < 28,
+    t: now(),
+    sel: UIB.down.sel,
+    shut: UIB.shut,
+  };
   /* hold still for half a second: the tool ring */
   var mine = g.pend;
   setTimeout(function () {
@@ -240,11 +250,13 @@ function uiGMove(g, e) {
     p.ly = e.clientY;
     return;
   }
-  /* a drag on empty space: lasso */
-  var was = S.btool;
-  S.btool = 'lasso';
+  if (S.endEdit) S.endEdit();
+  /* a drag on empty space moves the board, unless Lasso is on */
+  if (S.btool !== 'lasso') {
+    uiPanFrom(g, p, e);
+    return;
+  }
   bgDown(g.svg, p.e, g.svg.__c);
-  S.btool = was;
 }
 function uiGUp(g, e) {
   if (!uiNew()) return;
@@ -269,6 +281,8 @@ function uiGUp(g, e) {
   g.pend = null;
   if (!p || e.type === 'pointercancel' || S.ctxTouch || UIB.ring) return;
   S.skipClick = true;
+  /* a tap that closed a strip or a ring only closes it */
+  if (p.shut && !p.sel) return;
   if (p.sel || S.connect) {
     S.sel = '';
     S.multi = [];
@@ -293,7 +307,7 @@ function uiGClick(g, e) {
   )
     return;
   var d = UIB.down;
-  if (!d || d.sel || S.connect || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
+  if (!d || d.sel || d.shut || S.connect || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
   var q = svgPt(g.svg, e);
   e.stopPropagation();
   uiNewNote(g.svg.__c, q.x, q.y);

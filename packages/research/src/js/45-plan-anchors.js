@@ -14,7 +14,7 @@ function pageOrder(){var out=[],seen={};(function walk(pid,d){if(d>12)return;kid
  PG.forEach(function(p){if(!seen[p.id])out.push(p)});return out}
 function pageById(id){return PG.find(function(p){return p.id===id})}
 function under(p,anc){var n=0;while(p&&n<12){if(p.id===anc)return true;p=p.parent?pageById(p.parent):null;n++}return false}
-function elLabel(id){var it=itemById(id);if(it)return nameCode(it);var e=EL.find(function(x){return x.id===id});if(e)return e.type==='group'?'Group "'+(e.label||'')+'"':'Note "'+trunc(e.text,40)+'"';var c=CN.find(function(x){return x.id===id});return c?'Container "'+c.name+'"':'(removed element)'}
+function elLabel(id){var it=itemById(id);if(it)return nameCode(it);var e=EL.find(function(x){return x.id===id});if(e)return e.type==='group'?'Group "'+(e.label||'')+'"':'Note "'+trunc(e.text,40)+'"';var c=CN.find(function(x){return x.id===id});return c?'Section "'+c.name+'"':'(removed element)'}
 function rangePages(a){var o=pageOrder(),i=o.findIndex(function(p){return p.id===a.from}),j=o.findIndex(function(p){return p.id===a.to});if(i<0||j<0)return [];if(i>j){var t=i;i=j;j=t}return o.slice(i,j+1)}
 function filterPages(a){var q=String(a.q||'').trim().toLowerCase();return q?PG.filter(function(p){return navMatch(q,pageText(p))}):[]}
 function atLabel(a){if(!a||!a.k)return '';
@@ -56,18 +56,18 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
  var kind=h('select',{id:'f_atk','aria-label':'Attached to'},AK.map(function(k){return h('option',{value:k[0],text:k[1]})}));kind.value=cur.k||'';
  var more=h('div',{class:'stack'});
  var pageSel=function(id,val,label){var s0=h('select',{id:id,'aria-label':label},pageOrder().map(function(p){var d=0,x=p;while(x&&x.parent&&d<6){x=pageById(x.parent);d++}return h('option',{value:p.id,text:'\u00a0\u00a0'.repeat(d)+p.name})}));if(val)s0.value=val;return s0};
- var elOpts=function(){return I.map(function(i){return [i.id,nameCode(i)]}).concat(EL.filter(function(e){return e.type==='note'||e.type==='group'}).map(function(e){return [e.id,elLabel(e.id)+' in '+cName(e.container||'main')]})).concat(CN.map(function(c){return [c.id,'Container "'+c.name+'"']}))};
+ var elOpts=function(){return I.map(function(i){return [i.id,nameCode(i)]}).concat(EL.filter(function(e){return e.type==='note'||e.type==='group'}).map(function(e){return [e.id,elLabel(e.id)+' in '+cName(e.container||'main')]})).concat(CN.map(function(c){return [c.id,'Section "'+c.name+'"']}))};
  var sel=function(id,opts,val,label){var s0=h('select',{id:id,'aria-label':label},opts.map(function(o){return h('option',{value:o[0],text:trunc(o[1],70)})}));if(val)s0.value=val;return s0};
  var lab=function(t,el){return h('div',{class:'fld'},h('label',{for:el.id,text:t}),el)};
  var draw=function(){var k=kind.value;more.replaceChildren();
   if(k==='page'){var ps=pageSel('f_atpage',cur.id,'Page'),sb=h('input',{id:'f_atsub',type:'checkbox'});sb.checked=!!cur.sub;if(!PG.length)more.append(h('p',{class:'small mute',text:'No pages yet.'}));else more.append(lab('Page',ps),h('label',{class:'chk',for:'f_atsub'},sb,'Include its subpages'))}
   else if(k==='el'){var eo=elOpts();more.append(eo.length?lab('Element',sel('f_atel',eo,cur.id,'Element')):h('p',{class:'small mute',text:'No elements yet.'}))}
-  else if(k==='row'){var cs=CN.filter(function(c){return c.kind!=='board'});if(!cs.length){more.append(h('p',{class:'small mute',text:'No table or list containers yet.'}));return}
-   var cSel=sel('f_atc',cs.map(function(c){return [c.id,c.name+' ('+(VIEWKINDS[c.kind]||c.kind)+')']}),cur.c,'Container'),rWrap=h('div');
-   var rows=function(){var c=cById(cSel.value),E=c?elemsOf(c):{items:[],notes:[]},ro=E.items.map(function(i){return [i.id,nameCode(i)]}).concat(E.notes.map(function(n){return [n.id,'Note "'+trunc(n.text,40)+'"']}));rWrap.replaceChildren(ro.length?lab('Row',sel('f_atrow',ro,cur.id,'Row')):h('p',{class:'small mute',text:'That container has no rows.'}))};
-   cSel.addEventListener('change',rows);more.append(lab('Container',cSel),rWrap);rows()}
+  else if(k==='row'){var cs=CN.filter(function(c){return c.kind!=='board'});if(!cs.length){more.append(h('p',{class:'small mute',text:'No table or list sections yet.'}));return}
+   var cSel=sel('f_atc',cs.map(function(c){return [c.id,c.name+' ('+(VIEWKINDS[c.kind]||c.kind)+')']}),cur.c,'Section'),rWrap=h('div');
+   var rows=function(){var c=cById(cSel.value),E=c?elemsOf(c):{items:[],notes:[]},ro=E.items.map(function(i){return [i.id,nameCode(i)]}).concat(E.notes.map(function(n){return [n.id,'Note "'+trunc(n.text,40)+'"']}));rWrap.replaceChildren(ro.length?lab('Row',sel('f_atrow',ro,cur.id,'Row')):h('p',{class:'small mute',text:'That section has no rows.'}))};
+   cSel.addEventListener('change',rows);more.append(lab('Section',cSel),rWrap);rows()}
   else if(k==='range'){if(PG.length<2){more.append(h('p',{class:'small mute',text:'A range needs two pages.'}));return}var o=pageOrder();more.append(lab('From page',pageSel('f_atfrom',cur.from||o[0].id,'From page')),lab('To page',pageSel('f_atto',cur.to||o[o.length-1].id,'To page')),h('p',{class:'small mute',text:'In page-tree order, both ends included. Pages added between them later are covered too.'}))}
-  else if(k==='filter'){var q=h('input',{id:'f_atq',type:'text',value:cur.q||S.navq||''}),nm=h('input',{id:'f_atname',type:'text',value:cur.name||''});more.append(lab('Filter words',q),lab('Name for this filter (optional)',nm),h('p',{class:'small mute',text:'Covers every page whose name, containers or elements mention the words, now and later, like the Navigator filter.'}))}
+  else if(k==='filter'){var q=h('input',{id:'f_atq',type:'text',value:cur.q||S.navq||''}),nm=h('input',{id:'f_atname',type:'text',value:cur.name||''});more.append(lab('Filter words',q),lab('Name for this filter (optional)',nm),h('p',{class:'small mute',text:'Covers every page whose name, sections or elements mention the words, now and later, like the Navigator filter.'}))}
  };
  kind.addEventListener('change',function(){cur={k:kind.value};draw()});draw();
  box.append(h('label',{for:'f_atk',text:'Attached to'}),kind,more,h('small',{text:'The place shows a badge with its open actions.'}));

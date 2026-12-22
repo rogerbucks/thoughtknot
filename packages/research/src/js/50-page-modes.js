@@ -2,7 +2,7 @@
    Every page opens as its whiteboard. Outline shows the page's contents and its sub-pages as one indented list.
    Graph shows what the page holds, where it links to, and what sits just outside it. Both are built from the
    page each time and never saved. Slides shows the page, then each sub-page in tree order, one at a time. The mode is a view choice per person and page, kept in this browser. */
-regView('whiteboard',{label:'Whiteboard',icon:'boards',scope:'page',rank:10});
+regView('whiteboard',{label:'Canvas',icon:'boards',scope:'page',rank:10});
 regView('outline',{label:'Outline',scope:'page',rank:20,render:function(sc,pg){return outlineView(pg)}});
 regView('slides',{label:'Slides',scope:'page',rank:30,render:function(sc,pg){return slidesView(pg)}});
 regView('graph',{label:'Graph',scope:'page',rank:40,render:function(sc,pg){return graphView(pg)}});
@@ -22,7 +22,7 @@ function outlineOf(pg,depth){
   ul.append(h('li',null,h('span',{text:p.c.name+' ('+(VIEWKINDS[p.c.kind]||p.c.kind)+')'}),inner))});
  if(depth<6)kidsOf(pg.id).forEach(function(k){ul.append(outlineOf(k,depth+1))});
  if(ul.children.length)li.append(ul);return li}
-function outlineView(pg){return sec('Outline',h('p',{class:'sowhat',text:'This page and its sub-pages as one list: each container with what it holds. Built from the page, so it is always current.'}),h('ul',{class:'tree pagetree'},outlineOf(pg,0)))}
+function outlineView(pg){return sec('Outline',h('p',{class:'sowhat',text:'This page and its sub-pages as one list: each section with what it holds. Built from the page, so it is always current.'}),h('ul',{class:'tree pagetree'},outlineOf(pg,0)))}
 /* the sphere: what the page and its sub-pages hold; the links that leave it, and where they land */
 function pageSphere(pg){
  var inside=pageItemIds(pg,true),out={},links=[];
@@ -50,7 +50,7 @@ function graphView(pg){var G=pageSphere(pg);
   graphPicture(pg,G),h('h3',{text:'Links out of this page'}),list)}
 /* slides: the page, then its sub-pages depth first, one per slide; each shows its containers in full */
 function slidePages(pg){var out=[],walk=function(p,d,trail){out.push({pg:p,trail:trail});if(d<6)kidsOf(p.id).forEach(function(k){walk(k,d+1,trail.concat(p.name))})};walk(pg,0,[]);return out}
-function slideBody(pg){var parts=pageParts(pg);if(!parts.length)return [h('p',{class:'empty',text:'This page shows no containers.'})];
+function slideBody(pg){var parts=pageParts(pg);if(!parts.length)return [h('p',{class:'empty',text:'This page shows no sections.'})];
  return parts.map(function(p){var list=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'),i.definition?h('div',{class:'small mute',text:i.definition}):null)}),
   p.notes.map(function(n){var t=String(n.text||'');return h('li',{class:'slnote'},t&&typeof mdDom==='function'?mdDom(t):(t||'(empty note)'))}));
   if(!p.items.length&&!p.notes.length)list.append(h('li',{class:'mute',text:'Empty'}));
@@ -74,13 +74,13 @@ function slidesView(pg){
    sub-page; Move up takes it out. Both have Undo. */
 function pageUnder(a,b){for(var p=pageById(a),n=0;p&&n<50;p=pageById(p.parent),n++)if(p.id===b)return true;return false}
 function reparent(pg,parent,msg){var was=pg.parent||'';return patch('pages',pg.id,{parent:parent||''}).then(function(){toastUndo(msg,function(){return patch('pages',pg.id,{parent:was})})}).catch(handleErr)}
-var SUBFMTS=[['card','Card'],['whiteboard','Whiteboard'],['outline','Outline'],['slides','Slides'],['graph','Graph']];
+var SUBFMTS=[['card','Card'],['whiteboard','Canvas'],['outline','Outline'],['slides','Slides'],['graph','Graph']];
 function subFmtAll(){try{return JSON.parse(localStorage.getItem('rb.subfmt')||'{}')||{}}catch(e){return {}}}
 function subFmt(pid,kid){var m=(subFmtAll()[pid]||{})[kid];return SUBFMTS.some(function(x){return x[0]===m})?m:'card'}
 function setSubFmt(pid,kid,m){var all=subFmtAll(),o=all[pid]||{};if(m==='card')delete o[kid];else o[kid]=m;all[pid]=o;try{localStorage.setItem('rb.subfmt',JSON.stringify(all))}catch(e){}render()}
 /* a sub-page's own whiteboard, inline: its containers in their chosen views, editable as on the page itself */
 function subBoard(k){var cs=(k.containers||[]).filter(function(cid){return cById(cid)&&!pHidden(k.id,cid)});
- if(!cs.length)return h('p',{class:'empty',text:'This page shows no containers yet.'});
+ if(!cs.length)return h('p',{class:'empty',text:'This page shows no sections yet.'});
  return h('div',{class:'stack'},cs.map(function(cid){var c=cById(cid);return h('section',{class:'card subc','data-ctx':'container','data-id':c.id,'data-page':k.id},h('h4',{text:c.name}),renderView(c,viewOf(k,c)))}))}
 function subBody(k,fmt){return fmt==='whiteboard'?subBoard(k):fmt==='outline'?outlineView(k):fmt==='slides'?slidesView(k):fmt==='graph'?graphView(k):null}
 function subCard(k,pg){var its=Object.keys(pageItemIds(k,false)).length,cs=(k.containers||[]).length,ks=kidsOf(k.id).length,fmt=subFmt(pg.id,k.id);

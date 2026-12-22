@@ -1,0 +1,31 @@
+one finger on empty space moves the board true none
+a small board pans right and down true
+a tap on a note keeps the board where it is true Actions for Second note
+sign: Pan is on: drag to move Done
+the Pan tool pans from on top of a note, and the note stays put on its board true true
+a tap still opens its menu true
+Done turns Pan off: none
+two fingers in Draw pan and leave no stroke true 0
+Draw ends with the board true
+sign: Tap two notes to link Cancel
+linking ends with the board: none
+leaving saves the open note, and the new board shows true
+an open menu does not follow to another board true
+a tap that closes Tools adds nothing true 0
+the next tap adds a note 1
+left without a word, it is not kept 0
+sign: Lasso: draw around notes Done
+sign: 2 notes picked Group Clear
+its menu closes true
+words typed into it are kept That note was deleted while you typed. Your words are in a new note.
+a half-typed comment waits: Half a comment
+a half-typed request waits: Add a note about risk
+the sheet can be put away while Claude works: Claude is making a plan…
+a reply does not pop the sheet open true
+See the plan opens it. For the canvas: Small board
+Confirm changes the board it was asked about c0
+Stop gives the request back: Never mind
+a small note comes up to reading size, on screen true true
+and the board goes back after true
+Tools away from a board: Table, Export, Voice, Ask Claude, Reorder
+errors []

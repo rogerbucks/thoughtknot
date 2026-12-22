@@ -72,7 +72,7 @@ function pinDrag(g,r){
  ['click','dblclick'].forEach(function(t){g.addEventListener(t,function(e){e.stopPropagation()})});
 }
 /* "Add comment": a pinned comment beside the selected box, or at the top left of what is in view */
-function cmAddBtn(c){return h('button',{class:'btn cmadd'+(c&&c.cid&&c.cid!=='main'?' small':''),type:'button','aria-label':'Add comment',title:'Add a comment on this board',onclick:function(){cmNewPin(c)},text:'\u{1F4AC}+'})}
+function cmAddBtn(c){return h('button',{class:'btn cmadd'+(c&&c.cid&&c.cid!=='main'?' small':''),type:'button','aria-label':'Add comment',title:'Add a comment on this canvas',onclick:function(){cmNewPin(c)},text:'\u{1F4AC}+'})}
 function cmSpot(c){
  var cid=c&&c.cid||'main',b=S.sel?boxOf(S.sel,c&&c.cid?c:MAIN):null;if(b)return {x:Math.round(b.x+b.w+16),y:Math.round(b.y)};
  var l=document.querySelector('.cmpins[data-cid="'+cid+'"]'),svg=l&&l.ownerSVGElement,wrap=svg&&svg.closest('.boardwrap'),k=svg?svgScale(svg):1,vb=svg&&svg.viewBox&&svg.viewBox.baseVal,n=pinsOn(cid,true).length;

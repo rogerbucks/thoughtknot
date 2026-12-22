@@ -102,7 +102,7 @@ function cfTag(root) {
       class: 'btn small cf-toolbtn',
       type: 'button',
       'aria-pressed': cfTools() ? 'true' : 'false',
-      title: 'Show or hide the page and container tools',
+      title: 'Show or hide the page and section tools',
       text: 'Tools',
       onclick: function () {
         cfSetTools(!cfTools());

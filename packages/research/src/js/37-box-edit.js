@@ -90,7 +90,7 @@ function clearGuides(svg){var L=svg.querySelector('g.guides');if(L)L.remove()}
 /* ---------- one modifier scheme for every drag ---------- */
 function dragMode(e){if(e.altKey&&e.shiftKey)return 'copy';if(e.metaKey||e.ctrlKey)return 'free';if(e.altKey)return 'force';return 'move'}
 var HINTS={move:'Move \u00b7 snaps to neighbours \u00b7 '+KEYN.free+' place exactly \u00b7 '+KEYN.copy+' copy',free:'Place exactly: no snapping, group unchanged',force:'Move (forced)',copy:'Copy: a new box, marked copy, not checked',
- resize:'Resize \u00b7 snaps to neighbours \u00b7 '+KEYN.free+' free size',row:'Reorder \u00b7 '+KEYN.force+' move out to the board \u00b7 '+KEYN.copy+' copy',rowout:'Rows stay in their table. Hold '+KEYN.force+' to move it out, '+KEYN.copy+' to copy it',card:'Move to another column'};
+ resize:'Resize \u00b7 snaps to neighbours \u00b7 '+KEYN.free+' free size',row:'Reorder \u00b7 '+KEYN.force+' move out to the canvas \u00b7 '+KEYN.copy+' copy',rowout:'Rows stay in their table. Hold '+KEYN.force+' to move it out, '+KEYN.copy+' to copy it',card:'Move to another column'};
 function dragHint(e,mode,extra){var el=document.getElementById('draghint');if(!e){if(el)el.remove();return}
  if(!el){el=h('div',{id:'draghint',role:'status'});document.body.append(el)}el.textContent=(HINTS[mode]||mode)+(extra?' \u00b7 '+extra:'');el.style.left=Math.min(window.innerWidth-260,e.clientX+14)+'px';el.style.top=(e.clientY+18)+'px'}
 /* ---------- Undo toast ---------- */
@@ -125,7 +125,8 @@ function inlineEdit(svg,id,c){
  ta.className='inl';ta.value=val||'';ta.setAttribute('aria-label',multi?'Edit note':b.kind==='item'?'Edit item name':'Edit group name');fo.append(ta);g.append(fo);
  var done=false;
  function grow(){if(!multi)return;var need=ta.scrollHeight+12;if(need>hh){hh=need;rect.setAttribute('height',hh);fo.setAttribute('height',hh-12)}}
- function finish(keep){if(done)return;done=true;var v=ta.value.trim();S.dragging=false;fo.remove();
+ S.endEdit=function(){finish(true)};
+ function finish(keep){if(done)return;done=true;S.endEdit=null;var v=ta.value.trim();S.dragging=false;fo.remove();
   if(!keep||!v||v===String(val||'').trim()){render();return}
   var job;
   if(b.kind==='note')job=patch('boardels',id,{text:v}).then(function(){bev('You edited a note: "'+trunc(v,140)+'" (note '+id+')')});
@@ -152,11 +153,11 @@ function copyItem(it,c,p){var k=it.kind,kd=KINDS.filter(function(y){return y[0]=
  return put('items',id,o).then(function(){return put('layout',lk,{topic:T.id,item:id,container:c.cid,x:p.x,y:p.y,by:'you'})}).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:it.id,label:'copy of',by:'you',createdAt:now()})})
   .then(function(){bev('You copied '+nameCode(it)+' as a new item, not checked');return {id:id,undo:function(){return Promise.all([del('boardels',lid),del('layout',lk)]).then(function(){return del('items',id)})}}})}
 function boardCs(except){return allCs().filter(function(x){return x.kind==='board'&&x.id!==except})}
-function moveToForm(n){var opts=boardCs(n.container||'main').map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other board to move it to. Make one on a page first.');return}
- openForm('Move note to another board',[{id:'to',label:'Board',type:'select',options:opts,hint:'The note keeps its id, comments and links. Its old board no longer shows it.'}],'Move',function(v){
+function moveToForm(n){var opts=boardCs(n.container||'main').map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other canvas to move it to. Make one on a page first.');return}
+ openForm('Move note to another canvas',[{id:'to',label:'Canvas',type:'select',options:opts,hint:'The note keeps its id, comments and links. Its old canvas no longer shows it.'}],'Move',function(v){
   var from=n.container||'main',ctx={cid:v.to,filter:{}},p=freeSlot(allBoxes(null,ctx),null),ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});
   var undo=function(){return Promise.all([patch('boardels',n.id,{container:from,x:n.x,y:n.y})].concat(ls.map(function(l){return patch('boardels',l.id,{container:l.container||'main'})})))};
-  return Promise.all([patch('boardels',n.id,{container:v.to,x:p.x,y:p.y})].concat(ls.map(function(l){return patch('boardels',l.id,{container:v.to})}))).then(function(){bev('You moved a note to board "'+cName(v.to)+'"');toastUndo('Moved the note to "'+cName(v.to)+'".',undo)})})}
+  return Promise.all([patch('boardels',n.id,{container:v.to,x:p.x,y:p.y})].concat(ls.map(function(l){return patch('boardels',l.id,{container:v.to})}))).then(function(){bev('You moved a note to canvas "'+cName(v.to)+'"');toastUndo('Moved the note to "'+cName(v.to)+'".',undo)})})}
 /* ---------- group frame previews while dragging ---------- */
 function frameOf(rs){if(!rs.length)return null;var x0=Math.min.apply(null,rs.map(function(b){return b.x})),y0=Math.min.apply(null,rs.map(function(b){return b.y})),x1=Math.max.apply(null,rs.map(function(b){return b.x+b.w})),y1=Math.max.apply(null,rs.map(function(b){return b.y+b.h}));return {x:x0-16,y:y0-34,w:x1-x0+32,h:y1-y0+50}}
 function previewFrames(id,r,c){var out=[],from=parentGroup(id),to=dropGroup(id,r.x+r.w/2,r.y+(boxOf(id,c).kind==='group'?18:r.h/2),c);
@@ -170,10 +171,10 @@ function moveRow(c,vis,id,to){var ids=vis.map(function(r){return r.id}),i=ids.in
 function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Hidden from "'+c.name+'": '+trunc(label,50)+'. The record is unchanged.',function(){return patch('containers',c.id,{hidden:was})})})}
 function rowOut(c,r,mode){
  if(r.type==='note'){return hideRow(c,r.id,r.text)}
- if(mode==='copy')return copyItem(r,MAIN,freeSlot(allBoxes(null,MAIN),null)).then(function(x){toastUndo('Copied to the board as a new item, not checked. It can drift from the original (standard section 19).',x.undo)});
+ if(mode==='copy')return copyItem(r,MAIN,freeSlot(allBoxes(null,MAIN),null)).then(function(x){toastUndo('Copied to the canvas as a new item, not checked. It can drift from the original (standard section 19).',x.undo)});
  var was=(c.hidden||[]).slice(),had=layOf(r.id,MAIN),job=patch('containers',c.id,{hidden:was.concat([r.id])}),lk=lkey(r.id,MAIN);
  if(!had){var p=freeSlot(allBoxes(null,MAIN),null);S.tmpPos[lk]=p;job=job.then(function(){return put('layout',lk,{topic:T.id,item:r.id,container:'main',x:p.x,y:p.y,by:'you'})})}
- return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the board');toastUndo('Moved to the Board as a card pointing to the same record. Hidden from "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
+ return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the canvas');toastUndo('Moved to the Canvas as a card pointing to the same record. Hidden from "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
 }
 function addRowForm(c){var f=c.filter||{},fields=[{id:'name',label:'Name'}];
  if(!f.kind)fields.push({id:'kind',label:'Kind',type:'select',options:KINDS.map(function(k){return [k[0],k[1]]})});
@@ -197,7 +198,7 @@ function rowDrag(c,vis,r,handle,wrap){
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);mv(e)});
 }
 function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Hide',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
-function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Show hidden ('+nh+')',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows show again.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the board.'}):null)}
+function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Show hidden ('+nh+')',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows show again.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the canvas.'}):null)}
 function tableView(c,its,ns){
  var rows=orderRows(c,its.concat(ns||[])),pc=typeof tableCols==='function'?tableCols(rows):[],wrap=h('div',{class:'tview'}),ts=c.tsize||{};if(ts.h)wrap.style.height=ts.h+'px';if(ts.w)wrap.style.width=ts.w+'px';
  var body=rows.length?capRows('table:'+c.id,rows,function(r,k){var hd=h('span',{class:'rh',title:'Drag to reorder','aria-hidden':'true',text:'\u2807'}),tr=h('tr',{'data-row':r.id},[td(canEditView(c)?hd:null),td(r.type==='note'?r.text:nameCode(r)),td(r.type==='note'?'note':r.kind),td(r.type==='note'?'':pill(r.status))].concat(pc.map(function(x){return td(r.type==='note'?'':x.get(r))}),[td(rowActs(c,rows,r,k))]));rowDrag(c,rows,r,hd,wrap);return tr},5+pc.length)
@@ -221,7 +222,7 @@ function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(funct
   card.addEventListener('pointermove',mv);card.addEventListener('pointerup',up);card.addEventListener('pointercancel',up)})})}
 /* pages: reorder blocks, and take one off the page with Undo */
 function moveBlock(pg,cid,dir){var l=(pg.containers||[]).slice(),i=l.indexOf(cid),j=i+dir;if(i<0||j<0||j>=l.length)return;l.splice(i,1);l.splice(j,0,cid);patch('pages',pg.id,{containers:l}).catch(handleErr)}
-function hideBlock(pg,cid){var was=(pg.containers||[]).slice();patch('pages',pg.id,{containers:was.filter(function(x){return x!==cid})}).then(function(){toastUndo('"'+cName(cid)+'" is off this page. It still exists under Containers.',function(){return patch('pages',pg.id,{containers:was})})}).catch(handleErr)}
+function hideBlock(pg,cid){var was=(pg.containers||[]).slice();patch('pages',pg.id,{containers:was.filter(function(x){return x!==cid})}).then(function(){toastUndo('"'+cName(cid)+'" is off this page. It still exists under Sections.',function(){return patch('pages',pg.id,{containers:was})})}).catch(handleErr)}
 /* A nudge starts from the stored record, not the drawn box. A save can land before the board redraws, and a nudge
  from the drawn place would then undo the move before it. */
 function kbFrom(b){var r=null;if(b.kind==='note'&&typeof recNow==='function')r=recNow('boardels',b.o.id);

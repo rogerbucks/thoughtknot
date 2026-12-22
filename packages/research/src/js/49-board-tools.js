@@ -18,8 +18,10 @@ function zoomStep(d){var z=bZoom(),i=BZ_STEPS.findIndex(function(x){return x>=z-
 function freehand(svg,e,onMove,onDone){
  var pts=[svgPt(svg,e)],id=e.pointerId;
  function mv(ev){if(ev.pointerId!==id)return;var p=svgPt(svg,ev),l=pts[pts.length-1];if(Math.abs(p.x-l.x)+Math.abs(p.y-l.y)<2)return;pts.push(p);onMove&&onMove(pts)}
- function up(ev){if(ev.pointerId!==id)return;window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);onDone&&onDone(ev.type==='pointercancel'?[]:pts)}
+ function up(ev){if(ev.pointerId!==id)return;S.dropDrag=null;window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);onDone&&onDone(ev.type==='pointercancel'?[]:pts)}
  window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+ /* a second finger turns the gesture into a pan: this drops what the first one began */
+ S.dropDrag=function(){up({pointerId:id,type:'pointercancel'})};
 }
 function inPoly(x,y,pts){var ins=false;for(var i=0,j=pts.length-1;i<pts.length;j=i++){var a=pts[i],b=pts[j];if(((a.y>y)!==(b.y>y))&&(x<(b.x-a.x)*(y-a.y)/(b.y-a.y)+a.x))ins=!ins}return ins}
 /* background press on the board: rectangle select, lasso select or pan, by tool */
@@ -30,11 +32,11 @@ function bgDown(svg,e,c){
   freehand(svg,e,function(){},function(){wrap.classList.remove('panning');S.skipClick=true});
   var mv=function(ev){wrap.scrollLeft=sl-(ev.clientX-x0);wrap.scrollTop=st-(ev.clientY-y0)};window.addEventListener('pointermove',mv);
   window.addEventListener('pointerup',function rm(){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',rm)});return}
- var shape=s(tool==='lasso'?'path':'rect',{class:'marq'});svg.append(shape);var add=e.shiftKey||e.metaKey||e.ctrlKey;
+ var shape=s(tool==='lasso'?'path':'rect',{class:'marq'});svg.append(shape);S.dragging=true; /* no redraw under the shape */var add=e.shiftKey||e.metaKey||e.ctrlKey;
  freehand(svg,e,function(pts){var a=pts[0],b=pts[pts.length-1];
   if(tool==='lasso')shape.setAttribute('d','M'+pts.map(function(p){return p.x+' '+p.y}).join(' L')+' Z');
   else{shape.setAttribute('x',Math.min(a.x,b.x));shape.setAttribute('y',Math.min(a.y,b.y));shape.setAttribute('width',Math.abs(b.x-a.x));shape.setAttribute('height',Math.abs(b.y-a.y))}},
- function(pts){shape.remove();if(pts.length<3)return;S.skipClick=true;
+ function(pts){shape.remove();S.dragging=false;if(pts.length<3){render();return}S.skipClick=true;
   var a=pts[0],b=pts[pts.length-1],x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
   var hit=boardBoxes(c).filter(function(q){if(bHidden(c,q.o.id))return false;var cx=q.x+q.w/2,cy=q.y+q.h/2;return tool==='lasso'?inPoly(cx,cy,pts):(q.x<x1&&q.x+q.w>x0&&q.y<y1&&q.y+q.h>y0)}).map(function(q){return q.o.id});
   S.multi=add?S.multi.concat(hit.filter(function(id){return S.multi.indexOf(id)<0})):hit;S.sel='';render()});
@@ -44,12 +46,12 @@ function boardBar(c,svg){
  var mini=userSet('boardBar')==='mini',z=bZoom(),hid=bHiddenList(c).length;
  if(svg&&!S.fit){var w=+svg.getAttribute('width'),hh=+svg.getAttribute('height');svg.style.width=Math.round(w*z)+'px';svg.style.height=Math.round(hh*z)+'px'}
  var tb=function(label,tip,on,fn,pressed){return h('button',{type:'button',class:'btn small'+(on?' primary':''),title:tip,'aria-label':tip,'aria-pressed':pressed==null?null:(on?'true':'false'),onclick:fn,text:label})};
- if(mini)return h('div',{class:'bbar mini'},tb('\u2630','Show the board toolbar',false,function(){saveView({boardBar:'open'})}));
+ if(mini)return h('div',{class:'bbar mini'},tb('\u2630','Show the canvas toolbar',false,function(){saveView({boardBar:'open'})}));
  var t=S.btool||'select',pick=function(x){return function(){S.btool=x;render()}};
- return h('div',{class:'bbar',role:'toolbar','aria-label':'Board tools'},
+ return h('div',{class:'bbar',role:'toolbar','aria-label':'Canvas tools'},
   tb('\u25ad','Select: drag on empty space to pick boxes in a rectangle',t==='select',pick('select'),1),
   tb('\u27b0','Lasso: draw around the boxes to pick',t==='lasso',pick('lasso'),1),
-  tb('\u270b','Pan: drag to move around the board',t==='pan',pick('pan'),1),
+  tb('\u270b','Pan: drag to move around the canvas',t==='pan',pick('pan'),1),
   h('span',{class:'bsep'}),
   tb('\u2212','Zoom out',false,function(){zoomStep(-1)}),
   h('span',{class:'small bz',text:S.fit?'Fit':Math.round(z*100)+'%'}),
@@ -58,7 +60,7 @@ function boardBar(c,svg){
   tb('100%','Actual size',false,function(){S.fit=false;setZoom(1)}),
   h('span',{class:'bsep'}),
   S.multi.length?tb('Hide '+S.multi.length,'Hide the picked boxes from your view (nothing is deleted)',false,function(){var ids=S.multi.slice();S.multi=[];saveBview(c,{hidden:bHiddenList(c).concat(ids.filter(function(i){return !bHidden(c,i)}))}).then(function(){toastUndo('Hidden '+ids.length+' from your view.',function(){return saveBview(c,{hidden:bHiddenList(c).filter(function(i){return ids.indexOf(i)<0})})})})}):null,
-  hid?tb(hid+' hidden, show','Show the boxes you hid on this board',false,function(){saveBview(c,{hidden:[]})}):null,
+  hid?tb(hid+' hidden, show','Show the boxes you hid on this canvas',false,function(){saveBview(c,{hidden:[]})}):null,
   tb('\u2013','Minimise the toolbar',false,function(){saveView({boardBar:'mini'})}));
 }
 /* ---------- edges: edit the label in place, or split the link around a new note ---------- */
@@ -72,7 +74,7 @@ function edgeEdit(e,c){
  });
 }
 function splitEdge(L,label,text,c){
- var a=boxOf(L.from,c),b=boxOf(L.to,c);if(!a||!b)return Promise.reject(new Error('Both ends of the link must be on this board.'));
+ var a=boxOf(L.from,c),b=boxOf(L.to,c);if(!a||!b)return Promise.reject(new Error('Both ends of the link must be on this canvas.'));
  var home=T._home||'p',P_=function(k,id){return storePath(COLL[k],home)+'/'+id},nid=uid(),l1=uid(),l2=uid(),t0=now();
  var x=Math.round((a.x+a.w/2+b.x+b.w/2)/2-TW/2),y=Math.round((a.y+a.h/2+b.y+b.h/2)/2-30);
  var base={topic:T.id,container:L.container||c.cid,by:'you',createdAt:t0,updatedAt:t0,rev:1};

@@ -1,5 +1,5 @@
 /* ---------- per-page views ---------- */
-var VIEWKINDS={spatial:'Spatial',board:'Board',table:'Table',list:'List',outline:'Indented list',graph:'Graph',kanban:'Kanban'};
+var VIEWKINDS={spatial:'Spatial',board:'Canvas',table:'Table',list:'List',outline:'Indented list',graph:'Graph',kanban:'Kanban'};
 function viewsFor(c){return c.kind==='kanban'?['kanban','table','list']:c.kind==='spatial'?['spatial','table','list','graph']:['board','table','list','outline','graph']}
 function viewOf(pg,c){var v=(pg&&pg.views||{})[c.id];return viewsFor(c).indexOf(v)>=0?v:(c.kind==='kanban'?'kanban':c.kind)}
 function elemsOf(c){var ctx={cid:c.id,filter:c.filter||{},view:c.kind!=='board'};return {ctx:ctx,items:itemsIn(ctx),notes:c.kind==='board'?EL.filter(function(e){return e.type==='note'&&inC(e,ctx)}):[]}}

@@ -1,0 +1,22 @@
+/* interface home (89r): the last board, then every workspace */
+.tk-home{width:100%;max-width:640px;box-sizing:border-box;margin:0 auto;padding-top:var(--tk-s2);display:flex;flex-direction:column;gap:var(--tk-s5);font-family:var(--tk-font);color:var(--tk-ink)}
+.tk-home h2{margin:0 0 var(--tk-s2);font:600 var(--tk-t2)/1.3 var(--tk-font);color:var(--tk-mute)}
+.tk-homecard{display:block;width:100%;box-sizing:border-box;border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);background:var(--tk-surface);color:var(--tk-ink);overflow:hidden}
+.tk-homerow{display:flex;align-items:center;gap:var(--tk-s3);min-height:64px;padding:var(--tk-s2) var(--tk-s4);text-align:left;font-family:var(--tk-font)}
+button.tk-homerow{cursor:pointer}
+button.tk-homerow:hover,button.tk-homerow:focus-visible{border-color:var(--tk-accent)}
+button.tk-homerow .tk-ic{flex:none;rotate:-90deg;color:var(--tk-mute);fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tk-homename{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.tk-homename b{font:600 var(--tk-t3)/1.3 var(--tk-font)}
+.tk-homename span{font:var(--tk-t2)/1.3 var(--tk-font);color:var(--tk-mute)}
+.tk-homepic{height:120px;border-bottom:1px solid var(--tk-border);background:var(--tk-ground) radial-gradient(var(--tk-dot) 1px,transparent 1px) 0 0/20px 20px}
+.tk-homepic svg{display:block;width:100%;height:100%}
+.tk-homepic rect{fill:var(--tk-surface);stroke:var(--tk-mute);stroke-width:1;vector-effect:non-scaling-stroke}
+.tk-homelist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--tk-s2)}
+body.ui2 .tk-home .tk-btn{min-height:44px;font-size:var(--tk-t2);padding:0 var(--tk-s4)}
+body.ui2 .tk-homenew{margin-top:var(--tk-s2)}
+.tk-welcome{padding:var(--tk-s5);display:flex;flex-direction:column;gap:var(--tk-s3)}
+.tk-welcome h2{font-size:22px;color:var(--tk-ink);margin:0}
+.tk-welcome p{margin:0;font:var(--tk-t3)/1.5 var(--tk-font)}
+.tk-homelost{margin:0;padding:var(--tk-s3) var(--tk-s4);border:1px solid var(--tk-warnline);border-radius:var(--tk-r-bar);background:var(--tk-warnbg);font:var(--tk-t2)/1.4 var(--tk-font)}
+.tk-homewait{margin:0;color:var(--tk-mute);font:var(--tk-t2)/1.4 var(--tk-font)}
