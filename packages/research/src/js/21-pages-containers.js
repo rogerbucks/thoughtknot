@@ -48,9 +48,12 @@ function cBody(c){
  }
  if(c.kind==='spatial')return spatialBody(c);
  if(c.kind==='kanban'){
-  var kb=h('div',{class:'kanban'},STAGES.map(function(st){var rows=P.filter(function(p){return (p.stage||'Backlog')===st});
+  var kb=h('div',{class:'kanban','data-cid':c.id},STAGES.map(function(st){var rows=kbRows(c,P.filter(function(p){return (p.stage||'Backlog')===st}));
    return h('div',{class:'kcol','data-stage':st},h('h3',{text:st+' ('+rows.length+')'}),rows.map(function(p){var i=STAGES.indexOf(st);
-    return h('div',{class:'kcard','data-id':p.id,title:'Drag to another column to change its stage'},h('div',{class:'small mute',text:(p.pri||'Medium')+' priority'}),h('p',{text:p.action}),h('div',{class:'acts'},
+    var why=kbReason(p),k=rows.indexOf(p);
+    return h('div',{class:'kcard','data-id':p.id,title:'Drag to change its place or its stage'},h('div',{class:'small mute',text:(k+1)+' \u00b7 '+(p.pri||'Medium')+' priority'}),h('p',{text:p.action}),why?h('p',{class:'small kwhy',text:why}):null,h('div',{class:'acts'},
+     k>0?h('button',{class:'btn small',type:'button','aria-label':'Move up',text:'\u2191',onclick:function(){kbStep(c.id,p.id,-1).catch(handleErr)}}):null,
+     k<rows.length-1?h('button',{class:'btn small',type:'button','aria-label':'Move down',text:'\u2193',onclick:function(){kbStep(c.id,p.id,1).catch(handleErr)}}):null,
      i>0?btn('\u2190',function(){patch('plans',p.id,{stage:STAGES[i-1]}).catch(handleErr)}):null,
      i<STAGES.length-1?btn('\u2192',function(){patch('plans',p.id,{stage:STAGES[i+1]}).catch(handleErr)}):btn('Remove',function(){askConfirm('Remove done row','Done rows are removed from .Plan. Remove it?','Remove',function(){return del('plans',p.id)})},'danger')))}))}));
   kanbanDrag(kb);return kb;

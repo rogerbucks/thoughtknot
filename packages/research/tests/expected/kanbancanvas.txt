@@ -1,0 +1,8 @@
+opens as kanban | Canvas, Kanban*, Document, Outline, Slides, Graph
+canvas 0px 0px | 224px 0px
+dragged 100,50 plans | stage Backlog
+arrow 116,50 plans
+undo 100,50 plans
+filter pl2
+kanban 2 cards in columns
+errors none

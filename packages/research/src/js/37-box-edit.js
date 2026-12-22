@@ -232,7 +232,9 @@ function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(funct
   function mv(ev){card.style.transform='translate('+(ev.clientX-x0)+'px,'+(ev.clientY-y0)+'px)';var k=col(ev);if(over&&over!==k)over.classList.remove('kover');over=k;if(k)k.classList.add('kover');dragHint(ev,'card')}
   function up(ev){card.removeEventListener('pointermove',mv);card.removeEventListener('pointerup',up);card.removeEventListener('pointercancel',up);dragHint(null);card.classList.remove('kdrag');card.style.transform='';if(over)over.classList.remove('kover');
    var k=ev.type==='pointerup'&&col(ev),st=k&&k.getAttribute('data-stage'),id=card.getAttribute('data-id'),p=P.find(function(x){return x.id===id});
-   if(p&&st&&st!==(p.stage||'Backlog')){var was=p.stage||'Backlog';patch('plans',id,{stage:st}).then(function(){toastUndo('Moved to '+st+'.',function(){return patch('plans',id,{stage:was})})}).catch(handleErr)}}
+   if(!p||!st)return;var cid=root.getAttribute('data-cid'),bf=kbDropBefore(k,card,ev.clientY);
+   if(cid){if(st!==(p.stage||'Backlog')||bf!==kbNextOf(cid,id))kbMove(cid,id,bf,st).catch(handleErr);return}
+   if(st!==(p.stage||'Backlog')){var was=p.stage||'Backlog';patch('plans',id,{stage:st}).then(function(){toastUndo('Moved to '+st+'.',function(){return patch('plans',id,{stage:was})})}).catch(handleErr)}}
   card.addEventListener('pointermove',mv);card.addEventListener('pointerup',up);card.addEventListener('pointercancel',up)})})}
 /* pages: reorder blocks, and take one off the page with Undo */
 function moveBlock(pg,cid,dir){var l=(pg.containers||[]).slice(),i=l.indexOf(cid),j=i+dir;if(i<0||j<0||j>=l.length)return;l.splice(i,1);l.splice(j,0,cid);patch('pages',pg.id,{containers:l}).catch(handleErr)}
