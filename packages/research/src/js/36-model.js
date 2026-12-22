@@ -31,7 +31,7 @@ function dataModel(){
   viewNeeds:Object.keys(VIEW_NEEDS).map(function(v){var fit=T?viewFit(v):{ok:false,why:''};return {view:VIEW_NEEDS[v].label,fits:fit.ok,why:fit.why}}),
   mappingStrengths:STRENGTHS.map(function(s){return {id:s[0],label:s[1],meaning:s[2]}}),
   statuses:[['official','Published by the owner and confirmed by the person'],['my link','An unofficial link'],['not checked','Not yet verified at the owner\'s source']].map(function(s){return {status:s[0],meaning:s[1]}}),
-  rules:['Only the person\'s Confirm makes anything official.','Relationship labels never imply order.','One fact lives in one place; every other place is a view.']
+  rules:['Only the person\'s Confirm makes anything official.','Relationship labels never imply order.',LINK_RULE,'One fact lives in one place; every other place is a view.']
  };
 }
 // Warn (never block) when a relationship breaks the model. Returns '' when it fits.
