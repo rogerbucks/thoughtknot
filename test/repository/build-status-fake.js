@@ -99,6 +99,27 @@ export function fakeRepoSide({ repo = 'rogerbucks/thoughtknot', pageSize = 100, 
     return answer;
   };
 
+  // one GraphQL query for every file of a folder at a ref, as GitHub answers it; hub.graphql 'fails' or 'cuts' its text
+  const folderQuery = (args) => {
+    const fields = Object.fromEntries(
+      args.flatMap((a, i) => (args[i - 1] === '-f' ? [a.split(/=(.*)/s).slice(0, 2)] : [])),
+    );
+    if (`${fields.owner}/${fields.name}` !== repo)
+      throw new Error('gh api graphql: names no repository, or the wrong one');
+    if (hub.graphql === 'fails') throw failure('gh: HTTP 502');
+    const [ref, path] = fields.expr.split(/:(.*)/s);
+    const held = hub.files[ref];
+    const inside =
+      typeof held === 'object' && held !== null ? Object.keys(held).filter((k) => k.startsWith(`${path}/`)) : [];
+    if (!inside.length) return json({ data: { repository: { object: null } } });
+    const entries = inside.map((k) => ({
+      name: k.slice(path.length + 1),
+      type: 'blob',
+      object: { byteSize: Buffer.byteLength(held[k]), isTruncated: hub.graphql === 'cuts', text: held[k] },
+    }));
+    return json({ data: { repository: { object: { entries } } } });
+  };
+
   const run = (args, input) => {
     hub.calls.push({ args, input });
     if (args[0] === 'issue' && args[1] === 'list') {
@@ -110,6 +131,7 @@ export function fakeRepoSide({ repo = 'rogerbucks/thoughtknot', pageSize = 100, 
       return json(issues().filter((i) => !asked || i.author?.login === author));
     }
     if (args[0] !== 'api') throw new Error(`fake repository gh does not know: ${args.join(' ')}`);
+    if (args[1] === 'graphql') return folderQuery(args);
     const path = args[1];
     const prefix = `repos/${repo}/`;
     if (!path.startsWith(prefix)) throw new Error(`gh api ${path}: names no repository, or the wrong one`);
