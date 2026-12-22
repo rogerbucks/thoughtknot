@@ -19,7 +19,8 @@ function inboxPlan() {
   var s = scratchTopic(),
     ops = [];
   var mine = (S.caps || []).filter(function (c) {
-    return c._home === 'p' && (!s || c.topic !== s.id);
+    /* a thought just left by a chat is taken in by 47a */
+    return c._home === 'p' && c.state !== 'arrived' && (!s || c.topic !== s.id);
   });
   if (!mine.length && (!s || (s.inbox && s.name !== 'Scratch notes'))) return null;
   if (!s) return { make: true, caps: mine };

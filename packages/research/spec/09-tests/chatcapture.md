@@ -1,0 +1,9 @@
+- the Inbox offers the words for a Claude chat, with the person's own private address
+- a thought left by a chat lands in the Inbox, for the workspace it names, with its to-do
+- fields the app did not ask for are dropped, such as a list of made records or an official mark
+- a thought with an unknown workspace name waits for one to be picked
+- a thought with no words shows why it did not run
+- an unsafe id is replaced, and the old record goes
+- a second look takes nothing in twice
+- a failed save leaves the thought as it arrived, and says so
+- no page errors.
