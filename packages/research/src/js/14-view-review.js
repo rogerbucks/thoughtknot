@@ -30,13 +30,18 @@ function runReview(){
   return put('reviews',uid(),{topic:T.id,ts:now(),findings:fs,summary:str(d.summary)||(r.data?'':'The reviewer answer could not be read as findings.')}).then(function(){return patch('topics',T.id,{reviewedOn:today()})}).then(function(){dlg.close();toast('Review saved. '+fs.length+' finding'+(fs.length===1?'':'s')+'.')});
  }).catch(function(e){body.replaceChildren(h('p',{text:(e&&e.message)||'The review failed.'}));handleErr(e)});
 }
+/* a review finding's choices. The review is read again when one is picked, as others may have changed since it was drawn */
+function reviewState(rv,i,st){var cur=RV.find(function(x){return x.id===rv.id})||rv;return patch('reviews',rv.id,{findings:arr(cur.findings).map(function(x,j){return j===i?Object.assign({},x,{state:st}):x})})}
+function reviewActs(rv,f,i){return [
+ {label:'Add to Plan',run:guard(function(){return put('plans',uid(),{topic:T.id,pri:f.severity,action:'Fix: '+trunc(f.claim,140),why:'Review finding. Test: '+trunc(f.test||'none',140),where:f.where||'',when:'Next update',status:'Open',note:'',createdAt:now()}).then(function(){return reviewState(rv,i,'planned')})})},
+ {label:'Does not hold',run:guard(function(){return reviewState(rv,i,'dismissed')})}]}
 function reviewCard(rv,f,i){
  var cls=f.kind==='opinion'?'neu':(f.severity==='High'?'bad':(f.severity==='Medium'?'todo':'link'));
- function setState(st){var nf=arr(rv.findings).map(function(x,j){return j===i?Object.assign({},x,{state:st}):x});return patch('reviews',rv.id,{findings:nf})}
+ var acts=reviewActs(rv,f,i);
  return h('div',{class:'q'+(f.state==='open'?'':' done'),style:'margin-bottom:10px'+(f.state==='dismissed'?';opacity:.6':'')},
   h('div',{class:'row'},h('span',{class:'pill '+cls,text:f.kind==='opinion'?'Opinion':f.severity}),h('b',{class:'sp',text:f.claim}),f.state!=='open'?h('span',{class:'pill neu',text:f.state==='planned'?'On the Plan':'Dismissed'}):null),
   f.where?h('p',{class:'small mute',text:'Where: '+f.where}):null,f.test?h('p',{class:'small',text:'Test: '+f.test}):h('p',{class:'small mute',text:'No test given.'}),
-  f.state==='open'?h('div',{class:'row'},btn('Add to Plan',guard(function(){return put('plans',uid(),{topic:T.id,pri:f.severity,action:'Fix: '+trunc(f.claim,140),why:'Review finding. Test: '+trunc(f.test||'none',140),where:f.where||'',when:'Next update',status:'Open',note:'',createdAt:now()}).then(function(){return setState('planned')})})),btn('Does not hold',guard(function(){return setState('dismissed')}))):null);
+  f.state==='open'?h('div',{class:'row'},talkActs(acts,function(){return {key:'rv'+rv.id+'.'+i,title:f.claim,about:'Review finding'+(f.where?' on '+f.where:''),details:['Severity: '+f.severity,'Kind: '+(f.kind||'finding'),'Test: '+(f.test||'none given')]}})):null);
 }
 
 var PRI={High:0,Medium:1,Low:2};

@@ -58,8 +58,8 @@ function crosswalkPanel(a,b){var vs=vocabList();if(vs.length<2){modal('Crosswalk
   h('h3',{text:'Same word, check the meaning'}),
   pairs.length?h('ul',{class:'vpick'},pairs.map(function(p){var lA=p.a.topic===a?p.a:p.b,lB=lA===p.a?p.b:p.a;
    return h('li',null,h('b',{text:vLabel(lA)+' / '+vLabel(lB)}),' ',h('span',{class:'pill'+(p.state==='mapped (exact)'||p.state==='mapped (close)'?'':' warn'),text:p.state}),
-    h('div',{class:'acts'},btn('Same meaning',guard(function(){return saveCross(lA,lB,'exact','').then(reopen)})),
-     btn('Different meaning',function(){formModal('How do they differ?',[{id:'why',label:'How the meanings differ',type:'textarea'}],'Save',function(v){return saveCross(lA,lB,'differs',v.why).then(function(){reopen();return false})})})))})):h('p',{class:'empty',text:'No word appears in both.'}),
+    h('div',{class:'acts'},talkActs([{label:'Same meaning',run:guard(function(){return saveCross(lA,lB,'exact','').then(reopen)})},
+     {label:'Different meaning',run:function(){formModal('How do they differ?',[{id:'why',label:'How the meanings differ',type:'textarea'}],'Save',function(v){return saveCross(lA,lB,'differs',v.why).then(function(){reopen();return false})})}}],function(){return {title:vLabel(lA)+' / '+vLabel(lB),about:'Do these two words mean the same?',details:[A.name+': '+(lA.definition||'no definition'),B.name+': '+(lB.definition||'no definition')]}})))})):h('p',{class:'empty',text:'No word appears in both.'}),
   h('h3',{text:'Add a link'}),
   formEl([{id:'x',label:'Concept in '+A.name,type:'select',options:opts(a)},{id:'k',label:'Link',type:'select',options:XW_KINDS},{id:'y',label:'Concept in '+B.name,type:'select',options:opts(b)},{id:'why',label:'Why (needed for a false friend)'}],'Add link',
    function(v){return saveCross(conceptById(v.x),conceptById(v.y),v.k,v.why).then(function(){reopen();return false})})))}
