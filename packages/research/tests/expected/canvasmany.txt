@@ -2,7 +2,7 @@ one picked: no bar yet 0
 the bar 3 picked, New page with these, Copy, Summarise, Group, Colour, Tags, Remove, More actions
 it covers a picked box, and the sign is there too false 0
 it follows the canvas 60 false
-More lists New page with these, Copy, Summarise, Group, Colour, Tags, Link in order, Tidy, Details, Ask Claude, Remove
+More lists New page with these, Copy, Summarise, Group, Colour, Tags, Link in order, Show flow, Tidy, Details, Ask Claude, Remove
 a link to the next one, but not twice a-b b-c
 a group is made at once and named in place a b c
 a new page opens with the same notes, their link and their shape [ 'From Ideas', 'a b c', 1, 4, '80,80 300,80 520,80' ]
@@ -10,5 +10,5 @@ and they stay on the first c0
 one Undo takes the page away, and the first one is back 5
 a summary is one note by Claude, linked to what it is from, not checked [ 'claude', 'a c', 'auto', 'a c' ]
 on a phone the sign has them 2 picked | Tools | Colour | Copy | Template | Remove | Clear 0
-Tools lists 11
+Tools lists 12
 errors none

@@ -272,7 +272,7 @@ function pzTop(id) {
     if (!PZ.el || !PZ.top || NP.id !== PZ.id) return r;
     var none = !pzBody(PZ.id).length;
     /* a long note can be summarised before it has any pieces */
-    PZ.top.hidden = none && str(cvRec(PZ.id).text).length < PZD.long;
+    PZ.top.hidden = none && str((cvRec(PZ.id) || {}).text).length < PZD.long;
     PZ.top.pieces.forEach(function (el) {
       el.hidden = none;
     });

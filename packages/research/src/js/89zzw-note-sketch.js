@@ -86,6 +86,12 @@ function skEdit(id, b, change) {
   if (d && !d.sent) {
     d.s = change([]);
     var rec = Object.assign({}, d);
+    if (rec.first) {
+      var q = voCue(id);
+      delete rec.first;
+      rec.at = now();
+      if (q) rec.cue = q;
+    }
     d.sent = true;
     /* it stays a draft until its first save is here, so the pen never loses the sketch it is on */
     return pzPut(id, rec).then(
@@ -298,9 +304,10 @@ function skRubStart(w) {
   };
 }
 
-/* a new sketch opens ready to draw on, and is kept once it has a stroke */
-function skNew(id) {
-  var d = { id: cardNewId(pzBody(id)), t: 'sketch', at: now(), h: SK.h, s: [] },
+/* A new sketch opens ready to draw on. It is kept once it has a stroke. */
+/* High is its height as a part of its width. */
+function skNew(id, high) {
+  var d = { id: cardNewId(pzBody(id)), t: 'sketch', at: now(), h: high || SK.h, s: [] },
     q = typeof voCue === 'function' ? voCue(id) : null;
   if (q) d.cue = q;
   PZ.draft = d;

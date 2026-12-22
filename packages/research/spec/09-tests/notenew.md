@@ -1,0 +1,9 @@
+- a new note opens in the editor, ready to type and to draw, and the pen tools wait for the first stroke
+- several in a row, each under the last, by a button and from the keyboard
+- a drawing alone is a note, a loop is kept as a loop, and the note opens again where its drawing is
+- a drawing made while talking keeps its own moment, and the pad does not move under the pen
+- nothing said, an empty timeline and an empty pad leave no note behind
+- a failed save keeps the words, also when the next note is open
+- an older note typed on the canvas has the same tools, and its words go along
+- on a phone every tool fits and is 44 px high, and words and pad are above the keyboard
+- Talk without dictation puts the cursor in the words

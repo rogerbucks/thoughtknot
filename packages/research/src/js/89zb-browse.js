@@ -1,5 +1,5 @@
 /* Browse (spec/41): what the workspace holds, and what is on this canvas already. The panel itself is 89zc. */
-var BR = { open: null, q: '', shut: {}, kids: {}, drag: null };
+var BR = { open: null, q: '', shut: {}, kids: {}, from: null, drag: null, pick: null };
 
 /* ---------- what there is ---------- */
 /* the first line of a note, without its formatting marks */
@@ -156,11 +156,14 @@ function brMiddle(v) {
   if (side && uiPhone()) m.y = (v.wrap.getBoundingClientRect().top + side.getBoundingClientRect().top) / 2;
   return m;
 }
-/* the free place nearest the middle of the view, looking outwards in rings */
-function brSpot(c, id) {
+function brSize(id) {
+  var n = cvRec(id);
+  return n && n.type === 'note' ? { w: noteW(n), h: noteBoxH(n) } : itemSize({});
+}
+/* the free place nearest the middle of the view for a box of size z, looking outwards in rings */
+function brSpot(c, z) {
+  z = z || itemSize({});
   var v = cvFirst(),
-    n = cvRec(id),
-    z = n && n.type === 'note' ? { w: noteW(n), h: noteBoxH(n) } : itemSize({}),
     bs = allBoxes(null, c);
   if (!v || (v.svg.__c || MAIN).cid !== c.cid) return freeSlot(bs, null);
   var m = brMiddle(v),
@@ -180,6 +183,24 @@ function brSpot(c, id) {
       }
   return freeSlot(bs, null);
 }
+/* the steps that give elements a place on a canvas; list: { id, x, y } */
+function brPutOps(list, c) {
+  var r = recNow('containers', c.cid),
+    was = (r && r.hidden) || [],
+    ops = [],
+    ids = list.map(function (o) {
+      var k = lkey(o.id, c),
+        at = { x: Math.round(o.x), y: Math.round(o.y) };
+      if (!recNow('layout', k))
+        ops.push(opNew('layout', T.id, k, Object.assign({ topic: T.id, item: o.id, container: c.cid, by: 'you' }, at)));
+      return o.id;
+    }),
+    /* what was taken off a canvas that shows it by a filter comes off that list */
+    off = was.filter(function (i) {
+      return ids.indexOf(i) < 0;
+    });
+  return off.length < was.length ? ops.concat([opUpd('containers', r, { hidden: off })]) : ops;
+}
 /* Puts an element that exists already on a canvas, at `at` or in the nearest free place. It is not copied: the
    canvas gets a place for it, as one change with one Undo. */
 function brAdd(id, c, at) {
@@ -189,23 +210,12 @@ function brAdd(id, c, at) {
     toast('Only the person who shared this workspace can add to it.');
     return Promise.resolve();
   }
-  var p = at || offPlace(id, c) || brSpot(c, id),
-    k = lkey(id, c),
+  var p = at || offPlace(id, c) || brSpot(c, brSize(id)),
     note = it.type === 'note',
     name = note ? brLine(it.text) : it.name;
   return elRun(
     function () {
-      var x = Math.round(p.x),
-        y = Math.round(p.y);
-      var r = recNow('containers', c.cid),
-        place = { topic: T.id, item: id, container: c.cid, x: x, y: y, by: 'you' },
-        ops = recNow('layout', k) ? [] : [opNew('layout', T.id, k, place)];
-      if (!r || (r.hidden || []).indexOf(id) < 0) return ops;
-      /* it was taken off a canvas that shows it by a filter: it comes off that list */
-      var off = r.hidden.filter(function (i) {
-        return i !== id;
-      });
-      return ops.concat([opUpd('containers', r, { hidden: off })]);
+      return brPutOps([{ id: id, x: p.x, y: p.y }], c);
     },
     'Add to canvas',
     'Added "' + trunc(name, 60) + '". It is the same ' + (note ? 'note' : 'item') + ', not a copy.',

@@ -76,7 +76,7 @@ on a computer. With only pictures or frames picked, Remove reads Delete.
 - **Two or more picked objects have one bar.** It is beside them, never on top of them, and follows the canvas. It says
   how many are picked. It steps aside during a drag, and Escape clears it with the picks.
 - **On the bar:** New page with these, Copy, Summarise, Group, Colour, Tags and Delete. More adds Link in order, Tidy,
-  Details and Ask Claude. On a phone the same list is under Tools in the sign.
+  Details and Ask Claude, and Show flow when links join what is picked. On a phone the same list is under Tools in the sign.
 - **Each acts at once.** None asks first. Undo takes it back. Tags opens its own window, because it needs words.
 - **New page with these** opens a page with the same notes and items, in the same layout and with their links. They are
   not copies, and they stay on the first page too. A picture lives on one canvas, so it is copied. Drawings are left
@@ -121,9 +121,20 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - **A bar opens beside what was picked.** It holds the actions for that kind of object, and never lies on top of it.
   Escape, a drag or a click elsewhere puts it away. Details are one press away, and never open by themselves.
 
-**The bar of a link** has its label, its arrow and Delete. The arrow is at neither end, on the left, on the right, or at
+**The bar of a link** has its label, its arrow, Show flow and Delete. The arrow is at neither end, on the left, on the right, or at
 both ends. For a link that stands, that is top and bottom. The choice is saved as the link's direction
 ([02](02-data-model.md)). A new link keeps the arrow at its end. Each choice is one change with one Undo.
+
+**Flow** is a way to show a link: dots travel along the line to its arrow. It is off until the person asks.
+
+- **Show flow** is on a link's bar and in its menu. For several, it is under More, and covers the links between what is
+  picked. Stop flow takes it off.
+- The dots go to the arrow. With an arrow at both ends they leave the middle for each end. A link with no arrow has no
+  flow, because nobody said which way it goes. Its flow comes back with its arrow.
+- With less motion, on the device or in Settings, the dots stay and stand still.
+- The dots move with every frame of the screen. With more than 150 lines of them in view they move 30 times a second,
+  so a large canvas stays quick.
+- It is only a look. The label, the direction and the status of the link do not change ([02](02-data-model.md)).
 
 ## The right button
 
@@ -149,7 +160,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   that note's menu, and on empty space it is the tools.
 - The menu stays when the button comes up. No note is added and nothing is selected by that release.
 - A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
-- A held press does nothing extra while a drawing tool or a link is on, or while a note is open for typing.
+- A held press does nothing extra while a drawing tool, Lasso or a link is on, or while a note is open for typing.
+- A redraw during a press, such as a change by someone else, does not end the drag that follows.
 
 ## Adding ideas fast
 
@@ -159,8 +171,8 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   nothing.
 - **A click on empty canvas adds nothing.** It only clears what is selected. A tap on a phone does the
   same. There, Note comes first in Tools, and is in the ring a long press opens.
-- **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
-  change with one Undo. A note left without a word is never saved.
+- **A new note opens for typing and drawing at once**, in the editor ([47](47-note-pieces.md)). It waits for no save. It is saved with its words when the typing ends, as one
+  change with one Undo. A note left without a word is never saved, unless it holds a piece ([47](47-note-pieces.md)).
 - **A save that fails gives the words back.** A window shows them, with Save again.
 - **The link dot makes the next note.** A tap on it opens a new note beside the first, already linked. A drag to empty
   space opens it there. The note and its link are one change.
