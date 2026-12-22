@@ -71,3 +71,15 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   a drag on it goes there.
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
 - While a note is open for typing, the canvas can move but not zoom, and these keys type.
+
+## Adding ideas fast
+
+- **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
+  change with one Undo. A note left without a word is never saved.
+- **A save that fails gives the words back.** A window shows them, with Save again.
+- **The link dot makes the next note.** A tap on it opens a new note beside the first, already linked. A drag to empty
+  space opens it there. The note and its link are one change.
+- **Pasted text becomes notes.** Each line is one note, without its list mark. Blank lines split the text into
+  paragraphs instead. At most 50 notes come from one paste, and the message says how many lines were left out. They are
+  picked, so they move together, and one Undo takes them all back.
+- A box that is gone, for example after Undo, is no longer selected.
