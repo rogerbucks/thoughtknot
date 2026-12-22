@@ -1,0 +1,13 @@
+not loaded 0 0
+one collection missing 0 0
+moved 1
+layouts lo-lp1-canvas-lp2=canvas:lp2:outline
+browser keeps gone
+read outline card
+again 0
+changed lo-lp1-canvas-lp2=canvas:lp2:slides lo-lp1-canvas-lp3=canvas:lp3:graph
+no element refused: A layout must name a note, item or page.
+bad format refused: A layout format must be one of the page formats.
+child gone lo-lp1-canvas-lp2=canvas:lp2:slides
+parent gone none
+errors none

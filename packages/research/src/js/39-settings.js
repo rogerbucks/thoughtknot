@@ -19,8 +19,8 @@ function loadLocalSettings(){try{var v=JSON.parse(localStorage.getItem('rb.user'
 function startSettings(){
  if(SET.started||!S.me||typeof SH==='undefined'||!SH.raw)return;SET.started=true;
  try{
- SH.raw.doc(setPath()).onSnapshot(function(sn){if(sn&&sn.exists){SET.user=Object.assign({},sn.data()||{});try{localStorage.setItem('rb.user',JSON.stringify(SET.user))}catch(e){}settingsApplied();render()}},function(){});
- SH.raw.doc('app/settings').onSnapshot(function(sn){SET.app=sn&&sn.exists?Object.assign({},sn.data()||{}):{};settingsApplied();render()},function(){});
+ watch(SH.raw.doc(setPath()),'your settings',function(sn){if(sn&&sn.exists){SET.user=Object.assign({},sn.data()||{});try{localStorage.setItem('rb.user',JSON.stringify(SET.user))}catch(e){}settingsApplied();render()}},function(){});
+ watch(SH.raw.doc('app/settings'),'app settings',function(sn){SET.app=sn&&sn.exists?Object.assign({},sn.data()||{}):{};settingsApplied();render()},function(){});
  }catch(e){}
 }
 function saveUser(f){var u=Object.assign({pinNav:userSet('pinNav')},SET.user||USER_DEF,f,{updatedAt:now()});SET.user=u;try{localStorage.setItem('rb.user',JSON.stringify(u))}catch(e){}settingsApplied();

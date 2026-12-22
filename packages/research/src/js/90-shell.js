@@ -47,7 +47,8 @@ function draw(){
   return h('a',{href:'#'+v,'aria-current':S.view===v?'page':null},viewLabel(v),b)}));
  var ban=$('#banner'),notes=[];
  if(S.dbNull)notes.push(S.noUser?'Your private storage needs you signed in to Claude. Sign in and reopen.':'Storage is not available in this view, so nothing can be saved. Sign in to Claude and reopen.');
- else if(S.slow)notes.push('Your data may be out of date: the store has not answered yet.');
+ else if(storeNote())notes.push(storeNote());
+ if(!S.dbNull&&stillNote())notes.push(stillNote());
  ban.replaceChildren.apply(ban,notes.map(function(n){return h('div',{class:'banner',text:n,style:'margin-bottom:12px'})}));
  shareBanner(ban);shareLabel();
  var ae=document.activeElement;
