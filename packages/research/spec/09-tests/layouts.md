@@ -1,0 +1,6 @@
+- sub-page formats kept in this browser move into layouts once; formats for unknown pages stay behind
+- the parent page reads the layout, and a second move adds nothing
+- changing a format updates its layout or makes a new one
+- a layout must name its element and use a known format
+- deleting a sub-page takes the layouts that place it, and deleting the parent takes its layouts
+- no page errors.
