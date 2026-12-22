@@ -35,6 +35,12 @@ group.
 - Each is one change with Undo. The canvas keeps its places, and a drag on the canvas never changes the order.
 - On a phone, a tap on a paragraph shows its buttons below it.
 
+### What an element holds
+
+- A table, a checklist, card fields and free text, and parts all show in full under the element, in its own order.
+- A part on the same canvas as its parent shows once, inside the parent. Outline lists it there too.
+- A step can be ticked in Document. **Edit table**, **Edit steps** and **Edit card** open the matching editor.
+
 ## Pages and elements panel
 
 A panel lists every page and element of the workspace. It is off until someone opens it, because the content comes
@@ -54,7 +60,8 @@ the lower part of the screen, so the canvas stays in view above it.
   the other page actions ([07](07-interface.md)).
 - **Elements** follow in groups: notes, then each kind the workspace uses. Each line gives the name, and where the
   element is: on this canvas, on a named page, or not on a page yet. An element with sub-elements opens to show them.
-- A group shows 8 lines, and Show more brings the rest, so a large workspace stays quick to read.
+- A group shows every element it has, with the count in its heading. A long one draws the rest as the panel scrolls.
+  A press on the heading closes it.
 - **Find a page or element** filters both as the person types. Every word must match. Escape empties it first.
 - Picking a name goes there. An element is selected and brought to the middle of the view. An element on no page opens
   in its own window.

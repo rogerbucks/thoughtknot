@@ -1,0 +1,19 @@
+tab: Costs so far PROVIDER COST AUDITED Provider 1 10 Yes Provider 2 10 No Provider 3 10 Yes Provider 4 10 No Provider 5 10 Yes Provider 6 10 No Provider 7 10 Yes Provide
+list: Before we sign Read the contract Agree the exit terms Edit steps
+big: Main idea A smaller idea Its own detail
+k1: Pick a provider Not checked Why now Three contracts end next year. Priority: High General notes Open part Not checked Vault part Not checked Edit card
+solo: Its parent is on another canvas
+table rows 31 row headers 31
+last row Totals Total 300
+a step ticked in place true
+opens the table true
+Slide 1: Provider review rows 10 headers 1 over the edge false
+Slide 2: Provider review (continued) rows 11 headers 1 over the edge false
+Slide 3: Provider review (continued) rows 10 headers 1 over the edge false
+Slide 4: Provider review (continued) rows 0 headers 0 over the edge false
+Slide 5: Provider review (continued) rows 0 headers 0 over the edge false
+each once Provider 30 1, Read the contract 1, A smaller idea 1, Its own detail 1, Why now 1, Priority: High 1
+on the slides Open part true, Vault part true, Priority: High true
+in the PowerPoint Open part true, Vault part false, Priority: High true
+told to Claude Open part true, Vault part false, Priority: High true
+errors none

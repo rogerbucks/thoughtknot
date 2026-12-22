@@ -53,7 +53,7 @@ const fs = require('fs');
     return { ctx, p };
   };
   const rows = (p) =>
-    p.$$eval('#tkSide .tk-brlist :is(.tk-brhead h3,.tk-brrow,.tk-brmore)', (x) =>
+    p.$$eval('#tkSide .tk-brlist :is(.tk-brhead h3,.tk-brrow)', (x) =>
       x
         .map((e) => {
           const t = e.querySelector('.tk-brt'),
@@ -158,8 +158,24 @@ const fs = require('fs');
   await p.waitForSelector('#view .drag[data-id="b"]');
   await settle(p);
   console.log('went to', await p.evaluate(() => location.hash), 'in view', await inView(p, 'b'));
-  await p.click('#tkSide [data-k="m:k:term"]');
-  console.log('show more', await p.$$eval('#tkSide [data-el^="i"]', (x) => x.length), 'items listed');
+  /* 150 terms: the rest is drawn by itself as the panel scrolls, and no button is needed */
+  await p.evaluate(() => {
+    for (let i = 20; i < 156; i++) __store.items['x' + i] = { topic: 't1', kind: 'term', name: 'Word ' + i };
+    __emit('items');
+  });
+  const terms = () => p.$$eval('#tkSide [data-el^="i"],#tkSide [data-el^="x"]', (x) => x.length);
+  await p.waitForFunction(() => document.querySelector('#tkSide .growend'));
+  const drawn = await terms();
+  await p.waitForFunction(() => {
+    const e = document.querySelector('#tkSide .growend');
+    if (e) e.scrollIntoView();
+    return !e;
+  });
+  console.log('a long group grows by itself', drawn < (await terms()), await terms(), 'items listed');
+  await p.evaluate(() => {
+    for (let i = 20; i < 156; i++) delete __store.items['x' + i];
+    __emit('items');
+  });
 
   // ---------- finding ----------
   await p.fill('#tkSideQ', 'term 1');

@@ -34,9 +34,12 @@ function ordSections(pg) {
 function ordCanvas(pg, c) {
   var E = elemsOf(c),
     at = ordAts(pg.id),
-    all = ordSort(E.notes.concat(imgsIn(E.ctx), E.items), at).filter(function (e) {
-      return !bHidden(E.ctx, e.id);
-    }),
+    /* a part whose parent is here too reads inside its parent (50i) */
+    all = prtTop(
+      ordSort(E.notes.concat(imgsIn(E.ctx), E.items), at).filter(function (e) {
+        return !bHidden(E.ctx, e.id);
+      }),
+    ),
     left = {};
   all.forEach(function (e) {
     left[e.id] = 1;

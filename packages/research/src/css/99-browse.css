@@ -230,15 +230,6 @@ body.tk-phone :is(.tk-bradd, .tk-brhere, .tk-brarrow) {
 body.tk-phone :is(.tk-brname, .tk-brhead h3 button) {
   min-height: 44px;
 }
-.tk-brmore {
-  border: 0;
-  background: none;
-  min-height: 36px;
-  padding: 0 28px;
-  font: 600 var(--tk-t1) var(--tk-font);
-  color: var(--tk-accent);
-  cursor: pointer;
-}
 #tkBrGhost {
   position: fixed;
   z-index: 130;

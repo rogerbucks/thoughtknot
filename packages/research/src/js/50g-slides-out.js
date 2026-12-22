@@ -8,7 +8,12 @@ xBlocks = function (scope) {
     pg = SLD.want && scope.kind === 'page' && pageById(scope.id);
   if (!pg || !Array.isArray(B)) return B;
   SLD.root = pg.id;
-  var secs = sldSections(pg);
+  SLD.may = sldPartMayLeave;
+  try {
+    var secs = sldSections(pg);
+  } finally {
+    SLD.may = null;
+  }
   secs.forEach(function (x) {
     x.units = x.units.filter(function (u) {
       if (u.group) u.group = u.group.filter(sldMayLeave);
@@ -27,6 +32,10 @@ xBlocks = function (scope) {
 function sldMayLeave(u) {
   var i = itemById(u.id);
   return !i || typeof shareBlocked !== 'function' || !shareBlocked(i);
+}
+/* a part is read from the store, so it must also be among the records the export left in view */
+function sldPartMayLeave(r) {
+  return !!(r.kind ? itemById(r.id) : cvRec(r.id)) && sldMayLeave(r);
 }
 /* the citation mark of each element, read from the cited rows beside the same rows without marks */
 function sldMarks(scope, B) {

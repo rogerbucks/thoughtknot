@@ -4,7 +4,7 @@
    that fits on one slide stays whole. A long table goes on with its header repeated. The fit is measured on a hidden
    slide drawn with the same styles, so what is measured is what is shown.
    A person's own cuts are layout records of the view "slides": cut 'start' or 'join', off, and title. */
-var SLD = { sizes: { wide: [1280, 720], phone: [390, 693] }, cache: {}, probe: null, tries: {} };
+var SLD = { sizes: { wide: [1280, 720], phone: [390, 693] }, cache: {}, probe: null, tries: {}, may: null };
 function sldSet(pid) {
   var r = viewRecipe('page:' + pid, 'slides');
   return {
@@ -35,11 +35,11 @@ function sldEl(e) {
     pic.style.setProperty('--ar', w / hh);
     return [{ id: e.id, of: e.id, pic: true, node: h('figure', null, pic) }];
   }
+  var more = prtOf(e, { may: SLD.may });
   if (!e.kind) {
     var kids = [].slice.call(mdDom(String(e.text || '')).childNodes);
-    return sldText(e, kids.length ? kids : [h('p', { class: 'mute', text: noWords(e) })]);
+    return sldText(e, (kids.length ? kids : [h('p', { class: 'mute', text: noWords(e) })]).concat(more));
   }
-  var more = e.note ? [].slice.call(mdDom(e.note).childNodes) : [];
   return sldText(
     e,
     [h('p', null, h('b', { text: nameCode(e) }), ' ', pill(e.status || 'not checked'))]
@@ -135,7 +135,7 @@ function sldSmaller(p) {
     var cur = [];
     [].slice.call(n.childNodes).forEach(function (k) {
       if (k.nodeType !== 3) return cur.push(k.cloneNode(true));
-      k.textContent.split(/(?<=[.!?\u3002])\s+/).forEach(function (t, i) {
+      sldSentences(k.textContent).forEach(function (t, i) {
         if (i) {
           parts.push(make(cur));
           cur = [];
@@ -149,6 +149,10 @@ function sldSmaller(p) {
   return parts.map(function (x) {
     return { id: p.id, of: p.of, node: x };
   });
+}
+/* the sentences of a text; no lookbehind, which stops the app loading on an iPhone before iOS 16.4 */
+function sldSentences(t) {
+  return t.replace(/([.!?\u3002])\s+/g, '$1\n\n').split('\n\n');
 }
 /* puts a piece after the one before it: the same list, table or paragraph goes on, anything else is new */
 function sldJoin(last, p) {

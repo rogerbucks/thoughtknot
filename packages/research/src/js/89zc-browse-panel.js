@@ -239,34 +239,18 @@ function brGroup(g, ctx) {
     return BR.q ? brHit(BR.q, e.words) : !ctx.parts.parent[e.id];
   });
   if (!els.length) return null;
-  var max = BR.more[g.id] || (BR.q ? BR.step : BR.few),
-    left = els.length - max;
-  return h(
-    'section',
-    null,
-    brHead(g.id, g.label, els.length),
-    BR.shut[g.id] && !BR.q
-      ? null
-      : h(
-          'ul',
-          null,
-          els.slice(0, max).map(function (e) {
-            return brElRow(e, 0, ctx);
-          }),
-        ),
-    left > 0 && (!BR.shut[g.id] || BR.q)
-      ? h('button', {
-          type: 'button',
-          class: 'tk-brmore',
-          'data-k': 'm:' + g.id,
-          text: 'Show ' + Math.min(left, BR.step) + ' more',
-          onclick: function () {
-            BR.more[g.id] = max + BR.step;
-            brDraw();
-          },
-        })
-      : null,
-  );
+  /* every element is there: a long group draws the rest as the panel scrolls (10b) */
+  var rows = function () {
+    return growList(
+      'browse:' + g.id + ':' + BR.q,
+      els,
+      function (e) {
+        return brElRow(e, 0, ctx);
+      },
+      { first: 60 },
+    );
+  };
+  return h('section', null, brHead(g.id, g.label, els.length), BR.shut[g.id] && !BR.q ? null : h('ul', null, rows()));
 }
 /* one line that says what to do here */
 function brHint(ctx, any) {
@@ -292,7 +276,6 @@ function brBuild() {
     side = h('aside', { id: 'tkSide', 'aria-label': 'Pages and elements', tabindex: '-1' });
   q.addEventListener('input', function () {
     BR.q = q.value.trim();
-    BR.more = {};
     brDraw();
   });
   q.addEventListener('keydown', function (e) {

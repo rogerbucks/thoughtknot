@@ -8,13 +8,23 @@ var SLD_PRE =
   'audience does not need on a slide. Reply with JSON only: {"slides":[{"first":"<id of the first element on this ' +
   'slide>","title":"..."}],"leaveOff":["<id>"]}. Use only ids from the page.';
 /* the page's elements in reading order, each with its words; what Claude may not see is left out */
+function sldMayTell(r) {
+  return !(r.vault || r.obsidian || r.fromFeed) && sldMayLeave(r);
+}
 function sldTell(pg) {
-  var out = [];
-  sldSections(pg).forEach(function (x) {
+  var out = [],
+    secs;
+  SLD.may = sldMayTell;
+  try {
+    secs = sldSections(pg);
+  } finally {
+    SLD.may = null;
+  }
+  secs.forEach(function (x) {
     x.units.forEach(function (u) {
       (u.group || [u]).forEach(function (e) {
         var rec = itemById(e.id) || cvRec(e.id);
-        if (!rec || rec.vault || rec.obsidian || rec.fromFeed) return;
+        if (!rec || !sldMayTell(rec)) return;
         var words = e.pieces
           .map(function (p) {
             return p.pic ? 'Picture: ' + p.node.querySelector('svg').getAttribute('aria-label') : p.node.textContent;

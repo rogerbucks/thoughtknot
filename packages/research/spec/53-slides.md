@@ -19,6 +19,8 @@ the words are the page's own. A change on the page shows on the slides at once.
 - **What is longer than a slide** is cut between paragraphs, list points, table rows or sentences. It is never cut inside
   a sentence. A table repeats its header.
 - A heading stays with what follows it.
+- **What an element holds** is on the slide too: its table, steps, card fields and parts, to read only. A table's rows
+  and a card's blocks are places a cut can go.
 - **A picture sits beside the words** on a wide slide, and below them on a phone slide.
 - **One per section** is the other choice. Each section is one slide, which scrolls when it is long.
 - The fit is measured on a real slide out of sight, so what is measured is what is shown.
