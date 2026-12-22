@@ -13,6 +13,7 @@ import {
   structureFacts,
   structureProblems,
   structureTable,
+  withClaims,
 } from '../scripts/code-structure.mjs';
 import { read } from './repository/repo.js';
 
@@ -133,12 +134,14 @@ describe('the structure graph', () => {
   });
 
   test('the repository as committed has every shipped file of the core and the display layer in one area', () => {
-    assert.deepEqual(structureProblems(readStructure(ARCHITECTURE, CYCLES), repoFiles()), []);
+    const files = repoFiles();
+    assert.deepEqual(structureProblems(withClaims(readStructure(ARCHITECTURE, CYCLES), files, read), files), []);
   });
 
   test('the repository as committed has no cycle between areas but the recorded ones, and no stale record', () => {
-    const structure = readStructure(ARCHITECTURE, CYCLES);
-    assert.deepEqual(cycleProblems(structure, structureFacts(structure, repoFiles(), read)), []);
+    const files = repoFiles();
+    const structure = withClaims(readStructure(ARCHITECTURE, CYCLES), files, read);
+    assert.deepEqual(cycleProblems(structure, structureFacts(structure, files, read)), []);
   });
 
   test('the display shell imports no other area of the display layer: the panels build on it, never the other way', () => {
@@ -149,6 +152,69 @@ describe('the structure graph', () => {
       display.edges.filter((e) => e.from === 'display_shell').map((e) => e.to),
       [],
     );
+  });
+});
+
+// The research app's modules are many and new ones come in nearly every pull request. Each names its area in its own
+// claim file, so no pull request edits a shared list of its files (architecture review 3, R3-6).
+describe('areas filled from claim files', () => {
+  const CLAIMED = SMALL.replace(
+    "path: 'packages/b'}",
+    "path: 'packages/b', claims: 'packages/b/numbers', modules: 'packages/b/js'}",
+  )
+    .replace(
+      '(a_deep:Area',
+      "(b_one:Area {name: 'One', section: '4', does: 'One.'}),\n(b_two:Area {name: 'Two', section: '4', does: 'Two.'}),\n(a_deep:Area",
+    )
+    .replace(
+      '(a_read)-[:PART_OF]',
+      '(b_one)-[:PART_OF]->(b_part),\n(b_two)-[:PART_OF]->(b_part),\n(a_read)-[:PART_OF]',
+    );
+  const claim = (area) => `---\nspec: ""\nstatus: claimed\n${area ? `area: ${area}\n` : ''}---\n\nA module.\n`;
+  const B = {
+    'packages/b/numbers/10.md': claim('b_one'),
+    'packages/b/numbers/20a-20b.md': claim('b_two'),
+    'packages/b/js/10-first.js': '',
+    'packages/b/js/20a-second.js': '',
+    'packages/b/js/20b-third.js': '',
+  };
+  const files = [...Object.keys(FILES).filter((f) => !f.startsWith('packages/b/')), ...Object.keys(B)];
+  const readB = (f) => B[f] ?? FILES[f];
+
+  test('each claim puts its module, or each module of its range, in the area it names', () => {
+    const s = withClaims(readStructure(CLAIMED), files, readB);
+    const globs = (id) => s.areas.find((a) => a.id === id).globs;
+    assert.deepEqual(globs('b_one'), ['packages/b/js/10-*.js']);
+    assert.deepEqual(globs('b_two'), ['packages/b/js/20a-*.js', 'packages/b/js/20b-*.js']);
+    assert.deepEqual(structureProblems(s, files), []);
+  });
+
+  test('a claim that names no area, or an area of another part, is a fault', () => {
+    const none = { ...B, 'packages/b/numbers/10.md': claim('') };
+    assert.deepEqual(
+      structureProblems(
+        withClaims(readStructure(CLAIMED), files, (f) => none[f] ?? FILES[f]),
+        files,
+      ),
+      [
+        'packages/b/numbers/10.md: names no area',
+        "b_one: name the area's files",
+        'packages/b/js/10-first.js: in no area of b_part: add it to one in requirements/architecture.gql',
+      ],
+    );
+    const other = { ...B, 'packages/b/numbers/10.md': claim('a_read') };
+    assert.ok(
+      structureProblems(
+        withClaims(readStructure(CLAIMED), files, (f) => other[f] ?? FILES[f]),
+        files,
+      ).includes('packages/b/numbers/10.md: names area a_read, not one of b_part'),
+    );
+  });
+
+  test('no research area lists a module of its own: architecture.gql names none, so a new module edits no shared line', () => {
+    const lines = ARCHITECTURE.split('\n').filter((l) => l.startsWith('(research_') && l.includes(':Area'));
+    assert.ok(lines.length > 10);
+    for (const l of lines) assert.doesNotMatch(l, /src\/js/, l.slice(0, 40));
   });
 });
 
