@@ -10,9 +10,9 @@ one Undo puts all three back 140,140 40,240 340,240
 past the first corner they keep their arrangement -260,140 -360,240 -60,240
 arrow keys move all three -244,141 -344,241 -44,241
 Ctrl+D copies the notes and their links 2 the copies are picked true
-Delete takes all the picked notes true | Deleted 3 boxes.Undo
-Select all and Delete Deleted 4 boxes. Took 1 box off this canvas.Undo | the item is still in the workspace true
-Undo brings back every box and link 4
+Delete takes all the picked notes off the page true and keeps them true | Took 3 boxes off this page.Undo
+Select all and Delete Took 5 boxes off this page.Undo | the item is still in the workspace true
+Undo brings back every box 4 links kept true
 phone sign 2 picked | Group | Copy | Delete | Clear
 the sign fits the screen true
 one finger moves both picked notes the same way true and leaves the third true

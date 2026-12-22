@@ -10,7 +10,7 @@ off its home, the other page keeps it: true places t1_c0_i1
 placements pl-p1-b
 undone t1_c0_b, t1_c0_i1
 Delete takes it off this page only: c1
-asks Delete "Shared and edited" from the 2 canvases it is on, with its links?
+the row menu On Details, Ideas | Open | Delete from all pages
 deleted: gone | also nowhere | placed nowhere
 undone pl-p1-b, pl-p2-b
 orphans none

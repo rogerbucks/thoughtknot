@@ -3,8 +3,8 @@
 - moving a note to another board drops the placement on a page that no longer shows it, and the next page becomes its home
 - a page that starts showing a board gets placements for the elements on it
 - an item brought onto a board gets placements on the pages that show that board
-- the element menu offers Remove for an item on its own board, and Delete everywhere under More
+- the element menu offers Remove for an item on its own board and for a note, and no other delete
 - Remove keeps the item and drops its position and placements; one Undo puts them back
-- Delete everywhere takes the item, its positions and its placements as one change; one Undo restores them all
+- Delete, from the panel, takes the item, its positions and its placements as one change; one Undo restores them all
 - deleting one board position on its own drops its placements
 - no page errors.

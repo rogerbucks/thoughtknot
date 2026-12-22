@@ -1,0 +1,29 @@
+on the page a d g i1
+the bar Edit, Highlight, Text colour, Link, Comment, Tags, Ask Claude, Details, Remove from this page, More actions
+more offers to hide or delete 
+its only page: Taken off this page. It stays in Pages and elements.
+the note is kept Only here its link too true
+the group keeps d
+left on the page d g i1
+the panel says Not on a page
+undone c0 a d
+Delete on an item keeps it true Not on a page
+the tick takes it off Not on a page
+and + puts it back On this canvas
+a off, links drawn l:m links kept true
+a back, same place true same links true l:l l:m
+i1 off, links drawn l:l links kept true
+i1 back, same place true same links true l:l l:m
+several: Took 3 boxes off this page.
+all kept a d h
+named Hidden on this canvas: "Out of sight". Hidden on this canvas
+shown On this canvas no longer named
+menu On Ideas | Open | Delete
+Deleted "Only here". It was on Ideas. The recycle bin keeps it for 30 days.
+its link goes true
+undone a d h i1
+phone: the bar has it, big enough true
+off Taken off this page. It stays in Pages and elements.
+menu Not on a page | Open | Delete
+Deleted "Only here". It was not on a page. The recycle bin keeps it for 30 days.
+errors none

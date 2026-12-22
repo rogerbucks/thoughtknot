@@ -4,9 +4,9 @@ three quick undos 40,80 340,420 true,false
 two redos 80,100 400,420 false,false
 the button undoes too 340,420
 a new change clears Redo false,true
-deleted with its links 3 0
+taken off with its links 4 0
 undo brings it back with them 4 2
-redo deletes it again 3 0
+redo takes it off again 4 0
 a message's Undo can be redone false,false
 a change by someone else is never undone 500,100
 their change to something else stays New words

@@ -106,10 +106,10 @@ function brPageRow(p, depth, ctx) {
       : null,
   );
 }
-/* the end of an element's row: a tick when it is on this canvas, else a button that adds it */
+/* the end of an element's row: a tick when it is on this page, which takes it off again, else a + that adds it */
 function brAddEnd(e, ctx) {
   if (!ctx.c) return null;
-  if (ctx.here[e.id]) return h('span', { class: 'tk-brhere', title: 'On this canvas' }, icon('done', 18));
+  if (ctx.here[e.id]) return brOffEnd(e, ctx);
   if (!ctx.can) return null;
   return h(
     'button',
@@ -151,10 +151,13 @@ function brElRow(e, depth, ctx) {
         h('span', { class: 'tk-brt', text: e.name }),
         h('span', {
           class: 'tk-brsub',
-          text: (e.ref ? e.ref + ' \u00b7 ' : '') + (here ? 'On this canvas' : brPlaces(e.where)),
+          text:
+            (e.ref ? e.ref + ' \u00b7 ' : '') +
+            (ctx.hid[e.id] ? 'Hidden on this canvas' : here ? 'On this canvas' : brPlaces(e.where)),
         }),
       ),
       brAddEnd(e, ctx),
+      brMoreEnd(e, ctx),
     ),
     kids.length && open
       ? h(
@@ -338,8 +341,8 @@ function brDraw() {
     f = list.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : '',
     top = list.scrollTop,
     c = brTarget(),
-    ctx = { c: c, here: brHere(c), where: brWhere(), parts: brParts(), can: canChange(T) },
-    parts = [brPages(ctx)]
+    ctx = { c: c, here: brHere(c), where: brWhere(), parts: brParts(), can: canChange(T), hid: brHid(c) },
+    parts = [brHidNote(ctx), brPages(ctx)]
       .concat(
         brGroups(ctx.where).map(function (g) {
           return brGroup(g, ctx);
@@ -353,7 +356,7 @@ function brDraw() {
   if (say.textContent !== hint) say.textContent = hint;
   if (!f) return;
   /* an Add button turns into a tick, so the name beside it takes the focus */
-  var el = [f, f.replace(/^add:/, 'e:')]
+  var el = [f, f.replace(/^(add|off|more):/, 'e:')]
     .map(function (k) {
       return list.querySelector('[data-k="' + CSS.escape(k) + '"]');
     })

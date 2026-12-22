@@ -269,4 +269,46 @@ body.tk-brdrag * {
   cursor: grabbing !important;
   user-select: none;
 }
-body.ui2 :is(.tk-i-browse,.tk-i-document){color:var(--tk-c-sky)}
+body.ui2 :is(.tk-i-browse, .tk-i-document) {
+  color: var(--tk-c-sky);
+}
+/* taking off and deleting from the panel */
+.tk-brdots {
+  color: var(--tk-mute);
+}
+#tkBrMenu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: 260px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-bar);
+  background: var(--tk-surface);
+  color: var(--tk-ink);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+}
+#tkBrMenu .tk-sheetitem {
+  width: 100%;
+  min-height: 44px;
+}
+.tk-brmenuon {
+  margin: 4px 8px 8px;
+  font-size: var(--tk-t1);
+  color: var(--tk-mute);
+}
+.tk-brhid {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin: 0 8px 8px;
+  padding: 8px;
+  border-radius: var(--tk-r-ctl);
+  background: var(--tk-sel);
+}
+.tk-brhid p {
+  flex: 1;
+  margin: 0;
+  font-size: var(--tk-t1);
+}

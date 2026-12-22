@@ -1,5 +1,5 @@
 - Document is second in the view switch, with its name shown on a wide screen
 - it shows whole notes with their formatting, items with their status, group headings, a picture's caption and links to sub-pages
-- it follows the page's reading order and leaves out what a person hid with Hide for me
+- it follows the page's reading order and leaves out what a person hid before Hide went
 - Edit changes the note in every view
 - on a phone the menu offers it, and nothing scrolls sideways

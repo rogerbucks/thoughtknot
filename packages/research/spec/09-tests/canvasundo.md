@@ -1,5 +1,5 @@
 - Several quick undos and redos all count, by key and by button
-- Undo of a delete brings back the note with its links, and Redo deletes it again
+- Undo of Delete puts the note back with its links, and Redo takes it off again
 - The Undo in a message is a step back too, so Redo makes it again
 - A change someone else made since is never undone, and their change to something else stays
 - On a phone, Undo and Redo are first in Tools

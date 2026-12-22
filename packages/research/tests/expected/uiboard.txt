@@ -3,17 +3,17 @@ tap on empty space adds a note there 1
 ready to type true
 message New note added.Undo
 Undo removes it true
-tap a note opens its menu Edit, Highlight, Text colour, Link, Delete, More actions
+tap a note opens its menu Edit, Highlight, Text colour, Link, Remove from this page, More actions
 Highlight fills the note true
-More actions opens the action strip Delete, Hide for me, Copy text, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Highlight, Text colour, Comment, Tags, Details, Ask Claude
-Delete never asks true
-the note and its link are gone true
-message Note deleted.Undo
+More actions opens the action strip Remove from this page, Copy text, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Highlight, Text colour, Comment, Tags, Details, Ask Claude
+Remove never asks true
+its link is kept true drawn 0
+message Taken off this page. It stays in Pages and elements.Undo
 Undo brings back the note and its link true
 long-press on empty space: tool ring Note, Draw, Highlighter, Image, Link, Lasso, Ask Claude, All tools
 the ring stays on screen true
 Note from the ring adds a note where pressed true
-long-press on a note: note ring Edit, Highlight, Text colour, Link, Comment, Ask Claude, Delete
+long-press on a note: note ring Edit, Highlight, Text colour, Link, Comment, Ask Claude, Remove from this page
 Tools is expanded true
 strip {"rows":2,"first":"Undo","nearTools":true,"chips":true}
 with labels, the rest scrolls sideways true
@@ -25,10 +25,10 @@ no sideways scroll true
 desktop dock Pointer: Select, Note, Draw, Image, Connect, Ask or do, Tools
 zoom 100%
 a click on empty space adds a note true
-desktop element menu Edit, Highlight, Text colour, Link, Comment, Tags, Ask Claude, Details, More actions
+desktop element menu Edit, Highlight, Text colour, Link, Comment, Tags, Ask Claude, Details, Remove from this page, More actions
 menu buttons name their shortcut Note (N)
 dragging the link dot onto a note links them true
-the Delete key deletes the selected note true
+the Delete key takes the selected note off the page true
 Ctrl+Z undoes it true
 a long right-click opens the tool ring 8
 Pointer offers Select, Pan, Lasso

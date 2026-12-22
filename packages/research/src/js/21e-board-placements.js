@@ -1,8 +1,8 @@
 /* ---------- board writes keep placements (spec/36) ----------
  Each board change that adds, moves or deletes an element also adds or drops its placements.
  It happens in the same change, so one Undo takes both back. A change to which boards a page shows does the same for
- the elements on those boards. A workspace is set up on its own the first time it opens. The element menu splits
- Remove from this page, which keeps the element, from Delete everywhere. */
+ the elements on those boards. A workspace is set up on its own the first time it opens. An element's
+ menu takes it off the page and keeps it (89ze). The panel deletes it everywhere (89zs). */
 var PLF = { auto: {} };
 
 /* a collection as it stands after a change: st holds each touched record's state after it */
@@ -285,7 +285,7 @@ function plfAuto(tid, force) {
   });
 }
 
-/* ---------- Remove from this page, or Delete everywhere ---------- */
+/* ---------- taking an item off a page ---------- */
 /* An item brought onto this board by hand can leave it. The main board and filtered boards show every match. */
 function plfOwnBoard(id, c) {
   if (!c || c.cid === 'main' || c.view) return false;
@@ -299,13 +299,6 @@ function plfOwnBoard(id, c) {
     })
   );
 }
-function plfPageCount(id) {
-  var seen = {};
-  placementsOf(id).forEach(function (p) {
-    seen[p.page] = 1;
-  });
-  return Object.keys(seen).length;
-}
 function plfDone(label, msg, log) {
   WS.last = { label: label, log: log };
   toastUndo(msg, function () {
@@ -314,75 +307,38 @@ function plfDone(label, msg, log) {
   render();
   return log;
 }
-/* the item stays in the workspace and on every other board */
+/* the item stays in the workspace and on every other page */
 function plfRemove(id, c) {
-  var l = layOf(id, c);
-  if (!l) return Promise.resolve([]);
-  var many = plfPageCount(id) > 1,
-    label = many ? 'Remove from this canvas' : 'Remove from this page';
+  var cids = offCids(id, c),
+    lays = LY.filter(function (l) {
+      return l.item === id && cids.indexOf(l.container || 'main') >= 0;
+    }),
+    where = uiPage() ? 'page' : 'canvas';
+  if (!lays.length) return Promise.resolve([]);
   delete S.tmpPos[lkey(id, c)];
-  return runOps(dropOps([{ k: 'lay', o: l }]), label)
+  return runOps(
+    dropOps(
+      lays.map(function (l) {
+        return { k: 'lay', o: l };
+      }),
+    ).concat(groupLeaveOps([id], cids), offPlaceOps(id, cids)),
+    offLabel(),
+  )
     .then(function (log) {
+      S.sel = '';
       bev('You removed ' + nameCode(itemById(id)) + ' from canvas "' + cName(c.cid) + '"');
-      return plfDone(label, 'Removed from the canvas. It stays in the workspace.', log);
+      return plfDone(offLabel(), 'Taken off this ' + where + '. It stays in Pages and elements.', log);
     })
     .catch(handleErr);
 }
-/* the item, its relationships, its board positions and its placements go as one change with one Undo */
-function plfDeleteAll(id) {
-  var it = itemById(id);
-  if (!it) return Promise.resolve([]);
-  var list = [{ k: 'items', o: it }];
-  (S.rels || []).forEach(function (r) {
-    if (r.from === id || r.to === id) list.push({ k: 'rels', o: r });
-  });
-  (S.lay || []).forEach(function (l) {
-    if (l.item === id) list.push({ k: 'lay', o: l });
-  });
-  var label = 'Delete everywhere';
-  return runOps(dropOps(list), label).then(function (log) {
-    S.sel = '';
-    bev('You deleted ' + nameCode(it) + ' everywhere');
-    return plfDone(label, 'Deleted everywhere. You can also restore it from the recycle bin.', log);
-  });
-}
-function plfDeleteAsk(id) {
-  var it = itemById(id);
-  if (!it) return;
-  askConfirm(
-    'Delete everywhere',
-    'Delete "' + trunc(it.name || '', 80) + '" from every page and canvas, with its relationships?',
-    'Delete',
-    function () {
-      return plfDeleteAll(id);
-    },
-  );
-}
-var plfActs = uiActs;
-uiActs = function (id, c) {
-  var A = plfActs.apply(this, arguments),
-    b = boxOf(id, c);
-  if (b && b.kind === 'item') {
-    if (plfOwnBoard(id, c))
-      A.del = uiAct('delete', plfPageCount(id) > 1 ? 'Remove from this canvas' : 'Remove from this page', function () {
-        uiMenuClose();
-        plfRemove(id, c);
-      });
-    A.extra = (A.extra || []).concat([
-      uiAct(
-        'delete',
-        'Delete everywhere',
-        function () {
-          uiMenuClose();
-          plfDeleteAsk(id);
-        },
-        { danger: true },
-      ),
-    ]);
-  } else if (A.del && plfPageCount(id) > 1) A.del.label = 'Delete everywhere';
-  return A;
-};
 
 /* the mock runtime's scenarios reach the follow-up steps and the actions */
 if (window.__calls && window.__store)
-  window.__plf = { ops: plfOps, auto: plfAuto, acts: uiActs, remove: plfRemove, deleteAll: plfDeleteAll };
+  window.__plf = {
+    ops: plfOps,
+    auto: plfAuto,
+    acts: function (id, c) {
+      return uiActs(id, c);
+    },
+    remove: plfRemove,
+  };

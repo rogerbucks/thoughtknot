@@ -59,7 +59,6 @@ function boardBar(c,svg){
   tb('Fit','Fit everything on screen',!!S.fit,function(){S.fit=!S.fit;render()},1),
   tb('100%','Actual size',false,function(){S.fit=false;setZoom(1)}),
   h('span',{class:'bsep'}),
-  S.multi.length?tb('Hide '+S.multi.length,'Hide the picked boxes from your view (nothing is deleted)',false,function(){var ids=S.multi.slice();S.multi=[];saveBview(c,{hidden:bHiddenList(c).concat(ids.filter(function(i){return !bHidden(c,i)}))}).then(function(){toastUndo('Hidden '+ids.length+' from your view.',function(){return saveBview(c,{hidden:bHiddenList(c).filter(function(i){return ids.indexOf(i)<0})})})})}):null,
   hid?tb(hid+' hidden, show','Show the boxes you hid on this canvas',false,function(){saveBview(c,{hidden:[]})}):null,
   tb('\u2013','Minimise the toolbar',false,function(){saveView({boardBar:'mini'})}));
 }

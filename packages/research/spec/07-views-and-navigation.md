@@ -36,7 +36,7 @@ A side bar (Navigator) shows on wide screens and as a drawer on narrow ones: fil
 
 **Context menu.** A menu of actions that fit what was pressed opens on right-click. On a canvas the right button is held for it ([40](40-canvas-feel.md)). On touch, a long-press of about half a second opens it. Lifting the finger then opens nothing else, however long it was held. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
 
-A box offers edit, connect, pick, comments, hide for me and copy text. A note can also be deleted. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
+A box offers edit, connect, pick, comments and copy text. A note can also be taken off its page. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 

@@ -160,11 +160,11 @@ drag is in [40](40-canvas-feel.md).
 ### Menus and rings
 
 **Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
-Edit, Highlight, Text colour, Link, Delete and More. On a desktop: Edit, Highlight, Text colour, Link, Comment, Status,
-Tags, Ask Claude, Details and More.
+Edit, Highlight, Text colour, Link, Remove from this page and More. On a desktop: Edit, Highlight, Text colour, Link, Comment, Status,
+Tags, Ask Claude, Details, Remove from this page and More.
 
 More opens the full action strip: Edit, Highlight, Text colour, Comment, Status, Tags, Details, Ask Claude and
-Delete. Actions other areas register for that kind of element follow, such as Derive a note or Hide for me.
+Remove from this page. A picture or a group frame has Delete there ([41](41-finding-things.md)). Actions other areas register for that kind of element follow, such as Derive a note or Copy text.
 
 Status and Highlight show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
 official, which opens Details. Only a person's Confirm marks an item official.

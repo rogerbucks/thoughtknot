@@ -1,5 +1,5 @@
 // spec/36 migration step 2, part 2. Board writes keep placements in step in the same change. Moving a note or
-// changing a page's boards moves its placements. Remove from this page keeps the item; Delete everywhere does not.
+// changing a page's boards moves its placements. Remove from this page keeps the item; deleting it for good does not.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
@@ -68,7 +68,7 @@ const fs = require('fs');
   );
   await until(() => (__store.placements || {})['pl-bp1-bi2']);
   console.log('item placed', await show());
-  // 6. the element menu: Remove from this page for an item on its own board, Delete everywhere under More
+  // 6. the element menu: Remove for an item brought onto this board and for a note, and no other delete
   const acts = (id, cid) =>
     p.evaluate(
       ([id, cid]) => {
@@ -86,11 +86,11 @@ const fs = require('fs');
   await p.evaluate(() => __gw.undo());
   await until(() => (__store.placements || {})['pl-bp1-bi1']);
   console.log('remove undone', await show());
-  // 8. Delete everywhere takes the item, its position and its placements as one change; Undo restores all
-  await p.evaluate(() => __plf.deleteAll('bi2'));
+  // 8. Deleting for good, from the panel, takes the item, its position and its placements as one change; Undo restores all
+  await p.evaluate(() => __bdel.run('bi2'));
   await until(() => !__store.items.bi2);
   console.log('deleted', await p.evaluate(() => !!__store.layout.t1_bc2_bi2), await show());
-  await p.evaluate(() => __gw.undo());
+  await p.click('#toast button');
   await until(() => __store.items.bi2 && (__store.placements || {})['pl-bp2-bi2']);
   console.log('delete undone', await p.evaluate(() => !!__store.layout.t1_bc2_bi2), await show());
   // 9. deleting one board position alone drops its placements

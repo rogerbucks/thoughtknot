@@ -31,7 +31,7 @@ covers: "The interactive canvas: notes, links, groups, tidy, follow mode, box si
 - **Toolbar** above the board: Select, Lasso, Pan, Zoom out, the zoom level, Zoom in, Fit, 100% and Minimise. Zoom steps: 10, 25, 33, 50, 67, 80, 100, 125, 150, 200, 300 and 400%. Fit shows every box. Minimise folds the bar to one button; the choice is a user setting (`boardBar`).
 - **Select** (default tool): dragging on empty space picks every box the rectangle touches. **Lasso**: drawing around boxes picks every box whose centre is inside the shape. Shift, Cmd or Ctrl adds to what is already picked. Shift-click still picks one box at a time. The freehand pointer capture (`freehand()`) is shared with freehand drawing.
 - **Pan**: dragging moves the view around the board.
-- **Hide**: with boxes picked, Hide takes them out of your own view of that board; links to them are hidden too. "N hidden, show" brings them all back; Undo works right after. Nothing is deleted and other people still see them. Saved per person and per board in user settings (`boardView`).
+- **Hide** is gone from the canvas: take a box off the page instead ([41](41-finding-things.md)). "N hidden, show" still brings back boxes hidden before.
 - **Links**: double-click a board link, or focus it and press Enter, to edit its label. The same dialog can **split** the link: a new note goes in the middle with the given text, and two links (from, note) and (note, to) keep the label; the old link is removed. The split runs as one journaled change and has Undo. Relationships between items keep their verbs from the data model and are edited in Master data.
 
 ## Images and SVG pictures

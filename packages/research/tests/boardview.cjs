@@ -79,19 +79,7 @@ const fs = require('fs');
       [...document.querySelectorAll('svg.board .msel')].map((g) => g.getAttribute('data-id')).join(','),
     ),
   );
-  await p.click('.bbar button:has-text("Hide 1")');
-  await settle(p);
-  console.log(
-    'hidden from view',
-    await p.evaluate(() => !document.querySelector('svg.board .drag[data-id="i3"]')),
-    'data kept',
-    await p.evaluate(() => !!__store.items.i3),
-    'show button',
-    await p.textContent('.bbar button:has-text("hidden")'),
-  );
-  await p.click('.bbar button:has-text("hidden, show")');
-  await settle(p);
-  console.log('shown again', await p.evaluate(() => !!document.querySelector('svg.board .drag[data-id="i3"]')));
+  console.log('offers to hide', await p.locator('.bbar button:has-text("Hide")').count());
   await p.click('.bbar button[aria-label="Zoom out"]');
   await settle(p);
   console.log(

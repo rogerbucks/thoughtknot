@@ -144,7 +144,7 @@ const fs = require('fs');
   console.log('the panel says', await p.$eval('#tkSide [data-el="b"] .tk-brsub', (e) => e.textContent));
 
   // ---------- taking it off one page ----------
-  await menu(p, 'Remove from this canvas');
+  await menu(p, 'Remove from this page');
   await p.waitForFunction(() => __store.boardels.b.container === 'c0');
   console.log(
     'off its home, the other page keeps it:',
@@ -167,9 +167,10 @@ const fs = require('fs');
   console.log('Delete takes it off this page only:', await p.evaluate(() => __store.boardels.b.container));
   await undo(p);
   await p.waitForSelector('#view .drag[data-id="b"]');
-  await menu(p, 'Delete everywhere');
-  console.log('asks', await p.$eval('#dlg p', (e) => e.textContent));
-  await p.click('#dlg .btn.danger, #dlg .btn.primary');
+  await p.click('#tkSide [data-el="b"] [aria-label^="More for"]');
+  await p.waitForSelector('#tkBrMenu:popover-open');
+  console.log('the row menu', await p.$eval('#tkBrMenu', (e) => e.innerText.trim().replace(/\s*\n\s*/g, ' | ')));
+  await p.click('#tkBrMenu .tk-danger');
   await p.waitForFunction(() => !__store.boardels.b);
   await settle(p);
   console.log('deleted:', await state(p));

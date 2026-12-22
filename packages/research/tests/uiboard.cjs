@@ -127,13 +127,20 @@ const fs = require('fs');
   await p.click('#tkElMenu [aria-label="More actions"]');
   await p.waitForSelector('#tkStrip[data-key="actions"]');
   console.log('More actions opens the action strip', await labels(p, '#tkStrip .tk-chip'));
-  await p.click('#tkStrip [aria-label="Delete"]');
-  await p.waitForFunction(() => !__store.boardels.n2);
-  console.log('Delete never asks', await p.evaluate(() => !document.querySelector('dialog[open]')));
-  console.log('the note and its link are gone', !(await p.evaluate(() => !!__store.boardels.l1)));
+  await p.click('#tkStrip [aria-label="Remove from this page"]');
+  await p.waitForFunction(() => __store.boardels.n2.container === 'main');
+  await settle(p);
+  console.log('Remove never asks', await p.evaluate(() => !document.querySelector('dialog[open]')));
+  console.log(
+    'its link is kept',
+    await p.evaluate(() => !!__store.boardels.l1),
+    'drawn',
+    await p.$$eval('#view .bedge', (x) => x.length),
+  );
   console.log('message', await p.$eval('#toast', (e) => e.textContent));
   await p.click('#toast button');
-  await p.waitForFunction(() => !!__store.boardels.n2 && !!__store.boardels.l1);
+  await p.waitForFunction(() => __store.boardels.n2.container !== 'main');
+  await settle(p);
   console.log('Undo brings back the note and its link', (await links(p)) === 1);
   // long-press: the tool ring on empty space, the note ring on a note
   bd = await board(p);
@@ -275,10 +282,10 @@ const fs = require('fs');
   await p.mouse.click(n2.left + 30, n2.top + 20);
   await p.waitForFunction(() => /-sn2/.test(location.hash));
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => !__store.boardels.n2);
-  console.log('the Delete key deletes the selected note', true);
+  await p.waitForFunction(() => __store.boardels.n2.container === 'main');
+  console.log('the Delete key takes the selected note off the page', true);
   await p.keyboard.press('Control+z');
-  await p.waitForFunction(() => !!__store.boardels.n2);
+  await p.waitForFunction(() => __store.boardels.n2.container !== 'main');
   console.log('Ctrl+Z undoes it', true);
   bd = await board(p);
   await p.mouse.move(bd.left + 900, bd.top + 400);

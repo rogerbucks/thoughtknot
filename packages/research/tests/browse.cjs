@@ -60,7 +60,7 @@ const fs = require('fs');
             s = e.querySelector('.tk-brsub'),
             end = e.querySelector('.tk-bradd[data-k^="add:"]')
               ? ' [+]'
-              : e.querySelector('.tk-brhere')
+              : e.querySelector('.tk-brhere, .tk-broff')
                 ? ' [here]'
                 : '';
           return (t ? t.textContent + ' (' + s.textContent + ')' : e.innerText.trim().replace(/\s+/g, ' ')) + end;

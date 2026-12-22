@@ -17,7 +17,11 @@ const fs = require('fs');
     p.on('console', (m) => {
       if (m.type() === 'error') errs.push(m.text());
     });
-    await p.addInitScript(() => localStorage.setItem('rb.guide', '1'));
+    await p.addInitScript(() => {
+      localStorage.setItem('rb.guide', '1');
+      if (!localStorage.getItem('rb.user'))
+        localStorage.setItem('rb.user', JSON.stringify({ boardView: { t1_c0: { hidden: ['d'] } } }));
+    });
     await p.goto('file://' + OUT + '/index.html#overview');
     if (touch) await p.waitForFunction(() => /^#overview-t/.test(location.hash) && !!document.querySelector('#tkTop'));
     else await loaded(p);
@@ -80,14 +84,6 @@ const fs = require('fs');
   // ---------- computer ----------
   let { ctx, p } = await start({ width: 1280, height: 800 }, false);
   console.log('view switch', await p.$$eval('#tkTop .tk-segbtn', (x) => x.map((e) => e.innerText.trim()).join(', ')));
-  const d = await p.$eval('#view .drag[data-id="d"] rect', (g) => {
-    const r = g.getBoundingClientRect();
-    return { x: r.left + 40, y: r.top + 12 };
-  });
-  await p.mouse.click(d.x, d.y);
-  await p.click('#tkElMenu [aria-label="More actions"]');
-  await p.click('#tkStrip [aria-label="Hide for me"]');
-  await p.waitForFunction(() => !document.querySelector('#view .drag[data-id="d"]'));
   await p.click('#tkTop [data-mode="document"]');
   await p.waitForSelector('.tk-doc');
   console.log(await text(p));
