@@ -206,6 +206,15 @@ function askSheet(c) {
         h('b', { text: uiTitleOf(sel) }),
       ),
     );
+  else if (ASK.ink)
+    kids.push(
+      h(
+        'div',
+        { class: 'tk-about' },
+        h('span', { class: 'tk-mute', text: 'About: ' }),
+        h('b', { text: 'your drawing' }),
+      ),
+    );
   askWhere(c, kids);
   if (ASK.busy) askBusyView(c, kids);
   else if (ASK.plan) askPlanView(c, kids);
@@ -231,12 +240,12 @@ function drawTool(t) {
   INK.cols[col] = col;
   S.ink.col = col;
   S.ink.erase = t === 'eraser';
-  INK.w = t === 'hl' ? 14 : 3;
+  INK.w = inkSize(t);
   render();
 }
-/* Pen or Highlighter: the first press takes it up, and a press on the one in hand opens its colours */
+/* the first press takes a tool up, and a press on the one in hand opens its colours, or the eraser's sizes */
 function drawPick(t, btn) {
-  if (DRAW.tool === t) drawColours(btn);
+  if (DRAW.tool === t) (t === 'eraser' ? inkSizes : drawColours)(btn);
   else drawTool(t);
 }
 function drawColours(btn) {
@@ -247,6 +256,9 @@ function drawEnter(c, tool) {
     drawDone(c);
     return;
   }
+  /* a canvas that fits itself to what is on it would move after a stroke outside that, so the view is held as it is */
+  var v = S.fit && cvFirst();
+  if (v) cvZoomAt(1 / svgScale(v.svg));
   S.ink = { cid: c.cid, col: uiColGet('pen'), erase: false };
   DRAW.start = now();
   DRAW.c = c;
@@ -282,8 +294,7 @@ function drawBar(c) {
         pressed: DRAW.tool === t,
         bar: t === 'eraser' ? null : uiColGet(t),
         onclick: function () {
-          if (t === 'eraser') drawTool(t);
-          else drawPick(t, this);
+          drawPick(t, this);
         },
       });
     };
@@ -325,6 +336,7 @@ function drawBar(c) {
         drawColours(this);
       },
     }),
+    inkSizeBtn(),
     h('span', { class: 'tk-docksep' }),
     ibtn({
       icon: 'undo',

@@ -206,14 +206,19 @@ function askRun(req, c) {
   ASK.c = c;
   ASK.topic = T.id;
   askSheet(c);
-  S.sample(
-    [
-      {
-        role: 'user',
-        content: askPrompt(req, sel ? (sel.kind === 'item' ? 'item ' + sel.o.id : 'note ' + sel.o.id) : '', c),
-      },
-    ],
-    { modelTier: 'default', cache: false },
+  var words = askPrompt(req, sel ? (sel.kind === 'item' ? 'item ' + sel.o.id : 'note ' + sel.o.id) : '', c),
+    how = { modelTier: 'default', cache: false },
+    ink = ASK.ink;
+  /* asked about ink: Claude gets a picture of it beside the question */
+  (ink
+    ? inkPicture(ink.c, { shapes: [], free: [], links: [] }, ink.ids).then(function (blob) {
+        if (!blob) throw new Error('The drawing is no longer there.');
+        return S.sample(
+          words + '\n\nThe picture is a drawing on this canvas. The request is about it.',
+          Object.assign({ images: [blob] }, how),
+        );
+      })
+    : S.sample([{ role: 'user', content: words }], how)
   )
     .then(function (res) {
       /* stopped, or a newer request took its place */
@@ -276,6 +281,7 @@ function uiAskOpen(id) {
     return;
   }
   ASK.about = id || S.sel || '';
+  if (!INKP.ids.length) ASK.ink = null;
   if (!bd) {
     uiPalette('');
     return;

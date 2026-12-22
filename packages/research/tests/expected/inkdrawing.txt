@@ -1,0 +1,20 @@
+looked at and closed: no drawing
+described: Decision point | Shows where we can stop | Asked for at the review | not checked | 2 strokes | 0 comments
+undone: no drawing
+commented on: Drawing 1 |  |  | not checked | 2 strokes | 1 comments
+boxes for it on the canvas: 0
+in the document: 1 with 2 strokes
+one click takes all of it: 2
+ink deleted, kept for its comment: Drawing 1 |  |  | not checked | 0 strokes | 1 comments
+implied: n3 to n1 (You drew a line between these)
+nothing was linked by itself: {}
+Claude is told: {"marks":{"note":"Marks the person drew by hand. Drawn, not checked.","marks":["drew an arrow from \"Move the data\" to \"Sign the contract\""]},"implies":{"note":"Drawn, not checked: links that the ink suggests and nobody has made. Never treat one as a fact.","links":["Move the data points to Sign the contract"]},"drawings":false}
+turned down: none
+undone: n3 to n1 (You drew a line between these)
+accepted: n3 to n1 by you | still implied: none
+undone: no link
+shapes: Convert: make 3 notes
+made: ellipse, triangle, diamond
+errors none
+phone, about this ink fits: true
+errors none

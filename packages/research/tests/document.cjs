@@ -99,7 +99,7 @@ const fs = require('fs');
     ),
   );
   console.log('picture', await p.$eval('.tk-docpic svg', (e) => e.getAttribute('aria-label')));
-  console.log('no board tools here', (await p.$$('#tkDock')).length);
+  console.log('the pen is the only tool here', (await p.$$('#tkDock #tkDockDraw')).length);
   await p.hover('.tk-docel[data-id="b"]');
   await p.click('.tk-docel[data-id="b"] .tk-docedit');
   await p.click('#dlg .inl.rich');

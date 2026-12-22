@@ -39,6 +39,8 @@ function bgDown(svg,e,c){
  function(pts){shape.remove();S.dragging=false;if(pts.length<3){render();return}S.skipClick=true;
   var a=pts[0],b=pts[pts.length-1],x0=Math.min(a.x,b.x),x1=Math.max(a.x,b.x),y0=Math.min(a.y,b.y),y1=Math.max(a.y,b.y);
   var hit=boardBoxes(c).filter(function(q){if(bHidden(c,q.o.id))return false;var cx=q.x+q.w/2,cy=q.y+q.h/2;return tool==='lasso'?inPoly(cx,cy,pts):(q.x<x1&&q.x+q.w>x0&&q.y<y1&&q.y+q.h>y0)}).map(function(q){return q.o.id});
+  /* round ink alone, it picks those strokes; boxes come first when there are any (88o) */
+  if(!hit.length&&!(add&&S.multi.length)&&inkCaught(c,function(x,y){return tool==='lasso'?inPoly(x,y,pts):x>=x0&&x<=x1&&y>=y0&&y<=y1},add))return;
   S.multi=add?S.multi.concat(hit.filter(function(id){return S.multi.indexOf(id)<0})):hit;S.sel='';render()});
 }
 /* the toolbar over the board; minimised to one button when the person wants the space */

@@ -1,0 +1,125 @@
+/* ink in every view (spec/52): the layer over a view, the dot for ink from another view, and the picture to draw on */
+#view:has(> .inkover) {
+  position: relative;
+}
+.inkover {
+  position: absolute;
+  inset: 0 0 auto 0;
+  pointer-events: none;
+}
+.inkover .inksheet {
+  display: block;
+  overflow: visible;
+}
+/* black ink is shown light on a dark page, and stays black on a picture */
+:root[data-theme='dark'] {
+  --inkblack: #e6e6ea;
+  --inkblend: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --inkblack: #e6e6ea;
+    --inkblend: normal;
+  }
+}
+.inkover .inksheet {
+  mix-blend-mode: var(--inkblend, multiply);
+}
+:is(svg.board, .inksheet, .inksmall) :is(path.ink:not(.onpic), pattern path)[stroke='#1C1C1E'] {
+  stroke: var(--inkblack, #1c1c1e);
+}
+:is(svg.board, .inksheet, .inksmall) :is(path.ink:not(.onpic), pattern rect)[fill='#1C1C1E'] {
+  fill: var(--inkblack, #1c1c1e);
+}
+#tkPic .inksheet path.ink[stroke='#1C1C1E'],
+svg.board .inkpic path.ink[stroke='#1C1C1E'] {
+  stroke: #1c1c1e;
+}
+#tkPic .inksheet path.ink[fill='#1C1C1E'],
+svg.board .inkpic path.ink[fill='#1C1C1E'] {
+  fill: #1c1c1e;
+}
+.inkover .inksheet path.onwords {
+  stroke-linecap: butt;
+}
+svg.board .inkaway {
+  fill: var(--tk-accent, #4338ca);
+  stroke: var(--tk-surface, #fff);
+  stroke-width: 2;
+}
+.inkover .inksheet.inking {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+}
+.inkover .inkdot {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.inkover .inkdot i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--tk-accent);
+  box-shadow: 0 0 0 2px var(--tk-surface);
+}
+#tkPic {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  background: var(--tk-ground);
+  color: var(--tk-ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-family: var(--tk-font);
+}
+#tkPic .tk-pichead {
+  width: 100%;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+#tkPicBody {
+  position: relative;
+  flex: none;
+}
+#tkPicBody > svg {
+  display: block;
+}
+@media (pointer: coarse) {
+  .inkover .inkdot {
+    width: 44px;
+    height: 44px;
+    margin: -10px;
+  }
+}
+.inkabout {
+  display: grid;
+  gap: 12px;
+}
+.inkabout .inkthumb {
+  display: flex;
+  justify-content: center;
+  padding: 12px;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-ctl);
+  background: var(--tk-ground);
+}
+.inksmall {
+  max-width: 100%;
+  height: auto;
+}
