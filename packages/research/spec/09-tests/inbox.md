@@ -1,0 +1,6 @@
+- an old Scratch area and captures in two workspaces move into the Inbox after a backup, keeping the workspace each is for
+- a second pass changes nothing
+- the Capture badge counts the waiting thought and the notes not filed yet
+- Capture opens the Inbox workspace; each card says which workspace it is for; Change workspace… with Undo
+- a new thought from a workspace lands in the Inbox, for that workspace, with its to-do there
+- the element menu on an Inbox note offers File into…

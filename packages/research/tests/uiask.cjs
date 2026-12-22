@@ -87,10 +87,9 @@ const fs = require('fs');
     'the old Tools switch is gone',
     await p.evaluate(() => [...document.querySelectorAll('#cfMore, .cf-toolbtn')].every((e) => !e.offsetWidth)),
   );
-  // empty canvas far from the notes still takes a click
-  await p.mouse.click(1100, 640);
+  await p.keyboard.press('n');
   await p.waitForSelector('#view .drag.editing');
-  console.log('a click on far empty canvas adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
+  console.log('N adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
   await p.waitForSelector('#view [contenteditable="true"]');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('#view svg.board .drag').length === 3);
