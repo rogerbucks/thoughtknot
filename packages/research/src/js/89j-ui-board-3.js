@@ -197,6 +197,7 @@ function uiToolChips() {
       icon: t[2],
       label: t[1],
       key: t[3],
+      bar: id === 'draw' ? uiColGet('pen') : null,
       pressed:
         id === 'pan' || id === 'lasso'
           ? S.btool === id

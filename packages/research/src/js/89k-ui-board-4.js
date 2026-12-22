@@ -76,6 +76,7 @@ function uiDock() {
       icon: 'draw',
       label: 'Draw',
       key: 'P',
+      bar: uiColGet('pen'),
       id: 'tkDockDraw',
       onclick: function () {
         UI.draw(c, 'pen');
