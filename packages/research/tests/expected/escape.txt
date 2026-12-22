@@ -9,7 +9,7 @@ Pointer: Pan | Pointer: Select
 Pointer: Lasso | Pointer: Select
 Draw false | asks Turn your sketch into notes and links?
 the stroke is kept 1
-tooltip Draw (P) | name Draw | second one from the browser false
-a key hides it true Draw (P)
+tooltip Draw (P): black | name Draw | second one from the browser false
+a key hides it true Draw (P): black
 it shows on keyboard focus
 errors none
