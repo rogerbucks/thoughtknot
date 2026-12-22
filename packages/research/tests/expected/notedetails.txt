@@ -1,0 +1,24 @@
+details wait 0
+details show 3
+typed ["Budget for the review//you","-","-"]
+filled in ["Budget for the review//you","Exceptions have no owner//claude","A sketch of the approval flow/START > CHECK/claude"] | Claude described 2 pieces. Not checked.
+only the empty ones were sent true
+marked ["Not checked","Not checked"]
+checked A sketch of the approval flow/START > CHECK/claude ok
+undone A sketch of the approval flow/START > CHECK/claude
+Claude and search read them true true true
+find exceptions ["faded","found","faded"] 1 found | details open 0
+find approval ["faded","faded","found"] 1 found | details open 1
+find zebra ["faded","faded","faded"] Not in this note | details open 0
+Enter goes on [ 'Text' ]
+Escape ends it 0 | open true
+summary text claude Exceptions need an owner. - Ask Finance | Summary made. Not checked. | ["Text|","Recording 1|","Picture|","Summary|"]
+up to date true
+says the note changed true
+made again in place 4 text claude Exceptions need an owner. - Ask Finance - Ask Legal
+undone text claude Exceptions need an owner. - Ask Finance
+a summary you changed stays you, claude
+a failure adds nothing 5 | No summary: Claude is busy.
+phone fits true | Claude is not offered true
+Claude is not available here, so there is no summary.
+errors []

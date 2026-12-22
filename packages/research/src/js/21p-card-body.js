@@ -7,6 +7,19 @@
  and its block keeps its address and points at that part. */
 var CARD = { max: 200, head: 200, text: 20000 };
 var CARD_NOTE = '@note';
+/* More kinds of block, such as a voice recording. A module adds one with cardKind(name, {check, text, edit}).
+ check refuses a bad block before a save. text gives its words. edit draws it in the card editor. */
+var CARD_KINDS = {};
+function cardKind(t, o) {
+  CARD_KINDS[t] = o;
+}
+/* A block added while talking keeps when: {tl, t}. tl is the recording's block in the same card, so a copy of the
+ card keeps its timing, and t is seconds from its start. */
+function cardCheckCue(q) {
+  if (q == null) return;
+  if (typeof q !== 'object' || !/^b[0-9a-z]{1,12}$/.test(q.tl || '') || typeof q.t !== 'number' || !(q.t >= 0))
+    throw IntegrityError('A time names its recording and a number of seconds.');
+}
 
 /* the field list of a card's kind, plus its general notes */
 function cardFields(r) {
@@ -51,6 +64,7 @@ function cardCheckBlock(b, seen) {
   if (!b || typeof b !== 'object' || !/^b[0-9a-z]{1,12}$/.test(b.id || '') || seen[b.id])
     throw IntegrityError('Each block needs its own id.');
   seen[b.id] = 1;
+  cardCheckCue(b.cue);
   if (b.t === 'heading') {
     if (typeof b.text !== 'string' || b.text.length > CARD.head)
       throw IntegrityError('A heading has up to ' + CARD.head + ' characters.');
@@ -62,7 +76,8 @@ function cardCheckBlock(b, seen) {
     if (typeof b.f !== 'string' || !b.f || b.f.length > 60) throw IntegrityError('A field block names its field.');
   } else if (b.t === 'el') {
     if (typeof b.e !== 'string' || !b.e) throw IntegrityError('An element block names its element.');
-  } else throw IntegrityError('A block is a field, a heading or text.');
+  } else if (CARD_KINDS[b.t]) CARD_KINDS[b.t].check(b);
+  else throw IntegrityError('A block is a field, a heading or text.');
 }
 gw.guard(function (w) {
   if (w.kind === 'del' || (w.c !== 'items' && w.c !== 'boardels')) return;
@@ -183,7 +198,7 @@ function cardPromote(id, bid) {
   if (b.t !== 'heading' && b.t !== 'text') return Promise.reject(new Error('Only a heading or text can do that.'));
   var p = elmPartRec(id, b.text || 'Untitled');
   if (!p) return Promise.reject(new Error('That card is gone.'));
-  body[i] = { id: bid, t: 'el', e: p.id };
+  body[i] = Object.assign({ id: bid, t: 'el', e: p.id }, b.cue ? { cue: b.cue } : {});
   var label = 'Make it an element',
     ops = [opNew(gwKey(p.c), p.rec.topic, p.id, p.rec), opUpd(gwKey(c), r, { body: body })];
   return gw.run(ops, label, CARD_HOW).then(function (log) {
@@ -191,20 +206,28 @@ function cardPromote(id, bid) {
     return log;
   });
 }
+/* what a block's words are read as; a module adds what is known about the block */
+function cardWords(b, text) {
+  return text;
+}
 /* the body as plain text, for search, Document and export */
 function cardText(id) {
   var r = partRec(id);
+  var words = function (b) {
+    if (b.t === 'heading') return (b.level === 1 ? '# ' : '## ') + b.text;
+    if (b.t === 'text') return b.text;
+    if (CARD_KINDS[b.t]) return CARD_KINDS[b.t].text(b);
+    if (b.t === 'el') {
+      var e = elmOf(b.e);
+      return e ? e.text : '';
+    }
+    var f = cardField(r, b.f),
+      v = cardValue(r, f);
+    return f && v !== '' ? f.label + ': ' + (v === true ? 'yes' : v === false ? 'no' : v) : '';
+  };
   return cardBody(id)
     .map(function (b) {
-      if (b.t === 'heading') return (b.level === 1 ? '# ' : '## ') + b.text;
-      if (b.t === 'text') return b.text;
-      if (b.t === 'el') {
-        var e = elmOf(b.e);
-        return e ? e.text : '';
-      }
-      var f = cardField(r, b.f),
-        v = cardValue(r, f);
-      return f && v !== '' ? f.label + ': ' + (v === true ? 'yes' : v === false ? 'no' : v) : '';
+      return cardWords(b, words(b));
     })
     .filter(Boolean)
     .join('\n\n');

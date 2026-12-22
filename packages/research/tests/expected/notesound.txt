@@ -1,0 +1,24 @@
+off at first false
+switched on true | The sound is kept too when you talk. Only you can play it.
+kept 2 phrases, 20 s | sound 1 part, 20 s | true
+stored 1 part, in the private store only true
+at 0:07 [["Nobody owns the exceptions.","Text"],["So the review is late.","Text"]] | 0:07
+a piece’s own moment [["So the review is late.","Text"],[]]
+the whole note [[],[]]
+plays
+ended [[],[]] | false
+two recordings ["Recording 1|","Text|At 0:06 in Recording 1","Text|At 0:14 in Recording 1","Recording 2|"]
+moved to recording 1 at 10 | Appears at 0:10.
+other recording recording 2 at 0
+pressed a time recording 1 at 12 | Appears at 0:12.
+undone recording 2 at 0
+no recording none | No longer tied to a timeline.
+closed true
+sound deleted true 2 phrases | Sound deleted. The words stay. | parts left 2
+undone true
+in use, a year on 2
+unused: day 1 2 | day 20 2 | day 32 1
+cut off, then found again 1 recording with sound
+refused The microphone is not allowed here, so there is no sound. Recording kept. | on false | Only words now.
+sound without words true 0 phrases | phone fits true
+page errors 0

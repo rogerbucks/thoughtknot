@@ -1,0 +1,15 @@
+/* A sketch inside a note (spec/47) */
+.tk-skbox{display:flex;flex-direction:column;gap:var(--tk-s2)}
+.tk-skbox .tk-sk{order:-1}
+svg.tk-sk{display:block;width:100%;height:auto;border:1px solid var(--tk-border);border-radius:var(--tk-r-ctl);background:var(--tk-field)}
+svg.tk-sk.inking{touch-action:none;cursor:crosshair;border-color:var(--tk-accent)}
+.tk-doctext svg.tk-sk{max-width:480px;margin:var(--tk-s2) 0}
+.tk-skbar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--tk-s1)}
+.tk-skcol{width:32px;height:32px;padding:0;border:0;background:none;display:grid;place-items:center;cursor:pointer}
+.tk-skcol::before{content:"";width:18px;height:18px;border-radius:50%;background:currentColor;box-shadow:0 0 0 2px var(--tk-surface),0 0 0 3px var(--tk-border)}
+.tk-skcol[aria-pressed="true"]::before{box-shadow:0 0 0 2px var(--tk-surface),0 0 0 4px var(--tk-accent)}
+body.tk-phone .tk-skcol{width:44px;height:44px}
+/* in a replay, a stroke that comes later is only a trace */
+.tk-sk path.ink{transition:opacity .15s}
+.tk-sk path.ink.tk-tllater{opacity:.12}
+@media (prefers-reduced-motion:reduce){.tk-sk path.ink{transition:none}}

@@ -157,7 +157,7 @@ function inlineEdit(svg,id,c){
 }
 function copyBox(b,x,y,c){
  var warn='Copied. The copy is marked not checked and can drift from the original (standard section 19).';
- if(b.kind==='note'){var n=b.o,id=uid(),o={topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:n.text,x:x,y:y,by:'you',copyOf:n.id,createdAt:now()};if(n.w)o.w=n.w;if(n.h)o.h=n.h;var lid=uid();
+ if(b.kind==='note'){var n=b.o,id=uid(),o={topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:n.text,x:x,y:y,by:'you',copyOf:n.id,createdAt:now()};if(n.w)o.w=n.w;if(n.h)o.h=n.h;if(n.body)o.body=copyBare(n).body;var lid=uid();
   return put('boardels',id,o).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:n.id,label:'copy of',by:'you',createdAt:now()})}).then(function(){bev('You copied a note (note '+id+')');toastUndo(warn,function(){return del('boardels',lid).then(function(){return del('boardels',id)})})})}
  if(b.kind==='item')return copyItem(b.o,c,{x:x,y:y}).then(function(r){toastUndo(warn,r.undo)});
  return Promise.resolve();
