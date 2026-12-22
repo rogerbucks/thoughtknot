@@ -114,8 +114,12 @@ function docCanvas(pg, c) {
   D.blocks.forEach(function (b, i) {
     var gid = b.g ? b.g.id : '';
     if (b.g) box.append(docHead('h3', b.g.label || 'Group', docGroupMove(pg, c, gid, i, D.blocks.length), gid));
-    b.els.forEach(function (e) {
-      box.append(docEl(e, { pg: pg, c: c, ctx: D.ctx, g: gid }));
+    var draw1 = function (e) {
+      return docEl(e, { pg: pg, c: c, ctx: D.ctx, g: gid });
+    };
+    /* a template's parts get their headings in Document (89zzd) */
+    (b.g ? docInGroup(b.g, b.els, draw1) : b.els.map(draw1)).forEach(function (n) {
+      box.append(n);
     });
   });
   if (!D.size) box.append(h('p', { class: 'empty', text: 'Nothing here yet.' }));
