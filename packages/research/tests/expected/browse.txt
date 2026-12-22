@@ -1,0 +1,31 @@
+closed at first true
+the rail opens it true typing goes to tkSideQ
+Pages 2 | Ideas | Details | Notes 2 | A bold idea (On this canvas) [here] | Elsewhere (On Details) [+] | Frameworks and sources 2 | NIST CSF (CSF) (F1 · On this canvas) [here] | ISO 27001 (F2 · Not on a page yet) [+] | Terms 12 | Term 3 (T3 · Not on a page yet) [+] | Term 4 (T4 · Not on a page yet) [+] | Term 5 (T5 · Not on a page yet) [+] | Term 6 (T6 · Not on a page yet) [+] | Term 7 (T7 · Not on a page yet) [+] | Term 8 (T8 · Not on a page yet) [+] | Term 9 (T9 · Not on a page yet) [+] | Term 10 (T10 · Not on a page yet) [+] | Show 4 more
+the canvas makes room true
+added t1_c0_i1, t1_c0_i2 in view true
+says Added "ISO 27001". It is the same item, not a copy.
+focus stays on its row e:i2
+the item is unchanged true
+undone t1_c0_i1
+dragging ISO 27001, over the canvas
+Escape drops nothing t1_c0_i1 panel still open true
+dropped where the pointer was true t1_c0_i1, t1_c0_i2
+parts wait inside 0
+Term 3 holds Term 5, Term 4
+went to #pages-tt1-pp2-sb in view true
+show more 14 items listed
+find "term 1": Terms 5 | Term 10 (T10 · Not on a page yet) [+] | Term 11 (T11 · Not on a page yet) [+] | Term 12 (T12 · Not on a page yet) [+] | Term 13 (T13 · Not on a page yet) [+] | Term 14 (T14 · Not on a page yet) [+]
+Nothing here matches "zzz".
+Escape empties the search true open true
+Escape again closes it true
+focus goes back to Pages and elements
+closed page 1 page listed
+new page inside Ideas Costs
+page menu Open, Rename…  (F2), New subpage, Derive a note…, Cut  (Ctrl+X), Copy  (Ctrl+C), Duplicate  (Ctrl+D), Move to…, Copy to…, Move up  (Alt+↑), Move down  (Alt+↓)
+remembered on a computer 1
+phone menu opens it true
+phone added t1_c0_i1, t1_c0_i2 seen above the panel true open true
+small targets 0 sideways false
+phone went to #pages-tt1-pp2-sb in view true closed true
+Tools opens it true
+errors none

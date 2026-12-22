@@ -3,4 +3,5 @@
 - Undo of an edit refuses once someone else edited the record since
 - Undo of a delete refuses once the record was made again
 - Undo of an edit refuses once the record was deleted since, so it does not come back
+- Opening a map for the first time gives its items places, and that is not an Undo step
 - No page errors

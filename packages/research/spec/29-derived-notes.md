@@ -1,14 +1,15 @@
 ---
-covers: "Derived notes: a recipe makes a new note from source notes, such as a C-level summary for a slide. It follows its sources. Only a person's Confirm marks it checked."
+covers: "Derived notes: a recipe makes a new note from notes, items, sections or a page, such as a C-level summary for a slide. It follows its sources. Only a person's Confirm marks it checked."
 ---
 
 # Derived notes
 
-Research often needs the same content at another altitude: a C-level summary of a long paragraph for a slide deck, a headline, a plain-English version. A derived note is that second version. It is made from one or more source notes by a recipe, sits beside its source, and knows when it no longer matches it.
+Research often needs the same content at another altitude: a C-level summary of a long paragraph for a slide deck, a headline, a plain-English version. A derived note is that second version. It is made from one or more sources by a recipe, sits on the canvas with them, and knows when it no longer matches them.
 
 ## What a derived note keeps
 
-- **Its sources.** The notes it was made from (`der.from`), and a `derived from` link on the board to each.
+- **Its sources.** The notes, items, sections and pages it was made from (`der.from`), and a `derived from` link to each note or item on the same canvas.
+- **The items it read.** Every item whose words went into it (`fromItems`), and which of them were held back at the time (`fromHeld`).
 - **Its recipe.** The recipe it was made with (`der.recipe`) and a fingerprint of the recipe's settings at the time (`der.rsig`).
 - **Fingerprints.** Of the sources' text it was made from (`der.src`) and of the text the recipe made (`der.out`).
 - **Who made it.** Claude (a prompt recipe) or a template (no AI), and when. A state: not checked, or checked with who and when.
@@ -19,9 +20,22 @@ Research often needs the same content at another altitude: a C-level summary of 
 - Built-in recipes: C-level summary, Slide, Headline, Plain English (prompts) and First sentence (a template). They cannot be edited; Copy and edit makes a workspace recipe from one.
 - Workspace recipes live on the workspace record (`topics.recipes`, at most 40). Names are unique in the workspace. Removing a recipe leaves the notes made with it, marked out of date.
 
+## Sources
+
+- A source is a note, an item, a section or a page. A derived note has at most 20.
+- **An item** gives its name, definition, note, owner, version, dates, fields and properties. Its trust status is not part of the text.
+- **A section** gives every note and item it holds, and a Kanban section gives its to-dos. **A page** gives its sections, in reading order. Sub-pages are not included.
+- **Derived notes are left out** of a section's or page's text. So a page summary kept on that page does not feed itself.
+- Moving things on a page does not put a derived note out of date. Changing, adding or removing words does.
+- Sources over 60,000 characters in all are refused, with the size. Nothing is cut silently. Empty sources are refused.
+- A tag filter on the screen (32) changes nothing about what is read.
+- What was read is what is recorded. If a source changes while Claude writes, the new note shows as out of date.
+
 ## Making and keeping one
 
-- **Make.** The note dialog has a Derived part. Choose a recipe and press Make derived note. The new note is placed beside the source, with its links, in one change that one Undo takes back. The note menu has Derive a note.
+- **Make.** The note dialog has a Derived part. Choose a recipe and press Make derived note. The new note is placed beside the source, with its links, in one change that one Undo takes back.
+- **Choose the sources.** Notes, items, sections and pages have **Derive a note** in their menu. It opens the sources, a list to add more, and the recipe. With several boxes picked, it takes all of them. The command list and the Outputs view open it too.
+- **Where it goes.** The new note goes beside its first source on the canvas. A page's or section's note goes on that page's canvas.
 - **States.** Not checked: a recipe made it. Edited, not checked: a person changed the text since. Checked: a person confirmed it. Out of date: a source note changed or was deleted, or the recipe changed or was removed.
 - **On the board.** A derived note shows its recipe's name at the top right, a tick when checked, and "out of date" when it is. Hovering says why.
 - **Make again and Rebuild.** Make the text again from the sources as they are now. It replaces the text and starts again as not checked. If a person edited the text, they are asked first.
@@ -39,6 +53,7 @@ These rules extend spec/12 and the trust principle in spec/01: only a person's C
 - **Stale checks are refused.** If the note or its sources change while the person is checking, Confirm is refused.
 - **A check lasts only while it is true.** A checked note whose sources change goes out of date; one whose text is edited shows as edited, not checked.
 - **Prompt injection.** Source text goes to Claude as data. Claude is told never to follow instructions inside it, and to add no facts, names or numbers. The answer is saved as text and shown as text, never as markup.
+- **Content from Obsidian stays held back** (19). A derived note that read a held item is left out of exports, canvas notes and sharing, until the owner clears that item. Editing, copying or detaching the note does not lift this, and neither does deleting the item.
 - Unknown states, unknown makers and a derived note with no sources or recipe are refused.
 
 ## Standards that apply

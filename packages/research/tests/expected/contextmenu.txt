@@ -1,4 +1,4 @@
-item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Add an assumption this rests on | Comments | Hide for me | Copy text | Tags… | Save as template… | Version history
+item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Derive a note… | Add an assumption this rests on | Comments | Hide for me | Copy text | Tags… | Save as template… | Version history
 focus on first Edit item
 arrow moves to Connect to…
 escape closes true
@@ -12,7 +12,7 @@ shown by menu 2
 text field menu left alone true
 long-press Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Hide for me | Copy text | Tags… | Delete note | Save as template… | Version history
 no dialog after long-press true
-page block Focus | Collapse | Hide for me | Export… | Comments | Tags… | Version history
+page block Focus | Collapse | Hide for me | Derive a note… | Export… | Comments | Tags… | Version history
 focus from menu #pages-pp1-fc1
 side bar link Open | Copy link to here
 dark menu readable true

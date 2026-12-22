@@ -10,9 +10,9 @@ no drop on itself Gamma, Alpha, Beta [Alpha (copy)]
 Alt+Down Alpha, Gamma, Beta [Alpha (copy)]
 cut and paste Alpha [Gamma], Beta [Alpha (copy)]
 Ctrl+Z Alpha, Gamma, Beta [Alpha (copy)]
-page row menu Open | Rename…  (F2) | New subpage | Cut  (Ctrl+X) | Copy  (Ctrl+C) | Duplicate  (Ctrl+D) | Move to… | Copy to… | Move up  (Alt+↑) | Move down  (Alt+↓) | Save as template…
+page row menu Open | Rename…  (F2) | New subpage | Derive a note… | Cut  (Ctrl+X) | Copy  (Ctrl+C) | Duplicate  (Ctrl+D) | Methods for this page… | Move to… | Copy to… | Move up  (Alt+↑) | Move down  (Alt+↓) | Save as template…
 cross-workspace preview This moves 2 pages, 1 container, 1 note or link out of "Test topic". Elements shown on these canvases leave this workspace's Master data too. Undo puts everything back.
 Beta in other workspace t2 top
-container row menu Open | Rename…  (F2) | Cut  (Ctrl+X) | Copy  (Ctrl+C) | Move to… | Copy to… | Move up  (Alt+↑) | Move down  (Alt+↓) | Remove from page | Undo last navigator change  (Ctrl+Z)
+container row menu Open | Rename…  (F2) | Derive a note… | Cut  (Ctrl+X) | Copy  (Ctrl+C) | Move to… | Copy to… | Move up  (Alt+↑) | Move down  (Alt+↓) | Remove from page | Undo last navigator change  (Ctrl+Z)
 container moved  | c1
 errors []
