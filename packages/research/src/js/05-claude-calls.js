@@ -49,7 +49,7 @@ function verifyItem(it){
   var rows=[['Name',it.name,str(d.officialName),str(d.nameMatches)],['Owner',it.owner,str(d.ownerName),''],['Version',it.version,str(d.currentVersion),str(d.versionMatches)],['Date',it.asOf,str(d.publishedDate),'']];
   body.replaceChildren(
    h('p',{text:str(d.differences)||(r.data?'No differences reported.':trunc(str(r.res&&r.res.text),400))}),
-   h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Field','Canvas says','Source says','Match'].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows.map(function(x){return h('tr',null,x.map(function(c){return h('td',{text:c||'\u2013'})}))})))),
+   scrolls(h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Field','Canvas says','Source says','Match'].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows.map(function(x){return h('tr',null,x.map(function(c){return h('td',{text:c||'\u2013'})}))})))),'Table: what the canvas and the source say'),
    h('p',{class:'small'},'Source found: ',ourl?ext(ourl):'none. ',' Confidence: '+(str(d.confidence)||'unknown')+'.'),
    d.supersededBy?h('p',{class:'small',text:'Superseded by: '+str(d.supersededBy)}):null,
    d.couldNotConfirm?h('p',{class:'small mute',text:'Could not confirm: '+str(d.couldNotConfirm)}):null,
