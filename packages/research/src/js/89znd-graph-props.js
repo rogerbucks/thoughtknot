@@ -136,7 +136,8 @@ function grProps(v, l, title) {
       if (close) close.hidden = String(r.label).toLowerCase() !== 'maps to';
       var flow = box.querySelector('.gr-flow'),
         to = linkHeads(r);
-      flow.hidden = !to.from && !to.to;
+      /* offered only where the line is drawn: not in Blocks, and not for an element on another page */
+      flow.hidden = M.blocks || !M.C.by[r.from] || !M.C.by[r.to] || (!to.from && !to.to);
       flow.setAttribute('aria-pressed', r.flow === true ? 'true' : 'false');
     };
   box.append(head, say);
