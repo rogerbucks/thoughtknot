@@ -192,7 +192,7 @@ function unzip(buf) {
   await p.goto('file://' + OUT + '/index.html#feeds');
   await settle(p);
   await p.click(
-    'section:has(h2:text-is("From Obsidian: kept inside")) tr:has-text("Access control") button:text-is("Allow sharing")',
+    'section:has(h2:text-is("From Obsidian: kept inside")) tr:has(strong:text-is("Access control")) button:text-is("Allow sharing")',
   );
   await settle(p);
   console.log('held after clearing', JSON.stringify(await held()));
