@@ -1,0 +1,7 @@
+/* The suggested Kanban order (21w) */
+.kbsWrap>.row{margin-bottom:8px}
+.kbs{margin-bottom:12px}
+.kbsl{margin:4px 0 8px;padding-left:28px}
+.kbsl li{margin:6px 0;overflow-wrap:anywhere}
+.kbsl li .pill{margin-left:8px}
+.kbsl li .mute{display:block}

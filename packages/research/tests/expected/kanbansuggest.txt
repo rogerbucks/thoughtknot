@@ -1,0 +1,21 @@
+Suggested order: 4 cards move
+Why it is suggested: Cards that others need come first, then fixes, then what helps the goal most.
+  Lost data fix | up from 4 | People lose work today.
+  Choose a format | up from 5 | Settles what files look like.
+  Store | Reports read from it.
+  Reports | down from 2 | What people came for.
+  Nice colours | down from 1 | Looks only.
+columns still Nice colours, Reports, Store, Lost data fix, Choose a format
+held words sent false | done card sent false
+accepted Lost data fix, Choose a format, Store, Reports, Nice colours
+[["pd","pf","pc","pb","pa","pe","pg"],[["pa","Backlog","Backlog 5: asked for it",""],["pb","Backlog","Backlog 4: What people came for.",""],["pc","Backlog","Backlog 3: Reports read from it.",""],["pd","Backlog","before the summer",""],["pe","Next","",""],["pf","Backlog","Backlog 2: Settles what files look like.",""],["pg","Done","",""]]]
+undo puts all back true
+turned down true | open 0
+heard next time true
+Why it is suggested: Claude gave no usable answer. This order comes from the links and priorities on the cards.
+  Nice colours | Medium priority
+  Reports | Medium priority
+  Lost data fix | up from 4 | Medium priority
+  Store | down from 3 | Needs "Choose a format" first
+  Choose a format | Needs "Store" first
+errors none
