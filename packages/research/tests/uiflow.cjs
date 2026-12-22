@@ -188,6 +188,8 @@ const fs = require('fs');
       [4, c1[1] - 50],
     ];
   await touch('touchStart', [loop[0]]);
+  // a slow start is still a lasso: with it on, a finger held still opens no tool ring
+  await settle(p);
   for (let i = 1; i < loop.length; i++)
     for (let k = 1; k <= 6; k++)
       await touch('touchMove', [
