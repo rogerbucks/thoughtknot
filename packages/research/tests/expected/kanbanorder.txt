@@ -1,0 +1,11 @@
+backlog Fix the store (data first), Parts (others build on it), Tables (needs parts)
+next Undo (Asked for twice)
+moved down Parts (others build on it), Fix the store (data first), Tables (needs parts)
+whens Backlog 1: others build on it | Backlog 3: needs parts | Backlog 2: data first
+status not set
+undo Fix the store (data first), Parts (others build on it), Tables (needs parts)
+whens Backlog 2: others build on it | Backlog 3: needs parts | Backlog 1: data first
+dragged Tables (needs parts), Fix the store (data first), Parts (others build on it)
+whens Backlog 3: others build on it | Backlog 1: needs parts | Backlog 2: data first
+to next Parts (others build on it), Undo (Asked for twice) | Next 1: others build on it
+errors none
