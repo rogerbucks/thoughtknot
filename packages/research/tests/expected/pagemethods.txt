@@ -1,4 +1,4 @@
-places ["Whole workspace","Vendors","Vendor A","Costs","Other: talk it over…"]
+places ["Whole workspace","Vendors","Vendor A","Costs","Other: discuss…"]
 applies [["Vendor review (Vendors)"],["Vendor review (Vendors)"],[]]
 uses 2
 same place refused: "Vendor review" is already in use on "Vendors".

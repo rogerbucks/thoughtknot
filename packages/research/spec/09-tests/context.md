@@ -1,0 +1,9 @@
+- A suggested link shows both items, their links and why it is suggested, and "and 2 more" opens the rest
+- Claude gets both sides when the link is discussed
+- A reason keeps its words through a redraw, and is kept with the answer as a decided decision
+- An answer without a reason works and keeps nothing extra, and one that fails to save keeps the words
+- An item held back from Obsidian is shown, and its name and details are not sent
+- Neither value of a clash with a vault is sent
+- Reasons can be read and changed under Decisions, and go to Claude with the next search for blind spots, and with a review
+- Marking an item official shows the item, and a pick in the conversation still asks for the tick
+- On a phone the two items stack
