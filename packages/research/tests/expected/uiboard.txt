@@ -5,7 +5,7 @@ message New note added.Undo
 Undo removes it true
 tap a note opens its menu Edit, Note colour, Text colour, Link, Remove from this page, More actions
 Note colour fills the note true
-More actions opens the action strip Remove from this page, Copy text, Save as template…, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Note colour, Text colour, Comment, Tags, Details, Ask Claude, Make a table, Make a checklist, Not on any page, Edit card
+More actions opens the action strip Remove from this page, Copy text, Save as template…, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Note colour, Text colour, Comment, Tags, Details, Ask Claude, Make a table, Make a checklist, Not on any page, Edit card, Shape
 Remove never asks true
 its link is kept true drawn 0
 message Taken off this page. It stays in Pages and elements.Undo
