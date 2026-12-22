@@ -1,0 +1,8 @@
+steps Book room [ ], Send agenda [ ], Print cards [ ]
+line 0 of 3 done
+list Book room, Send agenda, Print cards
+ticked 2 of 3 done
+roll-up 3 parts · 2 ticked
+added Order lunch
+bad tick refused: A tick is yes or no.
+errors none
