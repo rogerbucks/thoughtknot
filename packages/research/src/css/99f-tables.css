@@ -38,9 +38,15 @@
   font: inherit;
 }
 .tktable input[type='checkbox'] {
-  min-width: 0;
-  width: auto;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
   margin: 8px;
+}
+.tkChecklist input[type='checkbox'],
+.tkCardBox input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
 }
 .tktable input:focus-visible,
 .tktable select:focus-visible {
@@ -61,4 +67,32 @@
 }
 .tkChecklist li.done label {
   text-decoration: line-through;
+}
+
+/* the card editor: one row per block, its tools beside it */
+.tkCard {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.tkCardBlock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--tk-border);
+}
+.tkCardBlock > :first-child {
+  flex: 1 1 18em;
+}
+.tkCardBlock textarea,
+.tkCardBlock input[type='text'] {
+  width: 100%;
+}
+.tkCardHead {
+  font-weight: 600;
+}
+.tkCardTools .btn {
+  min-height: 24px;
 }
