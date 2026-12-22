@@ -8,6 +8,12 @@
 .tk-doctext :is(h1,h2){font-size:17px;margin:16px 0 8px}
 .tk-doctext>:first-child{margin-top:0}
 .tk-doctext>:last-child{margin-bottom:0}
+.tk-docwords>:first-child{margin-top:0}
+.tk-docwords>:last-child{margin-bottom:0}
+div.tk-docwords:not(:last-child){margin-bottom:12px}
+.tk-docel textarea.edBox{box-sizing:border-box;width:100%;field-sizing:content;min-height:3lh}
+.tk-docel .inl.rich{max-height:none;min-height:3lh;font:inherit}
+.tk-doctyping .tk-docacts{visibility:hidden}
 .tk-docacts{position:absolute;top:0;right:0;display:flex;align-items:center;gap:4px;opacity:0}
 :is(.tk-docel,.tk-dochead):hover>.tk-docacts,.tk-docacts:focus-within{opacity:1}
 .tk-dochead .tk-docacts{top:auto;bottom:4px}

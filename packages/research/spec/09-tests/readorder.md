@@ -5,3 +5,4 @@
 - Use the canvas order puts the page in the order the canvas shows, and goes away once it matches
 - Outline follows the same order
 - on a phone the buttons wait for a tap, are big enough, and move the paragraph
+- a note is typed in place, bold and all: Escape gives the focus back, Ctrl and Enter saves, and Undo brings back the words

@@ -162,6 +162,38 @@ const fs = require('fs');
   await p.waitForSelector('.tk-doc h2:text-is("Frameworks")');
   await move(p, 'the section Frameworks', 'up');
   console.log('sections', await p.evaluate(() => __store.pages.p1.containers.join(',')));
+  // ---------- typing where the words are ----------
+  const el = '.tk-docel[data-id="a"]';
+  const words = () => p.$eval(el + ' .tk-docwords', (e) => e.textContent);
+  const first = await words();
+  await p.hover(el);
+  await p.click(el + ' .tk-docedit');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector(el + ' .tk-docwords');
+  console.log(
+    'Escape puts the box away, nothing saved',
+    (await words()) === first,
+    await p.evaluate(() => document.activeElement.getAttribute('aria-label')),
+  );
+  await p.dblclick(el + ' .tk-docwords');
+  await p.keyboard.type(', said better and ');
+  await p.keyboard.press('Control+b');
+  await p.keyboard.type('more');
+  await p.keyboard.press('Control+Enter');
+  await p.waitForFunction(() => /better/.test(__store.boardels.a.text));
+  await settle(p);
+  console.log('typed in place', JSON.stringify(await p.evaluate(() => __store.boardels.a.text)), await words());
+  console.log(
+    'bold shows as bold',
+    await p.$eval(el + ' .tk-docwords b,' + el + ' .tk-docwords strong', (e) => e.textContent),
+  );
+  await p.click('#toast button');
+  await p.waitForFunction(
+    (t) => document.querySelector('.tk-docel[data-id="a"] .tk-docwords').textContent === t,
+    first,
+  );
+  console.log('Undo brings back the words', true);
+
   await p.click('#tkTop [data-mode="outline"]');
   await p.waitForSelector('.pagetree');
   console.log(
