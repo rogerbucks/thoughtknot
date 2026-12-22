@@ -1,7 +1,7 @@
 - A new device gets the new interface; the test mock and a device that turned it off get the classic layout
 - A board page starts under the top bar and the canvas fills the rest
 - The bars stay within 10% of a desktop screen and 15% of a phone
-- The old Tools switch is gone; a click on far empty canvas still adds a note
+- The old Tools switch is gone; N adds a note
 - Ask shows suggestions, then a plan in words; nothing changes until Confirm
 - A change Claude can't make, such as marking something official, is left out and counted
 - Notes from a feed stay out of the request

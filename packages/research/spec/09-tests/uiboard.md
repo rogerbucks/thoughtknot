@@ -8,6 +8,6 @@
 - Reorder saves the tool order on this device
 - A swipe down from the top of the board opens search; a drag around a note lassoes it
 - On a desktop the dock holds Pointer, Note, Draw, Image, Connect and Tools, with zoom in the corner
-- A click on empty space adds a note; the desktop element menu names its actions and shortcuts
+- The Note button adds a note; the desktop element menu names its actions and shortcuts
 - Dragging the link dot onto a note links them; Delete deletes and Ctrl+Z undoes
 - Right-click opens the tool ring; Pointer offers Select, Pan and Lasso; T opens Tools in one row with Reorder last

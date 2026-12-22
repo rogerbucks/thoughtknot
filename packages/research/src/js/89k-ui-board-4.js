@@ -68,8 +68,7 @@ function uiDock() {
       key: 'N',
       id: 'tkDockNote',
       onclick: function () {
-        var p = freeSlot(allBoxes(null, c), null);
-        uiNewNote(c, p.x + TW / 2, p.y + 20);
+        cvNewHere(c);
       },
     }),
     ibtn({
@@ -295,7 +294,7 @@ function uiGUp(g, e) {
   var q = svgPt(g.svg, e);
   uiNewNote(g.svg.__c, q.x, q.y);
 }
-/* mouse and pen: a click on empty space with nothing selected makes a note there */
+/* mouse and pen: a click on empty space with nothing selected does nothing, and goes no further (spec/40) */
 function uiGClick(g, e) {
   if (!uiNew() || UIB.lastType === 'touch') return;
   if (
@@ -309,9 +308,7 @@ function uiGClick(g, e) {
     return;
   var d = UIB.down;
   if (!d || d.sel || d.shut || S.connect || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
-  var q = svgPt(g.svg, e);
   e.stopPropagation();
-  uiNewNote(g.svg.__c, q.x, q.y);
 }
 function uiGestures(svg, c) {
   svg.__c = c;

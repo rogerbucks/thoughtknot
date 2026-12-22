@@ -1,0 +1,4 @@
+/* a new note carried from the toolbar to the canvas (spec/40) */
+#tkGhost{position:fixed;z-index:60;transform:translate(-50%,-20px);box-sizing:border-box;padding:8px 10px;overflow:hidden;pointer-events:none;border:1.5px dashed var(--mute);border-radius:var(--tk-r-ctl);background:var(--panel);color:var(--mute);font:500 var(--tk-t2) var(--tk-font);opacity:.7}
+#tkGhost.tk-ghoston{border-style:solid;border-color:var(--accent);opacity:.95}
+#tkDockNote{touch-action:none}

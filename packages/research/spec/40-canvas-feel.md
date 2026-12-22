@@ -117,11 +117,16 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   that note's menu, and on empty space it is the tools.
 - The menu stays when the button comes up. No note is added and nothing is selected by that release.
 - A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
-- A quick click is as before: on empty space it adds a note. A held press does nothing extra while a drawing tool or a
-  link is on, or while a note is open for typing.
+- A held press does nothing extra while a drawing tool or a link is on, or while a note is open for typing.
 
 ## Adding ideas fast
 
+- **Note adds one in the middle.** The Note button, or N, puts a new note in the free place nearest the middle of the
+  view. When every place in view is taken, it goes a little beside the middle, on top.
+- **A note can be dragged from the button.** It opens where it is dropped. Escape, or a drop outside the canvas, adds
+  nothing.
+- **A click on empty canvas adds nothing.** It only clears what is selected. The owner chose this for the mouse. On a
+  phone a tap still adds a note ([30](30-interface.md)).
 - **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
   change with one Undo. A note left without a word is never saved.
 - **A save that fails gives the words back.** A window shows them, with Save again.
