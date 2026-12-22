@@ -62,10 +62,25 @@ function nnFirst(id, f) {
     );
   return o.saving;
 }
-/* the note's details closed with nothing in it */
+/* The words of a new note could not be saved. They are still in its details. When those are closed, the note goes and a
+   window gives the words back. */
+function nnFailed(id, was, text) {
+  var o = nnOwn(id);
+  if (!o) return;
+  o.due = false;
+  o.rec.text = was;
+  if (npOn() && NP.id === id) return;
+  cvOwnDrop(id);
+  delete NN.late[id];
+  render();
+  /* the next note is open already: what it holds is kept first */
+  if (npOn() && NP.words) nnLeave();
+  cvLost(o, text);
+}
+/* the note's details closed */
 function nnClosed(id) {
   var o = CVA.own[id];
-  if (o && !o.saving) {
+  if (o && !o.saving && !o.due) {
     if (o.rec.shape) return nnFirst(id, {}).then(render).catch(handleErr);
     NN.late[id] = o;
     cvOwnDrop(id);
