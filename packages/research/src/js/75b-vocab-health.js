@@ -9,6 +9,8 @@ var VH_COST={missing:3,undef:2,two:8,cross:4,syn:5,other:10};
 var VH_CATCH=/^(other|others|misc|miscellaneous|general|unknown|unclassified|uncategori[sz]ed|n\/a|none|tbd|various)$/i;
 var VH_STOP='the,and,for,with,that,this,from,into,are,was,were,which,what,when,where,who,its,their,there,than,then,them,they,has,have,had,not,but,any,all,one,two,can,may,must,will,shall,such,each,other,more,most,used,use,being,been,also,only,per,via'.split(',');
 var VH_DAY=86400000;
+/* more signals from later modules: each is fn(workspace, vocabulary ids) and returns findings */
+var VH_MORE=[];
 function vhOf(t){var v=(t&&t.vhealth)||{};return {fixes:Array.isArray(v.fixes)?v.fixes:[],dismissed:Array.isArray(v.dismissed)?v.dismissed:[],applied:Array.isArray(v.applied)?v.applied:[]}}
 function vhScope(t){var ids=isVocab(t)?[t.id]:[];vocabOrder(t).forEach(function(v){if(ids.indexOf(v)<0)ids.push(v)});return ids}
 /* the same word in other clothes: case, hyphens and a plural ending */
@@ -73,7 +75,7 @@ function vhOther(t){var out=[],its=(S.items||[]).filter(function(i){return i.top
  return out}
 /* every finding not dismissed, with a score per vocabulary and one for the workspace */
 function vocabHealth(t){t=t||T;if(!t)return null;var scope=vhScope(t),dis=vhOf(t).dismissed;
- var all=vhMissing(t,scope).concat(vhTwo(t,scope),vhSyn(t,scope),vhOther(t));
+ var all=vhMissing(t,scope).concat(vhTwo(t,scope),vhSyn(t,scope),vhOther(t));VH_MORE.forEach(function(fn){all=all.concat(fn(t,scope))});
  var fs=all.filter(function(f){return dis.indexOf(f.key)<0}),pen={};
  fs.forEach(function(f){[f.vocab,f.also].forEach(function(v){if(v)pen[v]=(pen[v]||0)+f.cost})});
  var vocabs=scope.map(function(vid){var n={};VH_SIGS.forEach(function(s){n[s[0]]=fs.filter(function(f){return f.sig===s[0]&&(f.vocab===vid||f.also===vid)}).length});
@@ -161,7 +163,7 @@ function undismissAll(t){t=t||T;var v=vhOf(t);v.dismissed=[];return vhSave(t,v)}
  return gw(c,id,o,partial)}})();
 /* ---- Claude ---- */
 function vhBrief(t){var r=vocabHealth(t);return {score:r.score,vocabularies:r.vocabs.map(function(v){return {name:v.name,score:v.score,concepts:v.concepts,counts:v.counts}}),
- findings:r.findings.slice(0,60).map(function(f){var o={signal:f.sig,text:f.text};if(f.sig==='other'){o.kind=f.kind;o.field=f.field;o.value=f.value;o.items=f.ids.map(function(id){var i=(S.items||[]).filter(function(x){return x.id===id})[0];return i?i.ref+' '+i.name:''}).filter(Boolean)}
+ findings:r.findings.filter(function(f){return f.sig!=='nofind'}).slice(0,60).map(function(f){var o={signal:f.sig,text:f.text};if(f.kind){o.kind=f.kind;o.field=f.field;o.value=f.value;o.items=f.ids.map(function(id){var i=(S.items||[]).filter(function(x){return x.id===id})[0];return i?i.ref+' '+i.name:''}).filter(Boolean)}
   else o.concepts=f.ids.map(function(id){var c=conceptById(id);return c&&isVocab(vocabById(c.topic))?vLabel(c):(c?c.name:'')}).filter(Boolean);return o}),
  waiting:vhOf(t).fixes.map(vhText)}}
 var VH_HOW='Fix types: add_concept {word, definition, qual} adds a term to the home vocabulary; add_aka {concept, word}; define {concept, definition}; qualify {concept, qual}; merge {keep, drop} (one vocabulary); split_other {kind, field, value, items:[refs]} gives some items of an "Other" bucket a new choice. Name concepts as "Name (Qualifier)" or by name. Give why. A definition from someone else\'s source is a short quote.';
@@ -177,20 +179,22 @@ function askFixes(t){t=t||T;var b=vhBrief(t);if(!b.findings.length){toast('Nothi
   .then(function(r){toast(r&&r.added?'Claude proposed '+r.added+' fix'+(r.added===1?'':'es')+'. Confirm the ones you agree with.':'Claude proposed no new fixes.')})}
 /* ---- the panel ---- */
 function healthPanel(){if(!T)return;var r=vocabHealth(T),v=vhOf(T),re=function(){setTimeout(healthPanel,60)};
- var band=vhBand(r.score),sigs=VH_SIGS.map(function(s){return [s,r.findings.filter(function(f){return f.sig===s[0]})]});
+ var band=vhBand(r.score),sigs=VH_SIGS.map(function(s){return [s,r.findings.filter(function(f){return f.sig===s[0]})]}),clear=sigs.filter(function(x){return !x[1].length}).map(function(x){return x[0][1]});
+ sigs=sigs.filter(function(x){return x[1].length});
  modal('Vocabulary health',h('div',{class:'stack vhealth'},
   h('p',{class:'small mute',text:'Gaps in the vocabularies this workspace reads and in how it uses them. Fixes are proposals: nothing changes until you press Confirm.'}),
   h('div',{class:'row'},h('b',{text:'Workspace score '+r.score+' / 100'}),h('span',{class:'pill '+band[0],text:band[1]}),S.sample?btn('Ask Claude for fixes',guard(function(){return askFixes(T).then(re)}),'primary'):null,r.dismissed?btn('Show '+r.dismissed+' dismissed',guard(function(){return undismissAll(T).then(re)})):null),
-  r.vocabs.length?tbl(['Vocabulary','Score','Concepts'].concat(VH_SIGS.map(function(s){return s[1]})),r.vocabs.map(function(x){var b=vhBand(x.score);
-   return h('tr',null,td(h('b',{text:x.name})),td(h('span',{class:'pill '+b[0],text:String(x.score)})),td(String(x.concepts)),VH_SIGS.map(function(s){return td(String(x.counts[s[0]]))}))})):null,
+  r.vocabs.length?tbl(['Vocabulary','Score','Concepts'].concat(sigs.map(function(x){return x[0][1]})),r.vocabs.map(function(x){var b=vhBand(x.score);
+   return h('tr',null,td(h('b',{text:x.name})),td(h('span',{class:'pill '+b[0],text:String(x.score)})),td(String(x.concepts)),sigs.map(function(y){return td(String(x.counts[y[0][0]]))}))})):null,
   v.fixes.length?h('div',null,h('h3',{text:'Proposed fixes ('+v.fixes.length+')'}),h('ul',{class:'vpick'},v.fixes.map(function(f){
    return h('li',{'data-fix':f.type},h('div',null,h('b',{text:vhText(f)})),f.why?h('div',{class:'small',text:'Why: '+f.why}):null,h('div',{class:'small mute',text:(f.by==='claude'?'Claude':f.by==='check'?'The check':'You')+', not checked'}),
-    h('div',{class:'acts'},btn('Confirm',guard(function(){return applyFix(f.id,T).then(re)}),'primary'),btn('Reject',guard(function(){return rejectFix(f.id,T).then(re)}))))}))):null,
-  sigs.map(function(x){var s=x[0],fs=x[1];return h('div',null,h('h3',{text:s[1]+' ('+fs.length+')'}),fs.length?h('ul',{class:'vpick'},fs.slice(0,40).map(function(f){
+    h('div',{class:'acts'},talkActs([{label:'Confirm',cls:'primary',run:guard(function(){return applyFix(f.id,T).then(re)})},{label:'Reject',run:guard(function(){return rejectFix(f.id,T).then(re)})}],function(){return {key:'fix'+f.id,title:vhText(f),about:'Proposed vocabulary fix, not checked',details:['Why: '+(f.why||'')]}})))}))):null,
+  sigs.map(function(x){var s=x[0],fs=x[1];return h('div',null,h('h3',{text:s[1]+' ('+fs.length+')'}),h('ul',{class:'vpick'},fs.slice(0,40).map(function(f){
    return h('li',{'data-sig':f.sig},h('span',{text:f.text}),f.growing?h('span',{class:'pill warn',text:'growing'}):null,h('div',{class:'acts'},
     f.fix?btn('Suggest fix',guard(function(){return proposeFixes([vhFixArgs(f.fix)],'check',T).then(function(res){if(res.errors.length)toast(res.errors[0]);re()})})):null,
-    f.key.indexOf('cross:')===0&&typeof crosswalkPanel==='function'?btn('Crosswalk',function(){crosswalkPanel(f.vocab,f.also)}):null,
-    btn('Dismiss',guard(function(){return dismissFinding(f.key,T).then(re)}))))})):h('p',{class:'empty',text:'None found.'}))}),
+    f.key.indexOf('cross:')===0&&typeof crosswalkPanel==='function'?btn('Crosswalk',function(){crosswalkPanel(f.vocab,f.also)}):null,f.act?btn(f.act.label,f.act.run):null,
+    btn('Dismiss',guard(function(){return dismissFinding(f.key,T).then(re)}))))})))}),
+  clear.length?h('p',{class:'small mute',text:'Nothing found for: '+clear.join(', ')+'.'}):null,
   v.applied.length?h('details',null,h('summary',{text:'Applied fixes ('+v.applied.length+')'}),h('ul',{class:'vpick'},v.applied.slice().reverse().slice(0,30).map(function(a){return h('li',{class:'small',text:a.text+' \u2013 proposed by '+(a.by==='claude'?'Claude':a.by==='check'?'the check':'you')+', confirmed '+new Date(a.at).toISOString().slice(0,10)})}))):null))}
 /* the check's own suggestions name concepts by id, which vhFind accepts */
 function vhFixArgs(fx){return fx.type==='merge'?{type:'merge',keep:fx.keep,drop:fx.drop,why:'Same word written two ways, or nearly the same definition.'}:{type:fx.type,word:fx.word,definition:fx.definition,why:'Used in this workspace but not defined.'}}

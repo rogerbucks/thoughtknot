@@ -1,0 +1,11 @@
+- with two notes and an item picked, one new note is made from all three, linked to each
+- one Undo takes the note and its links back
+- Claude is given each source's own words, and an item's definition, owner and properties
+- a note from one item, and one from a whole page placed on the page's canvas
+- a page's text leaves out the derived notes on it
+- the dialog adds and removes sources, shows what was already made from a source, and refuses an empty page
+- moving a note keeps a page summary current; changing an item puts both out of date, and Rebuild all makes them again
+- a note that read an uncleared Obsidian item stays out of the export and the canvas note, and stays in the vault's own copy
+- detaching the note or deleting the item does not lift the hold; the owner clearing the item does
+- a deleted source is named
+- no page errors.

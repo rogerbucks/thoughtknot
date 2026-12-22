@@ -57,11 +57,12 @@ function uiElMenu(id, c) {
         'button',
         {
           type: 'button',
-          role: 'menuitem',
+          // a menu item that is on or off is a checkbox item: aria-pressed belongs to plain buttons only
+          role: a.pressed == null ? 'menuitem' : 'menuitemcheckbox',
           class: 'tk-elbtn' + (a.danger ? ' tk-danger' : ''),
           'aria-label': a.label,
           title: uiActTitle(a),
-          'aria-pressed': a.pressed == null ? null : a.pressed ? 'true' : 'false',
+          'aria-checked': a.pressed == null ? null : a.pressed ? 'true' : 'false',
           onclick: a.run,
         },
         icon(a.icon, 18, a.bar),
@@ -74,7 +75,9 @@ function uiElMenu(id, c) {
     mr = m.getBoundingClientRect(),
     top = r.top - mr.height - 10;
   if (top < 120) top = r.bottom + 10;
-  var left = Math.max(8, Math.min(window.innerWidth - mr.width - 8, r.left + r.width / 2 - mr.width / 2));
+  // beside the board's edge, never over the rail, so the rail's buttons stay whole targets
+  var edge = Math.max(0, svg.parentNode.getBoundingClientRect().left) + 8;
+  var left = Math.max(edge, Math.min(window.innerWidth - mr.width - 8, r.left + r.width / 2 - mr.width / 2));
   m.style.left = Math.round(left) + 'px';
   m.style.top = Math.round(top) + 'px';
   m.addEventListener('keydown', function (e) {

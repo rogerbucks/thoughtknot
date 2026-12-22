@@ -192,6 +192,8 @@ function uiViewSwitch(pg, modes) {
           class: 'tk-segbtn',
           'aria-pressed': cur === m[0] ? 'true' : 'false',
           'data-mode': m[0],
+          'aria-label': m[1],
+          title: m[1],
           onclick: function () {
             setPmode(pg.id, m[0]);
           },
@@ -204,6 +206,7 @@ function uiViewSwitch(pg, modes) {
 }
 var UI_MODES = [
   ['whiteboard', 'Canvas', 'boards'],
+  ['document', 'Document', 'document'],
   ['outline', 'Outline', 'outline'],
   ['slides', 'Slides', 'slides'],
   ['graph', 'Graph', 'graph'],
@@ -274,7 +277,8 @@ function uiTop() {
           type: 'button',
           class: 'tk-btn tk-quiet tk-crumb',
           popovertarget: 'tkCrumbMenu',
-          'aria-label': 'Where you are: switch canvas',
+          // the name starts with the words on the button, so voice control finds it (WCAG 2.5.3)
+          'aria-label': (uiShares() ? T.name : 'ThoughtKnot') + ' \u203a ' + uiTitle() + ', switch canvas',
         },
         h('span', { class: 'tk-mute', text: uiShares() ? T.name : 'ThoughtKnot' }),
         h('span', { class: 'tk-mute', text: '\u203a' }),
@@ -283,8 +287,8 @@ function uiTop() {
       ),
     );
     var ms = pg ? uiModesFor(pg) : [];
-    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 3)));
-    if (ms.length > 3) kids.push(uiMoreViews(pg, ms.slice(3)));
+    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 4)));
+    if (ms.length > 4) kids.push(uiMoreViews(pg, ms.slice(4)));
     kids.push(h('span', { class: 'tk-grow' }));
     if (fixes && uiShares())
       kids.push(

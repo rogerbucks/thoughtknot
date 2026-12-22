@@ -37,6 +37,7 @@ function qCard(q){
  var c=h('div',{class:'q'},h('div',{class:'row'},h('b',{class:'sp',text:q.text}),h('span',{class:'pill todo',text:'open'})),q.why?h('p',{class:'small mute',text:'Why it matters: '+q.why}):null,
   h('div',{class:'row'},h('button',{class:'btn small primary',type:'button',disabled:!S.sample||running,onclick:function(){runQuestion(q)},text:running?'Searching\u2026':(r?'Run again':'Run search')}),
    r?h('button',{class:'btn small',type:'button',onclick:guard(function(){return patch('questions',q.id,{state:'answered',fstatus:'not checked'})}),text:'Accept answer'}):null,
+   r&&!running?talkBtn(function(){return {key:'q'+q.id,title:q.text,about:r.finding,details:['Why it matters: '+(q.why||''),'Confidence: '+(r.confidence||'unknown'),'Could not confirm: '+(r.couldNot||''),'Status: not checked'].concat((r.sources||[]).map(function(x){return 'Source: '+(x.title||x.url)})),choices:[{label:'Accept answer',run:guard(function(){return patch('questions',q.id,{state:'answered',fstatus:'not checked'})})},{label:'Run again',run:function(){runQuestion(q)}}]}}):null,
    btn('Drop',function(){askConfirm('Drop question','Remove this question from the queue?','Drop',function(){return del('questions',q.id)})},'danger')));
  if(r){
   var res=h('div',{class:'res'},h('p',{text:r.finding}),

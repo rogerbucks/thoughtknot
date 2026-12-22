@@ -21,7 +21,7 @@ function usesOf(t){return Array.isArray(t&&t.methods)?t.methods:[]}
  store answers, so a list saved later than that copy wins. */
 var USES_SAVED={};
 function usesHere(){var c=T&&USES_SAVED[T.id];return c&&c.at>=(T.updatedAt||0)?c.list:usesOf(T)}
-function cleanUse(u){return {id:u.id,item:u.item,role:u.role,by:u.by||'you',addedAt:u.addedAt||now(),steps:(u.steps||[]).slice(0,STEP_MAX).map(function(s){return {id:s.id,text:str(s.text).slice(0,400),part:s.part||'',state:s.state||'open',evidence:str(s.evidence).slice(0,600),by:s.by||'you',checked:!!s.checked,checkedBy:s.checkedBy||'',checkedAt:s.checkedAt||''}})}}
+function cleanUse(u){return {id:u.id,item:u.item,role:u.role,page:str(u.page),by:u.by||'you',addedAt:u.addedAt||now(),steps:(u.steps||[]).slice(0,STEP_MAX).map(function(s){return {id:s.id,text:str(s.text).slice(0,400),part:s.part||'',state:s.state||'open',evidence:str(s.evidence).slice(0,600),by:s.by||'you',checked:!!s.checked,checkedBy:s.checkedBy||'',checkedAt:s.checkedAt||''}})}}
 // the page's copy of the workspace follows at once, so a second change made before the store answers builds on the first
 function saveUses(list){var t=T,clean=list.map(cleanUse),f={methods:clean};return patch('topics',t.id,f).then(function(r){t.methods=clean;USES_SAVED[t.id]={list:clean,at:f.updatedAt||now()};return r})}
 function natCmp(a,b){return String(a).localeCompare(String(b),undefined,{numeric:true,sensitivity:'base'})}
@@ -34,10 +34,11 @@ function noteSteps(m){return String(m.note||'').split('\n').map(function(l){var 
 function stepsFor(m){var parts=methodParts(m);
  if(parts.length)return parts.map(function(p){return {id:uid(),text:(p.code?p.code+' ':'')+p.name,part:p.id,state:'open',evidence:'',by:'you'}});
  return noteSteps(m).map(function(t){return {id:uid(),text:t,part:'',state:'open',evidence:'',by:'you'}})}
-function useMethod(m,role,by){
+function useMethod(m,role,by,page){
  if(!T)throw new Error('Open a workspace first.');if(!m||!isMethodKind(m.kind))throw new Error('Only standards, frameworks, policies, guidelines, controls, processes, procedures and workflows can be used as a method.');
- var list=usesHere();if(list.some(function(u){return u.item===m.id}))throw new Error('"'+m.name+'" is already in use here.');if(list.length>=METHOD_MAX)throw new Error('A workspace can use up to '+METHOD_MAX+' methods.');
- var u={id:uid(),item:m.id,role:METHOD_ROLES.some(function(r){return r[0]===role})?role:defaultRole(m.kind),by:by||'you',addedAt:now(),steps:stepsFor(m).slice(0,STEP_MAX)};
+ page=str(page);if(page&&!pageById(page))throw new Error('That page is not in this workspace.');
+ var list=usesHere();if(useAt(m.id,page))throw new Error('"'+m.name+'" is already in use '+(page?'on "'+useScope(page)+'"':'here')+'.');if(list.length>=METHOD_MAX)throw new Error('A workspace can use up to '+METHOD_MAX+' methods.');
+ var u={id:uid(),item:m.id,role:METHOD_ROLES.some(function(r){return r[0]===role})?role:defaultRole(m.kind),page:page,by:by||'you',addedAt:now(),steps:stepsFor(m).slice(0,STEP_MAX)};
  return saveUses(list.concat([u])).then(function(){return u})}
 function updUse(id,fn){var list=usesHere().map(function(u){return u.id===id?fn(cleanUse(u)):u});return saveUses(list)}
 function useProgress(u){var s=u.steps||[],live=s.filter(function(x){return x.state!=='na'});return {total:live.length,done:live.filter(function(x){return x.state==='done'}).length,confirmed:s.filter(function(x){return x.checked}).length,na:s.length-live.length}}
@@ -51,14 +52,17 @@ function methodsCheck(c,id,o){if(c!=='topics'||!o||!('methods' in o))return;var 
  m.forEach(function(u){(u.steps||[]).forEach(function(s){if(s.checked&&!old[u.id+'/'+s.id])throw IntegrityError('Only a person can confirm a step.','trust')})})}
 (function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{methodsCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw.apply(this,arguments)}})();
 /* ---------- the Methods view ---------- */
-function useForm(pre){
- var ms=methodItems().filter(function(i){return !usesHere().some(function(u){return u.item===i.id})});
+function useForm(pre,page){
+ page=str(page);var ms=methodItems().filter(function(i){return !useAt(i.id,page)});
  if(!ms.length){toast('Add a standard, framework, policy, process, procedure or workflow in Master data first.');return}
  var first=pre||ms[0];
  openForm('Use a method in this research',[
   {id:'item',label:'Method',type:'select',options:ms.map(function(i){return [i.id,i.name+' ('+i.kind+')']}),value:first.id},
-  {id:'role',label:'How the research uses it',type:'select',options:METHOD_ROLES,value:defaultRole(first.kind),hint:'Steps to follow for a procedure or workflow; criteria to check against for a standard or policy; a framework whose parts organise what you find.'}],'Use it',function(v){
-  return useMethod(itemById(v.item),v.role).then(function(u){toast(u.steps.length?'In use, with '+u.steps.length+' steps.':'In use. It has no parts or list yet: add steps, or ask Claude to draft them.')})})}
+  {id:'role',label:'How the research uses it',type:'select',options:METHOD_ROLES,value:defaultRole(first.kind),hint:'Steps to follow for a procedure or workflow; criteria to check against for a standard or policy; a framework whose parts organise what you find.'},
+  {id:'page',label:'Where it applies',type:'select',options:useScopes(page),value:page,hint:'A page includes its sub-pages. The same method can have its own steps on another page.'}],'Use it',function(v){
+  return useMethod(itemById(v.item),v.role,'you',v.page).then(function(u){toast(u.steps.length?'In use, with '+u.steps.length+' steps.':'In use. It has no parts or list yet: add steps, or ask Claude to draft them.')})});
+ // the suggested role follows the method picked, until the person sets a role
+ var fi=$('#f_item'),fr=$('#f_role'),own=false;fr.addEventListener('change',function(){own=true});fi.addEventListener('change',function(){var m=itemById(fi.value);if(m&&!own)fr.value=defaultRole(m.kind)})}
 function stepsForm(u,m){
  openForm('Steps for '+m.name,[{id:'steps',label:'One step per line',type:'textarea',rows:10,value:(u.steps||[]).map(function(s){return s.text}).join('\n'),hint:'Changing a step\'s words keeps its state only when the words stay the same.'}],'Save',function(v){
   var lines=String(v.steps||'').split('\n').map(function(l){return l.trim()}).filter(Boolean).slice(0,STEP_MAX);
@@ -72,17 +76,19 @@ function stepRow(u,s,i,lens){
 regView('methods',{label:'Methods'});
 VIEWS.methods=function(){
  if(!T)return noTopic();
- var list=usesHere(),root=h('div',{class:'stack'});
+ var all=usesHere(),list=mpgShown(all),root=h('div',{class:'stack'});
  var have=methodItems().length,kindsBtn=typeof addResearchKinds==='function'&&typeof hasResearchKinds==='function'&&!hasResearchKinds()?btn('Add research kinds',guard(function(){return addResearchKinds().then(function(){toast('Added standards, policies, processes, procedures, workflows and more as kinds.')})})):null;
- root.append(sec('Methods in use',h('p',{class:'sowhat',text:list.length?list.length+' in use. Each one shapes how this research is done: steps to follow, criteria to check against, or a framework that organises what you find.':(have?'None yet. Pick a standard, framework, process, procedure or workflow this research follows or checks against.':'None yet. Add a standard, framework, policy, process, procedure or workflow in Master data, then use it here.')}),
-  h('div',{class:'row'},btn('Use a method',function(){useForm()}),kindsBtn)));
+ root.append(sec('Methods in use',h('p',{class:'sowhat',text:all.length?all.length+' in use. Each one shapes how this research is done: steps to follow, criteria to check against, or a framework that organises what you find.':(have?'None yet. Pick a standard, framework, process, procedure or workflow this research follows or checks against.':'None yet. Add a standard, framework, policy, process, procedure or workflow in Master data, then use it here.')}),
+  h('div',{class:'row'},btn('Use a method',function(){useForm(null,mpgPick())}),kindsBtn,mpgFilter(all)),
+  all.length&&!list.length?h('p',{class:'mute',text:'No method applies to this page yet.'}):null));
  list.forEach(function(u){var m=itemById(u.item);
   if(!m){root.append(h('section',{class:'card muse','data-id':u.id},h('p',{class:'mute',text:'A method in use was deleted.'}),btn('Remove',guard(function(){return saveUses(usesHere().filter(function(x){return x.id!==u.id}))}),'danger')));return}
   var pg=useProgress(u),lens=u.role==='lens';
   var role=h('select',{'aria-label':'How '+m.name+' is used',onchange:guard(function(){var r=role.value;return updUse(u.id,function(x){x.role=r;return x})})},METHOD_ROLES.map(function(o){return h('option',{value:o[0],text:o[1],selected:u.role===o[0]?'selected':null})}));
+  talkSelect(role,function(){return {title:'How '+m.name+' is used',about:'A method in use'+(m.definition?': '+m.definition:'')}});
   root.append(h('section',{class:'card muse','data-id':u.id},
    h('div',{class:'row'},h('h3',{text:m.name}),h('span',{class:'small mute',text:' '+m.kind+(m.version?' '+m.version:'')}),h('span',{class:'sp'}),pill(m.status),u.by==='claude'?h('span',{class:'pill gov',text:'added by Claude'}):null),
-   h('div',{class:'row'},h('label',{class:'small',text:'Used as '}),role,h('span',{class:'small mprog',text:pg.total?pg.done+' of '+pg.total+' done, '+pg.confirmed+' confirmed'+(pg.na?', '+pg.na+' not applicable':''):'No steps yet'})),
+   h('div',{class:'row'},h('label',{class:'small',text:'Used as '}),role,mpgSelect(u,m),h('span',{class:'small mprog',text:pg.total?pg.done+' of '+pg.total+' done, '+pg.confirmed+' confirmed'+(pg.na?', '+pg.na+' not applicable':''):'No steps yet'})),
    (u.steps||[]).length?tbl(['#',lens?'Part':(u.role==='check'?'Criterion':'Step'),'State','Evidence','Checked'],u.steps.map(function(s,i){return stepRow(u,s,i,lens)})):h('p',{class:'small mute',text:'No steps. Link parts to this item with "is part of", put a numbered list in its note, edit the steps here, or ask Claude to draft them.'}),
    h('div',{class:'acts'},btn('Edit steps',function(){stepsForm(u,m)}),
     btn('Steps from parts',guard(function(){var ns=stepsFor(m);if(!ns.length)throw new Error('This item has no parts and no list in its note.');return updUse(u.id,function(x){var keep={};x.steps.forEach(function(s){keep[s.part||s.text]=s});x.steps=ns.map(function(s){return keep[s.part||s.text]||s});return x})})),
@@ -92,18 +98,18 @@ VIEWS.methods=function(){
 /* the label in the side bar and tabs */
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#methods"]');if(a&&!a.textContent)a.textContent='Methods';return r}})();
 /* right-click an item that is a method */
-if(typeof ctxAction==='function')ctxAction({id:'item.method',group:'a',label:'Use as a method in this research',when:function(t){if(t.kind!=='item')return false;var it=itemById(t.id);return !!(it&&isMethodKind(it.kind)&&!usesHere().some(function(u){return u.item===it.id}))},run:function(t){useForm(itemById(t.id))}});
+if(typeof ctxAction==='function')ctxAction({id:'item.method',group:'a',label:'Use as a method in this research',when:function(t){if(t.kind!=='item')return false;var it=itemById(t.id);return !!(it&&isMethodKind(it.kind)&&!useAt(it.id,''))},run:function(t){useForm(itemById(t.id))}});
 /* ---------- Claude: read the methods, record steps, draft missing steps; never confirm ---------- */
 CHAT_PRE+=' When the workspace uses methods (get_methods), follow their steps and check findings against their criteria; record progress with record_step and say what evidence backs it. You cannot confirm a step: only the person can.';
-function findUse(name){var n=String(name||'').toLowerCase().trim();return usesHere().filter(function(u){var m=itemById(u.item);return m&&(String(m.name).toLowerCase()===n||String(m.code||'').toLowerCase()===n||akaList(m.aka).some(function(a){return a.toLowerCase()===n}))})[0]||null}
+function findUse(name,page){var n=String(name||'').toLowerCase().trim();return oneUse(name,page,usesHere().filter(function(u){var m=itemById(u.item);return m&&(String(m.name).toLowerCase()===n||String(m.code||'').toLowerCase()===n||akaList(m.aka).some(function(a){return a.toLowerCase()===n}))}))}
 function methodTools(){return [
- {name:'get_methods',description:'Read the methods this research uses (standards, frameworks, workflows, processes, procedures), how each is used (follow, check or lens) and each step with its state, evidence and whether a person confirmed it.',inputSchema:{type:'object',properties:{}},execute:function(){
-  return JSON.stringify(usesHere().map(function(u){var m=itemById(u.item)||{};return {method:m.name,kind:m.kind,role:u.role,roleMeaning:roleName(u.role),progress:useProgress(u),steps:(u.steps||[]).map(function(s,i){return {n:i+1,text:s.text,state:s.state,evidence:s.evidence,confirmed:!!s.checked}})}}))}},
- {name:'use_method',description:'Start using an existing item (a standard, framework, policy, guideline, control, process, procedure or workflow) as a method in this research. role: follow, check or lens.',inputSchema:{type:'object',properties:{method:{type:'string'},role:{type:'string'}},required:['method']},execute:function(a){var m=findItem(a.method);if(!m)throw new Error('No item called "'+str(a.method)+'". Add it first.');return useMethod(m,str(a.role),'claude').then(function(u){return 'in use with '+u.steps.length+' steps'})}},
- {name:'draft_steps',description:'Draft the steps of a method in use that has none yet. They are saved as not checked.',inputSchema:{type:'object',properties:{method:{type:'string'},steps:{type:'array',items:{type:'string'}}},required:['method','steps']},execute:function(a){var u=findUse(a.method);if(!u)throw new Error('That method is not in use here. Use use_method first.');if((u.steps||[]).length)throw new Error('This method already has steps. The person edits them.');
+ {name:'get_methods',description:'Read the methods this research uses (standards, frameworks, workflows, processes, procedures), how each is used (follow, check or lens), where it applies (the whole workspace, or a page and its sub-pages) and each step with its state, evidence and whether a person confirmed it.',inputSchema:{type:'object',properties:{page:{type:'string',description:'Only the methods that apply on this page.'}}},execute:function(a){
+  var pid=mpgNamed(a&&a.page);return JSON.stringify((pid?usesOn(pid):usesHere()).map(function(u){var m=itemById(u.item)||{};return {method:m.name,kind:m.kind,role:u.role,roleMeaning:roleName(u.role),appliesTo:useScope(u.page),progress:useProgress(u),steps:(u.steps||[]).map(function(s,i){return {n:i+1,text:s.text,state:s.state,evidence:s.evidence,confirmed:!!s.checked}})}}))}},
+ {name:'use_method',description:'Start using an existing item (a standard, framework, policy, guideline, control, process, procedure or workflow) as a method in this research. role: follow, check or lens. page: only for that page and its sub-pages; leave it out for the whole workspace.',inputSchema:{type:'object',properties:{method:{type:'string'},role:{type:'string'},page:{type:'string'}},required:['method']},execute:function(a){var m=findItem(a.method);if(!m)throw new Error('No item called "'+str(a.method)+'". Add it first.');return useMethod(m,str(a.role),'claude',mpgNamed(a.page)).then(function(u){return 'in use with '+u.steps.length+' steps'})}},
+ {name:'draft_steps',description:'Draft the steps of a method in use that has none yet. They are saved as not checked.',inputSchema:{type:'object',properties:{method:{type:'string'},page:{type:'string'},steps:{type:'array',items:{type:'string'}}},required:['method','steps']},execute:function(a){var u=findUse(a.method,a.page);if(!u)throw new Error('That method is not in use here. Use use_method first.');if((u.steps||[]).length)throw new Error('This method already has steps. The person edits them.');
   var ss=(Array.isArray(a.steps)?a.steps:[]).map(str).map(function(x){return x.trim()}).filter(Boolean).slice(0,STEP_MAX);if(!ss.length)throw new Error('Give at least one step.');
   return updUse(u.id,function(x){x.steps=ss.map(function(t){return {id:uid(),text:t,part:'',state:'open',evidence:'',by:'claude'}});return x}).then(function(){return 'drafted '+ss.length+' steps as not checked'})}},
- {name:'record_step',description:'Record a step of a method in use as done, open or na (not applicable), by its number from get_methods. Done needs evidence: the item, source or finding that shows it. The step stays not checked until the person confirms it.',inputSchema:{type:'object',properties:{method:{type:'string'},step:{type:'number'},state:{type:'string'},evidence:{type:'string'}},required:['method','step','state']},execute:function(a){var u=findUse(a.method);if(!u)throw new Error('That method is not in use here.');
+ {name:'record_step',description:'Record a step of a method in use as done, open or na (not applicable), by its number from get_methods. Done needs evidence: the item, source or finding that shows it. The step stays not checked until the person confirms it.',inputSchema:{type:'object',properties:{method:{type:'string'},page:{type:'string'},step:{type:'number'},state:{type:'string'},evidence:{type:'string'}},required:['method','step','state']},execute:function(a){var u=findUse(a.method,a.page);if(!u)throw new Error('That method is not in use here.');
   var s=(u.steps||[])[(parseInt(a.step,10)||0)-1];if(!s)throw new Error('No step '+str(a.step)+'.');var st=str(a.state).toLowerCase();if(st==='not applicable')st='na';if(['open','done','na'].indexOf(st)<0)throw new Error('state is open, done or na.');
   if(st==='done'&&!str(a.evidence).trim())throw new Error('Give the evidence that shows this step is done.');if(s.checked)throw new Error('A person confirmed this step. Ask them before changing it.');
   return updUse(u.id,function(x){x.steps.forEach(function(y){if(y.id===s.id){y.state=st;y.evidence=str(a.evidence).slice(0,600);y.by='claude'}});return x}).then(function(){return 'recorded as '+st+', not checked'})}}]}
