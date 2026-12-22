@@ -6,14 +6,13 @@ the owner's to-do list. Done rows are removed. Last updated 22 December 2026, st
 | --- | --- | --- | --- |
 | High | Live test topic: fix the review findings (unconfirmed versions stated as fact, no sources, no as-of dates, empty scope) | First full adversarial review found them; the gate is failing | Open (test data only) |
 | High | Seven additions to the element model, one pull request each, in this order: parts, table element, roll-ups, templates, checklists, where used, and CSV and Markdown tables. A table has header rows and header columns. Left out: merged cells, formulas and synced copies (spec/36) | An element can hold others, such as a table and its rows | Under way (stream PM): parts, table and roll-ups are built and land first |
-| High | Make pages and elements easy to find: a Document view, Escape that hides the current mode, menu or toolbar, and tooltips after a brief pause. Then an optional panel on the left lists pages and elements, to add what already exists to a page | The owner found it unclear how the app works | Under way |
+| High | An optional panel on the left that lists pages and elements, to add what already exists to a page. The Document view, Escape and quick tooltips are built (spec/41) | The owner found it unclear how the app works | Under way |
 | High | Cards hold any mix of fields and notes, such as priority, rationale, outcome and testing required, in every view where it fits | General notes are often many fields in one block | The owner agreed the basic card and chose linkable blocks: each block has a permanent address and becomes an element when it needs to (stream PM) |
 | Medium | Editing an item in Outline offers to expand the card, with only its headings by default | More detail without leaving the outline | Open, after the basic card |
 | High | One shared editor in every view: edit every visible item, and expand to the ones not shown, for a page, a section or an element | Editing should not depend on which view is open | Open, after the basic card (stream PM) |
 | High | The Kanban keeps a chosen order, set by dragging or by Claude, and shows why each card is there. Today a card's place in a column cannot be saved | The owner wants cards in the best order by quality, dependency and outcome | Open. The section can already hold an `order`; the Kanban does not read it |
 | Medium | Suggest the best order on any Kanban, by dependency, outcome and quality, for a person to accept | Saves sorting by hand | Proposed, after the Kanban keeps an order |
-| Medium | Coloured tool icons, separate colours for pen, highlighter and text, and a colour picker with the most used colours first | Tools should be easy to tell apart | Under way |
-| Medium | "Other: talk it over" on review findings, decisions and choices | A person can discuss a choice with Claude when no option fits | Under way |
+| Medium | A magnet at the middle of a gap between neighbours. The right button opens the menu on a long click, and a right-drag does the opposite of Pan or Select | The owner asked for both on 22 December 2026 | Built, lands next |
 | Medium | The review reads decisions, the backlog and links between notes | A review of a workspace on 22 December 2026 could not see them, so it reported gaps that were not there | Open |
 | Medium | A private Inbox workspace for captures and scratch notes | One private place for thoughts that are not filed yet | Under way (stream Z) |
 | Medium | Obsidian plugin: a phone layout and bigger text first, then drawings sized to the theme's own font | The owner picked this order on 22 December 2026 | Next (stream S) |
@@ -30,6 +29,18 @@ the owner's to-do list. Done rows are removed. Last updated 22 December 2026, st
 | Medium | Accessible PDF on the live app: upload the PDF font pack (`node packages/research/pdf-pack.mjs` writes `app/pdf/`, checked against `pdf-pack-sums.json`) beside the live page as `pdf/…`. Parked by the owner on 21 December 2026 | Until then the live app saves the basic PDF: no screen-reader tags, and "?" for letters outside Western European scripts. The sync thread cannot publish binary files, and the page cannot fetch them from a CDN | Parked, the owner uploads |
 | Parked | Named sharing: finish and live-test sharing a workspace, or parts of it, with named people and clients. Built and live: grants, roles, per-person copies, locked placeholders, changes checked by the owner's app, and the lock-down rules, declared in the live app. Left: a two-person live test. The owner shares with a second account as Contributor, signs it in to Chrome, and checks each role. Then fix what the test finds | Clients should see only what is shared with them by name, and nothing leaks between clients | Parked by the owner on 22 December 2026. Starts only when the owner explicitly asks for it |
 | Low | Browser test for the one-click rule fix | The fix runs after a Claude check, which the mock does not return yet | Open (stream C) |
+
+## Order of work
+
+The owner asked on 22 December 2026 for the remaining features to be put in sequence and completed. A new to-do or fix goes into the wave where it fits best. Work carries on until the list is empty. Parked items wait until the owner asks.
+
+| Wave | What it holds | Why here |
+| --- | --- | --- |
+| 1. Land what is built | Parts, Document view, table element, roll-ups, the panel of pages and elements, "Other: talk it over", coloured tools, the gap magnet and right button, the private Inbox | It is built, and later waves rest on it |
+| 2. Cards and editing | Cards with linkable blocks, one shared editor, Kanban order, Outline expand, templates, checklists, where used, CSV and Markdown tables, the Obsidian phone layout | The shared editor and Outline both need cards |
+| 3. Finish and quality | Reviews that read decisions and the backlog, automatic accessibility checks, the rule-fix test, vocabulary health, bridges between workspaces, tag filters in every view, derived notes from several sources, methods per page, scratch notes in Search | It barely touches cards, so it runs alongside wave 2 |
+| 4. Connect | The rest of the page model, confirmed changes sent to GitHub, a suggested Kanban order, capture from Claude chat, Obsidian sync in place | It needs the finished model |
+| 5. Extras | Apple Notes, replay of a card's path, the view type review, more samples, search inside artifacts, orphan suggestions, picture and drawing tools, scanned pages, side bar drag, the live test topic | Useful, and nothing waits on it |
 
 ## Data model layers (stream O)
 
