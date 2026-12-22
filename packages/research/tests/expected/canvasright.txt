@@ -1,0 +1,16 @@
+with Select on, a right drag moves the canvas true
+also when it starts on a note true
+nothing is picked, no menu opens and no note moves  false true
+the menu waits for a long press false
+held on a note, its menu opens and stays Note actions
+held on empty space, the tools open Tools
+a quick right click does nothing true false true
+with Ctrl held, a click opens the menu at once true
+Shift+F10 opens it for the selected note, and for the canvas Note actions Tools
+with Pan on, a right drag picks boxes a,b
+Pan stays on Pointer: Pan
+and the canvas stays put true
+the main button still moves the canvas true
+no note was changed true
+a right press beside a note being typed in saves it and opens no menu true
+errors none

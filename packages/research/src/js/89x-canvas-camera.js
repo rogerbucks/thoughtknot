@@ -212,22 +212,27 @@ function cvPinch(e) {
   uiCamMove(g, [g.cam.m]);
 }
 
-/* ---------- Space or the middle button and a drag ---------- */
+/* ---------- Space or the middle button and a drag. The right button's drag (88d) uses cvHand too. ---------- */
 function cvHandDown(e) {
   CVC.middle = false;
   var svg = e.target.closest && e.target.closest('svg.board');
   if (!uiNew() || !svg || e.pointerType === 'touch' || S.endEdit) return;
   if (e.button !== 1 && !(e.button === 0 && UIB.space)) return;
-  var g = { svg: svg },
-    id = e.pointerId,
-    wrap = uiWrapOf(svg);
-  uiMenuClose();
-  g.cam = uiCamStart(g, [{ x: e.clientX, y: e.clientY }]);
-  if (!g.cam) return;
+  if (!cvHand(svg, { x: e.clientX, y: e.clientY }, e)) return;
   /* this also keeps Windows from starting its own scrolling */
   e.preventDefault();
   e.stopPropagation();
   CVC.middle = e.button === 1;
+}
+/* the canvas follows the pointer from the point from (screen pixels) until the button of press e comes up */
+function cvHand(svg, from, e) {
+  var g = { svg: svg },
+    id = e.pointerId,
+    main = e.type === 'pointerdown' && e.button === 0,
+    wrap = uiWrapOf(svg);
+  uiMenuClose();
+  g.cam = uiCamStart(g, [from]);
+  if (!g.cam) return false;
   wrap.classList.add('panning');
   var move = function (ev) {
       if (ev.pointerId === id) uiCamMove(g, [{ x: ev.clientX, y: ev.clientY }]);
@@ -240,11 +245,12 @@ function cvHandDown(e) {
       wrap.classList.remove('panning');
       uiCamEnd(g);
       /* only the main button is followed by a click */
-      if (e.button === 1) S.skipClick = false;
+      if (!main) S.skipClick = false;
     };
   window.addEventListener('pointermove', move, true);
   window.addEventListener('pointerup', up, true);
   window.addEventListener('pointercancel', up, true);
+  return true;
 }
 
 /* ---------- minimap: the whole canvas, with the view as a frame. Press or drag to go there. ---------- */

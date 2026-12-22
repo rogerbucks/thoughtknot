@@ -151,7 +151,8 @@ Lasso turns off on a phone once it has picked something, so a drag moves the boa
 with one finger or the mouse, also from Fit. A finger that starts on a note pans too, and a tap on a note still opens its
 menu.
 
-On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
+On a desktop a click works as a tap, and Space with a drag pans. The right button held still works as a long-press. Its
+drag is in [40](40-canvas-feel.md).
 
 ### Menus and rings
 
