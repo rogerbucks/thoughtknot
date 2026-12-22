@@ -84,6 +84,7 @@ On a page, Delete never loses anything. Deleting for good happens in one place, 
   off, and the + takes it off that list.
 - In Document view each note and item has the same Remove. In a table, a list or a Kanban, Remove takes the row off that
   section. "Put back" under it brings back every row taken off.
+
 ### Deleting for good, and sections
 
 - **Delete** is in the menu at the end of a panel row, under the names of the pages the element is on. It takes the
