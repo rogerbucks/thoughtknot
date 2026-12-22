@@ -15,6 +15,26 @@ The detail behind [AGENTS.md](../../AGENTS.md). Read the part you need when you 
 - Never run bare `node --test`: only these npm scripts and `npm test` are capped, by `scripts/run-ceiling.mjs`. Its
   line `run-ceiling: stopped the run …` means a test runs away: fix the test; raise `THOUGHTKNOT_TEST_*` only if need be.
 
+## Which model, and when to use a helper
+
+Roger approved this plan on 22 Dec 2026: great quality at lower cost.
+
+| Job | Model | Effort |
+| --- | --- | --- |
+| Building features, fixing hard bugs | Opus | medium |
+| Data integrity and security changes | Opus | high |
+| The weekly architecture review | Fable | high |
+| Fixed, scripted checks, and the review of each pull request | Sonnet | default |
+| Read-only checks that are easy to verify, and wide searches | Haiku | default |
+
+- **Work alone by default.** A helper (subagent) pays off when the work is too big for one conversation, or when a wide
+  search would fill it. Otherwise it costs more and loses detail.
+- **Name the model for every helper.** Without one it runs on the session's own model. `.claude/agents/` has two:
+  `scout` searches on Haiku, and `reviewer` looks at a risky change on Opus.
+- **Raise the effort before you change the model.** Never review at low effort: it misses too much.
+- **One feature, one session.** A long conversation is read again at every turn, so start a new one for the next feature.
+- **Run slow checks side by side or in the background**, but never two `npm run prepare-pr` in one worktree.
+
 ## What CI runs
 
 A pull request, draft or ready, runs only the tests its change reaches (`scripts/ci-plan.mjs`). It also runs `GUARDS`,
