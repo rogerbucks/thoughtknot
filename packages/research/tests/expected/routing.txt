@@ -1,10 +1,10 @@
-start #map-tt1 view=Board history 2
+start #map-tt1 view=Canvas history 2
 pages tab #pages-tt1-pp1 view=Pages
 second page #pages-tt1-pp2 view=Pages
-selected #map-tt1-si1 view=Board
-other topic #map-tt2 view=Board
-back #map-tt1-si1 view=Board
-back #map-tt1 view=Board
+selected #map-tt1-si1 view=Canvas
+other topic #map-tt2 view=Canvas
+back #map-tt1-si1 view=Canvas
+back #map-tt1 view=Canvas
 back #pages-tt1-pp2 view=Pages
 back #pages-tt1-pp1 view=Pages
 forward #pages-tt1-pp2 view=Pages

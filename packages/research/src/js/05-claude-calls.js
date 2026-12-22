@@ -25,7 +25,7 @@ function runQuestion(q){
  if(!S.sample)return Promise.resolve();
  S.running[q.id]=1;render();
  var names=I.map(function(i){return i.name}).slice(0,60).join('; ');
- var p='You research for a trusted board. Topic: '+T.name+'. Scope: '+((T.w5&&T.w5.what)||'')+'. Audience: '+((T.w5&&T.w5.who)||'')+'.\nQuestion: '+q.text+'\nWhy it matters: '+(q.why||'')+'\nPrefer the owner\'s own source (standards body, regulator, vendor) over secondary articles. State only what search results support. Name versions and dates. Say what you could not confirm. Never call anything official: a person will verify it. Already on the board: '+names+'.\nReturn ONLY JSON in this shape: '+SCHEMA+'. Give at most 4 items and 3 newQuestions.';
+ var p='You research for a trusted workspace. Workspace: '+T.name+'. Scope: '+((T.w5&&T.w5.what)||'')+'. Audience: '+((T.w5&&T.w5.who)||'')+'.\nQuestion: '+q.text+'\nWhy it matters: '+(q.why||'')+'\nPrefer the owner\'s own source (standards body, regulator, vendor) over secondary articles. State only what search results support. Name versions and dates. Say what you could not confirm. Never call anything official: a person will verify it. Already on the canvas: '+names+'.\nReturn ONLY JSON in this shape: '+SCHEMA+'. Give at most 4 items and 3 newQuestions.';
  return ask(p,{webSearch:true,modelTier:'default',cache:false}).then(function(r){
   var res=normResult(r.data,r.res);
   return patch('questions',q.id,{result:res,ranAt:now()}).then(function(){return Promise.all(res.sources.map(function(x){return addSource(x.url,x.title,x.owner,'search')}))});
@@ -49,7 +49,7 @@ function verifyItem(it){
   var rows=[['Name',it.name,str(d.officialName),str(d.nameMatches)],['Owner',it.owner,str(d.ownerName),''],['Version',it.version,str(d.currentVersion),str(d.versionMatches)],['Date',it.asOf,str(d.publishedDate),'']];
   body.replaceChildren(
    h('p',{text:str(d.differences)||(r.data?'No differences reported.':trunc(str(r.res&&r.res.text),400))}),
-   h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Field','Board says','Source says','Match'].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows.map(function(x){return h('tr',null,x.map(function(c){return h('td',{text:c||'\u2013'})}))})))),
+   h('div',{class:'scroll'},h('table',{class:'cmp'},h('thead',null,h('tr',null,['Field','Canvas says','Source says','Match'].map(function(x){return h('th',{text:x})}))),h('tbody',null,rows.map(function(x){return h('tr',null,x.map(function(c){return h('td',{text:c||'\u2013'})}))})))),
    h('p',{class:'small'},'Source found: ',ourl?ext(ourl):'none. ',' Confidence: '+(str(d.confidence)||'unknown')+'.'),
    d.supersededBy?h('p',{class:'small',text:'Superseded by: '+str(d.supersededBy)}):null,
    d.couldNotConfirm?h('p',{class:'small mute',text:'Could not confirm: '+str(d.couldNotConfirm)}):null,

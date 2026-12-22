@@ -60,7 +60,7 @@ function askBusyView(c, kids) {
 function askWhere(c, kids) {
   var bd = uiBoard();
   if ((ASK.busy || ASK.plan) && (!bd || bd.c.cid !== c.cid))
-    kids.push(h('div', { class: 'tk-about', id: 'tkAskWhere', text: 'For the board: ' + cName(c.cid) }));
+    kids.push(h('div', { class: 'tk-about', id: 'tkAskWhere', text: 'For the canvas: ' + cName(c.cid) }));
 }
 /* ---------- the sign: on a phone, a mode that is on says so, with its way out ---------- */
 function uiSignParts() {

@@ -209,7 +209,7 @@ try {
         return { text: text };
       });
     // note translation (84a-translate): each note comes back tagged with its target language
-    if (/You translate notes on a research board/.test(txt)) {
+    if (/You translate notes on a research workspace/.test(txt)) {
       window.__trCalls = (window.__trCalls || 0) + 1;
       var langs = JSON.parse(/Target languages \(BCP 47\): (\[.*?\])/.exec(txt)[1]);
       var notes = JSON.parse(/\nNotes: (\[.*\])\n/.exec(txt)[1]);

@@ -73,7 +73,7 @@ The app has five jobs. Every other view is reached through search, the command p
 | --- | --- | --- |
 | Home | The last board, then every workspace | None |
 | Capture | Inbox, scratch notes and voice capture | Count of unfiled items |
-| Boards | The pages and boards of the current workspace | None |
+| Pages | The pages and canvases of the current workspace | None |
 | Check | The sharing gate: fixes first, passes collapsed | Count of fixes |
 | Ask Claude | A conversation about the workspace | None |
 
@@ -84,19 +84,19 @@ The app has five jobs. Every other view is reached through search, the command p
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
-With labels on, it widens to 232 px and lists the workspace's boards. The top bar holds the breadcrumb, which also
-switches boards and workspaces, the view switch (Board, Outline, Slides), the share pill and Share.
+With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
+switches canvases and workspaces, the view switch (Canvas, Outline, Slides), the share pill and Share.
 
-**Phone.** The top bar holds the board's name with its workspace under it, help, and Share with its fix-count badge. The
-view is named too when it is not Board. The bottom bar
+**Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
+view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
-(Board, Outline, Slides, Graph). The five jobs, the workspace's boards, Settings and the labels setting follow.
+(Canvas, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
 **Share pill.** It reads "Not ready to share · N to fix" and opens Check. Share is the only primary button on the
 screen.
 
 **Command palette.** Ctrl+K or ⌘K opens it on a desktop, and the search in the rail or the menu opens it anywhere. It
-finds the five jobs, every view, the workspace's boards, other workspaces, items by name and the workspace actions.
+finds the five jobs, every view, the workspace's canvases, other workspaces, items by name and the workspace actions.
 Arrow keys move and Enter runs. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
 plan.
 

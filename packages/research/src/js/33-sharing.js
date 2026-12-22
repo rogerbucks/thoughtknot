@@ -118,7 +118,7 @@ function unshareParts(list){var tid=T.id;return move(list,'p').then(function(){r
 function shareState(t){if(!t)return 'none';if(t._home==='g')return 'guest';if(t._home==='s')return 'shared';return topicDocs(t.id).some(function(x){return x.o._home==='s'})?'part':'private'}
 function mineToChange(t){return t._home!=='s'||t.sharedBy===S.me}
 function shareDialog(){
- if(!T){toast('Pick or create a topic first.');return}
+ if(!T){toast('Pick or create a workspace first.');return}
  if(T._home==='g'){modal('Shared with you',nsSection()||h('p',{text:'The owner shared this workspace with you.'}));return}
  var st=shareState(T),box=h('div',{class:'shr'});
  var lines={private:'Private: only you can see this workspace.',part:'Partly shared: the parts ticked below are visible to the app\'s Editors in Claude. The rest is private to you.',shared:'Shared: the app\'s Editors in Claude can see and edit this workspace.'};
@@ -127,9 +127,9 @@ function shareDialog(){
   if(mineToChange(T))box.append(h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){askConfirm('Make private again','Everyone else loses access to "'+T.name+'", including anything they added to it. It moves back to your private storage.','Make private',function(){return unshareWorkspace()})},text:'Make private again'})));
   else box.append(h('p',{class:'small mute',text:'Someone else shared this workspace. Only they can make it private again.'}));
  }else{
-  box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','The app\'s Editors in Claude will see and can edit "'+T.name+'": its items, board, pages, containers, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
+  box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','The app\'s Editors in Claude will see and can edit "'+T.name+'": its items, canvas, pages, sections, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
   box.append(h('h3',{text:'Or share parts'}));
-  var groups=[['Pages','page',PG,function(o){return o.name}],['Containers','container',CN,function(o){return o.name}],['Elements','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
+  var groups=[['Pages','page',PG,function(o){return o.name}],['Sections','container',CN,function(o){return o.name}],['Elements','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
   var ticks=[];
   groups.forEach(function(g){if(!g[2].length)return;box.append(h('h4',{text:g[0]}));g[2].forEach(function(o){var id='sh_'+g[1]+'_'+o.id,cb=h('input',{type:'checkbox',id:id});cb.checked=o._home==='s';ticks.push({kind:g[1],o:o,cb:cb});box.append(h('label',{class:'chk',for:id},cb,g[3](o)||'(untitled)',o._home==='s'&&o.sharedBy&&o.sharedBy!==S.me?' (shared by someone else)':''))})});
   if(ticks.length)box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:guard(function(){

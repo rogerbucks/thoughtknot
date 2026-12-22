@@ -1,5 +1,5 @@
-undated page modes ["Whiteboard*","Outline","Slides","Graph"]
-dated page modes ["Whiteboard*","Outline","Slides","Graph","Timeline","Project plan"]
+undated page modes ["Canvas*","Outline","Slides","Graph"]
+dated page modes ["Canvas*","Outline","Slides","Graph","Timeline","Project plan"]
 plan rows ["a1","a2","a3"]
 milestone drawn 1
 arrows gt-link late

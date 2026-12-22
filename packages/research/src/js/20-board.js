@@ -47,7 +47,7 @@ function placeItems(c){
 var PLQ={list:[],t:0,echo:{}};
 function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
 function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
- return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A board position',e,bad>1);delete PLQ.echo[x[0]]})}))}
+ return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A canvas position',e,bad>1);delete PLQ.echo[x[0]]})}))}
 /* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
    and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
 function echoOnly(k,was){
@@ -81,7 +81,7 @@ function boardSvg(c){
  boxes.forEach(function(b){maxX=Math.max(maxX,b.x+b.w+320);maxY=Math.max(maxY,b.y+b.h+220)});
  var vb='0 0 '+maxX+' '+maxY;
  if(S.fit&&boxes.length){var x0=1e9,y0=1e9,x1=0,y1=0;boxes.forEach(function(q){x0=Math.min(x0,q.x);y0=Math.min(y0,q.y);x1=Math.max(x1,q.x+q.w);y1=Math.max(y1,q.y+q.h)});x0=Math.max(0,x0-16);y0=Math.max(0,y0-16);vb=x0+' '+y0+' '+Math.max(380,x1-x0+16)+' '+(y1-y0+140)}
- var svg=s('svg',{class:'board',width:maxX,height:maxY,viewBox:vb,role:'img','aria-label':'Research board. Double-click to add a note. Drag anything to move it.'});
+ var svg=s('svg',{class:'board',width:maxX,height:maxY,viewBox:vb,role:'img','aria-label':'Research canvas. Double-click to add a note. Drag anything to move it.'});
  svg.append(s('defs',null,s('marker',{id:'ahb',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))));
  svg.setAttribute('data-cid',(c&&c.cid)||'main');
  var gl=s('g',null);svg.append(gl);
@@ -155,9 +155,9 @@ function noteForm(n,x,y,c){
  var f=formEl([{id:'text',label:'Note',type:'textarea',rows:4,value:n?n.text:'',placeholder:'An idea, a lead, a question, a source to chase. Claude reads it as soon as you save.'}],n?'Save':'Add note',function(v){
   if(!v.text)throw new Error('Write something first.');
   if(n){if(v.text===n.text)return;return patch('boardels',n.id,{text:v.text}).then(function(){bev('You edited a note: "'+trunc(v.text,140)+'" (note '+n.id+')')})}
-  var id=uid();return put('boardels',id,{topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:v.text,x:Math.max(0,x||40),y:Math.max(0,y||40),by:'you',createdAt:now()}).then(function(){bev('You added a note'+(c.cid!=='main'?' on board "'+cName(c.cid)+'"':'')+': "'+trunc(v.text,140)+'" (note '+id+')')});
+  var id=uid();return put('boardels',id,{topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:v.text,x:Math.max(0,x||40),y:Math.max(0,y||40),by:'you',createdAt:now()}).then(function(){bev('You added a note'+(c.cid!=='main'?' on canvas "'+cName(c.cid)+'"':'')+': "'+trunc(v.text,140)+'" (note '+id+')')});
  });
- modal(n?'Note':'New note',h('div',null,f,n?commentsUI(n.id,'note'):null,n?h('div',{class:'frow',style:'margin-top:8px'},h('button',{class:'btn small',type:'button',onclick:function(){moveToForm(n)},text:'Move to another board\u2026'}),h('button',{class:'btn danger small',type:'button',onclick:function(){dlg.close();askConfirm('Delete note','Remove this note and its links from the board?','Delete',function(){return delNote(n)})},text:'Delete note'})):null));
+ modal(n?'Note':'New note',h('div',null,f,n?commentsUI(n.id,'note'):null,n?h('div',{class:'frow',style:'margin-top:8px'},h('button',{class:'btn small',type:'button',onclick:function(){moveToForm(n)},text:'Move to another canvas\u2026'}),h('button',{class:'btn danger small',type:'button',onclick:function(){dlg.close();askConfirm('Delete note','Remove this note and its links from the canvas?','Delete',function(){return delNote(n)})},text:'Delete note'})):null));
  var t=dlg.querySelector('textarea');if(t)t.focus();
 }
 function delNote(n){var ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});return Promise.all(ls.map(function(l){return del('boardels',l.id)})).then(function(){return del('boardels',n.id)}).then(function(){S.sel='';bev('You deleted a note: "'+trunc(n.text,100)+'"')})}
@@ -166,32 +166,32 @@ function connectForm(a,b,c){
  openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'}],'Connect',function(v){
   var nm=function(x){return x.kind==='item'?x.o.name:'note "'+trunc(x.o.text,60)+'"'};
   if(both){if(!v.label)throw new Error('Name the relationship.');if(ORDER_WORDS.test(v.label))throw new Error('That label implies an order. Use a neutral verb.');
-   return put('relations',uid(),{topic:T.id,from:a,to:b,label:v.label,status:'my link',note:'drawn on the board',by:'you',createdAt:now()}).then(function(){bev('You connected '+nm(A)+' '+v.label+' '+nm(B))})}
+   return put('relations',uid(),{topic:T.id,from:a,to:b,label:v.label,status:'my link',note:'drawn on the canvas',by:'you',createdAt:now()}).then(function(){bev('You connected '+nm(A)+' '+v.label+' '+nm(B))})}
   return put('boardels',uid(),{topic:T.id,type:'link',container:c.cid,from:a,to:b,label:v.label,by:'you',createdAt:now()}).then(function(){bev('You linked '+nm(A)+' to '+nm(B)+(v.label?' ('+v.label+')':''))});
  });
 }
 function boardState(){return {notes:EL.filter(function(e){return e.type==='note'}).map(function(n){return {id:n.id,board:cName(n.container||'main'),by:n.by,text:n.text,becameItems:(n.itemIds||(n.itemId?[n.itemId]:[])).map(function(x){return (itemById(x)||{}).name}).filter(Boolean)}}),
  links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||''}})}}
-var WATCH_PRE='You are watching a research board while the person works on it. You see the board and what they just changed. Your job: keep up with them. If a note names a document, framework, standard or term, turn it into a master data item with derive_item (it lands as not checked and stays next to their note). Fill version, code and owner only with what the note itself says; leave them blank rather than guess, because a guessed version reads as fact. If a note asks or implies a question worth researching, add it with add_question. If two items they linked should be a relationship, add_relationship. Use add_note only for a short, useful remark placed beside the element it is about. Never move, edit or delete what the person made, and never claim anything is official. Do nothing if nothing useful follows. Reply in one or two plain sentences saying what you did, or "Nothing to add."';
+var WATCH_PRE='You are watching a research workspace while the person works on it. You see the canvas and what they just changed. Your job: keep up with them. If a note names a document, framework, standard or term, turn it into a master data item with derive_item (it lands as not checked and stays next to their note). Fill version, code and owner only with what the note itself says; leave them blank rather than guess, because a guessed version reads as fact. If a note asks or implies a question worth researching, add it with add_question. If two items they linked should be a relationship, add_relationship. Use add_note only for a short, useful remark placed beside the element it is about. Never move, edit or delete what the person made, and never claim anything is official. Do nothing if nothing useful follows. Reply in one or two plain sentences saying what you did, or "Nothing to add."';
 function watchTools(){
  var base=chatTools().filter(function(t){return ['get_board','add_question','add_relationship'].indexOf(t.name)>=0});
  return base.concat([stdTool(),modelTool(),
-  {name:'derive_item',description:'Turn a note on the board into a master data item (not checked). The new box is placed beside the note and linked to it. kind is one of the kinds in get_model.',inputSchema:{type:'object',properties:{noteId:{type:'string'},kind:{type:'string'},name:{type:'string'},code:{type:'string'},owner:{type:'string'},version:{type:'string'},note:{type:'string'}},required:['noteId','kind','name']},execute:function(a){return deriveItem(a)}},
+  {name:'derive_item',description:'Turn a note on the canvas into a master data item (not checked). The new box is placed beside the note and linked to it. kind is one of the kinds in get_model.',inputSchema:{type:'object',properties:{noteId:{type:'string'},kind:{type:'string'},name:{type:'string'},code:{type:'string'},owner:{type:'string'},version:{type:'string'},note:{type:'string'}},required:['noteId','kind','name']},execute:function(a){return deriveItem(a)}},
   noteTool()]);
 }
-function noteTool(){return {name:'add_note',description:'Put a short note on the board beside an element (a note id or an item name). Use sparingly.',inputSchema:{type:'object',properties:{text:{type:'string'},near:{type:'string'}},required:['text']},execute:function(a){
+function noteTool(){return {name:'add_note',description:'Put a short note on the canvas beside an element (a note id or an item name). Use sparingly.',inputSchema:{type:'object',properties:{text:{type:'string'},near:{type:'string'}},required:['text']},execute:function(a){
   var it=I.find(function(i){return i.name.toLowerCase()===String(a.near||'').toLowerCase()}),nn=EL.find(function(e){return e.id===String(a.near||'')}),c={cid:nn?(nn.container||'main'):'main',filter:{}},b=boxOf(it?it.id:String(a.near||''),c);
   var p=freeSlot(allBoxes(null,c),b||null),id=uid();reserve(c,p,TW,120);
   return put('boardels',id,{topic:T.id,type:'note',container:c.cid,text:trunc(str(a.text),300),x:p.x,y:p.y,by:'claude',createdAt:now()}).then(function(){
    if(b)return put('boardels',uid(),{topic:T.id,type:'link',container:c.cid,from:id,to:b.o.id,label:'',by:'claude',createdAt:now()})}).then(function(){return 'note added'})}}}
 function deriveItem(a){
  var n=EL.find(function(e){return e.id===a.noteId&&e.type==='note'});if(!n)throw new Error('No note with that id.');
- if(I.find(function(i){return i.name.toLowerCase()===String(a.name).toLowerCase()}))throw new Error('Already on the board.');
+ if(I.find(function(i){return i.name.toLowerCase()===String(a.name).toLowerCase()}))throw new Error('Already on the canvas.');
  var k=okKind(a.kind),pre=KINDS.filter(function(y){return y[0]===k})[0][2],
   num=I.filter(function(i){return i.kind===k}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).slice(1),10)||0)},0)+1,id=uid();
  var c={cid:n.container||'main',filter:{}},nb=boxOf(n.id,c),p=freeSlot(allBoxes(null,c),nb),lk=lkey(id,c);S.tmpPos[lk]=p;reserve(c,p,NW,NH);
  return put('layout',lk,{topic:T.id,item:id,container:c.cid,x:p.x,y:p.y,by:'claude'}).then(function(){
-  return put('items',id,{topic:T.id,kind:k,ref:pre+num,name:str(a.name),code:str(a.code),owner:str(a.owner),version:str(a.version),asOf:'',url:'',impact:'Medium',status:'not checked',key:false,own:false,note:str(a.note)||'From your board note.',fromNote:n.id,createdAt:now()})})
+  return put('items',id,{topic:T.id,kind:k,ref:pre+num,name:str(a.name),code:str(a.code),owner:str(a.owner),version:str(a.version),asOf:'',url:'',impact:'Medium',status:'not checked',key:false,own:false,note:str(a.note)||'From your canvas note.',fromNote:n.id,createdAt:now()})})
  .then(function(){return patch('boardels',n.id,{itemId:n.itemId||id,itemIds:(n.itemIds||(n.itemId?[n.itemId]:[])).concat([id])})})
  .then(function(){return put('boardels',uid(),{topic:T.id,type:'link',container:c.cid,from:n.id,to:id,label:'became',by:'claude',createdAt:now()})})
  .then(function(){return 'added "'+a.name+'" as not checked, beside the note'});
@@ -212,7 +212,7 @@ function trackChanges(){
  I.forEach(function(i){if(!S.seenI[i.id]){S.seenI[i.id]=1;if(!hereNow().length&&!i.fromNote&&!/assistant/.test(i.note||''))bev('An item was added: '+nameCode(i)+' ('+i.kind+', '+i.status+')')}});
  R.forEach(function(r){if(!S.seenR[r.id]){S.seenR[r.id]=1}});
 }
-regView('map',{label:'Board',place:'tree',rank:10});
+regView('map',{label:'Canvas',place:'tree',rank:10});
 VIEWS.map=function(){
  if(!T)return noTopic();
  var root=h('div',{class:'stack'});
@@ -222,17 +222,17 @@ VIEWS.map=function(){
   h('button',{class:'btn'+(S.connect?' primary':''),type:'button','aria-pressed':S.connect?'true':'false',onclick:function(){S.connect=!S.connect;S.from='';render()},text:S.connect?(S.from?'Now click the second box':'Click the first box'):'Connect two boxes'}),
   h('button',{class:'btn',type:'button',onclick:function(){itemForm()},text:'Add item'}),
   cmAddBtn(MAIN),
-  h('button',{class:'btn danger',type:'button',disabled:!(S.sel&&S.sel.slice(0,2)==='l:'),title:'Click a dotted link on the board first',onclick:function(){var id=S.sel.slice(2);S.sel='';del('boardels',id).then(function(){bev('You removed a link between two boxes')}).catch(handleErr)},text:'Delete link'}),
+  h('button',{class:'btn danger',type:'button',disabled:!(S.sel&&S.sel.slice(0,2)==='l:'),title:'Click a dotted link on the canvas first',onclick:function(){var id=S.sel.slice(2);S.sel='';del('boardels',id).then(function(){bev('You removed a link between two boxes')}).catch(handleErr)},text:'Delete link'}),
   tidyBar(MAIN),
   h('span',{class:'sp'}),
-  h('label',{class:'chk'},h('input',{type:'checkbox',checked:S.watch,onchange:function(e){S.watch=e.target.checked;try{localStorage.setItem('rb.watch',S.watch?'1':'0')}catch(x){}if(S.watch)queueWatch();render()}}),'Claude follows the board'));
- root.append(sec('Board',h('p',{class:'sowhat',text:'Double-click empty space to add a note, or a box to edit it in place. Drag to move: boxes snap to neighbours ('+KEYN.free+' places freely, '+KEYN.copy+' copies). Drag an edge to resize; double-click it to fit. Shift-click, or drag on empty space (Lasso draws around boxes), to select several, then Group, Tidy up or Hide. Double-click a link to relabel or split it. Claude reads each change and adds items and questions beside your notes.'}),
-  tb,boardSvg(MAIN),h('div',{style:'margin-top:10px'},legend(),h('span',{class:'legend'},h('span',null,h('i',{class:'note'}),'Your note'),h('span',null,h('i',{class:'cl'}),'Claude\'s note'),h('span',null,h('i',{class:'dot'}),'Board link (not a relationship)')))));
- root.append(sec('Claude on the board',
-  !S.sample?h('p',{class:'banner',text:'Claude is not available in this view.'}):!S.watch?h('p',{class:'mute',text:'Paused. Turn on "Claude follows the board" to have Claude react to each change.'}):h('p',{class:'small mute',text:S.wbusy?'Reading your latest change\u2026':'Waiting for your next change. Claude reacts about 4 seconds after you stop editing.'}),
+  h('label',{class:'chk'},h('input',{type:'checkbox',checked:S.watch,onchange:function(e){S.watch=e.target.checked;try{localStorage.setItem('rb.watch',S.watch?'1':'0')}catch(x){}if(S.watch)queueWatch();render()}}),'Claude follows the canvas'));
+ root.append(sec('Canvas',h('p',{class:'sowhat',text:'Double-click empty space to add a note, or a box to edit it in place. Drag to move: boxes snap to neighbours ('+KEYN.free+' places freely, '+KEYN.copy+' copies). Drag an edge to resize; double-click it to fit. Shift-click, or drag on empty space (Lasso draws around boxes), to select several, then Group, Tidy up or Hide. Double-click a link to relabel or split it. Claude reads each change and adds items and questions beside your notes.'}),
+  tb,boardSvg(MAIN),h('div',{style:'margin-top:10px'},legend(),h('span',{class:'legend'},h('span',null,h('i',{class:'note'}),'Your note'),h('span',null,h('i',{class:'cl'}),'Claude\'s note'),h('span',null,h('i',{class:'dot'}),'Canvas link (not a relationship)')))));
+ root.append(sec('Claude on the canvas',
+  !S.sample?h('p',{class:'banner',text:'Claude is not available in this view.'}):!S.watch?h('p',{class:'mute',text:'Paused. Turn on "Claude follows the canvas" to have Claude react to each change.'}):h('p',{class:'small mute',text:S.wbusy?'Reading your latest change\u2026':'Waiting for your next change. Claude reacts about 4 seconds after you stop editing.'}),
   S.feed.length?h('ul',{class:'small'},S.feed.map(function(f){return h('li',null,h('span',{class:'mute',text:new Date(f.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' '}),f.text)})):null,
   h('p',{class:'small mute',text:'Claude can add items, questions, relationships and notes. It never moves, edits or deletes what you made, and nothing it adds is official until you confirm it.'})));
- root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link')),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the board.'}),
+ root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link')),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the canvas.'}),
   h('p',{class:'small mute',text:'Name each relationship. Do not use words that imply an order unless the source defines one. Your own mappings are "my link" until you confirm them at the owner\'s source.'})));
  return root;
 };

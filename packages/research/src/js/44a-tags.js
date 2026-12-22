@@ -215,7 +215,7 @@ VIEWS.tags=function(){
   (function(){var x=tagTerm(t);return x?h('span',{class:'small tagterm',text:'  term: '+vLabel(x.item)+' in '+x.vocab.name}):(tagVocabs().length?h('button',{class:'btn ghost small',type:'button',text:'Make a term',onclick:function(){tagToTerm(t)}}):null)})())};
  return h('div',{class:'stack'},
   sec('Tags',h('p',{class:'sowhat',text:'Every tag in this workspace and how many things carry it. A nested tag also counts for its parent. Press a tag to find what carries it. Rename, merge and delete change every tagged thing at once, with Undo.'}),
-   ks.length?h('ul',{class:'navl',id:'taglist'},ks.map(row)):h('p',{class:'empty',text:'No tags yet. Add tags from a note, an item, a page or a container (right-click or long-press, then Tags), or write #tag in a note.'})),
+   ks.length?h('ul',{class:'navl',id:'taglist'},ks.map(row)):h('p',{class:'empty',text:'No tags yet. Add tags from a note, an item, a page or a section (right-click or long-press, then Tags), or write #tag in a note.'})),
   sec('Saved filters',saved.length?h('ul',{class:'navl'},saved.map(function(x,i){return h('li',null,h('a',{href:'#',onclick:function(e){e.preventDefault();tagFindAll(x.q)},text:x.name}),h('span',{class:'mute small',text:'  '+x.q+' '}),
    h('button',{class:'btn ghost small',type:'button','aria-label':'Remove saved filter '+x.name,text:'Remove',onclick:function(){var l=tagSaved();l.splice(i,1);tagSaveList(l).then(render)}}))})):h('p',{class:'empty',text:'None yet. In Search, type a tag filter such as #standards -#draft, then press Save filter.'})));
 };

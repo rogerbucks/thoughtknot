@@ -102,7 +102,7 @@ function capPlanOps(c,b){
  b.pages.forEach(function(p){
   var ex=pageByName(p.name);if(ex){pmap[p.name.toLowerCase()]=ex;return}
   var id=uid(),cid=uid(),under=pageByName(p.under)||pmap[String(p.under||'').toLowerCase()];
-  mk('containers',cid,{topic:tid,name:p.name+' board',kind:'board',filter:{},createdAt:now()});
+  mk('containers',cid,{topic:tid,name:p.name+' canvas',kind:'board',filter:{},createdAt:now()});
   var pg={topic:tid,name:p.name,parent:under?under.id:'',at:now(),containers:[cid],createdAt:now()};if(p.why)pg.why=p.why;mk('pages',id,pg);
   pmap[p.name.toLowerCase()]={id:id,name:p.name,containers:[cid],_cobj:{id:cid,cid:cid,kind:'board',filter:{}}};
  });

@@ -39,7 +39,7 @@ function pcViewSel(c, pg) { var sel = h('select', { class: 'small', 'aria-label'
  return h('option', { value: v, text: 'Show as: ' + VIEWKINDS[v] }); })); sel.value = viewOf(pg, c); sel.addEventListener('change', function () {
  var vs = Object.assign({}, pg.views || {}); vs[c.id] = sel.value; patch('pages', pg.id, { views: vs }).catch(handleErr); }); return sel; }
 function pcMore(c, pg) { modal(c.name, h('div', { class: 'frow' }, btn('Export', function () { dlg.close(); exportDialog({ kind: 'container', id: c.id }); }),
- btn('Comments (' + cmFor(c.id).length + ')', function () { modal(c.name, commentsUI(c.id, 'container "' + c.name + '"')); }), c.builtin ? null : btn('Edit', function () {
+ btn('Comments (' + cmFor(c.id).length + ')', function () { modal(c.name, commentsUI(c.id, 'section "' + c.name + '"')); }), c.builtin ? null : btn('Edit', function () {
  dlg.close(); cForm(c); }), btn('Hide for me', function () { dlg.close(); savePview(pg.id, { hidden: toggleIn(pview(pg.id).hidden, c.id) }); }), btn('Remove from page',
  function () { dlg.close(); hideBlock(pg, c.id); }, 'danger'))); }
 function pcBody(q, pg) { var bar = h('div', { class: 'row pcbar' }), body; if (q.k === 'c') { var c = cById(q.id); bar.append(pcViewSel(c, pg),
@@ -54,7 +54,7 @@ function pcBody(q, pg) { var bar = h('div', { class: 'row pcbar' }), body; if (q
  reparent(k, pg.parent || '', '"' + k.name + '" moved up a level.'); }, })); body = h('div', null, h('div', { class: 'small mute', text: ['Sub-page',
  nOf((k.containers || []).length, 'container', 'containers'), nOf(its, 'item', 'items'), ks ? nOf(ks, 'sub-page', 'sub-pages') : '', ] .filter(Boolean).join(', '), }),
  subBody(k, fmt)); } return h('div', { class: 'pcbody' }, bar, body); }
-function pcG(b, pg) { var o = b.o, q = { k: o.k, id: o.ref }, name = pcName(q), what = o.k === 'p' ? 'Sub-page' : 'Container',
+function pcG(b, pg) { var o = b.o, q = { k: o.k, id: o.ref }, name = pcName(q), what = o.k === 'p' ? 'Sub-page' : 'Section',
  fo = s('foreignObject', { x: 0, y: PCARD.head, width: b.w, height: Math.max(0, b.h - PCARD.head) }); PCBUSY++; try { fo.append(pcBody(q, pg)); } finally { PCBUSY--; } var g = s('g',
  { class: 'pcard drag' + (o.k === 'p' ? ' pcpage' : '') + (S.sel === o.id ? ' sel' : ''), 'data-id': o.id, transform: 'translate(' + b.x + ' ' + b.y + ')', tabindex: '0',
  role: 'group', 'aria-label': what + ' ' + name + '. Drag the title to move. Double-click the title or press Enter to open.', },
@@ -63,7 +63,7 @@ function pcG(b, pg) { var o = b.o, q = { k: o.k, id: o.ref }, name = pcName(q), 
  s('title', null, what + ' ' + name + '. Double-click the title or press Enter to open.'), fo, edgeHandles(b.w, b.h, 'card')); g.addEventListener('keydown', function (e) {
  if (e.target === g && e.key === 'Enter') { e.preventDefault(); pcOpen(o.id); } }); return g; }
 function pcDraw(svg, v, c) { var bs = pcLayout(v, c); svg.setAttribute('role', 'group');
- svg.setAttribute('aria-label', 'Whiteboard for page ' + v.pg.name + ': notes, links and cards. Double-click empty space to add a note. Drag anything to move it.');
+ svg.setAttribute('aria-label', 'Canvas for page ' + v.pg.name + ': notes, links and cards. Double-click empty space to add a note. Drag anything to move it.');
  if (!bs.length) return; var ref = svg.querySelector(':scope>.drag') || svg.lastChild; bs.forEach(function (b) { svg.insertBefore(pcG(b, v.pg), ref); });
  var vb = (svg.getAttribute('viewBox') || '0 0 900 520').split(' ').map(Number); if (S.fit) { var x0 = vb[0], y0 = vb[1], x1 = vb[0] + vb[2], y1 = vb[1] + vb[3] - 124;
  bs.forEach(function (b) { x0 = Math.min(x0, b.x - 16); y0 = Math.min(y0, b.y - 16); x1 = Math.max(x1, b.x + b.w + 16); y1 = Math.max(y1, b.y + b.h + 16); }); x0 = Math.max(0, x0);
@@ -89,7 +89,7 @@ var _pcFit = fitBox;
 fitBox = function (id, c) { var q = pcParse(id); if (!q) return _pcFit.apply(this, arguments); var v = pcNow(); if (!v) return; var d = pcSize(v.pg, q);
  return pcSave(id, { w: d.w, h: d.h }).catch(handleErr); };
 var _pcCopy = copyBox;
-copyBox = function (b, x, y, c) { if (b && b.kind === 'card') { toast('Cards cannot be copied. Show the container on another page instead.'); return Promise.resolve(); } return _pcCopy.apply(this, arguments); };
+copyBox = function (b, x, y, c) { if (b && b.kind === 'card') { toast('Cards cannot be copied. Show the section on another page instead.'); return Promise.resolve(); } return _pcCopy.apply(this, arguments); };
 var _pcRegroup = regroup;
 regroup = function (id) { if (pcParse(id)) return; return _pcRegroup.apply(this, arguments); };
 var _pcState = boardState;
@@ -97,11 +97,11 @@ boardState = function () { var st = _pcState(); st.cards = EL.filter(function (e
  return { page: p ? p.name : '', kind: e.refK === 'p' ? 'sub-page' : 'container', name: pcName({ k: e.refK, id: e.refId }), x: e.x, y: e.y, w: e.w, h: e.h }; }); return st; };
 /* ---------- the page: one canvas instead of stacked blocks ---------- */
 function pcMakeBoard(pg) { var cid = uid(), was = (pg.containers || []).slice();
- return put('containers', cid, { topic: T.id, name: pg.name + ' board', kind: 'board', filter: {}, createdAt: now() }).then(function () {
- return patch('pages', pg.id, { containers: [cid].concat(was) }); }).then(function () { toastUndo('Made a whiteboard for "' + pg.name + '".', function () {
+ return put('containers', cid, { topic: T.id, name: pg.name + ' canvas', kind: 'board', filter: {}, createdAt: now() }).then(function () {
+ return patch('pages', pg.id, { containers: [cid].concat(was) }); }).then(function () { toastUndo('Made a canvas for "' + pg.name + '".', function () {
  return patch('pages', pg.id, { containers: was }).then(function () { return del('containers', cid); }); }); }).catch(handleErr); }
 function pcAddRow(pg, home) { var hv = pcViewSel(home, pg); hv.setAttribute('aria-label', 'Show as');
- hv.title = 'Show this page\'s board as a board, table, list, outline or graph'; var others = PG.filter(function (p) {
+ hv.title = 'Show this page\'s canvas as a canvas, table, list, outline or graph'; var others = PG.filter(function (p) {
  return p.id !== pg.id && (p.parent || '') !== pg.id && !pageUnder(pg.id, p.id); }); var sel = others.length ? h('select',
  { 'aria-label': 'Add an existing page here as a sub-page' }, h('option', { value: '', text: 'Add an existing page here\u2026' }), others.map(function (p) {
  return h('option', { value: p.id, text: p.name }); })) : null; if (sel) sel.addEventListener('change', function () { var p = pageById(sel.value);
@@ -111,6 +111,6 @@ function pcAddRow(pg, home) { var hv = pcViewSel(home, pg); hv.setAttribute('ari
 (function () { var vP = VIEWS.pages; VIEWS.pages = function () { var v = pcNow(), root; PCBUSY++; try { root = vP(); } finally { PCBUSY--; } if (!v) {
  var pg = T && S.page && !S.fc && pageById(S.page); if (pg && pmodeOf(pg.id) === 'whiteboard' && S.view === 'pages') { var bar = [].slice.call(root.children).find(function (x) {
  return x.classList && x.classList.contains('row') && x.querySelector('h2'); }); if (bar) bar.append(h('button', { type: 'button', class: 'btn small ghost pcoffer',
- text: 'Make a whiteboard', title: 'This page has no board, so its parts show one after another. Make one to lay them out as cards.', onclick: function () { pcMakeBoard(pg); }, })); } return root; } [].slice.call(root.children).forEach(function (x) {
+ text: 'Make a canvas', title: 'This page has no canvas, so its parts show one after another. Make one to lay them out as cards.', onclick: function () { pcMakeBoard(pg); }, })); } return root; } [].slice.call(root.children).forEach(function (x) {
  if (x.tagName !== 'SECTION') return; if (x.getAttribute('data-ctx') === 'container' || x.classList.contains('subpgsec')) x.remove(); }); var home = cById(v.cid), cv = h('section',
  { class: 'card pcanvas', 'data-ctx': 'container', 'data-id': home.id, 'data-page': v.pg.id }, pcAddRow(v.pg, home), renderView(home, 'board')); root.append(cv); return root; }; })();

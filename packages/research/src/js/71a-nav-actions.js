@@ -44,7 +44,7 @@ function navMoveAcross(pg,d){
  var at=navAt(navSibs(d.tid,d.parent),d.i);
  var ops=moveOps(pl.moves,T.id,d.tid,to._home==='s'?'s':'p',function(x){return x.k==='pgs'&&x.o.id===pg.id?{parent:d.parent,at:at}:null}).concat(dropOps(pl.drop),patchOps(pl.patches));
  var what=[['pgs','page'],['cns','container'],['items','element'],['els','note or link'],['cms','comment']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]+(n[x[0]]>1?'s':'')}).join(', ');
- return new Promise(function(ok){askConfirm('Move to "'+to.name+'"?','This moves '+what+' out of "'+T.name+'". Elements shown on these boards leave this workspace\'s Master data too.'+(pl.drop.length?' '+pl.drop.length+' links or positions that would cross workspaces are removed.':'')+' Undo puts everything back.','Move',function(){return navRun(ops,'Move to workspace','Moved "'+pg.name+'" to "'+to.name+'".').then(ok)})});
+ return new Promise(function(ok){askConfirm('Move to "'+to.name+'"?','This moves '+what+' out of "'+T.name+'". Elements shown on these canvases leave this workspace\'s Master data too.'+(pl.drop.length?' '+pl.drop.length+' links or positions that would cross workspaces are removed.':'')+' Undo puts everything back.','Move',function(){return navRun(ops,'Move to workspace','Moved "'+pg.name+'" to "'+to.name+'".').then(ok)})});
 }
 /* a copy in the open workspace: the page, its subpages, and copies of their containers, notes, links and positions.
  Elements in Master data are shared, not copied, and so is the Main board. */
@@ -75,26 +75,26 @@ function navStep(pid,dir){var pg=navPg(pid);if(!pg)return Promise.resolve();var 
  return navMovePage(pid,{tid:pg.topic,parent:pg.parent||'',i:j})}
 /* ---------- containers on pages ---------- */
 function navMoveCont(cid,from,d,copy){
- var fp=navPg(from),tp=d&&d.parent?navPg(d.parent):null;if(!tp)throw new Error('Drop a container on a page.');
- if(tp.topic!==T.id||(fp&&fp.topic!==T.id))throw new Error('Containers move between pages of the open workspace.');
+ var fp=navPg(from),tp=d&&d.parent?navPg(d.parent):null;if(!tp)throw new Error('Drop a section on a page.');
+ if(tp.topic!==T.id||(fp&&fp.topic!==T.id))throw new Error('Sections move between pages of the open workspace.');
  var c=cById(cid);if(!c)return Promise.resolve();
  if(copy)return navCopyCont(c,tp);
  if(fp&&fp.id===tp.id)return Promise.resolve();
  var ops=[];if(fp)ops.push(navUpd('pgs',fp,{containers:(fp.containers||[]).filter(function(x){return x!==cid})}));
  if((tp.containers||[]).indexOf(cid)<0)ops.push(navUpd('pgs',tp,{containers:(tp.containers||[]).concat([cid])}));
- var go2=function(){return navRun(ops,'Move container','Moved "'+c.name+'" to "'+tp.name+'".')};
+ var go2=function(){return navRun(ops,'Move section','Moved "'+c.name+'" to "'+tp.name+'".')};
  if(!cPublic(cid)&&!/^\./.test(tp.name))
   return new Promise(function(ok){askConfirm('Make it public?','"'+c.name+'" is only on internal pages. On "'+tp.name+'" it becomes publishable.','Move it anyway',function(){return go2().then(ok)})});
  return go2();
 }
 function navCopyCont(c,tp){
- if(c.id==='main')throw new Error('The Main board is one board. Show it on the page instead.');
+ if(c.id==='main')throw new Error('The Main canvas is one canvas. Show it on the page instead.');
  var nc=uid(),map={},ops=[navNew('cns',c,nc,{name:c.name+' (copy)'})];
  EL.filter(function(e){return e.container===c.id&&e.type!=='link'}).forEach(function(e){map[e.id]=uid()});
  EL.filter(function(e){return e.container===c.id}).forEach(function(e){var f={container:nc};if(e.type==='link'){f.from=map[e.from]||e.from;f.to=map[e.to]||e.to}if(e.members)f.members=e.members.map(function(m){return map[m]||m});ops.push(navNew('els',e,map[e.id]||uid(),f))});
  LY.filter(function(l){return l.container===c.id}).forEach(function(l){ops.push(navNew('lay',l,T.id+'_'+nc+'_'+l.item,{container:nc}))});
  ops.push(navUpd('pgs',tp,{containers:(tp.containers||[]).concat([nc])}));
- return navRun(ops,'Copy container','Copied "'+c.name+'" to "'+tp.name+'".');
+ return navRun(ops,'Copy section','Copied "'+c.name+'" to "'+tp.name+'".');
 }
 function navStepCont(pid,cid,dir){var pg=navPg(pid);if(pg)moveBlock(pg,cid,dir)}
 /* ---------- clipboard inside the navigator: Cut, Copy, Paste ---------- */

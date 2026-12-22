@@ -115,7 +115,7 @@ function plcWanted(tid, pg, home) {
       inGroup = {};
     secs.push({
       id: top,
-      data: { topic: tid, page: pg.id, name: cn.name || 'Board', parent: '', at: secs.length, from: cid },
+      data: { topic: tid, page: pg.id, name: cn.name || 'Canvas', parent: '', at: secs.length, from: cid },
     });
     (S.els || []).forEach(function (g) {
       if (g.type !== 'group' || g.container !== cid || g.topic !== tid) return;

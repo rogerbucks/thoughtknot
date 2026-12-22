@@ -17,4 +17,4 @@ function linkForm(asNote,c){
 function linksSec(){var ls=SR.filter(function(x){return x.how==='linked'||isClaudeUrl(x.url)});
  return sec('Linked artifacts and pages ('+ls.length+')',h('p',{class:'sowhat',text:'Other Claude artifacts, Claude Docs and pages this research leans on. Open one live without leaving the app.'}),
   ls.length?h('ul',{class:'navl'},ls.map(function(x){return h('li',null,ext(x.url,x.title||x.url),h('span',{class:'mute small',text:' \u00b7 '+(x.kind||linkKind(x.url))+' '}),isClaudeUrl(x.url)?h('button',{class:'linkbtn small',type:'button',style:'margin-left:8px',onclick:function(){showLive(x.url,x.title)},text:'Show live'}):null,x.why?h('div',{class:'small mute',text:x.why}):null)})):h('p',{class:'empty',text:'None yet.'}),
-  h('div',{class:'row'},btn('Link an artifact or page',function(){linkForm(false)}),btn('Link it as a note on the Board',function(){linkForm(true,MAIN)})))}
+  h('div',{class:'row'},btn('Link an artifact or page',function(){linkForm(false)}),btn('Link it as a note on the Canvas',function(){linkForm(true,MAIN)})))}

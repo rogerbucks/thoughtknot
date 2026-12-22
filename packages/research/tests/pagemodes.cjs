@@ -138,7 +138,7 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.pmodes');
   console.log('kept on return', JSON.stringify(await modes()));
-  await p.click('.pmodes button:text-is("Whiteboard")');
+  await p.click('.pmodes button:text-is("Canvas")');
   await p.waitForSelector('section h2:text-is("Controls")');
   console.log('back to whiteboard', JSON.stringify(await modes()));
   console.log('errors', errs.length ? errs : 'none');

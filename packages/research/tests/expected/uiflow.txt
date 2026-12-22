@@ -22,7 +22,7 @@ a half-typed comment waits: Half a comment
 a half-typed request waits: Add a note about risk
 the sheet can be put away while Claude works: Claude is making a plan…
 a reply does not pop the sheet open true
-See the plan opens it. For the board: Small board
+See the plan opens it. For the canvas: Small board
 Confirm changes the board it was asked about c0
 Stop gives the request back: Never mind
 a small note comes up to reading size, on screen true true
