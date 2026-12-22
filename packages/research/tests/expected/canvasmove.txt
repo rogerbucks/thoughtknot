@@ -11,7 +11,7 @@ past the first corner they keep their arrangement -260,140 -360,240 -60,240
 arrow keys move all three -244,141 -344,241 -44,241
 Ctrl+D copies the notes and their links 2 the copies are picked true
 Delete takes all the picked notes true | Deleted 3 boxes.Undo
-Select all and Delete Deleted 4 boxes. Took 1 item off this canvas.Undo | the item is still in the workspace true
+Select all and Delete Deleted 4 boxes. Took 1 box off this canvas.Undo | the item is still in the workspace true
 Undo brings back every box and link 4
 phone sign 2 picked | Group | Colour | Copy | Delete | Clear
 the sign fits the screen true

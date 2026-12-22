@@ -5,13 +5,15 @@ function noteH(n){return noteBoxH(n)}
 function lkey(id,c){return c&&c.cid!=='main'?T.id+'_'+c.cid+'_'+id:T.id+'_'+id}
 function layOf(id,c){return idxOf(LY).get(lkey(id,c))}
 function inC(e,c){return (e.container||'main')===(c?c.cid:'main')}
+/* a note is on its own canvas, and on each other canvas that holds a place for it (89ze) */
+function noteOn(e,c){return e.type==='note'&&(inC(e,c)||!!layOf(e.id,c))}
 function itemsIn(c){var f=c&&c.filter||{};if(!c||c.view||c.cid==='main'||!c.cid||f.kind||f.status)return I.filter(function(i){return matchF(i,f)});
  return I.filter(function(i){return layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]||(i.fromNote&&EL.some(function(e){return e.id===i.fromNote&&inC(e,c)}))})}
 function matchF(i,f){f=f||{};return (!f.kind||i.kind===f.kind)&&(!f.status||(i.status||'not checked')===f.status)}
 var MAIN={cid:'main',filter:{}};
 function boxOf(id,c){
  c=c||MAIN;var it=itemById(id);if(it){var l=layOf(id,c)||S.tmpPos[lkey(id,c)]||{x:24,y:24};var z=itemSize(l);return {x:l.x,y:l.y,w:z.w,h:z.h,kind:'item',o:it}}
- var n=EL.find(function(e){return e.id===id&&e.type==='note'});if(n)return {x:n.x,y:n.y,w:noteW(n),h:noteBoxH(n),kind:'note',o:n};
+ var n=EL.find(function(e){return e.id===id&&e.type==='note'});if(n){var np=(!inC(n,c)&&layOf(n.id,c))||n;return {x:np.x,y:np.y,w:noteW(n),h:noteBoxH(n),kind:'note',o:n}}
  var gr=EL.find(function(e){return e.id===id&&e.type==='group'});if(gr)return groupBox(gr,c);
  return null;
 }
@@ -28,7 +30,7 @@ function freeSlot(taken,near){
  if(!near)st.from=480;
  return {x:24,y:24+taken.length*80};
 }
-function allBoxes(except,c){c=c||MAIN;var out=[];itemsIn(c).forEach(function(i){if(i.id!==except&&(layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]))out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.type==='note'&&e.id!==except&&inC(e,c))out.push(boxOf(e.id,c))});(S.resv[c.cid]||[]).forEach(function(r){if(now()-r.t<60000)out.push(r)});return out}
+function allBoxes(except,c){c=c||MAIN;var out=[];itemsIn(c).forEach(function(i){if(i.id!==except&&(layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]))out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.id!==except&&noteOn(e,c))out.push(boxOf(e.id,c))});(S.resv[c.cid]||[]).forEach(function(r){if(now()-r.t<60000)out.push(r)});return out}
 function reserve(c,p,w,h){(S.resv[c.cid]=S.resv[c.cid]||[]).push({x:p.x,y:p.y,w:w,h:h,t:now()})}
 /* every item gets a saved place once, so nothing shifts when something new arrives */
 function placeItems(c){
@@ -74,7 +76,7 @@ function svgPt(svg,e){var p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;ret
 function boardSvg(c){
  c=c||MAIN;placeItems(c);
  var boxes=[],maxX=900,maxY=520,inb={};
- itemsIn(c).forEach(function(it){inb[it.id]=1;boxes.push(boxOf(it.id,c))});EL.forEach(function(e){if(e.type==='note'&&inC(e,c)){inb[e.id]=1;boxes.push(boxOf(e.id,c))}});
+ itemsIn(c).forEach(function(it){inb[it.id]=1;boxes.push(boxOf(it.id,c))});EL.forEach(function(e){if(noteOn(e,c)){inb[e.id]=1;boxes.push(boxOf(e.id,c))}});
  /* boxes the person hid from their own view (stream H) */
  boxes=boxes.filter(function(b){if(typeof bHidden==='function'&&bHidden(c,b.o.id)){delete inb[b.o.id];return false}return true});
  if(!boxes.length)maxY=240;

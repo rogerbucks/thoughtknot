@@ -17,7 +17,10 @@ function cvDeletePlan(ids, c) {
     dead = {};
   ids.forEach(function (id) {
     var r = cvRec(id);
-    if (r) {
+    if (r && notePlaces(id) > 1) {
+      out.ops = out.ops.concat(noteOffOps(id, c));
+      out.off++;
+    } else if (r) {
       dead[id] = 1;
       out.ops.push(elDel(r));
       out.gone++;
@@ -47,7 +50,7 @@ function cvDelete(ids, c) {
   var p = cvDeletePlan(ids, c),
     say = [];
   if (p.gone) say.push('Deleted ' + cvBoxes(p.gone) + '.');
-  if (p.off) say.push('Took ' + (p.off === 1 ? '1 item' : p.off + ' items') + ' off this canvas.');
+  if (p.off) say.push('Took ' + cvBoxes(p.off) + ' off this canvas.');
   if (p.stay === 1) say.push('1 box stays: delete it in Master data.');
   if (p.stay > 1) say.push(p.stay + ' boxes stay: delete them in Master data.');
   if (!p.ops.length) {
@@ -64,7 +67,7 @@ function cvDelete(ids, c) {
   )
     .then(function () {
       p.ops.forEach(function (op) {
-        delete S.tmpPos[String(op.del).split('/').pop()];
+        if (op.del) delete S.tmpPos[String(op.del).split('/').pop()];
       });
       S.sel = '';
       S.multi = [];
