@@ -46,6 +46,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   free properties, tags and one provenance log (spec/15).
 - **Kind brings research checks.** An element with a kind (standard, claim, person and so on) joins the research
   checks, trust labels and Master data. An element with no kind is a plain note.
+
+### Parts, tables, templates and more
+
 - **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
   in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
   keeps its own trust label, so confirming a parent never confirms its parts.
@@ -54,6 +57,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   table headers. Merged cells and formulas are left out on purpose.
 - **Roll-ups.** A parent shows how many parts it has, how many are ticked and how many are not yet official. A
   table adds a totals row as its footer: number columns add up and percent columns average.
+- **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.
+  Using one makes fresh copies with new ids, as one change with Undo. Every copied item starts not checked.
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.

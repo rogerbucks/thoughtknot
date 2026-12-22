@@ -1,0 +1,6 @@
+- an element template keeps the table, its columns and its rows
+- using it makes copies with new ids and new references, placed where asked, and every item starts not checked
+- a page template keeps sub-pages, boards, notes, links, items and page settings joined
+- Undo takes the whole copy away again
+- a template needs a name
+- no page errors.
