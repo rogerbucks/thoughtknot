@@ -96,8 +96,8 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   says so. Their changes to other things stay.
 - **Undo of an add deletes only what is unchanged.** When the note or item was changed since, for example confirmed, it
   stays.
-- The Undo in a message works as before, and it counts as a step back. When the latest message offers an Undo for
-  something that is no canvas change, Ctrl+Z takes that one first.
+- The Undo in a message works as before, so it does not look for later changes. It counts as a step back. When the
+  latest message offers an Undo for something that is no canvas change, Ctrl+Z takes that one first.
 - Each canvas has its own steps. They last until the page is reloaded. Claude's own changes are not steps here: their
   message and the history of the note take them back.
 - **A click picks a box at once.**
