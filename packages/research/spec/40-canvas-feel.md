@@ -6,7 +6,7 @@ covers: "How the canvas feels to use: boxes stay where they are dropped, picked 
 
 The canvas answers at once and does what a person who knows other whiteboards expects. This area adds to Board
 behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interface.md)). It changes only
-what the right button does.
+what the right button does, and what a held main button does.
 
 ## Standards that apply
 
@@ -31,11 +31,17 @@ what the right button does.
 
 Links stay joined to a box, and to a group, while it is dragged or resized.
 
+- **A link is a smooth curve.** It leaves from the middle of a side and arrives at the middle of a side. The two sides
+  are the ones that face each other across the wider gap, so a parent's links leave from below towards its children.
+- A label sits on the middle of its line. Boxes that touch or overlap keep a short straight line.
+
 ## The middle of a gap
 
 - **A dragged box snaps to the middle of the gap between two neighbours.** A parent then sits centred above two children.
   It works for two boxes side by side, and for two boxes in a column.
 - A dashed line shows the middle, and a bar shows the gap.
+- **The middle wins.** It pulls from about 10 screen pixels, and other magnets from 7. When both are in reach, the box
+  goes to the middle. The edges of the gap keep their own magnets a little further out.
 - A box that stands in the gap splits it, and each part has its own middle.
 - Ctrl or ⌘ places a box exactly, as with the other magnets ([05](05-board.md)).
 
@@ -49,9 +55,12 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 | Arrow keys            | They move 8, or 1 with Shift. Presses that follow each other are one save                         |
 | Ctrl+D or ⌘D, or Copy | Copies of the notes and pictures, with the links between them. The copies are now the picked ones |
 | Delete                | Notes, pictures and group frames go, with their links                                             |
+| Colour                | One highlight colour for every picked note, or none                                               |
 | Escape, or Clear      | Nothing is picked                                                                                 |
 
 - Each action is one change with one Undo.
+- Colour uses the same selector as a single note ([30](30-interface.md)). Opening it changes nothing. Items keep the
+  colour that shows their status.
 - Moving several boxes changes no group. Dropping a single box in or out of a group still does.
 - Deleting picked items takes them off this canvas only. They stay in the workspace. An item that a filter shows here
   stays, and the message says so.
@@ -98,10 +107,21 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 | Ctrl and a click on a Mac trackpad | The menu opens at once. Ctrl and a right click does the same on a computer |
 
 - A right drag may start on a note, and never moves that note. The chosen tool stays on.
+- **A slow start still drags.** When the menu has already opened and the pointer then moves on with the button down, the
+  menu closes and the drag goes ahead.
 - The Menu key and Shift+F10 open the menu of the selected box, or of the canvas when nothing is selected.
 - Beside a note being typed in, a right press saves the note and does nothing else. In the text, the browser's own menu
   opens.
 - Outside a canvas, a right click opens the menu at once, as before.
+
+## The main button held still
+
+- Held still for half a second, the main button opens the same menu, as a long press with a finger does. On a note it is
+  that note's menu, and on empty space it is the tools.
+- The menu stays when the button comes up. No note is added and nothing is selected by that release.
+- A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
+- A quick click is as before: on empty space it adds a note. A held press does nothing extra while a drawing tool or a
+  link is on, or while a note is open for typing.
 
 ## Adding ideas fast
 

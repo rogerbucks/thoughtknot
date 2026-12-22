@@ -60,7 +60,10 @@ function verifyItem(it){
       f.status='not checked';f.verifiedAt='';
       return withAct('Apply search details',{urls:ourl?[ourl]:[]},function(){return patch('items',it.id,f)}).then(function(){dlg.close();toast('Details applied. Still not checked until you confirm.')});
     })}),
-    h('button',{class:'btn primary',type:'button',text:'Review and confirm',onclick:function(){confirmItem(Object.assign({},it,{url:ourl||it.url,owner:str(d.ownerName)||it.owner,version:str(d.currentVersion)||it.version,asOf:str(d.publishedDate)||it.asOf}),it)}})));
+    h('button',{class:'btn primary',type:'button',text:'Review and confirm',onclick:function(){confirmItem(Object.assign({},it,{url:ourl||it.url,owner:str(d.ownerName)||it.owner,version:str(d.currentVersion)||it.version,asOf:str(d.publishedDate)||it.asOf}),it)}}),
+    talkBtn(function(){return {key:'verify'+it.id,title:'What to do with what the search found for '+it.name+'?',about:str(d.differences),items:[it],
+     details:rows.map(function(x){return x[0]+': here '+(x[1]||'empty')+', source says '+(x[2]||'nothing')}).concat('Source found: '+(ourl||'none'),'Confidence: '+(str(d.confidence)||'unknown'),d.supersededBy?'Superseded by: '+str(d.supersededBy):'','Could not confirm: '+str(d.couldNotConfirm),ctxFacts(it)),
+     choices:[].slice.call(body.querySelectorAll('.frow button')).slice(0,2).map(function(b){return {label:b.textContent,run:function(){b.click()}}})}})));
  }).catch(function(e){body.replaceChildren(h('p',{text:(e&&e.message)||'The search failed.'}));handleErr(e)});
 }
 function confirmItem(vals,orig){
@@ -74,4 +77,5 @@ function confirmItem(vals,orig){
   return patch('items',orig.id,{owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,status:'official',verifiedAt:today(),verifiedBy:S.me||''})
    .then(function(){return addSource(v.url,vals.name,v.owner,'confirmed')}).then(function(){return patch('topics',T.id,{asOf:today()})}).then(function(){toast('Marked official. As-of date set to today.')});
  });
+ formContext(ctxRow([orig]),{key:'official'+orig.id,title:'Is '+vals.name+' ready to mark official?',about:'Marking it official says the owner\'s own source was opened today and agrees',items:[orig],details:['Owner: '+(vals.owner||'empty'),'Version: '+(vals.version||'empty'),'Version date: '+(vals.asOf||'empty'),'Source link: '+(vals.url||'empty')].concat(ctxFacts(orig))});
 }
