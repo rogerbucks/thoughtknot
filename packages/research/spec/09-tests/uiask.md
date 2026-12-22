@@ -6,7 +6,7 @@
 - A change Claude can't make, such as marking something official, is left out and counted
 - Notes from a feed stay out of the request
 - Confirm makes every change as one step, marked as Claude's, and one Undo takes it all back
-- Draw turns the dock into the draw bar with the page's colours; a stroke takes the chosen colour
-- The colour picker has Grid, Spectrum and Sliders; a colour can be added to the page and removed with Undo
+- Draw turns the dock into the draw bar with the quick colours; a stroke takes the chosen colour
+- The colour selector has Grid, Spectrum and Sliders, and a press on the grid uses that colour
 - Done offers to turn the sketch into notes and links, and Convert opens Claude's checked preview
 - On a phone the Ask sheet's Send fits on screen, and Sketch an idea starts Draw with Done in view

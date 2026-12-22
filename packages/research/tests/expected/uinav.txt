@@ -4,7 +4,7 @@ desktop rail is 68 px 68
 Boards is current page
 top bar is 56 px 56
 breadcrumb Test topic›Security
-view switch whiteboard=true outline=false slides=false
+view switch whiteboard=true document=false outline=false slides=false
 share pill Not ready to share · 2 to fix
 Share is the one primary button tkShare
 every rail and top button has a name true
@@ -24,7 +24,7 @@ bottom bar Menu | Ask or do… | Tools
 bottom bar at the bottom 0
 touch targets at least 44 px true
 menu opens with search first tkMenuQ
-menu holds View this page as, Canvas, Outline, Slides, Graph, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
+menu holds View this page as, Canvas, Document, Outline, Slides, Graph, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
 the menu switches the view to Test topic · Graph
 labels from the menu 2
 no sideways scroll true

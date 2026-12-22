@@ -1,4 +1,4 @@
-modes ["Canvas*","Outline","Slides","Graph"]
+modes ["Canvas*","Document","Outline","Slides","Graph"]
 whiteboard shows the container true
 sub-page cards ["Threats"] 1 container, 1 item
 added ["Threats","Suppliers"] "Suppliers" is now a sub-page of "Security".
@@ -11,7 +11,7 @@ card again subpg
 sub-page says Part of Security | its cards No sub-pages yet.
 moved up "Threats" moved up a level.
 back under ["Threats"]
-modes ["Canvas","Outline*","Slides","Graph"]
+modes ["Canvas","Document","Outline*","Slides","Graph"]
 outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
 container sections gone true
 graph says Security: 2 items inside, 1 sub-page, 1 linked item outside
@@ -23,6 +23,6 @@ slide 2 of 2: Threats trail Security
 focus stays on the slide slide
 next off at the end true
 home 1 of 2: Security
-kept on return ["Canvas","Outline","Slides*","Graph"]
-back to whiteboard ["Canvas*","Outline","Slides","Graph"]
+kept on return ["Canvas","Document","Outline","Slides*","Graph"]
+back to whiteboard ["Canvas*","Document","Outline","Slides","Graph"]
 errors none

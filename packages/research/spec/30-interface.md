@@ -35,30 +35,30 @@ back the classic layout.
 
 One small set of tokens replaces ad hoc styles. New controls use these tokens and never fixed values.
 
-| Token | Value |
-| --- | --- |
-| Font | Inter, falling back to the system font. Interface sizes 12, 14 and 16 px; titles 28 px |
-| Spacing | 4, 8, 12, 16, 24 and 32 px |
-| Radius | 8 px controls, 10 px notes, 12 px bars and panels, 18 px sheet tops |
-| Ground | #F7F7F5 with a 20 px dot grid in #D9D9D5 |
-| Surface | #FFFFFF with a #E2E2DF border |
-| Ink | #1C1C1E; muted text #6B6B70 |
-| Accent | #4338CA, for the primary button only; selected tint #EAE9FB with #312E81 text |
-| Status | Official #15803D, My link #2563EB, Not checked #B45309 |
-| Danger | #B91C1C; on a dark menu #FCA5A5 |
-| Highlight | #FEF08A note fill, #EAB308 pen |
-| Icons | Line icons with a 1.8 px stroke at 18 to 22 px, one set across the app |
+| Token     | Value                                                                                        |
+| --------- | -------------------------------------------------------------------------------------------- |
+| Font      | Inter, falling back to the system font. Interface sizes 12, 14 and 16 px; titles 28 px       |
+| Spacing   | 4, 8, 12, 16, 24 and 32 px                                                                   |
+| Radius    | 8 px controls, 10 px notes, 12 px bars and panels, 18 px sheet tops                          |
+| Ground    | #F7F7F5 with a 20 px dot grid in #D9D9D5                                                     |
+| Surface   | #FFFFFF with a #E2E2DF border                                                                |
+| Ink       | #1C1C1E; muted text #6B6B70                                                                  |
+| Accent    | #4338CA, for the primary button only; selected tint #EAE9FB with #312E81 text                |
+| Status    | Official #15803D, My link #2563EB, Not checked #B45309                                       |
+| Danger    | #B91C1C; on a dark menu #FCA5A5                                                              |
+| Highlight | #FEF08A note fill, #EAB308 pen                                                               |
+| Icons     | Line icons with a 1.8 px stroke at 18 to 22 px, one set across the app, each in its own tint |
 
 **Light and dark.** Every token has a dark value. The interface follows the device's light or dark setting. The Theme
 choice in Settings (Follow my device, Light or Dark) overrides it. Dark values keep text contrast at 4.5 to 1 or more.
 
-| Dark token | Value |
-| --- | --- |
-| Ground and surface | #121214 and #1C1C1F |
-| Ink and muted text | #F2F2F4 and #A1A1A8 |
-| Accent | #4F46E5 |
-| Status | Official #4ADE80, My link #60A5FA, Not checked #FBBF24 |
-| Danger | #F87171 |
+| Dark token         | Value                                                  |
+| ------------------ | ------------------------------------------------------ |
+| Ground and surface | #121214 and #1C1C1F                                    |
+| Ink and muted text | #F2F2F4 and #A1A1A8                                    |
+| Accent             | #4F46E5                                                |
+| Status             | Official #4ADE80, My link #60A5FA, Not checked #FBBF24 |
+| Danger             | #F87171                                                |
 
 The font is not fetched from outside: the app uses Inter where the device has it and the system font otherwise.
 
@@ -69,13 +69,13 @@ a border. Quiet is an icon or text with no border. Dropdowns are never used as a
 
 The app has five jobs. Every other view is reached through search, the command palette or the menu.
 
-| Job | Holds | Badge |
-| --- | --- | --- |
-| Home | The last board, then every workspace | None |
-| Capture | Inbox, scratch notes and voice capture | Count of unfiled items |
-| Pages | The pages and canvases of the current workspace | None |
-| Check | The sharing gate: fixes first, passes collapsed | Count of fixes |
-| Ask Claude | A conversation about the workspace | None |
+| Job        | Holds                                           | Badge                  |
+| ---------- | ----------------------------------------------- | ---------------------- |
+| Home       | The last board, then every workspace            | None                   |
+| Capture    | Inbox, scratch notes and voice capture          | Count of unfiled items |
+| Pages      | The pages and canvases of the current workspace | None                   |
+| Check      | The sharing gate: fixes first, passes collapsed | Count of fixes         |
+| Ask Claude | A conversation about the workspace              | None                   |
 
 **Moved to search and the palette.**
 
@@ -85,12 +85,14 @@ The app has five jobs. Every other view is reached through search, the command p
 
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
-switches canvases and workspaces, the view switch (Canvas, Outline, Slides), the share pill and Share.
+switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
+
+Any other view that fits is under More views. From 1100 px wide the view switch shows names beside its icons.
 
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
-(Canvas, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
+(Canvas, Document, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
 **Menu search.** Results show while the person types. The menu moves to the top of the screen, clear of the keyboard.
 
@@ -126,18 +128,18 @@ the board scrolls inside. Containers on a board show their content, never their 
 
 **Gestures (phone and tablet).**
 
-| Gesture | Result |
-| --- | --- |
-| Tap empty space | A new note at that point, ready to type. Message: "New note added · Undo" |
-| Tap empty space with something selected | Clears the selection |
-| Tap a note | Selects it and opens the element menu |
-| Drag a selected note's link dot | Draws a link to another note. On empty space, or with a tap on the dot, a new linked note opens |
-| Drag on empty space | Moves the board, also from Fit |
-| Drag with Lasso on | Picks the notes inside the loop |
-| Two fingers | Pan and zoom, also from Fit |
-| Long-press empty space | The tool ring |
-| Long-press a note | The note ring |
-| Swipe down from the top of the board | Search |
+| Gesture                                 | Result                                                                                          |
+| --------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Tap empty space                         | A new note at that point, ready to type. Message: "New note added · Undo"                       |
+| Tap empty space with something selected | Clears the selection                                                                            |
+| Tap a note                              | Selects it and opens the element menu                                                           |
+| Drag a selected note's link dot         | Draws a link to another note. On empty space, or with a tap on the dot, a new linked note opens |
+| Drag on empty space                     | Moves the board, also from Fit                                                                  |
+| Drag with Lasso on                      | Picks the notes inside the loop                                                                 |
+| Two fingers                             | Pan and zoom, also from Fit                                                                     |
+| Long-press empty space                  | The tool ring                                                                                   |
+| Long-press a note                       | The note ring                                                                                   |
+| Swipe down from the top of the board    | Search                                                                                          |
 
 ### Keeping the place
 
@@ -154,24 +156,27 @@ On a desktop a click works as a tap, right-click as a long-press, and Space with
 ### Menus and rings
 
 **Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
-Edit, Highlight, Link, Delete and More. On a desktop: Edit, Link, Comment, Status, Tags, Ask Claude, Details and More.
-More opens the full action strip: Edit, Highlight, Comment, Status, Tags, Details, Ask Claude and Delete. Actions other
-areas register for that kind of element follow, such as Derive a note or Hide for me.
+Edit, Highlight, Text colour, Link, Delete and More. On a desktop: Edit, Highlight, Text colour, Link, Comment, Status,
+Tags, Ask Claude, Details and More.
+
+More opens the full action strip: Edit, Highlight, Text colour, Comment, Status, Tags, Details, Ask Claude and
+Delete. Actions other areas register for that kind of element follow, such as Derive a note or Hide for me.
 
 Status and Highlight show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
 official, which opens Details. Only a person's Confirm marks an item official.
 
 **Tool ring.** Long-press on empty space opens a ring of 8 slices around the point: Note, Draw, Highlighter, Image,
 Link, Lasso, Ask Claude and All tools. A note made from the ring lands where the person pressed. The ring stays whole
-on screen. The finger that opened it lifting over its middle does not close it.
+on screen. Lifting the finger that opened it presses nothing.
 
-**Note ring.** Long-press on a note opens Edit, Highlight, Link, Comment, Status, Ask Claude and Delete.
+**Note ring.** Long-press on a note opens Edit, Highlight, Text colour, Link, Comment, Status, Ask Claude and Delete.
 
 **Delete.** Delete is in the element menu, the note ring and the action strip, and the Delete key works on a desktop. It
 never asks. It shows "Note deleted · Undo", and Undo restores the note with its links. The note and its links go in
 one change, with provenance. Master data items are not deleted from a board: they are deleted in Master data.
 
-**Highlight.** Highlight fills a note with the highlight colour. A second press clears it.
+**Highlight and Text colour.** On a plain note, a press uses the chosen colour at once. The colour selector opens with it,
+to change the colour or take it off. Text that would be hard to read on its note is shown in a darker or lighter shade.
 
 **Undo.** Ctrl+Z or ⌘Z takes back the latest change, on a canvas step by step ([40](40-canvas-feel.md)). Elsewhere it
 presses the Undo of the latest message.
@@ -194,6 +199,9 @@ Every state has a visible way out, and leaving one never loses work.
    closed with changes in it. A message says they are kept, and the form offers to discard them. Cancel drops them, and
    Save saves them.
 8. **Back leaves the board.** Choosing notes adds no steps to the browser's history.
+9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;
+   a window, menu, ring or strip; Draw, Connect, Pan or Lasso; what is picked; then a section that fills the page. Draw
+   keeps the strokes and asks what to do with them, as Done does.
 
 ## Tools and the context strip
 
@@ -256,8 +264,8 @@ types or speaks a request, or picks a suggestion.
 Draw is the only real mode. On a phone it starts from Sketch an idea in the Ask sheet, the tool ring or Tools. On a
 desktop the dock's Draw button starts it.
 
-- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, the page's colours, the colour picker,
-  Undo stroke and Done. On a phone the bar scrolls sideways and Done always shows.
+- The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, Colour, Undo stroke and Done.
+  On a desktop it also has the quick colours and the canvas's 3 most used. On a phone Colour and Done always show.
 - A second finger pans and drops the stroke the first one began. Holding the pen still never opens a ring.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
@@ -265,13 +273,26 @@ desktop the dock's Draw button starts it.
 - **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
   note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
 
-## Page colours
+## Colour
 
-Each page has its own palette of at most 8 colours, shared by everyone who edits the page. A new page starts with five.
+**Tool icons.** Each tool's icon has its own tint, so it is quick to find. The shape and the name still say what it is.
+Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey.
 
-- The colour picker has three tabs: Grid, Spectrum and Sliders.
-- **Use** picks a colour for this stroke only. **Add to page** adds it to the page's palette, so others see it too.
-- A full palette says so. The person removes a colour before adding another.
+**Chosen colours.** Pen, Highlight and Text each keep a colour of their own, per device. Changing one leaves the others
+alone. A bar under the icon shows the colour that tool will use, and the tooltip names it. The highlighter and a note's
+Highlight share one colour.
+
+**The colour selector.** Colour in the draw bar opens it. So does a second press on Pen or Highlighter, and Highlight or
+Text colour on a note. From top to bottom it shows:
+
+1. **Most used on this canvas.** The colours of its strokes, highlights and text, most used first, at most 16.
+2. **Quick colours.** Five for each tool.
+3. **Grid, Spectrum and Sliders,** for any other colour.
+
+A press uses the colour at once. The selector stays open until Escape, Close or a press outside, which only closes it.
+On a phone it sits at the bottom. For a note in the lower half it sits at the top, so the note stays in view.
+
+Colours need no adding to a page: using one is enough for everyone to see it there.
 
 ## Labels and icon buttons
 
@@ -280,6 +301,8 @@ Each page has its own palette of at most 8 colours, shared by everyone who edits
   the element menu and Share. Menu lists always show text.
 - Every icon button is a real button, reachable by Tab, with an accessible name. On a desktop its tooltip names its
   shortcut.
+- A tooltip shows after a quarter of a second, or at once when the pointer goes from one button straight to the next. A
+  key, a press or leaving the button hides it. It also shows on keyboard focus, and never on touch.
 - Every icon button is at least 44 by 44 px on a touch screen and 36 by 36 px with a mouse.
 - A button that turns something on shows it as pressed. A button that opens a menu or strip shows it as expanded.
 

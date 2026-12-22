@@ -109,17 +109,6 @@ function uiDelete(id) {
     })
     .catch(handleErr);
 }
-function uiHighlight(id) {
-  var r = EL.find(function (e) {
-    return e.id === id && e.type === 'note';
-  });
-  if (!r) return Promise.resolve();
-  return patch('boardels', id, { hl: !r.hl })
-    .then(function () {
-      toast(r.hl ? 'Highlight cleared.' : 'Highlighted.');
-    })
-    .catch(handleErr);
-}
 function uiLinkFrom(id) {
   S.connect = true;
   S.from = id;
@@ -206,6 +195,8 @@ function uiActs(id, c) {
     note = b && b.kind === 'note',
     item = b && b.kind === 'item',
     tt = { kind: note ? 'note' : b && b.kind, id: id, page: S.view === 'pages' ? S.page : '' };
+  /* actions such as Hide for me read the canvas they act on from it */
+  tt.svg = document.querySelector('#view svg.board[data-cid="' + c.cid + '"]');
   var tags = typeof ctxItems === 'function' ? ctxItems(Object.assign({ el: null }, tt)) : [];
   var tagAct = tags.find(function (a) {
     return a.id === 'tags';
@@ -223,9 +214,20 @@ function uiActs(id, c) {
           'Highlight',
           function () {
             uiMenuClose();
-            uiHighlight(id);
+            uiNoteColour(id, 'hl');
           },
-          { pressed: !!b.o.hl },
+          { pressed: !!b.o.hl, bar: uiNoteCol(b.o, 'hl') || uiColGet('hl') },
+        )
+      : null,
+    textcol: note
+      ? uiAct(
+          'textcol',
+          'Text colour',
+          function () {
+            uiMenuClose();
+            uiNoteColour(id, 'text');
+          },
+          { pressed: !!uiNoteCol(b.o, 'text'), bar: uiNoteCol(b.o, 'text') || uiColGet('text') },
         )
       : null,
     link: uiAct('link', 'Link', function () {
