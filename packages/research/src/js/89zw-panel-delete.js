@@ -4,7 +4,7 @@
 /* ---------- on this page: the tick takes it off again ---------- */
 function brOffEnd(e, ctx) {
   var c = ctx.c,
-    can = ctx.can && (e.note ? noteCanLeave(e.id, c) : plfOwnBoard(e.id, c));
+    can = ctx.can && (e.note ? noteCanLeave(e.id, c) : itemCanLeave(e.id, c));
   if (!can) return h('span', { class: 'tk-brhere', title: 'On this canvas' }, icon('done', 18));
   return h(
     'button',
@@ -16,7 +16,7 @@ function brOffEnd(e, ctx) {
       title: offLabel(),
       onclick: function () {
         if (e.note) noteOff(e.id, c);
-        else plfRemove(e.id, c);
+        else offItem(e.id, c);
       },
     },
     icon('done', 18),
@@ -24,66 +24,68 @@ function brOffEnd(e, ctx) {
 }
 
 /* ---------- the menu at the end of a row ---------- */
-function brMoreEnd(e, ctx) {
-  if (!ctx.can) return null;
+function brDots(id, name, open) {
   return h(
     'button',
     {
       type: 'button',
       class: 'tk-bradd tk-brdots',
-      'data-k': 'more:' + e.id,
+      'data-k': 'more:' + id,
       'aria-haspopup': 'menu',
-      'aria-label': 'More for ' + e.name,
+      'aria-label': 'More for ' + name,
       title: 'More',
       onclick: function (ev) {
-        brMenu(e, ev.currentTarget.getBoundingClientRect());
+        open(ev.currentTarget.getBoundingClientRect());
       },
     },
     icon('more', 18),
   );
 }
-function brMenuItem(label, name, fn, danger) {
-  return h(
-    'button',
-    { type: 'button', role: 'menuitem', class: 'tk-sheetitem' + (danger ? ' tk-danger' : ''), onclick: fn },
-    icon(name, 20),
-    h('span', { text: label }),
-  );
+function brMoreEnd(e, ctx) {
+  if (!ctx.can) return null;
+  return brDots(e.id, e.name, function (r) {
+    var open = function () {
+        if (e.note) noteForm(e.o, 0, 0, MAIN);
+        else itemForm(e.o.kind, e.o);
+      },
+      gone = function () {
+        brDelete(e);
+      };
+    brMenu(e.id, e.name, brPlaces(e.where), r, [
+      ['Open', 'edit', open],
+      [e.where.page.length > 1 ? 'Delete from all pages' : 'Delete', 'delete', gone],
+    ]);
+  });
 }
-function brMenu(e, r) {
+/* acts: [label, icon, what it does]. `on` says where the thing is. */
+function brMenu(id, name, on, r, acts) {
   var old = document.getElementById('tkBrMenu');
   if (old) old.remove();
-  var run = function (fn) {
-      return function () {
-        box.hidePopover();
-        fn();
-      };
-    },
-    box = h(
+  var box = h(
+    'div',
+    { id: 'tkBrMenu', popover: 'auto' },
+    h('p', { class: 'tk-brmenuon', text: on }),
+    h(
       'div',
-      { id: 'tkBrMenu', popover: 'auto' },
-      h('p', { class: 'tk-brmenuon', text: brPlaces(e.where) }),
-      h(
-        'div',
-        { role: 'menu', 'aria-label': 'Actions for ' + e.name },
-        brMenuItem(
-          'Open',
-          'edit',
-          run(function () {
-            if (e.note) noteForm(e.o, 0, 0, MAIN);
-            else itemForm(e.o.kind, e.o);
-          }),
-        ),
-        brMenuItem(
-          e.where.page.length > 1 ? 'Delete from all pages' : 'Delete',
-          'delete',
-          run(function () {
-            brDelete(e);
-          }),
-          true,
-        ),
-      ),
-    );
+      { role: 'menu', 'aria-label': 'Actions for ' + name },
+      acts.map(function (a) {
+        return h(
+          'button',
+          {
+            type: 'button',
+            role: 'menuitem',
+            class: 'tk-sheetitem' + (a[1] === 'delete' ? ' tk-danger' : ''),
+            onclick: function () {
+              box.hidePopover();
+              a[2]();
+            },
+          },
+          icon(a[1], 20),
+          h('span', { text: a[0] }),
+        );
+      }),
+    ),
+  );
   box.addEventListener('keydown', function (ev) {
     var all = [].slice.call(box.querySelectorAll('[role="menuitem"]')),
       step = { ArrowDown: 1, ArrowUp: -1 }[ev.key];
@@ -94,7 +96,7 @@ function brMenu(e, r) {
   box.addEventListener('toggle', function (ev) {
     if (ev.newState !== 'closed') return;
     var inside = box.contains(document.activeElement) || document.activeElement === document.body,
-      back = document.querySelector('#tkSide [data-k="more:' + CSS.escape(e.id) + '"]');
+      back = document.querySelector('#tkSide [data-k="more:' + CSS.escape(id) + '"]');
     box.remove();
     if (inside && back) back.focus();
   });

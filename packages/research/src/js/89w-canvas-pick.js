@@ -16,6 +16,7 @@ function cvDeletePlan(ids, c) {
   var out = { ops: [], gone: 0, off: 0, stay: 0 },
     dead = {},
     left = [],
+    listed = [],
     cids = {},
     taken = allBoxes(null, MAIN);
   ids.forEach(function (id) {
@@ -36,12 +37,16 @@ function cvDeletePlan(ids, c) {
       out.ops = out.ops.concat(dropOps([{ k: 'lay', o: layOf(id, c) }]), offPlaceOps(id, [c.cid]));
       left.push(id);
       out.off++;
+    } else if (itemCanLeave(id, c)) {
+      listed.push(id);
+      out.off++;
     } else out.stay++;
   });
   var links = EL.filter(function (e) {
     return e.type === 'link' && !dead[e.id] && (dead[e.from] || dead[e.to]);
   });
   /* a group forgets the boxes that go, and goes with its last one */
+  if (listed.length) out.ops = out.ops.concat(itemListOps(listed, c.cid));
   cids[c.cid] = 1;
   out.ops = links.map(elDel).concat(out.ops, groupLeaveOps(left.concat(Object.keys(dead)), Object.keys(cids)));
   return out;
@@ -49,7 +54,7 @@ function cvDeletePlan(ids, c) {
 /* true when any picked box would be kept, only off the page */
 function cvLeaves(c) {
   return cvPicked(c).some(function (id) {
-    return itemById(id) ? plfOwnBoard(id, c) : noteCanLeave(id, c);
+    return itemById(id) ? itemCanLeave(id, c) : noteCanLeave(id, c);
   });
 }
 function cvDelete(ids, c) {
@@ -57,8 +62,8 @@ function cvDelete(ids, c) {
     say = [];
   if (p.gone) say.push('Deleted ' + cvBoxes(p.gone) + '.');
   if (p.off) say.push('Took ' + cvBoxes(p.off) + ' off this ' + (uiPage() ? 'page' : 'canvas') + '.');
-  if (p.stay === 1) say.push('1 box stays: this canvas shows it by a rule.');
-  if (p.stay > 1) say.push(p.stay + ' boxes stay: this canvas shows them by a rule.');
+  if (p.stay === 1) say.push('1 box stays: every item is on this canvas.');
+  if (p.stay > 1) say.push(p.stay + ' boxes stay: every item is on this canvas.');
   if (!p.ops.length) {
     toast(say.join(' '));
     return Promise.resolve();

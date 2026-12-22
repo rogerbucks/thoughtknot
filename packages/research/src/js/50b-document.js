@@ -34,18 +34,40 @@ function docEdit(label, fn) {
     onclick: fn,
   });
 }
+/* takes a note or an item off the page, as Delete does on the canvas */
+function docOff(id, label, ctx) {
+  if (!canChange(T) || !(itemById(id) ? itemCanLeave(id, ctx) : noteCanLeave(id, ctx))) return null;
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn small ghost tk-docoff',
+      title: offLabel(),
+      'aria-label': 'Remove ' + label + ' from this page',
+      onclick: function () {
+        uiDelete(id);
+      },
+    },
+    icon('delete', 16),
+  );
+}
 function docNote(n, ctx) {
   var t = String(n.text || '');
   return h(
     'div',
     { class: 'tk-docel', 'data-id': n.id },
     h('div', { class: 'tk-doctext' }, t.trim() ? mdDom(t) : h('p', { class: 'mute', text: '(empty note)' })),
-    docEdit('note ' + noteText(n), function () {
-      noteForm(n, 0, 0, ctx);
-    }),
+    h(
+      'div',
+      { class: 'tk-docacts' },
+      docEdit('note ' + noteText(n), function () {
+        noteForm(n, 0, 0, ctx);
+      }),
+      docOff(n.id, 'note ' + noteText(n), ctx),
+    ),
   );
 }
-function docItem(i) {
+function docItem(i, ctx) {
   var more = [i.owner, i.version ? ver(i.version) : ''].filter(Boolean).join(' \u00b7 ');
   return h(
     'div',
@@ -58,9 +80,14 @@ function docItem(i) {
       i.definition ? h('p', { text: i.definition }) : null,
       i.note ? mdDom(i.note) : null,
     ),
-    docEdit(i.name, function () {
-      itemForm(i.kind, i);
-    }),
+    h(
+      'div',
+      { class: 'tk-docacts' },
+      docEdit(i.name, function () {
+        itemForm(i.kind, i);
+      }),
+      docOff(i.id, i.name, ctx),
+    ),
   );
 }
 function docImage(m) {
@@ -74,7 +101,7 @@ function docImage(m) {
   return h('figure', { class: 'tk-docel tk-docpic', 'data-id': m.id }, pic, h('figcaption', { text: imgLabel(m) }));
 }
 function docEl(e, ctx) {
-  if (e.kind) return docItem(e);
+  if (e.kind) return docItem(e, ctx);
   return isImg(e) ? docImage(e) : docNote(e, ctx);
 }
 /* a canvas as prose: what sits in no group first, then each group under its own heading */

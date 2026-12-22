@@ -99,7 +99,11 @@ function offCids(id, c) {
   var pg = uiPage(),
     on = ((pg && pg.containers) || []).filter(function (cid) {
       var x = cById(cid);
-      return x && x.kind === 'board' && (cvRec(id) ? noteOn(cvRec(id), { cid: cid }) : !!layOf(id, { cid: cid }));
+      if (!x || x.kind !== 'board') return false;
+      if (cvRec(id)) return noteOn(cvRec(id), { cid: cid });
+      return itemsIn({ cid: cid, filter: x.filter || {} }).some(function (i) {
+        return i.id === id;
+      });
     });
   return on.length && (!c || on.indexOf(c.cid) >= 0) ? on : c ? [c.cid] : [];
 }
@@ -208,7 +212,7 @@ function noteOff(id, c) {
   var acts0 = uiActs;
   uiActs = function (id, c) {
     var A = acts0.apply(this, arguments);
-    if (itemById(id) ? plfOwnBoard(id, c) : noteCanLeave(id, c))
+    if (itemById(id) ? itemCanLeave(id, c) : noteCanLeave(id, c))
       A.del = uiAct(
         'delete',
         offLabel(),
@@ -220,12 +224,34 @@ function noteOff(id, c) {
     return A;
   };
 })();
-/* an item leaves too, unless the canvas shows it because of a filter or because of the note it came from */
+/* An item brought here by hand loses its place. One that a filter or its note shows here is listed as taken off. */
+function itemCanLeave(id, c) {
+  return !!c && c.cid !== 'main' && !c.view && !!itemById(id) && !!recNow('containers', c.cid);
+}
+function itemListOps(ids, cid) {
+  var r = recNow('containers', cid);
+  return [opUpd('containers', r, { hidden: (r.hidden || []).concat(ids) })];
+}
 function offItem(id, c) {
   uiMenuClose();
   if (plfOwnBoard(id, c)) return plfRemove(id, c);
-  toast('This canvas shows it by a rule, so it stays. To delete it, open Pages and elements.');
-  return Promise.resolve();
+  if (!itemCanLeave(id, c)) {
+    toast('Every item is on this canvas, so it stays. To delete it, open Pages and elements.');
+    return Promise.resolve();
+  }
+  return elRun(
+    function () {
+      return itemListOps([id], c.cid);
+    },
+    offLabel(),
+    'Taken off this ' + (uiPage() ? 'page' : 'canvas') + '. It stays in Pages and elements.',
+  )
+    .then(function () {
+      S.sel = '';
+      bev('You removed ' + nameCode(itemById(id)) + ' from canvas "' + cName(c.cid) + '"');
+      render();
+    })
+    .catch(handleErr);
 }
 
 /* the mock runtime's scenarios reach what sharing, splitting and the orphan list make of such a note */

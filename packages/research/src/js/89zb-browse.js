@@ -197,7 +197,15 @@ function brAdd(id, c, at) {
     function () {
       var x = Math.round(p.x),
         y = Math.round(p.y);
-      return [opNew('layout', T.id, k, { topic: T.id, item: id, container: c.cid, x: x, y: y, by: 'you' })];
+      var r = recNow('containers', c.cid),
+        place = { topic: T.id, item: id, container: c.cid, x: x, y: y, by: 'you' },
+        ops = recNow('layout', k) ? [] : [opNew('layout', T.id, k, place)];
+      if (!r || (r.hidden || []).indexOf(id) < 0) return ops;
+      /* it was taken off a canvas that shows it by a filter: it comes off that list */
+      var off = r.hidden.filter(function (i) {
+        return i !== id;
+      });
+      return ops.concat([opUpd('containers', r, { hidden: off })]);
     },
     'Add to canvas',
     'Added "' + trunc(name, 60) + '". It is the same ' + (note ? 'note' : 'item') + ', not a copy.',

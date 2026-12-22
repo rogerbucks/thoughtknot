@@ -94,6 +94,7 @@ function brPageRow(p, depth, ctx) {
             icon('plus', 18),
           )
         : null,
+      brPageDots(p, ctx),
     ),
     kids.length && open
       ? h(
@@ -342,7 +343,7 @@ function brDraw() {
     top = list.scrollTop,
     c = brTarget(),
     ctx = { c: c, here: brHere(c), where: brWhere(), parts: brParts(), can: canChange(T), hid: brHid(c) },
-    parts = [brHidNote(ctx), brPages(ctx)]
+    parts = [brHidNote(ctx), brPages(ctx), brSections(ctx)]
       .concat(
         brGroups(ctx.where).map(function (g) {
           return brGroup(g, ctx);

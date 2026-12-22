@@ -7,8 +7,10 @@ function layOf(id,c){return idxOf(LY).get(lkey(id,c))}
 function inC(e,c){return (e.container||'main')===(c?c.cid:'main')}
 /* a note is on its own canvas, and on each other canvas that holds a place for it (89ze) */
 function noteOn(e,c){return e.type==='note'&&(inC(e,c)||!!layOf(e.id,c))}
-function itemsIn(c){var f=c&&c.filter||{};if(!c||c.view||c.cid==='main'||!c.cid||f.kind||f.status)return I.filter(function(i){return matchF(i,f)});
+function itemsHere(c){var f=c&&c.filter||{};if(!c||c.view||c.cid==='main'||!c.cid||f.kind||f.status)return I.filter(function(i){return matchF(i,f)});
  return I.filter(function(i){return layOf(i.id,c)||S.tmpPos[lkey(i.id,c)]||(i.fromNote&&EL.some(function(e){return e.id===i.fromNote&&inC(e,c)}))})}
+/* what was taken off a section is listed on it, so a filter does not bring it back (spec/41) */
+function itemsIn(c){var l=itemsHere(c),r=c&&c.cid&&c.cid!=='main'&&!c.view?CN.find(function(x){return x.id===c.cid}):null,off=r&&r.kind==='board'&&r.hidden;return off&&off.length?l.filter(function(i){return off.indexOf(i.id)<0}):l}
 function matchF(i,f){f=f||{};return (!f.kind||i.kind===f.kind)&&(!f.status||(i.status||'not checked')===f.status)}
 var MAIN={cid:'main',filter:{}};
 function boxOf(id,c){

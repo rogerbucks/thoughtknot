@@ -168,17 +168,17 @@ const fs = require('fs');
   await p.click('.tview tbody tr:nth-child(2) button:text-is("\u2191")');
   await settle(p);
   console.log('reordered', await p.$$eval('.tview tbody tr', (x) => x.map((y) => y.children[1].textContent)));
-  await p.click('.tview tbody tr:nth-child(1) button:text-is("Hide")');
+  await p.click('.tview tbody tr:nth-child(1) button:text-is("Remove")');
   await settle(p);
   console.log(
-    'hidden',
+    'taken off',
     await p.$$eval('.tview tbody tr', (x) => x.map((y) => y.children[1].textContent)),
     await p.textContent('#toast'),
   );
   await p.click('#toast button:text-is("Undo")');
   await settle(p);
   console.log('undone', await p.$$eval('.tview tbody tr', (x) => x.length));
-  // 9. Alt-drag a row out of the table: it becomes a card on the Board, hidden from the table
+  // 9. Alt-drag a row out of the table: it becomes a card on the Board, taken off the table
   const hd = await (await p.$('.tview tbody tr:nth-child(1) .rh')).boundingBox();
   await p.keyboard.down('Alt');
   await p.mouse.move(hd.x + 4, hd.y + 4);

@@ -183,13 +183,13 @@ function canEditView(c){return c&&!c.builtin&&CN.some(function(x){return x.id===
 function orderRows(c,rows){var ord=c.order||[],hid=c.hidden||[];return rows.filter(function(r){return hid.indexOf(r.id)<0}).map(function(r,k){return [r,k]}).sort(function(a,b){var ia=ord.indexOf(a[0].id),ib=ord.indexOf(b[0].id);return (ia<0?1e6+a[1]:ia)-(ib<0?1e6+b[1]:ib)}).map(function(x){return x[0]})}
 function setOrder(c,ids){return patch('containers',c.id,{order:ids})}
 function moveRow(c,vis,id,to){var ids=vis.map(function(r){return r.id}),i=ids.indexOf(id);if(i<0)return;to=Math.max(0,Math.min(ids.length-1,to));if(to===i)return;ids.splice(i,1);ids.splice(to,0,id);setOrder(c,ids).catch(handleErr)}
-function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Hidden from "'+c.name+'": '+trunc(label,50)+'. The record is unchanged.',function(){return patch('containers',c.id,{hidden:was})})})}
+function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Taken off "'+c.name+'": '+trunc(label,50)+'. It stays in Pages and elements.',function(){return patch('containers',c.id,{hidden:was})})})}
 function rowOut(c,r,mode){
  if(r.type==='note'){return hideRow(c,r.id,r.text)}
  if(mode==='copy')return copyItem(r,MAIN,freeSlot(allBoxes(null,MAIN),null)).then(function(x){toastUndo('Copied to the canvas as a new item, not checked. It can drift from the original (standard section 19).',x.undo)});
  var was=(c.hidden||[]).slice(),had=layOf(r.id,MAIN),job=patch('containers',c.id,{hidden:was.concat([r.id])}),lk=lkey(r.id,MAIN);
  if(!had){var p=freeSlot(allBoxes(null,MAIN),null);S.tmpPos[lk]=p;job=job.then(function(){return put('layout',lk,{topic:T.id,item:r.id,container:'main',x:p.x,y:p.y,by:'you'})})}
- return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the canvas');toastUndo('Moved to the Canvas as a card pointing to the same record. Hidden from "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
+ return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the canvas');toastUndo('Moved to the Canvas as a card pointing to the same record. Taken off "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
 }
 function addRowForm(c){var f=c.filter||{},fields=[{id:'name',label:'Name'}];
  if(!f.kind)fields.push({id:'kind',label:'Kind',type:'select',options:KINDS.map(function(k){return [k[0],k[1]]})});
@@ -212,8 +212,8 @@ function rowDrag(c,vis,r,handle,wrap){
    var i=vis.indexOf(r);if(to>i)to=Math.max(i,to-(ev.clientY<rows[to].getBoundingClientRect().top+rows[to].getBoundingClientRect().height/2?1:0));moveRow(c,vis,r.id,to)}
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);mv(e)});
 }
-function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Hide',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
-function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Show hidden ('+nh+')',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows show again.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the canvas.'}):null)}
+function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Remove',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
+function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Put back '+nh+' taken off',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows are back.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the canvas.'}):null)}
 function tableView(c,its,ns){
  var rows=orderRows(c,its.concat(ns||[])),pc=typeof tableCols==='function'?tableCols(rows):[],wrap=h('div',{class:'tview'}),ts=c.tsize||{};if(ts.h)wrap.style.height=ts.h+'px';if(ts.w)wrap.style.width=ts.w+'px';
  var body=rows.length?capRows('table:'+c.id,rows,function(r,k){var hd=h('span',{class:'rh',title:'Drag to reorder','aria-hidden':'true',text:'\u2807'}),tr=h('tr',{'data-row':r.id},[td(canEditView(c)?hd:null),td(r.type==='note'?r.text:nameCode(r)),td(r.type==='note'?'note':r.kind),td(r.type==='note'?'':pill(r.status))].concat(pc.map(function(x){return td(r.type==='note'?'':x.get(r))}),[td(rowActs(c,rows,r,k))]));rowDrag(c,rows,r,hd,wrap);return tr},5+pc.length)

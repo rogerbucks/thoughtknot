@@ -80,10 +80,19 @@ On a page, Delete never loses anything. Deleting for good happens in one place, 
 - A group forgets a box that leaves. A group with nothing left goes.
 - A picture, a drawing, a link and a group frame belong to their canvas, so Delete deletes them. So it does an empty
   note, a note in the Inbox, and a note that is only on the Main canvas.
-- An item that a canvas shows by a filter, or because of the note it came from, stays. A message says why.
+- An item that a canvas shows by a filter, or because of the note it came from, leaves too. The canvas lists it as taken
+  off, and the + takes it off that list.
+- In Document view each note and item has the same Remove. In a table, a list or a Kanban, Remove takes the row off that
+  section. "Put back" under it brings back every row taken off.
+### Deleting for good, and sections
+
 - **Delete** is in the menu at the end of a panel row, under the names of the pages the element is on. It takes the
   element, its links, relationships, places and comments as one change. It does not ask. The message names the pages.
 - Each of these has Undo. What is deleted stays in the recycle bin ([31](31-recycle-bin-and-versions.md)).
+- **Sections** are listed in the panel: each table, list and Kanban, and each canvas that is not one page's own. The tick
+  takes a section off the open page and the + adds it.
+- Deleting a section or a page there keeps the notes and items that were on it, and the links between them. Its
+  drawings, pictures and frames go. A page takes along the sections no other page shows. Its sub-pages move up one level.
 - Hide for me is gone from the canvas. The panel names what was hidden before, and Show brings it back.
 
 ## Standards that apply
