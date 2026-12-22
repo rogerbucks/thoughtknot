@@ -3,7 +3,7 @@
    spatial view keep every box in its place and dim the rest.
    The filter works only while a view is being drawn (TV.on). Outside that, elemsOf and planEls return everything, so
    saving, export and search never see a shortened list. */
-var TV = { q: {}, on: 0, board: 0 };
+var TV = { q: {}, any: false, was: null, on: 0, board: 0 };
 ICONS.filter = 'M4 5h16l-6 7.5V19l-4 2v-8.5z';
 /* which filter the screen uses now; '' where a view has no tag filter of its own */
 function tvKey() {
@@ -14,8 +14,12 @@ function tvKey() {
 function tvText() {
   return TV.q[tvKey()] || '';
 }
+/* every row asks this, so nothing is read when no filter is set, and one filter is read once */
 function tvEx() {
-  return tagParse(tvText());
+  if (!TV.any) return null;
+  var q = tvText();
+  if (!TV.was || TV.was.q !== q) TV.was = { q: q, ex: tagParse(q) };
+  return TV.was.ex;
 }
 function tvFits(ex, o) {
   if (!tagTest(ex, tagsOf(o))) return false;
@@ -27,6 +31,7 @@ function tvSet(q) {
   if (!k) return;
   if (tagParse(q)) TV.q[k] = q;
   else delete TV.q[k];
+  TV.any = Object.keys(TV.q).length > 0;
   render();
   tvSay();
 }
@@ -173,6 +178,7 @@ function tvCount() {
   var dim0 = focusDim;
   focusDim = function (o) {
     if (dim0.apply(this, arguments)) return true;
+    if (!TV.any) return false;
     var ex = tvEx();
     return !!ex && !!o && !tvFits(ex, o);
   };
