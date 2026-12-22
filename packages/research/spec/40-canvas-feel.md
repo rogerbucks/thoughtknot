@@ -11,7 +11,8 @@ behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interfac
 
 - WCAG 2.2, 2.1.1 Keyboard, and 2.5.7 Dragging Movements: arrow keys move what is picked.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): the sign's buttons are at least 44 by 44 pixels.
-- Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete and Escape. Exceptions: none.
+- Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete, Escape, Undo and Redo. Exceptions:
+  none.
 - Zoom at the pointer, Space and a drag, Shift+1 and Shift+2 follow common design-tool practice too.
 - Ctrl+D or ⌘D for a copy follows common design-tool practice, not a formal standard.
 
