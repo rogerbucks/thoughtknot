@@ -95,6 +95,9 @@ var ICONS = {
   done: 'M5 12l5 5l9-10',
   pen: 'M4 20l4-1l11-11l-3-3L5 16z',
   chevron: 'M6 9l6 6l6-6',
+  up: 'M12 19V5M6 11l6-6l6 6',
+  down: 'M12 5v14M6 13l6 6l6-6',
+  grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   textcol: 'M6 19L12 4l6 15M8.2 13.5h7.6',
 };
 /* an icon as an SVG element; the name is one of ICONS, an unknown name draws nothing. Its class gives it its tint.

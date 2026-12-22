@@ -17,8 +17,10 @@ function noteText(n){return String(n.text||'').split('\n')[0].slice(0,80)||'(emp
 function itemLabel(i){return (i.ref?i.ref+' ':'')+i.name}
 function outlineOf(pg,depth){
  var li=h('li',null,h(depth?'b':'strong',{text:pg.name}));var ul=h('ul',null);
- pageParts(pg).forEach(function(p){var inner=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'))}),p.notes.map(function(n){return h('li',{class:'mute'},'Note: '+noteText(n))}));
-  if(!p.items.length&&!p.notes.length)inner.append(h('li',{class:'mute',text:tvEx()?'Nothing here matches the filter':'Empty'}));
+ pageParts(pg).forEach(function(p){var one=function(e){return e.kind?h('li',null,itemLabel(e),' ',pill(e.status||'not checked')):h('li',{class:'mute'},(isImg(e)?'Picture: '+imgLabel(e):'Note: '+noteText(e)))};
+  /* a canvas in the page's reading order (50c), its groups as branches; other sections as they list their rows */
+  var inner=h('ul',null,p.c.kind==='board'?ordCanvas(pg,p.c).blocks.map(function(b){return b.g?h('li',null,h('span',{text:b.g.label||'Group'}),h('ul',null,b.els.map(one))):b.els.map(one)}):p.items.concat(p.notes).map(one));
+  if(!inner.children.length)inner.append(h('li',{class:'mute',text:tvEx()?'Nothing here matches the filter':'Empty'}));
   ul.append(h('li',null,h('span',{text:p.c.name+' ('+(VIEWKINDS[p.c.kind]||p.c.kind)+')'}),inner))});
  if(depth<6)kidsOf(pg.id).forEach(function(k){ul.append(outlineOf(k,depth+1))});
  if(ul.children.length)li.append(ul);return li}
