@@ -32,6 +32,7 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 8. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
 9. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
 10. **Should: export is a backup.** A person can export a whole workspace in an open format at any time ([08](08-privacy-sharing-export.md)).
+11. **Must: say what the store has not given.** A collection the store refuses to read counts as answered, so start-up finishes. It is never taken for an empty one: the banner names it and asks for a reload. A collection with no answer after 10 seconds is named in the banner too, until it answers. Each is also logged by name, so a check of the live app can say which one.
 
 ## Security rules
 

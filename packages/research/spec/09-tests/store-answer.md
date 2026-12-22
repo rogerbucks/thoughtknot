@@ -1,0 +1,4 @@
+- A collection the store refuses still lets start-up finish
+- The banner names a refused collection and asks for a reload
+- The banner names a collection that has not answered, and clears when it answers
+- Each is logged by name

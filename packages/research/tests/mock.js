@@ -156,7 +156,20 @@ try {
     collection: function (c0) {
       var c = norm(c0);
       return {
-        onSnapshot: function (cb) {
+        onSnapshot: function (cb, err) {
+          // a scenario can make a collection refuse to be read (__failReads) or never answer (__silentReads), by its name
+          var named = function (list) {
+            return (list || []).some(function (x) {
+              return c0 === x || c0.slice(-x.length - 1) === '/' + x;
+            });
+          };
+          if (named(window.__silentReads)) return function () {};
+          if (named(window.__failReads)) {
+            setTimeout(function () {
+              if (err) err(new Error('permission denied'));
+            });
+            return function () {};
+          }
           subs[c] = subs[c] || [];
           subs[c].push(
             hidden(c)

@@ -1,0 +1,10 @@
+refused: Could not read your relations, so they may be missing here. Reload to try again.
+refused, workspaces still read true
+refused, start-up finished true
+refused, not marked loaded true
+refused, logged: ThoughtKnot store: could not read relations: permission denied
+silent: Your data may be out of date: the store has not answered yet for your plans.
+silent, logged: ThoughtKnot store: no answer yet from plans
+silent, start-up not finished true
+answered, banner: ""
+errors none

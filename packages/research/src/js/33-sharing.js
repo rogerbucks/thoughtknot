@@ -45,14 +45,25 @@ function startStores(db){
  }).then(function(r){
   S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');
   SH.raw=db;S.db=scopedDb(db);
-  var slow=setTimeout(function(){S.slow=true;render()},10000),n=0,total=Object.keys(COLL).length;
+  /* after 10 s the banner names each collection still unanswered, and so does the console, for a live check */
+  var slow=setTimeout(function(){S.slow=Object.keys(COLL).filter(function(k){return !seen[k]});storeLog('no answer yet from',S.slow);render()},window.__storeWait||10000),n=0,total=Object.keys(COLL).length;
+  /* a collection counts as answered once it gives its records, or once it refuses to be read. Only records mark it
+     loaded, so nothing treats a refused collection as an empty one. */
+  var seen={};
+  function answered(k,got){
+   var first=got&&!S.loaded[k];if(got)S.loaded[k]=1;
+   if(seen[k])return first;seen[k]=1;n++;
+   if(S.slow)S.slow=S.slow.filter(function(x){return x!==k});
+   if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput()}
+   return first;
+  }
   Object.keys(COLL).forEach(function(k){
    db.collection(pPath(COLL[k])).onSnapshot(function(snap){
     var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
-    if(!S.loaded[k]){S.loaded[k]=1;n++;if(n>=total){clearTimeout(slow);S.slow=false;SH.ready=true;drainInput()}}
-    else if(echoOnly(k,was))return;
+    if(S.storeErr)delete S.storeErr[k];
+    if(!answered(k,true)&&echoOnly(k,was))return;
     render();
-   },function(){toast('Could not read your '+COLL[k]+'.')});
+   },function(e){S.storeErr=S.storeErr||{};S.storeErr[k]=1;storeLog('could not read',[k],e);toast('Could not read your '+COLL[k]+'.');answered(k,false);render()});
    /* the app-wide shared area is readable by the owner and the app's Editors only (spec/37) */
    if(SH.owner||SH.editor)db.collection(sPath(COLL[k])).onSnapshot(function(snap){
     SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render();
@@ -62,6 +73,17 @@ function startStores(db){
   });
   listenInput();nsStart();
  }).catch(function(){S.dbNull=true;S.noUser=true;draw()});
+}
+/* under the test mock only: whether start-up finished, and which collections gave records */
+if(window.__store)window.__store_answer=function(){return {ready:SH.ready,loaded:Object.assign({},S.loaded)}};
+/* a line in the console naming the collections, so a check of the live app can say which one is missing */
+function storeLog(what,keys,e){try{console.warn('ThoughtKnot store: '+what+' '+keys.map(function(k){return COLL[k]}).join(', ')+(e?': '+(e.message||e):''))}catch(x){}}
+/* the banner's words for collections that have not answered, or could not be read */
+function storeNote(){
+ var bad=Object.keys(S.storeErr||{}),names=function(l){return l.map(function(k){return COLL[k]}).join(', ')};
+ if(bad.length)return 'Could not read your '+names(bad)+', so they may be missing here. Reload to try again.';
+ if(S.slow&&S.slow.length)return 'Your data may be out of date: the store has not answered yet for your '+names(S.slow)+'.';
+ return '';
 }
 function legacyCount(){var n=0;for(var k in SH.legacy)n+=SH.legacy[k].length;return n}
 function shareBanner(ban){
