@@ -207,7 +207,7 @@ function inkFramed(list) {
 /* where a drawing is on a canvas: round its strokes there */
 var inkBoxAny = boxOf;
 boxOf = function (id, c) {
-  var it = recNow('items', id),
+  var it = itemById(id),
     l = inkIsDrawing(it)
       ? inksIn(c).filter(function (e) {
           return e.ig === id;
