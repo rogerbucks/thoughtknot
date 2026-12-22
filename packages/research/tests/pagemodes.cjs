@@ -105,10 +105,17 @@ const fs = require('fs');
   );
   console.log('container sections gone', !(await p.isVisible('section h2:text-is("Controls")')));
   await p.click('.pmodes button:text-is("Graph")');
-  await p.waitForSelector('svg.pgraph');
-  console.log('graph says', await p.getAttribute('svg.pgraph', 'aria-label'));
-  console.log('graph nodes', JSON.stringify(await p.$$eval('svg.pgraph text', (x) => x.map((t) => t.textContent))));
-  console.log('links out', JSON.stringify(await p.$$eval('.card h3 + ul li', (x) => x.map((li) => li.textContent))));
+  await p.waitForSelector('.gr-map');
+  console.log('graph says', await p.textContent('.gr-bar [role=status]'));
+  console.log('graph elements', JSON.stringify(await p.$$eval('.gr-n text', (x) => x.map((t) => t.textContent))));
+  console.log(
+    'sub-pages',
+    JSON.stringify(await p.locator('.gr-card h3:text-is("Sub-pages") + ul li').allTextContents()),
+  );
+  console.log(
+    'links out',
+    JSON.stringify(await p.locator('.gr-card h3:text-is("Links out of this page") + ul li').allTextContents()),
+  );
   await p.click('.pmodes button:text-is("Slides")');
   await p.waitForSelector('.slide');
   const slide = () => p.getAttribute('.slide', 'aria-label');

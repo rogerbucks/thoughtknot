@@ -1,0 +1,31 @@
+says 8 elements, 7 links, 1 highway
+groups ["Around Audit log","Around Backup plan","Not connected yet"] highways ["1 link"]
+dots 8
+element Audit log: who did what | touches ["Access rules","Sign in","Backup plan"]
+highway shows its share ["1 of 1"]
+Escape lets go Security
+opened highway Audit log and Backup plan | ["Backup plan references Audit log"]
+closed 0
+collapsed: dots 0 Expand all
+expanded: dots 8
+focus in the search search
+likely ["Lost passwordThreats page. Both mention password"]
+not connected ["Office plants","Lost password"]
+found ["Access rules"]
+none Nothing matches. Try fewer letters or another word.
+linked at once z1 relates to a1 | Linked. Saved as your own link.
+verb z1 depends on a1 | Saved.
+typing kept Rules need strong passwords
+saved ["a1","depends on","z1","Rules need strong passwords","my link"]
+refused That suggests an order. Use a neutral verb unless the source sets one. | still depends on
+later Link: Access rules depends on Password length | Rules need strong passwords
+removed 7 Link removed.
+undone 8
+trust my link | Saved. It is your own link now, no longer official.
+dragged a2 relates to b2
+other page ["Lost passwordThreats page"]
+listed under ["In the same group","On other pages"] Linked. The other element is on another page, so it is listed on this card.
+set aside ["Around Access rules","Around Backup plan"] | 8 elements, 9 links, 1 highway
+Kanban ["Backlog","Doing"] 2
+phone: extra width 0
+errors none

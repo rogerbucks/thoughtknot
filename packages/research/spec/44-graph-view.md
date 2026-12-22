@@ -1,0 +1,70 @@
+---
+covers: "Graph, a page's elements and how they link: groups, highways, one element, and linking two elements by hand."
+---
+
+# 44. Graph view
+
+Graph answers three questions about a page. What belongs together? What links the parts? What is not connected yet?
+
+## Standards that apply
+
+- WCAG 2.2, 2.5.7 Dragging Movements: Link to does the same job as dragging a dot.
+- WCAG 2.2, 2.1.1 Keyboard: every dot, group, highway and button takes the keyboard focus. Enter or Space presses it.
+- WCAG 2.2, 2.5.8 Target Size (Minimum): dots, highways and the collapse button are at least 24 by 24 pixels to press.
+- WCAG 2.2, 1.4.1 Use of Colour: every group has its name, and an element's group is also in words on its card.
+- WCAG 2.2, 4.1.3 Status Messages: saving a property and the number of matches are said without moving the focus.
+- WAI-ARIA 1.2 button role, with `aria-pressed` for what is picked and `aria-expanded` for what is open. Exceptions: none.
+- `prefers-reduced-motion`: with it, groups change place at once.
+
+Grouping follows modularity (Newman, 2004). It is a method from network research, not a formal standard.
+
+## What it shows
+
+- **Every element of the page is a dot**: items, notes and, on a Kanban, its cards. What a person hid stays out.
+- **Groups.** Elements that link to each other more than to the rest sit in one group. It is named after the
+  best-linked element.
+- **Few links.** When under 30% of the elements are linked, the page groups by section, Kanban column or kind instead.
+- **Highways.** All links between two groups become one highway. It shows how many links it carries, and an arrow
+  for each direction they run.
+- **Not connected yet.** Elements that nothing on the page links to have a group of their own. A person can link each
+  one, or mark it as fine on its own. That choice is part of the page's Graph recipe, and it can be put back.
+- Groups start open. Each one collapses and expands, and one button does all of them. A page with more than
+  150 elements starts collapsed.
+- On a narrow screen the groups stand in one column, and nothing scrolls sideways.
+
+Groups, highways and places are worked out from the page each time. They are never saved.
+
+## Pressing things
+
+- **An element.** Its links light up, and the card beside the map shows what it says and everything it touches. That
+  covers its own group, other groups, and other pages.
+- **A highway.** It opens in place and lists its links.
+- **A group.** The card lists the links inside it.
+- **Nothing.** The card says how the groups were made. It lists the sub-pages and the links out of the page.
+- The same press again, or Escape, lets go.
+
+## Linking two elements
+
+1. **Drag one dot onto another**, or press **Link to** on an element's card. On a phone, use Link to.
+2. **Link to is a search.** It finds any element in the workspace, whichever page it is on. Every word typed must be in
+   the name, the text or the place.
+3. **Before a person types**, it offers up to five likely matches. They share words that few other elements use, and
+   each one says which words. This runs in the app and sends nothing to Claude.
+4. **Only elements not connected yet** narrows the list to those.
+
+Items link to items as a relation. A note links to an item as a note about it. Two notes link when they are on the same
+canvas. Kanban cards are not linked here.
+
+## A link's properties
+
+- **The link is saved at once**, as the person's own link. It is never official.
+- Its properties then open on the card: how the two relate, the direction, why it matters, a source and a note. All are
+  optional.
+- **Each change is saved as it is made.** There is no form and no Save button.
+- **Edit link** opens the same properties later, beside any link on a card.
+- A verb that sets an order is refused, as everywhere else. A source must start with `https://`. The reason shows in
+  the panel, and the saved link stays as it was.
+- Changing the verb, the match or the direction of an official link makes it the person's own link. What was confirmed
+  is no longer what it says.
+- Remove link takes it away, with Undo.
+- While a person is in the panel, a change from elsewhere updates the map only. No words are lost.

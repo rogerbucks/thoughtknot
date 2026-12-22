@@ -3,5 +3,5 @@
 - a sub-page links to its parent
 - Outline lists the page and its sub-pages
 - Slides steps through the page and its sub-pages with buttons and keys
-- Graph names the inner and outer rings and lists links out
+- Graph names the page's elements and lists its sub-pages and links out
 - the choice is kept per page.

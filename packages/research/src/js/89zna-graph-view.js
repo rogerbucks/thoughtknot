@@ -1,0 +1,382 @@
+/* ---------- Graph, what a person sees and does (spec/44) ----------
+   What is picked and what is collapsed stay with the page while the app is open. Nothing here changes content, except
+   the two answers for an element nothing links to: link it, or mark it as fine on its own. */
+var GRS = {},
+  GR_W = 0;
+regView('graph', {
+  label: 'Graph',
+  scope: 'page',
+  rank: 40,
+  render: function (sc, pg) {
+    return graphView(pg);
+  },
+});
+function grState(pid) {
+  return (GRS[pid] = GRS[pid] || {
+    shut: {},
+    sel: '',
+    road: '',
+    group: '',
+    aim: '',
+    q: '',
+    only: false,
+    made: '',
+    edit: '',
+    was: null,
+  });
+}
+function grAlone(pid) {
+  return viewRecipe('page:' + pid, 'graph').alone || [];
+}
+/* everything one drawing needs, worked out once per redraw */
+function grModel(pg) {
+  var C = pageContents(pg.id),
+    st = grState(pg.id),
+    G = graphGroups(C, grAlone(pg.id)),
+    roads = graphRoads(C, G),
+    by = {};
+  G.list.forEach(function (g) {
+    by[g.id] = g;
+  });
+  if (st.first == null) {
+    /* a page starts open, unless it holds so much that the overview would be lost */
+    st.first = 1;
+    if (C.els.length > 150)
+      G.list.forEach(function (g) {
+        st.shut[g.id] = 1;
+      });
+  }
+  if (!G.of[st.sel]) st.sel = '';
+  if (!by[st.group]) st.group = '';
+  var road = roads.find(function (r) {
+    return r.k === st.road;
+  });
+  if (!road) st.road = '';
+  var keep = null;
+  if (st.sel) {
+    keep = {};
+    keep[st.sel] = 1;
+    C.links.forEach(function (l) {
+      if (l.a === st.sel) keep[l.b] = 1;
+      if (l.b === st.sel) keep[l.a] = 1;
+    });
+  } else if (road) {
+    keep = {};
+    road.links.forEach(function (l) {
+      keep[l.a] = keep[l.b] = 1;
+    });
+  }
+  return { pg: pg, C: C, G: G, by: by, roads: roads, road: road, keep: keep, st: st };
+}
+function graphView(pg) {
+  var pic = h('div', { class: 'gr-pic' }),
+    card = h('div', { class: 'gr-card' }),
+    bar = h('div', { class: 'gr-bar' }),
+    root = h('section', { class: 'card gr', 'data-page': pg.id }, bar, h('div', { class: 'gr-work' }, pic, card)),
+    v = { pg: pg, root: root, pic: pic, card: card, bar: bar, raf: 0, w: 0 },
+    /* a redraw makes a new view: the press or the key that caused it keeps its place */
+    act = document.activeElement,
+    old = GR_LIVE && GR_LIVE.pg.id === pg.id && GR_LIVE.root.contains(act) ? act.getAttribute('data-k') : '';
+  GR_LIVE = v;
+  grShow(v);
+  /* the width is only known once the view is on the page */
+  if (typeof ResizeObserver === 'function')
+    new ResizeObserver(function () {
+      var w = pic.clientWidth;
+      if (w && w !== v.w) grShow(v);
+      if (old) grFocus(v, old);
+      old = '';
+    }).observe(pic);
+  return root;
+}
+/* a press redraws only the graph, so the page's tag filter is switched on for it, as it is when the page is drawn */
+function grShow(v) {
+  TV.on++;
+  try {
+    grShow2(v);
+  } finally {
+    TV.on--;
+  }
+}
+function grShow2(v) {
+  var M = (v.M = grModel(v.pg)),
+    st = M.st;
+  v.w = v.pic.clientWidth || GR_W || 900;
+  if (v.pic.clientWidth) GR_W = v.w;
+  var act = document.activeElement,
+    key = v.root.contains(act) && act.getAttribute('data-k'),
+    all = M.G.list.length,
+    shut = M.G.list.filter(function (g) {
+      return st.shut[g.id];
+    }).length;
+  v.bar.replaceChildren(
+    h('span', {
+      class: 'small mute',
+      role: 'status',
+      text:
+        nOf(M.C.els.length, 'element', 'elements') +
+        ', ' +
+        nOf(M.C.links.length, 'link', 'links') +
+        (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
+    }),
+    h('span', { class: 'sp' }),
+    all > 1
+      ? h('button', {
+          type: 'button',
+          class: 'btn small',
+          'data-k': 'all',
+          text: shut === all ? 'Expand all' : 'Collapse all',
+          onclick: function () {
+            st.shut = {};
+            if (shut < all)
+              M.G.list.forEach(function (g) {
+                st.shut[g.id] = 1;
+              });
+            grShow(v);
+          },
+        })
+      : null,
+  );
+  /* the card stays as it is while a person is typing in it */
+  if (!grBusy(v)) v.card.replaceChildren.apply(v.card, grCard(v).filter(Boolean));
+  if (!M.C.els.length) {
+    v.pic.replaceChildren(
+      h('p', {
+        class: 'empty',
+        text: tvDrawing()
+          ? 'Nothing here matches the filter.'
+          : 'Nothing on this page yet. Add a note or an item, and it shows here.',
+      }),
+    );
+    return;
+  }
+  grMove(v, key);
+}
+/* glide from where the dots were to where they go; at once when motion is off or nothing was drawn yet */
+function grMove(v, key) {
+  var M = v.M,
+    st = M.st,
+    open = M.road ? { a: M.road.a, b: M.road.b, h: 0 } : null,
+    pan = null;
+  if (open) {
+    pan = grPanel(v);
+    pan.style.width = grPanW(v.w) + 'px';
+    pan.style.visibility = 'hidden';
+    v.pic.append(pan);
+    open.h = pan.offsetHeight || 90 + M.road.links.length * 40;
+    pan.style.visibility = '';
+  }
+  var to = grLayout(M.G, M.roads, v.w, st.shut, M.keep, open),
+    was = st.was;
+  st.was = to;
+  cancelAnimationFrame(v.raf);
+  var end = function () {
+    grPaint(v, to, pan);
+    if (key && !grBusy(v)) grFocus(v, key);
+  };
+  if (!was || was.W !== to.W || !v.root.isConnected || grCalm() || !grMoved(was, to)) return end();
+  var t0 = performance.now(),
+    step = function (t) {
+      var k = Math.min(1, Math.max(0, (t - t0) / 260));
+      if (k >= 1 || !v.root.isConnected) return end();
+      grPaint(v, grBlend(was, to, 1 - Math.pow(1 - k, 3)), pan);
+      v.raf = requestAnimationFrame(step);
+    };
+  v.raf = requestAnimationFrame(step);
+}
+function grFocus(v, key) {
+  var e = [].find.call(v.root.querySelectorAll('[data-k]'), function (x) {
+    return x.getAttribute('data-k') === key;
+  });
+  if (e) e.focus({ preventScroll: true });
+}
+function grCalm() {
+  return motionStill();
+}
+function grPanW(W) {
+  return W < GR.wide ? Math.min(600, W - 56) : Math.min(GR.max + 10, W - 28);
+}
+/* pick one thing at a time; the same press again lets go */
+function grPick(v, what, id) {
+  var st = v.M.st;
+  /* "Link to" is waiting for the other element */
+  if (what === 'sel' && st.aim && st.aim !== id) {
+    grLink(v, v.M.C.by[st.aim], v.M.C.by[id]);
+    return;
+  }
+  var same = st[what] === id;
+  st.sel = st.road = st.group = '';
+  grAim(st, '');
+  if (!same) st[what] = id;
+  grShow(v);
+}
+/* Escape lets go of what is picked */
+UI_ESC.push(function () {
+  if (S.view !== 'pages' || pmodeOf(S.page) !== 'graph') return false;
+  var st = GRS[S.page];
+  if (!st || !(st.sel || st.road || st.group)) return false;
+  grSettle();
+  if (st.aim || st.made || st.edit) {
+    grAim(st, '');
+    render();
+    return true;
+  }
+  st.sel = st.road = st.group = '';
+  render();
+  return true;
+});
+
+/* ---------- the drawing ---------- */
+function grPaint(v, L, pan) {
+  var M = v.M,
+    st = M.st,
+    keep = M.keep,
+    at = function (id) {
+      return L.dots[id] || L.fold[id];
+    },
+    svg = s('svg', {
+      class: 'gr-map',
+      viewBox: '0 0 ' + L.W + ' ' + L.H,
+      width: L.W,
+      height: L.H,
+      role: 'group',
+      'aria-label': 'Graph of ' + M.pg.name,
+    }),
+    lines = s('g'),
+    marks = s('g'),
+    far = 0,
+    way = {};
+  M.G.list.forEach(function (g, n) {
+    svg.append(grBox(v, L, g, n));
+  });
+  M.roads.forEach(function (r) {
+    var d = Math.abs(L.place[r.a].row - L.place[r.b].row);
+    way[r.k] = grWay(r, L, d > 1 ? far++ : 0);
+    grRoad(v, L, r, way[r.k], lines, marks, pan);
+  });
+  M.C.links.forEach(function (l) {
+    var a = M.G.of[l.a],
+      b = M.G.of[l.b],
+      on = st.sel ? l.a === st.sel || l.b === st.sel : a !== b && st.road === grKey(a, b);
+    if (!a || !b) return;
+    if (a !== b) {
+      if (on) lines.append(s('path', { class: 'gr-l on', d: grRoute(l, way[grKey(a, b)], M.G, at) }));
+      return;
+    }
+    var p = L.dots[l.a],
+      q = L.dots[l.b];
+    if (p && q)
+      lines.append(
+        s('path', {
+          class: 'gr-l' + (on ? ' on' : keep ? ' dim' : ''),
+          d: 'M' + p + ' ' + grBend(p, q, L.dots[M.by[a].ids[0]]),
+        }),
+      );
+  });
+  svg.append(lines);
+  M.G.list.forEach(function (g, n) {
+    grName(v, L, g, svg);
+    g.ids.forEach(function (id) {
+      if (L.dots[id]) svg.append(grDot(v, M.C.by[id], L.dots[id], g.lone ? -1 : n % 6));
+    });
+  });
+  svg.append(marks);
+  grDrag(v, L, svg);
+  if (pan && L.pan) {
+    pan.style.top = L.pan.y + 'px';
+    pan.style.left = (L.one ? 8 : (L.W - L.pan.w) / 2) + 'px';
+  }
+  v.pic.replaceChildren.apply(v.pic, [svg, pan].filter(Boolean));
+}
+function grBox(v, L, g, n) {
+  var b = L.box[g.id],
+    M = v.M,
+    off =
+      M.keep &&
+      !g.ids.some(function (x) {
+        return M.keep[x];
+      }),
+    e = grBtn(
+      'gr-g' + (g.lone ? ' lone' : ' c' + (n % 6)) + (off ? ' dim' : ''),
+      'g:' + g.id,
+      g.name + ', ' + nOf(g.ids.length, 'element', 'elements'),
+      function () {
+        grPick(v, 'group', g.id);
+      },
+    );
+  if (M.st.group === g.id) e.setAttribute('aria-pressed', 'true');
+  e.append(s('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: 40 }));
+  return e;
+}
+function grTitle(t, max) {
+  return trunc(t.length > max ? t.replace(/^Around /, '') : t, Math.floor(max));
+}
+/* a group's name and size, and the button that folds it away */
+function grName(v, L, g, svg) {
+  var b = L.box[g.id],
+    M = v.M,
+    st = M.st,
+    shut = !!st.shut[g.id],
+    off =
+      M.keep &&
+      !g.ids.some(function (x) {
+        return M.keep[x];
+      }),
+    x = b.x + b.w - 28,
+    y = b.y + 28;
+  svg.append(
+    s(
+      'g',
+      { class: 'gr-t' + (off ? ' dim' : ''), 'aria-hidden': 'true' },
+      grText('gr-ti', b.cx, b.y + 26, grTitle(g.name, (b.w - 96) / 7.8)),
+      grText(
+        'gr-su',
+        b.cx,
+        b.y + 44,
+        nOf(g.ids.length, 'element', 'elements') + (g.lone ? ', nothing links here' : ''),
+      ),
+    ),
+  );
+  var t = grBtn('gr-fold', 'f:' + g.id, (shut ? 'Expand ' : 'Collapse ') + g.name, function () {
+    if (shut) delete st.shut[g.id];
+    else st.shut[g.id] = 1;
+    grShow(v);
+  });
+  t.setAttribute('aria-expanded', shut ? 'false' : 'true');
+  t.append(
+    s('title', null, shut ? 'Expand' : 'Collapse'),
+    s('rect', { class: 'gr-hit', x: x - 22, y: y - 22, width: 44, height: 44 }),
+    s('circle', { cx: x, cy: y, r: 12 }),
+    s('path', { d: 'M' + (x - 5) + ' ' + y + 'h10' + (shut ? 'M' + x + ' ' + (y - 5) + 'v10' : '') }),
+  );
+  svg.append(t);
+}
+function grDot(v, e, p, n) {
+  var M = v.M,
+    deg = M.G.deg[e.id] || 0,
+    r = deg ? 6 + Math.min(8, deg * 0.9) : 6.5,
+    on = M.st.sel === e.id,
+    lines = grWrap(e.name, 18),
+    /* a name cut short on the map is read out as it is shown, so speech control can press it; the card has it whole */
+    shown = lines.join(' '),
+    g = grBtn(
+      'gr-n' +
+        (n < 0 ? '' : ' c' + n) +
+        (deg ? '' : ' free') +
+        (on ? ' on' : M.keep ? (M.keep[e.id] ? ' hit' : ' dim') : ''),
+      'n:' + e.id,
+      (e.full.indexOf(shown) < 0 ? shown : e.full) + ', ' + (deg ? nOf(deg, 'link', 'links') : 'no links'),
+      function () {
+        grPick(v, 'sel', e.id);
+      },
+    );
+  if (on) g.setAttribute('aria-pressed', 'true');
+  g.append(
+    s('rect', { class: 'gr-hit', x: p[0] - 58, y: p[1] - 18, width: 116, height: GR.row - 8 }),
+    s('circle', { cx: p[0], cy: p[1], r: r }),
+  );
+  lines.forEach(function (t, i) {
+    g.append(i ? ' ' : '', grText('gr-lb', p[0], p[1] + r + 14 + i * 14, t));
+  });
+  return g;
+}

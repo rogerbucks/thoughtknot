@@ -14,15 +14,5 @@
 .slpart{margin:12px 0}.slpart h4{margin:0 0 6px}
 .slnote p{margin:2px 0}
 .slides:fullscreen{background:var(--bg);padding:24px;overflow:auto}
-.pgraph{display:block;width:100%;max-width:640px;height:auto;margin:8px auto}
-.pg-edge{fill:none;stroke:var(--line);stroke-dasharray:4 4}
-.pg-link{stroke:var(--link);stroke-width:1.5}
-.pg-spoke{stroke:var(--line)}
-.pg-node circle{fill:var(--panel);stroke:var(--ink)}
-.pg-centre circle{fill:var(--accent);stroke:var(--accent)}
-.pg-sub circle{fill:var(--linkbg);stroke:var(--link)}
-.pg-out circle{fill:var(--todobg);stroke:var(--todo)}
-.pg-node text{font-size:11px;fill:var(--ink)}
-.pg-centre text{font-weight:600}
 .vpick{list-style:none;padding:0;margin:4px 0}.vpick>li{border-top:1px solid var(--line,#ddd);padding:6px 0}
 .pill.warn{background:#fff3cd;color:#5c4400}.xwarn{border-left:3px solid #b58100;padding:2px 8px;background:#fffbeb}
