@@ -115,14 +115,8 @@ function uiFill() {
     );
   };
   /* strokes keep their colour as written, and a highlighter stroke its width and see-through ink */
-  var inkSave = put;
-  put = function (coll, id, o) {
-    if (coll === 'boardels' && o && o.type === 'ink' && S.ink && DRAW.tool === 'hl') {
-      var a = [].slice.call(arguments);
-      a[2] = Object.assign({}, o, { hl: true, w: 14 });
-      return inkSave.apply(this, a);
-    }
-    return inkSave.apply(this, arguments);
+  inkNew = function (o) {
+    return DRAW.tool === 'hl' ? Object.assign(o, { hl: true, w: 14 }) : o;
   };
   var col = inkCol;
   inkCol = function (e) {
@@ -134,7 +128,7 @@ function uiFill() {
       svg = st && st.querySelector && st.querySelector('svg.board');
     if (svg)
       svg.querySelectorAll('path.ink[data-id]').forEach(function (p) {
-        var r = EL.find(function (e) {
+        var r = inksIn(c).find(function (e) {
           return e.id === p.getAttribute('data-id');
         });
         if (r && r.hl) {

@@ -85,6 +85,7 @@ const fs = require('fs');
       new PointerEvent('pointerdown', {
         bubbles: true,
         pointerType: 'touch',
+        isPrimary: true,
         clientX: r.x + 20,
         clientY: r.y + 20,
         pointerId: 7,

@@ -66,10 +66,12 @@ function boardBar(c,svg){
 function edgeEdit(e,c){
  var L=EL.find(function(x){return x.id===e});if(!L)return;
  openForm('Link',[{id:'label',label:'Label',value:L.label||'',hint:'How the two are related, such as maps to or depends on. Leave empty for no label.'},
+  linkArrowField(L,linkEnd(L.from),linkEnd(L.to)),
   {id:'split',type:'check',label:'Split this link: put a new note in the middle, to add more detail'},
   {id:'note',label:'Note text, if you split',type:'textarea',rows:2,value:''}],'Save',function(v){
-  if(!v.split)return patch('boardels',L.id,{label:String(v.label||'').trim()}).then(function(){bev('You relabelled a link'+(v.label?' as '+v.label:''))});
-  return splitEdge(L,String(v.label||'').trim(),String(v.note||'').trim()||'Detail',c);
+  var way=linkTurn(L,v.arrow),was=Object.assign({},L);
+  if(!v.split)return patch('boardels',L.id,Object.assign({label:String(v.label||'').trim()},way)).then(function(){linkTurned('boardels',was,way);bev('You relabelled a link'+(v.label?' as '+v.label:''))});
+  return splitEdge(Object.assign({},L,linkTurn(L,v.arrow)),String(v.label||'').trim(),String(v.note||'').trim()||'Detail',c);
  });
 }
 function splitEdge(L,label,text,c){
@@ -78,9 +80,10 @@ function splitEdge(L,label,text,c){
  var x=Math.round((a.x+a.w/2+b.x+b.w/2)/2-TW/2),y=Math.round((a.y+a.h/2+b.y+b.h/2)/2-30);
  var base={topic:T.id,container:L.container||c.cid,by:'you',createdAt:t0,updatedAt:t0,rev:1};
  var note=Object.assign({type:'note',uid:S.me||'',text:text,x:x,y:y},base),
-  e1=Object.assign({type:'link',from:L.from,to:nid,label:label},base),e2=Object.assign({type:'link',from:nid,to:L.to,label:label},base);
+  way=linkArrow(L)?{arrow:linkArrow(L)}:{},
+  e1=Object.assign({type:'link',from:L.from,to:nid,label:label},way,base),e2=Object.assign({type:'link',from:nid,to:L.to,label:label},way,base);
  try{if(typeof validateRec==='function'){validateRec('boardels',note);validateRec('boardels',e1);validateRec('boardels',e2)}}catch(err){return Promise.reject(err)}
- var orig=bare(L),ops=[{set:P_('els',nid),data:note,undo:{del:P_('els',nid)}},{set:P_('els',l1),data:e1,undo:{del:P_('els',l1)}},{set:P_('els',l2),data:e2,undo:{del:P_('els',l2)}},{del:P_('els',L.id),undo:{set:P_('els',L.id),data:orig}}];
+ var orig=bare(EL.find(function(x){return x.id===L.id})||L),ops=[{set:P_('els',nid),data:note,undo:{del:P_('els',nid)}},{set:P_('els',l1),data:e1,undo:{del:P_('els',l1)}},{set:P_('els',l2),data:e2,undo:{del:P_('els',l2)}},{del:P_('els',L.id),undo:{set:P_('els',L.id),data:orig}}];
  return runOps(ops,'split a link').then(function(log){bev('You split a link with a new note');toastUndo('Link split.',function(){return undoOps(log)})});
 }
 /* ---------- pages: collapse or hide a container in your own view ---------- */

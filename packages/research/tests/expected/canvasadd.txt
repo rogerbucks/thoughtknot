@@ -11,7 +11,7 @@ one Undo for both New note added.Undo
 links left 2
 a drop on empty space makes it there 407,172 1
 pasted lines Alpha | Beta | Gamma | Delta | 4 notes added from what you pasted.Undo
-they are picked 4 pickedGroupCopyDeleteClear
+they are picked 4 pickedGroupColourCopyRemoveClear
 blank lines split paragraphs 2
 a middle press pastes nothing 0
 phone: a tap opens a note for typing true

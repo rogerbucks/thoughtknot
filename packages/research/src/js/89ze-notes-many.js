@@ -192,7 +192,7 @@ function noteOff(id, c) {
         return ['layout', l.id];
       });
   });
-  /* Delete takes a note or an item off the page and keeps it. Deleting for good is in the panel (89zs). */
+  /* Delete takes a note or an item off the page and keeps it. Deleting for good is in the panel (89zw). */
   var del0 = uiDelete;
   uiDelete = function (id) {
     var bd = uiBoard(),

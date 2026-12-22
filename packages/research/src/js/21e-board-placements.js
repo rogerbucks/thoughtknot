@@ -2,7 +2,7 @@
  Each board change that adds, moves or deletes an element also adds or drops its placements.
  It happens in the same change, so one Undo takes both back. A change to which boards a page shows does the same for
  the elements on those boards. A workspace is set up on its own the first time it opens. An element's
- menu takes it off the page and keeps it (89ze). The panel deletes it everywhere (89zs). */
+ menu takes it off the page and keeps it (89ze). The panel deletes it everywhere (89zw). */
 var PLF = { auto: {} };
 
 /* a collection as it stands after a change: st holds each touched record's state after it */

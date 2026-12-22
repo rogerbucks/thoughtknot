@@ -19,7 +19,7 @@ function renderView(c,view){
  if(view==='outline'){
   return h('ul',{class:'outline'},KINDS.map(function(k){var ki=its.filter(function(i){return i.kind===k[0]});if(!ki.length)return null;
    return h('li',null,h('b',{text:k[1]}),h('ul',null,ki.map(function(i){var out=R.filter(function(r){return r.from===i.id&&itemById(r.to)}),nn=ns.filter(function(n){return n.itemId===i.id});
-    return h('li',null,nameCode(i),' ',pill(i.status),out.length||nn.length?h('ul',null,out.map(function(r){return h('li',{text:r.label+' \u2192 '+itemById(r.to).name})}),nn.map(function(n){return h('li',{class:'mute',text:'Note: '+n.text})})):null)})))}),
+    return h('li',null,nameCode(i),' ',pill(i.status),out.length||nn.length?h('ul',null,out.map(function(r){return h('li',{text:r.label+' '+linkSign(r)+' '+itemById(r.to).name})}),nn.map(function(n){return h('li',{class:'mute',text:'Note: '+n.text})})):null)})))}),
    ns.filter(function(n){return !n.itemId}).length?h('li',null,h('b',{text:'Notes'}),h('ul',null,ns.filter(function(n){return !n.itemId}).map(function(n){return h('li',{text:n.text})}))):null)}
  if(view==='list')return h('ul',null,its.map(function(i){return h('li',null,nameCode(i),' ',pill(i.status))}),ns.map(function(n){return h('li',{class:'mute',text:'Note: '+n.text})}));
  return tbl(['Name','Kind','Status'],its.map(function(i){return h('tr',null,td(nameCode(i)),td(i.kind),td(pill(i.status)))}).concat(ns.map(function(n){return h('tr',null,td(n.text),td('note'),td(''))})));

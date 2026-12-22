@@ -7,7 +7,7 @@ Connect true
 Connect after Escape false
 Pointer: Pan | Pointer: Select
 Pointer: Lasso | Pointer: Select
-Draw false | asks Turn your sketch into notes and links?
+Draw false | asks false
 the stroke is kept 1
 tooltip Draw (P): black | name Draw | second one from the browser false
 a key hides it true Draw (P): black

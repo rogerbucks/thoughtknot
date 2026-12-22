@@ -2,7 +2,7 @@ a link follows the box while it is dragged true
 dropped, not saved yet: drawn 140,120 saved 40,80
 a second drag before the first save lands: drawn 140,140 saved 140,140
 a failed save puts the box back 340,420 true
-the sign 3 picked | Group | Copy | Delete | Clear
+the sign 3 picked | Group | Colour | Copy | Remove | Clear
 the outline of a picked box shows true
 all three move while dragging 200,170 100,270 400,270
 and are saved 200,170 100,270 400,270 | Moved 3 boxes.Undo
@@ -13,7 +13,7 @@ Ctrl+D copies the notes and their links 2 the copies are picked true
 Delete takes all the picked notes off the page true and keeps them true | Took 3 boxes off this page.Undo
 Select all and Delete Took 5 boxes off this page.Undo | the item is still in the workspace true
 Undo brings back every box 4 links kept true
-phone sign 2 picked | Group | Copy | Delete | Clear
+phone sign 2 picked | Group | Colour | Copy | Remove | Clear
 the sign fits the screen true
 one finger moves both picked notes the same way true and leaves the third true
 errors none

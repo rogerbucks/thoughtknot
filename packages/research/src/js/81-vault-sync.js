@@ -58,9 +58,10 @@ function vsSettle(it,k,useVault){var v=Object.assign({},it.vault),cl=Object.assi
 /* provenance: which fields came from the vault, and when; new vault content is not cleared for sharing (82) */
 function vsMark(it,keys){var o=it.obsidian||{},f=(o.fields||[]).slice();keys.forEach(function(k){if(f.indexOf(k)<0)f.push(k)});return {at:now(),fields:f,shareOk:null}}
 function vsShow(v){return v===undefined||v===null||v===''?'(empty)':typeof v==='string'?v:JSON.stringify(v)}
+/* the vault's words never go to Claude, so a clash that is talked over sends no values (spec/42) */
 function vsClashes(){var rows=[];vsItems().forEach(function(it){var cl=(it.vault||{}).clash||{};Object.keys(cl).forEach(function(k){var app=vtFlat(vtFields(it))[k];
- rows.push(h('tr',{'data-id':it.id},td(h('b',{text:it.name})),td(k),td(trunc(vsShow(app),200)),td(trunc(vsShow(cl[k]),200)),
-  td(h('div',{class:'acts'},btn('Keep the app\'s',guard(function(){return vsSettle(it,k,false)})),btn('Use Obsidian\'s',guard(function(){return vsSettle(it,k,true)}),'primary')))))})});return rows}
+ rows.push(h('tr',{'data-id':it.id},td(ctxItem(it)),td(k),td(trunc(vsShow(app),200)),td(trunc(vsShow(cl[k]),200)),
+  td(h('div',{class:'acts'},talkActs([{label:'Keep the app\'s',run:guard(function(){return vsSettle(it,k,false)})},{label:'Use Obsidian\'s',cls:'primary',run:guard(function(){return vsSettle(it,k,true)})}],function(){return {key:'clash'+it.id+k,title:'Which '+k+' to keep for '+it.name+'?',about:'The app and the vault differ',items:[it],held:true}})))))})});return rows}
 function vsPick(){var inp=h('input',{type:'file',multiple:true,webkitdirectory:true,style:'display:none'});document.body.append(inp);
  return new Promise(function(ok,no){inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();if(!fs.length)return ok();vsRead(fs).then(ok,no)};inp.click()})}
 function vsSection(){var cl=vsClashes(),w=vsItems().filter(function(i){return i.vault&&i.vault.at}).length;

@@ -8,7 +8,7 @@ VIEWS.overview=function(){
  var root=h('div',{class:'stack'});
  root.append(h('section',{class:'card'},
   h('div',{class:'hero'},h('h1',{text:T.name}),h('span',{class:'pill '+(g.ready?'ok':'bad'),text:g.ready?'Ready to share':'Not ready to share'}),h('span',{class:'sp'}),btn('Edit workspace',editTopic),btn('Copy report',showReport),btn('Export',function(){exportDialog()})),
-  h('p',{class:'sowhat',text:countLine()+(g.ready?'. Every gate check passes.':'. '+g.fails.length+' gate check'+(g.fails.length>1?'s':'')+' to fix before sharing.')}),
+  h('p',{class:'sowhat',text:countLine()+(g.ready?'. Every check passes, so it is ready to share.':'. '+g.fails.length+' check'+(g.fails.length>1?'s':'')+' to fix before sharing.')}),
   h('div',{style:'margin:12px 0 6px'},statusBar(st)),legend()));
  root.append(sec('Research loop',loopSvg({open:openQs().length,found:Q.filter(function(q){return q.state==='answered'&&q.fstatus!=='official'}).length,off:st.off})));
  var cells=[['Who',w.who],['What',w.what],['When',(w.when||'')+(T.asOf?(w.when?' \u00b7 ':'')+'as of '+T.asOf:'')],['Where',w.where],['Why',w.why],['How',w.how]];
@@ -17,7 +17,7 @@ VIEWS.overview=function(){
  root.append(sec('As of',h('p',null,T.asOf?'As of '+T.asOf+'.':'No as-of date yet.',rl?' Reviewed '+new Date(rl).toLocaleDateString()+'.':' Not reviewed.'),
   h('p',{class:'small mute',text:offs.length?'Versions checked: '+offs.map(function(i){return i.name+' '+i.version}).join('; '):'No versions checked yet.'}),
   btn('Set as of today',guard(function(){return patch('topics',T.id,{asOf:today()})}))));
- root.append(sec('Gate before sharing',checks().map(function(c){return h('div',{class:'check'},h('span',{class:'pill '+(c.ok?'ok':(c.block?'bad':'todo')),text:c.ok?'Pass':(c.block?'Fix':'Warn')}),h('div',{class:'t'},h('b',{text:c.title}),h('div',{class:'small mute',text:c.detail+' (rule '+c.rule+')'})),c.ok?null:btn('Open',function(){go(c.view)}))})));
+ root.append(sec('Ready to share?',checks().map(function(c){return h('div',{class:'check'},h('span',{class:'pill '+(c.ok?'ok':(c.block?'bad':'todo')),text:c.ok?'Pass':(c.block?'Fix':'Warn')}),h('div',{class:'t'},h('b',{text:c.title}),h('div',{class:'small mute',text:c.detail+' (rule '+c.rule+')'})),c.ok?null:btn('Open',function(){go(c.view)}))})));
  root.append(sec('Sources',h('p',{text:SR.length+' recorded. Search results add themselves; confirmed items add the owner\'s link.'}),btn('See sources',function(){go('research')})));
  root.append(h('p',null,btn('Delete this workspace',function(){askConfirm('Delete workspace','Delete "'+T.name+'" and everything in it? It stays in the recycle bin for 30 days.','Delete',deleteTopic)},'danger ghost')));
  return root;
@@ -29,6 +29,7 @@ function relForm(r){
   {id:'from',label:'From',type:'select',options:opts,value:r?r.from:''},
   {id:'label',label:'Relationship',value:r?r.label:'maps to',hint:'For example: '+VERBS.join(', ')+'.'},
   {id:'to',label:'To',type:'select',options:opts,value:r?r.to:(opts[1]?opts[1][0]:'')},
+  linkArrowField(r||{},r&&(itemById(r.from)||{}).name,r&&(itemById(r.to)||{}).name),
   {id:'status',label:'Label',type:'select',options:[['my link','My link (unofficial)'],['official','Official (published by the owner)']],value:r?r.status:'my link',hint:'Only choose Official if the owner publishes this mapping.'},
   {id:'strength',label:'How close is the match? (for "maps to")',type:'select',options:[['','Not set']].concat(STRENGTHS.map(function(s){return [s[0],s[1]+': '+s[2]]})),value:r?r.strength||'':''},
   {id:'why',label:'Why',type:'textarea',value:r?r.why||'':'',hint:'The reason for this link, in a sentence.'},
@@ -37,6 +38,7 @@ function relForm(r){
   if(v.sourceUrl&&!/^https:\/\//.test(v.sourceUrl))throw new Error('The source link must start with https://');
   if(!v.label)throw new Error('Name the relationship.');if(v.from===v.to)throw new Error('Pick two different items.');
   if(ORDER_WORDS.test(v.label))throw new Error('That label implies an order. Use a neutral verb unless the source defines one.');
-  var id=r?r.id:uid();return put('relations',id,{topic:T.id,from:v.from,to:v.to,label:v.label,status:v.status,note:v.note,strength:String(v.label).toLowerCase()==='maps to'?v.strength:'',why:v.why,sourceUrl:v.sourceUrl,by:r?(r.by||'you'):'you',createdAt:r?r.createdAt:now()});
+  var id=r?r.id:uid(),way=linkTurn({from:v.from,to:v.to,arrow:r&&r.arrow,status:r&&r.status==='official'?v.status:''},v.arrow),was=r&&Object.assign({},r);
+  return put('relations',id,Object.assign({topic:T.id,from:v.from,to:v.to,label:v.label,status:v.status,note:v.note,strength:String(v.label).toLowerCase()==='maps to'?v.strength:'',why:v.why,sourceUrl:v.sourceUrl,by:r?(r.by||'you'):'you',createdAt:r?r.createdAt:now()},way)).then(function(){if(was)linkTurned('relations',was,way)});
  });
 }
