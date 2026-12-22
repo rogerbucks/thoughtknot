@@ -1,5 +1,5 @@
 ---
-covers: "The redesigned interface: design tokens, one icon set with a labels setting, five jobs in the navigation, board gestures, the Ask-or-do bar and Draw."
+covers: 'The redesigned interface: design tokens, one icon set with a labels setting, five jobs in the navigation, board gestures, the Ask-or-do bar and Draw.'
 ---
 
 # 30. Interface
@@ -161,26 +161,26 @@ drag is in [40](40-canvas-feel.md).
 ### Menus and rings
 
 **Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
-Edit, Highlight, Text colour, Link, Delete and More. On a desktop: Edit, Highlight, Text colour, Link, Comment, Status,
+Edit, Note colour, Text colour, Link, Delete and More. On a desktop: Edit, Note colour, Text colour, Link, Comment, Status,
 Tags, Ask Claude, Details and More.
 
-More opens the full action strip: Edit, Highlight, Text colour, Comment, Status, Tags, Details, Ask Claude and
+More opens the full action strip: Edit, Note colour, Text colour, Comment, Status, Tags, Details, Ask Claude and
 Delete. Actions other areas register for that kind of element follow, such as Derive a note or Hide for me.
 
-Status and Highlight show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
+Status and Note colour show only where they apply. Status is for master data items: Not checked, My link, or Confirm as
 official, which opens Details. Only a person's Confirm marks an item official.
 
 **Tool ring.** Long-press on empty space opens a ring of 8 slices around the point: Note, Draw, Highlighter, Image,
 Link, Lasso, Ask Claude and All tools. A note made from the ring lands where the person pressed. The ring stays whole
 on screen. Lifting the finger that opened it presses nothing.
 
-**Note ring.** Long-press on a note opens Edit, Highlight, Text colour, Link, Comment, Status, Ask Claude and Delete.
+**Note ring.** Long-press on a note opens Edit, Note colour, Text colour, Link, Comment, Status, Ask Claude and Delete.
 
 **Delete.** Delete is in the element menu, the note ring and the action strip, and the Delete key works on a desktop. It
 never asks. It shows "Note deleted · Undo", and Undo restores the note with its links. The note and its links go in
 one change, with provenance. Master data items are not deleted from a board: they are deleted in Master data.
 
-**Highlight and Text colour.** On a plain note, a press uses the chosen colour at once. The colour selector opens with it,
+**Note colour and Text colour.** On a plain note, a press uses the chosen colour at once. The colour selector opens with it,
 to change the colour or take it off. Text that would be hard to read on its note is shown in a darker or lighter shade.
 
 **Undo.** Ctrl+Z or ⌘Z takes back the latest change, on a canvas step by step ([40](40-canvas-feel.md)). Elsewhere it
@@ -274,8 +274,8 @@ desktop the dock's Draw button starts it.
   show.
 - A second finger pans and drops the stroke the first one began. Holding the pen still never opens a ring.
 - A message at the top says the board is in Draw, and that two fingers still pan.
-- **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
-  marks a whole note.
+- **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and Note colour in the
+  element menu colours a whole note. To mark words only, draw over them and press Convert ([14](14-freehand-drawing.md)).
 - **Done** only puts the pen away. Nothing pops up about the ink: what to do with it is up to the person.
 
 ## Colour
@@ -283,12 +283,12 @@ desktop the dock's Draw button starts it.
 **Tool icons.** Each tool's icon has its own tint, so it is quick to find. The shape and the name still say what it is.
 Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey.
 
-**Chosen colours.** Pen, Highlight and Text each keep a colour of their own, per device. Changing one leaves the others
-alone. A bar under the icon shows the colour that tool will use, and the tooltip names it. The highlighter and a note's
-Highlight share one colour.
+**Chosen colours.** Pen, Highlighter and Text each keep a colour of their own, per device. Changing one leaves the others
+alone. A bar under the icon shows the colour that tool will use, and the tooltip names it. The highlighter and Note
+colour share one colour.
 
-**The colour selector.** Colour in the draw bar opens it. So does a second press on Pen or Highlighter, and Highlight or
-Text colour on a note. From top to bottom it shows:
+**The colour selector.** Colour in the draw bar opens it. So does a second press on Pen or Highlighter, and Note colour
+or Text colour on a note. From top to bottom it shows:
 
 1. **Most used on this canvas.** The colours of its strokes, highlights and text, most used first, at most 16.
 2. **Quick colours.** Five for each tool.

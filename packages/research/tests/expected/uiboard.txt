@@ -3,9 +3,9 @@ tap on empty space adds a note there 1
 ready to type true
 message New note added.Undo
 Undo removes it true
-tap a note opens its menu Edit, Highlight, Text colour, Link, Delete, More actions
-Highlight fills the note true
-More actions opens the action strip Delete, Hide for me, Copy text, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Highlight, Text colour, Comment, Tags, Details, Ask Claude
+tap a note opens its menu Edit, Note colour, Text colour, Link, Delete, More actions
+Note colour fills the note true
+More actions opens the action strip Delete, Hide for me, Copy text, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Note colour, Text colour, Comment, Tags, Details, Ask Claude
 Delete never asks true
 the note and its link are gone true
 message Note deleted.Undo
@@ -13,7 +13,7 @@ Undo brings back the note and its link true
 long-press on empty space: tool ring Note, Draw, Highlighter, Image, Link, Lasso, Ask Claude, All tools
 the ring stays on screen true
 Note from the ring adds a note where pressed true
-long-press on a note: note ring Edit, Highlight, Text colour, Link, Comment, Ask Claude, Delete
+long-press on a note: note ring Edit, Note colour, Text colour, Link, Comment, Ask Claude, Delete
 Tools is expanded true
 strip {"rows":2,"first":"Undo","nearTools":true,"chips":true}
 with labels, the rest scrolls sideways true
@@ -25,7 +25,7 @@ no sideways scroll true
 desktop dock Pointer: Select, Note, Draw, Image, Connect, Ask or do, Tools
 zoom 100%
 a click on empty space adds a note true
-desktop element menu Edit, Highlight, Text colour, Link, Comment, Tags, Ask Claude, Details, More actions
+desktop element menu Edit, Note colour, Text colour, Link, Comment, Tags, Ask Claude, Details, More actions
 menu buttons name their shortcut Note (N)
 dragging the link dot onto a note links them true
 the Delete key deletes the selected note true

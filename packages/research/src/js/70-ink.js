@@ -31,7 +31,7 @@ function inkSimplify(ps,eps){if(ps.length<3)return ps;var a=ps[0],b=ps[ps.length
 
 /* ---------- drawing ---------- */
 var _inkBoardSvg=boardSvg;boardSvg=function(c){c=c||MAIN;var st=_inkBoardSvg(c),svg=st.querySelector('svg.board');if(!svg)return st;inkDraw(svg,c);inkPen(svg,c);st.append(inkBar(c));return st};
-var _inkState=boardState;boardState=function(){var st=_inkState(),n={};EL.filter(isInk).forEach(function(e){var b=cName(e.container||'main');n[b]=(n[b]||0)+1});st.drawings=Object.keys(n).map(function(b){return {board:b,strokes:n[b]}});return st};
+var _inkState=boardState;boardState=function(){var st=_inkState(),n={};EL.filter(isInk).forEach(function(e){var b=cName(e.container||'main');n[b]=(n[b]||0)+1});st.drawings=Object.keys(n).map(function(b){var nm=EL.filter(function(e){return isInk(e)&&e.nm&&e.id===e.ig&&cName(e.container||'main')===b}).map(function(e){return e.nm});return nm.length?{board:b,strokes:n[b],named:nm}:{board:b,strokes:n[b]}});return st};
 function inkOn(c){return S.ink&&S.ink.cid===c.cid}
 function inkBar(c){
  var on=inkOn(c),bar=h('div',{class:'inkbar'+(on?' on':''),role:'toolbar','aria-label':'Drawing'},h('button',{class:'btn small'+(on?' primary':''),type:'button','aria-pressed':on?'true':'false',onclick:function(){S.ink=on?null:{cid:c.cid,col:(S.ink&&S.ink.col)||'ink',erase:false};render()},text:on?'Done drawing':'Draw'}));
@@ -88,8 +88,10 @@ function inkRemove(list,msg){return Promise.all(list.map(function(e){return INK_
 function inkNear(b,p,pad){return p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p.y<=b.y+b.h+pad}
 function inkHalf(ps){var L=inkLen(ps)/2;for(var i=1;i<ps.length;i++){var d=Math.hypot(ps[i].x-ps[i-1].x,ps[i].y-ps[i-1].y);if(d>=L){var k=d?L/d:0;return {x:ps[i-1].x+k*(ps[i].x-ps[i-1].x),y:ps[i-1].y+k*(ps[i].y-ps[i-1].y)}}L-=d}return ps[ps.length-1]}
 function inkArea(b){return b.w*b.h}
-function inkAnalyse(c){
- var strokes=inksIn(c).map(function(e){var ps=inkPts(e);return {id:e.id,ps:ps,b:inkBox(ps),len:inkLen(ps)}}).filter(function(x){return x.ps.length>1});
+/* only: the ids of the strokes to read, or none for every stroke on the canvas */
+function inkThese(c,only){return inksIn(c).filter(function(e){return !only||only.indexOf(e.id)>=0})}
+function inkAnalyse(c,only){
+ var strokes=inkThese(c,only).map(function(e){var ps=inkPts(e);return {id:e.id,ps:ps,b:inkBox(ps),len:inkLen(ps)}}).filter(function(x){return x.ps.length>1});
  var shapes=[],lines=[],marks=[];
  strokes.forEach(function(st){var a=st.ps[0],z=st.ps[st.ps.length-1],gap=Math.hypot(z.x-a.x,z.y-a.y),b=st.b;
   if(b.w>=30&&b.h>=24&&gap<=Math.max(22,0.25*Math.min(b.w,b.h))&&st.len>1.6*(b.w+b.h))shapes.push({ids:[st.id],b:b});else if(st.len>=40&&Math.max(b.w,b.h)>=36)lines.push(st);else marks.push(st)});
@@ -105,7 +107,7 @@ function inkAnalyse(c){
  var merged=true;while(merged){merged=false;for(var i=0;i<free.length&&!merged;i++)for(var j=i+1;j<free.length&&!merged;j++){var A=free[i].b,B=free[j].b;if(A.x-30<B.x+B.w&&B.x-30<A.x+A.w&&A.y-20<B.y+B.h&&B.y-20<A.y+A.h){var x0=Math.min(A.x,B.x),y0=Math.min(A.y,B.y);free[i]={ids:free[i].ids.concat(free[j].ids),b:{x:x0,y:y0,w:Math.max(A.x+A.w,B.x+B.w)-x0,h:Math.max(A.y+A.h,B.y+B.h)-y0}};free.splice(j,1);merged=true}}}
  return {shapes:shapes,links:links,free:free,count:strokes.length}}
 /* a picture of the drawing with each part numbered, for Claude to read the writing */
-function inkPicture(c,an){var es=inksIn(c),all=[].concat.apply([],es.map(inkPts));if(!all.length)return Promise.resolve(null);
+function inkPicture(c,an,only){var es=inkThese(c,only),all=[].concat.apply([],es.map(inkPts));if(!all.length)return Promise.resolve(null);
  var bx=inkBox(all),pad=30,k=Math.min(2,1400/Math.max(1,bx.w+2*pad,bx.h+2*pad)),cv=document.createElement('canvas');cv.width=Math.ceil((bx.w+2*pad)*k);cv.height=Math.ceil((bx.h+2*pad)*k);
  var g=cv.getContext('2d');if(!g)return Promise.resolve(null);g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.lineCap='round';g.lineJoin='round';
  var X=function(x){return (x-bx.x+pad)*k},Y=function(y){return (y-bx.y+pad)*k};
@@ -114,12 +116,14 @@ function inkPicture(c,an){var es=inksIn(c),all=[].concat.apply([],es.map(inkPts)
  an.shapes.forEach(function(s0,i){tag('B'+(i+1),X(s0.b.x),Math.max(0,Y(s0.b.y)-20*k))});an.free.forEach(function(f,i){tag('T'+(i+1),Math.max(0,X(f.b.x)-34*k),Y(f.b.y))});an.links.forEach(function(l,i){tag('L'+(i+1),X(l.mid.x)+6,Y(l.mid.y)+6)});
  return new Promise(function(ok){cv.toBlob(function(b){ok(b)},'image/png')})}
 var INK_PRE='Read the handwriting in this sketch from a research canvas. Orange tags name the parts: B1, B2 ... are boxes (read the words inside each box), T1, T2 ... are writing outside any box, L1, L2 ... are arrows (read the words written beside each arrow, if any). Reply with one JSON object only, mapping each tag to the words exactly as written, for example {"B1":"Risk register","L1":"feeds"}. Use "" when there are no words or you cannot read them. Do not guess, correct, summarise or add anything that is not written. Tags: ';
-function inkRead(c,an){var tags=an.shapes.map(function(x,i){return 'B'+(i+1)}).concat(an.free.map(function(x,i){return 'T'+(i+1)}),an.links.filter(function(l){return l.hasLabel}).map(function(l){return 'L'+(an.links.indexOf(l)+1)}));
+/* draws: the strokes may be a drawing too, which gets a name instead of words. A part with words: false holds no writing. */
+var INK_DRAWS='If a part is a drawing and not writing, answer "drawing: " and one to three plain words for what it shows. ';
+function inkRead(c,an,only,draws){var tags=an.shapes.map(function(x,i){return x.words===false?'':'B'+(i+1)}).filter(Boolean).concat(an.free.map(function(x,i){return 'T'+(i+1)}),an.links.filter(function(l){return l.hasLabel}).map(function(l){return 'L'+(an.links.indexOf(l)+1)}));
  if(!tags.length)return Promise.resolve({read:{},why:''});
  if(!S.sample)return Promise.resolve({read:{},why:'Claude is not available in this view, so type the words yourself.'});
  if(!(S.limits&&S.limits.images))return Promise.resolve({read:{},why:'Claude cannot look at pictures in this view, so type the words yourself.'});
- return inkPicture(c,an).then(function(blob){if(!blob)return {read:{},why:'The drawing could not be turned into a picture here.'};
-  return S.sample(INK_PRE+tags.join(', ')+'. [ink-read]',{images:[blob],modelTier:'default',cache:false}).then(function(r){return {read:inkParse((r&&r.text)||'',tags),why:''}})})
+ return inkPicture(c,an,only).then(function(blob){if(!blob)return {read:{},why:'The drawing could not be turned into a picture here.'};
+  return S.sample((draws?INK_PRE.replace('Tags: ',INK_DRAWS+'Tags: '):INK_PRE)+tags.join(', ')+'. [ink-read]',{images:[blob],modelTier:'default',cache:false}).then(function(r){return {read:inkParse((r&&r.text)||'',tags),why:''}})})
  .catch(function(e){return {read:{},why:'Claude could not read the drawing: '+((e&&e.message)||'no answer')+'. Type the words yourself.'}})}
 /* only the tags that were asked for, only short strings */
 function inkParse(t,tags){var m=/\{[\s\S]*\}/.exec(String(t||'')),o={},out={};if(!m)return out;try{o=JSON.parse(m[0])}catch(e){return out}

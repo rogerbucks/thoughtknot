@@ -176,6 +176,15 @@ function askSheet(c) {
         h('b', { text: uiTitleOf(sel) }),
       ),
     );
+  else if (ASK.ink)
+    kids.push(
+      h(
+        'div',
+        { class: 'tk-about' },
+        h('span', { class: 'tk-mute', text: 'About: ' }),
+        h('b', { text: 'your drawing' }),
+      ),
+    );
   askWhere(c, kids);
   if (ASK.busy) askBusyView(c, kids);
   else if (ASK.plan) askPlanView(c, kids);

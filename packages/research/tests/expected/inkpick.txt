@@ -1,0 +1,39 @@
+a click picks the word: 1 strokes; Convert: make a note
+again picks the phrase: 2
+Shift adds a word: 2
+empty canvas puts it away, and makes no note: 0 3 strokes
+a drag round ink picks what is inside: 2
+dragged: 200,400 the rest: 230
+word: note Ask; 2 strokes | Made a note.Undo
+undone: 3 strokes
+other ways: Make 2 notes, Make one note, Make a note for each word, Keep it as a drawing
+unreadable: Claude could not make out some of the ink, so it stays as it is. 3 strokes
+a loop left open: Convert: make a note => note Plan; 0 strokes
+gone round twice: Convert: make a note => note Plan; 0 strokes
+four sides: Convert: make a note => note Plan; 0 strokes
+a plain line joins two boxes: Convert: make 2 notes and a link => note (empty); note (empty); link left>right arrow none; 0 strokes
+a head on the right: Convert: make 2 notes and a link => note (empty); note (empty); link left>right arrow to; 0 strokes
+a head on the left: Convert: make 2 notes and a link => note (empty); note (empty); link right>left arrow to; 0 strokes
+heads at both ends: Convert: make 2 notes and a link => note (empty); note (empty); link left>right arrow both; 0 strokes
+an arrow in one stroke: Convert: make 2 notes and a link => note (empty); note (empty); link left>right arrow to; 0 strokes
+a line that stops short: Convert: make 2 notes and a link => note (empty); note (empty); link left>right arrow none; 0 strokes
+a box around it all: Convert: make 2 notes, a link and a group around them => note Plan; note (empty); link Plan>right arrow to; group Next of Plan and right; 0 strokes
+scratched out: Convert: remove what is scratched out => 0 strokes
+only a line: no Convert, it stays ink
+each was one Undo: true
+a doodle keeps its strokes: note Idea; 1 strokes, named a star | Made a note. Kept the drawing of "a star".Undo
+its name on the canvas: a star
+a line between notes: note Risk list; note Budget; link Risk list>Budget arrow none; 0 strokes
+a box around notes: note Risk list; note Budget; group Group of Risk list and Budget; 0 strokes
+highlighter: Convert: highlight these words
+only the words: Sign **==it by==** ==Friday== when a==b | #EAB308 | false 1 mark
+or the whole note: Sign **it by** Friday when a==b |  | true
+grouped, one click takes all: 3
+Enter picks, and Convert has the focus: Convert
+Delete: 0 strokes | Ink deleted.Undo
+errors none
+phone, highlighter over a note: Convert: highlight these words
+marked: Sign **==it by==** ==Friday== when a==b | #EAB308 | false
+phone, a word: Convert: make a note menu on screen true
+converted: note Sign **==it by==** ==Friday== when a==b; note Ask; 1 strokes
+errors none

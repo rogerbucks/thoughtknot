@@ -1,10 +1,10 @@
 ---
-covers: "Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links."
+covers: 'Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links.'
 ---
 
 # Freehand drawing
 
-Draw on any board with a mouse, pen or finger, then turn the drawing into notes and board links. The page finds the structure; Claude only reads the words; the person checks everything before it is saved.
+Draw on any canvas with a mouse, pen or finger. Ink stays ink until the person picks some and says what to do with it. The page finds the structure, and Claude only reads the words.
 
 ## Drawing
 
@@ -17,7 +17,44 @@ Draw on any board with a mouse, pen or finger, then turn the drawing into notes 
 - **No stroke is lost.** The canvas is never drawn again under a pen: a change that arrives during a stroke is shown once it ends. A new stroke shows and counts at once, before it is saved. A hand resting on the screen while a pen draws makes no stroke.
 - **A save that fails is tried again.** The wait between tries grows to 30 seconds at most. After the third try a message says the ink is not saved yet. Only a save refused for good takes the stroke away, and says why.
 
-## From a drawing to notes
+## Picking ink
+
+- **Ink stays loose.** Nothing has to be grouped or made into an element first. What is picked is what an action is about.
+- **A click takes a word.** A second click takes the whole phrase, and a third goes back to the word. Shift and a click adds a word, or takes it away.
+- **A drag round ink**, or Lasso, takes the strokes with at least half their length inside. Notes come first when there are any.
+- **Over a note** only a press right on the stroke counts, so the note can still be pressed beside it.
+- **A tap** picks on a phone. One finger on ink that is not picked still moves the canvas.
+- **Move it** by dragging what is picked, or with the arrow keys. Delete removes it, and Escape puts it away.
+- **From the keyboard** the drawing is one stop. Enter picks a word, and Enter again the next one.
+- **Its menu** has Convert, Colour, Ask Claude, Delete and More. Ask Claude sends a picture of the picked ink with the question. More has Copy, Draw more, Group, Whole phrase and Only this stroke.
+- **Group** is never needed. It makes one click take the same strokes together again.
+
+## Convert
+
+Convert turns the picked ink into what it most likely is. It works at once, asks nothing, and is one change with one Undo. When the ink could be more than one thing, the arrow beside the button lists the others. A plain line or curve shows no Convert.
+
+| Drawn                                  | Becomes                                                  |
+| -------------------------------------- | -------------------------------------------------------- |
+| Writing                                | A note, or one for each piece of writing                 |
+| A loop or four sides, however rough    | A note of that size, with the words in it                |
+| A line between two boxes               | A link with no direction                                 |
+| A line with a head at one end, or both | A link that points that way, or both ways                |
+| A loop around boxes or notes           | A group that holds them, named by the writing at its top |
+| Writing beside a line                  | The words on the link                                    |
+| A scribble over other ink              | Both are removed                                         |
+| A doodle                               | It stays as ink, and gets a name that search finds       |
+| Highlighter over a note                | A highlight on the words it covers                       |
+
+- **Rough shapes.** A loop may be left open, or go round twice. A line may stop short of its box. An arrow may be one stroke.
+- **Direction.** A line never becomes an arrow unless a head was drawn. `arrow` on the link is `none`, `to` or `both`.
+- **Words that cannot be read** are never guessed. Loose writing stays as ink and a message says so. A box still becomes a note, with no words.
+- **Ink that changed** while Claude was reading it is not converted.
+
+**Highlighted words.** The mark is part of the note's words, `==like this==`, so it moves with them and Obsidian shows it too. `mkc` keeps its colour. Only whole words are marked, those at least half covered. The rest of the note keeps its look. Colour the whole note is the other way to convert it.
+
+## The whole drawing at once
+
+The classic layout has Turn drawing into notes, which reads every stroke on the canvas and shows a list to check first.
 
 - **Turn drawing into notes.** Shapes and arrows are found in the page from the geometry alone: a closed stroke (ends within a quarter of its smaller side, at least 30 by 24) is a box; an open stroke at least 40 long whose two ends lie within 18 units of two different boxes (drawn boxes or existing notes, items and images) is a link from its first end to its last, and small strokes at its end are its arrowhead; other strokes are writing, which belongs to the smallest box holding its centre, else to an arrow whose half-way point is within 50 units (its label), else to a cluster of nearby writing that becomes a note of its own. Only reading the words uses Claude (below).
 - **Check, then add.** A preview lists every proposed note (B for a box, T for free writing) and link (L, with its two ends named), each with a tick box and its words in an editable field. Nothing is written before Add to board. A ticked note needs words; a ticked link whose end is an unticked note is refused with the reason, and nothing is written. Add to board writes the notes (at the drawn place and size, `fromInk` naming their strokes), then board links (never relationships), then, if "Remove the strokes" is ticked (default), the strokes used. Every write is logged: if one fails, all earlier writes are taken back and the person is told nothing was added. One Undo removes the notes and links and puts the strokes back. Notes made this way are the person's own, so Claude follows them like any other note.

@@ -78,49 +78,50 @@ function inkRub(svg, c) {
     },
   };
 }
-function inkRubbed(ids, left, c) {
+/* a stroke still being saved is saved first, so a change to it comes after */
+function inkSaved(ids) {
   var wait = ids.filter(function (id) {
     return INK_WAIT[id];
   });
-  /* a stroke still being saved is saved first, so the change comes after it */
   return Promise.all(
     wait.map(function (id) {
       return INK_WAIT[id].p;
     }),
-  )
-    .then(function () {
-      return wait.length ? cvArrived(wait) : null;
-    })
-    .then(function () {
-      var gone = ids.filter(function (id) {
-        return !left[id].length;
-      }).length;
-      return elRun(
-        function () {
-          var ops = [];
-          inksIn(c).forEach(function (e) {
-            if (!left[e.id]) return;
-            var parts = left[e.id].map(function (l) {
-              return [].concat.apply(
-                [],
-                inkSimplify(l, 0.3).map(function (p) {
-                  return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
-                }),
-              );
-            });
-            if (!parts.length) {
-              ops.push(elDel(e));
-              return;
-            }
-            ops.push(opUpd('boardels', e, { pts: parts[0] }));
-            parts.slice(1).forEach(function (pts) {
-              ops.push(elAdd(uid(), Object.assign(copyBare(e), { pts: pts })));
-            });
+  ).then(function () {
+    return wait.length ? cvArrived(wait) : null;
+  });
+}
+function inkRubbed(ids, left, c) {
+  return inkSaved(ids).then(function () {
+    var gone = ids.filter(function (id) {
+      return !left[id].length;
+    }).length;
+    return elRun(
+      function () {
+        var ops = [];
+        inksIn(c).forEach(function (e) {
+          if (!left[e.id]) return;
+          var parts = left[e.id].map(function (l) {
+            return [].concat.apply(
+              [],
+              inkSimplify(l, 0.3).map(function (p) {
+                return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+              }),
+            );
           });
-          return ops;
-        },
-        'Erase ink',
-        gone === ids.length ? gone + ' stroke' + (gone > 1 ? 's' : '') + ' erased.' : 'Erased.',
-      );
-    });
+          if (!parts.length) {
+            ops.push(elDel(e));
+            return;
+          }
+          ops.push(opUpd('boardels', e, { pts: parts[0] }));
+          parts.slice(1).forEach(function (pts) {
+            ops.push(elAdd(uid(), Object.assign(copyBare(e), { pts: pts })));
+          });
+        });
+        return ops;
+      },
+      'Erase ink',
+      gone === ids.length ? gone + ' stroke' + (gone > 1 ? 's' : '') + ' erased.' : 'Erased.',
+    );
+  });
 }
