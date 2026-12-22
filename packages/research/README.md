@@ -53,7 +53,7 @@ Follows the research whiteboard standard in `standard/SKILL.md`, which states it
 | `src/` | The app's source: `shell.html`, `styles.css` and one module per concern in `js/` | Yes. See [DEVELOPING.md](DEVELOPING.md) |
 | `build.mjs` | Joins `src/` and the standard into `app/index.html` | Yes |
 | `app/index.html` | The built app, one file, as published. Generated, never committed | Never. Run `node build.mjs` |
-| `tests/` and `test/app.test.js` | Browser scenarios against the built app with a mock runtime, and the suite that runs them | Yes |
+| `tests/` and `test/scenarios-*.test.js` | Browser scenarios against the built app with a mock runtime, and the parts that run them | Yes |
 | `rebuild.py` | Generates the whiteboard's pages from the standard | Yes |
 | `BACKLOG.md` | The app's to-do list | Yes |
 | `board.json` | The generated board: pages, elements, order | Never by hand. Run `rebuild.py` |
