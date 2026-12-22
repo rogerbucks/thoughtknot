@@ -1,12 +1,12 @@
-/* ---------- scratch notes: notes not filed yet (spec/35) ----------
- Each person has one Scratch area: a private workspace record marked scratch: true.
- It is kept out of the workspace lists. Its page "Scratch notes" shows its Main board; .Archive holds the rest.
+/* ---------- notes not filed yet (spec/35, spec/36) ----------
+ They live in the person's Inbox. Each person has one Inbox: a private workspace record marked inbox: true (scratch: true on older ones).
+ It is kept out of the workspace lists. Its page "Notes" shows its Main canvas; .Archive holds the rest.
  So a scratch note is any board element: a note, a picture, a drawing, or a group holding several.
  File into… moves them, with their links, comments and to-dos, to a workspace, page or board.
  It is one journaled change with Undo and provenance.
  Claude may suggest a home; the person picks it. Break down sends a note to a workspace's Inbox. */
 var SCR_WEEK=7*24*3600*1000,SCR_UNITS={note:1,image:1,ink:1,group:1};
-function scratchTopic(){var l=((SH.p&&SH.p.topics)||[]).filter(function(t){return t.scratch});l.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});return l[0]||null}
+function scratchTopic(){var l=((SH.p&&SH.p.topics)||[]).filter(function(t){return t.scratch||t.inbox});l.sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)});return l[0]||null}
 function isScratch(tid){var s=scratchTopic();return !!(s&&tid&&tid===s.id)}
 function scrEl(id){return (S.els||[]).find(function(e){return e.id===id})}
 /* the things on a scratch board a person files: notes, pictures, drawings and groups not inside another group */
@@ -21,13 +21,13 @@ function scrPlural(n,w){return n+' '+w+(n===1?'':'s')}
 function ensureScratch(){
  var s=scratchTopic();if(s)return Promise.resolve(s);
  if(!S.loaded||!S.loaded.topics||!SH.raw)return Promise.reject(new Error('Your store has not opened yet. Try again in a moment.'));
- var tid=uid(),pid=uid(),apid=uid(),acid=uid(),t={name:'Scratch notes',scratch:true,uid:S.me||'',page:pid,archive:acid,archivePage:apid,w5:{},rules:[],reviewers:[],createdAt:now()};
+ var tid=uid(),pid=uid(),apid=uid(),acid=uid(),t={name:'Inbox',scratch:true,inbox:true,uid:S.me||'',page:pid,archive:acid,archivePage:apid,w5:{},rules:[],reviewers:[],createdAt:now()};
  var p=function(c,id){return pPath(c)+'/'+id},ops=[];
- [['topics',tid,t],['pages',pid,{topic:tid,name:'Scratch notes',parent:'',at:now(),containers:['main'],createdAt:now()}],
+ [['topics',tid,t],['pages',pid,{topic:tid,name:'Notes',parent:'',at:now(),containers:['main'],createdAt:now()}],
   ['containers',acid,{topic:tid,name:'Archive',kind:'board',filter:{},createdAt:now()}],
   ['pages',apid,{topic:tid,name:'.Archive',parent:pid,at:now()+1,containers:[acid],createdAt:now()}]].forEach(function(x){
   var d=Object.assign({},x[2],{updatedAt:now(),rev:1});validateRec(x[0],d);ops.push({set:p(x[0],x[1]),data:d,check:true,undo:{del:p(x[0],x[1])}})});
- return runOps(ops,'Make the Scratch area').then(function(){var rec=Object.assign({},t,{id:tid,_home:'p'});SH.p.topics=(SH.p.topics||[]).concat([rec]);return rec});
+ return runOps(ops,'Make the Inbox').then(function(){var rec=Object.assign({},t,{id:tid,_home:'p'});SH.p.topics=(SH.p.topics||[]).concat([rec]);return rec});
 }
 function openScratch(archive){
  return ensureScratch().then(function(s){S.topicId=s.id;S.wantTopic='';S.sel='';S.multi=[];S.focus='';S.page=archive?s.archivePage:s.page;go('pages')}).catch(handleErr);
@@ -36,7 +36,7 @@ function openScratch(archive){
 var pickBeforeScratch=pick;
 pick=function(){
  var s=scratchTopic();
- S.topics=(S.topics||[]).filter(function(t){return !t.scratch});
+ S.topics=(S.topics||[]).filter(function(t){return !t.scratch&&!t.inbox});
  if(s&&(S.topicId===s.id||S.wantTopic===s.id)){
   S.topicId=s.id;S.wantTopic='';T=s;applyTopicModel(T);
   var mine=function(a){return (a||[]).filter(function(o){return o.topic===s.id})};
@@ -46,11 +46,11 @@ pick=function(){
  return pickBeforeScratch.apply(this,arguments);
 };
 /* scratch notes are private until filed: no sharing of the Scratch area itself */
-function scrNoShare(){toast('Scratch notes are private. File them into a workspace to share them.')}
+function scrNoShare(){toast('Your Inbox is private. File notes into a workspace to share them.')}
 var shareWorkspaceBeforeScratch=shareWorkspace;
-shareWorkspace=function(){if(T&&isScratch(T.id))return Promise.reject(new Error('Scratch notes are private. File them into a workspace to share them.'));return shareWorkspaceBeforeScratch.apply(this,arguments)};
+shareWorkspace=function(){if(T&&isScratch(T.id))return Promise.reject(new Error('Your Inbox is private. File notes into a workspace to share them.'));return shareWorkspaceBeforeScratch.apply(this,arguments)};
 var sharePartsBeforeScratch=shareParts;
-shareParts=function(){if(T&&isScratch(T.id))return Promise.reject(new Error('Scratch notes are private. File them into a workspace to share them.'));return sharePartsBeforeScratch.apply(this,arguments)};
+shareParts=function(){if(T&&isScratch(T.id))return Promise.reject(new Error('Your Inbox is private. File notes into a workspace to share them.'));return sharePartsBeforeScratch.apply(this,arguments)};
 document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('#shareBtn');if(b&&T&&isScratch(T.id)){e.preventDefault();e.stopImmediatePropagation();scrNoShare()}},true);
 /* ---------- what moves with the picked notes ---------- */
 function scrClosure(ids){
@@ -84,7 +84,7 @@ function scrDests(){
 function scrDest(key){
  var m=/^(w|p|c|a):(.+)$/.exec(key||'');if(!m)throw new Error('Pick where the notes go.');
  var s=scratchTopic(),tp=function(id){return S.topics.concat(s?[s]:[]).find(function(t){return t.id===id})};
- if(m[1]==='a'){return {t:s,cid:m[2],name:m[2]==='main'?'Scratch notes':'the archive'}}
+ if(m[1]==='a'){return {t:s,cid:m[2],name:m[2]==='main'?'the Inbox':'the archive'}}
  if(m[1]==='w'){var t=tp(m[2]);if(!t)throw new Error('That workspace is gone.');return {t:t,cid:'main',name:t.name}}
  if(m[1]==='c'){var c=(S.cns||[]).find(function(x){return x.id===m[2]});var t2=c&&tp(c.topic);if(!t2)throw new Error('That canvas is gone.');return {t:t2,cid:c.id,name:c.name}}
  var pg=(S.pgs||[]).find(function(x){return x.id===m[2]}),t3=pg&&tp(pg.topic);if(!t3)throw new Error('That page is gone.');
@@ -104,7 +104,7 @@ function scrOffset(move,tid,cid){
 function scrPath(k,home,id){return storePath(COLL[k],home)+'/'+id}
 /* the ops for one filing: sets first, then the old copies removed, so a cut-off run is rolled back whole */
 function scrFileOps(ids,d){
- var cl=scrClosure(ids);if(!cl.n)throw new Error('Nothing to file: pick a scratch note.');
+ var cl=scrClosure(ids);if(!cl.n)throw new Error('Nothing to file: pick a note in your Inbox.');
  if(!canChange(d.t))throw new Error('You cannot change "'+d.t.name+'".');
  var home=d.t._home==='s'?'s':'p',tid=d.t.id,cid=d.cid,ops=[],dels=[],pre=[];
  if(!cid){/* a page with no board yet: give it one, as a new page gets */
@@ -126,16 +126,16 @@ function scrFileOps(ids,d){
  return {ops:pre.concat(ops,dels),n:ids.length,dropped:cl.drop.length};
 }
 function scrFile(ids,key){
- var d=scrDest(key),plan=scrFileOps(ids,d),what=scrPlural(plan.n,'scratch note');
+ var d=scrDest(key),plan=scrFileOps(ids,d),what=scrPlural(plan.n,'note');
  return runOps(plan.ops,'File scratch notes').then(function(log){
   S.multi=[];S.sel='';if(typeof bev==='function')bev('You filed '+what+' into "'+d.name+'"');
-  var msg=(d.t.scratch?(d.cid==='main'?'Moved '+what+' back to Scratch.':'Archived '+what+'.'):'Filed '+what+' into "'+d.name+'".')+(plan.dropped?' '+scrPlural(plan.dropped,'link')+' to notes left behind removed.':'');
+  var msg=(d.t.scratch?(d.cid==='main'?'Moved '+what+' back to the Inbox.':'Archived '+what+'.'):'Filed '+what+' into "'+d.name+'".')+(plan.dropped?' '+scrPlural(plan.dropped,'link')+' to notes left behind removed.':'');
   toastUndo(msg,function(){return undoOps(log)});render();return log});
 }
 /* ---------- File into…: the picker, with Claude's suggestion as a proposal only ---------- */
 function scratchFileInto(ids){
- ids=(ids||[]).filter(Boolean);if(!ids.length){toast('Pick a scratch note first.');return}
- var opts=scrDests();if(!opts.length){toast('Make a workspace first: scratch notes are filed into one.');return}
+ ids=(ids||[]).filter(Boolean);if(!ids.length){toast('Pick a note first.');return}
+ var opts=scrDests();if(!opts.length){toast('Make a workspace first: notes are filed into one.');return}
  openForm('File into\u2026',[{id:'to',label:'Where it goes',type:'select',options:opts,hint:'A workspace, a page or a canvas. Links between the notes, their comments and to-dos go with them. They stay not checked.'}],'File '+(ids.length>1?ids.length+' notes':'it'),function(v){return scrFile(ids,v.to)});
  var sel=dlg.querySelector('#f_to'),box=h('div',{class:'scrSuggest',id:'scrSuggest'});
  if(S.sample){var b=h('button',{class:'btn small',type:'button',id:'scrAsk',text:'Ask Claude where it belongs'});
@@ -163,17 +163,17 @@ function scratchBreakDown(ids){
  Object.keys(cl.set).forEach(function(id){var e=scrEl(id);if(e&&e.type==='note'&&e.text)texts.push(String(e.text))});
  var other=Object.keys(cl.set).filter(function(id){var e=scrEl(id);return !e||(e.type!=='note'&&e.type!=='group')}).length;
  if(other||!texts.length){toast('Only text notes can be broken down. File pictures, drawings and items instead, or pick only the notes.');return}
- var ws=S.topics.filter(function(t){return !t.scratch&&canChange(t)});if(!ws.length){toast('Make a workspace first: its Inbox breaks the note down.');return}
- openForm('Break down',[{id:'to',label:'Into the Inbox of',type:'select',options:ws.map(function(t){return [t.id,t.name]}),hint:'Claude takes the text apart into pages, items, questions and to-dos there. The scratch note goes; Undo brings it back.'}],'Send to Inbox',function(v){
+ var ws=S.topics.filter(function(t){return !t.scratch&&canChange(t)});if(!ws.length){toast('Make a workspace first: the note is broken down into one.');return}
+ openForm('Break down',[{id:'to',label:'Into the workspace',type:'select',options:ws.map(function(t){return [t.id,t.name]}),hint:'Claude takes the text apart into pages, items, questions and to-dos there. The note becomes a thought in your Inbox; Undo brings it back.'}],'Break down',function(v){
   var t=ws.find(function(x){return x.id===v.to});if(!t)throw new Error('Pick a workspace.');
   var text=texts.join('\n\n');if(text.length>CAP_MAX)throw new Error('That is longer than '+CAP_MAX+' characters. Break it into smaller notes first.');
   var ops=[],cid=uid(),pid=uid();
-  capNew(ops,'captures',cid,{topic:t.id,text:text,via:'scratch',by:'you',uid:S.me||'',state:'new',plan:pid,made:[],createdAt:now()});
-  capNew(ops,'plans',pid,{topic:t.id,pri:'Medium',action:'Break down: "'+trunc(text.replace(/\s+/g,' '),60)+'"',why:'Scratch note sent to the Inbox',where:'Inbox',when:'',status:'Open',note:'Claude breaks it down in the background while that workspace is open.',capture:cid,at:{k:'el',id:cid},createdAt:now()});
+  capNew(ops,'captures',cid,{topic:scratchTopic().id,fromTopic:t.id,text:text,via:'scratch',by:'you',uid:S.me||'',state:'new',plan:pid,made:[],createdAt:now()});
+  capNew(ops,'plans',pid,{topic:t.id,pri:'Medium',action:'Break down: "'+trunc(text.replace(/\s+/g,' '),60)+'"',why:'Note from the Inbox to break down',where:'Inbox',when:'',status:'Open',note:'Claude breaks it down in the background while that workspace is open.',capture:cid,at:{k:'el',id:cid},createdAt:now()});
   ops.forEach(function(op){validateRec(op.set.split('/').slice(-2)[0],op.data)});
   cl.move.concat(cl.drop).forEach(function(x){var p=scrPath(x.k,x.o._home,x.o.id);ops.push({del:p,undo:{set:p,data:bare(x.o)}})});
   cl.fix.forEach(function(x){var p=scrPath(x.k,x.o._home,x.o.id);ops.push({upd:p,data:Object.assign({},x.f,{updatedAt:now(),rev:(x.o.rev||0)+1}),undo:{set:p,data:bare(x.o)}})});
-  return runOps(ops,'Break down a scratch note').then(function(log){S.multi=[];S.sel='';toastUndo('Sent to the Inbox of "'+t.name+'". It is broken down there.',function(){return undoOps(log)})});
+  return runOps(ops,'Break down a note').then(function(log){S.multi=[];S.sel='';toastUndo('Waiting in your Inbox to be broken down into "'+t.name+'".',function(){return undoOps(log)})});
  });
 }
 function scratchArchive(ids){var s=scratchTopic();if(!s)return Promise.resolve();return scrFile(ids,'a:'+s.archive)}
@@ -183,13 +183,13 @@ function saveScratchNote(text,extra){
  text=String(text||'').trim();if(!text)return Promise.reject(new Error('Nothing to keep yet.'));
  return ensureScratch().then(function(s){var id=uid(),p=scrSpot(),o=Object.assign({topic:s.id,type:'note',container:'main',uid:S.me||'',text:text,x:p.x,y:p.y,by:'you',createdAt:now(),updatedAt:now(),rev:1},extra||{});
   validateRec('boardels',o);var path=pPath('boardels')+'/'+id;
-  return runOps([{set:path,data:o,check:true,undo:{del:path}}],'Keep a scratch note').then(function(log){return {id:id,log:log}})});
+  return runOps([{set:path,data:o,check:true,undo:{del:path}}],'Keep a note in the Inbox').then(function(log){return {id:id,log:log}})});
 }
 var captureDialogBeforeScratch=captureDialog;
 captureDialog=function(){
  var r=captureDialogBeforeScratch.apply(this,arguments),sv=dlg.querySelector('#capSave');
- if(sv&&!dlg.querySelector('#capScratch')){var b=h('button',{class:'btn',type:'button',id:'capScratch',text:'Keep as scratch note',title:'Keep it in your private Scratch area to file later'});
-  b.addEventListener('click',guard(function(){var ta=dlg.querySelector('#capText');return saveScratchNote(ta?ta.value:'').then(function(x){dlg.close();toastUndo('Kept as a scratch note.',function(){return undoOps(x.log)})})}));
+ if(sv&&!dlg.querySelector('#capScratch')){var b=h('button',{class:'btn',type:'button',id:'capScratch',text:'Keep as a note',title:'Keep it as a note in your Inbox, to file later'});
+  b.addEventListener('click',guard(function(){var ta=dlg.querySelector('#capText');return saveScratchNote(ta?ta.value:'').then(function(x){dlg.close();toastUndo('Kept as a note in your Inbox.',function(){return undoOps(x.log)})})}));
   sv.parentNode.insertBefore(b,sv)}
  return r;
 };
@@ -199,14 +199,14 @@ function scrKeepCapture(c){
   validateRec('boardels',o);var path=pPath('boardels')+'/'+id,ops=[{set:path,data:o,check:true,undo:{del:path}}];
   var cp=scrPath('caps',c._home,c.id);ops.push({del:cp,undo:{set:cp,data:bare(c)}});
   var pl=c.plan&&(S.plans||[]).find(function(x){return x.id===c.plan});if(pl){var pp=scrPath('plans',pl._home,pl.id);ops.push({del:pp,undo:{set:pp,data:bare(pl)}})}
-  return runOps(ops,'Keep a thought as a scratch note').then(function(log){S.caps=(S.caps||[]).filter(function(x){return x.id!==c.id});toastUndo('Kept as a scratch note instead of breaking it down.',function(){return undoOps(log)});render()})});
+  return runOps(ops,'Keep a thought as a note').then(function(log){S.caps=(S.caps||[]).filter(function(x){return x.id!==c.id});toastUndo('Kept as a note instead of breaking it down.',function(){return undoOps(log)});render()})});
 }
 var inboxBeforeScratch=VIEWS.inbox;
 VIEWS.inbox=function(){
  var root=inboxBeforeScratch.apply(this,arguments);
  if(root&&root.querySelectorAll)[].forEach.call(root.querySelectorAll('section.cap'),function(sec){
   var st=sec.getAttribute('data-state'),c=capById(sec.getAttribute('data-id'));if(!c||['new','failed','undone'].indexOf(st)<0||(c.made||[]).length)return;
-  var acts=sec.querySelector('.acts');if(acts)acts.prepend(btn('Keep as scratch note',guard(function(){return scrKeepCapture(c)})))});
+  var acts=sec.querySelector('.acts');if(acts)acts.prepend(btn('Keep as a note',guard(function(){return scrKeepCapture(c)})))});
  return root;
 };
 /* ---------- the note dialog and the context menu offer File into… on a scratch board ---------- */
@@ -221,17 +221,17 @@ noteForm=function(n){
 function scrCtxOn(t){return T&&isScratch(T.id)&&(t.kind==='note'||t.kind==='item'||t.kind==='group')&&!!t.id}
 ctxAction({id:'scratch.file',group:'a',label:function(t){var n=scrIds(t.id).length;return n>1?'File '+n+' into\u2026':'File into\u2026'},when:scrCtxOn,run:function(t){scratchFileInto(scrIds(t.id))}});
 ctxAction({id:'scratch.break',group:'a',label:'Break down\u2026',when:function(t){var e=scrEl(t.id);return scrCtxOn(t)&&e&&(e.type==='note'||e.type==='group')},run:function(t){scratchBreakDown(scrIds(t.id))}});
-ctxAction({id:'scratch.archive',group:'b',label:function(t){var e=scrEl(t.id),s=scratchTopic();return e&&s&&e.container===s.archive?'Back to Scratch':'Archive'},when:scrCtxOn,run:function(t){var e=scrEl(t.id),s=scratchTopic();return e&&s&&e.container===s.archive?scrFile(scrIds(t.id),'a:main'):scratchArchive(scrIds(t.id))}});
+ctxAction({id:'scratch.archive',group:'b',label:function(t){var e=scrEl(t.id),s=scratchTopic();return e&&s&&e.container===s.archive?'Back to the Inbox':'Archive'},when:scrCtxOn,run:function(t){var e=scrEl(t.id),s=scratchTopic();return e&&s&&e.container===s.archive?scrFile(scrIds(t.id),'a:main'):scratchArchive(scrIds(t.id))}});
 /* ---------- the side bar: Scratch at the top, with the count of unfiled notes ---------- */
 var drawSideBeforeScratch=drawSide;
 drawSide=function(){
  var r=drawSideBeforeScratch.apply(this,arguments),body=$('#sidebody');
  if(!body||!sideOpen()||body.querySelector('#scrSide'))return r;
- var nq=(S.navq||'').trim().toLowerCase();if(nq&&!navMatch(nq,'Scratch notes'))return r;
+ var nq=(S.navq||'').trim().toLowerCase();if(nq&&!navMatch(nq,'Inbox')&&!navMatch(nq,'Notes'))return r;
  var s=scratchTopic(),here=T&&s&&T.id===s.id,n=s?scratchCount():0;
- var a=h('a',{href:'#',class:here&&S.page===s.page?'here':null,onclick:function(e){e.preventDefault();openScratch();if(S.sideMode!=='wide'&&typeof toggleSide==='function')toggleSide(false)},text:'Scratch notes'});
+ var a=h('a',{href:'#',class:here&&S.page===s.page?'here':null,onclick:function(e){e.preventDefault();openScratch();if(S.sideMode!=='wide'&&typeof toggleSide==='function')toggleSide(false)},text:'Notes'});
  var kids=here?h('ul',null,h('li',null,h('div',{class:'trow','data-key':'scr:archive'},h('span',{class:'caret nc'}),h('a',{href:'#',class:S.page===s.archivePage?'here':null,onclick:function(e){e.preventDefault();openScratch(true)},text:'Archive'}),h('span',{class:'small mute',text:' '+scrUnits(s.archive).length})))):null;
- body.prepend(h('div',{id:'scrSide'},h('h4',{text:'Scratch'}),h('ul',{class:'navl tree stree'},h('li',null,h('div',{class:'trow','data-key':'scr:'},h('span',{class:'caret nc'}),a,h('span',{class:'small mute',id:'scrCount',text:n?' '+n+' unfiled':' empty'})),kids))));
+ body.prepend(h('div',{id:'scrSide'},h('h4',{text:'Inbox'}),h('ul',{class:'navl tree stree'},h('li',null,h('div',{class:'trow','data-key':'scr:'},h('span',{class:'caret nc'}),a,h('span',{class:'small mute',id:'scrCount',text:n?' '+n+' not filed':' empty'})),kids))));
  return r;
 };
 /* ---------- the 7-day nudge: file, break down or archive (the Ephemeral note lifecycle) ---------- */
@@ -243,7 +243,7 @@ draw=function(){
  var old=scrStale();if(!old.length)return;
  var ids=old.map(function(e){return e.id});
  ban.append(h('div',{class:'banner',id:'scrNudge',role:'status',style:'margin-bottom:12px'},
-  h('span',{text:scrPlural(old.length,'scratch note')+' over a week old. File, break down or archive '+(old.length===1?'it':'them')+'. '}),
+  h('span',{text:scrPlural(old.length,'note')+' in your Inbox over a week old. File, break down or archive '+(old.length===1?'it':'them')+'. '}),
   btn('Show',function(){openScratch().then(function(){S.multi=ids.slice();render()})}),
   btn('File into\u2026',function(){scratchFileInto(ids)}),
   btn('Break down\u2026',function(){scratchBreakDown(ids)}),

@@ -18,7 +18,9 @@ function capUpd(ops,c,cur,f){var p=storePath(c,cur._home||topicHome(cur.topic))+
 /* src: who the batch is written for, 'you' (your capture, Undo) or 'ai' (a breakdown) */
 function capRunOps(ops,label,src){return Promise.all(ops.map(function(op){var c=op.set||op.upd;if(!c||!op.data)return;c=c.split('/');return capCheck(c[c.length-2],Object.assign({topic:op.data.topic||'x'},op.data),src)})).then(function(){return asSrcSafe(src,function(){return runOps(ops,label)})})}
 function capRec(c,id){var k=KEYOF[c];return k?(S[k]||[]).find(function(x){return x.id===id}):null}
-function capsHere(){return (S.caps||[]).filter(function(c){return T&&c.topic===T.id}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)})}
+/* a capture lives in the person's Inbox (spec/36); fromTopic names the workspace it is for, '' while none is picked */
+function capWs(c){return c.fromTopic!=null?c.fromTopic:c.topic}
+function capsHere(){return (S.caps||[]).filter(function(c){return T&&(isScratch(T.id)?c.topic===T.id:capWs(c)===T.id)}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)})}
 function capsWaiting(){return capsHere().filter(function(c){return c.state==='new'||c.state==='working'||c.state==='failed'})}
 function capTitle(c){return c.title||trunc(String(c.text||'').replace(/\s+/g,' '),60)}
 /* the to-do that stands for a capture's breakdown; made again if it was removed */
@@ -27,18 +29,22 @@ function capPlan(c,f){
  var ex=c.plan&&P.find(function(p){return p.id===c.plan});
  if(ex)return patch('plans',ex.id,f).then(function(){return ex.id});
  var id=c.plan||uid();
- return put('plans',id,Object.assign({topic:c.topic,pri:'Medium',why:'',where:'Inbox',when:'',status:'Open',note:'',capture:c.id,createdAt:now()},f)).then(function(){return id});
+ return put('plans',id,Object.assign({topic:capWs(c)||c.topic,pri:'Medium',why:'',where:'Inbox',when:'',status:'Open',note:'',capture:c.id,createdAt:now()},f)).then(function(){return id});
 }
 function saveCapture(text,via){
  text=String(text||'').trim();
  if(!T)return Promise.reject(new Error('Start a workspace first.'));
  if(!text)return Promise.reject(new Error('Nothing to save yet.'));
  if(text.length>CAP_MAX)return Promise.reject(new Error('That is longer than '+CAP_MAX+' characters. Save it in parts.'));
- var id=uid(),pid=uid(),c={topic:T.id,text:text,via:via||'typed',by:'you',uid:S.me||'',state:'new',plan:pid,made:[],createdAt:now()};
+ var ws=isScratch(T.id)?'':T.id;
+ return (scratchTopic()?Promise.resolve(scratchTopic()):ensureScratch().catch(function(){return null})).then(function(inb){
+ var id=uid(),pid=uid(),c={topic:inb?inb.id:T.id,text:text,via:via||'typed',by:'you',uid:S.me||'',state:'new',plan:pid,made:[],createdAt:now()};
+ if(inb)c.fromTopic=ws;
  /* the words and their to-do are saved together, or not at all */
  var ops=[];capNew(ops,'captures',id,c);
- capNew(ops,'plans',pid,{topic:T.id,pri:'Medium',action:'Break down: "'+trunc(text.replace(/\s+/g,' '),60)+'"',why:'Captured thought, not taken apart yet',where:'Inbox',when:'',status:'Open',note:'Claude breaks it down in the background while the app is open.',capture:id,at:{k:'el',id:id},createdAt:now()});
+ capNew(ops,'plans',pid,{topic:ws||c.topic,pri:'Medium',action:'Break down: "'+trunc(text.replace(/\s+/g,' '),60)+'"',why:'Captured thought, not taken apart yet',where:'Inbox',when:'',status:'Open',note:'Claude breaks it down in the background while the app is open.',capture:id,at:{k:'el',id:id},createdAt:now()});
  return capRunOps(ops,'capture a thought','you').then(function(){c.id=id;(S.caps=S.caps||[]).push(c);bev('You captured a thought ('+text.length+' characters)');kickCaps();return id});
+ });
 }
 /* ---------- the dialog: one text box, a mic where dictation is offered ---------- */
 function captureDialog(){
@@ -94,7 +100,7 @@ function pageByName(n){n=String(n||'').toLowerCase();return n?PG.find(function(p
 function boardOf(pg){var cid=(pg.containers||[]).find(function(id){var c=CN.find(function(x){return x.id===id});return c&&c.kind==='board'});var c=cid&&CN.find(function(x){return x.id===cid});return c?Object.assign({},c,{cid:c.id}):null}
 /* plan a cleaned breakdown as one batch of new records; nothing is written here */
 function capPlanOps(c,b){
- var ops=[],made=[],skipped=[],pmap={},seen={},tid=c.topic,tag={cap:c.id,by:'claude'};
+ var ops=[],made=[],skipped=[],pmap={},seen={},tid=capWs(c),tag={cap:c.id,by:'claude'};
  if(!T||T.id!==tid)throw new Error('You switched workspace, so the breakdown stopped. Break it down again to finish.');
  function mk(coll,id,o){Object.assign(o,tag);capNew(ops,coll,id,o);made.push({c:coll,id:id,rev:1,at:o.updatedAt})}
  function pageFor(name){var k=String(name||'').toLowerCase();return pmap[k]||pageByName(name)||null}
@@ -156,6 +162,7 @@ function capRun(c){
 function capNext(){
  var t=now();
  return capsHere().slice().reverse().find(function(c){
+  if(capWs(c)!==T.id)return false;
   if(c.uid&&S.me&&c.uid!==S.me&&c.by!=='claude')return false;
   if(c.state==='new')return true;
   return c.state==='working'&&(!c.lease||t-(c.lease.t||0)>CAP_LEASE);
@@ -196,7 +203,7 @@ regView('inbox',{label:'Inbox',rank:15,badge:function(){return T?capsWaiting().l
 VIEWS.inbox=function(){
  if(!T)return noTopic();
  var list=capsHere(),wait=capsWaiting().length,auto=userSet('capAuto')!==false,root=h('div',{class:'stack'});
- var other=(S.caps||[]).filter(function(c){return c.topic!==T.id&&(c.state==='new'||c.state==='failed')}).length;
+ var other=(S.caps||[]).filter(function(c){return capWs(c)!==T.id&&c.topic!==T.id&&(c.state==='new'||c.state==='failed')}).length;
  var autoBox=h('input',{type:'checkbox',id:'capAuto'});autoBox.checked=auto;
  autoBox.addEventListener('change',guard(function(){return saveUser({capAuto:autoBox.checked}).then(function(){if(autoBox.checked)kickCaps();render()})}));
  root.append(sec('Inbox',h('div',{class:'row'},h('button',{class:'btn primary',type:'button',id:'capNew',onclick:captureDialog,text:S.dict?'Speak or type a thought':'Capture a thought'}),h('span',{class:'sp'}),h('label',{class:'chk',for:'capAuto'},autoBox,'Break down in the background')),
@@ -207,7 +214,7 @@ VIEWS.inbox=function(){
   var acts=[];
   if(c.state==='done')acts.push(btn('Mark reviewed',guard(function(){return capReviewed(c)}),'primary'));
   if((c.state==='done'||c.state==='failed')&&(c.made||[]).length)acts.push(btn('Undo breakdown',guard(function(){return capUndo(c)})));
-  if(c.state==='new'&&!auto&&S.sample)acts.push(btn('Break down now',guard(function(){CAPQ.busy=true;return capRun(c).then(function(){CAPQ.busy=false})})));
+  if(c.state==='new'&&!auto&&S.sample&&capWs(c)===T.id)acts.push(btn('Break down now',guard(function(){CAPQ.busy=true;return capRun(c).then(function(){CAPQ.busy=false})})));
   if(c.state==='failed'||c.state==='undone')acts.push(btn('Break down again',guard(function(){return capAgain(c)})));
   acts.push(btn('Delete',guard(function(){return capDelete(c)})));
   root.append(h('section',{class:'card cap','data-state':c.state||'new','data-id':/^[A-Za-z0-9]+$/.test(c.id)?c.id:''},
