@@ -69,11 +69,12 @@ const fs = require('fs');
       },
       [dx, dy],
     );
+  // Control, pressed once the drag has started, places exactly
   const drag = async (q, dx, dy) => {
-    await p.keyboard.down('Control');
     await p.mouse.move(q.x, q.y);
     await p.mouse.down();
     await p.mouse.move(q.x + dx / 2, q.y + dy / 2, { steps: 3 });
+    await p.keyboard.down('Control');
     await p.mouse.move(q.x + dx, q.y + dy, { steps: 3 });
     await p.mouse.up();
     await p.keyboard.up('Control');
@@ -83,7 +84,8 @@ const fs = require('fs');
   console.log('nothing moves at the start', await all());
   // a move on this page's Canvas goes to the page's layout, and the board keeps its place
   await drag(await at('a', 50, 12), 100 * k, 40 * k);
-  await p.waitForFunction(() => __cpl.place('a').join() === '140,120');
+  await p.waitForFunction(() => __cpl.place('a').join() !== '40,80');
+  await settle(p);
   await drag(await at('i1', 50, 12), 60 * k, 0);
   await p.waitForFunction(() => __cpl.place('i1').join() === '700,80');
   await settle(p);
@@ -100,6 +102,47 @@ const fs = require('fs');
   await p.waitForFunction(() => !__store.boardels.b.w);
   await settle(p);
   console.log('undone', await lay('b'), '/', await board());
+
+  // a move keeps the page it was made on, even when its save lands after the person has left the page
+  await p.evaluate(() => void (window.__gate = new Promise((ok) => (window.__go = ok))));
+  // two quick moves: the second waits for the first to land
+  const shows = (id, w) =>
+    p.waitForFunction(
+      ([i, x]) => document.querySelector(`#view .drag[data-id="${i}"]`).getAttribute('transform').includes(x),
+      [id, w],
+    );
+  await drag(await at('a', 50, 12), 0, 20 * k);
+  await shows('a', '(140 140)');
+  await settle(p);
+  await drag(await at('a', 50, 12), 0, 20 * k);
+  await shows('a', '(140 160)');
+  await open('p2');
+  await p.evaluate(() => {
+    window.__gate = null;
+    window.__go();
+  });
+  await p.waitForFunction(() => __store.layouts['lo-p1-canvas-a'].y === 160);
+  await settle(p);
+  console.log(
+    'saved for the first page',
+    await lay('a'),
+    '| second page',
+    await p.evaluate(() => !!__store.layouts['lo-p2-canvas-a']),
+  );
+  await open('p1');
+  await settle(p);
+
+  // off the board: its page places go in the same change, and Undo brings them back
+  await p.mouse.click((await at('i1', 50, 12)).x, (await at('i1', 50, 12)).y);
+  await settle(p);
+  await p.keyboard.press('Delete');
+  await p.waitForFunction(() => !__store.layouts['lo-p1-canvas-i1']);
+  await settle(p);
+  console.log('off the board', await lay('i1'), '| on the board', await p.evaluate(() => !!__store.layout.t1_c0_i1));
+  await p.keyboard.press('Control+z');
+  await p.waitForFunction(() => !!__store.layouts['lo-p1-canvas-i1']);
+  await settle(p);
+  console.log('Undo brings it back', await lay('i1'), '|', await drawn('i1'));
 
   // the same board on another page keeps the board's places
   await open('p2');

@@ -22,10 +22,13 @@ function cplIndex() {
   CPL.idx = idx;
   return idx;
 }
-/* the page whose Canvas board c is, on the screen now; '' anywhere else */
+/* the page whose Canvas board c is; '' anywhere else. A board drawn on a page carries that page as c.page (21).
+   So a move keeps the page the person was on, in its save, its held place and its Undo, even after they leave. */
 function cplPage(c) {
-  if (!CPL.on || !T || !c || S.view !== 'pages' || !S.page || S.fc) return '';
-  var pg = pageById(S.page),
+  if (!CPL.on || !T || !c) return '';
+  var pid = c.page;
+  if (pid === undefined) pid = S.view === 'pages' && !S.fc ? S.page : '';
+  var pg = pid && pageById(pid),
     home = pg && pcHome(pg);
   return home && home.id === c.cid ? pg.id : '';
 }
@@ -55,7 +58,7 @@ var cplBoxOf = boxOf;
 boxOf = function (id, c) {
   var b = cplBoxOf.apply(this, arguments);
   /* most draws are on a page with no layouts of its own, so they stop at the index */
-  if (!b || !cplMine(b.kind) || S.view !== 'pages' || !cplIndex().has(S.page)) return b;
+  if (!b || !cplMine(b.kind) || !cplIndex().size) return b;
   var l = cplRec(cplPage(c || MAIN), id);
   if (l) {
     b.x = l.x;
@@ -92,6 +95,23 @@ function cplLater() {
       }),
     );
   };
+  /* Most ways off a board end in one of these two. offPlaceOps keeps a place to come back to; itemListOps hides an
+     element only listed there. A note that leaves by noteLeaveOps alone keeps its page places for now. */
+  var off0 = offPlaceOps;
+  offPlaceOps = function (id, cids) {
+    return off0.apply(this, arguments).concat(cplOffOps([id], cids));
+  };
+  var list0 = itemListOps;
+  itemListOps = function (ids, cid) {
+    return list0.apply(this, arguments).concat(cplOffOps(ids, [cid]));
+  };
+  /* a copy of several notes starts beside the place this page shows, not the board's */
+  var copy0 = cvCopyRec;
+  cvCopyRec = function (r, c, dx, dy) {
+    var l = r && r.type === 'note' && cplRec(cplPage(c), r.id);
+    if (!l) return copy0.apply(this, arguments);
+    return copy0(r, c, dx + l.x - (r.x || 0), dy + l.y - (r.y || 0));
+  };
   var size0 = resizeTo;
   resizeTo = function (id, c, r, edge) {
     var pid = cplPage(c),
@@ -110,8 +130,32 @@ function cplSizeOps(pid, b, c, r, edge) {
   if (/[tb]/.test(edge)) f.h = Math.round(r.h);
   var ops = [cplOp(pid, id, r)],
     rec = b.kind === 'note' ? recNow('boardels', id) : layOf(id, c);
-  if (Object.keys(f).length && rec) ops.push(opUpd(b.kind === 'note' ? 'boardels' : 'layout', rec, f));
-  return ops;
+  if (!Object.keys(f).length) return ops;
+  if (rec) return ops.concat(opUpd(b.kind === 'note' ? 'boardels' : 'layout', rec, f));
+  /* an element the board has only placed for now (S.tmpPos) gets its record, at the board's own place */
+  var at = cplBoxOf(id, c);
+  return ops.concat(
+    opNew(
+      'layout',
+      T.id,
+      lkey(id, c),
+      Object.assign({ topic: T.id, item: id, container: c.cid, x: at.x, y: at.y, by: 'you' }, f),
+    ),
+  );
+}
+/* ---------- leaving a board: its places on that board's pages go too ---------- */
+/* They go in the same change. Adding it back puts it where it is dropped, and one Undo brings the places back. */
+function cplOffOps(ids, cids) {
+  var out = [];
+  (PG || []).forEach(function (pg) {
+    var home = pcHome(pg);
+    if (!home || cids.indexOf(home.id) < 0) return;
+    ids.forEach(function (id) {
+      var l = layoutOf(pg.id, 'canvas', id);
+      if (l && typeof l.x === 'number') out.push({ k: 'lyt', o: l });
+    });
+  });
+  return out.length ? dropOps(out) : [];
 }
 Promise.resolve().then(cplLater);
 /* the place the store holds for a box on the page shown now, whatever this screen shows meanwhile: for tests */
