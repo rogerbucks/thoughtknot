@@ -3,10 +3,15 @@
    the two answers for an element nothing links to: link it, or mark it as fine on its own. */
 var GRS = {},
   GR_W = 0;
+/* the view gallery (89zj) describes views registered before it, so Graph brings its own description */
 regView('graph', {
   label: 'Graph',
   scope: 'page',
   rank: 40,
+  group: VP_GROUPS[1],
+  about: 'What links to what',
+  words: 'related links linked connected connections ideas network',
+  sketch: VP_PIC.graph,
   render: function (sc, pg) {
     return graphView(pg);
   },
