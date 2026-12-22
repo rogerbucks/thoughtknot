@@ -229,41 +229,11 @@ function drawMine(c) {
     return e.uid === (S.me || '') && (e.createdAt || 0) >= DRAW.start;
   });
 }
-function drawDone(c) {
-  var mine = drawMine(c);
+/* Done only puts the pen away. What to do with the ink is up to the person, once they pick some. */
+function drawDone() {
   S.ink = null;
   INK.w = 3;
   render();
-  if (!mine.length) return;
-  var box = h(
-    'div',
-    { id: 'tkConvert' },
-    h('p', {
-      text: 'Claude can read your sketch: boxes become notes, lines become links, and handwriting becomes text. You check it before anything is added.',
-    }),
-    h(
-      'div',
-      { class: 'tk-planbar' },
-      tbtn(
-        'Keep as sketch',
-        'secondary',
-        function () {
-          dlg.close();
-        },
-        'tkKeepSketch',
-      ),
-      tbtn(
-        'Convert',
-        'primary',
-        function () {
-          dlg.close();
-          inkExtract(c);
-        },
-        'tkConvertBtn',
-      ),
-    ),
-  );
-  modal('Turn your sketch into notes and links?', box);
 }
 function drawUndo(c) {
   var last = drawMine(c).sort(function (a, b) {
