@@ -46,6 +46,29 @@ the interface. Stored field names may keep their old spelling behind the new wor
   free properties, tags and one provenance log (spec/15).
 - **Kind brings research checks.** An element with a kind (standard, claim, person and so on) joins the research
   checks, trust labels and Master data. An element with no kind is a plain note.
+
+### Parts, tables, templates and more
+
+- **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
+  in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
+  keeps its own trust label, so confirming a parent never confirms its parts.
+- **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
+  value per column. The header row names the columns; an optional header column names each row. Both are real
+  table headers. Merged cells and formulas are left out on purpose.
+- **Roll-ups.** A parent shows how many parts it has, how many are ticked and how many are not yet official. A
+  table adds a totals row as its footer: number columns add up and percent columns average.
+- **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.
+  Using one makes fresh copies with new ids, as one change with Undo. Every copied item starts not checked.
+- **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
+  official. The parent shows how many steps are done.
+- **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
+- **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
+  shows a value kept in the card's fields, so every view reads it the same way. Long text is a field type.
+- **Block addresses.** Each block has a permanent address, the card id, "#" and the block id. Moving or editing
+  blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
+
+### Trust, dates and other rules
+
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.
@@ -193,6 +216,9 @@ changes nothing.
      apart from items.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
    and history.
+   - Current build: the Scratch area becomes the Inbox, and each private capture moves into it after a backup, in
+     one journaled change. A capture keeps the workspace it was for in `fromTopic` and is broken down there. Its
+     to-do stays in that workspace. In the Inbox, Break down into… picks or changes that workspace.
 
 After each step the Orphans view (spec/07) also lists placements with no element and layouts with no placement. Each
 step has tests that check no orphans, a second run that changes nothing, and Undo. A step runs only once every
