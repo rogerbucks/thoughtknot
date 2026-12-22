@@ -15,7 +15,8 @@ People comment on canvases, pages and elements ([13](13-comments.md)). They also
 3. **Filters.** Page, person, tag and age. "Mentions me" is one of the people. Age counts from the last comment. Tags are
    those of the comments and of what they are on. Nothing is left out without the list saying how many it shows.
 4. **Going there.** Pressing a row shows the page with the place in the middle of the view, and opens the thread. A
-   note opens at its discussion. "Read it here" opens the thread and keeps the list. A thread on no page only opens.
+   note opens at its discussion. "Read it here" opens the thread and keeps the list. A thread on no page only opens. A drawing
+   is where its strokes are, and opens in the view it was drawn in.
 5. **Ways in.** The rail, the phone menu and the command palette. The rail counts the open comments that mention the
    person. "For you" and Search also go to the exact place.
 

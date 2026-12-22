@@ -55,8 +55,9 @@ function dsFind(id) {
 /* {cid: the canvases that show it, pages: the pages, in their order}. where is brWhere(), read once for a list. */
 function dsAt(t, where) {
   var id = t.target,
+    /* a drawing is an item whose strokes name it, and it is where its strokes are */
     el = EL.find(function (e) {
-      return e.id === id;
+      return e.id === id || (e.ig === id && !!itemById(id));
     }),
     cid = {};
   if (pageById(id)) return { cid: cid, pages: [id] };
@@ -151,7 +152,16 @@ function dsGo(t) {
     page = pageById(t.target),
     pid = shown && at.pages.indexOf(shown.id) >= 0 ? shown.id : at.pages[0];
   if (dlg.open) dlg.close();
-  if (t.talk || (!pid && !at.cid.main)) return dsRead(t);
+  if (t.talk) return dsRead(t);
+  if ((itemById(t.target) || {}).kind === 'drawing') {
+    /* a drawing can be in any view, and openTarget knows which */
+    openTarget(t.target);
+    dsRead(t);
+    return Object.keys(at.cid).forEach(function (c) {
+      dsCentre(c, t);
+    });
+  }
+  if (!pid && !at.cid.main) return dsRead(t);
   if (pid) {
     if (!page && pmodeOf(pid) !== 'whiteboard') setPmode(pid, 'whiteboard');
     if (!shown || shown.id !== pid) openPage(pid);

@@ -41,6 +41,7 @@ const fs = require('fs');
       S.boardels = {
         far: note('Leavers keep their rights', 2600, 1900, { container: 'c1', tags: ['access'] }),
         near: note('Reviews happen', 40, 80),
+        s1: { topic: 't1', type: 'ink', container: 'c1', ig: 'dr', pts: [10, 10, 60, 60], by: 'you' },
       };
       S.items.h1 = {
         topic: 't1',
@@ -50,6 +51,7 @@ const fs = require('fs');
         status: 'not checked',
         obsidian: { at: 1 },
       };
+      S.items.dr = { topic: 't1', kind: 'drawing', ref: 'G1', name: 'Flow sketch', status: 'my link' };
       S.layout = {};
       S.plans = {};
       S.decisions = {};
@@ -71,6 +73,7 @@ const fs = require('fs');
         h2: c('h1', 'Two', 5),
         h3: c('h1', 'Three', 5),
         h4: c('h1', 'Four', 5),
+        d1: c('dr', 'Is this the current flow?', 8, { title: 'Sketch' }),
         done: c('near', 'Fixed already', 3, { resolved: true }),
       };
       S.reviews = {
@@ -125,6 +128,7 @@ const fs = require('fs');
   console.log('open', await rows(p));
   // the date changes from day to day, so it is left out
   console.log('a row', (await text(p, row('Leavers') + ' .ds-go span')).replace(/· [^#·]+ ·/, '·'));
+  console.log('a drawing', await text(p, row('Sketch') + ' .ds-go span:nth-of-type(1)'));
   const pick = async (k, label) => {
     await p.selectOption('#dsF' + k, { label });
     await settle(p);
