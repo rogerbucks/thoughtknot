@@ -11,4 +11,5 @@ a message's Undo can be redone false,false
 a change by someone else is never undone 500,100
 their change to something else stays New words
 phone: Undo and Redo are in Tools 5
+an added note with their work in it stays 5
 errors none

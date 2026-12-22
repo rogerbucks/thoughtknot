@@ -193,6 +193,16 @@ const fs = require('fs');
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.text === 'Typed'));
   await said(p, 'done again');
   console.log('phone: Undo and Redo are in Tools', await all(p));
+  // what the person added holds someone else's work by now: Undo must not delete that with it
+  await p.evaluate(() => {
+    const e = Object.values(__store.boardels).find((x) => x.text === 'Typed');
+    Object.assign(e, { note: 'Checked by Sam', rev: (e.rev || 0) + 1 });
+    __emit('boardels');
+  });
+  await settle(p);
+  await p.click('#tkStrip [aria-label="Undo"]');
+  await said(p, 'changed since');
+  console.log('an added note with their work in it stays', await all(p));
   await ctx.close();
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
