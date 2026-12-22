@@ -175,6 +175,9 @@ changes nothing.
      off that board, and off every page that shows the board.
 3. **Live lists.** Table, list, Kanban and spatial containers become Live lists. Their filter, row order, hidden rows
    and size carry over.
+
+### Later steps
+
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
@@ -183,6 +186,9 @@ changes nothing.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
    keeping its id, trust status, fields and provenance. A note that pointed to an item merges into it only when the
    person chooses; otherwise both stay and a relation joins them.
+   - Current build: notes and items read as one element. Give it a kind turns a note into an item in place, with
+     Undo. It keeps the id, spot, links, comments and placements, and starts not checked. Notes are still stored
+     apart from items.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
    and history.
 
