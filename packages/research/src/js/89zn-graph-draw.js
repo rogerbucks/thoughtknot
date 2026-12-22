@@ -1,5 +1,5 @@
-/* ---------- Graph, where things sit and how they are drawn (spec/44) ----------
-   Groups sit on a grid: two columns when there is room, one when there is not. Links between two groups share one
+/* ---------- Graph, where things sit and how they are drawn (spec/44).
+   Groups sit in two columns when there is room, or in one. Links between two groups share one
    highway, so lines do not cross the page. Positions are worked out each time, and nothing is saved. */
 var GR = { wide: 760, row: 88, max: 430, big: 30 };
 /* small steps off the grid, so labels in one row do not run into each other */

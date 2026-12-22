@@ -87,8 +87,25 @@ function grLikely(pool, e) {
     })
     .sort(function (a, b) {
       return b.n - a.n;
-    })
-    .slice(0, 5);
+    });
+}
+/* A long list holds everything. The next rows are added as the end comes into sight, so nothing waits behind a button. */
+function grLazy(ul, rows, row) {
+  var n = 0,
+    more = function () {
+      rows.slice(n, (n += 40)).forEach(function (o) {
+        ul.append(row(o));
+      });
+      if (n < rows.length && typeof IntersectionObserver === 'function')
+        new IntersectionObserver(function (seen, me) {
+          if (!seen[seen.length - 1].isIntersecting) return;
+          me.disconnect();
+          more();
+        }).observe(ul.lastChild);
+      else if (n < rows.length) more();
+    };
+  more();
+  return ul;
 }
 /* every word typed must be in the name, the text or the place; a match in the name comes first */
 function grHits(pool, q) {
@@ -141,7 +158,8 @@ function grLinkTo(v, e) {
   var st = v.M.st,
     pool = grPool(v.M, e),
     tie = linkedIds(),
-    list = h('div', { 'aria-live': 'polite' }),
+    list = h('div', { class: 'gr-found' }),
+    said = h('p', { class: 'small mute', role: 'status' }),
     row = function (o) {
       return h(
         'li',
@@ -165,22 +183,27 @@ function grLinkTo(v, e) {
         from = pool.filter(function (o) {
           return !st.only || !(tie[o.e.id] || (o.e.coll === 'boardels' && Object.keys(grTied(o.e.id)).length));
         }),
-        rows = q ? grHits(from, q) : st.only ? from : grLikely(from, e),
+        near = q ? [] : grLikely(from, e),
+        rows = q
+          ? grHits(from, q)
+          : near.concat(
+              from.filter(function (o) {
+                return !near.some(function (x) {
+                  return x.e === o.e;
+                });
+              }),
+            ),
         say = q
-          ? rows.length > 8
-            ? 'Best 8 of ' + rows.length + '. Keep typing to narrow it down.'
-            : rows.length
-              ? nOf(rows.length, 'match', 'matches')
-              : 'Nothing matches. Try fewer letters or another word.'
+          ? rows.length
+            ? nOf(rows.length, 'match', 'matches')
+            : 'Nothing matches. Try fewer letters or another word.'
           : st.only
             ? nOf(rows.length, 'element', 'elements') + ' not connected yet'
-            : rows.length
-              ? 'Likely matches'
-              : 'Type to search ' + nOf(pool.length, 'element', 'elements') + '.';
-      list.replaceChildren(
-        h('p', { class: 'small mute', text: say }),
-        h('ul', { class: 'gr-list' }, rows.slice(0, q ? 8 : 40).map(row)),
-      );
+            : (near.length ? nOf(near.length, 'likely match', 'likely matches') + ' first, of ' : '') +
+              nOf(rows.length, 'element', 'elements');
+      said.textContent = say;
+      list.replaceChildren(grLazy(h('ul', { class: 'gr-list' }), rows, row));
+      list.scrollTop = 0;
     },
     input = h('input', {
       type: 'search',
@@ -202,7 +225,7 @@ function grLinkTo(v, e) {
         show();
       },
     }),
-    box = h('div', { class: 'gr-to' }, h('label', null, h('b', { text: 'Link to' }), input), only, list);
+    box = h('div', { class: 'gr-to' }, h('label', null, h('b', { text: 'Link to' }), input), only, said, list);
   input.value = st.q;
   show();
   box.append(h('p', { class: 'small mute', text: 'Or press an element on the map.' }));
