@@ -214,8 +214,9 @@ function scrIds(id){return S.multi.length>1&&S.multi.indexOf(id)>=0?S.multi.slic
 var noteFormBeforeScratch=noteForm;
 noteForm=function(n){
  var r=noteFormBeforeScratch.apply(this,arguments);
- if(n&&T&&isScratch(T.id)){var row=[].find.call(dlg.querySelectorAll('.frow'),function(x){return /Move to another board/.test(x.textContent)});
-  if(row)row.prepend(h('button',{class:'btn small primary',type:'button',id:'scrFileBtn',text:'File into\u2026',onclick:function(){scratchFileInto([n.id])}}))}
+ /* in the dialog's title bar, so it does not hang on any row of the form */
+ var hd=n&&T&&isScratch(T.id)&&dlg.querySelector('.dhead');
+ if(hd&&!hd.querySelector('#scrFileBtn'))hd.insertBefore(h('button',{class:'btn small primary',type:'button',id:'scrFileBtn',text:'File into\u2026',onclick:function(){scratchFileInto([n.id])}}),hd.lastElementChild);
  return r;
 };
 function scrCtxOn(t){return T&&isScratch(T.id)&&(t.kind==='note'||t.kind==='item'||t.kind==='group')&&!!t.id}
