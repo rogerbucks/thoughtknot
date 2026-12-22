@@ -143,7 +143,7 @@ describe('the research app', () => {
   });
 
   test('no two source modules share a number, so their load order is never left to chance', () => {
-    const nums = readdirSync(join(HERE, 'src/js')).map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1] ?? f);
+    const nums = readdirSync(join(HERE, 'src/js')).map((f) => /^(\d\d[a-z]{0,2})-/.exec(f)?.[1] ?? f);
     assert.deepEqual(
       nums.filter((n, i) => nums.indexOf(n) !== i),
       [],
@@ -159,7 +159,7 @@ describe('the research app', () => {
       'no number is claimed twice',
     );
     const mods = readdirSync(join(HERE, 'src/js'))
-      .map((f) => /^(\d\d[a-z]?)-/.exec(f)?.[1])
+      .map((f) => /^(\d\d[a-z]{0,2})-/.exec(f)?.[1])
       .filter(Boolean);
     assert.deepEqual(
       mods.filter((n) => !taken.includes(n)),
@@ -171,7 +171,7 @@ describe('the research app', () => {
       assert.match(t, /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
     }
     assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \| [^|]* \|$/m);
-    assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]? \|/m);
+    assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]{0,2} \|/m);
     assert.equal(numberRegistry().split('\n').length, claims.length + 2);
     assert.match(
       numberRegistry(),

@@ -4,7 +4,7 @@ app docs how settings bin
 added demo | Demo view
 drawn Demo view drawn
 fits {"ok":false,"missing":["date"]}
-offered pv-canvas,whiteboard,outline,slides,graph / pv-canvas,pv-dated,whiteboard,outline,slides,graph
+offered pv-canvas,whiteboard,document,outline,slides,graph / pv-canvas,pv-dated,whiteboard,document,outline,slides,graph
 chosen pv-dated / pv-canvas
 tools base true
 tool edit true

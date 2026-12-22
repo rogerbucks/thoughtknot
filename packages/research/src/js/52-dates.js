@@ -360,7 +360,7 @@ function uiModesFor(pg) {
     return own || m;
   });
 }
-/* the desktop bar shows three views; the rest, such as the planning views that fit, sit in one list */
+/* the desktop bar shows four views; the rest, such as the planning views that fit, sit in one list */
 function uiMoreViews(pg, rest) {
   var cur = pmodeOf(pg.id),
     s = h(

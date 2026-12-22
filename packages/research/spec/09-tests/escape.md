@@ -1,0 +1,4 @@
+- One press of Escape puts away one thing: the editor with its words kept, then the menu, then what is picked
+- Escape turns off Connect, Pan, Lasso and Draw, and Draw keeps its strokes
+- a tooltip shows on hover and on keyboard focus, and goes on a key
+- a button keeps its name while its tooltip shows

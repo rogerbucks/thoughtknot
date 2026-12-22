@@ -80,6 +80,7 @@ VIEWS.methods=function(){
   if(!m){root.append(h('section',{class:'card muse','data-id':u.id},h('p',{class:'mute',text:'A method in use was deleted.'}),btn('Remove',guard(function(){return saveUses(usesHere().filter(function(x){return x.id!==u.id}))}),'danger')));return}
   var pg=useProgress(u),lens=u.role==='lens';
   var role=h('select',{'aria-label':'How '+m.name+' is used',onchange:guard(function(){var r=role.value;return updUse(u.id,function(x){x.role=r;return x})})},METHOD_ROLES.map(function(o){return h('option',{value:o[0],text:o[1],selected:u.role===o[0]?'selected':null})}));
+  talkSelect(role,function(){return {title:'How '+m.name+' is used',about:'A method in use'+(m.definition?': '+m.definition:'')}});
   root.append(h('section',{class:'card muse','data-id':u.id},
    h('div',{class:'row'},h('h3',{text:m.name}),h('span',{class:'small mute',text:' '+m.kind+(m.version?' '+m.version:'')}),h('span',{class:'sp'}),pill(m.status),u.by==='claude'?h('span',{class:'pill gov',text:'added by Claude'}):null),
    h('div',{class:'row'},h('label',{class:'small',text:'Used as '}),role,h('span',{class:'small mprog',text:pg.total?pg.done+' of '+pg.total+' done, '+pg.confirmed+' confirmed'+(pg.na?', '+pg.na+' not applicable':''):'No steps yet'})),
