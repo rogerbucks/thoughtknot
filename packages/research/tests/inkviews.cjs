@@ -117,6 +117,7 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
     return l.filter((x) => /contract/.test(x)).length;
   };
   const had = await left();
+  const notes = await p.locator('svg.board g.note').count();
   await p.locator('svg.board g.note').nth(1).click();
   await p.keyboard.press('Escape');
   await p
@@ -124,7 +125,7 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
     .nth(1)
     .click({ modifiers: ['Shift'] });
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => !__store.boardels.n1);
+  await p.waitForFunction((n) => document.querySelectorAll('svg.board g.note').length < n, notes);
   await settle(p);
   console.log('a note deleted, its ink goes too:', had, 'then', await left());
   await p.undo();

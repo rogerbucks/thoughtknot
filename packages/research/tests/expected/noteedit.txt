@@ -32,7 +32,7 @@ one Undo [["access","audit","owner"],["access"],null]
 one to-do a and 3 more
 dates Start date set on 4 notes. [ 'Start', 'Due\nMixed' ]
 shows on each [ 'Agree the rule' ]
-its only page: remove is not offered 0
+its only page: remove is offered (spec/41) 1
 removed here, still on c1 | Undo
 phone: fits true targets of 44 px true
 errors []

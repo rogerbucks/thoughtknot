@@ -266,7 +266,7 @@ const fs = require('fs');
   console.log('shows on each', await p.$$eval('.tk-nptodo .tk-btn', (x) => x.map((e) => e.textContent)));
   const off = '#tkNoteMenu button:has-text("Remove from this page")';
   await p.click('#tkNoteMore');
-  console.log('its only page: remove is not offered', await p.locator(off).count());
+  console.log('its only page: remove is offered (spec/41)', await p.locator(off).count());
   await close(p);
   await details(p, 'a');
   await p.click('#tkNoteMore');

@@ -180,7 +180,10 @@ ctxAction({
   var label_ = atLabel;
   atLabel = function (a) {
     var l = label_.apply(this, arguments);
-    return a && a.k === 'el' && Array.isArray(a.more) && a.more.length ? l + ' and ' + a.more.length + ' more' : l;
+    if (!(a && a.k === 'el' && Array.isArray(a.more) && a.more.length)) return l;
+    /* name every note it is about, never a count of the rest */
+    var all = [l].concat(a.more.map(elLabel));
+    return all.slice(0, -1).join(', ') + ' and ' + all[all.length - 1];
   };
   /* editing the to-do keeps the other notes, unless it is given another place */
   var picker_ = anchorPicker;
