@@ -1,0 +1,18 @@
+axes Size / Done | dots a1 a2 a3x2
+Not on the matrix: 3 things | can: P5 Epsilon | Wishes (2): no Size or Done field
+refused Done must be 0 to 100.
+placed {"size":40,"done":50} | Not on the matrix: 2 things | can:  | Wishes (2): no Size or Done field
+pile P3 Gamma, P4 Delta
+slip {"size":10,"done":20}
+escape Size 29 {"size":10,"done":20}
+drag Done 70 | {"size":10,"done":70} | "P1 Alpha" moved on the matrix.
+before Small and done top left
+swapped Done / Size | Small and done bottom right
+picking the other field swaps Size / Done | Small and done top left
+marked Stage (nothing in common)
+Nothing here has both Size and Stage, so there is nothing to place. | Not on the matrix: 7 things | can:  | Parts (5): no Stage field; Wishes (2): no Size field
+offers Size and Done; Worth and Stage
+dots b1 b2
+same Stage b1 b2
+gone Nothing here has a value for Stage now, so another field is shown.
+errors []

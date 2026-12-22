@@ -187,14 +187,16 @@ var MX_MODES = [
   ['quad', '2 \u00d7 2'],
   ['grid', 'Comparison grid'],
 ];
-function mxFitQuad(rows) {
-  var axes = mxAxes(rows);
-  return (
-    axes.length >= 2 &&
-    rows.filter(function (r) {
-      return mxNum(axes[0].get(r), axes[0]) != null && mxNum(axes[1].get(r), axes[1]) != null;
-    }).length >= 2
-  );
+/* it fits when some two fields are both set on two things; once both axes are chosen it stays */
+function mxFitQuad(rows, rc) {
+  var axes = mxAxes(rows, rc && [rc.x, rc.y]);
+  if (axes.length < 2) return false;
+  if (rc && rc.x && rc.y) return true;
+  return axes.some(function (a, i) {
+    return axes.slice(i + 1).some(function (b) {
+      return mxShare(rows, a, b) >= 2;
+    });
+  });
 }
 function mxFitGrid(rows) {
   return cmpKinds(rows).some(function (k) {
@@ -211,7 +213,7 @@ function matrixView(scope) {
   var key = scopeKey(scope),
     rc = viewRecipe(key, 'matrix'),
     modes = MX_MODES.filter(function (m) {
-      return m[0] === 'quad' ? mxFitQuad(rows) : mxFitGrid(rows);
+      return m[0] === 'quad' ? mxFitQuad(rows, rc) : mxFitGrid(rows);
     }),
     mode = modes.some(function (m) {
       return m[0] === rc.mode;
@@ -224,7 +226,7 @@ function matrixView(scope) {
       class: 'sowhat',
       text:
         mode === 'quad'
-          ? 'Things placed by two of their values. Drag a dot, or focus it and use the arrow keys, to change them. Undo is in the message that follows.'
+          ? 'Things placed by two of their values. Drag a dot to change them, or select it to type them. Undo is in the message that follows.'
           : 'Things side by side, one column each. Select a value to edit it.',
     }),
     modes.length > 1
