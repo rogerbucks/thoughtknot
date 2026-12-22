@@ -110,12 +110,12 @@ function boardSvg(c){
   var b=d.b,r,res;
   if(d.edge){var E=d.edge;r={x:b.x,y:b.y,w:b.w,h:b.h};if(E.indexOf('r')>=0)r.w=b.w+ddx;if(E.indexOf('b')>=0)r.h=b.h+ddy;if(E==='l'){r.x=b.x+ddx;r.w=b.w-ddx}if(E==='t'){r.y=b.y+ddy;r.h=b.h-ddy}
    res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,E,d.tol);r=res.r;var mw=MINW[b.kind],mh=MINH[b.kind];
-   if(r.w<mw){if(E==='l')r.x=b.x+b.w-mw;r.w=mw}if(r.h<mh){if(E==='t')r.y=b.y+b.h-mh;r.h=mh}r.x=Math.max(0,r.x);r.y=Math.max(0,r.y);
+   if(r.w<mw){if(E==='l')r.x=b.x+b.w-mw;r.w=mw}if(r.h<mh){if(E==='t')r.y=b.y+b.h-mh;r.h=mh}
    d.r=r;d.g.setAttribute('transform','translate('+r.x+' '+r.y+')');var rc=d.g.querySelector('rect');rc.setAttribute('width',r.w);rc.setAttribute('height',r.h);placeHandles(d.g,r.w,r.h);cvDragLinks(d,c,r);
    drawGuides(svg,res.guides,b.kind==='group'?[]:previewFrames(d.id,r,c));dragHint(e,'resize',Math.round(r.w)+' \u00d7 '+Math.round(r.h));return}
   if(e.shiftKey&&mode!=='copy'){if(Math.abs(ddx)>Math.abs(ddy))ddy=0;else ddx=0}
   r={x:b.x+ddx,y:b.y+ddy,w:b.w,h:b.h};res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,'all',d.tol);
-  var x=Math.max(d.minX,Math.round(res.r.x)),y=Math.max(d.minY,Math.round(res.r.y));d.nx=x;d.ny=y;d.mode=mode;
+  var x=Math.round(res.r.x),y=Math.round(res.r.y);d.nx=x;d.ny=y;d.mode=mode;
   d.g.setAttribute('transform','translate('+x+' '+y+')');if(d.mem)d.mem.forEach(function(m){m.g.setAttribute('transform','translate('+(m.x+x-d.x)+' '+(m.y+y-d.y)+')')});
   drawGuides(svg,res.guides,mode==='free'||mode==='copy'||d.many?[]:previewFrames(d.id,{x:x,y:y,w:b.w,h:b.h},c));cvDragLinks(d,c,mode==='copy'?b:{x:x,y:y});dragHint(e,mode);
  });
@@ -157,7 +157,7 @@ function noteForm(n,x,y,c){
  var f=formEl([{id:'text',label:'Note',type:'textarea',rows:4,value:n?n.text:'',placeholder:'An idea, a lead, a question, a source to chase. Claude reads it as soon as you save.'}],n?'Save':'Add note',function(v){
   if(!v.text)throw new Error('Write something first.');
   if(n){if(v.text===n.text)return;return patch('boardels',n.id,{text:v.text}).then(function(){bev('You edited a note: "'+trunc(v.text,140)+'" (note '+n.id+')')})}
-  var id=uid();return put('boardels',id,{topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:v.text,x:Math.max(0,x||40),y:Math.max(0,y||40),by:'you',createdAt:now()}).then(function(){bev('You added a note'+(c.cid!=='main'?' on canvas "'+cName(c.cid)+'"':'')+': "'+trunc(v.text,140)+'" (note '+id+')')});
+  var id=uid();return put('boardels',id,{topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:v.text,x:x||40,y:y||40,by:'you',createdAt:now()}).then(function(){bev('You added a note'+(c.cid!=='main'?' on canvas "'+cName(c.cid)+'"':'')+': "'+trunc(v.text,140)+'" (note '+id+')')});
  });
  modal(n?'Note':'New note',h('div',null,f,n?commentsUI(n.id,'note'):null,n?h('div',{class:'frow',style:'margin-top:8px'},h('button',{class:'btn small',type:'button',onclick:function(){moveToForm(n)},text:'Move to another canvas\u2026'}),h('button',{class:'btn danger small',type:'button',onclick:function(){dlg.close();askConfirm('Delete note','Remove this note and its links from the canvas?','Delete',function(){return delNote(n)})},text:'Delete note'})):null));
  var t=dlg.querySelector('textarea');if(t)t.focus();

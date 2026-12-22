@@ -31,7 +31,7 @@ function pcBox(id, c) { var q = pcParse(id), v = pcNow(); if (!q || !v || q.pid 
 function pcName(q) { var x = q.k === 'p' ? pageById(q.id) : cById(q.id); return x ? x.name : ''; }
 /* moving or resizing saves the card's place; the first move creates its record */
 function pcSave(id, f) { var q = pcParse(id); if (!q) return Promise.resolve(); var rec = pcRec(q.pid, q.k, q.id), b = pcBox(id); Object.keys(f).forEach(function (k) {
- f[k] = Math.max(0, Math.round(f[k])); }); if (rec) return patch('boardels', rec.id, f); var v = pcNow(); if (!v || !b) return Promise.resolve(); var o = Object.assign({
+ f[k] = Math.round(f[k]); }); if (rec) return patch('boardels', rec.id, f); var v = pcNow(); if (!v || !b) return Promise.resolve(); var o = Object.assign({
  topic: T.id, type: 'card', container: v.cid, page: q.pid, refK: q.k, refId: q.id, x: b.x, y: b.y, w: b.w, h: b.h, uid: S.me || '', by: 'you', createdAt: now(), }, f);
  return put('boardels', uid(), o); }
 function pcOpen(id) { var q = pcParse(id); if (!q) return; if (q.k === 'c') { focusOn(q.id); return; } S.page = q.id; S.fc = ''; S.sel = ''; render(); window.scrollTo(0, 0); }

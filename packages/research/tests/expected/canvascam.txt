@@ -1,0 +1,17 @@
+opens at the first note true
+Ctrl+wheel zooms at the pointer 120 true
+wheel moves the canvas true
+0 is actual size 100
+Shift+1 shows every note true
+wheel moves out of Fit, same size true true
+Space and a drag moves the canvas, over a note too true
+middle button does too true
+the note itself did not move 340,240
+a new note further left moves nothing on screen true
+plus zooms around the middle 125 true
+a note goes past 0 true
+and nothing else moves true
+Shift+2 shows what is picked true 53
+minimap 4 boxes, all inside true nothing over it true
+a press on the minimap goes there true
+errors none

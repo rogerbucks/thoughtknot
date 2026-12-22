@@ -49,7 +49,7 @@ function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
  function end(e){if(!cur)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;
   if(d.erase){if(erased.length)inkRemove(erased.slice(),erased.length+' stroke'+(erased.length>1?'s':'')+' erased.').catch(handleErr);return}
   var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
-  var flat=[];ps.forEach(function(p){flat.push(Math.round(Math.max(0,p.x)*10)/10,Math.round(Math.max(0,p.y)*10)/10)});
+  var flat=[];ps.forEach(function(p){flat.push(Math.round(p.x*10)/10,Math.round(p.y*10)/10)});
   put('boardels',uid(),{topic:T.id,type:'ink',container:c.cid,uid:S.me||'',pts:flat,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,by:'you',createdAt:now()}).catch(function(er){d.path.remove();handleErr(er)})}
  svg.addEventListener('pointerup',end,true);svg.addEventListener('pointercancel',end,true);
  svg.addEventListener('dblclick',function(e){e.stopImmediatePropagation()},true);
@@ -140,7 +140,7 @@ function inkApply(c,pick,removeInk){
  var bad=links.filter(function(l){return !refOk(l.from)||!refOk(l.to)});if(bad.length)return Promise.reject(new Error((bad.length>1?'Links ':'Link ')+bad.map(function(l){return l.tag}).join(', ')+(bad.length>1?' point':' points')+' at a note you unticked. Tick it, or untick the link.'));
  var msg='Added '+notes.length+' note'+(notes.length===1?'':'s')+' and '+links.length+' link'+(links.length===1?'':'s')+' from the drawing.';
  return elRun(function(){var ops=[];
-  notes.forEach(function(x){var w=Math.max(MINW.note,Math.min(420,Math.round(x.b.w))),o={topic:topic,type:'note',container:c.cid,uid:S.me||'',text:x.text,x:Math.max(0,Math.round(x.b.x)),y:Math.max(0,Math.round(x.b.y)),w:w,by:'you',fromInk:x.ids.slice(0,200),createdAt:t0};
+  notes.forEach(function(x){var w=Math.max(MINW.note,Math.min(420,Math.round(x.b.w))),o={topic:topic,type:'note',container:c.cid,uid:S.me||'',text:x.text,x:Math.round(x.b.x),y:Math.round(x.b.y),w:w,by:'you',fromInk:x.ids.slice(0,200),createdAt:t0};
    if(x.tag.charAt(0)==='B')o.h=Math.max(MINH.note,Math.round(x.b.h));ops.push(elAdd(ids[x.tag],o))});
   links.forEach(function(x){ops.push(elAdd(uid(),{topic:topic,type:'link',container:c.cid,from:refId(x.from),to:refId(x.to),label:x.text,by:'you',fromInk:x.ids.slice(0,200),createdAt:t0}))});
   if(removeInk){var used={};pick.forEach(function(x){x.ids.forEach(function(i){used[i]=1})});inksIn(c).filter(function(e){return used[e.id]}).forEach(function(r){ops.push(elDel(r))})}

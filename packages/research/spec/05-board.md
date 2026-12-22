@@ -27,7 +27,7 @@ covers: "The interactive canvas: notes, links, groups, tidy, follow mode, box si
 
 ## View controls
 
-- **Toolbar** above the board: Select, Lasso, Pan, Zoom out, the zoom level, Zoom in, Fit, 100% and Minimise. Zoom steps: 25, 33, 50, 67, 80, 100, 125, 150 and 200%. Fit shows every box. Minimise folds the bar to one button; the choice is a user setting (`boardBar`).
+- **Toolbar** above the board: Select, Lasso, Pan, Zoom out, the zoom level, Zoom in, Fit, 100% and Minimise. Zoom steps: 10, 25, 33, 50, 67, 80, 100, 125, 150, 200, 300 and 400%. Fit shows every box. Minimise folds the bar to one button; the choice is a user setting (`boardBar`).
 - **Select** (default tool): dragging on empty space picks every box the rectangle touches. **Lasso**: drawing around boxes picks every box whose centre is inside the shape. Shift, Cmd or Ctrl adds to what is already picked. Shift-click still picks one box at a time. The freehand pointer capture (`freehand()`) is shared with freehand drawing.
 - **Pan**: dragging moves the view around the board.
 - **Hide**: with boxes picked, Hide takes them out of your own view of that board; links to them are hidden too. "N hidden, show" brings them all back; Undo works right after. Nothing is deleted and other people still see them. Saved per person and per board in user settings (`boardView`).
