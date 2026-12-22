@@ -13,13 +13,14 @@ import { withLayers } from '../../sketch-board-layers.ts';
 import { marksOver, sketchMarks, sketchSvg } from '../../sketch-marks.ts';
 import { drawnItem, drawnOn } from '../../sketch-edit.ts';
 import type { NewSketchItem, SketchChange } from '../../sketch-edit.ts';
-import type { Sketch, SketchKind, SketchShape } from '../../sketch.ts';
+import type { Sketch } from '../../sketch.ts';
 import type { Palette } from '../../palette.ts';
 import type { MarkPoint } from '../../plugin-diagrams.ts';
 import { marksBounds, type DrawMark } from '../../drawing-marks.ts';
 import { ownChild, partOf, sketchPreview } from './sketch-preview.ts';
 import type { Drawn } from '@thoughtknot/core';
 import { tellChanged } from './focus-marks.ts';
+import { TOOLS, type Tool } from './sketch-tool-list';
 import { button } from '../button.ts';
 import type { Taps } from './taps';
 import type { ViewOptions } from './view-options';
@@ -55,19 +56,12 @@ export interface SketchCard {
   taps: Taps;
   zoom: () => Zoom;
   readOnly: () => boolean;
+  /** The bar's More list on a phone: Draw waits there while nothing is drawn. */
+  more: HTMLElement | null;
   /** The card's details, for the thing selected there: a drawing made by keyboard goes on it. */
   details: () => { selectedKey(): string | null };
 }
 
-type Tool = 'pen' | 'box' | 'ellipse' | 'line' | 'arrow' | 'note';
-const TOOLS: [Tool, string, { kind: SketchKind; shape?: SketchShape }][] = [
-  ['pen', 'pencil', { kind: 'Ink' }],
-  ['box', 'square', { kind: 'Shape', shape: 'box' }],
-  ['ellipse', 'circle', { kind: 'Shape', shape: 'ellipse' }],
-  ['line', 'minus', { kind: 'Shape', shape: 'line' }],
-  ['arrow', 'move-up-right', { kind: 'Shape', shape: 'arrow' }],
-  ['note', 'sticky-note', { kind: 'Text' }],
-];
 const SVG = 'http://www.w3.org/2000/svg';
 /** How far, in screen pixels, a press may move and still be a tap. */
 const SLOP_PX = 10;
@@ -97,8 +91,11 @@ export class SketchTool {
 
   private readonly card: SketchCard;
 
+  private readonly row: HTMLElement;
+
   constructor(parent: HTMLElement, card: SketchCard) {
     this.card = card;
+    this.row = parent;
     this.sketch = card.sketching.sketch;
     this.el = parent.createDiv({
       cls: 'thoughtknot-sketch-tools',
@@ -126,6 +123,9 @@ export class SketchTool {
     this.live = this.note = null;
     const writes = !this.card.readOnly();
     const some = !!this.all()?.items.length;
+    // with only Draw to offer, a phone keeps it in More, so the drawing keeps the room of a row (phone_drawing_first)
+    const home = this.tool || some ? this.row : (this.card.more ?? this.row);
+    if (this.el.parentElement !== home) home.appendChild(this.el);
     if (!this.tool) {
       if (writes) button(this.el, word('sketch.start'), 'pencil', () => this.choose('pen'), word('sketch.start'));
       if (some) {

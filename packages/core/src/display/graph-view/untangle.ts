@@ -25,7 +25,7 @@ import { renderFind } from './untangle-find';
 import { levelsOf } from './level-clouds-svg.ts';
 import { levelPath } from '../../detail-levels.ts';
 import type { FindRow } from './untangle-find';
-import { legendShown, renderLegend } from './untangle-legend';
+import { legendOut, legendShown, renderLegend } from './untangle-legend';
 import { askedOf, askPanelIn, untangledIn } from './untangle-ask.ts';
 import type { FilterAskHost, FilterAskPanel, ShownAsk } from './untangle-ask.ts';
 import type { LegendPanel } from './untangle-legend';
@@ -231,7 +231,7 @@ export class UntangleView {
 
   /** Opens or closes the legend panel (the bar's button). */
   toggleLegend(b: HTMLElement): void {
-    legendShown(this.legend.el, this.legend.el.hidden !== false);
+    legendShown(this.legend.el, legendOut(this.legend.el));
     if (!this.legend.el.hidden) this.ask();
     b.setAttribute('aria-expanded', String(!this.legend.el.hidden));
   }
