@@ -141,6 +141,38 @@ const LINKS = ['a1 a3', 'a2 a3', 'a1 b1', 'a2 b1', 'b1 b2'];
   );
   console.log('links still', (await rels()).length);
 
+  // ink that joins two elements is suggested first, once per pair, and the ink views keep the answer
+  await p.evaluate(() => {
+    let ink = [
+      { id: 'k1', a: 'a4', b: 'b2', arrow: 'to', why: '', ink: ['s1'] },
+      { id: 'k2', a: 'a1', b: 'a2', arrow: 'none', why: 'You drew one ring round these.', ink: ['s2'] },
+    ];
+    window.__told = [];
+    const answer = (what) => async (id, why) => {
+      const was = ink;
+      window.__told.push([what, id, why]);
+      ink = ink.filter((x) => x.id !== id);
+      return { undo: () => (ink = was) };
+    };
+    window.inkImplied = () => ink;
+    window.inkImpliedAccept = answer('accept');
+    window.inkImpliedDrop = answer('drop');
+    __emit('items');
+  });
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.gr-sug li[data-sug="ink:k1"]');
+  await settle(p);
+  const keys = () => p.$$eval('.gr-sug li[data-sug]', (x) => x.map((e) => e.getAttribute('data-sug')));
+  const inked = '.gr-sug li[data-sug="ink:k1"] ';
+  console.log('ink first', JSON.stringify(await keys()));
+  console.log('ink says', JSON.stringify(await all(inked + '.ctx-link > p')));
+  await press(inked + 'button:text-is("Turn down")');
+  console.log('ink down', await text('#toast'), JSON.stringify(await keys()));
+  await press('#toast button:text-is("Undo")');
+  console.log('ink back', JSON.stringify(await keys()));
+  await press(inked + 'button:text-is("Accept")');
+  console.log('ink told', JSON.stringify(await p.evaluate(() => __told)));
+
   await p.setViewportSize({ width: 390, height: 844 });
   await settle(p);
   console.log('phone: extra width', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));

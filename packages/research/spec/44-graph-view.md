@@ -81,10 +81,12 @@ Four steps change how much Graph shows. From left to right they are:
 
 ## Suggested links
 
-A suggestion is a pair of items that nothing links yet. Nothing is linked until a person accepts.
+A suggestion is a pair of elements that nothing links yet. Nothing is linked until a person accepts.
 
 - **Where they come from.** The app works most of them out itself (spec/27). Two items share links but have none between
   them, or they sit apart and share words few others use. Each item keeps the two closest to it.
+- **Ink can suggest one too.** Ink drawn from one element to another shows here as a suggested link, between items or
+  notes. It says which way it was drawn. Accept makes the person's own link. Turn down leaves the ink as it is.
 - **Ask Claude to look harder** sends the items shown, and the reasons a person gave before. It adds up to ten pairs. An
   item held back from Obsidian is never sent.
 - **On the map** they are amber and dashed. A highway shows how many it carries as +N. A group's name says how many are

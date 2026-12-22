@@ -75,7 +75,7 @@ function grSugModel(M) {
     by = {};
   M.sug = st.quiet
     ? []
-    : grSuggestAll().filter(function (s) {
+    : grInkFirst(grSuggestAll()).filter(function (s) {
         return M.G.of[s.a] && M.G.of[s.b];
       });
   M.roads.forEach(function (r) {
@@ -189,8 +189,8 @@ function grSugDrop(x) {
 function grSugCard(v, x) {
   var M = v.M;
   return linkSuggestion({
-    a: itemById(x.a),
-    b: itemById(x.b),
+    a: grSugItem(M, x.a),
+    b: grSugItem(M, x.b),
     whereA: 'In ' + M.by[M.G.of[x.a]].name,
     whereB: 'In ' + M.by[M.G.of[x.b]].name,
     key: x.key,
@@ -198,19 +198,21 @@ function grSugCard(v, x) {
     sure: x.sure,
     evidence: x.evidence,
     about: 'A link suggested by ' + x.from,
-    effect: 'the two are linked as "relates to", as your own link. You can then say more about it, and undo it.',
+    effect: x.ink
+      ? grInkEffect(M, x)
+      : 'the two are linked as "relates to", as your own link. You can then say more about it, and undo it.',
     acts: [
       {
         label: 'Accept',
         cls: 'primary',
         run: function (why) {
-          return grSugAccept(v, x, why);
+          return (x.ink ? grInkAccept : grSugAccept)(v, x, why);
         },
       },
       {
         label: 'Turn down',
-        run: function () {
-          return grSugDrop(x);
+        run: function (why) {
+          return x.ink ? grInkDrop(v, x, why) : grSugDrop(x);
         },
       },
     ],

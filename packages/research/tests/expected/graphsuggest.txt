@@ -13,5 +13,10 @@ asked true | held sent false | direction told true
 from Claude ["Why it is suggested: A restore needs access.","How sure: Claude’s own judgement. Nobody has checked it.","If you accept: the two are linked as \"relates to\", as your own link. You can then say more about it, and undo it."]
 kept as [["bridge","b:a1|b2","new","claude"]]
 links still 5
+ink first ["ink:k1","ink:k2","b:a1|b2","b:a3|b1","b:a1|a4"]
+ink says ["Why it is suggested: Your ink joins these two.","How sure: It is your own ink. Graph only reads what it seems to mean.","If you accept: the two are linked, as your own link. It points from Door locks to Restore test, as you drew it. You can undo it."]
+ink down Turned down. Your ink stays as it is.Undo ["ink:k2","b:a1|b2","b:a3|b1","b:a1|a4"]
+ink back ["ink:k1","ink:k2","b:a1|b2","b:a3|b1","b:a1|a4"]
+ink told [["drop","k1",""],["accept","k1",""]]
 phone: extra width 0
 errors none
