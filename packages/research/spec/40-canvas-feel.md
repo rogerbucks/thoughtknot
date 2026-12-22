@@ -5,7 +5,8 @@ covers: "How the canvas feels to use: boxes stay where they are dropped, picked 
 # 40. Canvas feel
 
 The canvas answers at once and does what a person who knows other whiteboards expects. This area adds to Board
-behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interface.md)). It changes none of them.
+behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interface.md)). It changes only
+what the right button does.
 
 ## Standards that apply
 
@@ -13,6 +14,8 @@ behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interfac
 - WCAG 2.2, 2.5.8 Target Size (Minimum): the sign's buttons are at least 44 by 44 pixels.
 - Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete, Escape, Undo and Redo. Exceptions:
   none.
+- A right click that opens a menu at once is a platform convention too (Windows, macOS). Exception: on a canvas the owner
+  chose a long click, so that the drag is free for the other tool.
 - Zoom at the pointer, Space and a drag, Shift+1 and Shift+2 follow common design-tool practice too.
 - Ctrl+D or ⌘D for a copy follows common design-tool practice, not a formal standard.
 
@@ -27,6 +30,14 @@ behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interfac
 ## Links follow
 
 Links stay joined to a box, and to a group, while it is dragged or resized.
+
+## The middle of a gap
+
+- **A dragged box snaps to the middle of the gap between two neighbours.** A parent then sits centred above two children.
+  It works for two boxes side by side, and for two boxes in a column.
+- A dashed line shows the middle, and a bar shows the gap.
+- A box that stands in the gap splits it, and each part has its own middle.
+- Ctrl or ⌘ places a box exactly, as with the other magnets ([05](05-board.md)).
 
 ## Several boxes as one
 
@@ -72,6 +83,22 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   a drag on it goes there.
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
 - While a note is open for typing, the canvas can move but not zoom, and these keys type.
+
+## The right button
+
+| Action                             | Result                                                                     |
+| ---------------------------------- | -------------------------------------------------------------------------- |
+| Hold it still for half a second    | The menu for what is under the pointer opens                               |
+| Drag, with Select or Lasso on      | The canvas moves                                                           |
+| Drag, with Pan on                  | Boxes are picked in a rectangle. With Shift they join what is picked       |
+| A quick right click                | Nothing                                                                    |
+| Ctrl and a click on a Mac trackpad | The menu opens at once. Ctrl and a right click does the same on a computer |
+
+- A right drag may start on a note, and never moves that note. The chosen tool stays on.
+- The Menu key and Shift+F10 open the menu of the selected box, or of the canvas when nothing is selected.
+- Beside a note being typed in, a right press saves the note and does nothing else. In the text, the browser's own menu
+  opens.
+- Outside a canvas, a right click opens the menu at once, as before.
 
 ## Adding ideas fast
 
