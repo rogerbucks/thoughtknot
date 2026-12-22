@@ -52,4 +52,15 @@ describe('the workflow that flags a stuck auto-merge pull request', () => {
       'a push with the workflow token starts no check, so it never updates the branch itself',
     );
   });
+
+  test('carries on past a locked pull request, whose comment is refused, so the ones after it are still flagged', () => {
+    const posts = runCommands(text)
+      .join('\n')
+      .split('\n')
+      .filter((l) => /issues\/\$n\/comments/.test(l))
+      .map((l) => l.trim());
+    assert.equal(posts.length, 2);
+    for (const l of posts)
+      assert.match(l, /\|\| echo "::warning::#\$n is locked, so it is labelled without a comment"$/);
+  });
 });

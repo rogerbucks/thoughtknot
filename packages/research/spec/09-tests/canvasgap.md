@@ -2,3 +2,4 @@
 - A bar shows the gap
 - Ctrl places it exactly
 - A box in the gap takes that middle away, and the two smaller gaps have their own
+- In a small gap the middle wins over the edges, and its bar shows even when another box lines up with the same place

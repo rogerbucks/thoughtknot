@@ -2,3 +2,5 @@
 - Held still, the right button opens the menu, on a note and on empty space; a quick right click does nothing
 - With Ctrl, and from the keyboard, the menu opens at once
 - A right drag never moves a note, and the chosen tool stays on
+- A drag that starts after the menu has opened closes the menu and still moves the canvas, or the note with the main button
+- The main button held still opens the menu and adds no note
