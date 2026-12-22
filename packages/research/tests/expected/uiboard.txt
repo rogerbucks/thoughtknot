@@ -30,7 +30,7 @@ menu buttons name their shortcut Note (N)
 dragging the link dot onto a note links them true
 the Delete key deletes the selected note true
 Ctrl+Z undoes it true
-right-click opens the tool ring 8
+a long right-click opens the tool ring 8
 Pointer offers Select, Pan, Lasso
 the chosen mode becomes the button Pointer: Lasso
 T opens Tools in one row 1

@@ -34,7 +34,7 @@ A side bar (Navigator) shows on wide screens and as a drawer on narrow ones: fil
 
 **Focus.** Every container on a page has a Focus button. Focus shows that container alone in the main area with a Back to page button, its Show as choice, Export, Comments and Edit. The address records it (`-f<container>`), so browser Back leaves Focus and Forward returns. Clicking a container in the side bar tree opens it focused. Inline editing on the page keeps working without Focus.
 
-**Context menu.** A menu of actions that fit what was pressed opens on right-click. On touch, a long-press of about half a second opens it. Lifting the finger then opens nothing else, however long it was held. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
+**Context menu.** A menu of actions that fit what was pressed opens on right-click. On a canvas the right button is held for it ([40](40-canvas-feel.md)). On touch, a long-press of about half a second opens it. Lifting the finger then opens nothing else, however long it was held. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
 
 A box offers edit, connect, pick, comments, hide for me and copy text. A note can also be deleted. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
 

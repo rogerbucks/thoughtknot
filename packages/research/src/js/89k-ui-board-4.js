@@ -145,7 +145,7 @@ function uiGuide() {
       ),
       h('p', {
         class: 'small mute',
-        text: 'Each gesture has a button too: the note menu, Tools and Menu. On a computer, click is a tap and right-click is a long-press.',
+        text: 'Each gesture has a button too: the note menu, Tools and Menu. On a computer, click is a tap and holding the right button is a long-press.',
       }),
     ),
   );
