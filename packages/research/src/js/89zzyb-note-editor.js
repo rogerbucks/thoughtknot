@@ -1,5 +1,5 @@
-/* A new note opens in the editor (spec/47): the cursor is in the words, and an empty sketch under them is ready for a
-   pen or a finger. It is the note's details, set out for a start. What is empty is never saved. */
+/* A new note opens in the editor (spec/47). The cursor is in the words. An empty sketch under them is ready for a pen
+   or a finger. It is the note's details, set out for a start. What is empty is never saved. */
 function nnOpen(id, c) {
   openNoteAt(id);
   if (!npOn() || NP.id !== id) return;

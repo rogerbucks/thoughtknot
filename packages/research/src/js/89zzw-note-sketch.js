@@ -304,8 +304,8 @@ function skRubStart(w) {
   };
 }
 
-/* a new sketch opens ready to draw on, and is kept once it has a stroke */
-/* high is its height as a part of its width */
+/* A new sketch opens ready to draw on. It is kept once it has a stroke. */
+/* High is its height as a part of its width. */
 function skNew(id, high) {
   var d = { id: cardNewId(pzBody(id)), t: 'sketch', at: now(), h: high || SK.h, s: [] },
     q = typeof voCue === 'function' ? voCue(id) : null;
