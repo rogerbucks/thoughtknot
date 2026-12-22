@@ -60,6 +60,7 @@ function npWords(n) {
     w.el.replaceChildren(w.R.wrap);
   };
   w.key = function (e) {
+    if (NP.fresh && nnKey(e)) return true;
     if (e.key === 'Escape') {
       e.preventDefault();
       if (w.dirty()) npSay('The old words are back.');
@@ -93,6 +94,12 @@ function npWords(n) {
     w.was = text;
     w.R.base = text;
     w.busy = true;
+    /* a new note shows its words on the canvas while they are being saved */
+    var o = nnOwn(w.id);
+    if (o && !o.saving) {
+      o.due = true;
+      o.rec.text = text;
+    }
     /* pieces added now wait for the words, and the words for the pieces before them */
     var job = PZ.chain
       .then(function () {
@@ -115,8 +122,7 @@ function npWords(n) {
         w.R.base = was;
         handleErr(e);
         npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
-        /* the note is closed and was never saved: a window gives the words back */
-        if (!npOn() && nnOwn(w.id)) cvLost(nnOwn(w.id), text);
+        if (o) nnFailed(w.id, was, text);
       })
       .then(function () {
         w.busy = false;

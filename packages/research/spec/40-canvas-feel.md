@@ -171,7 +171,7 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   nothing.
 - **A click on empty canvas adds nothing.** It only clears what is selected. A tap on a phone does the
   same. There, Note comes first in Tools, and is in the ring a long press opens.
-- **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
+- **A new note opens for typing and drawing at once**, in the editor ([47](47-note-pieces.md)). It waits for no save. It is saved with its words when the typing ends, as one
   change with one Undo. A note left without a word is never saved, unless it holds a piece ([47](47-note-pieces.md)).
 - **A save that fails gives the words back.** A window shows them, with Save again.
 - **The link dot makes the next note.** A tap on it opens a new note beside the first, already linked. A drag to empty

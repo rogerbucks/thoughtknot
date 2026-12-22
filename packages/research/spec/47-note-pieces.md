@@ -20,16 +20,23 @@ or a file.
 
 ## From the first moment
 
-- **Typing comes first.** A note on the canvas opens for typing, as before. Above the words are Talk, Photo, Timeline,
-  Sketch, Format and More. It is the same for a new note and for one that is opened again there.
-- **One press starts a tool.** It opens the note's details ([46](46-note-details.md)) with that tool started and the
-  words typed so far. More opens them with nothing started. Format shows the formatting buttons.
+- **A new note opens in the editor.** The cursor is in the words, and an empty sketch under them is ready. Typing and
+  drawing both start at once, with no button first. Talk, Photo or file, Timeline, Sketch and Format are above the words.
+- **The editor leaves the canvas in view** beside it on a computer. On a phone it fills the screen, and the
+  words and the sketch are above the keyboard.
+- **A finger on the sketch draws**, as a pen and a mouse do. Outside it, a finger scrolls the note. Nothing on the screen moves
+  while someone draws: pen tools, messages and arriving words come in below.
+- **Several in a row.** Next note, or Ctrl or Cmd+Shift+Enter, saves this one and opens another just under it. Escape,
+  Ctrl or Cmd+Enter, and a click on the canvas keep the words and close.
+- **On the canvas itself.** Edit on a note that holds only words types in place, with the same tools above the words. One
+  press opens the note's details ([46](46-note-details.md)) with that tool started and the words typed so far. More opens
+  them with nothing started. A note that holds pieces opens in its details. A shape is always typed in place.
 - **A note may have no words.** It then needs at least one piece. On the canvas and in lists it goes by its first
   piece: the words said, or the name of the picture or file.
 - **Must: nothing empty is saved.** A new note is saved with the first thing it holds, as one change with one Undo.
   Closed with nothing in it, it is gone. Its tags and pages show once it is saved.
-- **Must: no words are lost.** When the save fails, the words stay in the note's details. When those are closed too, a
-  window gives the words back.
+- **Must: no words are lost.** When the save fails, the words stay in the note. When it is closed too, or the next note
+  is open, a window gives the words back.
 - **With no dictation**, Talk on a new note puts the cursor in the words, ready for the keyboard's own microphone.
 
 ## Talking
@@ -84,6 +91,7 @@ or a file.
   canvas uses. The eraser takes away only what it touches.
 - **Taller** gives more room. **Done** puts the tools away, so a finger scrolls the note again. Draw brings them back.
 - **Any size.** Points are kept as parts of the width, so a sketch looks the same on a phone and in the Document view.
+- **Its moment.** A sketch that was ready from the start counts from its first stroke.
 - **Replay.** Each stroke keeps when it was drawn, and its second in a timeline that is running. A replay draws the
   sketch again in that order.
 - **Claude can look.** Filling in the details sends Claude the sketch as a picture, only when asked.

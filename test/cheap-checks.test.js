@@ -352,6 +352,7 @@ describe('running only the tests a change touches', () => {
     'test/cheap-checks.test.js',
     'test/policy.test.js',
     'test/requirements.test.js',
+    'packages/core/test/layout-gate.test.js',
     'test/github-project.test.js',
     'test/test-vault.test.js',
     'CONTRIBUTING.md',
@@ -409,6 +410,8 @@ describe('running only the tests a change touches', () => {
       ['requirements/editor/81-the-research-app-thoughtknot-inside-claude.md', ['test/requirements.test.js']],
       ['scripts/check-requirements.mjs', ['test/requirements.test.js']],
       ['requirements/workstreams.json', ['test/github-project.test.js']],
+      ['requirements/architecture.gql', ['packages/core/test/layout-gate.test.js', 'test/requirements.test.js']],
+      ['requirements/ethos.gql', ['packages/core/test/layout-gate.test.js', 'test/requirements.test.js']],
     ])
       only(changed, expected);
   });
