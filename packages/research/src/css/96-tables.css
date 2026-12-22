@@ -1,0 +1,49 @@
+/* the table editor: a real table that scrolls sideways when wide */
+.tkTableScroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.tktable {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.tktable caption {
+  text-align: start;
+  font-weight: 600;
+  padding: 4px 0 8px;
+}
+.tktable th,
+.tktable td {
+  border: 1px solid var(--tk-border);
+  padding: 0;
+  text-align: start;
+}
+.tktable thead th {
+  background: var(--tk-sunken);
+  padding: 6px 8px;
+  font-weight: 600;
+}
+.tktable tbody th {
+  background: var(--tk-sunken);
+}
+.tktable input,
+.tktable select {
+  width: 100%;
+  min-width: 8em;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--tk-ink);
+  padding: 4px 8px;
+  font: inherit;
+}
+.tktable input[type='checkbox'] {
+  min-width: 0;
+  width: auto;
+  margin: 8px;
+}
+.tktable input:focus-visible,
+.tktable select:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: -2px;
+}

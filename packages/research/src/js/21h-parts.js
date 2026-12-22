@@ -158,53 +158,33 @@ function elmSetParent(id, parentId) {
   return gw.patch(c, id, f, { by: 'you', why: parentId ? 'Put inside' : 'Take out' });
 }
 /* a new part of the same kind as its parent, or a note when the parent has no kind */
-function elmAddPart(parentId, text) {
+function elmAddPart(parentId, text, more) {
   var par = partRec(parentId);
   if (!par) return Promise.reject(new Error('That element is gone.'));
   var id = uid(),
     at = elmKids(parentId).length,
-    how = { by: 'you', why: 'Add a part' };
-  if (recNow('items', parentId))
-    return gw
-      .put(
-        'items',
-        id,
-        {
+    item = !!recNow('items', parentId),
+    rec = item
+      ? {
           topic: par.topic,
           kind: par.kind,
           ref: elmRef(par.topic, par.kind),
           name: String(text || 'New part').slice(0, 300),
           status: 'not checked',
-          parent: parentId,
-          at: at,
-          createdAt: now(),
-        },
-        how,
-      )
-      .then(function () {
-        return id;
-      });
-  return gw
-    .put(
-      'boardels',
-      id,
-      {
-        topic: par.topic,
-        type: 'note',
-        container: par.container || 'main',
-        text: String(text || 'New part'),
-        x: (par.x || 0) + 20,
-        y: (par.y || 0) + 80 + at * 40,
-        parent: parentId,
-        at: at,
-        by: 'you',
-        createdAt: now(),
-      },
-      how,
-    )
-    .then(function () {
-      return id;
-    });
+        }
+      : {
+          topic: par.topic,
+          type: 'note',
+          container: par.container || 'main',
+          text: String(text || 'New part'),
+          x: (par.x || 0) + 20,
+          y: (par.y || 0) + 80 + at * 40,
+          by: 'you',
+        };
+  Object.assign(rec, { parent: parentId, at: at, createdAt: now() }, more || {});
+  return gw.put(item ? 'items' : 'boardels', id, rec, { by: 'you', why: 'Add a part' }).then(function () {
+    return id;
+  });
 }
 
 if (window.__calls && window.__store)

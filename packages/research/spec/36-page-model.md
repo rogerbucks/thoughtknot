@@ -49,6 +49,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
   in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
   keeps its own trust label, so confirming a parent never confirms its parts.
+- **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
+  value per column. The header row names the columns; an optional header column names each row. Both are real
+  table headers. Merged cells and formulas are left out on purpose.
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.
