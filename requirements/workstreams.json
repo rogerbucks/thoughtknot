@@ -1810,5 +1810,10 @@
       "ci_runs_what_changed",
       "requirements_split_by_section"
     ]
+  },
+  "OB1": {
+    "title": "Obsidian on a phone: the drawing first",
+    "size": "S",
+    "requirements": ["phone_drawing_first", "type_rail"]
   }
 }

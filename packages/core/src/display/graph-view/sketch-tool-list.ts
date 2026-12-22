@@ -1,4 +1,4 @@
-// The drawing tools a card offers, in order (spec §70): each with its icon and the kind of drawing it makes.
+// The drawing tools a card offers, in order (ES§70): each with its icon and the kind of drawing it makes.
 import type { SketchKind, SketchShape } from '../../sketch.ts';
 
 /** A drawing tool, by its name. */

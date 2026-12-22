@@ -20,7 +20,7 @@ import { marksBounds, type DrawMark } from '../../drawing-marks.ts';
 import { ownChild, partOf, sketchPreview } from './sketch-preview.ts';
 import type { Drawn } from '@thoughtknot/core';
 import { tellChanged } from './focus-marks.ts';
-import { TOOLS, type Tool } from './sketch-tool-list';
+import { TOOLS, type Tool } from './sketch-tool-list.ts';
 import { button } from '../button.ts';
 import type { Taps } from './taps';
 import type { ViewOptions } from './view-options';
