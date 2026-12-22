@@ -121,7 +121,7 @@ VIEWS.settings=function(){
   row('Canvas minimap',chk(userSet('minimap'),function(v){return saveUser({minimap:v})}))));
  if(T)root.append(sec('Workspace settings: '+T.name,h('p',{class:'sowhat',text:'These belong to this workspace and travel with it when it is shared, split or merged.'}),
   row('Open questions at most',num(wsSet('cap'),1,12,function(n){return saveWs({cap:n})}),'The standard caps the queue at 12. You can set it lower, not higher.'),
-  row('As-of date goes stale after (days)',num(wsSet('freshDays'),1,365,function(n){return saveWs({freshDays:n})}),'Used by the sharing gate.'),
+  row('As-of date goes stale after (days)',num(wsSet('freshDays'),1,365,function(n){return saveWs({freshDays:n})}),'Used by "Ready to share?".'),
   row('Claude follows this canvas',sel(wsSet('watch'),[['','Use my setting'],['on','On'],['off','Off']],function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveWs({watch:v})})),
   row('Show comments as',sel(wsSet('cmDisplay'),CMMODES,function(v){return saveWs({cmDisplay:v})}),'An icon, a title link or a card. A page or a single comment can choose its own.'),
   row('Name and scope',btn('Edit workspace',editTopic))));

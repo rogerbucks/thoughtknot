@@ -174,10 +174,12 @@ function vhTools(){return [{name:'get_vocabulary_health',description:'Run the vo
 regTool(function(){return vhTools()});
 CHAT_PRE+=' To improve the vocabularies, call get_vocabulary_health and propose fixes with propose_vocabulary_fix; you never apply them.';
 function askFixes(t){t=t||T;var b=vhBrief(t);if(!b.findings.length){toast('Nothing to fix.');return Promise.resolve()}
- var prompt='You review a workspace\'s vocabularies (W3C SKOS, ISO 704). Here is its vocabulary health check as JSON:\n'+JSON.stringify(b)+'\nPropose at most 12 fixes for the most important findings. '+VH_HOW+' Do not invent definitions for standards you cannot quote; leave definition empty instead. Answer only JSON: {"fixes":[{"type":"...","why":"..."}]}';
+ var prompt='You review a workspace\'s vocabularies (W3C SKOS, ISO 704). Here is its vocabulary health check as JSON:\n'+JSON.stringify(b)+'\nPropose at most 12 fixes for the most important findings. '+VH_HOW+sayBrief()+'\nDo not invent definitions for standards you cannot quote; leave definition empty instead. Answer only JSON: {"fixes":[{"type":"...","why":"..."}]}';
  return ask(prompt,{cache:false}).then(function(r){var list=r.data&&Array.isArray(r.data.fixes)?r.data.fixes.slice(0,12):[];return asSrc('ai',function(){return proposeFixes(list,'claude',t)})})
   .then(function(r){toast(r&&r.added?'Claude proposed '+r.added+' fix'+(r.added===1?'':'es')+'. Confirm the ones you agree with.':'Claude proposed no new fixes.')})}
 /* ---- the panel ---- */
+/* the concepts or items a fix or a finding is about */
+function vhAbout(x){return (x.ids||[x.concept,x.keep,x.drop].concat(x.items||[])).map(conceptById).filter(Boolean)}
 function healthPanel(){if(!T)return;var r=vocabHealth(T),v=vhOf(T),re=function(){setTimeout(healthPanel,60)};
  var band=vhBand(r.score),sigs=VH_SIGS.map(function(s){return [s,r.findings.filter(function(f){return f.sig===s[0]})]}),clear=sigs.filter(function(x){return !x[1].length}).map(function(x){return x[0][1]});
  sigs=sigs.filter(function(x){return x[1].length});
@@ -187,13 +189,13 @@ function healthPanel(){if(!T)return;var r=vocabHealth(T),v=vhOf(T),re=function()
   r.vocabs.length?tbl(['Vocabulary','Score','Concepts'].concat(sigs.map(function(x){return x[0][1]})),r.vocabs.map(function(x){var b=vhBand(x.score);
    return h('tr',null,td(h('b',{text:x.name})),td(h('span',{class:'pill '+b[0],text:String(x.score)})),td(String(x.concepts)),sigs.map(function(y){return td(String(x.counts[y[0][0]]))}))})):null,
   v.fixes.length?h('div',null,h('h3',{text:'Proposed fixes ('+v.fixes.length+')'}),h('ul',{class:'vpick'},v.fixes.map(function(f){
-   return h('li',{'data-fix':f.type},h('div',null,h('b',{text:vhText(f)})),f.why?h('div',{class:'small',text:'Why: '+f.why}):null,h('div',{class:'small mute',text:(f.by==='claude'?'Claude':f.by==='check'?'The check':'You')+', not checked'}),
-    h('div',{class:'acts'},talkActs([{label:'Confirm',cls:'primary',run:guard(function(){return applyFix(f.id,T).then(re)})},{label:'Reject',run:guard(function(){return rejectFix(f.id,T).then(re)})}],function(){return {key:'fix'+f.id,title:vhText(f),about:'Proposed vocabulary fix, not checked',details:['Why: '+(f.why||'')]}})))}))):null,
+   return h('li',{'data-fix':f.type},h('div',null,h('b',{text:vhText(f)})),h('div',{class:'small'},h('strong',{text:'Why it is suggested: '}),f.why||'No reason was given.'),h('div',{class:'small mute',text:(f.by==='claude'?'Claude':f.by==='check'?'The check':'You')+', not checked'}),ctxRow(vhAbout(f)),
+    h('div',{class:'acts'},suggestActs('fix'+f.id,[{label:'Confirm',cls:'primary',run:function(){return applyFix(f.id,T).then(re)}},{label:'Reject',run:function(){return rejectFix(f.id,T).then(re)}}],function(){return {title:vhText(f),why:f.why,about:'Proposed vocabulary fix, not checked',items:vhAbout(f),details:['Why: '+(f.why||'')].concat(ctxAllFacts(vhAbout(f).slice(0,8)))}})))}))):null,
   sigs.map(function(x){var s=x[0],fs=x[1];return h('div',null,h('h3',{text:s[1]+' ('+fs.length+')'}),h('ul',{class:'vpick'},growList('health:'+s[0],fs,function(f){
-   return h('li',{'data-sig':f.sig},h('span',{text:f.text}),f.names?fullList('Not linked yet',h('ul',{class:'small'},growList('names:'+f.key,f.names,function(x){return h('li',{text:x})}))):null,f.growing?h('span',{class:'pill warn',text:'growing'}):null,h('div',{class:'acts'},
-    f.fix?btn('Suggest fix',guard(function(){return proposeFixes([vhFixArgs(f.fix)],'check',T).then(function(res){if(res.errors.length)toast(res.errors[0]);re()})})):null,
-    f.key.indexOf('cross:')===0&&typeof crosswalkPanel==='function'?btn('Crosswalk',function(){crosswalkPanel(f.vocab,f.also)}):null,f.act?btn(f.act.label,f.act.run):null,
-    btn('Dismiss',guard(function(){return dismissFinding(f.key,T).then(re)}))))})))}),
+   return h('li',{'data-sig':f.sig},h('span',{text:f.text}),f.names?fullList('Not linked yet',h('ul',{class:'small'},growList('names:'+f.key,f.names,function(x){return h('li',{text:x})}))):null,f.growing?h('span',{class:'pill warn',text:'growing'}):null,ctxRow(vhAbout(f)),h('div',{class:'acts'},suggestActs('vh'+f.key,[
+    f.fix?{label:'Suggest fix',run:function(){return proposeFixes([vhFixArgs(f.fix)],'check',T).then(function(res){if(res.errors.length)toast(res.errors[0]);re()})}}:null,
+    f.key.indexOf('cross:')===0&&typeof crosswalkPanel==='function'?{label:'Crosswalk',form:true,run:function(){crosswalkPanel(f.vocab,f.also)}}:null,f.act?{label:f.act.label,form:true,run:function(){return f.act.run()}}:null,
+    {label:'Dismiss',run:function(){return dismissFinding(f.key,T).then(re)}}].filter(Boolean),function(){return {title:f.text,about:'Vocabulary health: '+s[1],items:vhAbout(f),details:ctxAllFacts(vhAbout(f).slice(0,8))}})))})))}),
   clear.length?h('p',{class:'small mute',text:'Nothing found for: '+clear.join(', ')+'.'}):null,
   v.applied.length?h('details',null,h('summary',{text:'Applied fixes ('+v.applied.length+')'}),h('ul',{class:'vpick'},growList('applied',v.applied.slice().reverse(),function(a){return h('li',{class:'small',text:a.text+' \u2013 proposed by '+(a.by==='claude'?'Claude':a.by==='check'?'the check':'you')+', confirmed '+new Date(a.at).toISOString().slice(0,10)})}))):null))}
 /* the check's own suggestions name concepts by id, which vhFind accepts */

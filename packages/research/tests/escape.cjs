@@ -134,8 +134,7 @@ const fs = require('fs');
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.type === 'ink'));
   await settle(p);
   await esc();
-  console.log('Draw', await on('#tkPen'), '| asks', await p.$eval('#dlg h2', (e) => e.textContent));
-  await esc();
+  console.log('Draw', await on('#tkPen'), '| asks', await p.evaluate(() => !!document.querySelector('dialog[open]')));
   console.log(
     'the stroke is kept',
     await p.evaluate(() => Object.values(__store.boardels).filter((e) => e.type === 'ink').length),

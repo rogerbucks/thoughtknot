@@ -1,8 +1,8 @@
 ---
-covers: "Trust labels in practice, the research loop and the gate checks."
+covers: "Trust labels in practice, the research loop and the Ready to share? checks."
 ---
 
-# Research, trust and the sharing gate
+# Research, trust and Ready to share?
 
 ## 8. Research and trust
 
@@ -12,7 +12,9 @@ covers: "Trust labels in practice, the research loop and the gate checks."
 - **Review**: a hostile reader on the strongest tier reads the whole workspace. It gets the items, relationships, questions, comments, decisions, theses and assumptions, and the backlog. It also gets the links between notes, each end named by the note's own words. It looks in all of these before it calls something missing. A list too long to send is cut, with open and high-priority actions kept first. The review is told how many records were left out.
 - Sources record how they were found (search, confirmed, manual, linked).
 
-## 9. Gate checks
+## 9. Ready to share?
+
+The checks a workspace passes before it is shared. The Review and Overview views list them under this name.
 
 Blocking: no High-impact item still not checked; every official item names owner, version, date and source; as-of date set and under 30 days old; open questions at or under 12; no relationship label implies an order; every relationship joins two existing items; a review newer than the last change. Advisory: names first and codes after; no duplicate names. Each check links to the view that fixes it.
 
@@ -20,4 +22,4 @@ Blocking: no High-impact item still not checked; every official item names owner
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
-- No external standard covers the trust labels or the gate. They come from the research whiteboard standard (`standard/SKILL.md`, sections 5, 13, 14 and 15).
+- No external standard covers the trust labels or these checks. They come from the research whiteboard standard (`standard/SKILL.md`, sections 5, 13, 14 and 15).
