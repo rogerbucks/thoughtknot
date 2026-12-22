@@ -17,13 +17,13 @@ function lookupStd(it){
 /* the person copies the record into the element; trust stays as it was */
 function useStd(it){var s=it.std||{},f={};if(s.title)f.name=s.title;if(s.edition)f.version=s.edition;if(s.published)f.asOf=s.published;if(s.url)f.url=s.url;if(s.committee&&!it.owner)f.owner=s.committee;
  f.std=Object.assign({},s,{used:now()});return opsRun([opUpd('items',it,f)],'Standard details copied in')}
-function stdDiff(it){var s=it.std;if(!s)return [];var d=[];if(s.title&&s.title!==it.name)d.push('Title: '+s.title);if(s.edition&&s.edition!==it.version)d.push('Edition: '+s.edition);if(s.published&&s.published!==it.asOf)d.push('Date: '+s.published);return d}
+function stdDiff(it){var s=it.std;if(!s)return [];var d=[];if(s.title&&s.title!==it.name)d.push('Title: '+it.name+' \u2192 '+s.title);if(s.edition&&s.edition!==it.version)d.push('Edition: '+(it.version||'none')+' \u2192 '+s.edition);if(s.published&&s.published!==it.asOf)d.push('Date: '+(it.asOf||'none')+' \u2192 '+s.published);return d}
 function stdSec(){var its=stdItems();if(!its.length)return null;
  return sec('Standards',h('p',{class:'sowhat',text:'Check each standard against its publisher\'s record. '+STD_SVC}),
   tbl(['Standard','Publisher\'s record',''],its.map(function(it){var s=it.std,d=stdDiff(it);
    return h('tr',{'data-std':it.id},td(h('b',{text:it.code}),h('div',{class:'small',text:it.name+(it.version?' \u00b7 '+it.version:'')})),
     td(s?h('div',null,h('span',{class:'pill '+(s.status==='withdrawn'?'bad':s.status==='published'||s.status==='confirmed'?'ok':'todo'),text:s.status}),s.supersededBy?h('span',{class:'small',text:' replaced by '+s.supersededBy}):null,
       h('div',{class:'small mute',text:[s.committee,s.published].filter(Boolean).join(' \u00b7 ')}),d.length?h('div',{class:'small',text:'Differs. '+d.join('; ')}):null,s.url?ext(s.url,'Publisher\'s page'):null):h('span',{class:'mute',text:'Not looked up'})),
-    td(h('div',{class:'acts'},btn(s?'Look up again':'Look up',guard(function(){return lookupStd(it)})),s&&d.length&&!s.used?btn('Use these',guard(function(){return useStd(it)}),'primary'):null)))})))}
+    td(h('div',{class:'acts'},btn(s?'Look up again':'Look up',guard(function(){return lookupStd(it)})),s&&d.length&&!s.used?talkActs([{label:'Use these',cls:'primary',run:guard(function(){return useStd(it)})}],function(){return {key:'std'+it.id,title:'Use the publisher\'s details for '+nameCode(it)+'?',about:'Looked up by Claude, not checked',items:[it],details:d.concat('Status: '+s.status,s.supersededBy?'Replaced by: '+s.supersededBy:'','Publisher\'s page: '+(s.url||'none'),'Could not confirm: '+(s.note||'nothing noted'),ctxFacts(it))}}):null)))})))}
 var evidenceBase=VIEWS.evidence;
 VIEWS.evidence=function(){var root=evidenceBase.apply(this,arguments);if(!T)return root;var s=stdSec();if(s)root.append(s);return root};

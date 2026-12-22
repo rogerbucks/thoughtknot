@@ -132,7 +132,7 @@ function unzip(buf) {
     'clashes',
     JSON.stringify(
       await p.$$eval('section:has(h3:has-text("Clashes")) tbody tr', (r) =>
-        r.map((x) => x.innerText.split('\t').slice(0, 4)),
+        r.map((x) => [x.querySelector('.ctx-name strong').textContent].concat(x.innerText.split('\t').slice(1, 4))),
       ),
     ),
   );
@@ -159,7 +159,7 @@ function unzip(buf) {
 
   // The owner's rule: what came from Obsidian stays inside until the owner clears it.
   const held = () =>
-    p.$$eval('section:has(h2:text-is("From Obsidian: kept inside")) tbody tr b', (x) =>
+    p.$$eval('section:has(h2:text-is("From Obsidian: kept inside")) tbody tr .ctx-name strong', (x) =>
       x.map((b) => b.textContent).sort(),
     );
   console.log('held', JSON.stringify(await held()));
@@ -192,7 +192,7 @@ function unzip(buf) {
   await p.goto('file://' + OUT + '/index.html#feeds');
   await settle(p);
   await p.click(
-    'section:has(h2:text-is("From Obsidian: kept inside")) tr:has-text("Access control") button:text-is("Allow sharing")',
+    'section:has(h2:text-is("From Obsidian: kept inside")) tr:has(strong:text-is("Access control")) button:text-is("Allow sharing")',
   );
   await settle(p);
   console.log('held after clearing', JSON.stringify(await held()));

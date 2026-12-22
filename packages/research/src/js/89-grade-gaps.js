@@ -52,14 +52,17 @@ function counterSearch(it){EV.q='Evidence against or limits of: '+it.name+(it.co
 function gradeCell(it){var g=gradeOf(it),r=ruleGrade(it);
  return td(g?h('span',{class:'pill '+GRADE_PILL[g.level],text:g.level}):h('span',{class:'mute',text:'none'}),' ',g?h('span',{class:'small mute',text:g.by==='you'?'accepted':'proposed by '+(g.by==='claude'?'Claude':'the rules')}):null,
   h('div',{class:'small',text:g?g.why:'Rules say '+r.level+': '+r.why}))}
+/* each source behind an element, with what its weight depends on */
+function srcTexts(it){return srcsOf(it).map(function(s){return [s.title||s.url,s.owner,s.stype||s.ctype,s.published||s.date,s.retracted?'retracted':''].filter(Boolean).join(' \u00b7 ')})}
 function gradeSec(){if(!I.length)return null;
  return sec('Evidence grades',h('p',{class:'sowhat',text:'Strong, moderate, weak or unknown, from the sources behind each element. Proposals stay proposals until you accept them.'}),
   h('div',{class:'row'},btn('Propose from the rules',guard(proposeGrades)),btn('Ask Claude to grade',guard(claudeGrades))),
-  tbl(['Element','Grade',''],I.map(function(it){var g=gradeOf(it);return h('tr',{'data-gid':it.id},td(h('b',{text:it.name}),h('div',{class:'small mute',text:it.ref+' \u00b7 '+srcsOf(it).length+' sources'})),gradeCell(it),
-   td(h('div',{class:'acts'},g&&g.by!=='you'?btn('Accept',guard(function(){return acceptGrade(it)}),'primary'):null,btn('Find counter-evidence',function(){counterSearch(it)}))))})))}
+  tbl(['Element','Grade',''],I.map(function(it){var g=gradeOf(it);return h('tr',{'data-gid':it.id},td(h('b',{text:it.name}),h('div',{class:'small mute',text:it.ref+' \u00b7 '+srcsOf(it).length+' sources'}),g&&g.by!=='you'?ctxList(srcTexts(it),'Sources of '+it.name):null),gradeCell(it),
+   td(h('div',{class:'acts'},g&&g.by!=='you'?suggestActs('grade'+it.id,[{label:'Accept',cls:'primary',run:function(){return acceptGrade(it)}},{label:'Find counter-evidence',form:true,run:function(){counterSearch(it)}}],function(){return {why:g.why,title:'Is the evidence for '+it.name+' '+g.level+'?',about:'A proposed grade, not accepted yet',items:[it],details:['Why: '+g.why,'Rules say '+ruleGrade(it).level+': '+ruleGrade(it).why].concat(srcTexts(it),ctxFacts(it))}}):btn('Find counter-evidence',function(){counterSearch(it)}))))})))}
 function gapSec(){var gs=gapList();
  return sec('Gaps',h('p',{class:'sowhat',text:gs.length?gs.length+' gaps. Add one to .Plan to work on it.':'No gaps found.'}),
-  gs.length?h('ul',{class:'gaps'},gs.map(function(gp){return h('li',{'data-k':gp.k},h('span',{text:gp.text}),' ',btn('Add to .Plan',guard(function(){return gapPlan(gp)})))})):null)}
+  gs.length?h('ul',{class:'gaps'},gs.map(function(gp){return h('li',{'data-k':gp.k},h('span',{text:gp.text}),gp.item?h('span',{class:'small mute',text:' '+ctxWhat(gp.item)+(gp.item.definition?'. '+trunc(gp.item.definition,160):'')}):null,' ',
+   talkActs([{label:'Add to .Plan',run:guard(function(){return gapPlan(gp)})}],function(){return {title:gp.text,about:'A gap the page found',items:[gp.item].filter(Boolean),details:ctxFacts(gp.item)}}))})):null)}
 var evView=VIEWS.evidence;
 VIEWS.evidence=function(){var root=evView.apply(this,arguments);if(!T)return root;var g=gradeSec();if(g)root.append(g);root.append(gapSec());return root};
 if(window.__ev)Object.assign(window.__ev,{ruleGrade:ruleGrade,capGrade:capGrade,gapList:gapList});
