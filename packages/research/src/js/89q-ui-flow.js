@@ -85,6 +85,16 @@ function uiSignParts() {
         },
       ],
     ];
+  if (S.btool === 'lasso')
+    return [
+      'Lasso: draw around notes',
+      [
+        'Done',
+        function () {
+          S.btool = 'select';
+        },
+      ],
+    ];
   var clear = [
     'Clear',
     function () {
@@ -103,6 +113,13 @@ function uiSignParts() {
     ],
     clear,
   ];
+}
+function uiLassoOn() {
+  S.btool = 'lasso';
+  S.multi = [];
+  S.sel = '';
+  toast('Lasso: draw around the notes to pick them.');
+  render();
 }
 function uiSign() {
   var old = document.getElementById('tkSign'),
@@ -143,7 +160,7 @@ function uiLeave(from, to) {
   S.from = '';
   S.multi = [];
   S.ink = null;
-  if (uiPhone() && S.btool === 'pan') S.btool = 'select';
+  if (uiPhone() && (S.btool === 'pan' || S.btool === 'lasso')) S.btool = 'select';
   if (from[0] !== to[0]) askDrop();
 }
 function uiMoved() {
@@ -259,6 +276,8 @@ function uiInkTwo(e) {
   var drawn = draw;
   draw = function () {
     if (uiNew()) uiMoved();
+    /* on a phone Lasso is done once it has picked something, and a drag moves the board again */
+    if (uiNew() && uiPhone() && S.btool === 'lasso' && S.multi.length) S.btool = 'select';
     var r = drawn.apply(this, arguments);
     if (uiNew() && !S.dragging) uiDropGone();
     uiSign();

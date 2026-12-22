@@ -1,7 +1,7 @@
 /* ---------- interface board (spec/30) ---------- */
 /* Gestures, the element menu, rings, Delete with Undo, the context strip and Tools.
    Phone and tablet gestures: a tap on empty space makes a note. A tap on a note opens its menu. Drag a selected note's
-   dot to link it. Drag on empty space to lasso. Two fingers pan and zoom. A long-press opens a ring. A swipe down from
+   dot to link it. Drag on empty space to move the board. Two fingers pan and zoom. A long-press opens a ring. A swipe down from
    the board's top edge searches. Desktop: click is a tap, right-click a long-press, Space and drag pans. Every gesture
    also has a visible way in. */
 var UIB = { c: null, svg: null, touch: null, strip: null, ring: null, space: false, pts: new Map() };

@@ -119,6 +119,17 @@ function uiPanDown(g, e) {
   } catch (er) {}
   return true;
 }
+/* a one-finger drag on empty space that has just begun: the board follows from where the finger landed */
+function uiPanFrom(g, p, e) {
+  g.cam = uiCamStart(g, [p]);
+  if (!g.cam) return;
+  g.camId = e.pointerId;
+  g.cam.moved = true;
+  try {
+    g.svg.setPointerCapture(e.pointerId);
+  } catch (er) {}
+  uiCamMove(g, [{ x: e.clientX, y: e.clientY }]);
+}
 /* a second finger joins a one-finger pan: carry on from here with both */
 function uiPanJoin(g, e) {
   UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });

@@ -222,7 +222,10 @@ const fs = require('fs');
   await p.waitForSelector('#tkPal[open]');
   console.log('swipe down from the top opens search', true);
   await p.keyboard.press('Escape');
-  // drag on empty space: lasso
+  // Lasso, from Tools: a drag draws around the notes
+  await p.click('#tkToolsBtn');
+  await p.click('#tkStrip [aria-label="Lasso"]');
+  await settle(p);
   n2 = await at(p, '#view .drag[data-id="n1"]');
   await touch([
     { x: n2.left - 20, y: n2.top - 20 },

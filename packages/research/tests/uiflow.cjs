@@ -101,6 +101,11 @@ const fs = require('fs');
 
   await small();
   // ---------- pan ----------
+  const f0 = await note('n1');
+  await touch('touchStart', [[300, 560]]);
+  await slide(-50, 40, [[300, 560]]);
+  const f1 = await note('n1');
+  console.log('one finger on empty space moves the board', near([f0[0] - 50, f0[1] + 40], f1), await sign());
   const a0 = await note('n1');
   await two([150, 520], 60, 40);
   const a1 = await note('n1');
@@ -169,6 +174,8 @@ const fs = require('fs');
   await tap(EMPTY);
 
   // ---------- lasso ----------
+  await tool('Lasso');
+  console.log('sign:', await sign());
   const c1 = await note('n1'),
     c2 = await note('n2'),
     loop = [
