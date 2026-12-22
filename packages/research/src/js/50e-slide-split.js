@@ -135,7 +135,7 @@ function sldSmaller(p) {
     var cur = [];
     [].slice.call(n.childNodes).forEach(function (k) {
       if (k.nodeType !== 3) return cur.push(k.cloneNode(true));
-      k.textContent.split(/(?<=[.!?\u3002])\s+/).forEach(function (t, i) {
+      sldSentences(k.textContent).forEach(function (t, i) {
         if (i) {
           parts.push(make(cur));
           cur = [];
@@ -149,6 +149,10 @@ function sldSmaller(p) {
   return parts.map(function (x) {
     return { id: p.id, of: p.of, node: x };
   });
+}
+/* the sentences of a text; no lookbehind, which stops the app loading on an iPhone before iOS 16.4 */
+function sldSentences(t) {
+  return t.replace(/([.!?\u3002])\s+/g, '$1\n\n').split('\n\n');
 }
 /* puts a piece after the one before it: the same list, table or paragraph goes on, anything else is new */
 function sldJoin(last, p) {
