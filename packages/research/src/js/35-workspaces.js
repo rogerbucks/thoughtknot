@@ -48,8 +48,8 @@ function runOps(ops,label){
 function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse. */
  /* A failed step may still have been saved. Those are kept apart, in e.unsure, for the journal to look up. */
- var log=[],unsure=[];
- return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)},function(e){unsure.push(op);throw e})})
+ var log=[],unsure=[],jid=JR.cur;
+ return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)},function(e){unsure.push(op);throw e})},jid?function(){return jOurs(jid)}:null)
   .then(function(){return log},function(e){if(!e||typeof e!=='object')e=new Error(String(e));e.log=log;e.unsure=unsure;throw e});
 }
 /* provenance never blocks or breaks a change */
