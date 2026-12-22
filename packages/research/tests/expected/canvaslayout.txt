@@ -7,6 +7,8 @@ undone none / 40,80,340,240,-,640,80
 saved for the first page p1,canvas,boardels,a,140,160,you | second page false
 off the board none | on the board false
 Undo brings it back p1,canvas,items,i1,700,80,you | 700,80
+a note off the board none | kept true
+Undo brings it back p1,canvas,boardels,a,140,160,you | 140,160
 on the second page 40,80 | 340,240 | 640,80
 back on the first 140,160 | 340,240 | 700,80
 switched off 40,80 | 340,240 | 640,80

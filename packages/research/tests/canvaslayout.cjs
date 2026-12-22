@@ -144,6 +144,19 @@ const fs = require('fs');
   await settle(p);
   console.log('Undo brings it back', await lay('i1'), '|', await drawn('i1'));
 
+  // a note off the board too: its page place goes once, even where two helpers name it
+  await p.keyboard.press('Escape');
+  await p.mouse.click((await at('a', 50, 12)).x, (await at('a', 50, 12)).y);
+  await settle(p);
+  await p.keyboard.press('Delete');
+  await p.waitForFunction(() => !__store.layouts['lo-p1-canvas-a']);
+  await settle(p);
+  console.log('a note off the board', await lay('a'), '| kept', await p.evaluate(() => !!__store.boardels.a));
+  await p.keyboard.press('Control+z');
+  await p.waitForFunction(() => !!__store.layouts['lo-p1-canvas-a']);
+  await settle(p);
+  console.log('Undo brings it back', await lay('a'), '|', await drawn('a'));
+
   // the same board on another page keeps the board's places
   await open('p2');
   await settle(p);
