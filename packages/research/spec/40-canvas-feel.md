@@ -79,6 +79,9 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - **The view stays put.** A redraw, or a change by someone else, never moves what is on the screen. Each canvas opens
   where it was left. A new one opens at its first box.
 - **The dots belong to the canvas.** They move and zoom with it.
+- **The controls never cover each other.** The dock and the zoom share a line while both fit. With less room the zoom goes
+  one line up, and the minimap stays above it. The minimap steps aside when the sign for picked boxes needs its place.
+  A phone has no minimap.
 - **The minimap** shows every box, and a frame for the view. It sits above the zoom control on a computer. A press or
   a drag on it goes there.
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
