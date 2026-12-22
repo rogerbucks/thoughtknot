@@ -117,6 +117,7 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - With a mouse, an outline shows what a click would pick.
 - A note, picture or link comes before the group frame around it.
 - **A click on the same place again goes to what lies beneath,** and then round to the top one.
+  After Escape it starts from the top.
 - **A bar opens beside what was picked.** It holds the actions for that kind of object, and never lies on top of it.
   Escape, a drag or a click elsewhere puts it away. Details are one press away, and never open by themselves.
 

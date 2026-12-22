@@ -14,5 +14,6 @@ Delete removes a picked link Link deleted.Undo
 in a stack the top one is picked first: over
 a second click on the same place goes beneath: under
 and round again: g1
+after Escape it starts from the top: over
 inside a group, a note near the click comes before the frame: under
 errors none
