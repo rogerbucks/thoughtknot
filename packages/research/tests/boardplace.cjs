@@ -91,8 +91,9 @@ const fs = require('fs');
   await until(() => !__store.items.bi2);
   console.log('deleted', await p.evaluate(() => !!__store.layout.t1_bc2_bi2), await show());
   await p.click('#toast button');
-  // Undone. shows only once every record is back, so the next step never races the rest of the restore
-  await until(() => document.querySelector('#toast').textContent === 'Undone.');
+  // The store tells the app about each record a moment after it is written.
+  // Wait until the app holds them all again, or the next step works from what it held before.
+  await until(() => __plc.of('bi2').length === 2 && (__plf.acts('bi2', { cid: 'bc2', filter: {} }).del || {}).label);
   console.log('delete undone', await p.evaluate(() => !!__store.layout.t1_bc2_bi2), await show());
   // 9. deleting one board position alone drops its placements
   await p.evaluate(() => __gw.gw.del('layout', 't1_bc2_bi2'));

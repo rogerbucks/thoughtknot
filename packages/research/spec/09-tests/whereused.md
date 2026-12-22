@@ -1,0 +1,5 @@
+- an element on a board that two pages show lists both pages
+- a part lists its parent's pages, through the parent
+- an element on no page says so
+- the list opens, and a tap opens that page
+- no page errors.
