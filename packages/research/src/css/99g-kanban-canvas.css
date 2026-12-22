@@ -28,3 +28,7 @@
   outline: 2px solid var(--tk-accent);
   outline-offset: 2px;
 }
+/* a card the tag filter or Focus leaves out is dimmed, as notes are */
+.kbcCard.dim {
+  opacity: 0.22;
+}

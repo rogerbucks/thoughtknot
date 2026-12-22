@@ -20,7 +20,7 @@ const fs = require('fs');
     S.containers = { k2: { topic: 't1', name: 'Backlog', kind: 'kanban', filter: {} } };
     S.pages = { p1: { topic: 't1', name: 'Work', containers: ['k2'], at: 1 } };
     S.plans = {
-      pl1: { topic: 't1', action: 'Parts', stage: 'Backlog', pri: 'High' },
+      pl1: { topic: 't1', action: 'Parts', stage: 'Backlog', pri: 'High', tags: ['model'] },
       pl2: { topic: 't1', action: 'Tables', stage: 'Next', pri: 'Low' },
     };
     ['containers', 'pages', 'plans'].forEach(__emit);
@@ -68,7 +68,16 @@ const fs = require('fs');
   await p.click('#toast button');
   await p.waitForFunction(() => __store.layouts['lo-p1-canvas-pl1'].x === 100);
   console.log('undo', await lo());
-  // 6. the Kanban view still shows columns
+  // 6. the tag filter dims the cards that do not match
+  await p.evaluate(() => __tv.set('#model'));
+  await p.waitForFunction(() => document.querySelectorAll('.kbcCard.dim').length === 1);
+  console.log(
+    'filter',
+    await p.evaluate(() => [...document.querySelectorAll('.kbcCard.dim')].map((c) => c.dataset.id).join()),
+  );
+  await p.evaluate(() => __tv.set(''));
+  await p.waitForFunction(() => !document.querySelector('.kbcCard.dim'));
+  // 7. the Kanban view still shows columns
   await p.evaluate(() => __kbc.setMode('p1', 'kanban'));
   await p.waitForSelector('.kcol[data-stage="Next"] .kcard[data-id="pl2"]');
   console.log('kanban', await p.evaluate(() => document.querySelectorAll('.kcard').length + ' cards in columns'));

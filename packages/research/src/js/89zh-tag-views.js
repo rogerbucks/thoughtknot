@@ -155,7 +155,7 @@ function tvCount() {
   var view0 = renderView;
   renderView = function (c, view) {
     var ex = tvDrawing();
-    if (!ex || view === 'board' || view === 'spatial') return view0.apply(this, arguments);
+    if (!ex || view === 'board' || view === 'spatial' || kbcHere(c, view)) return view0.apply(this, arguments);
     var rows = P,
       depth = TV.board;
     TV.board = 0;

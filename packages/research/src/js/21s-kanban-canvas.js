@@ -110,7 +110,7 @@ function kbcCard(pg, p, at) {
   var card = h(
     'div',
     {
-      class: 'kbcCard',
+      class: 'kbcCard' + (focusDim(p) ? ' dim' : ''),
       tabindex: '0',
       role: 'group',
       'data-id': p.id,
@@ -174,11 +174,14 @@ function kbcCanvas(c, pg) {
   );
 }
 /* On the Canvas view a Kanban section shows as free cards; the Kanban view keeps the columns. */
+function kbcHere(c, view) {
+  var pg = c && c.kind === 'kanban' && (view === 'kanban' || view === 'board') && pageById(S.page);
+  return pg && pageViewOf(pg.id) === 'whiteboard' ? pg : null;
+}
 var kbcRender = renderView;
 renderView = function (c, view) {
-  var pg = pageById(S.page);
-  if (c && c.kind === 'kanban' && pg && pageViewOf(pg.id) === 'whiteboard' && (view === 'kanban' || view === 'board'))
-    return kbcCanvas(c, pg);
+  var pg = kbcHere(c, view);
+  if (pg) return kbcCanvas(c, pg);
   return kbcRender.apply(this, arguments);
 };
 
