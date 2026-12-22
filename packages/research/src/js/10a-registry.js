@@ -2,7 +2,8 @@
    One place to add a view or a tool for Claude. A module registers its own entry next to its code, so adding a
    view or a tool never edits a shared list. The side bar, the labels, the page view switch and the tool list
    Claude sees are all read from here.
-   A view entry: { id, label, icon, scope: 'workspace' | 'page' | 'app', place, rank, badge, needs, fits(pageId), render }.
+   A view entry: { id, label, icon, scope: 'workspace' | 'page' | 'app', place, rank, badge, needs, fits(pageId), render,
+   group, about, words, lack, sketch }.
    Workspace and app views draw from VIEWS[id]; page views draw with render(pageId, host).
    A tool entry: { name, description, inputSchema, execute, layer: 'content' | 'placement' | 'presentation' }.
    A presentation tool can only change layout: while it runs, the write gateway refuses a content write. */
@@ -26,6 +27,12 @@ function regView(id, o) {
     render: o.render || old.render || null,
     badge: o.badge || old.badge || null,
     icon: o.icon || old.icon || null,
+    /* for the view gallery (89zj): its group, what it is for, words to find it by, what it needs and its picture */
+    group: o.group || old.group || '',
+    about: o.about || old.about || '',
+    words: o.words || old.words || '',
+    lack: o.lack || old.lack || '',
+    sketch: o.sketch || old.sketch || null,
   };
   box[id] = e;
   if (order.indexOf(id) < 0) order.push(id);
@@ -95,13 +102,18 @@ function viewChoices() {
   }
 }
 function pageViewOf(pid) {
-  var v = viewChoices()[pid],
-    first = viewsIn('page')[0] || '';
-  return v && REG.pages[v] && viewFits(v, pid).ok ? v : first;
+  var v = viewChoices()[pid];
+  return v && REG.pages[v] && viewFits(v, pid).ok ? v : pageDefault(pid);
+}
+// The view a page opens in for everyone who has not chosen one. The page's record keeps it, so it goes where the page goes.
+function pageDefault(pid) {
+  var pg = pageById(pid),
+    v = pg && pg.view;
+  return v && REG.pages[v] && viewFits(v, pid).ok ? v : viewsIn('page')[0] || '';
 }
 function setPageViewOf(pid, id) {
   var all = viewChoices();
-  if (!id || id === viewsIn('page')[0]) delete all[pid];
+  if (!id || id === pageDefault(pid)) delete all[pid];
   else all[pid] = id;
   try {
     localStorage.setItem('rb.pmode', JSON.stringify(all));

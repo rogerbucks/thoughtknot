@@ -1,0 +1,24 @@
+quick views Canvas*, Document, Timeline, Project plan
+key 2 Canvas, Document*, Timeline, Project plan
+tooltip Document (2)
+Good for this page: Timeline, Project plan, Outline
+Read and write: Canvas, Document, Outline, Slides
+See connections: Graph
+Plan: Timeline, Project plan, Workflow (faded)
+Compare and decide: Matrix (faded), Decision table (faded)
+a faded one says Needs two things to compare
+typing in the box keeps Canvas, Document*, Timeline, Project plan
+question Graph, Project plan, Workflow
+peek shows another view; saved is still document
+Escape puts it back Canvas, Document*, Timeline, Project plan
+after Enter Canvas, Document, Timeline, Graph* | saved graph
+key 1 Canvas*, Document, Timeline, Graph
+default "Ideas" now opens as Document. | own choice left document
+own choice wins whiteboard
+with no choice of its own Canvas, Document*, Timeline, Graph
+marked document | button gone true
+undone Canvas*, Document, Timeline, Graph
+phone menu Canvas, Document, Timeline, Project plan
+phone gallery fits true cards at least 44 px true
+chosen Test topic · Outline
+errors []

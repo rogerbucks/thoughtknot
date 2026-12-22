@@ -27,7 +27,7 @@ A change made in a view is written back to the place the value came from. So a p
 ## Where the views appear
 
 - **On a page.** The page's view switch lists Whiteboard, Outline, Slides and Graph. It then lists each planning view that the page's content supports, and no other. A page's content is what its containers hold, on the page and its sub-pages, plus the to-dos attached to those pages.
-- **In the new interface.** On a computer, the top bar shows the first three views, and a More views list holds the rest. On a phone, the menu lists every view that fits, each with its icon.
+- **In the new interface.** The four views used last are one press away, and All views opens a gallery of every view (spec/43).
 - **For to-dos.** The workspace's to-do list can show as a List, a Timeline or a Project plan, again only when the to-dos support it.
 - **Settings per view.** Choices such as lanes, scale and sort are kept per page and view. Until the page model's view recipes arrive (spec/36), they are kept per person in this browser.
 

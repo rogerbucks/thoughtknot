@@ -89,9 +89,8 @@ The app has five jobs. Every other view is reached through search, the command p
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
 ([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
-switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
-
-Any other view that fits is under More views. From 1100 px wide the view switch shows names beside its icons.
+switches canvases and workspaces, the views used last with All views ([43](43-view-gallery.md)), the share pill and
+Share. From 1100 px wide those views show names beside their icons.
 
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
