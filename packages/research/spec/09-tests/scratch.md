@@ -1,6 +1,6 @@
 - the side bar shows the Inbox at the top, and opening it makes the private Inbox record, kept out of the workspace picker
 - the count of notes not filed yet and the 7-day nudge; sharing the Inbox is refused
-- File into… from the context menu lists workspaces, pages and boards; Claude's suggestion changes nothing until File
+- File into… from the context menu and from the note dialog's title bar lists workspaces, pages and boards; Claude's suggestion changes nothing until File
 - a group moves with its notes, the link between them, a comment and a to-do; a link to a note left behind is removed
 - the notes land below what the board already holds, with provenance, and Undo puts everything back
 - filing into a page with no board gives it one, and Undo removes it

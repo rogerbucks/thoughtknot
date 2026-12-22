@@ -186,6 +186,15 @@ const fs = require('fs');
   await p.waitForFunction(() => __store.boardels.n3.container === 'main');
   await p.waitForFunction(() => /3 not filed/.test(document.querySelector('#scrCount')?.textContent));
   console.log('back', await p.textContent('#scrCount'));
+  // the note dialog offers File into… too
+  await p.click('#scrSide a:text-is("Notes")');
+  await menuPick('n3', 'Edit note');
+  await p.waitForSelector('dialog[open] #scrFileBtn', { timeout: 5000 });
+  await p.click('dialog[open] #scrFileBtn');
+  await p.waitForFunction(() => /File into/.test(document.querySelector('dialog[open] h2')?.textContent || ''));
+  console.log('note dialog File into', await p.textContent('dialog[open] h2'));
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => !document.querySelector('dialog[open]'));
 
   // Break down refuses a group that holds a drawing, so nothing is lost
   await p.click('#scrSide a:text-is("Notes")');
