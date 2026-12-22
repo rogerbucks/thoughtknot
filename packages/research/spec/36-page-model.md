@@ -67,6 +67,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
 
 - **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
   shows a value kept in the card's fields, so every view reads it the same way. Long text is a field type.
+- **Backlog card.** The field set Backlog card adds Priority, Rationale, Outcome and Testing required to a kind.
+  Its cards then hold them beside free notes.
 - **Block addresses.** Each block has a permanent address, the card id, "#" and the block id. Moving or editing
   blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
 - **Edit in place.** Every view edits what it shows. Click a line, or press Enter on it, to edit it there. Enter or
