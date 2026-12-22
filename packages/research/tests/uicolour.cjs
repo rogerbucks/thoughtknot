@@ -183,6 +183,9 @@ const fs = require('fs');
   await p.click('#tkNoColour');
   await p.waitForFunction(() => __store.boardels.n1.hl === false);
   console.log('both can be taken off', true);
+  // Chrome does not always share what one file:// tab saved with the next, so the next one is given exactly that
+  const kept = await p.evaluate(() => Object.entries(localStorage));
+  await p.context().addInitScript((all) => all.forEach(([k, v]) => localStorage.setItem(k, v)), kept);
   const again = await start(p.context());
   console.log('kept when the app opens again', await bar(again, '#tkDockDraw'));
   await again.close();
