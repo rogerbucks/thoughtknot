@@ -10,3 +10,4 @@ textarea.edBox{width:min(40rem,100%);display:block}
 .olCard{list-style:none;margin:2px 0 4px 1.2em;padding:0}
 .olBlock.t-heading{font-weight:600}
 .edMore::after{content:'\22ef'}
+textarea.tbtPaste{width:100%;font:inherit}

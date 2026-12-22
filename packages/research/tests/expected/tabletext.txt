@@ -1,0 +1,11 @@
+parse [[["a","b"],["x, y","say \"hi\""]],[["a","b"],["1","2"]],[["a","b"],["1 | 2","3"]]]
+made Role:text Owner:text | Sponsor|Dana / Reviewer|Lee
+refs T2 T3
+added Role:text Owner:text Effort:text | Sponsor|Dana| / Reviewer|Lee| / Writer|Kim|3
+undo Role:text Owner:text | Sponsor|Dana / Reviewer|Lee
+markdown "| Role | Owner |\n| --- | --- |\n| Sponsor | Dana |\n| Reviewer | =HYPERLINK(\"x\") |"
+csv "Role,Owner\r\nSponsor,Dana\r\nReviewer,\"'=HYPERLINK(\"\"x\"\")\""
+refused Paste a header line and at least one row.
+buttons Add row, Add column, Copy as Markdown, Copy as CSV, Paste rows…
+pasted in the box Sponsor|Dana / Reviewer|=HYPERLINK("x") / Editor|Sam
+errors none

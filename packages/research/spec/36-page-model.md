@@ -62,6 +62,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
+
+### Cards, editing in place and tables as text
+
 - **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
   shows a value kept in the card's fields, so every view reads it the same way. Long text is a field type.
 - **Block addresses.** Each block has a permanent address, the card id, "#" and the block id. Moving or editing
@@ -70,6 +73,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   clicking away saves, and Escape puts the words back. The ⋯ beside it opens the details for everything else.
 - **Outline editing.** Page, section, item and note lines edit in place. An item with a card body has a ▸ that shows
   its headings. Show everything lists every block, and heading and text blocks edit in place too.
+- **Tables as text.** A table copies out as Markdown or CSV. Rows paste in from either, or from a spreadsheet. The
+  first pasted line names the columns: a name that matches a column fills it, and a new name adds a column. A paste
+  is one change with Undo. A CSV cell never starts a spreadsheet formula.
 
 ### Trust, dates and other rules
 
