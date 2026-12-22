@@ -8,3 +8,25 @@
 .tk-nn.tk-nnformat .rich-bar{display:flex}
 /* the sheet keeps its height, so a button is still under the finger when the words are left and their tools go */
 body.nav-port #dlg:has(#tkNote){height:85vh}
+/* a new note in the editor: the tools, the words, and a sketch that is ready */
+body.nav-port dialog#dlg:has(#tkNote.tk-npfresh),body.nav-port dialog#dlg:has(#tkNote.tk-npfresh) .dbox{height:100dvh;max-height:100dvh}
+body.nav-port dialog#dlg:has(#tkNote.tk-npfresh){border-radius:0}
+/* on a computer the canvas stays clear beside it */
+body.nav-land:not(.nav-narrow) dialog#dlg:not(.wide):has(#tkNote.tk-npfresh)::backdrop{background:transparent}
+/* it would come in above the sketch and move it under the pen */
+.tk-npfresh .tk-pztop{display:none}
+.tk-npfresh .tk-pzbar{flex-wrap:nowrap;gap:2px}
+body.ui2 .tk-npfresh .tk-pzbar .tk-btn{flex:1 1 0;min-width:0;min-height:48px;flex-direction:column;justify-content:center;gap:2px;padding:2px 0;border-color:transparent;background:transparent;font:500 11px/1.2 var(--tk-font)}
+body.ui2 .tk-npfresh .tk-pzbar .tk-btn[aria-pressed="true"]{background:var(--tk-sel);color:var(--tk-seltext)}
+body.ui2 .tk-npfresh .tk-pzbar #tkPzTalk[aria-pressed="true"]{background:var(--tk-danger);color:var(--tk-ontext)}
+.tk-npfresh #tkPzType{display:none}
+.tk-npfresh .tk-npwords .rich-bar{display:none}
+.tk-npfresh .tk-npwords.tk-nnformat .rich-bar{display:flex}
+.tk-npfresh .tk-nnblank .inl.rich::before{content:"Type here";float:left;height:0;color:var(--tk-mute);pointer-events:none}
+.tk-npfresh .tk-pz[data-t="sketch"]{position:relative;padding:0;border:0}
+.tk-npfresh .tk-pz[data-t="sketch"] .tk-pzhead{position:absolute;top:0;right:0;z-index:1}
+.tk-npfresh .tk-pz[data-t="sketch"] .tk-pzinfo{display:none}
+.tk-npfresh .tk-pz[data-t="sketch"]:not(:has(path.ink)) .tk-pzhead,.tk-npfresh .tk-pz[data-t="sketch"]:not(:has(path.ink)) .tk-skbar{display:none}
+.tk-npfresh .tk-pz[data-t="sketch"]:not(:has(path.ink))::after{content:"Draw here with a pen or a finger";position:absolute;inset:0;display:grid;place-items:center;color:var(--tk-mute);pointer-events:none}
+/* words that arrive while someone draws go under the sketch, so it stays where the pen is */
+.tk-npfresh .tk-pzlist>.tk-pz[data-t="sketch"]{order:-1}

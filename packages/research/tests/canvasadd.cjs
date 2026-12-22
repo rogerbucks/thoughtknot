@@ -62,7 +62,7 @@ const fs = require('fs');
       ([a, b]) => Object.values(__store.boardels).filter((e) => e.type === 'link' && e.from === a && e.to === b).length,
       [from, to],
     );
-  const typing = (p) => p.evaluate(() => !!document.activeElement.closest('#view .drag.editing'));
+  const typing = (p) => p.evaluate(() => !!document.activeElement.closest('#tkNote.tk-npfresh .tk-npwords'));
   const saved = (p, text) =>
     p.waitForFunction((t) => Object.values(__store.boardels).some((e) => e.text === t), text).then(() => settle(p));
   const shown = (p, text) =>
@@ -110,7 +110,7 @@ const fs = require('fs');
   const before = await p.evaluate(() => JSON.stringify(__store.boardels));
   await p.keyboard.press('Escape');
   await p.click('#tkDockNote');
-  await p.waitForSelector('#view .drag.editing');
+  await p.waitForSelector('#tkNote.tk-npfresh');
   await p.keyboard.press('Escape');
   await settle(p);
   console.log(
@@ -211,7 +211,7 @@ const fs = require('fs');
   await settle(p);
   console.log('phone: Note in Tools opens one for typing', await typing(p));
   await p.keyboard.type('From the phone');
-  await p.evaluate(() => document.activeElement.blur());
+  await p.click('#dlg .dhead button:has-text("Close")');
   await saved(p, 'From the phone');
   console.log('phone: saved', await shown(p, 'From the phone'));
   await ctx.close();

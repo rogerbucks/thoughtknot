@@ -26,7 +26,7 @@ function inkBox(ps){var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;ps.forEach(function(p){x0=
 function inkLen(ps){var L=0;for(var i=1;i<ps.length;i++)L+=Math.hypot(ps[i].x-ps[i-1].x,ps[i].y-ps[i-1].y);return L}
 /* Ramer-Douglas-Peucker: fewer points, same line */
 function inkSimplify(ps,eps){if(ps.length<3)return ps;var a=ps[0],b=ps[ps.length-1],dm=0,ix=0,dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy)||1;
- for(var i=1;i<ps.length-1;i++){var d=Math.abs(dy*ps[i].x-dx*ps[i].y+b.x*a.y-b.y*a.x)/L;if(d>dm){dm=d;ix=i}}
+ for(var i=1;i<ps.length-1;i++){var d=dx||dy?Math.abs(dy*ps[i].x-dx*ps[i].y+b.x*a.y-b.y*a.x)/L:Math.hypot(ps[i].x-a.x,ps[i].y-a.y);/* a line that ends where it began is a loop, not a dot */if(d>dm){dm=d;ix=i}}
  if(dm<=eps)return [a,b];return inkSimplify(ps.slice(0,ix+1),eps).slice(0,-1).concat(inkSimplify(ps.slice(ix),eps))}
 
 /* ---------- drawing ---------- */
