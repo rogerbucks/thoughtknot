@@ -130,7 +130,7 @@ function nsProject(g, cands, opts) {
         if (i && !keep['items/' + i]) want[i] = 1;
       });
     }
-    if (d.c === 'layout' && o.item && !keep['items/' + o.item]) want[o.item] = 1;
+    if (d.c === 'layout' && o.item && !keep['items/' + o.item] && !keep['boardels/' + o.item]) want[o.item] = 1;
   });
   Object.keys(want)
     .sort()

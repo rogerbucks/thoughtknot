@@ -118,6 +118,7 @@ function copyBare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;de
 function resizeTo(id,c,r,edge){var b=boxOf(id,c);if(!b)return Promise.resolve();r={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)};
  /* keep a side the user did not drag automatic: a width drag leaves the height following the text */
  var old=b.kind==='note'?b.o:(layOf(id,c)||{}),f={x:r.x,y:r.y,w:/[lr]/.test(edge)?r.w:(old.w||null),h:/[tb]/.test(edge)?r.h:(old.h||null)};
+ if(b.kind==='note'&&noteAway(id,c))return noteAwaySize(id,c,f);
  if(b.kind==='note')return patch('boardels',id,f).then(function(){bev('You resized a note (note '+id+')')});
  if(b.kind==='item')return saveItemLay(id,c,f);
  var base=groupBox(b.o,c,0,null,true)||b;return patch('boardels',id,{minW:r.w>base.w+2?r.w:0,minH:r.h>base.h+2?r.h:0});
@@ -167,7 +168,7 @@ function copyItem(it,c,p){var k=it.kind,kd=KINDS.filter(function(y){return y[0]=
  return put('items',id,o).then(function(){return put('layout',lk,{topic:T.id,item:id,container:c.cid,x:p.x,y:p.y,by:'you'})}).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:it.id,label:'copy of',by:'you',createdAt:now()})})
   .then(function(){bev('You copied '+nameCode(it)+' as a new item, not checked');return {id:id,undo:function(){return Promise.all([del('boardels',lid),del('layout',lk)]).then(function(){return del('items',id)})}}})}
 function boardCs(except){return allCs().filter(function(x){return x.kind==='board'&&x.id!==except})}
-function moveToForm(n){var opts=boardCs(n.container||'main').map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other canvas to move it to. Make one on a page first.');return}
+function moveToForm(n){var opts=boardCs(n.container||'main').filter(function(x){return !layOf(n.id,{cid:x.id})}).map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other canvas to move it to. Make one on a page first.');return}
  openForm('Move note to another canvas',[{id:'to',label:'Canvas',type:'select',options:opts,hint:'The note keeps its id, comments and links. Its old canvas no longer shows it.'}],'Move',function(v){
   var from=n.container||'main',ctx={cid:v.to,filter:{}},p=freeSlot(allBoxes(null,ctx),null),ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});
   var undo=function(){return Promise.all([patch('boardels',n.id,{container:from,x:n.x,y:n.y})].concat(ls.map(function(l){return patch('boardels',l.id,{container:l.container||'main'})})))};

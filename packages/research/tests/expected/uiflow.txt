@@ -27,5 +27,5 @@ Confirm changes the board it was asked about c0
 Stop gives the request back: Never mind
 a small note comes up to reading size, on screen true true
 and the board goes back after true
-Tools away from a board: Table, Export, Voice, Ask Claude, Filter, Reorder
+Tools away from a board: Add existing, Table, Export, Voice, Ask Claude, Filter, Reorder
 errors []
