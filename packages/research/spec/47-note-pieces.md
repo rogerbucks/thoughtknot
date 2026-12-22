@@ -1,5 +1,5 @@
 ---
-covers: 'What a note holds besides its words: more text, recordings with their sound and times, pictures, files and PDF pages.'
+covers: "What a note holds besides its words: more text, recordings with their sound and times, pictures, files and PDF pages."
 ---
 
 # 47. The pieces of a note

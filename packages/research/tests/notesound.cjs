@@ -1,13 +1,19 @@
-// Keeping the sound of a recording, its timeline, and giving a piece another time. The browser's own test microphone
-// and recorder are used, so the sound is real; its size and length differ each run and are never printed.
+// Keeping the sound of a recording, its timeline, and giving a piece another time. The browser's own recorder
+// is used, so the sound is real. Its size and length differ each run and are never printed.
+/** A microphone that hears one steady tone, so the recorder has real sound to keep on any machine. alone: no dictation. */
+const mic = (alone) => {
+  window.__noDict = alone;
+  navigator.mediaDevices.getUserMedia = async () => {
+    const ctx = new AudioContext();
+    const tone = ctx.createOscillator();
+    const to = ctx.createMediaStreamDestination();
+    tone.connect(to);
+    tone.start();
+    return to.stream;
+  };
+};
 (async () => {
-  const kit = await require('./fixtures/note-kit.cjs')({
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--autoplay-policy=no-user-gesture-required',
-    ],
-  });
+  const kit = await require('./fixtures/note-kit.cjs')();
   const { b, errs, start, open, says, body, shows, say, press, undo, close, fits, settle } = kit;
   const voice = async (p, n = 0) => (await body(p)).filter((x) => x.t === 'voice')[n];
   const parts = (p) => p.evaluate(() => Object.keys(__store.sounds || {}).length);
@@ -38,7 +44,7 @@
       while (performance.now() - from < 400) await new Promise(requestAnimationFrame);
     });
 
-  const { ctx, p } = await start();
+  const { ctx, p } = await start({ init: [mic] });
   await open(p);
   await p.evaluate(() => __at(0));
   console.log('off at first', await p.isChecked('#tkPzSound'));
@@ -184,8 +190,9 @@
   // ---------- no dictation, and a phone ----------
   const m = await start({
     touch: true,
-    init: [() => ((window.__noDict = true), localStorage.setItem('rb.sound', 'yes'))],
+    init: [mic, true],
   });
+  await m.p.evaluate(() => localStorage.setItem('rb.sound', 'yes'));
   await open(m.p);
   await m.p.evaluate(() => __at(0));
   await press(m.p, '#tkPzTalk');

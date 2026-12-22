@@ -1,4 +1,4 @@
-/* Drawing a PDF page, part 2 (spec/47): runs the page's own drawing orders, one after another, on a canvas (89zzw). */
+/* Drawing a PDF page, part 2 (spec/47): runs the page's own drawing orders, one after another, on a canvas (86e). */
 function pdState() {
   var gray = { n: 1, to: pdRgb };
   return {

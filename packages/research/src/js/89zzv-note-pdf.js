@@ -1,5 +1,5 @@
 /* A document in a note, five ways (spec/47): closed, small, large, full, or as its words. A PDF's pages are drawn here
-   from the file itself (89zzw). Other documents have words only. The choice is kept with the note. */
+   from the file itself (86e). Other documents have words only. The choice is kept with the note. */
 var PDV = { docs: {}, files: {}, ways: ['', 'small', 'large', 'full', 'text'], max: 6 };
 ICONS.back = 'M15 5l-7 7 7 7';
 ICONS.forward = 'M9 5l7 7-7 7';
