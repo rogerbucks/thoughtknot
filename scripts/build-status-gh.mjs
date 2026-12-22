@@ -116,17 +116,55 @@ export function parentOf(run, repo, sha) {
 
 /**
  * The text of the requirements at a ref (a branch, a tag or a commit), read through the API as data, joined into one
- * note. It is null when the ref holds none. Each file's size is asked for first. A file is only downloaded if it is no
- * larger than MAX_FILE_BYTES. Throws Unreadable for a file over that, and the failure itself for any other. A ref from
- * before the split holds the one note, and one from before that the graph file. So those are read when no folder is.
+ * note. It is null when the ref holds none. The folder's files come in one GraphQL query, so a run spends one call on
+ * them, not two for each file. Where that query fails or a file's text comes back cut, each file is read by REST: its
+ * size is asked for first, and it is downloaded only if it is no larger than MAX_FILE_BYTES. Throws Unreadable for a
+ * file over that, and the failure itself for any other. A ref from before the split holds the one note, and one from
+ * before that the graph file. So those are read when no folder is.
  */
 export function readRequirementsAt(run, repo, ref) {
+  if (!REF.test(String(ref))) throw new Error(`${ref} is not a ref`);
+  const parts = folderInOneQuery(run, repo, ref, REQUIREMENTS);
+  if (parts?.length) return joinParts(parts);
   const listed = readFolderAt(run, repo, ref, REQUIREMENTS);
   if (Array.isArray(listed)) {
     const names = listed.filter((f) => f.type === 'file' && f.name.endsWith('.md')).map((f) => f.name);
     return joinParts(names.map((name) => ({ name, text: readFileAt(run, repo, ref, `${REQUIREMENTS}/${name}`) })));
   }
   return listed ?? readFileAt(run, repo, ref, FORMER_NOTE) ?? readFileAt(run, repo, ref, FORMER_REQUIREMENTS);
+}
+
+/** The query for every file of a folder at a ref, with each file's size, text and whether the text was cut. */
+export const FOLDER_QUERY =
+  'query($owner: String!, $name: String!, $expr: String!) { repository(owner: $owner, name: $name) { object(expression: $expr) { ... on Tree { entries { name type object { ... on Blob { byteSize isTruncated text } } } } } } }';
+
+/**
+ * A folder's Markdown files at a ref as [{name, text}], from one GraphQL query. It is null where the query fails, the
+ * ref holds no such folder, or any file's text is missing or cut; the caller then reads by REST. Throws Unreadable for
+ * a file larger than MAX_FILE_BYTES, as the REST reader does.
+ */
+function folderInOneQuery(run, repo, ref, path) {
+  const [owner, name] = repo.split('/');
+  let entries;
+  try {
+    const args = ['api', 'graphql', '-f', `query=${FOLDER_QUERY}`, '-f', `owner=${owner}`, '-f', `name=${name}`];
+    entries = JSON.parse(run([...args, '-f', `expr=${ref}:${path}`]))?.data?.repository?.object?.entries;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(entries)) return null;
+  const parts = [];
+  for (const entry of entries.filter((e) => e.type === 'blob' && e.name.endsWith('.md'))) {
+    const blob = entry.object ?? {};
+    if (blob.byteSize > MAX_FILE_BYTES) {
+      throw new Unreadable(
+        `${path}/${entry.name} at ${ref.slice(0, 12)} is too large to read (${blob.byteSize} bytes)`,
+      );
+    }
+    if (blob.isTruncated || typeof blob.text !== 'string') return null;
+    parts.push({ name: entry.name, text: blob.text });
+  }
+  return parts;
 }
 
 /** What the API gives for a path that may be a folder: its list, the text where it is a file, or null. */
