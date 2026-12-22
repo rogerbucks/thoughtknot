@@ -1,0 +1,8 @@
+a parent snaps to the middle of the gap below it 250
+a bar shows the gap true
+from the other side too 250
+Ctrl places it exactly 254
+a box in the gap takes the magnet away 342
+its own two gaps have one each 470
+beside two boxes in a column 320 true
+errors none
