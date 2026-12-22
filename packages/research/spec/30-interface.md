@@ -119,12 +119,18 @@ the board scrolls inside. Containers on a board show their content, never their 
 | Long-press a note | The note ring |
 | Swipe down from the top of the board | Search |
 
+### Keeping the place
+
 The board stays where the person left it when it is drawn again, for example after their own edit or someone else's.
 Selecting a note is no reason to move it either, and coming back to a board brings back its place. On a phone there is
-room on every side, so any note can be moved to the middle of the screen. The Pan tool drags the board with one finger or
-the mouse, also from Fit. A finger that starts on a note pans too, and a tap on a note still opens its menu.
+room on every side, so any note can be moved to the middle of the screen.
+
+The Pan tool drags the board with one finger or the mouse, also from Fit. A finger that starts on a note pans too, and a
+tap on a note still opens its menu.
 
 On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
+
+### Menus and rings
 
 **Element menu.** Tapping an element opens a small dark menu above it, or below it near the top of the screen. On a phone:
 Edit, Highlight, Link, Delete and More. On a desktop: Edit, Link, Comment, Status, Tags, Ask Claude, Details and More.
