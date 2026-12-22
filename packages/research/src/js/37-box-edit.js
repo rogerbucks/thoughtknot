@@ -25,9 +25,9 @@ function wrapPx(t,maxW,px,bold){var L=[];String(t||'').split('\n').forEach(funct
 function truncPx(t,maxW,px,bold){t=String(t||'');if(textW(t,px,bold)<=maxW)return t;while(t.length>1&&textW(t+'\u2026',px,bold)>maxW)t=t.slice(0,-1);return t+'\u2026'}
 function cutLines(L,max){if(L.length<=max)return L;L=L.slice(0,max);L[max-1]=L[max-1]+' \u2026';return L}
 /* ---------- box geometry ---------- */
-function noteW(n){return Math.max(MINW.note,n.w||TW)}
+function noteW(n){return Math.max(MINW.note,n.w||(shapeOf(n)?SHAPES[n.shape][1]:TW))}
 function noteContentH(n){return 26+Math.max(1,wrapPx(n.text,noteW(n)-20,13).length)*17}
-function noteBoxH(n){return n.h?Math.max(MINH.note,n.h):Math.min(noteContentH(n),26+10*17)}
+function noteBoxH(n){return shapeOf(n)?shapeH(n):n.h?Math.max(MINH.note,n.h):Math.min(noteContentH(n),26+10*17)}
 function itemCode(it){return (it.code||it.kind)+(it.version?'  '+ver(it.version):'')}
 function itemSize(l){l=l||{};return {w:Math.max(MINW.item,l.w||NW),h:Math.max(MINH.item,l.h||NH)}}
 /* save an item's place on a board, keeping its size (put replaces the whole record) */
@@ -52,7 +52,7 @@ function itemG(b,cls){var it=b.o,w=b.w,hh=b.h,nmax=Math.max(1,Math.floor((hh-37)
   L.map(function(l,k){return s('text',{x:12,y:24+k*16,'font-size':13,'font-weight':600},l)}),
   s('text',{class:'code',x:12,y:24+L.length*16+3,'font-size':11.5},truncPx(itemCode(it),w-24,11.5)),
   it.key?s('text',{x:w-18,y:22,'font-size':14},'\u2605'):null,cmBadge(it.id,w),s('title',null,nameCode(it)+' \u00b7 '+(it.status||'not checked')),edgeHandles(w,hh,'item'))}
-function noteG(b,cls){var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,Math.floor((b.h-26)/17)));
+function noteG(b,cls){if(shapeOf(b.o))return shapeG(b,cls||'');var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,Math.floor((b.h-26)/17)));
  return s('g',{class:'note drag '+(n.by==='claude'?'cl':'me')+cls,'data-id':n.id,transform:'translate('+b.x+' '+b.y+')'},s('rect',{x:0,y:0,width:b.w,height:b.h,rx:6}),
   s('text',{class:'code',x:10,y:16,'font-size':10.5},truncPx((n.by==='claude'?'Claude':whoName(n.uid))+(n.itemId?' \u2192 item':'')+(n.copyOf?' \u00b7 copy, not checked':''),b.w-20,10.5)),
   L.map(function(l,k){return s('text',{x:10,y:34+k*17,'font-size':13},l)}),cmBadge(n.id,b.w),edgeHandles(b.w,b.h,'note'))}

@@ -72,6 +72,14 @@ function uiDock() {
       },
     }),
     ibtn({
+      icon: 'shape',
+      label: 'Shapes',
+      key: 'S',
+      id: 'tkDockShapes',
+      expanded: !!(UIB.strip && UIB.strip.dataset.key === 'shapes'),
+      onclick: shapeTools,
+    }),
+    ibtn({
       icon: 'draw',
       label: 'Draw',
       key: 'P',

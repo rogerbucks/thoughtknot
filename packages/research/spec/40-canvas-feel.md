@@ -154,6 +154,18 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
   picked, so they move together, and one Undo takes them all back.
 - A box that is gone, for example after Undo, is no longer selected.
 
+## Shapes
+
+- **Eight shapes.** Rectangle, rounded, ellipse, diamond, triangle, hexagon, slanted and drum. Shapes is in the dock
+  beside Note, in Tools on a phone, and on S.
+- **One press makes one.** It opens for typing in the middle of the view. A shape can also be dragged to its place.
+- **A shape is a note with an outline.** Its record is a note with one more field, `shape`. So it holds text, links,
+  tags, comments and colours, and it shows in search, Document and Outline.
+- **A shape may have no words.** It then goes by the name of its shape. A plain note without words is still not saved.
+- **Any note can become a shape, and go back.** Shape is under More on its tools. Everything else about it stays.
+- **Text sits in the middle and stays inside.** The shape grows when its words need more room.
+- **A link ends on the outline**, not on the box around it.
+
 ## Undo and Redo
 
 - **Every change made on a canvas can be taken back,** step by step, up to 50 steps, and made again. That covers adds,

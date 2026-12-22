@@ -10,7 +10,7 @@ body.ui2 :is(.tk-i-image,.tk-i-check,.tk-i-export,.tk-i-done){color:var(--tk-c-g
 body.ui2 :is(.tk-i-connect,.tk-i-link,.tk-i-home,.tk-i-group,.tk-i-share){color:var(--tk-c-sky)}
 body.ui2 :is(.tk-i-ask,.tk-i-palette){color:var(--tk-c-purple)}
 body.ui2 :is(.tk-i-comment,.tk-i-eraser,.tk-i-graph){color:var(--tk-c-pink)}
-body.ui2 :is(.tk-i-table,.tk-i-status,.tk-i-outline){color:var(--tk-c-teal)}
+body.ui2 :is(.tk-i-table,.tk-i-status,.tk-i-shape,.tk-i-outline){color:var(--tk-c-teal)}
 body.ui2 :is(.tk-i-pan,.tk-i-voice,.tk-i-tags,.tk-i-textcol,.tk-i-slides){color:var(--tk-c-orange)}
 body.ui2 :is(.tk-i-delete,.tk-i-lasso){color:var(--tk-c-red)}
 body.ui2 .tk-i-tools{color:var(--tk-mute)}

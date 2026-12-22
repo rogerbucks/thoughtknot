@@ -1,0 +1,10 @@
+a shape is drawn as its outline, and the box of the note is unseen [ 'triangle', 1, '0' ]
+S lists the shapes Rectangle, Rounded, Ellipse, Diamond, Triangle, Hexagon, Slanted, Drum
+one press makes it, ready for its words [ 'Ready?' ]
+a drag carries its outline 1
+a shape stays without words [ '' ]
+a note becomes a shape and keeps the rest Plain #FDE68A 160 100
+a link ends on the side of a triangle, not on its box [ 40, 50 ]
+the outline follows a resize true
+one Undo each Plain
+errors none
