@@ -1,0 +1,18 @@
+an outline shows what a click near a note would pick a
+the click picks it and opens its bar, clear of it a true
+a click far from everything picks nothing nothing nothing
+near a thin link, the link is shown l:l1
+and picked: l:l1
+its bar: Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Delete
+a new link has an arrow at end · Arrow on the right
+No arrow: a none b · drawn at neither end
+Arrows on both ends: a both b · drawn at start and end
+Arrow on the left: b to a · drawn at end
+Arrow on the right: a to b · drawn at end
+Undo takes one change back: b to a
+Delete removes a picked link Link deleted.Undo
+in a stack the top one is picked first: over
+a second click on the same place goes beneath: under
+and round again: g1
+inside a group, a note near the click comes before the frame: under
+errors none

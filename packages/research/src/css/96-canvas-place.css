@@ -2,3 +2,7 @@
 #tkGhost{position:fixed;z-index:60;transform:translate(-50%,-20px);box-sizing:border-box;padding:8px 10px;overflow:hidden;pointer-events:none;border:1.5px dashed var(--mute);border-radius:var(--tk-r-ctl);background:var(--panel);color:var(--mute);font:500 var(--tk-t2) var(--tk-font);opacity:.7}
 #tkGhost.tk-ghoston{border-style:solid;border-color:var(--accent);opacity:.95}
 #tkDockNote{touch-action:none}
+/* what a click would pick (89zq) */
+body.ui2 svg.board .drag.tk-near>rect:first-of-type{stroke:var(--tk-accent);stroke-opacity:.55;stroke-width:2.5}
+body.ui2 svg.board .bedge.tk-near .edge{stroke:var(--tk-accent);stroke-opacity:.75;stroke-width:3}
+body.ui2 #tkElMenu[aria-label^="Actions for a link"] .tk-elbtn[aria-checked="true"]{background:rgba(199,210,254,.32)}

@@ -96,6 +96,20 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - The browser's own zoom keys, Ctrl or ⌘ with +, − and 0, still zoom the page.
 - While a note is open for typing, the canvas can move but not zoom, and these keys type.
 
+## Picking by a click
+
+- **A click on or near something picks the closest one.** Near is 10 screen pixels, or 22 for a finger, at any zoom. It
+  works for thin links and ink as well as for boxes.
+- With a mouse, an outline shows what a click would pick.
+- A note, picture or link comes before the group frame around it.
+- **A click on the same place again goes to what lies beneath,** and then round to the top one.
+- **A bar opens beside what was picked.** It holds the actions for that kind of object, and never lies on top of it.
+  Escape, a drag or a click elsewhere puts it away. Details are one press away, and never open by themselves.
+
+**The bar of a link** has its label, its arrow and Delete. The arrow is at neither end, on the left, on the right, or at
+both ends. For a link that stands, that is top and bottom. The choice is saved as the link's direction
+([02](02-data-model.md)). A new link keeps the arrow at its end. Each choice is one change with one Undo.
+
 ## The right button
 
 | Action                             | Result                                                                     |
