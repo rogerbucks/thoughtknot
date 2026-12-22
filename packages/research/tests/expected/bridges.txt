@@ -1,0 +1,14 @@
+across ["Smart meter | Smart meter In Energy study | The same name in both workspaces.","Vendor policy | Subsidy scheme In Energy study | Both mention: heatpump, tariff."]
+same client ["Vendor policy | Client tariff In Client work | Both mention: heatpump, tariff."]
+other client []
+tool [{"between":["Smart meter","Smart meter"],"why":"The same name in both workspaces.","inWorkspace":"Energy study"},{"between":["Vendor policy","Subsidy scheme"],"why":"Both mention: heatpump, tariff.","inWorkspace":"Energy study"}]
+question t1: How does Vendor policy relate to Subsidy scheme in the workspace Energy study, and does that open a new area?
+reason kept without the other name A link from Smart meter to another workspace /  / Not the same study
+turned down ["Vendor policy | Subsidy scheme In Energy study | Both mention: heatpump, tariff."] A link to another workspace
+opened Energy study #map-tt2-sb1
+tags ["a1 - ","a2 - ","h1 ⚠ Shaken bad","h2 ↓ Sure: low held","h3 Sure: high sure","k1 ✕ Broken bad","k2 Sure: low sure","k3 ✓ Confirmed true ok","n1 ⚠ Shaken bad","n2 - "]
+why Homes will switch · not checked · Shaken. It rests on Grants stay open, which broke.
+held Prices will fall · not checked · Sure: low. Held back by Supply keeps up.
+mended ["h1 Sure: high sure","k1 Sure: high sure","n1 Sure: high sure"]
+shared 0 This workspace is shared, so names from your other workspaces are kept out of it.
+errors []

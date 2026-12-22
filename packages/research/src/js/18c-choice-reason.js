@@ -49,13 +49,14 @@ function suggestActs(key, acts, make) {
     return Object.assign({ key: key }, make());
   }).concat(sayField(key));
 }
-/* The item ids go along, so an answer about an item held back from Obsidian is held back too. */
+/* keepAs is a title that leaves out what must not be saved here, and then the reason for the suggestion stays out too.
+   The item ids go along, so an answer about an item held back from Obsidian is held back too. */
 function sayKeep(spec, acts, n, why) {
   return put('decisions', uid(), {
     topic: T.id,
     from: 'suggestion',
-    question: trunc(spec.title, 300),
-    context: spec.why ? 'Why it was suggested: ' + trunc(spec.why, 400) : '',
+    question: trunc(spec.keepAs || spec.title, 300),
+    context: spec.why && !spec.keepAs ? 'Why it was suggested: ' + trunc(spec.why, 400) : '',
     options: acts.map(function (a) {
       return { text: a.label, pro: '', con: '' };
     }),

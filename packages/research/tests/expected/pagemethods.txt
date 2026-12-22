@@ -1,0 +1,20 @@
+places ["Whole workspace","Vendors","Vendor A","Costs","Other: discuss…"]
+applies [["Vendor review (Vendors)"],["Vendor review (Vendors)"],[]]
+uses 2
+same place refused: "Vendor review" is already in use on "Vendors".
+no such page refused: No page called "Nowhere".
+no page refused: "Vendor review" is in use in 2 places. Name the page: Vendors, Whole workspace.
+on a sub-page recorded as done, not checked
+whole workspace recorded as done, not checked
+all [["Vendors","done open"],["Whole workspace","open done"]]
+costs page [["Whole workspace","open done"]]
+moved ["p3","Contract v2",true] | Vendor review now applies to: Costs.Undo
+undone ["p1","Contract v2",true]
+clash ["p1","Contract v2",true] | "Vendor review" is already in use there, with its own steps.
+shown again as p1
+page list ["Vendor review Steps to follow. 1 of 2 done. From Vendors.","Vendor review Steps to follow. 1 of 2 done. Whole workspace."]
+filter p2 2
+filter costs 1
+page deleted Deleted page ["p1","Contract v2",true] ["Vendor review (Whole workspace)"]
+page restored ["Vendor review (Vendors)","Vendor review (Whole workspace)"]
+errors []

@@ -145,7 +145,7 @@ function itemsNamed(text, most) {
 
 /* ---------- A suggested link, the same card on every screen. ---------- */
 /* a, b: the two items. why: the reason. acts: as suggestActs takes them (18c). Optional: about, details, whereA, whereB, key,
-   title, effect, evidence and sure. Effect says what accepting changes. Evidence is lines, such as words quoted from both. */
+   title, effect, evidence, sure and keepAs (18c). Effect says what accepting changes. Evidence is lines, such as words quoted from both. */
 function linkSuggestion(spec) {
   var a = spec.a,
     b = spec.b,
@@ -166,6 +166,7 @@ function linkSuggestion(spec) {
         return {
           title: title,
           why: spec.why,
+          keepAs: spec.keepAs,
           about: spec.about || 'A suggested link',
           items: [a, b],
           details: [

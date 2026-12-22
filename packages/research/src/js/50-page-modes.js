@@ -18,7 +18,7 @@ function itemLabel(i){return (i.ref?i.ref+' ':'')+i.name}
 function outlineOf(pg,depth){
  var li=h('li',null,h(depth?'b':'strong',{text:pg.name}));var ul=h('ul',null);
  pageParts(pg).forEach(function(p){var inner=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'))}),p.notes.map(function(n){return h('li',{class:'mute'},'Note: '+noteText(n))}));
-  if(!p.items.length&&!p.notes.length)inner.append(h('li',{class:'mute',text:'Empty'}));
+  if(!p.items.length&&!p.notes.length)inner.append(h('li',{class:'mute',text:tvEx()?'Nothing here matches the filter':'Empty'}));
   ul.append(h('li',null,h('span',{text:p.c.name+' ('+(VIEWKINDS[p.c.kind]||p.c.kind)+')'}),inner))});
  if(depth<6)kidsOf(pg.id).forEach(function(k){ul.append(outlineOf(k,depth+1))});
  if(ul.children.length)li.append(ul);return li}
@@ -53,7 +53,7 @@ function slidePages(pg){var out=[],walk=function(p,d,trail){out.push({pg:p,trail
 function slideBody(pg){var parts=pageParts(pg);if(!parts.length)return [h('p',{class:'empty',text:'This page shows no sections.'})];
  return parts.map(function(p){var list=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'),i.definition?h('div',{class:'small mute',text:i.definition}):null)}),
   p.notes.map(function(n){var t=String(n.text||'');return h('li',{class:'slnote'},t&&typeof mdDom==='function'?mdDom(t):(t||'(empty note)'))}));
-  if(!p.items.length&&!p.notes.length)list.append(h('li',{class:'mute',text:'Empty'}));
+  if(!p.items.length&&!p.notes.length)list.append(h('li',{class:'mute',text:tvEx()?'Nothing here matches the filter':'Empty'}));
   return h('div',{class:'slpart'},h('h4',{text:p.c.name}),list)})}
 function slideAt(pid,n){S.slideAt=S.slideAt||{};if(n!==undefined)S.slideAt[pid]=n;return S.slideAt[pid]||0}
 function slidesView(pg){
