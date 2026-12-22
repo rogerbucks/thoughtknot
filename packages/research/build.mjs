@@ -130,7 +130,7 @@ export function moduleWraps() {
  * shows as merged once all its modules exist. */
 export function numberRegistry() {
   const files = readdirSync(SRC_JS).filter((f) => f.endsWith('.js'));
-  const numOf = (f) => /^(\d\d[a-z]?)-/.exec(f)?.[1];
+  const numOf = (f) => /^(\d\d[a-z]{0,2})-/.exec(f)?.[1];
   const wraps = moduleWraps();
   const rows = readdirSync(join(HERE, 'numbers'))
     .filter((f) => f.endsWith('.md'))

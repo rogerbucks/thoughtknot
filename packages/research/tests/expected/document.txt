@@ -1,0 +1,13 @@
+view switch Canvas, Document, Outline, Slides
+H1 Ideas | Second | FirstA bold claim, in full.onetwo | A red square | NIST CSF (CSF) Not checked | H3 Risks | In a group | H2 Sub-pages | Details
+formatting 1 bold, 2 in a list
+picture Red
+no board tools here 0
+saved Second, now longer
+two sections Ideas canvas, Frameworks, Sub-pages
+a table stays a table 1
+kept for this page document
+phone Test topic · Document
+no sideways scroll true
+a sub-page opens
+errors none
