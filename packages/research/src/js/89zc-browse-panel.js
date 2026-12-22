@@ -270,6 +270,7 @@ function brHint(ctx, any) {
   if (BR.q) return '';
   if (!ctx.c) return 'Pick a name to go to it. Open a page to add things to it.';
   if (!ctx.can) return 'Pick a name to go to it.';
+  if (!uiBoard()) return 'Pick a name to go to it, or + to put it on this page.';
   return uiPhone()
     ? 'Pick a name to go to it. Tap + to put it on this canvas.'
     : 'Pick a name to go to it. Drag it onto the canvas, or press +.';
