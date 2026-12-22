@@ -79,6 +79,18 @@ nearest free place to the middle of the view. A mouse or pen can also drag the n
 - With a document or outline in view, the + adds to the page's first canvas.
 - Someone who may only read the workspace sees no +.
 
+### Several at once
+
+Ctrl (Cmd on a Mac) and a press picks a row. Shift and a press picks every row up to that one. The Select button in the
+panel's header is for a finger or the keyboard. Once it is on, each press picks a row or lets it go.
+
+- A bar under the list says how many are picked, and offers only what fits them. It can **Add** those not here yet and
+  **Remove** those that are.
+- A drag from a picked row takes the other picked ones too. A drag from any other row takes that one alone.
+- They land in rows of up to four, in the order they were picked, and stay selected on the canvas.
+- Each of these is one change with one Undo.
+- Escape ends a drag first, then the picking, then closes the panel.
+
 ## One note on several pages
 
 A note can be on several canvases, as an item can. Adding it from the panel gives it a place there.

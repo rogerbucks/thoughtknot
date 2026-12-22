@@ -72,7 +72,17 @@ Each word has an opposite, so a link reads well from both ends.
 | Display preset | Standard, Easier to read, Fewer distractions |
 | Languages for reading | English, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Ukrainian, Russian, Arabic, Hindi, Chinese, Japanese, Korean, Indonesian, Vietnamese |
 
-Ready-made field sets for items: a plan, a timeline, a place and a column.
+Ready-made field sets for items: a plan, a timeline, a place, a column and a backlog card. A backlog card has priority, rationale, outcome and testing required.
+
+## Smart templates
+
+| Template | Parts | What a note's place means |
+| --- | --- | --- |
+| 2x2 | Quick wins, Big bets, Fill-ins, Leave for now | Its effort and its impact |
+| SWOT | Strengths, Weaknesses, Opportunities, Threats | Helpful or harmful, inside or outside |
+| Decision tree | A question and its branches | The answer that leads to the next step |
+| Cause and effect | People, Process, Tools, Surroundings | A kind of cause that may have led to the problem |
+| For and against | For, Against | A reason for the proposal, or against it |
 
 ## Recipes for derived notes
 
@@ -165,6 +175,9 @@ Rules about how the older hand-built boards were edited are left out. A rebuild 
 | Versions kept of a record | 50 |
 | Days in the recycle bin | 30 |
 | Daily snapshots kept | 7 |
+| Minutes of dictation at a time | 60 |
+| Phrases in one recording | 2,000 |
+| Kept sound for one person | 40 MB, about 4 hours |
 | Records sent to one AI search | 300 |
 | AI searches at the same time | 4 |
 | Methods in a workspace, steps in a method | 20 and 60 |
@@ -188,4 +201,5 @@ These suit today's store. A rebuild may raise them. It may not drop the words th
 - **Term:** Plot, the strip of ground one household looks after.
 - **To-dos:** ask the council (day 0 to 5), invite households (3 to 12), mark out plots (13 to 16), hold the day (20).
 - **Decision, left open:** which site should the garden use?
+- **More samples:** choosing a cargo bike compares options, and studying a book collects ideas, words and doubts.
 - **Question:** which vegetables are easiest for people new to growing food?

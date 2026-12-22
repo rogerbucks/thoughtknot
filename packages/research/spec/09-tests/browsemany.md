@@ -1,0 +1,7 @@
+- Ctrl and a press picks a row, Shift picks a run of rows, and a second press lets one go
+- Add puts every picked element on the canvas, none on top of another, and one Undo takes them all back
+- a drag from a picked row takes the others along, and the first one lands where the pointer was
+- a drag from a row that is not picked takes that one alone, and Escape during it adds nothing
+- Remove takes the picked ones off the page together, and a note keeps its words
+- the Select button and Enter pick too; Escape ends the picking first, then closes the panel
+- on a phone, Select and the bar are at least 44 px high, and the page does not scroll sideways

@@ -39,30 +39,52 @@ function pzArrived(id, rev) {
    Claude makes. */
 function pzEdit(id, change, msg, back, by) {
   var job = PZ.chain.then(function () {
-    var r = recNow('boardels', id);
-    if (!r) throw new Error('That note is not here any more.');
-    var body = change(cardBody(id).slice());
-    if (!body) return false;
-    var rev = (r.rev || 0) + 1;
-    var save = function () {
-      return patch('boardels', id, { body: body });
-    };
-    return (by === 'claude' ? asSrc('ai', save) : save())
-      .then(function () {
-        return pzArrived(id, rev);
-      })
-      .then(function () {
-        if (msg && back)
-          toastUndo(msg, function () {
-            return pzEdit(id, back);
-          });
-        else if (msg) toast(msg);
-        render();
-        return true;
-      });
+    return pzChange(id, change, msg, back, by);
   });
   PZ.chain = job.catch(function () {});
   return job;
+}
+function pzChange(id, change, msg, back, by) {
+  var o = nnOwn(id);
+  if (o && o.saving && !o.saved)
+    return o.saving.then(function () {
+      return pzChange(id, change, msg, back, by);
+    });
+  if (o && !o.saved) {
+    var first = change([]);
+    if (!first) return false;
+    return nnFirst(id, { body: first }).then(function () {
+      if (first.every(pzIsLine)) NN.thin[id] = 1;
+      render();
+      return true;
+    });
+  }
+  var r = recNow('boardels', id);
+  if (!r) throw new Error('That note is not here any more.');
+  var body = change(cardBody(id).slice());
+  if (!body) return false;
+  if (!body.every(pzIsLine)) delete NN.thin[id];
+  var rev = (r.rev || 0) + 1;
+  var save = function () {
+    return patch('boardels', id, { body: body });
+  };
+  return (by === 'claude' ? asSrc('ai', save) : save())
+    .then(function () {
+      return pzArrived(id, rev);
+    })
+    .then(function () {
+      if (msg && back)
+        toastUndo(msg, function () {
+          return pzEdit(id, back);
+        });
+      else if (msg) toast(msg);
+      render();
+      return true;
+    });
+}
+/* a timeline with no talking */
+function pzIsLine(b) {
+  return !!b.line;
 }
 function pzPut(id, b, at, msg) {
   return pzEdit(

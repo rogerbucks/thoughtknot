@@ -39,9 +39,9 @@ const fs = require('fs');
   await settle(p);
 
   const count = () => p.evaluate(() => Object.keys(__store.boardels).length);
-  const editing = () => p.$$eval('#view .drag.editing', (l) => l.length);
+  const editing = () => p.$$eval('#dlg[open] #tkNote.tk-npfresh', (l) => l.length);
   const type = async (text) => {
-    await p.waitForSelector('#view .drag.editing');
+    await p.waitForSelector('#tkNote.tk-npfresh');
     await p.keyboard.type(text);
     await p.keyboard.press('Control+Enter');
     await p.waitForFunction((t) => Object.values(__store.boardels).some((e) => e.text === t), text);

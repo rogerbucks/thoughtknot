@@ -44,11 +44,8 @@ Some older text has been overtaken. When two places disagree, use the first in t
 | Subject | Older text says | Build this |
 | --- | --- | --- |
 | Font | Inter | Noto Sans for text, Bricolage Grotesque for card headings |
-| Escape in a note | Drops the change | Keeps the words. In a one-line name it puts the old name back |
-| Press on empty canvas | Adds a note | Adds nothing. Note, or N, adds one in the middle of the view |
+| Escape in a note on a canvas | Drops the change | Keeps the words. In a one-line field, a card, Outline or the details panel it puts the old words back |
 | Done after drawing | Asks what to do with the ink | Keeps the ink and asks nothing |
-| Long lists | "Show more" or "and 2 more" | The whole list, loaded while scrolling, with the true total in the heading |
-| Delete on a page | Deletes the element | Takes it off that page. Deleting for good is in the side panel |
 | Names | Topic, board, container | Workspace, canvas, section |
 | Names | Gate checks | Ready to share? |
 | Layout | A classic layout with tabs | Leave it out. Build the new interface only |

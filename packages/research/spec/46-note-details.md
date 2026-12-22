@@ -13,8 +13,8 @@ form of the older look, which keeps that form.
 once the note has something in it. So nothing a note holds is ever behind a button.
 
 - **The words.** Edited in place, with the formatting bar while the cursor is in them. A click outside saves, and so
-  do Ctrl or Cmd+Enter and closing the panel. Escape puts the old words back and leaves the panel open. A note is
-  never saved empty: the old words come back, and a line says why.
+  do Ctrl or Cmd+Enter and closing the panel. Escape puts the old words back and leaves the panel open. A note
+  without pieces ([47](47-note-pieces.md)) is never saved empty: the old words come back, and a line says why.
 - **Tags.** Each has its own ×. Add a tag takes one or several, with commas between them.
 - **On pages.** Every page the note is on. Add to a page puts the same note there, not a copy. Taking it off a page
   leaves it on the others. Off its only page, it stays in Pages and elements ([41](41-finding-things.md)). This replaces Move to another board.

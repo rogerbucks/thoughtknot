@@ -55,6 +55,18 @@
     "timeline": "M3 12h18M6 8v8M12 6v12M18 9v6",
     "gantt": "M4 4h8v3H4zM8 10h10v3H8zM6 16h8v3H6z",
     "matrix": "M4 4h16v16H4zM12 4v16M4 12h16",
-    "flow": "M3 9h5v6H3zM16 9h5v6h-5zM8 12h8M13 9l3 3l-3 3"
+    "flow": "M3 9h5v6H3zM16 9h5v6h-5zM8 12h8M13 9l3 3l-3 3",
+    "play": "M8 5v14l11-7z",
+    "pause": "M8 5v14M16 5v14",
+    "clock": "M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2",
+    "eye": "M2 12s4-7 10-7s10 7 10 7s-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6",
+    "template": "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM16.5 13v7M13 16.5h7",
+    "back": "M15 5l-7 7 7 7",
+    "forward": "M9 5l7 7-7 7",
+    "copylink": "M8 8h12v12H8zM4 16V4h12M12 14h4",
+    "convert": "M5 19L15 9M13 7l4 4M18 3v4M16 5h4M20 13v3M18.5 14.5h3M7 4v3M5.5 5.5h3",
+    "up": "M12 19V5M6 11l6-6l6 6",
+    "down": "M12 5v14M6 13l6 6l6-6",
+    "grip": "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"
   }
 }
