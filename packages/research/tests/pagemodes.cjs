@@ -137,6 +137,8 @@ const fs = require('fs');
   };
   await press('ArrowRight', '2');
   console.log('slide', await slide(), 'trail', await p.textContent('.slide .small'));
+  // the focus moves just after the slide is drawn
+  await p.waitForFunction(() => document.activeElement.matches('.slide'), null, { timeout: 5000 }).catch(() => {});
   console.log('focus stays on the slide', await p.evaluate(() => document.activeElement.className));
   console.log('next off at the end', await p.isDisabled('.slnav button:text-is("Next →")'));
   await press('Home', '1');
