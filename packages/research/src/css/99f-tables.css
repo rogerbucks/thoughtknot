@@ -1,0 +1,98 @@
+/* the table editor: a real table that scrolls sideways when wide */
+.tkTableScroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.tktable {
+  border-collapse: collapse;
+  min-width: 100%;
+}
+.tktable caption {
+  text-align: start;
+  font-weight: 600;
+  padding: 4px 0 8px;
+}
+.tktable th,
+.tktable td {
+  border: 1px solid var(--tk-border);
+  padding: 0;
+  text-align: start;
+}
+.tktable thead th {
+  background: var(--tk-sunken);
+  padding: 6px 8px;
+  font-weight: 600;
+}
+.tktable tbody th {
+  background: var(--tk-sunken);
+}
+.tktable input,
+.tktable select {
+  width: 100%;
+  min-width: 8em;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--tk-ink);
+  padding: 4px 8px;
+  font: inherit;
+}
+.tktable input[type='checkbox'] {
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+  margin: 8px;
+}
+.tkChecklist input[type='checkbox'],
+.tkCardBox input[type='checkbox'] {
+  width: 24px;
+  height: 24px;
+}
+.tktable input:focus-visible,
+.tktable select:focus-visible {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: -2px;
+}
+
+/* checklists: ticked steps stay readable, only struck through */
+.tkChecklist {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.tkChecklist li {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+}
+.tkChecklist li.done label {
+  text-decoration: line-through;
+}
+
+/* the card editor: one row per block, its tools beside it */
+.tkCard {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.tkCardBlock {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--tk-border);
+}
+.tkCardBlock > :first-child {
+  flex: 1 1 18em;
+}
+.tkCardBlock textarea,
+.tkCardBlock input[type='text'] {
+  width: 100%;
+}
+.tkCardHead {
+  font-weight: 600;
+}
+.tkCardTools .btn {
+  min-height: 24px;
+}

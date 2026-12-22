@@ -40,6 +40,10 @@ because code there runs after start-up. Spec files: take the number after the hi
 10. A module adds a view with `regView(id, {label, place, rank})` and a Claude tool with `regTool(tool, {layer})`, both from `src/js/10a-registry.js`. It changes another module's tool with `editTool(name, fn)`. The side bar, the labels and Claude's tool list read from there, so no shared list needs an edit. `test/app.test.js` fails code that pushes to `VIEWNAMES` or reassigns `chatTools` or `viewLabel`.
 11. A module's styles go in its own `src/css/NN-name.css`, never in `shell.html` or in a style tag made in code. `test/app.test.js` keeps the older style tags in code from growing.
 
+## Long lists
+
+Never hold rows back (spec/30). Draw a list with `growList(key, list, fn, opt)`, and a table's rows with `capRows`, both from `src/js/10b-long-lists.js`. They add the rest by themselves as the end comes near. `test/app.test.js` fails "Show more" and "and N more".
+
 ## Where the data lives
 
 | Store | Path | Who can read it |

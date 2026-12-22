@@ -1,0 +1,187 @@
+/* The view gallery (89zj, 89zk, 89zl): the views used last, and a small picture of the page in each view */
+.tk-views {
+  display: flex;
+  align-items: center;
+  gap: var(--tk-s1);
+  flex: none;
+}
+/* the names show where there is room; on a narrower screen only the current view keeps its name */
+@media (min-width: 1100px) {
+  body.ui2:not(.tk-labels) #tkTop .tk-recent .tk-segbtn span {
+    display: inline;
+  }
+}
+body.ui2:not(.tk-labels) #tkTop .tk-recent .tk-segbtn[aria-pressed='true'] span {
+  display: inline;
+}
+#tkViews {
+  color: var(--tk-ink);
+  font: var(--tk-t2) var(--tk-font);
+  background: var(--tk-surface);
+}
+#tkViews[popover] {
+  position: fixed;
+  inset: 60px auto auto 84px;
+  margin: 0;
+  box-sizing: border-box;
+  width: 560px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 76px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--tk-s4) var(--tk-s4);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-bar);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22);
+}
+.tk-vpq {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: var(--tk-s4) 0 var(--tk-s1);
+  background: var(--tk-surface);
+}
+body.ui2 .tk-vpq input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 var(--tk-s3);
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-ctl);
+  background: var(--tk-field);
+  color: var(--tk-ink);
+  font: 16px var(--tk-font);
+}
+body.ui2 .tk-vphead {
+  margin: var(--tk-s3) 0 var(--tk-s2);
+  font: 600 var(--tk-t2) var(--tk-font);
+  color: var(--tk-mute);
+}
+.tk-vprow {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: var(--tk-s2);
+}
+body.ui2 .tk-vpcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--tk-s1);
+  min-width: 0;
+  padding: 6px 6px 8px;
+  text-align: left;
+  border: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-note);
+  background: var(--tk-surface);
+  color: var(--tk-ink);
+  font: var(--tk-t2) / 1.3 var(--tk-font);
+  cursor: pointer;
+}
+body.ui2 .tk-vpcard[aria-current] {
+  border-color: var(--tk-accent);
+  box-shadow: inset 0 0 0 1px var(--tk-accent);
+}
+@media (hover: hover) {
+  body.ui2 .tk-vpcard:not([aria-disabled]):hover {
+    background: var(--tk-sel);
+  }
+}
+body.ui2 .tk-vpcard[aria-disabled] {
+  border-style: dashed;
+  cursor: default;
+}
+body.ui2 .tk-vpcard[aria-disabled] .tk-vppic {
+  opacity: 0.45;
+}
+.tk-vppic {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.6;
+  border-radius: 6px;
+  background: var(--tk-ground);
+}
+.tk-vpname {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.tk-vpcard small {
+  font-size: 13px;
+  color: var(--tk-mute);
+}
+.tk-vpnone {
+  margin: var(--tk-s4) 0;
+}
+.tk-vppic .vp-a {
+  fill: color-mix(in srgb, var(--tk-accent) 32%, var(--tk-surface));
+}
+.tk-vppic .vp-b {
+  fill: color-mix(in srgb, var(--tk-unchecked) 34%, var(--tk-surface));
+}
+.tk-vppic .vp-c {
+  fill: var(--tk-surface);
+  stroke: var(--tk-border);
+}
+.tk-vppic .vp-d {
+  fill: var(--tk-accent);
+}
+.tk-vppic .vp-l {
+  stroke: var(--tk-mute);
+  stroke-width: 0.8;
+  opacity: 0.6;
+}
+.tk-vppic text {
+  fill: var(--tk-ink);
+  font: 7px var(--tk-font);
+}
+.tk-vppic .vp-t {
+  font: 700 10px var(--tk-font);
+}
+/* the four views used last fit the phone's width */
+body.ui2 .tk-vpstrip {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(4, 1fr);
+}
+body.ui2 .tk-vpstrip .tk-vpname {
+  flex-direction: column;
+  font-size: 13px;
+}
+body.ui2 .tk-vpall {
+  flex: none;
+  min-height: 44px;
+  margin: var(--tk-s2) 0;
+  justify-content: center;
+}
+.tk-vpstrip small {
+  display: none;
+}
+/* the count beside a row of the phone menu stays a small pill */
+body.ui2 #tkSheet .tk-badge {
+  flex: none;
+  margin-left: auto;
+}
+/* the view a page opens in, and the way to choose it */
+.tk-vpfirst {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 99px;
+  background: var(--tk-sel);
+  color: var(--tk-ink);
+  font-size: 12px;
+}
+.tk-vpfoot {
+  position: sticky;
+  z-index: 1;
+  bottom: calc(-1 * var(--tk-s4));
+  padding: var(--tk-s3) 0 var(--tk-s4);
+  background: var(--tk-surface);
+}
+body.ui2 .tk-vpfoot .tk-btn {
+  width: 100%;
+  min-height: 44px;
+  justify-content: center;
+}
+.tk-vpstrip .tk-vpfirst {
+  display: none;
+}

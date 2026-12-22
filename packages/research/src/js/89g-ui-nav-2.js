@@ -38,8 +38,11 @@ function uiMenu() {
     h('div', { class: 'tk-grab', 'aria-hidden': 'true' }),
     h('div', { class: 'tk-sheetsearch' }, icon('search', 18), q),
     found.list,
-    pg ? h('div', { class: 'tk-sheethead', text: 'View this page as' }) : null,
-    pg ? uiViewSwitch(pg, uiModesFor(pg)) : null,
+    pg
+      ? uiViewStrip(pg, function () {
+          d.close();
+        })
+      : null,
     h('div', { class: 'tk-sheethead', text: 'Go to' }),
     UI_JOBS.map(function (j) {
       var b = item(
@@ -75,11 +78,6 @@ function uiMenu() {
       h('span', { text: 'Show labels on all buttons' }),
     ),
   ]);
-  d.querySelectorAll('.tk-seg button').forEach(function (b) {
-    b.addEventListener('click', function () {
-      d.close();
-    });
-  });
   uiFindTop(d, q);
   if (!d.open) d.showModal();
   uiBottom();

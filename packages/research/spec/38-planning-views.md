@@ -27,7 +27,7 @@ A change made in a view is written back to the place the value came from. So a p
 ## Where the views appear
 
 - **On a page.** The page's view switch lists Whiteboard, Outline, Slides and Graph. It then lists each planning view that the page's content supports, and no other. A page's content is what its containers hold, on the page and its sub-pages, plus the to-dos attached to those pages.
-- **In the new interface.** On a computer, the top bar shows the first three views, and a More views list holds the rest. On a phone, the menu lists every view that fits, each with its icon.
+- **In the new interface.** The four views used last are one press away, and All views opens a gallery of every view (spec/43).
 - **For to-dos.** The workspace's to-do list can show as a List, a Timeline or a Project plan, again only when the to-dos support it.
 - **Settings per view.** Choices such as lanes, scale and sort are kept per page and view. Until the page model's view recipes arrive (spec/36), they are kept per person in this browser.
 
@@ -63,7 +63,7 @@ The matrix has two forms. The view offers each one the data supports, and a swit
 - **Nothing goes missing.** Every thing on the page is either on the matrix or named in the list under it. The list has first the things with no value yet, and selecting one sets it. Then come the kinds that don't have that field at all.
 ### Comparison grid
 
-- **What it shows.** Things of one kind side by side, one column each, with a row per field they share. It fits when two things of one kind share two fields. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. At most 12 things show at once.
+- **What it shows.** Things of one kind side by side, one column each, with a row per field they share. It fits when two things of one kind share two fields. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. A wide grid draws more columns as it is scrolled sideways.
 - **What it leaves out.** Properties that other views read as structure: conditions and outcomes, next steps and dependencies. A built-in field that holds the same value everywhere, such as the default impact, is left out too.
 
 ## Decision table
@@ -72,7 +72,7 @@ The matrix has two forms. The view offers each one the data supports, and a swit
 - **Conditions.** A condition is a value, a list of values ("a, b"), or "not a". Empty or "-" matches anything.
 - **The table.** One column per input on the left and one per output on the right. This follows the decision tables of OMG's Decision Model and Notation (DMN). Select a cell to edit it. The change is written to that property, with Undo.
 - **Hit policy.** Unique, the default, means each case should meet exactly one rule. First means the first rule that matches wins.
-- **Checks.** The view builds every case from the values the conditions name, up to 400 cases. It lists the cases no rule covers. Under Unique, it also names each pair of rules that both match a case and give different outcomes.
+- **Checks.** The view builds every case from the values the conditions name, up to 400 cases. It lists every case no rule covers. With more than 400 cases, it says it checked 400 of them. Under Unique, it also names each pair of rules that both match a case and give different outcomes.
 - **Try a case.** Pick a value for each input, and the view names the rule the case meets and its outcomes, and marks the rule's row.
 
 ## Workflow

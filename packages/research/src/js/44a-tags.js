@@ -100,7 +100,7 @@ navResults=function(q){var ex=tagParse(q);if(!ex||!T)return _tgNav.apply(this,ar
  var one={};one[T.id]=1;var hits=sqRecords(one).filter(function(r){return tagTest(ex,r.tags||[])});
  if(sqTerms(ex.rest).length)hits=_tgExact(hits,ex.rest).map(function(x){return x.r});
  return h('div',{class:'stack'},sec('Tagged ('+hits.length+')',h('p',{class:'mute small',text:'Showing '+tagText(ex)+'.'}),
-  hits.length?h('ul',{class:'navl',id:'navtagged'},hits.slice(0,300).map(function(r){return h('li',null,h('span',{class:'pill link',text:SQ_KINDS[r.kind]||r.kind}),' ',
+  hits.length?h('ul',{class:'navl',id:'navtagged'},growList('tagged:'+q,hits,function(r){return h('li',null,h('span',{class:'pill link',text:SQ_KINDS[r.kind]||r.kind}),' ',
    h('a',{href:'#',onclick:function(e){e.preventDefault();sqOpen(r)},text:r.label||'(no name)'}),' ',h('span',{class:'mute small',text:r.tags.map(function(t){return '#'+t}).join(' ')}))})):h('p',{class:'empty',text:'Nothing here has those tags.'})))};
 /* the side bar tree filters with the same words: a page shows its own tags and those of what it holds */
 var _tgPageText=pageText;

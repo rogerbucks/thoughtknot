@@ -142,7 +142,7 @@ VIEWS.search=function(){
    if(!SQ.ai){resBox.replaceChildren(h('p',{class:'mute',text:'Press Search to ask Claude about '+sc.label+'.'}));return}
    list=SQ.ai.hits;head=(SQ.ai.answer||'')+(SQ.ai.total>SQ.ai.sent?' (Claude read the first '+SQ.ai.sent+' of '+SQ.ai.total+' records: narrow the scope for the rest.)':'')}
   var multi=SQ.scope==='app';
-  resBox.replaceChildren(h('p',{class:'sowhat',id:'sqhead',text:head}),list.length?h('ul',{class:'navl sqres'},list.map(function(x){var r=x.r;
+  resBox.replaceChildren(h('p',{class:'sowhat',id:'sqhead',text:head}),list.length?h('ul',{class:'navl sqres'},growList('search:'+SQ.mode+SQ.q,list,function(x){var r=x.r;
    return h('li',null,h('span',{class:'pill link',text:SQ_KINDS[r.kind]||r.kind}),' ',h('a',{href:'#',onclick:function(e){e.preventDefault();sqOpen(r)}},sqMark(r.label,terms)),r.st?[' ',pill(r.st)]:null,
     multi?h('span',{class:'mute small',text:'  in '+tName(r.topic)}):null,r.internal?h('span',{class:'mute small',text:'  internal'}):null,
     x.why?h('div',{class:'small mute'},SQ.mode==='exact'?sqMark(x.why,terms):x.why):null)})):(SQ.mode==='exact'?h('p',{class:'empty',text:'No matches. Try fewer words, or a wider scope.'}):null));

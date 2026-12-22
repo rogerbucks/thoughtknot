@@ -33,6 +33,9 @@ back the classic layout.
 5. **Icons first.** One labels setting puts text on every button on the device.
 6. **The same features everywhere.** Desktop, tablet and phone differ only in layout.
 7. **Plain words.** The interface never says container, element or .Plan.
+8. **Nothing is held back.** A list shows every item, with the true total in its heading. A long one draws the rest by
+   itself as the person scrolls. "Show more", "Load more", "and 5 more", "5 not shown" and lists cut short in silence
+   are banned. Groups start open, and the person may close them. Opening a menu, such as More, is not covered.
 
 ## Visual system
 
@@ -89,9 +92,8 @@ The app has five jobs. Every other view is reached through search, the command p
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
 ([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
-switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
-
-Any other view that fits is under More views. From 1100 px wide the view switch shows names beside its icons.
+switches canvases and workspaces, the views used last with All views ([43](43-view-gallery.md)), the share pill and
+Share. From 1100 px wide those views show names beside their icons.
 
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
@@ -105,8 +107,8 @@ screen.
 
 **Command palette.** Ctrl+K or ⌘K opens it on a desktop, and the search in the rail or the menu opens it anywhere. It
 finds the five jobs, every view, the workspace's canvases, other workspaces, items by name and the workspace actions.
-Arrow keys move and Enter runs. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
-plan.
+Arrow keys move and Enter runs. Every match is listed. Text that is not a command is offered as "Ask Claude: <text>", which goes to Claude's
+plan. That line stays in sight under a long list.
 
 ## The first screen
 

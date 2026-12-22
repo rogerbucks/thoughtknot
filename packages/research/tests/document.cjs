@@ -126,7 +126,7 @@ const fs = require('fs');
   // ---------- phone ----------
   ({ ctx, p } = await start({ width: 390, height: 844 }, true));
   await p.click('#tkMenuBtn');
-  await p.click('#tkSheet .tk-segbtn[data-mode="document"]');
+  await p.click('#tkSheet [data-mode="document"]');
   await p.waitForSelector('.tk-doc');
   await settle(p);
   console.log('phone', await p.$eval('.tk-sub', (e) => e.textContent));
