@@ -1,16 +1,22 @@
 # Research board app: backlog
 
-the owner's to-do list. Done rows are removed. Last updated 20 December 2026, standard v2026-12-20.6. Workstreams: see the bottom of this file.
+the owner's to-do list. Done rows are removed. Last updated 22 December 2026, standard v2026-12-20.6. Workstreams: see the bottom of this file.
 
 | Priority | Action | Why it matters | Status |
 | --- | --- | --- | --- |
-| High | Private by default: live check inside Claude. Built: each person's workspaces live in their own private storage; the Share button shares a whole workspace or chosen pages, containers, elements, notes and linked artifacts with everyone who can open the app; named sharing goes through a shared copy of the app. The owner moves the old shared data with one click (banner) | Built and tested against a mock runtime only; private storage and embeds only run inside Claude | Open (stream P, built; needs the live check) |
 | High | Live test topic: fix the review findings (unconfirmed versions stated as fact, no sources, no as-of dates, empty scope) | First full adversarial review found them; the gate is failing | Open (test data only) |
-| Medium | Multi-user: share the app with a colleague and test editing together (presence, names on notes and comments) | Built and tested with a simulated second person only | Open, needs the owner to share |
-| Medium | Browser back and forward: live check inside Claude. Built: the address records the view, topic, page and selected element | Tested in a plain browser; inside Claude the frame may keep its own history | Open (stream A, built; needs the live check) |
+| High | Seven additions to the element model, one pull request each, in this order: parts, table element, roll-ups, templates, checklists, where used, and CSV and Markdown tables. A table has header rows and header columns. Left out: merged cells, formulas and synced copies (spec/36) | An element can hold others, such as a table and its rows | Under way (stream PM): parts, table and roll-ups are built and land first |
+| High | Make pages and elements easy to find: a Document view, Escape that hides the current mode, menu or toolbar, and tooltips after a brief pause. Then an optional panel on the left lists pages and elements, to add what already exists to a page | The owner found it unclear how the app works | Under way |
+| High | Cards hold any mix of fields and notes, such as priority, rationale, outcome and testing required, in every view where it fits | General notes are often many fields in one block | The owner agreed the basic card and chose linkable blocks: each block has a permanent address and becomes an element when it needs to (stream PM) |
+| Medium | Editing an item in Outline offers to expand the card, with only its headings by default | More detail without leaving the outline | Open, after the basic card |
+| High | One shared editor in every view: edit every visible item, and expand to the ones not shown, for a page, a section or an element | Editing should not depend on which view is open | Open, after the basic card (stream PM) |
+| Medium | Coloured tool icons, separate colours for pen, highlighter and text, and a colour picker with the most used colours first | Tools should be easy to tell apart | Under way |
+| Medium | "Other: talk it over" on review findings, decisions and choices | A person can discuss a choice with Claude when no option fits | Under way |
+| Medium | The review reads decisions, the backlog and links between notes | A review of a workspace on 22 December 2026 could not see them, so it reported gaps that were not there | Open |
+| Medium | Try the canvas on a real phone (spec/40) | Tested only in a phone-sized browser | Open |
+| Medium | Finish the page model: canvas positions as layouts, decorations and connectors, one store for notes and items, merging a note into an item, other forms of one element, and moving the Inbox (spec/36) | The rest of the model is built | Open (stream PM) |
 | Medium | Export to other documents and integrations, including shared Apple Notes. Plan: see "Export and integrations (stream E)" below | Get research out to where people already work | Partly done: Markdown, HTML and CSV files, share sheet and copy. Next: local Apple Notes server, connectors (stream E) |
-| Medium | Split and merge workspaces: live check inside Claude. Built: Split or merge button, preview, crossing-relationship choices, duplicate flags (dupOf plus a .Plan row) and Undo | Built and tested against a mock runtime only | Open (stream F, built; needs the live check) |
-| Medium | Workspace data sources: connect Obsidian vaults, web pages and third-party apps as the foundation of a research workspace, with saved views, search filters and sub-folders choosing what comes in. Imported records keep a link to where they came from and start as not checked | A workspace should start from what the owner already has, not a blank page | Open (stream G) |
+| Medium | Workspace data sources: connect Obsidian vaults, web pages and third-party apps as the foundation of a research workspace, with saved views, search filters and sub-folders choosing what comes in. Imported records keep a link to where they came from and start as not checked | A workspace should start from what the owner already has, not a blank page | Built (module `41-sources`). Next: a scheduled or on-demand refresh, and a live check (stream G) |
 | Medium | Live check in Chrome of this release: groups in groups, spatial view, mentions, rule fix, side bar, live artifact embeds | Built and tested against a mock runtime; embeds only run inside Claude | Open (stream C) |
 | Medium | Animate things as they move through stages. When an element changes step or state (a .Plan row from Proposed to Open to Done, an item from not checked to official, a capture from new to broken down, a step in a workflow or state machine), it glides to its new column, band or state, and the transition it took lights up. Replay plays one thing's path through its stages. Plan: stream W below | Movement shows what changed and where it went, instead of a silent jump. The ethos rule: glide, never jump, and respect reduced motion | Partly done: glide and words built (stream W steps 1 and 4). Next: transition pulse, Replay |
 | Medium | Methods the research uses: live check in Chrome. Built: standards, frameworks, policies, processes, procedures and workflows used as steps to follow, criteria to check against or a lens, with steps, evidence, Confirm and Claude's method tools (spec/24). Next: methods per page, evidence by picker, board badges | The owner asked for these as items used as part of research, not only items researched | Built, live check open |
@@ -184,16 +190,16 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 | Flow | Links run one way, left to right, as steps | Strong: processes, rationale chains | Link direction, step order |
 | Radial | Rings around one chosen centre, by link distance | Medium: "what touches this standard" | A centre item |
 | Lanes | Things in lanes by kind | Medium: overlaps Kanban | A lane field (kind or status) |
-| Timeline | Things in order of a date, a number, writing order or links | Strong: standard versions, review history | Date, or an order number |
+| Timeline | Things in order of a date, a number, writing order or links | Built (`53-timeline`): standard versions, review history | Date, or an order number |
 | Table | The graph as rows, sortable and resizable | Have (table) | Columns chosen per view |
 
 ### View types (drawn straight as marks)
 
 | View | What it is | First call on fit | Fields it needs |
 | --- | --- | --- | --- |
-| Project plan | A row per item: a bar from start to end, a diamond for a one-date milestone, links from bar end to next start | Strong: research plans, the .Plan page | Start, end or duration, milestone flag, depends-on, status, owner, percent done |
+| Project plan | A row per item: a bar from start to end, a diamond for a one-date milestone, links from bar end to next start | Built (`54-gantt`): research plans, the .Plan page | Start, end or duration, milestone flag, depends-on, status, owner, percent done |
 | Grid | Cards in columns by a property (a Kanban) and rows by kind | Have (Kanban); add rows by kind | A column field with 2 to 12 values |
-| Matrix | A row and a column per thing, a filled cell where a link runs | Strong: standard-to-standard mappings | Relationship type, mapping strength (stream O) |
+| Matrix | A row and a column per thing, a filled cell where a link runs | Built (`55-matrix`): standard-to-standard mappings | Relationship type, mapping strength (stream O) |
 | Containment | A thing that holds others is a box with them inside | Strong: pages and containers | Part-of relationship |
 | Treemap | Nested rectangles, sized by link count | Weak: size by links means little here | A size measure, a group |
 | Chord | Things round a circle, links as curves across | Weak | A group field |
@@ -213,11 +219,11 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 
 | View | Cannot show | First call on fit | Fields it needs |
 | --- | --- | --- | --- |
-| Workflow | Nothing | Strong: research and review flows | Step, actor, next step |
+| Workflow | Nothing | Built (`57-workflow`): research and review flows | Step, actor, next step |
 | State machine | Timing | Medium: item status (not checked, confirmed, official) | States, transitions with event and guard |
 | Pipeline | Loops | Medium | Step order |
 | Event flow | Timing | Weak | Events |
-| Decision table | Loops, parallel steps, timing | Strong: rules and their conditions | Conditions, outcomes |
+| Decision table | Loops, parallel steps, timing | Built (`56-decision-table`): rules and their conditions | Conditions, outcomes |
 | Petri net | Timing | Weak | Places, transitions |
 | Actor model | Loops, timing | Weak | Actors, messages |
 | Schedule | Loops | Strong, with the project plan | Start, end, duration |
@@ -262,5 +268,4 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | U. Derived notes | Built (first release): recipes (prompt or template) turn a note into a derived note beside it, which follows its sources, goes out of date when they or the recipe change, and is checked only by a person's Confirm. Next: several sources, items, containers and pages as sources; Slides mode showing derived versions; a chat tool | new `84b-derived`, wraps `noteG`, `noteForm`, `validateRec`, `VIEWS.outputs` | after O (audiences) |
 | Z. Scratch notes | Built (first release, `71d-scratch`, spec/35); drag onto a side bar page, Search and the glide are next. A private Scratch area per person, at the top of the side bar tree with a count of unfiled notes, reachable from + Thought and Alt+N as well. It works like a board, so a scratch note takes any element the board takes (text, lists, tables, links, images and SVG, drawings, sources, comments). Not tied to a workspace, so a note can be jotted before its home is known. **File into…** (note menu, context menu, drag onto a page in the side bar, or several selected notes at once) picks a workspace, page or container with the same picker as Move to; the notes and their elements move in one batch with Undo and provenance, and stay not checked. Claude may suggest where a note belongs, only as a proposal the person accepts. **Break down** sends a scratch note to the Inbox breakdown instead; a capture can be kept as a scratch note instead of broken down. A nudge after 7 days offers file, break down or archive (the Ephemeral note lifecycle above). Scratch notes are private until filed, and filing into a shared workspace follows its sharing | new module after `47-capture` (number claimed when built), reusing `20-board`, `37-box-edit`, `71a-nav-actions` (picker, cross-workspace checks) and `runOps`; a Scratch entry in `26-navigator`; a spec page next to spec/11 capture | After V. Coordinate with T (tags on scratch notes) and W (filing glides the note to its new home) |
 | C. Live check and test data | Chrome check of this release, rule-fix test, live test topic findings | `tests/`, app data only | A, B |
-| the owner | Share the app for a two-person test (after P); delete the old account skill | none | any time |
-| PM. Page, element and view model | Planned (spec/36): three layers. Content (elements, representations, relations and links across workspaces, with provenance), Placement (pages as elements, placements, sections, one reading order, Live lists with the property grid) and Presentation (recipes, layouts, decorations and connectors per page and view). Steps: the term rename (workspace, Map, Canvas, Section, Live list); placements and sections; Live lists and the property grid; per-view layouts, recipes and decorations; representations. Each data step is one journaled change per workspace after a backup | new `21a-placements`, `21b-live-lists`, `21c-presentation`, `21d-representations`; writes through the write gateway | Rename after the interface PRs; data steps after the write gateway, one at a time |
+| PM. Page, element and view model | Built (spec/36): the term rename, placements and sections, Live lists with the property grid, recipes, a saved layout for each view, and Give it a kind, which turns a note into an item in place. Three layers: Content, Placement and Presentation. Next: the seven additions, then the rest of the page model, both in the list at the top of this file. Each data step is one journaled change per workspace after a backup | `21a-placements`, `21b-live-lists`, `21c-recipes`, `21e-board-placements`, `21f-layouts`, `21g-elements`; writes through the write gateway | One data step at a time |
