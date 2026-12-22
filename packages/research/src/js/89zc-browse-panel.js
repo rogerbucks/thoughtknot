@@ -65,7 +65,7 @@ function brPageRow(p, depth, ctx) {
     null,
     h(
       'div',
-      { class: 'tk-brrow', 'data-ctx': 'navpage', 'data-id': p.id, style: '--d:' + depth },
+      { class: 'tk-brrow', 'data-ctx': 'navpage', 'data-id': p.id, 'data-drop-page': p.id, style: '--d:' + depth },
       brArrow(p.id, open, 'Pages inside ' + p.name, kids.length ? brTurn(BR.kids, 'p:' + p.id, open) : null),
       h('button', {
         type: 'button',
