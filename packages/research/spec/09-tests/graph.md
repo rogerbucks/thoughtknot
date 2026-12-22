@@ -3,6 +3,7 @@
 - a highway opens in place and lists its links
 - groups collapse and expand, and Escape lets go
 - Link to offers likely matches with a reason, finds any element on any page, and can show only elements not connected yet
+- the Link to list is always whole, and a long one loads as it is scrolled
 - a link is saved at once, and its verb, direction and reason are saved as they change, with no words lost in a redraw
 - a verb that sets an order is refused
 - an official link that is changed becomes the person's own link

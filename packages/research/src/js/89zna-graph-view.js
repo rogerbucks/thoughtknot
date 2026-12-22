@@ -38,14 +38,6 @@ function grModel(pg) {
   G.list.forEach(function (g) {
     by[g.id] = g;
   });
-  if (st.first == null) {
-    /* a page starts open, unless it holds so much that the overview would be lost */
-    st.first = 1;
-    if (C.els.length > 150)
-      G.list.forEach(function (g) {
-        st.shut[g.id] = 1;
-      });
-  }
   if (!G.of[st.sel]) st.sel = '';
   if (!by[st.group]) st.group = '';
   var road = roads.find(function (r) {

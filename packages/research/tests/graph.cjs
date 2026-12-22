@@ -103,14 +103,14 @@ const LINKS = [
   await press('[data-k="n:z1"]');
   await press('.gr-card button:text-is("Link to…")');
   console.log('focus in the search', await p.evaluate(() => document.activeElement.type));
-  console.log('likely', JSON.stringify(await all('.gr-to li')));
+  console.log('likely', JSON.stringify((await all('.gr-to li')).slice(0, 2)), await text('.gr-to [role=status]'));
   await press('.gr-to button:text-is("Only elements not connected yet")');
   console.log('not connected', JSON.stringify(await all('.gr-to li b')));
   await press('.gr-to button:text-is("Only elements not connected yet")');
   await p.fill('.gr-to input', 'access');
   console.log('found', JSON.stringify(await all('.gr-to li b')));
   await p.fill('.gr-to input', 'no such thing');
-  console.log('none', await text('.gr-to [aria-live] p'));
+  console.log('none', await text('.gr-to [role=status]'));
   await p.fill('.gr-to input', 'access');
   await p.press('.gr-to input', 'Enter');
   await p.waitForSelector('.gr-props');
@@ -197,6 +197,24 @@ const LINKS = [
   await p.setViewportSize({ width: 390, height: 844 });
   await open('p1');
   console.log('phone: extra width', await p.evaluate(() => document.documentElement.scrollWidth - innerWidth));
+
+  // a long list is whole: the rest arrives by scrolling, with no count to press
+  await p.evaluate(() => {
+    for (let i = 0; i < 120; i++) __store.items['x' + i] = { topic: 't1', kind: 'term', name: 'Extra ' + i };
+    __emit('items');
+  });
+  await settle(p);
+  await press('[data-k="n:a1"]');
+  await press('.gr-card button:text-is("Link to…")');
+  await p.fill('.gr-to input', 'extra');
+  const rows = p.locator('.gr-to li');
+  console.log('long list', await text('.gr-to [role=status]'), '| at first under 120', (await rows.count()) < 120);
+  for (let n = 0; n < 120;) {
+    n = await rows.count();
+    await rows.last().scrollIntoViewIfNeeded();
+    if (n < 120) await p.waitForFunction((x) => document.querySelectorAll('.gr-to li').length > x, n);
+  }
+  console.log('scrolled to the end', await rows.count());
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();
