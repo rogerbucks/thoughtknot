@@ -42,6 +42,9 @@ var cvOldNote = uiNewNote;
 uiNewNote = function (c, x, y, from) {
   if (!T || !uiNew()) return cvOldNote.apply(this, arguments);
   if (S.endEdit) S.endEdit();
+  /* a click still waiting for a second one would pick its box again, and end the typing */
+  clearTimeout(S.tapT);
+  S.lastTap = null;
   var id = uid(),
     base = { topic: T.id, container: c.cid, by: 'you', createdAt: now() },
     rec = Object.assign({}, base, {
