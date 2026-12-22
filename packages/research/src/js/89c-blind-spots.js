@@ -98,7 +98,7 @@ function bridgeAct(b,how){
 /* ---------- the Blind spots view ---------- */
 function probeRow(p){return h('tr',{class:'probe','data-id':p.id},td(lensName(p.lens)),td(h('b',{text:p.text}),p.why?h('div',{class:'small mute',text:p.why}):null,p.touches.length?h('div',{class:'small',text:'Touches: '+p.touches.join(', ')}):null),
  td(p.type==='area'?'New area':p.type),td(h('span',{class:'pill gov',text:'Claude: not checked'})),
- td(h('div',{class:'acts'},btn('Accept',guard(function(){return acceptProbe(p).then(function(){toast('Added.')})}),'primary'),btn('Turn down',guard(function(){return dismissProbe(p)})))))}
+ td(h('div',{class:'acts'},talkActs([{label:'Accept',cls:'primary',run:guard(function(){return acceptProbe(p).then(function(){toast('Added.')})})},{label:'Turn down',run:guard(function(){return dismissProbe(p)})}],function(){return {key:'probe'+p.id,title:p.text,about:'Blind spot, not checked. It would become: '+(p.type==='area'?'a new area':p.type),details:['Why: '+p.why,'Lens: '+lensName(p.lens),'Touches: '+p.touches.join(', ')]}}))))}
 regView('blindspots',{label:'Blind spots'});
 VIEWS.blindspots=function(){
  if(!T)return noTopic();var k=knowing(),root=h('div',{class:'stack'}),pr=probesOf(T).filter(function(p){return p.state==='new'&&p.type!=='bridge'}),bs=bridges();
@@ -108,7 +108,7 @@ VIEWS.blindspots=function(){
   l.length?h('ul',{class:'small'},l.slice(0,8).map(function(x){return h('li',{text:x})}),l.length>8?h('li',{class:'mute',text:'and '+(l.length-8)+' more'}):null):h('p',{class:'small mute',text:'None.'}))})));
  root.append(sec('Proposals to review',pr.length?tbl(['Lens','Blind spot','Becomes','',''],pr.map(probeRow)):h('p',{class:'small mute',text:'None. Look for blind spots to get some.'})));
  root.append(sec('Links that might open new research areas',h('p',{class:'small mute',text:'Things in separate parts of the map that share words, and things with shared neighbours but no link. Turn one into a question, or link them.'}),
-  bs.length?tbl(['Between','Why',''],bs.map(function(b){return h('tr',{class:'bridge','data-key':b.key},td(b.a.name+' \u2194 '+b.b.name),td(b.why),td(h('div',{class:'acts'},btn('Ask as a question',guard(function(){return bridgeAct(b,'ask')})),btn('Link them',function(){bridgeAct(b,'link')}),btn('Turn down',guard(function(){return bridgeAct(b,'dismiss')})))))})):h('p',{class:'small mute',text:'None found yet.'})));
+  bs.length?tbl(['Between','Why',''],bs.map(function(b){return h('tr',{class:'bridge','data-key':b.key},td(b.a.name+' \u2194 '+b.b.name),td(b.why),td(h('div',{class:'acts'},talkActs([{label:'Ask as a question',run:guard(function(){return bridgeAct(b,'ask')})},{label:'Link them',run:function(){bridgeAct(b,'link')}},{label:'Turn down',run:guard(function(){return bridgeAct(b,'dismiss')})}],function(){return {title:b.a.name+' \u2194 '+b.b.name,about:'A link that might open a new research area',details:['Why: '+b.why]}}))))})):h('p',{class:'small mute',text:'None found yet.'})));
  return root};
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#blindspots"]');if(a&&!a.textContent)a.textContent='Blind spots';return r}})();
 /* ---------- Claude: read the five kinds of knowing, add proposals; never accept them ---------- */

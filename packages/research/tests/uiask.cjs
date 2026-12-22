@@ -159,8 +159,8 @@ const fs = require('fs');
   );
   console.log('hint', await p.$eval('#tkHint', (e) => e.textContent));
   await p.click('#tkDock .tk-swatch:nth-of-type(2)');
-  await p.waitForSelector('#tkDock .tk-swatch[aria-pressed=true][title="#4338CA"]');
-  console.log('colour chosen', await p.$eval('#tkDock .tk-swatch[aria-pressed=true]', (e) => e.title));
+  await p.waitForSelector('#tkDock .tk-swatch[aria-pressed=true][data-hex="#4338CA"]');
+  console.log('colour chosen', await p.$eval('#tkDock .tk-swatch[aria-pressed=true]', (e) => e.dataset.hex));
   await p.mouse.move(900, 500);
   await p.mouse.down();
   for (let i = 1; i <= 8; i++) await p.mouse.move(900 + i * 15, 500 + i * 6);
@@ -170,27 +170,15 @@ const fs = require('fs');
     'a stroke in that colour',
     await p.evaluate(() => Object.values(__store.boardels).find((e) => e.type === 'ink').col),
   );
-  // the picker: three tabs, and a colour added to the page
+  // the selector: three tabs, and a colour from the grid
   await p.click('#tkWheel');
-  await p.waitForSelector('#tkPicker');
-  console.log('picker tabs', await p.$$eval('#tkPicker [role=tab]', (x) => x.map((e) => e.textContent).join(', ')));
-  await p.click('#tkPicker .tk-cell:nth-child(20)');
-  await p.click('#tkAddColour');
-  await p.waitForFunction(() => (__store.pages.p1.palette || []).length === 6);
-  console.log('added to the page', await p.evaluate(() => __store.pages.p1.palette.length));
-  await p.click('#tkPicker .tk-rmcol:last-of-type');
-  if (process.env.DBG)
-    console.log(
-      await p.evaluate(() => [
-        document.querySelector('dialog[open]') && document.querySelector('dialog[open]').innerText.slice(0, 300),
-        JSON.stringify(__store.pages.p1.palette),
-        document.querySelector('#toast').textContent,
-      ]),
-    );
-  await p.waitForFunction(() => __store.pages.p1.palette.length === 5);
-  console.log('removed again, with Undo', await p.$eval('#toast span', (e) => e.textContent));
+  await p.waitForSelector('#tkColours:popover-open');
+  console.log('selector tabs', await p.$$eval('#tkColours [role=tab]', (x) => x.map((e) => e.textContent).join(', ')));
+  await p.click('#tkColours .tk-cell:nth-child(20)');
+  await p.waitForSelector('#tkColours .tk-cell:nth-child(20)[aria-pressed=true]');
+  console.log('a colour from the grid', await p.$eval('#tkColNow', (e) => e.textContent));
   await p.keyboard.press('Escape');
-  await p.waitForFunction(() => !document.querySelector('dialog[open] #tkPicker'));
+  await p.waitForFunction(() => !document.querySelector('#tkColours:popover-open'));
   // Done offers to turn the sketch into notes and links, and Convert hands it to Claude's checked preview
   await p.click('#tkDrawDone');
   await p.waitForSelector('#tkConvert');

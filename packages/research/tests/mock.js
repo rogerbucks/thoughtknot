@@ -845,7 +845,9 @@ try {
                   : n === 'mcp'
                     ? mcp
                     : n === 'sample'
-                      ? sample
+                      ? window.__noClaude
+                        ? null
+                        : sample
                       : n === 'assets'
                         ? assets
                         : n === 'desktop'

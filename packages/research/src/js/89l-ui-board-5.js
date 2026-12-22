@@ -205,7 +205,7 @@ var UI_BOARD_CSS = [
       var t = e.target;
       var ring = UIB.ring && !UIB.ring.contains(t),
         strip = UIB.strip && !UIB.strip.contains(t) && !t.closest('#tkBottom,#tkDock,#tkElMenu');
-      UIB.shut = !!(ring || strip);
+      UIB.shut = !!(ring || strip || uiColoursShut(t));
       if (ring) uiRingClose();
       if (strip) uiStripClose();
       if (!t.closest('#tkElMenu,svg.board,dialog')) uiMenuClose();
