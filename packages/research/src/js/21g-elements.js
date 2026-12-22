@@ -52,7 +52,7 @@ function elmRef(tid, kind) {
 }
 /* the changes that turn one note into an item of this kind, on the same spot */
 function elmKindOps(noteId, kind) {
-  if (!SH.ready) throw plcNotLoaded();
+  if (!plcLoaded()) throw plcNotLoaded();
   var n = recNow('boardels', noteId);
   if (!n || n.type !== 'note') throw new Error('Only a note can be given a kind.');
   if (kindIds().indexOf(kind) < 0) throw new Error('That kind is not in this workspace.');
