@@ -77,7 +77,8 @@ function cvPickNear(q, c) {
   else if (q.kind === 'ink') UIB.ink.pick(q.id);
   else clickBox(q.id, c);
 }
-/* what a click at a place picks: the closest, or the next one beneath when the same place is clicked again */
+/* What a click at a place picks: the closest. Clicked again in the same place, the next one beneath.
+   After Escape, or a click elsewhere, it starts from the top again. */
 function cvNearNext(all, x, y) {
   var was = CVN.at,
     same = was && Math.hypot(was.x - x, was.y - y) < 5 && now() - was.t < 8000,
@@ -184,6 +185,13 @@ function cvOverAt(x, y) {
   if (on && (!q || !on.classList.contains('grp'))) return cvOver(on);
   cvOver(q ? q.g : null);
 }
+window.addEventListener(
+  'keydown',
+  function (e) {
+    if (e.key === 'Escape') CVN.at = null;
+  },
+  true,
+);
 window.addEventListener(
   'pointermove',
   function (e) {

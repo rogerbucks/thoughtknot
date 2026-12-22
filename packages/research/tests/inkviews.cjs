@@ -111,12 +111,15 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   await p.mode('canvas');
   console.log('on the canvas too:', (await p.locator('svg.inkpic path').count()) > 0);
 
-  // ---------- deleting what ink is on ----------
-  const left = async () => {
-    const l = (await p.ink()).split('; ');
-    return l.filter((x) => /contract/.test(x)).length;
+  // ---------- what ink is on leaves the page, or is deleted ----------
+  const left = async () => (await p.ink()).split('; ').filter((x) => /contract/.test(x)).length;
+  const seen = async () => {
+    await p.mode('document');
+    const n = await p.shows();
+    await p.mode('canvas');
+    return n;
   };
-  const had = await left();
+  console.log('in the document:', await seen(), '|', await left(), 'on the note');
   const notes = await p.locator('svg.board g.note').count();
   await p.locator('svg.board g.note').nth(1).click();
   await p.keyboard.press('Escape');
@@ -127,9 +130,21 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   await p.keyboard.press('Delete');
   await p.waitForFunction((n) => document.querySelectorAll('svg.board g.note').length < n, notes);
   await settle(p);
-  console.log('a note deleted, its ink goes too:', had, 'then', await left());
+  console.log('note taken off the page:', await seen(), '|', await left(), 'kept with it');
+  await p.undo();
+  console.log('one Undo:', await seen(), '|', await left(), 'on the note');
+  await p.click('[aria-label="Pages and elements"]');
+  await p.waitForSelector('#tkSide');
+  await p.click('#tkSide [data-el="n1"] .tk-brdots');
+  await p.click('#tkBrMenu button:has-text("Delete")');
+  await p.waitForFunction(() => !__store.boardels.n1);
+  await settle(p);
+  console.log('deleted for good, its ink goes too:', await left());
   await p.undo();
   console.log('one Undo brings both back:', await left());
+  await p.keyboard.press('b');
+  await p.waitForSelector('#tkSide', { state: 'detached' });
+  await settle(p);
 
   // ---------- table and Kanban ----------
   await p.evaluate(() => {

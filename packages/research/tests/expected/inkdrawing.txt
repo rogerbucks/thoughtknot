@@ -4,6 +4,7 @@ undone: no drawing
 commented on: Drawing 1 |  |  | not checked | 2 strokes | 1 comments
 boxes for it on the canvas: 0
 in the document: 1 with 2 strokes
+its row in Discussions: 2 strokes picked, thread open true
 one click takes all of it: 2
 ink deleted, kept for its comment: Drawing 1 |  |  | not checked | 0 strokes | 1 comments
 implied: n3 to n1 (You drew a line between these)
