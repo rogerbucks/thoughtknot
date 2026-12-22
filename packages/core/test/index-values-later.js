@@ -3,7 +3,9 @@
 
 /** The values added since, each with its day. */
 export const VALUES_LATER = [
-  // the scale a drawing's smallest words need (drawing_words_readable), 22 Dec 2026
+  // the scale a drawing's smallest words need (drawing_words_readable), 22 Dec 2026. The letters a font is measured by
+  // (drawing_follows_theme_font) came the same day.
+  'FONT_LETTERS',
   'WORDS_SCALE',
   // a loose line turned into GQL, by code or with AI (ES§47, line_to_gql_code and line_to_gql_ai), 24 Nov 2026
   'aiOnFor',

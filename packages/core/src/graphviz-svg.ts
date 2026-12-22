@@ -8,6 +8,7 @@ import { drawOrder } from './drawing-marks.ts';
 import type { DrawMark } from './drawing-marks.ts';
 import { COLOUR_TOKENS, impliedLine } from './graphviz-json.ts';
 import type { LaidMarks } from './graphviz-marks.ts';
+import { fontNow } from './layouts/drawing-font.ts';
 import type { MarkPoint } from './plugin-diagrams.ts';
 import { SHADES } from './view-types/density-view.ts';
 
@@ -130,7 +131,8 @@ export function layoutSvg(laid: LaidMarks): string {
     const p = paintOf(m.style);
     if (m.kind === 'label') {
       const at = `x="${num(gx(m.x))}" y="${num(gy(m.y))}"`;
-      const family = FAMILIES[m.font ?? 'Times-Roman'] ?? m.font;
+      const page = m.font === 'Helvetica' ? fontNow() : undefined; // the page's own font, in Helvetica's place
+      const family = page ? escaped(page.family) : (FAMILIES[m.font ?? 'Times-Roman'] ?? m.font);
       const fill = p.fill === 'black' ? '' : ` fill="${p.fill}"`;
       const font = `font-family="${family}" font-size="${(m.size * PT).toFixed(2)}"`;
       return `<text xml:space="preserve" text-anchor="${m.anchor}" ${at} ${font}${fill}>${escaped(m.text, true)}</text>`;

@@ -174,7 +174,7 @@ export function fakeObsidian(state = {}) {
     handlers: new Map(),
     on(name, fn) {
       const ref = { name, fn, e: workspace };
-      if (['window-open', 'window-close', 'file-open'].includes(name)) workspace.handlers.set(ref, ref);
+      if (['window-open', 'window-close', 'file-open', 'css-change'].includes(name)) workspace.handlers.set(ref, ref);
       return ref;
     },
     offref: (ref) => workspace.handlers.delete(ref),

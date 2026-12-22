@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 87 rules and 53 tests, with 182 links. A test shared by two sections is listed
+This section holds 88 rules and 54 tests, with 184 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -332,6 +332,10 @@ drawing words readable is a Requirement with section: "25", slice: 10, level: mu
 drawing words readable -> section 25 : part of
 drawing words readable -> test drawing words : proved by
 
+drawing follows theme font is a Requirement with section: "25", slice: 10, level: must, rule: "In Obsidian, a 2D drawing's words must be in the font of the interface, which the theme or the Appearance settings choose, and each box must be sized for that font, so its words never touch its sides. When the theme, the font or its file changes, the drawings must be drawn again. ThoughtKnot must bundle no font for this and offer no setting for it. An export stays in Helvetica, and so does a drawing where the font cannot be measured (Roger, 22 Dec 2026: the theme is separate to the plugin)."
+drawing follows theme font -> section 25 : part of
+drawing follows theme font -> test drawing font : proved by
+
 controls keys is a Requirement with section: "25", slice: 10, level: must, rule: "Each view must list its key controls as data, most used first. One shared dock must draw them: the first five as buttons in its body, the rest under More. The 3D view, the globe among its ways, must list its turns, tilts and how it is shown so, with help under More, and its [ key must fold the dock. A 2D card must list the View menu’s ladder of detail and its small-labels switch so, and the menu and the dock must agree. On a tablet, a folded dock of key controls must be a rail of their icons."
 controls keys -> section 25 : part of
 controls keys -> test controls keys : proved by
@@ -411,6 +415,7 @@ test controls zen is a Test with proves: "Zen view opens full screen with one bu
 test controls sheet is a Test with proves: "On a phone the chip and docks sit in the Controls tab of one sheet; it starts shut, Controls in More opens it, and its handle steps through three heights, then shuts it; choosing a thing turns it to Details at peek and closing turns it back; off a phone there is none, and its styles lay it over the foot of the drawing", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: partial
 test phone drawing first is a Test with proves: "On a phone the sheet starts shut; Controls in More and the View button raise it, and Escape, its handle or the View button shuts it with the focus kept; the types and ways are in it, Draw waits in More, and no mini-map covers a drawing wholly in view", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
 test drawing words is a Test with proves: "the smallest words are 11.5 points and 12 pixels is the least that can be read; on a phone a network or lanes too wide to read when fitted scroll across instead, their card grows to keep the words readable within the height setting, zooming out still shows the whole drawing, and a name in a box stays in it", file: "packages/core/test/drawing-words.test.js, packages/core/test/viewport-size.test.js, packages/core/test/readable-words.test.js", where: repo, status: written
+test drawing font is a Test with proves: "a drawing is measured and drawn in the font its host hands over, never kept for another font, and an export stays in Helvetica; the plugin hands over the interface font, measured, and draws again when the theme changes it", file: "packages/core/test/drawing-font.test.js, packages/obsidian/test/drawing-font.test.js", where: repo, status: written
 test controls keys is a Test with proves: "Key controls show five in the dock body and the rest under More; the 3D view lists its moves in that dock with help under More and folds it with [; on a tablet a folded dock of key controls is a rail of icons", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
 test controls view is a Test with proves: "A 2D card has a View dock in the corner with less detail, more detail and small labels; its buttons step the ladder and turn the switch, and the menu agrees", file: packages/obsidian/test/controls-view.test.js, where: repo, status: written
 test controls uncover is a Test with proves: "Each floating card covers a strip from the edge nearest it; one off the drawing or hidden covers nothing, and covers add up edge by edge; a thing under the docks is aimed at the part left clear", file: packages/obsidian/test/controls-cover.test.js, where: repo, status: written

@@ -1,0 +1,6 @@
+{
+  "file": "packages/obsidian/test/drawing-font.test.js",
+  "test": "a drawing in the theme’s own font > an export stays in Helvetica, as does a drawing where the font cannot be measured",
+  "seen_failing_first": false,
+  "evidence": "It holds what must not change: exports were in Helvetica before drawings followed the theme's font (drawing_follows_theme_font), so it passes on the parent."
+}
