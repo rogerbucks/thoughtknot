@@ -37,8 +37,14 @@ function askContext(c) {
     links: EL.filter(function (e) {
       return e.type === 'link' && ids[e.from] && ids[e.to];
     }).map(function (e) {
-      return { from: e.from, to: e.to, label: e.label || '' };
+      return { from: e.from, to: e.to, label: e.label || '', reads: linkWords(e) };
     }),
+    relationships: R.filter(function (r) {
+      return ids[r.from] && ids[r.to];
+    }).map(function (r) {
+      return { from: r.from, to: r.to, label: relLabel(r), why: r.why || '', status: r.status, reads: linkWords(r) };
+    }),
+    linkRule: LINK_RULE,
   };
 }
 var ASK_PRE =

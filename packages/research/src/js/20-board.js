@@ -172,15 +172,15 @@ function noteForm(n,x,y,c){
 function delNote(n){var ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});return Promise.all(ls.map(function(l){return del('boardels',l.id)})).then(function(){return del('boardels',n.id)}).then(function(){S.sel='';bev('You deleted a note: "'+trunc(n.text,100)+'"')})}
 function connectForm(a,b,c){
  c=c||MAIN;var A=boxOf(a,c),B=boxOf(b,c),both=A.kind==='item'&&B.kind==='item';
- openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'}],'Connect',function(v){
-  var nm=function(x){return x.kind==='item'?x.o.name:'note "'+trunc(x.o.text,60)+'"'};
+ openForm('Connect',[{id:'label',label:'How are they related?',value:both?'maps to':'',hint:both?'Saved as a relationship, labelled my link. For example: '+VERBS.join(', ')+'.':'A word or two, or leave it blank.'},linkArrowField({},linkEnd(a),linkEnd(b))],'Connect',function(v){
+  var ends=Object.assign({from:a,to:b,label:v.label},linkTurn({from:a,to:b},v.arrow));
   if(both){if(!v.label)throw new Error('Name the relationship.');if(ORDER_WORDS.test(v.label))throw new Error('That label implies an order. Use a neutral verb.');
-   return put('relations',uid(),{topic:T.id,from:a,to:b,label:v.label,status:'my link',note:'drawn on the canvas',by:'you',createdAt:now()}).then(function(){bev('You connected '+nm(A)+' '+v.label+' '+nm(B))})}
-  return put('boardels',uid(),{topic:T.id,type:'link',container:c.cid,from:a,to:b,label:v.label,by:'you',createdAt:now()}).then(function(){bev('You linked '+nm(A)+' to '+nm(B)+(v.label?' ('+v.label+')':''))});
+   return put('relations',uid(),Object.assign({topic:T.id},ends,{status:'my link',note:'drawn on the canvas',by:'you',createdAt:now()})).then(function(){bev('You connected '+linkWords(ends))})}
+  return put('boardels',uid(),Object.assign({topic:T.id,type:'link',container:c.cid},ends,{by:'you',createdAt:now()})).then(function(){bev('You linked '+linkWords(ends))});
  });
 }
 function boardState(){return {notes:EL.filter(function(e){return e.type==='note'}).map(function(n){return {id:n.id,board:cName(n.container||'main'),by:n.by,text:n.text,becameItems:(n.itemIds||(n.itemId?[n.itemId]:[])).map(function(x){return (itemById(x)||{}).name}).filter(Boolean)}}),
- links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||''}})}}
+ links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||'',reads:linkWords(l)}})}}
 var WATCH_PRE='You are watching a research workspace while the person works on it. You see the canvas and what they just changed. Your job: keep up with them. If a note names a document, framework, standard or term, turn it into a master data item with derive_item (it lands as not checked and stays next to their note). Fill version, code and owner only with what the note itself says; leave them blank rather than guess, because a guessed version reads as fact. If a note asks or implies a question worth researching, add it with add_question. If two items they linked should be a relationship, add_relationship. Use add_note only for a short, useful remark placed beside the element it is about. Never move, edit or delete what the person made, and never claim anything is official. Do nothing if nothing useful follows. Reply in one or two plain sentences saying what you did, or "Nothing to add."';
 function watchTools(){
  var base=chatTools().filter(function(t){return ['get_board','add_question','add_relationship'].indexOf(t.name)>=0});

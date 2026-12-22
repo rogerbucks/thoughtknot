@@ -1,0 +1,24 @@
+choices ["Not stated","One way, from Plan to Test","One way, from Test to Plan","Both ways","No direction","Other: discuss…"]
+not chosen a | depends on | b | (unset) | my link
+"Plan" depends on "Test". The first needs the second to work or make sense. The person has not set a direction; the label itself reads from the first to the second.
+"Test" sits near "Budget". Direction not stated: this may only be the order they were linked in, so do not assume one.
+"Plan" references "Budget". The first cites the second. The person has not set a direction; the label itself reads from the first to the second.
+from -> b | depends on | a | to | my link
+none -> b | sits near | c | none | my link
+both -> a | references | c | both | my link
+"Test" depends on "Plan". The first needs the second to work or make sense. One way, from "Test" to "Plan", set by the person.
+"Test" sits near "Budget". No direction: the two are linked as equals, so do not read one as acting on the other.
+"Plan" references "Budget". The first cites the second. Both ways: it holds from "Plan" to "Budget" and back, set by the person.
+heads [{"from":false,"to":true},{"from":false,"to":false},{"from":true,"to":true}]
+map heads ["false,true","false,false","true,true"]
+undone a | references | c | (empty) | official
+canvas link n2 | n1 | to
+changed n2 | n1 | both
+Ask bar the note "Second idea" is linked to the note "First idea". Both ways: it holds from the note "Second idea" to the note "First idea" and back, set by the person.
+Ask bar relationships 3
+split ["none","none"]
+split undone n2 | n1 | both
+AI Only a person sets which way a link points.
+AI, same direction saved
+odd value A link points one way, both ways or no way.
+errors none
