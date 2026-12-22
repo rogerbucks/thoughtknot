@@ -1,5 +1,5 @@
 ---
-covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. The core the Obsidian plugin shares."
+covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. Sync in place with a vault folder in the desktop app. The core the Obsidian plugin shares."
 ---
 
 # Two-way sync with Obsidian
@@ -106,6 +106,26 @@ information added in the app has no such limit.
   new items.
 - An item's edit form keeps `vault`, `ext`, `fromFeed` and `obsidian` when it saves the whole item.
 
+## Sync in place
+
+In the ThoughtKnot desktop app, a workspace syncs with a vault folder on disk directly, with no zip to unpack.
+
+- **Where.** Data sources has a "Sync with your vault folder" section. The owner types the vault's folder once. It must
+  start with `~/` or `/` and have no `..` part, or nothing is written. Each device remembers its own folder.
+- **Needs.** The installed desktop app, with full access to files, which the owner allows once. In a browser, or
+  without that access, the section says so and points to the zip.
+- **Sync now** reads first. Every note in the workspace's ThoughtKnot folder goes through the same field-by-field
+  read as a folder read. Then each item's note is written in its place.
+- **What is never written over:**
+  - a note with a clash to choose: the vault keeps its text until the owner picks;
+  - a note with edits the app has not taken in yet;
+  - a note that changed on disk while the sync ran;
+  - a note that is not ThoughtKnot's, such as the owner's own note in that folder.
+- A note keeps its place when its item is renamed, so a vault link to it still works.
+- Each note is written beside its place first, then moved over it. A note is never left half written.
+- Sync never deletes a file, and a sync with nothing new writes nothing.
+- The outcome stays under the button: what came in, what was written, and what was left as it is and why.
+
 ## The Obsidian plugin
 
 - **Bring in notes from the research app** is a command of ThoughtKnot's Obsidian plugin. It takes a zip the app wrote,
@@ -122,5 +142,5 @@ information added in the app has no such limit.
 - The plugin uses the same core as the app, so a note means the same thing on both sides.
 - The sync core touches no page, store or other part of the app. It turns an item into a note and back, merges three
   copies and builds the zip. It runs on its own, outside the page, and a test runs it that way.
-- The app still reads the vault through its folder picker. The plugin cannot reach the app's store, so the zip is the
-  way in.
+- The plugin cannot reach the app's store. So in a browser the zip is the way in, and in the desktop app sync in place
+  is.

@@ -1,0 +1,4 @@
+- In the desktop app, a workspace syncs with a vault folder in place, reading the vault's changes before it writes
+- a bad folder path, a browser or missing file access writes nothing and says why
+- a note with a clash, edits not taken in, or not ThoughtKnot's is never written over
+- a second sync with nothing new writes nothing.

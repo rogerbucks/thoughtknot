@@ -1,0 +1,19 @@
+browser Sync in place works in the ThoughtKnot desktop app, which can read and write your vault folder. Here, use Write to Obsidian (.zip).
+denied The desktop app needs full access to your files to sync in place. Allow it in the app's Permissions, or use the zip.
+bad path Choose your vault folder: a path that starts with ~/ or /, with no .. in it. Nothing was written. writes 0
+first Wrote 4 notes, 0 already the same.
+files ["/disk/Vault/ThoughtKnot/Test topic/Frameworks and sources/Access control.md","/disk/Vault/ThoughtKnot/Test topic/Frameworks and sources/NIST CSF.md","/disk/Vault/ThoughtKnot/Test topic/Frameworks and sources/Zero trust.md","/disk/Vault/ThoughtKnot/Test topic/Test topic board.md"]
+no temp files true
+remembered [["Access control","Limit who uses what.",true],["NIST CSF",null,true],["Zero trust","Trust nothing by default.",true]]
+second 1 changed from the vault, 1 with clashes to choose, 1 unchanged, 0 new links. Wrote 2 notes, 1 already the same. Left as they are: 1 note with a clash to choose.
+items [["Access control","Limit access to systems.",true],["NIST CSF","A cyber security framework.",true],["Zero trust","Verify every request.",true]]
+clashes 1
+zero trust note true
+nist note true
+clash note kept true
+own note "# Mine\n"
+third Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 3 unchanged, 0 new links. Wrote 1 note, 3 already the same.
+settled note true
+again Nothing to bring in: 0 changed from the vault, 0 with clashes to choose, 3 unchanged, 0 new links. Wrote 0 notes, 4 already the same. writes 0
+path kept ~/Vault
+errors []
