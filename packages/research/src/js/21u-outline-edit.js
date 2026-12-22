@@ -131,8 +131,15 @@ outlineOf = function (pg, depth) {
   var ul = h('ul', null);
   pageParts(pg).forEach(function (p) {
     var one = function (e) {
-      if (e.kind) return olItem(e);
-      return isImg(e) ? h('li', { class: 'mute', 'data-id': e.id }, 'Picture: ' + imgLabel(e)) : olNote(e);
+      var li = e.kind
+          ? olItem(e)
+          : isImg(e)
+            ? h('li', { class: 'mute', 'data-id': e.id }, 'Picture: ' + imgLabel(e))
+            : olNote(e),
+        k = p.c.kind === 'board' ? elmKids(e.id).map(partRec).filter(Boolean) : [];
+      /* an element's parts sit under it, as in the reading order (50i) */
+      if (k.length) li.append(h('ul', null, k.map(one)));
+      return li;
     };
     /* a canvas in the page's reading order (50c), its groups as branches; other sections as they list their rows */
     var inner = h(
