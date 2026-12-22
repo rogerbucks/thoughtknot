@@ -1,5 +1,11 @@
 a phone opens the board fitted to the screen true
 two fingers slide the board, from Fit too true
+a pinch from a note opens nothing {"held":false,"menu":false,"picked":0}
+a pinch across a note opens nothing {"held":false,"menu":false,"picked":0}
+two still fingers on a note open nothing {"held":false,"menu":false,"picked":0}
+nor with a finger off the canvas true
+no note moved true
+a tap still opens the menu true
 spreading two fingers zooms in true
 a redraw keeps the board where it was true
 the Pan tool drags the board with one finger true

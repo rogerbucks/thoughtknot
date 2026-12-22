@@ -87,10 +87,9 @@ const fs = require('fs');
     'the old Tools switch is gone',
     await p.evaluate(() => [...document.querySelectorAll('#cfMore, .cf-toolbtn')].every((e) => !e.offsetWidth)),
   );
-  // empty canvas far from the notes still takes a click
-  await p.mouse.click(1100, 640);
+  await p.keyboard.press('n');
   await p.waitForSelector('#view .drag.editing');
-  console.log('a click on far empty canvas adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
+  console.log('N adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
   await p.waitForSelector('#view [contenteditable="true"]');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('#view svg.board .drag').length === 3);
@@ -179,15 +178,10 @@ const fs = require('fs');
   console.log('a colour from the grid', await p.$eval('#tkColNow', (e) => e.textContent));
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('#tkColours:popover-open'));
-  // Done offers to turn the sketch into notes and links, and Convert hands it to Claude's checked preview
+  // Done only puts the pen away: nothing asks about the sketch
   await p.click('#tkDrawDone');
-  await p.waitForSelector('#tkConvert');
-  console.log('Done asks', await p.$eval('dialog[open] h2, dialog[open] h3', (e) => e.textContent));
-  await p.click('#tkConvertBtn');
-  await p.waitForFunction(() =>
-    /Turn drawing into notes/.test((document.querySelector('dialog[open]') || {}).textContent || ''),
-  );
-  console.log('Convert opens the checked preview', true);
+  await p.waitForSelector('#tkDock #tkDockAsk');
+  console.log('Done asks nothing', await p.evaluate(() => !document.querySelector('dialog[open]')));
   console.log('the dock is back', await p.evaluate(() => !!document.querySelector('#tkDock #tkDockAsk')));
   await ctx.close();
 

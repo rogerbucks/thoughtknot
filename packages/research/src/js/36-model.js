@@ -31,7 +31,7 @@ function dataModel(){
   viewNeeds:Object.keys(VIEW_NEEDS).map(function(v){var fit=T?viewFit(v):{ok:false,why:''};return {view:VIEW_NEEDS[v].label,fits:fit.ok,why:fit.why}}),
   mappingStrengths:STRENGTHS.map(function(s){return {id:s[0],label:s[1],meaning:s[2]}}),
   statuses:[['official','Published by the owner and confirmed by the person'],['my link','An unofficial link'],['not checked','Not yet verified at the owner\'s source']].map(function(s){return {status:s[0],meaning:s[1]}}),
-  rules:['Only the person\'s Confirm makes anything official.','Relationship labels never imply order.','One fact lives in one place; every other place is a view.']
+  rules:['Only the person\'s Confirm makes anything official.','Relationship labels never imply order.',LINK_RULE,'One fact lives in one place; every other place is a view.']
  };
 }
 // Warn (never block) when a relationship breaks the model. Returns '' when it fits.
@@ -117,6 +117,7 @@ function decForm(d){
   return put('decisions',d?d.id:uid(),o);
  });
 }
+function decFacts(d){return (d.options||[]).map(function(o){return o.text+'. For: '+(o.pro||'none given')+'. Against: '+(o.con||'none given')})}
 function decideForm(d,at){
  openForm('Decide: '+trunc(d.question,60),[
   {id:'chosen',label:'Chosen option',type:'select',options:(d.options||[]).map(function(o,i){return [String(i),o.text]}),value:at!=null?String(at):(d.chosen!=null?String(d.chosen):'0')},
@@ -125,24 +126,27 @@ function decideForm(d,at){
   if(!v.why)throw new Error('Say why.');
   return patch('decisions',d.id,{chosen:parseInt(v.chosen,10),why:v.why,effects:v.effects,status:'decided',decidedBy:S.me||'',decidedAt:today()});
  });
+ formContext(h('div',null,h('p',{text:d.question}),d.context?h('p',{class:'small mute',text:d.context}):null,h('ul',{class:'small ctx-links'},decFacts(d).map(function(x){return h('li',{text:x})}))),{details:[d.question,d.context||''].concat(decFacts(d))});
 }
 regView('decisions',{label:'Decisions',rank:60});
 VIEWS.decisions=function(){
  if(!T)return noTopic();
- var ds=decsHere(),open=ds.filter(function(d){return d.status==='open'});
+ var all=decsHere(),ds=all.filter(function(d){return !isAnswered(d)}),said=all.filter(isAnswered),open=ds.filter(function(d){return d.status==='open'});
  var root=h('div',{class:'stack'});
  root.append(sec('Decisions',h('p',{class:'sowhat',text:ds.length?(open.length+' open, '+(ds.length-open.length)+' decided. Each one keeps the options, the arguments and why one was chosen.'):'No decisions yet. Record one when a choice changes what the canvas says or how it is built.'}),
   h('div',{class:'row'},btn('Record a decision',function(){decForm()}))));
- ds.forEach(function(d){
-  root.append(h('section',{class:'card dec','data-id':d.id},
+ var box=h('details',{class:'stack',id:'decSaid',open:S.decSaid?true:null,ontoggle:function(){S.decSaid=box.open}},h('summary',{text:'Suggestions you answered with a reason ('+said.length+')'}));
+ ds.concat(said).forEach(function(d){
+  (isAnswered(d)?box:root).append(h('section',{class:'card dec','data-id':d.id},
    h('div',{class:'row'},h('h3',{text:d.question}),h('span',{class:'sp'}),d.status==='decided'?h('span',{class:'pill ok',text:'Decided'+(d.decidedAt?' '+d.decidedAt:'')}):(d.status==='superseded'?h('span',{class:'pill neu',text:'Superseded'}):h('span',{class:'pill todo',text:'Open'})),d.by==='claude'?h('span',{class:'pill gov',text:'proposed by Claude'}):null),
    d.context?h('p',{class:'small mute',text:d.context}):null,
    tbl(['Option','For','Against'],(d.options||[]).map(function(o,i){return h('tr',{class:d.chosen===i&&d.status==='decided'?'chosen':''},td(h('b',{text:(d.chosen===i&&d.status==='decided'?'\u2713 ':'')+o.text})),td(o.pro||'\u2013'),td(o.con||'\u2013'))})),
    d.status==='decided'?h('p',null,h('b',{text:'Why: '}),d.why):null,d.effects?h('p',{class:'small'},h('b',{text:'What follows: '}),d.effects):null,
-   h('div',{class:'acts'},d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:(d.options||[]).map(function(o){return o.text+'. For: '+(o.pro||'none given')+'. Against: '+(o.con||'none given')}),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
+   h('div',{class:'acts'},isAnswered(d)?btn('Edit the reason',function(){sayEdit(d)}):d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:decFacts(d),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,isAnswered(d)?sayAsk(d):btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
     d.status==='decided'?btn('Mark superseded',guard(function(){return patch('decisions',d.id,{status:'superseded'})})):null,
     btn('Delete',function(){askConfirm('Delete decision','Delete this decision record? The rationale goes with it.','Delete',function(){return del('decisions',d.id)})},'danger'))));
  });
+ if(said.length)root.append(box);
  return root;
 };
 function decisionTool(){return {name:'add_decision',description:'Propose an open decision record: the question, at least two options with arguments for and against, and context. Only the person can decide it.',inputSchema:{type:'object',properties:{question:{type:'string'},context:{type:'string'},options:{type:'array',items:{type:'object',properties:{text:{type:'string'},for:{type:'string'},against:{type:'string'}},required:['text']}}},required:['question','options']},execute:function(a){
@@ -154,7 +158,7 @@ function decisionTool(){return {name:'add_decision',description:'Propose an open
 // A kind can carry extra typed fields. Each field may have a role that views look for
 // (start, end, date, lat...). A view declares the roles it needs; viewFit says whether the
 // items in hand have them, and if not, why the view does not fit (type only when it fits).
-var FTYPES=[['text','Text'],['date','Date'],['number','Number'],['percent','Percent 0-100'],['select','Choice from a list'],['bool','Yes or no'],['item','Link to another item']];
+var FTYPES=[['text','Text'],['date','Date'],['number','Number'],['percent','Percent 0-100'],['select','Choice from a list'],['bool','Yes or no'],['item','Link to another item'],['long','Long text']];
 var FIELD_SETS={
  plan:{label:'Plan item',fields:[['start','Start','date','start'],['end','End','date','end'],['duration','Duration (days)','number','duration'],['milestone','Milestone','bool','milestone'],['dependsOn','Depends on','item','dependsOn'],['pstatus','Status','select','status','Not started,In progress,Blocked,Done'],['powner','Owner','text','owner'],['done','Percent done','percent','percent']]},
  timeline:{label:'Timeline point',fields:[['when','Date','date','date'],['order','Order number','number','order']]},
@@ -204,7 +208,7 @@ function extraInputs(kind,it){return extraFields(kind).map(function(f){var v=fva
  if(f.type==='bool')return {id:'x_'+f.id,type:'check',label:f.label,value:!!v};
  if(f.type==='select')return {id:'x_'+f.id,label:f.label,type:'select',options:[['','Not set']].concat(f.options.map(function(o){return [o,o]})),value:v};
  if(f.type==='item')return {id:'x_'+f.id,label:f.label,type:'select',options:[['','None']].concat(I.filter(function(i){return !it||i.id!==it.id}).map(function(i){return [i.id,nameCode(i)]})),value:v};
- return {id:'x_'+f.id,label:f.label+(f.type==='percent'?' (0-100)':''),type:f.type==='date'?'date':(f.type==='text'?'text':'number'),value:v}})}
+ return {id:'x_'+f.id,label:f.label+(f.type==='percent'?' (0-100)':''),type:f.type==='date'?'date':(f.type==='text'?'text':f.type==='long'?'textarea':'number'),value:v}})}
 function readExtra(kind,v){var o={};extraFields(kind).forEach(function(f){var x=v['x_'+f.id];if(f.type==='number'||f.type==='percent'){if(x===''||x==null)return;x=Number(x);if(isNaN(x))throw new Error(f.label+' must be a number.');if(f.type==='percent'&&(x<0||x>100))throw new Error(f.label+' must be 0 to 100.')}
  if(x===''||x==null)return;o[f.id]=x});return o}
 function extraLine(it){var p=extraFields(it.kind).filter(function(f){var v=fval(it,f);return v!==''&&v!==false}).map(function(f){var v=fval(it,f);if(f.type==='bool')return f.label;if(f.type==='item'){var x=itemById(v);return f.label+': '+(x?x.name:'?')}return f.label+': '+v+(f.type==='percent'?'%':'')});var pl=propLine(it);if(pl)p.push(pl);return p.length?p.join(' \u00b7 '):''}

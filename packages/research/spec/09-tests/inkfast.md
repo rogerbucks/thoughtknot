@@ -1,0 +1,5 @@
+- On a desktop and a phone, a canvas drawn again in the middle of a stroke keeps the stroke, and the next one
+- Five quick strokes stay in sight while their saves are held back, and all five are saved
+- A save that fails is tried again, and the stroke stays in sight
+- A palm beside a pen makes no stroke and does not end the pen's
+- Done only puts the pen away: nothing pops up

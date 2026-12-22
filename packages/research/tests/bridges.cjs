@@ -65,18 +65,18 @@ function seed() {
     await settle(p);
   };
   const rows = () =>
-    p.$$eval('tr.across', (l) =>
-      l.map((r) =>
-        [...r.querySelectorAll('td')]
-          .slice(0, 3)
-          .map((c) => [...c.childNodes].map((n) => n.textContent).join(' '))
-          .join(' | '),
-      ),
+    p.$$eval('li.across', (l) =>
+      l.map((r) => {
+        const [a, b] = r.querySelectorAll('.ctx-item'),
+          name = (x) => x.querySelector('.ctx-name strong').textContent,
+          where = [...b.children].map((c) => c.textContent).find((x) => x.startsWith('In '));
+        return [name(a), name(b) + ' ' + where, r.querySelector('.ctx-why').lastChild.textContent].join(' | ');
+      }),
     );
   const topic = (f) =>
     p.evaluate((g) => (Object.assign(__store.topics.t1, g), __emit('topics')), f).then(() => settle(p));
   const act = async (row, name) => {
-    await p.click(`tr.across:has-text("${row}") button:text-is("${name}")`);
+    await p.click(`li.across:has-text("${row}") button:text-is("${name}")`);
     await settle(p);
   };
 
@@ -101,7 +101,17 @@ function seed() {
         .join(),
     ),
   );
+  await p.click('li.across:has-text("Smart meter") .ctx-say summary');
+  await p.fill('li.across:has-text("Smart meter") [data-say]', 'Not the same study');
   await act('Smart meter', 'Turn down');
+  console.log(
+    'reason kept without the other name',
+    await p.evaluate(() =>
+      Object.values(__store.decisions || {})
+        .map((d) => [d.question, d.context, d.why].join(' / '))
+        .join(),
+    ),
+  );
   console.log(
     'turned down',
     JSON.stringify(await rows()),

@@ -1,6 +1,6 @@
 about The version is old / choices Add to Plan | Does not hold | None fit: add a to-do
 starts in the message field tkTalkQ
-Claude gets {"workspace":"Test topic","scope":"{}","choice":"The version is old","about":"Review finding on NIST CSF","details":["Severity: High","Kind: finding","Test: Compare the dates"],"choices":["Add to Plan","Does not hold"]} / tools 0
+Claude gets {"workspace":"Test topic","scope":"{}","choice":"The version is old","about":"Review finding on NIST CSF","details":["Severity: High","Kind: finding","Test: Compare the dates","NIST CSF [framework · CSF, status: not checked]"],"choices":["Add to Plan","Does not hold"]} / tools 0
 talk What are the pros and cons of each? | Checking the date takes a minute.
 Stop brings the words back wait for me
 a stopped reply is dropped true
@@ -9,7 +9,7 @@ kept What are the pros and cons of each? | Checking the date takes a minute.
 picked dismissed,planned / open 0
 decide on ISO
 still open
-to-do Decide: Which framework? / From talking it over with Claude (not checked): Ask the owner first. / Proposed
+to-do Decide: Which framework? / From a discussion with Claude (not checked): Ask the owner first. / Proposed
 dropdown Priority / stays Medium / High | Medium | Low | None fit: add a to-do
 the form comes along true
 filled High / not saved yet true

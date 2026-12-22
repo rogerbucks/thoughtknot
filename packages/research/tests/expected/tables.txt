@@ -1,0 +1,13 @@
+columns c1:Role:text c2:Owner:text c3:Effort:number
+rows Sponsor|Dana|2 / Reviewer|Lee|
+row names Sponsor T2, Reviewer T3
+text in a number refused: "Effort" needs number values.
+no such column refused: That table has no column c9.
+cells off a table refused: Only a row of a table has cells.
+no columns refused: A table has 1 to 50 columns.
+editor caption Roles (2 parts · 2 not official) | col headers Role,Owner,Effort | row headers 2 | first cell Role, Sponsor
+edited Sponsor|Dana|2 / Approver|Lee|
+header column off 0
+column removed Sponsor|Dana / Approver|Lee
+confirm not checked,not checked
+errors none

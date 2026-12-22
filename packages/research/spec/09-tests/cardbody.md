@@ -1,0 +1,10 @@
+- a card with no body shows its kind's fields, then its notes
+- a value typed into a field block saves in the card's fields and is checked by type
+- headings and text go in any order between fields
+- a block keeps its address when blocks move
+- a text block becomes an element of its own, a part, at the same address
+- Undo takes that element back out in one step
+- the body reads as plain text in order
+- the editor labels every box, and Escape keeps the words and saves them
+- a body is checked before it is saved
+- no page errors.

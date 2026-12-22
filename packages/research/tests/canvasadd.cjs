@@ -93,8 +93,8 @@ const fs = require('fs');
 
   // a new note needs no save before it can be typed in
   await gate();
-  let q = await spot(p, 420, 60);
-  await p.mouse.click(q.x, q.y);
+  let q;
+  await p.click('#tkDockNote');
   console.log('a new note is ready for typing before any save', await typing(p));
   await p.keyboard.type('Quick idea');
   await p.keyboard.press('Control+Enter');
@@ -108,9 +108,8 @@ const fs = require('fs');
   await settle(p);
   console.log('one Undo takes it back', await shown(p, 'Quick idea'));
   const before = await p.evaluate(() => JSON.stringify(__store.boardels));
-  q = await spot(p, 420, 60);
   await p.keyboard.press('Escape');
-  await p.mouse.click(q.x, q.y);
+  await p.click('#tkDockNote');
   await p.waitForSelector('#view .drag.editing');
   await p.keyboard.press('Escape');
   await settle(p);
@@ -121,7 +120,7 @@ const fs = require('fs');
 
   // a save that fails gives the words back
   await p.evaluate(() => (window.__failWrites = ['data/users/u1/rb/boardels/']));
-  await p.mouse.click(q.x, q.y);
+  await p.click('#tkDockNote');
   await p.keyboard.type('Do not lose me');
   await p.keyboard.press('Control+Enter');
   await p.waitForSelector('#dlg[open] textarea');
@@ -203,9 +202,14 @@ const fs = require('fs');
   // ---------- phone ----------
   ({ ctx, p } = await start({ width: 390, height: 844 }, true));
   q = await spot(p, 60, 250);
+  const nPhone = (await notes(p)).length;
   await p.touchscreen.tap(q.x, q.y);
   await settle(p);
-  console.log('phone: a tap opens a note for typing', await typing(p));
+  console.log('phone: a tap on empty canvas adds nothing', !(await typing(p)), (await notes(p)).length === nPhone);
+  await p.tap('#tkToolsBtn');
+  await p.tap('#tkStrip [aria-label="Note"]');
+  await settle(p);
+  console.log('phone: Note in Tools opens one for typing', await typing(p));
   await p.keyboard.type('From the phone');
   await p.evaluate(() => document.activeElement.blur());
   await saved(p, 'From the phone');

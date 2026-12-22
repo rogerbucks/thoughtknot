@@ -63,7 +63,7 @@ function pcG(b, pg) { var o = b.o, q = { k: o.k, id: o.ref }, name = pcName(q), 
  s('title', null, what + ' ' + name + '. Double-click the title or press Enter to open.'), fo, edgeHandles(b.w, b.h, 'card')); g.addEventListener('keydown', function (e) {
  if (e.target === g && e.key === 'Enter') { e.preventDefault(); pcOpen(o.id); } }); return g; }
 function pcDraw(svg, v, c) { var bs = pcLayout(v, c); svg.setAttribute('role', 'group');
- svg.setAttribute('aria-label', 'Canvas for page ' + v.pg.name + ': notes, links and cards. Double-click empty space to add a note. Drag anything to move it.');
+ svg.setAttribute('aria-label', 'Canvas for page ' + v.pg.name + ': notes, links and cards. Press N to add a note. Drag anything to move it.');
  if (!bs.length) return; var ref = svg.querySelector(':scope>.drag') || svg.lastChild; bs.forEach(function (b) { svg.insertBefore(pcG(b, v.pg), ref); });
  var vb = (svg.getAttribute('viewBox') || '0 0 900 520').split(' ').map(Number); if (S.fit) { var x0 = vb[0], y0 = vb[1], x1 = vb[0] + vb[2], y1 = vb[1] + vb[3] - 124;
  bs.forEach(function (b) { x0 = Math.min(x0, b.x - 16); y0 = Math.min(y0, b.y - 16); x1 = Math.max(x1, b.x + b.w + 16); y1 = Math.max(y1, b.y + b.h + 16); }); x0 = Math.max(0, x0);
