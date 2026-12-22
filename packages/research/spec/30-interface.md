@@ -107,8 +107,8 @@ The app opens on Home, unless a link names a place. Home is about every workspac
 1. **Carry on.** The last board opened on this device comes first, with a small picture of it and an Open button.
 2. **Workspaces.** Every workspace follows, the latest change first, with its number of boards. Opening one goes to the
    board last open in it. A workspace with no board opens its report, the Overview.
-3. **First visit.** With no workspace yet, Home is a short welcome with two choices: Start a workspace, or Look at an
-   example. The gesture guide waits until the first board opens.
+3. **First visit.** With no workspace yet, Home is a short welcome with two choices: Explore a sample, or Start a
+   workspace. The gesture guide waits until the first board opens. Getting started (spec 39) says what each one does.
 4. **A link opens its board.** A link to something deleted, or not shared with this person, opens Home with a message
    that says so. It never opens another board in its place. If the workspace arrives a moment later, the link opens.
 5. **The person can choose.** "Open the app on" in Settings offers Home, My last board, Overview and other views.

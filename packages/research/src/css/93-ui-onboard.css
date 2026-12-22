@@ -1,0 +1,18 @@
+/* getting started (89u): the welcome's three points and the first steps on Home */
+.tk-obpoints{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--tk-s3)}
+.tk-obpoints li{display:flex;gap:var(--tk-s3);align-items:flex-start}
+.tk-obpoints li>span{display:flex;flex-direction:column;gap:2px;font:var(--tk-t2)/1.4 var(--tk-font)}
+.tk-obpoints b{font:600 var(--tk-t3)/1.3 var(--tk-font)}
+.tk-obpoints .tk-ic,.tk-obtick .tk-ic{flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tk-obpoints .tk-ic{color:var(--tk-accent)}
+.tk-welcome .tk-obsmall{font-size:var(--tk-t2);color:var(--tk-mute)}
+.tk-obsteps ol{list-style:none;margin:0;padding:0}
+.tk-obsteps li+li{border-top:1px solid var(--tk-border)}
+.tk-obstep{display:flex;align-items:center;gap:var(--tk-s3);width:100%;min-height:56px;box-sizing:border-box;padding:var(--tk-s2) var(--tk-s4);border:0;background:none;color:var(--tk-ink);text-align:left;font-family:var(--tk-font);cursor:pointer}
+.tk-obstep:hover{background:var(--tk-ground)}
+.tk-obstep:focus-visible{outline:2px solid var(--tk-accent);outline-offset:-2px}
+.tk-obtick{flex:none;display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border:1.8px solid var(--tk-mute);border-radius:50%}
+.tk-obstep.done .tk-obtick{border-color:var(--tk-official);color:var(--tk-official)}
+.tk-obstep.done b{color:var(--tk-mute)}
+.tk-obacts{display:flex;flex-wrap:wrap;gap:var(--tk-s2);margin-top:var(--tk-s2)}
+#tkNewHere .tk-btn{flex:none}

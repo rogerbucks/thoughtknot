@@ -1,0 +1,22 @@
+welcome Lay it out | Know what is true | Get help | Explore a sample | Start a workspace
+opens Sample: a community garden › Start here
+holds topics 1, pages 3, containers 3, boardels 21, items 3, relations 1, plans 4, decisions 1, questions 1, layout 2, livelists 1, placements 17
+nothing official, decided or linked outside true
+to-dos have dates true
+Timeline is offered true
+steps Getting started: 1 of 6 done | Look around the sample | Add a note | Link two notes | Ask Claude something | Make a decision | Start your own workspace
+done after looking [ 'open' ]
+Ask Claude opens the ask sheet 1
+done after a note, a link and a request [ 'open', 'note', 'link', 'ask' ]
+done after deciding Getting started: 5 of 6 done
+still one sample 1
+hidden 0
+back 1
+removed topics 0, pages 0, containers 0, boardels 0, items 0, relations 0, plans 0, decisions 0, questions 0, layout 0, livelists 0, placements 0
+Undo brings all of it back true
+phone: steps fit true true
+failed The sample could not be saved. If someone shared the app with you to view only, ask them for Contributor access.
+nothing left topics 0, pages 0, containers 0, boardels 0, items 0, relations 0, plans 0, decisions 0, questions 0, layout 0, livelists 0, placements 0
+only shared work New to ThoughtKnot? / Try things out in a sample workspace that only you can see. / Explore a sample | Shared with me
+with the sample 0 1
+errors []
