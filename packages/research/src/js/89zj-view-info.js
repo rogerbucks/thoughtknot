@@ -175,6 +175,22 @@ var VP_PIC = {
   decision: function () {
     return vpGrid(4, 3, true).concat(vpText(12, 22, 'If'), vpText(108, 22, 'Then'));
   },
+  /* the page's to-dos, in a column for each stage */
+  kanban: function (D) {
+    var cols = STAGES.map(function () {
+      return [];
+    });
+    D.rows.forEach(function (r) {
+      if (r.ref.c === 'plans') cols[Math.max(0, STAGES.indexOf(r.rec.stage || 'Backlog'))].push(r);
+    });
+    return cols.map(function (list, i) {
+      return [vpBox(6 + i * 30, 8, 28, 84, 'vp-c')].concat(
+        vpList(list, 5, function (r, k) {
+          return vpBox(8 + i * 30, 12 + k * 15, 24, 11, i % 2 ? 'vp-b' : 'vp-a');
+        }),
+      );
+    });
+  },
   workflow: function (D) {
     return vpList(D.rows, 4, function (r, i) {
       return [
@@ -218,4 +234,9 @@ var VP_PIC = {
       lack: v[4],
       sketch: VP_PIC[v[0]],
     });
+});
+/* a view another module describes takes its picture from here when it brings none */
+Object.keys(VP_PIC).forEach(function (id) {
+  var e = pageViewEntry(id);
+  if (e && !e.sketch) regView(id, { scope: 'page', sketch: VP_PIC[id] });
 });
