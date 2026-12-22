@@ -1,0 +1,11 @@
+/* Confirmed changes for GitHub (34d) */
+.ghrow{margin-top:8px}
+.ghl{list-style:none;margin:0;padding:0;max-height:40vh;overflow:auto}
+.ghl li{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;min-height:44px;overflow-wrap:anywhere}
+.ghl .chk{flex:1 1 200px;min-height:44px;display:flex;align-items:center;gap:8px}
+#ghText{width:100%;box-sizing:border-box;font-family:var(--mono,monospace)}
+.ghrepo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ghrepo input{flex:1 1 200px;min-height:44px}
+#ghStay summary{min-height:44px;display:flex;align-items:center;cursor:pointer}
+#ghStay li{display:block;min-height:0;padding:4px 0}
+#ghStay li .mute{display:block}
