@@ -79,18 +79,79 @@ try {
       }),
     };
   }
+  // A scenario can hold saves back, as a slow network does: they wait for the promise window.__gate, until it is cleared.
   // A scenario can make writes fail: window.__failWrites lists path starts whose set, update and delete reject.
   function failing(path) {
     return (window.__failWrites || []).some(function (x) {
       return path.indexOf(x) === 0;
     });
   }
+  // The live store refuses the 65th active listener on a page with resource_exhausted, so the mock does too.
+  // window.__live counts the active ones; a scenario can lower the cap with window.__subCap.
+  // window.__holdRead lists collections that never answer, as one did on the live store.
+  window.__live = 0;
+  function held(c) {
+    return (window.__holdRead || []).indexOf(c) >= 0;
+  }
+  // window.__failRead lists collections the store refuses to read.
+  function refused(c) {
+    return (window.__failRead || []).indexOf(c) >= 0;
+  }
+  function listen(c, fn, err) {
+    if (refused(c)) {
+      setTimeout(function () {
+        if (err) err({ code: 'permission_denied', message: 'not allowed' });
+      });
+      return function () {};
+    }
+    if (window.__live >= (window.__subCap || 64)) {
+      setTimeout(function () {
+        if (err) err({ code: 'resource_exhausted', message: 'too many listeners' });
+      });
+      return function () {};
+    }
+    window.__live++;
+    if (held(c))
+      return function () {
+        window.__live--;
+      };
+    subs[c] = subs[c] || [];
+    subs[c].push(fn);
+    setTimeout(function () {
+      emit(c);
+    });
+    var on = true;
+    return function () {
+      if (!on) return;
+      on = false;
+      window.__live--;
+      subs[c].splice(subs[c].indexOf(fn), 1);
+    };
+  }
   function doc(path) {
     var i = path.lastIndexOf('/'),
       c = norm(path.slice(0, i)),
       id = path.slice(i + 1);
     store[c] = store[c] || {};
+    function one() {
+      var o = hidden(c) ? undefined : store[c][id];
+      return {
+        exists: !!o,
+        data: function () {
+          return o && JSON.parse(JSON.stringify(o));
+        },
+      };
+    }
     return {
+      onSnapshot: function (cb, err) {
+        return listen(
+          c,
+          function () {
+            cb(one());
+          },
+          err,
+        );
+      },
       get: function () {
         var o = hidden(c) ? undefined : store[c][id];
         return Promise.resolve({
@@ -101,6 +162,7 @@ try {
         });
       },
       set: function (o) {
+        if (window.__gate) return window.__gate.then(() => doc(path).set(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         store[c][id] = JSON.parse(JSON.stringify(o));
@@ -110,6 +172,7 @@ try {
         return Promise.resolve();
       },
       update: function (o) {
+        if (window.__gate) return window.__gate.then(() => doc(path).update(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         Object.assign(store[c][id], o);
@@ -156,22 +219,20 @@ try {
     collection: function (c0) {
       var c = norm(c0);
       return {
-        onSnapshot: function (cb) {
-          subs[c] = subs[c] || [];
-          subs[c].push(
+        onSnapshot: function (cb, err) {
+          return listen(
+            c,
             hidden(c)
               ? function () {
                   cb({ docs: [] });
                 }
               : cb,
+            err,
           );
-          setTimeout(function () {
-            emit(c);
-          });
-          return function () {};
         },
         get: function () {
-          return Promise.resolve(snapOf(c));
+          if (refused(c)) return Promise.reject({ code: 'permission_denied', message: 'not allowed' });
+          return held(c) ? new Promise(function () {}) : Promise.resolve(snapOf(c));
         },
         where: function (f, op, v) {
           return {

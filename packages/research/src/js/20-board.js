@@ -103,6 +103,7 @@ function boardSvg(c){
   var g=e.target.closest('.drag');if(!g){if(!e.target.closest('.bedge'))bgDown(svg,e,c);return}var id=g.getAttribute('data-id'),b=boxOf(id,c),p=svgPt(svg,e),hz=e.target.closest('.rsz');
   drag={id:id,g:g,b:b,p0:p,dx:p.x-b.x,dy:p.y-b.y,x:b.x,y:b.y,moved:false,edge:hz?hz.getAttribute('data-edge'):'',tol:SNAP*svgScale(svg)};
   if(!drag.edge&&b.kind==='group')drag.mem=leaves(b.o).concat(subGroups(b.o).map(function(x){return x.id})).map(function(m){var mb=boxOf(m,c),mg=svg.querySelector('.drag[data-id="'+m+'"]');return mb&&mg?{id:m,kind:mb.kind,x:mb.x,y:mb.y,g:mg}:null}).filter(Boolean);
+  cvDragStart(drag,svg,c);
   drag.oth=others(drag);S.dragging=true;try{svg.setPointerCapture(e.pointerId)}catch(x){}
  });
  svg.addEventListener('pointermove',function(e){if(!drag)return;var d=drag,p=svgPt(svg,e),mode=dragMode(e),ddx=p.x-d.p0.x,ddy=p.y-d.p0.y;if(Math.abs(ddx)+Math.abs(ddy)>3)d.moved=true;if(!d.moved)return;
@@ -110,13 +111,13 @@ function boardSvg(c){
   if(d.edge){var E=d.edge;r={x:b.x,y:b.y,w:b.w,h:b.h};if(E.indexOf('r')>=0)r.w=b.w+ddx;if(E.indexOf('b')>=0)r.h=b.h+ddy;if(E==='l'){r.x=b.x+ddx;r.w=b.w-ddx}if(E==='t'){r.y=b.y+ddy;r.h=b.h-ddy}
    res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,E,d.tol);r=res.r;var mw=MINW[b.kind],mh=MINH[b.kind];
    if(r.w<mw){if(E==='l')r.x=b.x+b.w-mw;r.w=mw}if(r.h<mh){if(E==='t')r.y=b.y+b.h-mh;r.h=mh}r.x=Math.max(0,r.x);r.y=Math.max(0,r.y);
-   d.r=r;d.g.setAttribute('transform','translate('+r.x+' '+r.y+')');var rc=d.g.querySelector('rect');rc.setAttribute('width',r.w);rc.setAttribute('height',r.h);placeHandles(d.g,r.w,r.h);
+   d.r=r;d.g.setAttribute('transform','translate('+r.x+' '+r.y+')');var rc=d.g.querySelector('rect');rc.setAttribute('width',r.w);rc.setAttribute('height',r.h);placeHandles(d.g,r.w,r.h);cvDragLinks(d,c,r);
    drawGuides(svg,res.guides,b.kind==='group'?[]:previewFrames(d.id,r,c));dragHint(e,'resize',Math.round(r.w)+' \u00d7 '+Math.round(r.h));return}
   if(e.shiftKey&&mode!=='copy'){if(Math.abs(ddx)>Math.abs(ddy))ddy=0;else ddx=0}
   r={x:b.x+ddx,y:b.y+ddy,w:b.w,h:b.h};res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,'all',d.tol);
-  var x=Math.max(0,Math.round(res.r.x)),y=Math.max(0,Math.round(res.r.y));d.nx=x;d.ny=y;d.mode=mode;
+  var x=Math.max(d.minX,Math.round(res.r.x)),y=Math.max(d.minY,Math.round(res.r.y));d.nx=x;d.ny=y;d.mode=mode;
   d.g.setAttribute('transform','translate('+x+' '+y+')');if(d.mem)d.mem.forEach(function(m){m.g.setAttribute('transform','translate('+(m.x+x-d.x)+' '+(m.y+y-d.y)+')')});
-  drawGuides(svg,res.guides,mode==='free'||mode==='copy'?[]:previewFrames(d.id,{x:x,y:y,w:b.w,h:b.h},c));dragHint(e,mode);
+  drawGuides(svg,res.guides,mode==='free'||mode==='copy'||d.many?[]:previewFrames(d.id,{x:x,y:y,w:b.w,h:b.h},c));cvDragLinks(d,c,mode==='copy'?b:{x:x,y:y});dragHint(e,mode);
  });
  svg.addEventListener('pointerup',function(e){
   if(!drag)return;if(S.ctxTouch){drag=null;S.dragging=false;clearGuides(svg);dragHint(null);return} /* a long-press opened the context menu */
@@ -128,8 +129,9 @@ function boardSvg(c){
    S.lastTap={id:d.id,t:t,edge:!!d.edge};S.tapT=setTimeout(function(){S.lastTap=null;clickBox(d.id,c)},300);return}
   var b=d.b,mode=dragMode(e);
   if(d.edge){if(d.r)resizeTo(d.id,c,d.r,d.edge).then(function(){if(b.kind==='group')clearSoon(d.id,c)}).catch(handleErr);render();return}
+  if(d.many){cvDropMany(d,c,mode).catch(handleErr);render();return}
   if(mode==='copy'&&b.kind!=='group'){copyBox(b,d.nx,d.ny,c).catch(handleErr);render();return}
-  if(b.kind==='group'){Promise.all((d.mem||[]).filter(function(m){return m.kind!=='group'}).map(function(m){return moveBox(m.id,m.kind,Math.max(0,m.x+d.nx-d.x),Math.max(0,m.y+d.ny-d.y),c)})).catch(handleErr);if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+18,c);render();return}
+  if(b.kind==='group'){cvMoveMany(cvDropList(d),c,'Moved the group.').catch(handleErr);if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+18,c);render();return}
   moveBox(d.id,b.kind,d.nx,d.ny,c).catch(handleErr);
   if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+b.h/2,c);
   render();
