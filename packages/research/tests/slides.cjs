@@ -89,7 +89,7 @@ const fs = require('fs');
         .map((t) => {
           const ids = [...new Set([...t.querySelectorAll('.sld-el,tr[data-id]')].map((e) => e.dataset.id))];
           return (
-            t.getAttribute('aria-label').replace('Slide ', '') +
+            t.querySelector('button').getAttribute('aria-label').replace('Slide ', '') +
             ' [' +
             (ids.length > 5 ? ids[0] + ' to ' + ids[ids.length - 1] : ids.join(' ')) +
             ']'
@@ -106,7 +106,7 @@ const fs = require('fs');
           .map((t) => {
             const ids = [...new Set([...t.querySelectorAll('.sld-el,tr[data-id]')].map((e) => e.dataset.id))];
             return (
-              t.getAttribute('aria-label').replace('Slide ', '') +
+              t.querySelector('button').getAttribute('aria-label').replace('Slide ', '') +
               ' [' +
               (ids.length > 5 ? ids[0] + ' to ' + ids[ids.length - 1] : ids.join(' ')) +
               ']'
@@ -186,6 +186,63 @@ const fs = require('fs');
     (await changed(p, act(p, 'Phone'))).split('\n').length,
     await p.evaluate(() => __store.recipes['rc-p1-slides'] && __store.recipes['rc-p1-slides'].settings.screen),
   );
+  // ---------- PowerPoint, and Claude's suggestion ----------
+  await changed(p, act(p, 'Wide'));
+  const ppt = await p.evaluate(async () => {
+    const r = await __office.file({ kind: 'page', id: 'p1' }, 'pptx'),
+      u = new Uint8Array(r.bytes),
+      dv = new DataView(u.buffer),
+      out = {};
+    /* the file is stored without compression, so each part is read straight from the zip */
+    for (let i = 0; dv.getUint32(i, true) === 0x04034b50;) {
+      const size = dv.getUint32(i + 18, true),
+        n = dv.getUint16(i + 26, true),
+        name = new TextDecoder().decode(u.slice(i + 30, i + 30 + n)),
+        at = i + 30 + n + dv.getUint16(i + 28, true);
+      if (/slides\/slide\d+\.xml$/.test(name)) out[name] = new TextDecoder().decode(u.slice(at, at + size));
+      i = at + size;
+    }
+    return Object.values(out).map((x) => [...x.matchAll(/<a:t>([^<]*)/g)].map((m) => m[1]));
+  });
+  console.log('PowerPoint has a title slide, then the same slides', ppt.length - 1);
+  console.log('  ' + ppt.map((x) => x[0]).join('\n  '));
+  console.log('  slide 2:', ppt[1].slice(1).join(' / '));
+  await p.evaluate(() => {
+    window.__answers = [
+      [
+        'turn a page of notes into slides',
+        JSON.stringify({
+          slides: [
+            { first: 'a', title: 'One decision, three contracts' },
+            { first: 'b', title: 'Four needs decide it' },
+            { first: 'made-up', title: 'Nothing' },
+          ],
+          leaveOff: ['e'],
+        }),
+      ],
+    ];
+  });
+  const before = await p.evaluate(() => JSON.stringify(__store.layouts));
+  console.log('Claude suggests\n  ' + (await changed(p, act(p, 'Suggest with Claude'))));
+  console.log('the note', await p.textContent('.sld-try span'));
+  console.log('nothing saved yet', before === (await p.evaluate(() => JSON.stringify(__store.layouts))));
+  await changed(p, act(p, 'Discard'));
+  await changed(p, act(p, 'Suggest with Claude'));
+  await p.click('.slides button:text-is("Use this")');
+  await p.waitForFunction(() => !document.querySelector('.sld-try'));
+  console.log(
+    'used',
+    await p.evaluate(() =>
+      ['a', 'b', 'e'].map((id) => {
+        const l = __store.layouts['lo-p1-slides-' + id];
+        return [id, l.cut, l.title, l.off, l.by].join(' ');
+      }),
+    ),
+  );
+  console.log('the words stay', await p.evaluate(() => __store.boardels.a.text));
+  await undo();
+  await p.waitForFunction(() => !(__store.layouts['lo-p1-slides-e'] || {}).off);
+  console.log('undone', await p.evaluate(() => __store.layouts['lo-p1-slides-a'].title));
   await ctx.close();
 
   // ---------- phone ----------

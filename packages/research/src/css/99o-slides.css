@@ -39,10 +39,12 @@
 .sld-acts{gap:8px;flex-wrap:wrap;margin-left:auto}
 .sld-strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:12px}
 .sld-strip:has(.sld-phone){grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
-.sld-thumb{appearance:none;border:0;background:none;padding:4px;border-radius:10px;cursor:pointer;color:inherit;text-align:center;content-visibility:auto;contain-intrinsic-size:auto 110px}
+/* the button lies over the whole small slide; its number shows under it */
+.sld-thumb{position:relative;padding:4px 4px 26px;border-radius:10px;content-visibility:auto;contain-intrinsic-size:auto 110px}
+.sld-open{appearance:none;position:absolute;inset:0;border:0;border-radius:10px;background:none;color:inherit;font-size:13px;cursor:pointer;display:flex;align-items:flex-end;justify-content:center;padding:4px}
 .sld-thumb .sld-frame{border:1px solid var(--line);border-radius:6px;pointer-events:none}
-.sld-thumb[aria-current]{background:color-mix(in srgb,var(--tk-accent,var(--accent)) 16%,transparent)}
-.sld-thumb[aria-current] .sld-frame{border-color:var(--tk-accent,var(--accent))}
+.sld-thumb.on{background:color-mix(in srgb,var(--tk-accent,var(--accent)) 16%,transparent)}
+.sld-thumb.on .sld-frame{border-color:var(--tk-accent,var(--accent))}
 .sld-off{margin-top:12px}
 .sld-off li{gap:12px;margin:4px 0}
 .slides.show{position:fixed;inset:0;z-index:200;margin:0;padding:0;border:0;border-radius:0;background:#000;display:grid;place-items:center}
@@ -53,3 +55,4 @@
 .sld-end:is(:hover,:focus-visible){opacity:1}
 body.tk-phone .slides .btn{min-height:44px}
 body.tk-phone .sld-acts{margin-left:0}
+.sld-try{gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--tk-accent,var(--accent)) 10%,transparent)}

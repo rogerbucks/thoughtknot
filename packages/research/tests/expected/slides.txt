@@ -28,6 +28,32 @@ renamed 1: One decision covers three contracts [a b c d m]
 the arrow keys move 2 of 8: Review canvas (continued)
 full screen covers the app true
 phone shape 7 phone
+PowerPoint has a title slide, then the same slides 8
+  Provider review
+  One decision covers three contracts
+  Review canvas (cont.)
+  Review canvas (cont.)
+  Review canvas (cont.)
+  Scores
+  Scores (cont.)
+  Scores (cont.)
+  Next steps
+  slide 2: Three contracts end next year, so one decision covers all of them. / Picture: The sea / What we need / Data stays in the country / A yearly audit / One bill for all teams / Nice to have: / Local support desk / Exit terms agreed
+Claude suggests
+  1: One decision, three contracts [a m]
+  2: Four needs decide it [b to k4]
+  3: Scores (continued) [k5 to k15]
+  4: Scores (continued) [k16 to k24]
+  5: Next steps []
+the note Claude’s suggestion, not saved yet: 5 slides, 1 left off. Your own words stay as they are.
+nothing saved yet true
+used [
+  'a start One decision, three contracts false claude',
+  'b start Four needs decide it false claude',
+  'e   true claude'
+]
+the words stay Three contracts end next year, so one decision covers all of them.
+undone One decision covers three contracts
 a phone gets phone slides 1
 big enough true no sideways scroll true
 errors none

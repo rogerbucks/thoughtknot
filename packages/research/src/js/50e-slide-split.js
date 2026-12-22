@@ -15,7 +15,7 @@ function sldSet(pid) {
 /* what is set for one element: Claude's suggestion while it is only a preview, else the page's own layout */
 function sldLay(pid, id) {
   var t = SLD.tries[SLD.root];
-  if (t) return t.lay[id] || {};
+  if (t && t.lay[id]) return t.lay[id];
   return layoutOf(pid, 'slides', id) || {};
 }
 
@@ -92,6 +92,12 @@ function sldSections(root) {
         });
       else {
         var E = elemsOf(c);
+        /* a Kanban of the workspace's own actions holds no elements: its actions are listed */
+        if (c.kind === 'kanban' && !E.items.length && !E.notes.length)
+          P.forEach(function (a) {
+            var li = h('li', null, h('b', { text: a.stage || 'Backlog' }), ': ' + a.action);
+            S0.units.push({ id: a.id, g: '', pieces: [{ id: a.id, of: c.id + ':acts', node: h('ul', null, li) }] });
+          });
         E.items.concat(E.notes).forEach(function (e) {
           S0.units.push(c.kind === 'table' ? { id: e.id, g: '', pieces: [sldRow(c.id, e)], row: 1 } : one(e, ''));
         });
@@ -102,8 +108,8 @@ function sldSections(root) {
   });
   return out;
 }
-/* a piece too tall for a whole slide, in smaller ones: a list by its points, a table by its rows, a paragraph by its
-   sentences. Null when it cannot be split. */
+/* A piece too tall for a whole slide, in smaller ones. A list goes by its points, a table by its rows, a paragraph by
+   its sentences. Null when it cannot be split. */
 function sldSmaller(p) {
   var n = p.node,
     tag = n.nodeName,
@@ -229,17 +235,22 @@ function sldMeasure(screen, fn) {
 
 /* ---------- the split ---------- */
 function sldDeck(root) {
-  var set = sldSet(root.id);
   SLD.root = root.id;
-  var secs = sldSections(root),
+  var set = sldSet(root.id),
+    secs = sldSections(root),
     key = sldKey(root, secs, set),
     old = SLD.cache[root.id];
   if (old && old.key === key) return old.deck;
+  var deck = sldCut(secs, set);
+  deck.root = root.id;
+  SLD.cache[root.id] = { key: key, deck: deck };
+  return deck;
+}
+function sldCut(secs, set) {
   var deck = sldMeasure(set.screen, function () {
     return sldFlow(secs, set);
   });
   deck.set = set;
-  SLD.cache[root.id] = { key: key, deck: deck };
   return deck;
 }
 /* everything the split depends on, so an unchanged page is not measured again */

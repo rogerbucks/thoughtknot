@@ -74,10 +74,10 @@ function slideSeg(label, now_, opts, set) {
 function slideActs(deck, sl, i) {
   var first = sl.pieces[0],
     pick = sl.pieces.find(function (p) {
-      return p.id === SLV.sel;
+      return p.id === SLV.sel && (itemById(p.id) || cvRec(p.id));
     }),
     row = h('div', { class: 'row sld-acts', role: 'group', 'aria-label': 'This slide' });
-  if (!canChange(T) || !first) return row;
+  if (!canChange(T) || !first || SLD.tries[deck.root]) return row;
   if (!pick) {
     row.append(
       h('span', { class: 'small mute', text: 'Press something on the slide to cut there, leave it off or edit it.' }),
@@ -146,19 +146,20 @@ function slideStrip(pg, deck, at) {
     { class: 'sld-strip', role: 'group', 'aria-label': 'All slides' },
     deck.slides.map(function (sl, i) {
       return h(
-        'button',
-        {
+        'div',
+        { class: 'sld-thumb' + (i === at ? ' on' : '') },
+        slideFrame(slideFace(sl, deck.set, { 'aria-hidden': 'true', inert: true }), deck.set, 'small'),
+        h('button', {
           type: 'button',
-          class: 'sld-thumb',
+          class: 'sld-open',
           'data-mv': 'sl:at:' + i,
           'aria-current': i === at ? 'true' : null,
           'aria-label': 'Slide ' + (i + 1) + ': ' + sl.title + (sl.cont ? ' (continued)' : ''),
           onclick: function () {
             slideGo(pg.id, i);
           },
-        },
-        slideFrame(slideFace(sl, deck.set, { 'aria-hidden': 'true', inert: true }), deck.set, 'small'),
-        h('span', { class: 'small', 'aria-hidden': 'true', text: i + 1 }),
+          text: i + 1,
+        }),
       );
     }),
   );
@@ -217,15 +218,12 @@ document.addEventListener(
 document.addEventListener('fullscreenchange', function () {
   if (!document.fullscreenElement && SLV.show) slideShow('');
 });
-function slidesView(pg) {
-  var deck = sldDeck(pg),
-    set = deck.set,
+/* the large slide: a press picks what it holds; while it fills the screen, a press moves on */
+function slideBig(pg, deck, at) {
+  var sl = deck.slides[at],
     n = deck.slides.length,
-    at = Math.min(slideAt(pg.id), n - 1),
-    sl = deck.slides[at],
-    key = 'page:' + pg.id,
     show = SLV.show === pg.id;
-  var face = slideFace(sl, set, {
+  var face = slideFace(sl, deck.set, {
     'data-page': pg.id,
     'data-mv': 'sl:face:' + pg.id,
     tabindex: '0',
@@ -248,32 +246,20 @@ function slidesView(pg) {
     if (!show) e.setAttribute('tabindex', '0');
     if (e.getAttribute('data-id') === SLV.sel) e.classList.add('on');
   });
-  var stage = slideFrame(face, set, 'big'),
-    root = h('section', { class: 'card slides' + (show ? ' show' : ''), 'data-page': pg.id, 'aria-label': 'Slides' });
-  if (show) {
-    root.append(
-      stage,
-      h('button', {
-        type: 'button',
-        class: 'btn small sld-end',
-        text: 'End',
-        onclick: function () {
-          slideShow('');
-        },
-      }),
-    );
-    return root;
-  }
+  return slideFrame(face, deck.set, 'big');
+}
+/* the deck's shape and split, Claude's suggestion, and full screen */
+function slideBar(pg, set, ask) {
   var save_ = function (k) {
       return function (v) {
         var o = {};
         o[k] = v;
         slideAt(pg.id, 0);
-        setViewRecipe(key, 'slides', o);
+        setViewRecipe('page:' + pg.id, 'slides', o);
       };
     },
     can = canChange(T);
-  var bar = h(
+  return h(
     'div',
     { class: 'row sld-bar' },
     can
@@ -299,12 +285,38 @@ function slidesView(pg) {
         )
       : null,
     h('span', { class: 'sp' }),
+    ask.button,
     slideBtn('Full screen', 'full', function () {
       slideShow(pg.id);
     }),
   );
+}
+function slidesView(pg) {
+  var deck = sldDeck(pg),
+    ask = slideAsk(pg, deck),
+    n = deck.slides.length,
+    at = Math.min(slideAt(pg.id), n - 1),
+    show = SLV.show === pg.id;
+  var stage = slideBig(pg, deck, at),
+    root = h('section', { class: 'card slides' + (show ? ' show' : ''), 'data-page': pg.id, 'aria-label': 'Slides' });
+  if (show) {
+    root.append(
+      stage,
+      h('button', {
+        type: 'button',
+        class: 'btn small sld-end',
+        text: 'End',
+        onclick: function () {
+          slideShow('');
+        },
+      }),
+    );
+    return root;
+  }
+  var bar = slideBar(pg, deck.set, ask);
   /* on a phone the set-up goes below, so the slide comes first */
   if (!uiPhone()) root.append(bar);
+  if (ask.note) root.append(ask.note);
   root.append(
     stage,
     h(
@@ -327,7 +339,7 @@ function slidesView(pg) {
         },
         { disabled: at === n - 1 },
       ),
-      slideActs(deck, sl, at),
+      slideActs(deck, deck.slides[at], at),
     ),
     slideStrip(pg, deck, at),
   );
