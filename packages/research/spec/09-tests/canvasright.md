@@ -1,0 +1,4 @@
+- With Select on, a right drag moves the canvas, also when it starts on a note; with Pan on, it picks boxes
+- Held still, the right button opens the menu, on a note and on empty space; a quick right click does nothing
+- With Ctrl, and from the keyboard, the menu opens at once
+- A right drag never moves a note, and the chosen tool stays on
