@@ -30,7 +30,8 @@ const LINKS = [
   );
   const b = await chromium.launch({ executablePath: process.env.CHROME });
   const errs = [];
-  const p = await b.newPage({ viewport: { width: 1366, height: 900 } });
+  // with less motion, groups change place at once, so a dot can be found where it is drawn
+  const p = await b.newPage({ viewport: { width: 1366, height: 900 }, reducedMotion: 'reduce' });
   p.on('pageerror', (e) => errs.push(e.message));
   p.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
   await p.goto('file://' + OUT + '/index.html#overview');
@@ -274,6 +275,14 @@ const LINKS = [
     if (n < 120) await p.waitForFunction((x) => document.querySelectorAll('.gr-to li').length > x, n);
   }
   console.log('scrolled to the end', await rows.count());
+
+  // with motion on, a fold glides and ends in the same place
+  await press('.gr-card button:text-is("Cancel linking")');
+  await press('[data-k="n:a1"]');
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await press('[data-k="all"]');
+  await p.waitForFunction(() => !document.querySelector('.gr-n'));
+  console.log('glides to closed', await text('[data-k="all"]'));
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();
