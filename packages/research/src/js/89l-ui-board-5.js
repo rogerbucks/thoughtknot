@@ -99,7 +99,7 @@ var UI_BOARD_CSS = [
   '#tkElMenu{position:fixed;z-index:60;display:flex;gap:2px;padding:4px;border-radius:var(--tk-r-bar);background:var(--tk-dark);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:var(--tk-font)}',
   '.tk-elbtn{display:inline-flex;align-items:center;gap:6px;min-width:var(--tk-hit);min-height:var(--tk-hit);justify-content:center;border:0;background:none;color:#fff;border-radius:var(--tk-r-ctl);padding:0 8px;font:500 var(--tk-t2) var(--tk-font);cursor:pointer}',
   '.tk-elbtn:hover,.tk-elbtn:focus-visible{background:rgba(255,255,255,.14)}',
-  '.tk-elbtn[aria-pressed="true"]{background:rgba(254,240,138,.25)}',
+  '.tk-elbtn[aria-checked="true"]{background:rgba(254,240,138,.25)}',
   '.tk-elbtn.tk-danger{color:var(--tk-danger-dark)}',
   '#tkElMenu .tk-lab,#tkRing .tk-lab,#tkStrip .tk-lab,#tkDock .tk-lab{display:none}',
   'body.tk-labels #tkElMenu .tk-lab,body.tk-labels #tkRing .tk-lab,body.tk-labels #tkStrip .tk-lab,body.tk-labels #tkDock .tk-lab{display:inline}',

@@ -124,7 +124,8 @@ function ibtn(o) {
       type: 'button',
       class: 'tk-btn tk-' + (o.kind || 'quiet') + ' tk-ib' + (o.cls ? ' ' + o.cls : ''),
       id: o.id || null,
-      'aria-label': o.label,
+      // a count on the button is part of its name, so a screen reader says it too (WCAG 2.5.3)
+      'aria-label': o.badge ? o.label + ', ' + o.badge : o.label,
       title: (o.key ? o.label + ' (' + o.key + ')' : o.label) + (o.bar ? ': ' + uiColName(o.bar) : ''),
       'aria-pressed': o.pressed == null ? null : o.pressed ? 'true' : 'false',
       'aria-expanded': o.expanded == null ? null : o.expanded ? 'true' : 'false',
