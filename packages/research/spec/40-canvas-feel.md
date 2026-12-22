@@ -31,6 +31,10 @@ what the right button does, and what a held main button does.
 
 Links stay joined to a box, and to a group, while it is dragged or resized.
 
+- **A link is a smooth curve.** It leaves from the middle of a side and arrives at the middle of a side. The two sides
+  are the ones that face each other across the wider gap, so a parent's links leave from below towards its children.
+- A label sits on the middle of its line. Boxes that touch or overlap keep a short straight line.
+
 ## The middle of a gap
 
 - **A dragged box snaps to the middle of the gap between two neighbours.** A parent then sits centred above two children.
@@ -51,9 +55,12 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 | Arrow keys            | They move 8, or 1 with Shift. Presses that follow each other are one save                         |
 | Ctrl+D or ⌘D, or Copy | Copies of the notes and pictures, with the links between them. The copies are now the picked ones |
 | Delete                | Notes, pictures and group frames go, with their links                                             |
+| Colour                | One highlight colour for every picked note, or none                                               |
 | Escape, or Clear      | Nothing is picked                                                                                 |
 
 - Each action is one change with one Undo.
+- Colour uses the same selector as a single note ([30](30-interface.md)). Opening it changes nothing. Items keep the
+  colour that shows their status.
 - Moving several boxes changes no group. Dropping a single box in or out of a group still does.
 - Deleting picked items takes them off this canvas only. They stay in the workspace. An item that a filter shows here
   stays, and the message says so.

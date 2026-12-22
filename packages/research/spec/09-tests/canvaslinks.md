@@ -1,0 +1,4 @@
+- Links are curves from the middle of one side to the middle of another, and leave a parent from below
+- A label sits on the middle of its line, and boxes that overlap keep a straight line
+- Colour on the sign gives every picked note one colour, and one Undo takes it off them all
+- Escape closes the colours and keeps the notes picked

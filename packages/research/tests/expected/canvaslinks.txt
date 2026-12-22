@@ -1,0 +1,11 @@
+links are curves true true
+both leave a parent from the middle of its lower side true true
+and reach the middle of a child’s upper side true
+a box beside is reached from side to side true true
+boxes that overlap keep a straight line true
+the label sits on the middle of its line true
+the sign offers Colour, and opening it changes nothing true - - - -
+one colour goes to every picked note #22C55E #22C55E #22C55E -
+Escape closes the colours and keeps the notes picked 3
+one Undo takes it off them all - - - -
+errors none
