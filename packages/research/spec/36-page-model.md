@@ -61,6 +61,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   Using one makes fresh copies with new ids, as one change with Undo. Every copied item starts not checked.
 - **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
   official. The parent shows how many steps are done.
+- **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
+
 ### Trust, dates and other rules
 
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
