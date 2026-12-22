@@ -1,7 +1,9 @@
 #!/bin/sh
 # The laptop checks a push before GitHub does (scripts/pre-push.mjs): the build, the lint, the type check, the tests the
 # change reaches and, on a Mac, the macOS app when the change is one it builds.
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+# Homebrew's folders come after the caller's own, so a newer Node the caller put first (a version manager, a container's
+# /opt/node24) is not shadowed by an older one in /usr/local/bin.
+export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 # Rust and the Tauri tool: Homebrew's rustup keeps cargo out of /opt/homebrew/bin, and `cargo install` puts the Tauri
 # tool in ~/.cargo/bin. Each is added only when it is there.
 for d in /opt/homebrew/opt/rustup/bin "$HOME/.cargo/bin"; do

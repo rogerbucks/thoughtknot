@@ -194,6 +194,17 @@ describe('the pre-push hook', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('keeps the caller’s own folders first, so an older Node in /usr/local/bin does not shadow a newer one', () => {
+    const head = read('.githooks/pre-push').replace(/^exec node .*$/m, 'echo "$PATH"');
+    const path = spawnSync('sh', ['-c', head], {
+      env: { HOME: tmpdir(), PATH: '/opt/node24/bin:/usr/bin:/bin' },
+      encoding: 'utf8',
+    })
+      .stdout.trim()
+      .split(':');
+    assert.ok(path.indexOf('/opt/node24/bin') < path.indexOf('/usr/local/bin'), path.join(':'));
+  });
 });
 
 describe('runner minutes on GitHub', () => {
