@@ -1,6 +1,6 @@
 /* Canvas camera (spec/40): the wheel and the trackpad pan and zoom around the pointer. The canvas goes on in every
    direction. A redraw or a zoom keeps the place the person is looking at. */
-var CVC = { at: {}, g: null, t: 0 };
+var CVC = { at: {}, g: null, t: 0, middle: false };
 
 /* ---------- how far the canvas reaches ---------- */
 /* the frame around everything on a canvas, or null when it is empty */
@@ -214,6 +214,7 @@ function cvPinch(e) {
 
 /* ---------- Space or the middle button and a drag ---------- */
 function cvHandDown(e) {
+  CVC.middle = false;
   var svg = e.target.closest && e.target.closest('svg.board');
   if (!uiNew() || !svg || e.pointerType === 'touch' || S.endEdit) return;
   if (e.button !== 1 && !(e.button === 0 && UIB.space)) return;
@@ -223,8 +224,10 @@ function cvHandDown(e) {
   uiMenuClose();
   g.cam = uiCamStart(g, [{ x: e.clientX, y: e.clientY }]);
   if (!g.cam) return;
+  /* this also keeps Windows from starting its own scrolling */
   e.preventDefault();
   e.stopPropagation();
+  CVC.middle = e.button === 1;
   wrap.classList.add('panning');
   var move = function (ev) {
       if (ev.pointerId === id) uiCamMove(g, [{ x: ev.clientX, y: ev.clientY }]);
@@ -343,11 +346,20 @@ function cvZoomKey(e, c) {
   /* a press ends a zoom that is still settling, so it lands on the canvas as drawn */
   window.addEventListener('pointerdown', cvWheelEnd, true);
   window.addEventListener('pointerdown', cvHandDown, true);
-  /* Windows starts its own scrolling on a middle press */
+  /* Linux pastes the last selected text after a middle press, which here only moves the canvas */
   window.addEventListener(
-    'mousedown',
+    'keydown',
+    function () {
+      CVC.middle = false;
+    },
+    true,
+  );
+  window.addEventListener(
+    'paste',
     function (e) {
-      if (e.button === 1 && uiNew() && e.target.closest && e.target.closest('svg.board')) e.preventDefault();
+      if (!CVC.middle) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
     },
     true,
   );
