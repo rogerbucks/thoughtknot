@@ -60,12 +60,23 @@ function cvForget(ops) {
     if (p && p.c === 'layout') delete S.tmpPos[p.id];
   });
 }
+/* a write of the history's own is no new step; what the person does meanwhile still is */
+function cvOwnWrite(fn) {
+  CVU.off++;
+  try {
+    return fn();
+  } finally {
+    CVU.off--;
+  }
+}
 function cvPartBack(part) {
   return cvReady(function () {
     return cvBackLog(part);
   }).then(function (log) {
     if (!log) throw new Error('changed');
-    return undoOps(log).then(function () {
+    return cvOwnWrite(function () {
+      return undoOps(log);
+    }).then(function () {
       cvForget(log);
     });
   });
@@ -75,12 +86,40 @@ function cvPartAgain(part, label) {
     return cvAgainOps(part);
   }).then(function (ops) {
     if (!ops) throw new Error('changed');
-    return runOps(ops, label).then(function (log) {
+    return cvOwnWrite(function () {
+      return runOps(ops, label);
+    }).then(function (log) {
       part.ops = ops;
       part.log = log;
       cvForget(ops);
     });
   });
+}
+/* All of a step or none of it: when one part cannot turn, the parts already turned go the other way again. */
+function cvTurnAll(e, back) {
+  var did = [],
+    turn = function (part, b) {
+      return b ? cvPartBack(part) : cvPartAgain(part, e.label);
+    };
+  return (back ? e.parts.slice().reverse() : e.parts)
+    .reduce(function (p, part) {
+      return p.then(function () {
+        return turn(part, back).then(function () {
+          did.unshift(part);
+        });
+      });
+    }, Promise.resolve())
+    .catch(function (err) {
+      return did
+        .reduce(function (p, part) {
+          return p.then(function () {
+            return turn(part, !back);
+          });
+        }, Promise.resolve())
+        .then(function () {
+          throw err;
+        });
+    });
 }
 /* one step back, or again. Steps wait for each other and for saves on their way, so quick presses all count. */
 function cvStep(back) {
@@ -93,16 +132,8 @@ function cvStep(back) {
         toast(back ? 'Nothing more to undo on this canvas.' : 'Nothing to redo.');
         return;
       }
-      CVU.off++;
-      var parts = back ? e.parts.slice().reverse() : e.parts,
-        done = parts.reduce(function (p, part) {
-          return p.then(function () {
-            return back ? cvPartBack(part) : cvPartAgain(part, e.label);
-          });
-        }, Promise.resolve());
-      return done.then(
+      return cvTurnAll(e, back).then(
         function () {
-          CVU.off--;
           e.press = -1;
           (back ? s.redo : s.undo).push(e);
           bev('You ' + (back ? 'undid' : 'made again') + ': ' + e.label);
@@ -111,7 +142,6 @@ function cvStep(back) {
           cvUndoBar();
         },
         function (err) {
-          CVU.off--;
           cvUndoBar();
           if (err && err.message !== 'changed') {
             from.push(e);
