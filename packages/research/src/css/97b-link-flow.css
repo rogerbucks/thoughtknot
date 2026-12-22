@@ -1,0 +1,6 @@
+/* flow on a link (89zzze): round dots along the line, which steps back a little. Less motion leaves the dots in place,
+   standing still. */
+svg .tkflow{fill:none;stroke:var(--tk-accent,var(--accent));stroke-width:7;stroke-linecap:round;stroke-dasharray:0 22;animation:tkflow .9s linear infinite}
+svg .edge.hasflow{stroke-opacity:.5}
+svg.tk-manyflow .tkflow{animation-timing-function:steps(9)}
+@keyframes tkflow{to{stroke-dashoffset:-22}}
