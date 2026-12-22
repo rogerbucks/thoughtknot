@@ -85,12 +85,14 @@ The app has five jobs. Every other view is reached through search, the command p
 
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
-switches canvases and workspaces, the view switch (Canvas, Outline, Slides), the share pill and Share.
+switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
+
+Any other view that fits is under More views. From 1100 px wide the view switch shows names beside its icons.
 
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
-(Canvas, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
+(Canvas, Document, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
 **Menu search.** Results show while the person types. The menu moves to the top of the screen, clear of the keyboard.
 
@@ -194,6 +196,9 @@ Every state has a visible way out, and leaving one never loses work.
    closed with changes in it. A message says they are kept, and the form offers to discard them. Cancel drops them, and
    Save saves them.
 8. **Back leaves the board.** Choosing notes adds no steps to the browser's history.
+9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;
+   a window, menu, ring or strip; Draw, Connect, Pan or Lasso; what is picked; then a section that fills the page. Draw
+   keeps the strokes and asks what to do with them, as Done does.
 
 ## Tools and the context strip
 
@@ -280,6 +285,8 @@ Each page has its own palette of at most 8 colours, shared by everyone who edits
   the element menu and Share. Menu lists always show text.
 - Every icon button is a real button, reachable by Tab, with an accessible name. On a desktop its tooltip names its
   shortcut.
+- A tooltip shows after a quarter of a second, or at once when the pointer goes from one button straight to the next. A
+  key, a press or leaving the button hides it. It also shows on keyboard focus, and never on touch.
 - Every icon button is at least 44 by 44 px on a touch screen and 36 by 36 px with a mouse.
 - A button that turns something on shows it as pressed. A button that opens a menu or strip shows it as expanded.
 

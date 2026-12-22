@@ -206,6 +206,8 @@ function uiActs(id, c) {
     note = b && b.kind === 'note',
     item = b && b.kind === 'item',
     tt = { kind: note ? 'note' : b && b.kind, id: id, page: S.view === 'pages' ? S.page : '' };
+  /* actions such as Hide for me read the canvas they act on from it */
+  tt.svg = document.querySelector('#view svg.board[data-cid="' + c.cid + '"]');
   var tags = typeof ctxItems === 'function' ? ctxItems(Object.assign({ el: null }, tt)) : [];
   var tagAct = tags.find(function (a) {
     return a.id === 'tags';
