@@ -42,12 +42,6 @@ body.ui2.tk-browse:not(.tk-phone) #tkDock {
 body.ui2.tk-browse.tk-labels:not(.tk-phone) #tkDock {
   left: 536px;
 }
-/* no room for both in one line */
-@media (max-width: 1180px) {
-  body.ui2.tk-browse:not(.tk-phone) #tkZoom {
-    bottom: 84px;
-  }
-}
 body.tk-phone #tkSide {
   z-index: 42;
   left: 0;
@@ -269,4 +263,6 @@ body.tk-brdrag * {
   cursor: grabbing !important;
   user-select: none;
 }
-body.ui2 :is(.tk-i-browse,.tk-i-document){color:var(--tk-c-sky)}
+body.ui2 :is(.tk-i-browse, .tk-i-document) {
+  color: var(--tk-c-sky);
+}

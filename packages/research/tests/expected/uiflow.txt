@@ -12,7 +12,8 @@ linking ends with the board: none
 leaving saves the open note, and the new board shows true
 an open menu does not follow to another board true
 a tap that closes Tools adds nothing true 0
-the next tap adds a note 1
+the next tap adds nothing either 0
+Note in Tools adds one 1
 left without a word, it is not kept 0
 sign: Lasso: draw around notes Done
 sign: 2 picked Group Colour Copy Delete Clear
