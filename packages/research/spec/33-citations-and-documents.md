@@ -40,6 +40,7 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
   Citations in the footnotes style become Word footnotes.
 - **Slides:** a title slide, then a slide per section with the section's rows as bullets. A section too long for one
   slide carries on over more slides marked "(cont.)", so nothing is cut. The text shrinks to fit when opened.
+  A page's file has the slides its Slides view shows, with the person's own cuts ([53](53-slides.md)).
 - Saving uses the downloads capability, as for the other formats. If saving is unavailable, the message says to open
   the app in a browser.
 

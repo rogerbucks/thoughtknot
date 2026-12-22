@@ -1,7 +1,7 @@
 - The board toolbar lists Select, Lasso, Pan, zoom, Fit, 100% and Minimise
 - a rectangle drag picks the two boxes it touches
 - a lasso picks the one box inside it
-- Hide removes the box from view but keeps its data, and Show brings it back
+- picked boxes offer nothing to hide
 - zoom out shows 80% and narrows the board, 100% resets
 - Pan scrolls the board
 - double-click relabels a link

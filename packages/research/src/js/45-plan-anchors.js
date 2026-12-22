@@ -82,7 +82,7 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
  return box}
 /* ---------- decorations on other modules' views ---------- */
 (function(){
- var cmUI=commentsUI;commentsUI=function(target,label){var el=cmUI.apply(this,arguments);if(!T)return el;var pl={k:'el',id:target};
+ var cmUI=commentsUI;commentsUI=function(target,label){var el=cmUI.apply(this,arguments);if(!T||arguments[2]&&arguments[2].talk)return el;var pl={k:'el',id:target};
   return h('div',null,el,h('div',{class:'planat'},h('div',{class:'row'},h('b',{text:'.Plan here'}),h('span',{class:'sp'}),btn('Add action here',function(){planForm(null,{k:'el',id:target})})),planHere(pl)))};
  var cmB=cmBadge;cmBadge=function(id,w){var a=cmB(id,w),n=T?plansAt({k:'el',id:id}).length:0;if(!n)return a;
   var b=s('g',{class:'plb'},s('rect',{x:4,y:-9,width:30,height:18,rx:9}),s('text',{x:19,y:4,'text-anchor':'middle','font-size':11},'\u2610'+n),s('title',null,n+' open .Plan action'+(n===1?'':'s')+'. Open the box to see them.'));

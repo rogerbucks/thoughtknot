@@ -23,13 +23,30 @@ function cvNewSpot(c) {
   }
   return { x: p.x, y: p.y };
 }
-function cvNewHere(c) {
+function cvNewHere(c, shape) {
   var p = cvNewSpot(c);
-  return uiNewNote(c, p.x, p.y);
+  return uiNewNote(c, p.x, p.y, null, shape);
+}
+/* what the pointer carries: a note, or the outline of a shape, at the size it will have. k is pixels to a unit. */
+function cvGhost(shape, k) {
+  var w = shape ? SHAPES[shape][1] : TW,
+    hh = shape ? SHAPES[shape][2] : 60;
+  return h(
+    'div',
+    {
+      id: 'tkGhost',
+      class: shape ? 'tk-ghostshape' : null,
+      style: 'width:' + w * k + 'px;height:' + hh * k + 'px',
+    },
+    shape
+      ? s('svg', { viewBox: '0 0 ' + w + ' ' + hh, 'aria-hidden': 'true' }, s('path', { d: shapePath(shape, w, hh) }))
+      : 'New note',
+  );
 }
 /* A press on the button that moves away carries a note along. Escape, or a drop outside the canvas, adds nothing. */
 function cvPlaceDown(e) {
-  var btn = e.target.closest && e.target.closest('#tkDockNote'),
+  var btn = e.target.closest && e.target.closest('#tkDockNote,#tkStrip[data-key="shapes"] .tk-chip'),
+    shape = btn && btn.id !== 'tkDockNote' ? btn.dataset.tool : '',
     from = { x: e.clientX, y: e.clientY },
     id = e.pointerId,
     ghost = null;
@@ -54,7 +71,7 @@ function cvPlaceDown(e) {
         if (S.endEdit) S.endEdit();
         /* no redraw takes the button away while it is held */
         S.dragging = true;
-        ghost = h('div', { id: 'tkGhost', text: 'New note', style: 'width:' + TW * k + 'px;height:' + 60 * k + 'px' });
+        ghost = cvGhost(shape, k);
         document.body.append(ghost);
       }
       ghost.style.left = ev.clientX + 'px';
@@ -67,8 +84,11 @@ function cvPlaceDown(e) {
         p = at && svgPt(at.svg, ev),
         did = !!ghost;
       end();
-      if (did) cvNoClick();
-      if (at) uiNewNote(at.svg.__c, p.x, p.y);
+      if (did) {
+        cvNoClick();
+        uiStripClose();
+      }
+      if (at) uiNewNote(at.svg.__c, p.x, p.y, null, shape);
     },
     key = function (ev) {
       if (ev.key !== 'Escape' || !ghost) return;

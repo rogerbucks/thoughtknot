@@ -1,8 +1,8 @@
 from 1440 to 768 wide: nothing overlaps
 with the pages and elements panel open: nothing overlaps
 the minimap and the zoom both show at 1100 true true
-two notes picked, the sign shows true
-with the sign and the panel: nothing overlaps
-with the sign alone: nothing overlaps
+two notes picked, their bar shows true
+with two picked and the panel: nothing overlaps
+with two picked alone: nothing overlaps
 on a phone: none false
 errors none

@@ -13,7 +13,7 @@ People can comment on the board itself, on a page, and on any element (item, not
 - Because every comment keeps a real `target`, comments follow their page, container or element when it is shared, split or merged (see 08).
 - Each comment may have a `title` (up to 80 characters). Without one, the first six words of the text stand in.
 - Comment text and titles are always shown as plain text, never as HTML, and the app makes no links from them (see 12).
-- Mentions, @Claude replies, resolve and reopen work as in 04. Resolving a pinned comment resolves its whole thread; deleting its root deletes the replies. A change to more than one comment runs as one journaled change (see 12). That covers resolve, reopen and delete of a thread. All of it happens or none of it, and a deleted thread offers Undo.
+- Mentions, @Claude replies, resolve and reopen work as in 04. A thread can also close as a decision or a to-do (see 45). Resolving a pinned comment resolves its whole thread; deleting its root deletes the replies. A change to more than one comment runs as one journaled change (see 12). That covers resolve, reopen and delete of a thread. All of it happens or none of it, and a deleted thread offers Undo.
 
 ## Display: icon, title link or card
 

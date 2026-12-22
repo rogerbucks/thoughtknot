@@ -1,0 +1,16 @@
+Document: Taken off this page. It stays in Pages and elements.
+undone c0
+sections Frameworks table, Table · On Frameworks
+off a filtered canvas i2 true
+back in its place 0 440
+the table is off the page Frameworks table, Table · Not on a page
+and back Frameworks table, Table · On this page
+menu On Frameworks, Delete
+Deleted "Frameworks table". c1 items true
+menu Page, Delete page
+Deleted page "Ideas". The 2 notes and items on it stay in Pages and elements.
+kept a main, d main, l main, k gone its canvas false the sub-page moves up ""
+placements left 0
+undone p1 true
+phone Frameworks table, Table · Not on a page
+errors none

@@ -12,7 +12,7 @@ function xBlocks(scope){
   (pg.containers||[]).forEach(function(cid){var c=cById(cid);if(!c)return;var E=elemsOf(c);B.push({h:2,text:c.name});
    if(c.kind==='kanban'){B.push({table:{head:['Stage','Priority','Action'],rows:P.map(function(p){return [p.stage||'Backlog',p.pri||'',p.action]})}});return}
    B.push(itemsTable(E.items));var rl=relList(E.items);if(rl)B.push({h:3,text:'Relationships'},rl);
-   if(E.notes.length)B.push({h:3,text:'Notes'},{ul:E.notes.map(function(n){return n.text+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})});
+   if(E.notes.length)B.push({h:3,text:'Notes'},{ul:E.notes.map(function(n){return noteWhole(n)+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})});
   return B}
  if(scope.kind==='container'){var c=cById(scope.id);if(!c)return B;var E=elemsOf(c);B.push({h:1,text:c.name},{p:T.name+' \u00b7 '+stamp},itemsTable(E.items));var rl2=relList(E.items);if(rl2)B.push({h:2,text:'Relationships'},rl2);return B}
  /* workspace: the public snapshot. Leaves out .Plan, .Rules, Review and internal pages. */

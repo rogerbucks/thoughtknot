@@ -11,7 +11,7 @@ said Showing #security: 3 of 6.
 document | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
 outline | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
 slides | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
-graph | #security 3 of 6 Show all | ISO 27001, NIST CSF
+graph | #security 3 of 6 Show all | Check #security, ISO 27001, NIST CSF
 timeline | #security 3 of 6 Show all | ISO 27001, NIST CSF
 too little Too little here matches the filter to draw this view.
 outside drawing 3,3

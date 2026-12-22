@@ -25,9 +25,9 @@ function wrapPx(t,maxW,px,bold){var L=[];String(t||'').split('\n').forEach(funct
 function truncPx(t,maxW,px,bold){t=String(t||'');if(textW(t,px,bold)<=maxW)return t;while(t.length>1&&textW(t+'\u2026',px,bold)>maxW)t=t.slice(0,-1);return t+'\u2026'}
 function cutLines(L,max){if(L.length<=max)return L;L=L.slice(0,max);L[max-1]=L[max-1]+' \u2026';return L}
 /* ---------- box geometry ---------- */
-function noteW(n){return Math.max(MINW.note,n.w||TW)}
+function noteW(n){return Math.max(MINW.note,n.w||(shapeOf(n)?SHAPES[n.shape][1]:TW))}
 function noteContentH(n){return 26+Math.max(1,wrapPx(n.text,noteW(n)-20,13).length)*17}
-function noteBoxH(n){return n.h?Math.max(MINH.note,n.h):Math.min(noteContentH(n),26+10*17)}
+function noteBoxH(n){return shapeOf(n)?shapeH(n):n.h?Math.max(MINH.note,n.h):Math.min(noteContentH(n),26+10*17)}
 function itemCode(it){return (it.code||it.kind)+(it.version?'  '+ver(it.version):'')}
 function itemSize(l){l=l||{};return {w:Math.max(MINW.item,l.w||NW),h:Math.max(MINH.item,l.h||NH)}}
 /* save an item's place on a board, keeping its size (put replaces the whole record) */
@@ -52,7 +52,7 @@ function itemG(b,cls){var it=b.o,w=b.w,hh=b.h,nmax=Math.max(1,Math.floor((hh-37)
   L.map(function(l,k){return s('text',{x:12,y:24+k*16,'font-size':13,'font-weight':600},l)}),
   s('text',{class:'code',x:12,y:24+L.length*16+3,'font-size':11.5},truncPx(itemCode(it),w-24,11.5)),
   it.key?s('text',{x:w-18,y:22,'font-size':14},'\u2605'):null,cmBadge(it.id,w),s('title',null,nameCode(it)+' \u00b7 '+(it.status||'not checked')),edgeHandles(w,hh,'item'))}
-function noteG(b,cls){var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,Math.floor((b.h-26)/17)));
+function noteG(b,cls){if(shapeOf(b.o))return shapeG(b,cls||'');var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,Math.floor((b.h-26)/17)));
  return s('g',{class:'note drag '+(n.by==='claude'?'cl':'me')+cls,'data-id':n.id,transform:'translate('+b.x+' '+b.y+')'},s('rect',{x:0,y:0,width:b.w,height:b.h,rx:6}),
   s('text',{class:'code',x:10,y:16,'font-size':10.5},truncPx((n.by==='claude'?'Claude':whoName(n.uid))+(n.itemId?' \u2192 item':'')+(n.copyOf?' \u00b7 copy, not checked':''),b.w-20,10.5)),
   L.map(function(l,k){return s('text',{x:10,y:34+k*17,'font-size':13},l)}),cmBadge(n.id,b.w),edgeHandles(b.w,b.h,'note'))}
@@ -157,7 +157,7 @@ function inlineEdit(svg,id,c){
 }
 function copyBox(b,x,y,c){
  var warn='Copied. The copy is marked not checked and can drift from the original (standard section 19).';
- if(b.kind==='note'){var n=b.o,id=uid(),o={topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:n.text,x:x,y:y,by:'you',copyOf:n.id,createdAt:now()};if(n.w)o.w=n.w;if(n.h)o.h=n.h;var lid=uid();
+ if(b.kind==='note'){var n=b.o,id=uid(),o={topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:n.text,x:x,y:y,by:'you',copyOf:n.id,createdAt:now()};if(n.w)o.w=n.w;if(n.h)o.h=n.h;if(n.body)o.body=copyBare(n).body;var lid=uid();
   return put('boardels',id,o).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:n.id,label:'copy of',by:'you',createdAt:now()})}).then(function(){bev('You copied a note (note '+id+')');toastUndo(warn,function(){return del('boardels',lid).then(function(){return del('boardels',id)})})})}
  if(b.kind==='item')return copyItem(b.o,c,{x:x,y:y}).then(function(r){toastUndo(warn,r.undo)});
  return Promise.resolve();
@@ -183,13 +183,13 @@ function canEditView(c){return c&&!c.builtin&&CN.some(function(x){return x.id===
 function orderRows(c,rows){var ord=c.order||[],hid=c.hidden||[];return rows.filter(function(r){return hid.indexOf(r.id)<0}).map(function(r,k){return [r,k]}).sort(function(a,b){var ia=ord.indexOf(a[0].id),ib=ord.indexOf(b[0].id);return (ia<0?1e6+a[1]:ia)-(ib<0?1e6+b[1]:ib)}).map(function(x){return x[0]})}
 function setOrder(c,ids){return patch('containers',c.id,{order:ids})}
 function moveRow(c,vis,id,to){var ids=vis.map(function(r){return r.id}),i=ids.indexOf(id);if(i<0)return;to=Math.max(0,Math.min(ids.length-1,to));if(to===i)return;ids.splice(i,1);ids.splice(to,0,id);setOrder(c,ids).catch(handleErr)}
-function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Hidden from "'+c.name+'": '+trunc(label,50)+'. The record is unchanged.',function(){return patch('containers',c.id,{hidden:was})})})}
+function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Taken off "'+c.name+'": '+trunc(label,50)+'. It stays in Pages and elements.',function(){return patch('containers',c.id,{hidden:was})})})}
 function rowOut(c,r,mode){
  if(r.type==='note'){return hideRow(c,r.id,r.text)}
  if(mode==='copy')return copyItem(r,MAIN,freeSlot(allBoxes(null,MAIN),null)).then(function(x){toastUndo('Copied to the canvas as a new item, not checked. It can drift from the original (standard section 19).',x.undo)});
  var was=(c.hidden||[]).slice(),had=layOf(r.id,MAIN),job=patch('containers',c.id,{hidden:was.concat([r.id])}),lk=lkey(r.id,MAIN);
  if(!had){var p=freeSlot(allBoxes(null,MAIN),null);S.tmpPos[lk]=p;job=job.then(function(){return put('layout',lk,{topic:T.id,item:r.id,container:'main',x:p.x,y:p.y,by:'you'})})}
- return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the canvas');toastUndo('Moved to the Canvas as a card pointing to the same record. Hidden from "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
+ return job.then(function(){bev('You moved '+nameCode(r)+' out of "'+c.name+'" onto the canvas');toastUndo('Moved to the Canvas as a card pointing to the same record. Taken off "'+c.name+'".',function(){return Promise.all([patch('containers',c.id,{hidden:was})].concat(had?[]:[del('layout',lk)]))})});
 }
 function addRowForm(c){var f=c.filter||{},fields=[{id:'name',label:'Name'}];
  if(!f.kind)fields.push({id:'kind',label:'Kind',type:'select',options:KINDS.map(function(k){return [k[0],k[1]]})});
@@ -212,8 +212,8 @@ function rowDrag(c,vis,r,handle,wrap){
    var i=vis.indexOf(r);if(to>i)to=Math.max(i,to-(ev.clientY<rows[to].getBoundingClientRect().top+rows[to].getBoundingClientRect().height/2?1:0));moveRow(c,vis,r.id,to)}
   handle.addEventListener('pointermove',mv);handle.addEventListener('pointerup',up);handle.addEventListener('pointercancel',up);mv(e)});
 }
-function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Hide',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
-function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Show hidden ('+nh+')',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows show again.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the canvas.'}):null)}
+function rowActs(c,vis,r,k){return canEditView(c)?h('div',{class:'acts'},btn('\u2191',function(){moveRow(c,vis,r.id,k-1)}),btn('\u2193',function(){moveRow(c,vis,r.id,k+1)}),btn('Remove',function(){guard(hideRow)(c,r.id,rowLabel(r))})):null}
+function viewFoot(c){var nh=(c.hidden||[]).length,ed=canEditView(c);return h('div',{class:'row',style:'margin-top:6px'},c.kind!=='kanban'?btn('Add row',function(){addRowForm(c)}):null,ed&&nh?btn('Put back '+nh+' taken off',guard(function(){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:[]}).then(function(){toastUndo('All rows are back.',function(){return patch('containers',c.id,{hidden:was})})})})):null,ed?h('span',{class:'small mute',text:'Drag \u2807 to reorder. Hold '+KEYN.force+' to move a row out to the canvas.'}):null)}
 function tableView(c,its,ns){
  var rows=orderRows(c,its.concat(ns||[])),pc=typeof tableCols==='function'?tableCols(rows):[],wrap=h('div',{class:'tview'}),ts=c.tsize||{};if(ts.h)wrap.style.height=ts.h+'px';if(ts.w)wrap.style.width=ts.w+'px';
  var body=rows.length?capRows('table:'+c.id,rows,function(r,k){var hd=h('span',{class:'rh',title:'Drag to reorder','aria-hidden':'true',text:'\u2807'}),tr=h('tr',{'data-row':r.id},[td(canEditView(c)?hd:null),td(r.type==='note'?r.text:nameCode(r)),td(r.type==='note'?'note':r.kind),td(r.type==='note'?'':pill(r.status))].concat(pc.map(function(x){return td(r.type==='note'?'':x.get(r))}),[td(rowActs(c,rows,r,k))]));rowDrag(c,rows,r,hd,wrap);return tr},5+pc.length)
@@ -228,12 +228,15 @@ function listView(c,its,ns){var rows=orderRows(c,its.concat(ns||[])),ul=h('ul',{
  return h('div',null,ul,viewFoot(c))}
 /* Kanban: drag a card to another column to change its stage */
 function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(function(card){
- card.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;e.preventDefault();card.setPointerCapture(e.pointerId);var x0=e.clientX,y0=e.clientY,over=null;card.classList.add('kdrag');
+ card.addEventListener('pointerdown',function(e){if(e.target.closest('button,.edBox'))return;var tap=e.target.closest('.edLine');e.preventDefault();card.setPointerCapture(e.pointerId);var x0=e.clientX,y0=e.clientY,over=null;card.classList.add('kdrag');
   function col(ev){var el=document.elementFromPoint(ev.clientX,ev.clientY);return el&&el.closest('.kcol')}
   function mv(ev){card.style.transform='translate('+(ev.clientX-x0)+'px,'+(ev.clientY-y0)+'px)';var k=col(ev);if(over&&over!==k)over.classList.remove('kover');over=k;if(k)k.classList.add('kover');dragHint(ev,'card')}
   function up(ev){card.removeEventListener('pointermove',mv);card.removeEventListener('pointerup',up);card.removeEventListener('pointercancel',up);dragHint(null);card.classList.remove('kdrag');card.style.transform='';if(over)over.classList.remove('kover');
+   if(tap&&ev.type==='pointerup'&&Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<=3){tap.click();return}
    var k=ev.type==='pointerup'&&col(ev),st=k&&k.getAttribute('data-stage'),id=card.getAttribute('data-id'),p=P.find(function(x){return x.id===id});
-   if(p&&st&&st!==(p.stage||'Backlog')){var was=p.stage||'Backlog';patch('plans',id,{stage:st}).then(function(){toastUndo('Moved to '+st+'.',function(){return patch('plans',id,{stage:was})})}).catch(handleErr)}}
+   if(!p||!st)return;var cid=root.getAttribute('data-cid'),bf=kbDropBefore(k,card,ev.clientY);
+   if(cid){if(st!==(p.stage||'Backlog')||bf!==kbNextOf(cid,id))kbMove(cid,id,bf,st).catch(handleErr);return}
+   if(st!==(p.stage||'Backlog')){var was=p.stage||'Backlog';patch('plans',id,{stage:st}).then(function(){toastUndo('Moved to '+st+'.',function(){return patch('plans',id,{stage:was})})}).catch(handleErr)}}
   card.addEventListener('pointermove',mv);card.addEventListener('pointerup',up);card.addEventListener('pointercancel',up)})})}
 /* pages: reorder blocks, and take one off the page with Undo */
 function moveBlock(pg,cid,dir){var l=(pg.containers||[]).slice(),i=l.indexOf(cid),j=i+dir;if(i<0||j<0||j>=l.length)return;l.splice(i,1);l.splice(j,0,cid);patch('pages',pg.id,{containers:l}).catch(handleErr)}

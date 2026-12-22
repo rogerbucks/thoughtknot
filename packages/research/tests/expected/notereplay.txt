@@ -1,0 +1,17 @@
+running Stop 0:00 | The timeline is running. What you add keeps its moment.
+talking has to wait: A timeline is running. Stop it first. | Talk
+kept ["Timeline 1|","Text|At 0:02 in Timeline 1","Text|At 1:30 in Timeline 1"] | Timeline kept. Press Play on it to watch it.
+stored 100 s, 0 phrases, sound false
+played ["First idea","Second idea"]
+nothing changed true
+empty: Nothing was added, so there is no timeline. | 3 pieces
+two kinds ["Timeline 1|","Text|At 0:02 in Timeline 1","Text|At 1:30 in Timeline 1","Recording 1|","Text|At 0:06 in Recording 1"]
+words played ["Nobody owns this.","Nobody owns this. + Ask Finance","So it is late. + Ask Finance"]
+whole note ["First idea","Second idea","Nobody owns this.","Ask Finance","So it is late.","Much later, on its own"]
+shown Moment in the whole note
+ended true | 0
+undone ["Text|","Text|"]
+one piece needs no replay true
+replayed ["One","Two"]
+phone fits true | 5 buttons
+page errors 0

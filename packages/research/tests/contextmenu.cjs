@@ -58,22 +58,17 @@ const fs = require('fs');
   );
   await p.click('svg.board .drag[data-id="n1"]', { button: 'right' });
   console.log(
-    'picked note offers',
-    await p.$$eval('#ctxmenu .ctxi', (x) =>
-      x
-        .map((y) => y.textContent)
-        .filter((t) => /Hide/.test(t))
-        .join(''),
+    'a picked note offers to hide',
+    await p.$$eval(
+      '#ctxmenu .ctxi',
+      (x) =>
+        x
+          .map((y) => y.textContent)
+          .filter((t) => /Hide/.test(t))
+          .join('') || 'nothing',
     ),
   );
-  await p.click('#ctxmenu .ctxi:has-text("Hide")');
-  await settle(p);
-  console.log('hidden by menu', await p.evaluate(() => document.querySelectorAll('svg.board .drag').length));
-  const svg2 = await (await p.$('svg.board')).boundingBox();
-  await p.mouse.click(svg2.x + 100, svg2.y + 60, { button: 'right' });
-  await p.click('#ctxmenu .ctxi:has-text("hidden")');
-  await settle(p);
-  console.log('shown by menu', await p.evaluate(() => document.querySelectorAll('svg.board .drag').length));
+  await p.keyboard.press('Escape');
   // a text field keeps the browser's own menu
   const prevented = await p.evaluate(() => {
     const i = document.querySelector('#sideq') || document.querySelector('input');

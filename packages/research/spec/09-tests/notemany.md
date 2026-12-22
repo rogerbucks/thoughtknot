@@ -2,7 +2,7 @@
 - the words change on both pages, and a drag moves the note on one
 - taking it off its home canvas makes the other canvas its home, with Undo
 - the Delete key takes it off this canvas only
-- Delete everywhere asks, then removes the note and its places, with Undo
+- Delete, in the panel's row menu, names its pages and removes the note and its places, with Undo
 - the note's placements follow each change, and its place is not an orphan
 - a shared page takes the note along
 - a page that leaves the workspace, or a deleted canvas, never takes a note that another page keeps

@@ -1,0 +1,24 @@
+steps ["−","Whole workspace","One step out","This page","One idea","+"]
+starts at | This page | 5 elements, 3 links, 1 highway | ["Around Access rules","Around Backup plan","Not connected yet"]
+one out | One step out | 7 elements, 5 links, 3 highways | ["Around Access rules","Around Backup plan","Linked only to other pages","Threats","Notes"]
+its pages ["ThreatsPage, 2 elements","NotesSub-page, 0 elements"]
+under each name ["2 elements","2 elements","1 element","Page, 2 elements","Sub-page, 0 elements"]
+two out | Whole workspace | 9 elements, 5 links, 1 highway | ["Security","Threats","Glossary","Notes","On no page"]
+minus is at its end true
+and stays | Whole workspace | 9 elements, 5 links, 1 highway | ["Security","Threats","Glossary","Notes","On no page"]
+folded 4 dots at Whole workspace
+opened 9 dots at Whole workspace
+page card Threats ["Access rules references Lost password","Office plants references Stolen laptop"]
+element on another page Lost password ["By highway"]
+on no page Nothing shown here links to it yet. []
+one idea | One idea | 2 elements, 1 link | ["Around Backup plan"]
+its groups are whole ["Backup plan","Restore test"] | lit 1
+the next idea | One idea | 4 elements, 3 links, 1 highway | ["Around Access rules","Around Backup plan"]
+Escape | This page | 5 elements, 3 links, 1 highway | ["Around Access rules","Around Backup plan","Not connected yet"]
+with nothing picked Access rules
+wheel | This page | 5 elements, 3 links, 1 highway | ["Around Access rules","Around Backup plan","Not connected yet"]
+Blocks | One step out | 7 elements, 5 links, 3 highways | ["Around Access rules","Around Backup plan","Linked only to other pages","Threats","Notes"]
+phone shows ["−","One step out","+"]
+extra width 0
+opens #pages-tt1-pp2
+errors none

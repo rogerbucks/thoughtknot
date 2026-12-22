@@ -1,16 +1,14 @@
-item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Derive a note… | Add an assumption this rests on | Comments | Hide for me | Copy text | Tags… | Save as template… | Version history
+item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Derive a note… | Add an assumption this rests on | Comments | Copy text | Tags… | Save as template… | Version history
 focus on first Edit item
 arrow moves to Connect to…
 escape closes true
-note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Hide for me | Copy text | Tags… | Delete note | Save as template… | Version history
+note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Copy text | Tags… | Delete note | Save as template… | Version history
 link Edit label or split… | Delete link | Version history
 empty board Add note here | Pick everything | Fit to screen
 picked i1,n1
-picked note offers Hide 2 for me
-hidden by menu 0
-shown by menu 2
+a picked note offers to hide nothing
 text field menu left alone true
-long-press Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Hide for me | Copy text | Tags… | Delete note | Save as template… | Version history
+long-press Edit note | Connect to… | Unpick | Languages and translation… | Derive a note from 2 selected… | Comments | Copy text | Tags on 2 selected… | Delete note | Save as template… | Version history
 no dialog after long-press true
 page block Focus | Collapse | Hide for me | Derive a note… | Export… | Comments | Tags… | Version history
 focus from menu #pages-pp1-fc1

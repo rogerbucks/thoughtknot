@@ -1,0 +1,6 @@
+- a PDF page draws its boxes, pictures, stencils, clear colours and clipped parts in the right place and colour
+- a turned page shows the right way up, and Small and Large keep the page
+- Full draws only the pages near what is on screen
+- Text shows each page's words, and one page's words become a text piece with an Undo
+- the way it shows is kept, and a stored file that does not open can be chosen again, if it is the same one
+- other documents show closed or as text, and it all fits a phone

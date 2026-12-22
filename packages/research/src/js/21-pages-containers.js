@@ -48,9 +48,12 @@ function cBody(c){
  }
  if(c.kind==='spatial')return spatialBody(c);
  if(c.kind==='kanban'){
-  var kb=h('div',{class:'kanban'},STAGES.map(function(st){var rows=P.filter(function(p){return (p.stage||'Backlog')===st});
+  var kb=h('div',{class:'kanban','data-cid':c.id},STAGES.map(function(st){var rows=kbRows(c,P.filter(function(p){return (p.stage||'Backlog')===st}));
    return h('div',{class:'kcol','data-stage':st},h('h3',{text:st+' ('+rows.length+')'}),rows.map(function(p){var i=STAGES.indexOf(st);
-    return h('div',{class:'kcard','data-id':p.id,title:'Drag to another column to change its stage'},h('div',{class:'small mute',text:(p.pri||'Medium')+' priority'}),h('p',{text:p.action}),h('div',{class:'acts'},
+    var why=kbReason(p),k=rows.indexOf(p);
+    return h('div',{class:'kcard','data-id':p.id,title:'Drag to change its place or its stage'},h('div',{class:'small mute',text:(k+1)+' \u00b7 '+(p.pri||'Medium')+' priority'}),h('p',null,edField('plans',p,'action','Card')),why?h('p',{class:'small kwhy',text:why}):null,h('div',{class:'acts'},
+     k>0?h('button',{class:'btn small',type:'button','aria-label':'Move up',text:'\u2191',onclick:function(){kbStep(c.id,p.id,-1).catch(handleErr)}}):null,
+     k<rows.length-1?h('button',{class:'btn small',type:'button','aria-label':'Move down',text:'\u2193',onclick:function(){kbStep(c.id,p.id,1).catch(handleErr)}}):null,
      i>0?btn('\u2190',function(){patch('plans',p.id,{stage:STAGES[i-1]}).catch(handleErr)}):null,
      i<STAGES.length-1?btn('\u2192',function(){patch('plans',p.id,{stage:STAGES[i+1]}).catch(handleErr)}):btn('Remove',function(){askConfirm('Remove done row','Done rows are removed from .Plan. Remove it?','Remove',function(){return del('plans',p.id)})},'danger')))}))}));
   kanbanDrag(kb);return kb;
@@ -94,7 +97,7 @@ VIEWS.containers=function(){
  return h('div',{class:'stack'},sec('Sections',h('p',{class:'sowhat',text:'Every section and the pages that show it. A canvas owns its notes. A view holds no data: it shows items kept in Master data, so one fact appears in many places without being copied.'}),
   tbl(['Section','Shown as','Holds','Pages','Visibility',''],allCs().map(function(c){var ps=pagesShowing(c.id),n=c.kind==='board'?EL.filter(function(e){return e.type==='note'&&inC(e,{cid:c.id})}).length+' notes':(c.kind==='kanban'?P.length+' plan rows':itemsIn({filter:c.filter}).length+' items');
    return h('tr',null,td(c.name),td(CKINDS.filter(function(k){return k[0]===c.kind})[0][1]),td(n),td(ps.length?ps.map(function(p){return p.name}).join(', '):(c.builtin?'Canvas tab':'none')),td(cPublic(c.id)&&cInternal(c.id)?h('span',{class:'pill bad',text:'Public, also on an internal page'}):cPublic(c.id)||c.builtin?'Publishable':'Internal'),
-    td(c.builtin?null:h('div',{class:'acts'},btn('Edit',function(){cForm(c)}),btn('Delete',function(){askConfirm('Delete section','Remove "'+c.name+'"'+(c.kind==='board'?' and its notes':'')+'? Items in Master data are not affected.','Delete',function(){var keep=noteKeepOps(c.id),stay={};keep.forEach(function(op){stay[gwPathRec(op.upd||op.del).id]=1});var jobs=EL.filter(function(e){return inC(e,{cid:c.id})&&!stay[e.id]}).map(function(e){return del('boardels',e.id)});if(keep.length)jobs.push(runOps(keep,'Keep shared notes'));return Promise.all(jobs.concat(ps.map(function(p){return patch('pages',p.id,{containers:(p.containers||[]).filter(function(x){return x!==c.id})})}))).then(function(){return del('containers',c.id)})})},'danger'))))})),
+    td(c.builtin?null:h('div',{class:'acts'},btn('Edit',function(){cForm(c)}),btn('Delete',function(){brSectionDelete(c)},'danger'))))})),
   h('div',{class:'row',style:'margin-top:10px'},h('button',{class:'btn primary',type:'button',onclick:function(){cForm()},text:'New section'}))));
 };
 

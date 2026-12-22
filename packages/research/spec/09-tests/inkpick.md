@@ -1,0 +1,6 @@
+- A click on ink picks a word, a second one the phrase, and a drag what is inside; empty canvas puts it away
+- Convert makes a note, a link or a group at once, and one Undo takes it back
+- Twelve rough sketches are read as people draw them; a plain line gets no direction
+- Unreadable writing stays as ink, and a doodle keeps its strokes and gets a name
+- A highlighter over a note marks only the words it covers, or the whole note if asked
+- Grouping, the keyboard, and the same on a phone

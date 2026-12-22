@@ -1,4 +1,4 @@
-dock tools each have their own tint true 7
+dock tools each have their own tint true 8
 light: every icon at least 3 to 1 true
 dark: every icon at least 3 to 1 true
 a colour that is not a colour is not used true

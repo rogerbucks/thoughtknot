@@ -1,0 +1,8 @@
+- a page led by a Kanban opens as Kanban, and Kanban is one of its views
+- on Canvas the cards are boxes, laid out by stage until moved
+- dragging a box saves its place on that page, and its stage stays
+- arrow keys move a focused box one step at a time
+- Undo puts a moved box back
+- the tag filter dims the cards that do not match
+- the Kanban view still shows the columns
+- no page errors.

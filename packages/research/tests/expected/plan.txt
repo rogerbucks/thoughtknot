@@ -10,7 +10,7 @@ page header ☐ .Plan 1
 place dialog ["Beta and below"]
 picker kind page page pc
 added {"at":{"k":"page","id":"pc","sub":false},"owner":"Alex"}
-row acts ☐ 2↑↓Hide+ action
+row acts ☐ 2↑↓Remove+ action
 row dialog ["Check the policy","Row work"]
 nav workspaces ● Test topic ☐ 1
 nav pages Alpha ☐ 2Beta ☐ 2Beta child ☐ 2Delta

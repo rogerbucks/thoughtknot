@@ -1,0 +1,8 @@
+- talking into a note saves each phrase as it is heard, with the time it was said
+- text typed while the note listens keeps its cursor and its time, and Undo takes out only the recording
+- a phrase is put right in place, an emptied one goes, and every change has an Undo
+- pieces move up and down, and one that is taken out comes back where it was
+- nothing said or typed leaves nothing behind, and closing the note keeps the last words
+- search, the Document view, exports and Claude read the words, marked as not checked
+- a copied note has all its pieces, and a recording with no times is refused
+- on a phone with no dictation, Talk opens a text piece for the keyboard's microphone

@@ -1,0 +1,4 @@
+- A click near a note or a thin link picks it, and an outline shows it first; a click far from everything picks nothing
+- The bar never covers what it is for
+- The bar of a link puts an arrow at neither end, left, right or both, with Undo; Delete removes the link
+- A second click on the same place goes beneath; a note comes before the frame of its group

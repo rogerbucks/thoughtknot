@@ -1,0 +1,6 @@
+- a timeline runs with no talking, and what is added keeps its moment
+- playing it with no sound steps through the pieces by a clock and ends by itself
+- a timeline to which nothing was added goes away again
+- a whole note replays in the order its pieces were added, with long waits cut short, and needs no recording
+- a recording kept as words plays its phrases and pieces without sound
+- the replay changes nothing and fits a phone

@@ -5,7 +5,7 @@
  field and more) for what nobody has thought of. Its finds are proposals on topic.probes, never records.
  Bridges are links that might open a new research area: items in separate clusters that share words,
  and items with shared neighbours but no link. A person's Accept turns a proposal into a record, with Undo. */
-var PROBE_MAX=60,PROBE_TYPES=['question','thesis','assumption','area'];
+var PROBE_MAX=300,PROBE_TYPES=['question','thesis','assumption','area'];
 var LENSES=[['hidden','Hidden assumptions','What does this work take for granted without saying so?'],
  ['inversion','Inversion','What if the opposite of each thesis were true?'],
  ['premortem','Pre-mortem','A year from now this research turned out wrong. What went wrong?'],
@@ -57,15 +57,17 @@ function wordCounts(lists){var df={};lists.forEach(function(l){l.forEach(functio
 /* the shared words that say something, rarest first: a word in over a third of the items says nothing */
 function telling(shared,df,n){return shared.filter(function(w){return n<12||df[w]<=n/3}).sort(function(a,b){return df[a]-df[b]||a.localeCompare(b)})}
 function sumRare(list,df,n){return list.reduce(function(s,w){return s+rareness(n,df[w])},0)}
-function bridges(){var cl=clustersOf(),nb=nbrs(),ws={},has={},out=[],gone={},deg={};probesOf(T).forEach(function(p){if(p.key)gone[p.key]=1});
+/* every such pair, closest first */
+function bridgePairs(){var cl=clustersOf(),nb=nbrs(),ws={},has={},out=[],gone={},deg={};probesOf(T).forEach(function(p){if(p.key)gone[p.key]=1});
  var its=I.filter(function(i){return !isClaim(i)}).slice(0,400),n=its.length;its.forEach(function(i){ws[i.id]=words(i);has[i.id]=new Set(ws[i.id])});
  var df=wordCounts(its.map(function(i){return ws[i.id]}));Object.keys(nb).forEach(function(k){deg[k]=Object.keys(nb[k]).length});
  for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){var x=its[a],y=its[b],k=bridgeKey(x.id,y.id);if(gone[k]||(nb[x.id]&&nb[x.id][y.id]))continue;
   var common=Object.keys(nb[x.id]||{}).filter(function(m){return nb[y.id]&&nb[y.id][m]&&itemById(m)});
   if(common.length>=2){common.sort(function(p,q){return deg[p]-deg[q]});out.push({a:x,b:y,key:k,score:sumRare(common,deg,n),why:'Both link to '+common.map(function(m){return itemById(m).name}).slice(0,3).join(' and ')+', but not to each other.'});continue}
   if(cl[x.id]===cl[y.id])continue;var sh=telling(ws[x.id].filter(function(w){return has[y.id].has(w)}),df,n);
-  if(sh.length)out.push({a:x,b:y,key:k,score:sumRare(sh,df,n),why:'Separate parts of the map that share: '+sh.slice(0,4).join(', ')+'.'})}
- return out.sort(function(p,q){return q.score-p.score||String(p.a.name).localeCompare(q.a.name)}).slice(0,8)}
+  if(sh.length)out.push({a:x,b:y,key:k,score:sumRare(sh,df,n),words:sh.slice(0,4),why:'Separate parts of the map that share: '+sh.slice(0,4).join(', ')+'.'})}
+ return out.sort(function(p,q){return q.score-p.score||String(p.a.name).localeCompare(q.a.name)})}
+function bridges(){return bridgePairs().slice(0,8)}
 /* ---------- Claude's lenses ---------- */
 var PROBE_PRE='You look for blind spots in a piece of research. Think creatively and outside the box: look for what is not obvious.';
 function probePrompt(ls){var memo={};return PROBE_PRE+'\nWorkspace: '+T.name+'. Scope: '+JSON.stringify(T.w5||{})+

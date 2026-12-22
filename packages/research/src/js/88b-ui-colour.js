@@ -1,12 +1,12 @@
-/* Interface colours (spec/30): Pen, Highlight and Text each keep a colour of their own, and one selector sets them.
+/* Interface colours (spec/30): Pen, Highlighter and Text each keep a colour of their own, and one selector sets them.
    A colour from data is only ever used once uiHex has checked it. */
 var UI_PALETTE = ['#1C1C1E', '#4338CA', '#15803D', '#B45309', '#EAB308'];
 var UI_COLS = {
   pen: { name: 'Pen colour', quick: UI_PALETTE },
   hl: {
-    name: 'Highlight colour',
+    name: 'Highlighter colour',
     quick: ['#EAB308', '#22C55E', '#3B82F6', '#EC4899', '#F97316'],
-    none: 'No highlight',
+    none: 'No colour',
   },
   text: { name: 'Text colour', quick: ['#1D4ED8', '#15803D', '#B45309', '#B91C1C', '#7E22CE'], none: 'Standard text' },
 };
@@ -129,7 +129,7 @@ function uiNoteSet(id, kind, hex) {
   if (kind === 'text') return patch('boardels', id, { tc: hex }).catch(handleErr);
   return patch('boardels', id, { hl: !!hex, hlc: hex }).catch(handleErr);
 }
-/* Highlight and Text on a note: a plain note takes the tool's colour at once, and the selector offers the others */
+/* Note colour and Text colour: a plain note takes the tool's colour at once, and the selector offers the others */
 function uiNoteColour(id, kind) {
   var r = EL.find(function (e) {
     return e.id === id && e.type === 'note';

@@ -117,6 +117,7 @@ function pickUse(P, hex) {
   P.now = hex;
   if (hex) uiColSet(P.kind, hex);
   if (P.ids) cvColour(P.ids, P.kind, hex);
+  else if (P.use) P.use(hex);
   else if (P.id) uiNoteSet(P.id, P.kind, hex);
   else if (S.ink) drawCol(hex);
   pickPaint(P);
@@ -197,16 +198,23 @@ function pickPlace(box, r, forNote) {
   box.style.top =
     Math.max(8, r.top > window.innerHeight - 120 ? r.top - t - 12 : Math.min(window.innerHeight - t - 8, r.top)) + 'px';
 }
-/* o: {id, now, rect}, and ids when several notes are picked. Without a note it sets the pen or highlighter in hand. */
+/* o: {id, now, rect, use}, and ids when several notes are picked. use takes each colour itself, as picked ink does.
+   Without any of them the selector sets the pen or highlighter in hand. */
 function uiColours(kind, o) {
   o = o || {};
   var box = document.getElementById('tkColours');
   if (box) box.remove();
-  box = h('div', { id: 'tkColours', popover: 'auto', role: 'dialog', 'aria-label': UI_COLS[kind].name });
+  box = h('div', {
+    id: 'tkColours',
+    popover: 'auto',
+    role: 'dialog',
+    'aria-label': kind === 'hl' && (o.id || o.ids) ? 'Note colour' : UI_COLS[kind].name,
+  });
   var P = {
     kind: kind,
     id: o.id,
     ids: o.ids,
+    use: o.use,
     now: o.now || uiColGet(kind),
     tab: UI_PICKTAB,
     hsl: [230, 70, 50],
@@ -224,7 +232,7 @@ function uiColours(kind, o) {
   document.body.append(box);
   pickPaint(P);
   box.showPopover();
-  pickPlace(box, o.rect, !!o.id);
+  pickPlace(box, o.rect, !!(o.id || o.use));
   var on = box.querySelector('[aria-pressed="true"]');
   if (on) on.focus({ preventScroll: true });
 }

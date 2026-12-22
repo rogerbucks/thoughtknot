@@ -1,0 +1,22 @@
+at first SecondEdi FirstA bo A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages]
+one press down FirstA bo SecondEdi A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages]
+one record written a=0 b=1 m=2 i1=3 c=4 d=5 e=6
+the button keeps the focus Move Second down
+undone SecondEdi FirstA bo A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages] | b=0 a=1 m=2 c=3 d=4
+the first cannot go up true
+past the end, into the group SecondEdi FirstA bo A red squ [Risks] NIST CSF  In a grou Also in i [Money] CostsEdit [Sub-pages]
+the group holds it c,d,i1
+and out again SecondEdi FirstA bo A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages] c,d
+a group moves whole SecondEdi FirstA bo A red squ NIST CSF  [Money] CostsEdit [Risks] In a grou Also in i [Sub-pages]
+the canvas keeps its places [340,240]
+a line shows where 1
+dragged first A red squ SecondEdi FirstA bo NIST CSF  [Money] CostsEdit [Risks] In a grou Also in i [Sub-pages]
+the canvas order FirstA bo NIST CSF  SecondEdi A red squ [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages] | a=0 i1=1 b=2 m=3 c=4 d=5 e=6
+undone A red squ SecondEdi FirstA bo NIST CSF  [Money] CostsEdit [Risks] In a grou Also in i [Sub-pages]
+sections c1,c0
+Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
+phone: buttons wait for a tap true
+big enough true
+moved FirstA bo SecondEdi A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages]
+no sideways scroll true
+errors none

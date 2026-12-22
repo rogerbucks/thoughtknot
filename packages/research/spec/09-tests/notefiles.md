@@ -1,0 +1,8 @@
+- a photo and a document go into a note together, with one Undo
+- a file that cannot be kept is named, and the others still go in
+- the same document added twice is kept once
+- a picture gets a description, and one pasted while talking keeps the time
+- the note's box on the canvas shows signs for what it holds
+- search, the Document view, exports and Claude read the names and descriptions
+- Read opens the document in the Reader, and a deleted document says where it is
+- a picture with an outside address is refused, and a phone shows it all without scrolling sideways

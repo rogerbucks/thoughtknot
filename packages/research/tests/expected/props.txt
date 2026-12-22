@@ -11,5 +11,5 @@ promoted [[["risk","select"],["pages","number"]],{"risk":"High","pages":55},["re
 revs [2,2]
 undone [["risk"],{"risk":"High"},["pages","reviewed","sectors","auditors","note on"]]
 heads ["","Name","Kind","Status","Risk","pages","reviewed","sectors","auditors","note on",""]
-cells ["⠇","NIST CSF (CSF)","framework","Not checked","High","55","true","energy, health, care","Alex, Sam","a: b","↑↓Hide+ action"]
+cells ["⠇","NIST CSF (CSF)","framework","Not checked","High","55","true","energy, health, care","Alex, Sam","a: b","↑↓Remove+ action"]
 errors []

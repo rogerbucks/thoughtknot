@@ -26,7 +26,8 @@ function cvExtent(c) {
   pinsOn(c.cid, true).forEach(add);
   return x1 < x0 ? null : { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
-/* the drawing area starts at 0, 0. It grows left and up when something sits there. */
+/* the drawing area starts at 0, 0. It grows left and up when something sits there, and right and down for a pinned
+   comment that is beyond the notes. */
 function cvReach(svg, c) {
   var e = cvExtent(c),
     vb = (svg.getAttribute('viewBox') || '').split(' ').map(Number);
@@ -36,9 +37,9 @@ function cvReach(svg, c) {
     dy = vb[1] - Math.min(vb[1], e.y - pad);
   if (!S.fit && e.x >= 0) dx = 0;
   if (!S.fit && e.y >= 0) dy = 0;
-  if (!dx && !dy) return;
-  var W = vb[2] + dx,
-    H = vb[3] + dy;
+  var W = Math.max(vb[2], e.x + e.w + pad - vb[0]) + dx,
+    H = Math.max(vb[3], e.y + e.h + pad - vb[1]) + dy;
+  if (W === vb[2] && H === vb[3]) return;
   svg.setAttribute('viewBox', [vb[0] - dx, vb[1] - dy, W, H].join(' '));
   if (S.fit) return;
   svg.setAttribute('width', W);

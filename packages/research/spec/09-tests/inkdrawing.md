@@ -1,0 +1,5 @@
+- Looking at a drawing's details makes nothing; a name, a reason or a comment makes it an element, with Undo
+- It shows in the Document view and has no box on the canvas; its last stroke leaves it when it has a comment
+- Links that ink implies are only offered; accepting makes the person's own link, and turning down is remembered
+- Claude is told what was drawn, as not checked
+- A drawn diamond, triangle or circle becomes a note of that shape

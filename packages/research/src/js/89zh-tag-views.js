@@ -72,7 +72,7 @@ function tvRecs() {
         var c = cById(cid);
         if (c && !pHidden(pg.id, cid)) parts = parts.concat(part(c));
       });
-      if (mode !== 'whiteboard' && mode !== 'document')
+      if (mode !== 'whiteboard' && mode !== 'document' && mode !== 'kanban')
         parts = parts.concat(
           planEls({ page: pg.id }).map(function (r) {
             return r.rec;
@@ -155,7 +155,7 @@ function tvCount() {
   var view0 = renderView;
   renderView = function (c, view) {
     var ex = tvDrawing();
-    if (!ex || view === 'board' || view === 'spatial') return view0.apply(this, arguments);
+    if (!ex || view === 'board' || view === 'spatial' || kbcHere(c, view)) return view0.apply(this, arguments);
     var rows = P,
       depth = TV.board;
     TV.board = 0;

@@ -1,0 +1,38 @@
+/* the size of the pen, the highlighter and the eraser (spec/14) */
+.tk-sizebtn .tk-dot{width:22px;height:22px;flex:none;display:flex;align-items:center;justify-content:center}
+.tk-dot i{display:block;border-radius:50%;background:currentColor}
+.tk-dot i.tk-ring{background:none;border:2px solid currentColor;box-sizing:border-box}
+#tkSizes{position:fixed;inset:auto;margin:0;padding:6px;border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);background:var(--tk-surface);color:var(--tk-ink);box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#tkSizes:popover-open{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+#tkSizes .tk-tips{grid-column:1/-1;display:grid;grid-template-columns:subgrid;border-bottom:1px solid var(--tk-border);padding-bottom:4px}
+.tk-tip{width:48px;height:24px;display:block}
+.tk-sizebtn .tk-tip{width:32px}
+#tkSizes .tk-tip{height:42px}
+#tkSizes button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:60px;height:72px;border:0;border-radius:var(--tk-r-ctl);background:none;color:inherit;font:500 12px var(--tk-font);cursor:pointer}
+#tkSizes button:hover{background:var(--tk-sunken)}
+#tkSizes button[aria-pressed="true"]{background:var(--tk-sel);color:var(--tk-seltext)}
+#tkSizes .tk-dot{width:42px;height:42px;display:flex;align-items:center;justify-content:center}
+/* clicking ink (spec/14): the glow and frame of what is picked, Convert with its other ways, and marked words */
+body.ui2 svg.board.overink{cursor:pointer}
+body.ui2 svg.board .inklayer:focus{outline:none}
+body.ui2 svg.board .inklayer:focus-visible path{filter:drop-shadow(0 0 3px var(--tk-accent))}
+body.ui2 svg.board .inkpicked{pointer-events:none}
+body.ui2 svg.board .inkglow,.inksheet .inkglow{fill:none;stroke:var(--tk-mylink);stroke-opacity:.28;stroke-linecap:round;stroke-linejoin:round}
+body.ui2 svg.board .inkframe,.inksheet .inkframe{fill:var(--tk-mylink);fill-opacity:.04;stroke:var(--tk-mylink);stroke-width:1.5;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#tkElMenu .tk-first{background:#fff;color:#1C1C1E;font-weight:700;padding:0 12px}
+#tkElMenu .tk-first .tk-ic{color:#1C1C1E}
+#tkElMenu .tk-first:hover,#tkElMenu .tk-first:focus-visible{background:#E4E3FA}
+#tkElMenu .tk-first:focus-visible{outline:2px solid #A5B4FC;outline-offset:1px}
+#tkElMenu .tk-first .tk-lab{display:inline}
+#tkElMenu .tk-first:has(+.tk-other){border-radius:var(--tk-r-ctl) 0 0 var(--tk-r-ctl);margin-right:0}
+#tkElMenu .tk-other{background:#fff;color:#1C1C1E;min-width:36px;border-left:1px solid #D6D5E8;border-radius:0 var(--tk-r-ctl) var(--tk-r-ctl) 0;margin-left:-4px;margin-right:4px}
+#tkElMenu .tk-other .tk-ic{color:#1C1C1E}
+#tkElMenu .tk-other:hover,#tkElMenu .tk-other:focus-visible{background:#E4E3FA}
+#tkElMenu.tk-ways{flex-direction:column;align-items:stretch}
+#tkElMenu.tk-ways .tk-elbtn{justify-content:flex-start;padding:0 14px;min-height:var(--tk-hit)}
+#tkElMenu.tk-ways .tk-lab{display:inline}
+body.ui2 svg.board .inkbusy .inkglow{stroke-opacity:.5}
+body.ui2 svg.board .inkname{font:500 13px var(--tk-font);fill:var(--tk-mute);text-anchor:middle}
+svg.board .note rect.mark{fill-opacity:.42;stroke:none}
+mark{background:#FDE68A;color:#1C1C1E;border-radius:3px;padding:0 1px}
+@media (prefers-reduced-motion:no-preference){body.ui2 svg.board .inkbusy .inkglow{animation:tkinkbusy 1s ease-in-out infinite alternate}@keyframes tkinkbusy{from{stroke-opacity:.2}to{stroke-opacity:.6}}}

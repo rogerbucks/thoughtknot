@@ -286,6 +286,8 @@ try {
         }),
       });
     }
+    // missing links in Graph (89zpa): the scenario sets the answer
+    if (/^Find links that are missing/.test(txt)) return Promise.resolve({ text: JSON.stringify(window.__answer) });
     // blind-spot lenses (89c-blind-spots): one find per kind of answer, plus one repeat that must be dropped
     if (/You look for blind spots in a piece of research/.test(txt))
       return Promise.resolve({
@@ -598,7 +600,11 @@ try {
       window.__inkImages = (opts.images || []).map(function (b) {
         return b.type;
       });
-      var words = { B: ['Risk register', 'Controls', 'Owners'], T: ['Ask Alex'], L: ['feeds', 'checks'] },
+      var words = window.__inkWords || {
+          B: ['Risk register', 'Controls', 'Owners'],
+          T: ['Ask Alex'],
+          L: ['feeds', 'checks'],
+        },
         o = {};
       /Tags: ([^.]*)\./
         .exec(txt)[1]
@@ -822,6 +828,7 @@ try {
       return Promise.resolve({ id: id, url: URL.createObjectURL(b), sizeBytes: b.size, contentType: b.type });
     },
   };
+  window.__assets = assets;
   // limits only when a test asks (window.__limits set by an init script), so other tests keep their timing
   if (window.__limits)
     sample.limits = function () {

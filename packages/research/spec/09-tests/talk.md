@@ -1,4 +1,4 @@
-- A review finding offers "Discuss", and discussing leaves the finding and the store as they were
+- A review finding offers "Discuss", and discussing keeps the words and leaves everything else as it was
 - Claude gets the finding, its test and its choices, and no tools
 - Closing keeps the conversation, Stop brings the words back, and a pick does what the button does
 - A pick keeps a change made to another finding in the meantime

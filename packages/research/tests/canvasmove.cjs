@@ -115,10 +115,10 @@ const fs = require('fs');
     await p.keyboard.up('Shift');
     await settle(p);
   }
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   console.log(
     'the sign',
-    await p.$$eval('#tkSign span, #tkSign button', (x) => x.map((e) => e.textContent).join(' | ')),
+    await p.$$eval('#tkMany span[role], #tkMany button', (x) => x.map((e) => e.ariaLabel || e.textContent).join(' | ')),
   );
   // the invisible resize strips lie over the border, so they must have no fill of their own
   console.log(
@@ -169,13 +169,27 @@ const fs = require('fs');
   });
   console.log('Ctrl+D copies the notes and their links', copies.links, 'the copies are picked', copies.picked);
   await p.keyboard.press('Delete');
-  await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.type === 'note').length === n, n0);
+  const here = () =>
+    p.evaluate(() => Object.values(__store.boardels).filter((e) => e.type === 'note' && e.container !== 'main').length);
+  await p.waitForFunction(
+    (n) => Object.values(__store.boardels).filter((e) => e.type === 'note' && e.container !== 'main').length === n,
+    n0,
+  );
   await settle(p);
-  console.log('Delete takes all the picked notes', (await count(p)) === n0, '|', await toast(p));
+  console.log(
+    'Delete takes all the picked notes off the page',
+    (await here()) === n0,
+    'and keeps them',
+    (await count(p)) === n0 + 3,
+    '|',
+    await toast(p),
+  );
   await p.keyboard.press('Control+a');
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   await p.keyboard.press('Delete');
-  await p.waitForFunction(() => !Object.values(__store.boardels).some((e) => e.type === 'note'));
+  await p.waitForFunction(
+    () => !Object.values(__store.boardels).some((e) => e.type === 'note' && e.container !== 'main'),
+  );
   await settle(p);
   console.log(
     'Select all and Delete',
@@ -184,8 +198,8 @@ const fs = require('fs');
     await p.evaluate(() => !!__store.items.i1),
   );
   await p.click('#toast button');
-  await p.waitForFunction(() => !!__store.boardels.a && !!__store.boardels.l1 && !!__store.layout.t1_c0_i1);
-  console.log('Undo brings back every box and link', await count(p));
+  await p.waitForFunction(() => __store.boardels.a.container !== 'main' && !!__store.layout.t1_c0_i1);
+  console.log('Undo brings back every box', await here(), 'links kept', await p.evaluate(() => !!__store.boardels.l1));
   await ctx.close();
 
   // ---------- phone ----------

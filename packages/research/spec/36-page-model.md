@@ -20,7 +20,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | Term | Meaning |
 | --- | --- |
 | Workspace | One research subject. The only word the interface uses for it. |
-| Map | The workspace's Graph view: pages, themes and key items as nodes, with clusters to open. It does not show every element. |
+| Map | The Graph view at its Whole workspace step: each page as a group, with its elements and the links between pages (spec/44). |
 | Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. |
 | Inbox | A built-in private workspace per person for captures and notes not filed yet. |
 | Representation | Another form of an element, such as the words in an image, alt text, recognised ink text or layout boxes. |
@@ -62,10 +62,24 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
+
+### Cards, editing in place and tables as text
+
 - **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
   shows a value kept in the card's fields, so every view reads it the same way. Long text is a field type.
+- **Backlog card.** The field set Backlog card adds Priority, Rationale, Outcome and Testing required to a kind.
+  Its cards then hold them beside free notes.
 - **Block addresses.** Each block has a permanent address, the card id, "#" and the block id. Moving or editing
   blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
+- **Edit in place.** Every view edits what it shows. Click a line, or press Enter on it, to edit it there. Enter or
+  clicking away saves, and Escape puts the words back. The ⋯ beside it opens the details for everything else.
+- **Outline editing.** Page, section, item and note lines edit in place. An item with a card body has a ▸ that shows
+  its headings. Show everything lists every block, and heading and text blocks edit in place too.
+- **Kanban editing.** A Kanban card's words edit in place, in the Kanban view and on the canvas. A drag that starts
+  on the words still moves the card.
+- **Tables as text.** A table copies out as Markdown or CSV. Rows paste in from either, or from a spreadsheet. The
+  first pasted line names the columns: a name that matches a column fills it, and a new name adds a column. A paste
+  is one change with Undo. A CSV cell never starts a spreadsheet formula.
 
 ### Trust, dates and other rules
 
@@ -99,9 +113,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   on the Map. A page's properties may hold its colour palette, which the Canvas and Slides views use.
 - **Placements.** Placing an element on a page adds a placement and leaves the element unchanged. The same element on
   two pages has two placements and one record.
-- **Remove and delete.** Remove from page takes away one placement. Delete everywhere removes the element, every
-  placement, and its layouts, decorations and connectors, as one journaled change with Undo (spec/12). When an
-  element sits on more than one page, its menu offers Remove from this page first.
+- **Remove and delete.** Remove from this page takes away the placement and keeps the element. Deleting it for good is
+  in the Pages and elements panel ([41](41-finding-things.md)). It removes the element, every placement, and its
+  layouts, decorations and connectors, as one journaled change with Undo (spec/12).
 - **Home page.** A note written on a page has that page as its home. Moving or deleting the page takes its homed notes
   with it, so nothing is left on no page.
 - **Reading order.** Each page has one reading order of its sections and placements. Document, Outline, Slides, the
@@ -171,7 +185,10 @@ Document and Outline are two views of the same reading order. Document shows eac
 pictures. Outline shows section headings and element names as a tree that opens and closes. Opening and closing a
 branch is a view choice for one person and changes no data.
 
-Current build: Document is built ([41](41-finding-things.md)). Outline is still one open list of names.
+Current build: Document is built ([41](41-finding-things.md)) and a page's order can be changed there. Document,
+Outline and Slides read the same order. It is each placement's `at`, a number, so a move writes one record when there
+is room. What sits in no group is read first, then each group. Outline is still one open list of names. Slides keeps a
+layout for each cut, slide title and thing left off ([53](53-slides.md)).
 
 ## The Inbox workspace
 
@@ -214,6 +231,8 @@ changes nothing.
    - Current build: notes and items read as one element. Give it a kind turns a note into an item in place, with
      Undo. It keeps the id, spot, links, comments and placements, and starts not checked. Notes are still stored
      apart from items.
+   - Merge into an element: a note's menu offers it. The note's words join the element's notes. Its links,
+     relations, comments and parts move to the element, and the note goes. It is one change with one Undo.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
    and history.
    - Current build: the Scratch area becomes the Inbox, and each private capture moves into it after a backup, in

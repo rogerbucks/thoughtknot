@@ -1,0 +1,7 @@
+- details stay out of the way until they are asked for
+- Claude fills in only the empty ones, marked as not checked, and never replaces what a person typed
+- a person marks one as right, with Undo, and search and Claude read them
+- Find fades the pieces without the words, opens details that hold them, and steps through with Enter
+- a summary says when the note has changed, and is made again in place
+- a summary a person changed stays, and a failed one adds nothing
+- on a phone it all fits, and nothing offers Claude when it is not there

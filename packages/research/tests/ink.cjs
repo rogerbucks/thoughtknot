@@ -100,16 +100,16 @@ const fs = require('fs');
   await p.click('button:text-is("Eraser")');
   await settle(p);
   await stroke([
-    [230, 295],
-    [230, 305],
+    [195, 300],
+    [265, 300],
   ]);
   console.log('erased', (await els('ink')).length, await p.textContent('#toast'));
   await p.click('#toast button');
   await settle(p);
   console.log('undo erase', (await els('ink')).length);
   await stroke([
-    [230, 295],
-    [230, 305],
+    [195, 300],
+    [265, 300],
   ]);
   console.log('erased again', (await els('ink')).length);
   await p.click('button:text-is("Eraser")');

@@ -1,4 +1,4 @@
-side overview inbox nav search data feeds research claude review outputs decisions plan rules lists tags orphans methods evidence reader claims blindspots
+side overview inbox nav search data feeds research claude review outputs decisions plan rules lists tags orphans methods evidence reader claims blindspots discussions
 tree map pages containers
 app docs how settings bin
 added demo | Demo view

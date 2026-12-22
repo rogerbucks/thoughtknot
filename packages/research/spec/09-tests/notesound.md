@@ -1,0 +1,6 @@
+- the sound is kept only once the person turns it on, in the private store, and the words are saved as before
+- the slider shows what was said and added at a moment, and Play moves through it and ends by itself
+- a piece gets another time, another recording or none, and each change has an Undo
+- deleting the sound keeps the words, and only a sound that nothing has used for 30 days is deleted for good
+- a sound cut off by a closed page is tied to its note again
+- a refused microphone keeps the words and says why, and without dictation the sound is kept alone

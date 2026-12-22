@@ -36,7 +36,7 @@ A side bar (Navigator) shows on wide screens and as a drawer on narrow ones: fil
 
 **Context menu.** A menu of actions that fit what was pressed opens on right-click. On a canvas the right button is held for it ([40](40-canvas-feel.md)). On touch, a long-press of about half a second opens it. Lifting the finger then opens nothing else, however long it was held. On the keyboard, the Menu key or Shift+F10 opens it for the focused element.
 
-A box offers edit, connect, pick, comments, hide for me and copy text. A note can also be deleted. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
+A box offers edit, connect, pick, comments and copy text. A note can also be taken off its page. A group, a board link and empty board have their own actions. A link can have its label edited, be split or be deleted. On empty board you can add a note there, pick everything, fit or show hidden boxes.
 
 A block on a page offers Focus, collapse, hide for me, export and comments. A side bar or docs link offers open and copy link. Text fields, and anything with no actions, keep the browser's own menu. A comment's long-press popup comes first. Other modules add actions with `ctxAction({id, label, group, when, run})`. The menu follows the WAI-ARIA Authoring Practices Menu pattern: arrow keys, Home, End and Escape, and focus returns to where it was.
 
@@ -94,16 +94,11 @@ Where a published standard covers a behaviour, it is cited here and only the exc
   **Document** ([41](41-finding-things.md)), **Outline**, **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
-- **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
-  Document shows everything in full on one page; Slides is for reviewing the same content in sequence.
-- Each slide shows the page's place in the tree, its name, and each container with its items, trust labels,
-  definitions and notes in full. Notes keep their Markdown formatting.
-- Previous and Next buttons, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. Focus stays
-  on the slide, and a polite live region says "Slide 2 of 5". Full screen shows the slides alone.
+- **Slides** shows the page and each sub-page in tree order (depth first, six levels) as slides that fit the screen
+  ([53](53-slides.md)). Document shows everything in full on one page; Slides is for showing it a screen at a time.
 - The slide reached is kept for each page until the app is reloaded.
-- **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
-  sub-pages themselves. The outer ring holds items outside the page that a relation links to.
-- Under the graph, **Links out of this page** lists each such link with the pages the outside item sits on.
+- **Graph** shows the page's elements, how they link and which are not connected yet ([44](44-graph-view.md)). Its card
+  lists the page's sub-pages and its **links out of this page**, with the pages each outside item sits on.
 - The mode is a view choice for one person and one page, kept in this browser (`rb.pmode`). It changes no data.
 - Focus on a container is unchanged.
 
@@ -113,9 +108,7 @@ Standards that apply:
   none.
 - Each slide is a group with `aria-roledescription="slide"` and a name that gives its place, as in the WAI-ARIA
   Authoring Practices Carousel pattern. Exceptions: no auto-rotation, so no rotation control.
-- The graph is an SVG with `role="img"` and an accessible name that gives its counts. The list below it carries the
-  same links as text (WCAG 2.2 SC 1.1.1). Exceptions: the picture shows at most 16 inner and 20 outer nodes; the list
-  is complete.
+- Graph's own standards are in [44](44-graph-view.md).
 
 ### The page whiteboard
 

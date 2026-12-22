@@ -23,7 +23,9 @@ function sqRecords(tids){
  var out=[],P2=sqOf(S.pgs,tids);
  function add(kind,o,label,text,extra){out.push(Object.assign({kind:kind,id:o.id,topic:o.topic,label:String(label||''),text:String(text||'')},extra||{}))}
  sqOf(S.items,tids).forEach(function(i){add('item',i,nameCode(i),[i.name,i.code,(i.aka||[]).join(' '),i.definition,i.note,i.owner,i.version,i.kind].join(' '),{st:i.status})});
- sqOf(S.els,tids).forEach(function(e){if(e.type==='note'){add(e.url?'link':'note',e,trunc(e.text||e.url,80),[e.text,e.url].join(' '),{cid:e.container||'main'})}else if(e.type==='group')add('group',e,e.label,e.label,{cid:e.container||'main'})});
+ sqOf(S.els,tids).forEach(function(e){if(e.type==='note'){add(e.url?'link':'note',e,trunc(e.text||e.url,80),[e.text,e.url].join(' '),{cid:e.container||'main'})}else if(e.type==='group')add('group',e,e.label,e.label,{cid:e.container||'main'});
+  /* a drawing Claude named (spec/14) counts once, however many strokes it has */
+  else if(e.type==='ink'&&e.nm&&e.id===e.ig)add('note',e,'Drawing: '+e.nm,e.nm,{cid:e.container||'main'})});
  P2.forEach(function(p){add('page',p,p.name,p.name,{internal:/^\./.test(p.name||'')})});
  sqOf(S.cns,tids).forEach(function(c){add('container',c,c.name,c.name+' '+(c.kind||''))});
  sqOf(S.qs,tids).forEach(function(q){var r=q.result||{};add('question',q,trunc(q.text,80),[q.text,q.why,r.finding,r.couldNot].join(' '))});

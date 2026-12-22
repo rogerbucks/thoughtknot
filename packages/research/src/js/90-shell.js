@@ -18,6 +18,8 @@ function readHash(){
  (Back, Forward, a tab link) or from start-up only rewrites the current entry */
 function syncHash(){
  var want=stateHash(),cur=(location.hash||'').slice(1);if(want===cur)return;
+ /* the address moved and its event is still on the way: a draw in between must not put the old one back */
+ if(S.hashed&&cur&&cur!==S.hashed)return;
  /* filling in a default (the topic or page picked when none was named) is not a move of yours */
  var was=(S.hashed||'').split('-'),now_=want.split('-'),gone=was.filter(function(x){return now_.indexOf(x)<0}),added=now_.filter(function(x){return was.indexOf(x)<0});
  var auto=S.fromHash||!S.hashed||(!gone.length&&added.every(function(x){return /^[tp]/.test(x)}));
@@ -57,6 +59,7 @@ function draw(){
  if(S.view==='nav'&&ae&&ae.id==='navq')return;
  if(S.view==='search'&&ae&&ae.id==='srchq')return;
  if(ae&&ae.id==='sideq'&&S.view!=='map'&&S.view!=='pages'){drawSide();return}
+ if(grKeep())return;
  var y=window.scrollY,root=$('#view');root.replaceChildren(VIEWS[S.view]());window.scrollTo(0,y);
  document.title='ThoughtKnot';drawSide();
  if(S.loaded.topics)syncHash();S.fromHash=false;

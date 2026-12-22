@@ -17,7 +17,8 @@ function trOf(n,c){var t=n&&n.tr&&n.tr[c];return t&&typeof t.text==='string'?t:n
 function trCurrent(n,t){return !!t&&t.src===trHash(n.text)}
 /* none, stale (the note changed since), or the saved state */
 function trState(n,t){if(!t)return 'none';if(!trCurrent(n,t))return 'stale';return TR_STATES[t.state]?t.state:'auto'}
-function trNeeds(n,c){if(!n||n.type!=='note'||!String(n.text||'').trim())return false;if(n.lang&&trBase(n.lang)===trBase(c))return false;var t=trOf(n,c);return !t||!trCurrent(n,t)}
+/* a language turned off for this note, or a translation a person wrote or checked, is never made again by itself */
+function trNeeds(n,c){if(!n||n.type!=='note'||!String(n.text||'').trim()||(n.trOff||[]).indexOf(c)>=0)return false;if(n.lang&&trBase(n.lang)===trBase(c))return false;var t=trOf(n,c);return !t||(t.state==='auto'&&!trCurrent(n,t))}
 function trNote(id){return EL.find(function(e){return e.id===id&&e.type==='note'})}
 function trPill(st){var m={auto:'todo',edited:'todo',verified:'ok',stale:'todo'}[st]||'todo';return h('span',{class:'pill '+m,text:st==='stale'?'Out of date: the note changed':TR_STATES[st]||st})}
 
@@ -61,7 +62,7 @@ function trRun(notes,langs,force){
    var srcLang=trCode(str(x.source)),lang=n.lang||srcLang,tr=Object.assign({},n.tr||{}),ch=false,map=(x&&x.translations)||{};
    langs.forEach(function(c){
     var txt=str(map[c]);if(!txt.trim()||(lang&&trBase(lang)===trBase(c)))return;
-    var old=tr[c];if(!force&&old&&old.state!=='auto'&&old.src===trHash(sent[id]))return;
+    var old=tr[c];if(!force&&((n.trOff||[]).indexOf(c)>=0||(old&&old.state!=='auto')))return;
     tr[c]={text:txt,state:'auto',by:'claude',src:trHash(sent[id]),at:now()};ch=true;
    });
    var f={};if(ch)f.tr=tr;if(!n.lang&&srcLang)f.lang=srcLang;

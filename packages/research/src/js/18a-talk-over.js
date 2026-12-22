@@ -91,13 +91,14 @@ function talkOver(spec) {
   }
   TALK.spec = spec;
   TALK.key = [T ? T.id : '', spec.key || spec.title].join('|');
-  if (!TALK.threads[TALK.key]) TALK.threads[TALK.key] = { said: [], draft: '', busy: 0 };
+  talkThread(TALK.key);
   talkDraw();
 }
 function talkSend(text) {
   var th = TALK.threads[TALK.key],
     run = ++TALK.run,
-    spec = TALK.spec;
+    spec = TALK.spec,
+    key = TALK.key;
   if (!text || th.busy || !S.sample) return;
   th.said.push({ role: 'user', content: text });
   th.draft = '';
@@ -106,7 +107,9 @@ function talkSend(text) {
   S.sample(talkPrompt(spec, th.said), { modelTier: 'default', cache: false })
     .then(function (res) {
       if (th.busy !== run) return;
-      th.said.push({ role: 'assistant', content: str(res && res.text).trim() || '(no reply)' });
+      var reply = str(res && res.text).trim();
+      th.said.push({ role: 'assistant', content: reply || '(no reply)' });
+      if (reply) talkSave(spec, key, th, text, reply);
     })
     .catch(function (e) {
       if (th.busy !== run) return;
@@ -130,12 +133,15 @@ function talkStop() {
 /* when none of the choices fit: a to-do that needs a decision, with Claude's last words as the reason */
 function talkPlan() {
   var spec = TALK.spec,
-    last = TALK.threads[TALK.key].said
+    th = TALK.threads[TALK.key],
+    open = talkOpen(th),
+    id = uid(),
+    last = th.said
       .filter(function (m) {
         return m.role === 'assistant';
       })
       .pop();
-  return put('plans', uid(), {
+  var rec = {
     topic: T.id,
     pri: 'Medium',
     action: 'Decide: ' + trunc(spec.title, 140),
@@ -145,7 +151,12 @@ function talkPlan() {
     status: 'Proposed',
     note: '',
     createdAt: now(),
-  }).then(function () {
+  };
+  if (open.length) Object.assign(rec, { cm: th.root }, open[0].itemIds ? { itemIds: open[0].itemIds } : {});
+  return runOps(
+    [opNew('plans', T.id, id, rec)].concat(dsCloseOps(open, { k: 'todo', id: id, text: rec.action })),
+    'Add to-do',
+  ).then(function () {
     talkClose();
     toast('Added to your to-dos.');
   });
@@ -187,8 +198,10 @@ function talkChoices(spec) {
     h('h3', { text: 'Ready? Pick one' }),
     spec.choices.map(function (c) {
       return pick(c.label, null, function () {
+        var th = TALK.threads[TALK.key];
         talkClose();
         c.run();
+        talkEnd(th, c.label);
       });
     }),
     T ? pick('None fit: add a to-do', 'tkTalkPlan', guard(talkPlan)) : null,
@@ -248,7 +261,14 @@ function talkDraw() {
         ),
     talkRow(th),
     talkChoices(spec),
-    h('p', { class: 'small mute', text: 'Discussing changes nothing. Only your pick does.' }),
+    h('p', {
+      class: 'small mute',
+      text:
+        'Discussing changes nothing. Only your pick does.' +
+        (talkKept(spec)
+          ? ' Kept in Discussions' + (T._home === 's' ? ', where everyone in this workspace can read it.' : '.')
+          : ''),
+    }),
   ]);
   if (!d.open) d.showModal();
   log.scrollTop = log.scrollHeight;

@@ -1,0 +1,20 @@
+open and empty: no sketch
+tools: Pen, Highlighter, Eraser, black, indigo, dark green, orange, yellow, Undo in this sketch, Taller, Done
+three quick strokes: 3 strokes: pen, pen, pen
+highlighter: 4 strokes: pen, pen, pen, highlighter
+rubbed in the middle: 5 strokes: pen, pen, highlighter, pen, pen
+undone: 4 strokes: pen, pen, pen, highlighter
+with one from someone else: 6 strokes: pen, pen, pen, highlighter, pen, pen
+Undo keeps theirs: 5 strokes: pen, pen, pen, highlighter, pen true
+timed: 6 strokes: pen, pen, pen, highlighter, pen, pen at 7s
+put away: Draw
+replay starts with strokes still to come: true
+at its end: 0
+Claude looked: Three lines / PLAN / claude | Claude described 1 piece. Not checked.
+a copy: 6 strokes: pen, pen, pen, highlighter, pen, pen at 7s
+in the document: 6 strokes
+errors none
+phone: 1 strokes: pen
+put away: Draw
+fits: true a finger scrolls again: true
+errors none

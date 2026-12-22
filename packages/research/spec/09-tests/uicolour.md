@@ -1,5 +1,5 @@
 - Tool icons have tints of their own, each at least 3 to 1 on its ground, light and dark
-- Pen, Highlight and Text each keep their own colour and show it, also after a reload
+- Pen, Highlighter and Text each keep their own colour and show it, also after a reload
 - The colour selector puts the canvas's most used colours first; a press uses the colour at once, and a press outside only closes it
 - A note takes a highlight and a text colour, text stays readable, both come off, and a bad stored colour is not used
 - On a phone Colour and Done are in reach, and the selector sits at the bottom

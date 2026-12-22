@@ -17,3 +17,5 @@ body.ui2.tk-phone #view .mmwrap{display:none}
 body.ui2.tk-tight.tk-browse:not(.tk-phone) #tkSign{left:364px;transform:none;max-width:calc(100vw - 372px)}
 body.ui2.tk-tight.tk-browse.tk-labels:not(.tk-phone) #tkSign{left:528px;max-width:calc(100vw - 536px)}
 body.ui2.tk-tight.tk-browse:not(.tk-phone) #tkSign button{padding:0 6px}
+/* a narrow window with the panel open: the Ask button keeps its icon and its name, and drops its words */
+@media (max-width:860px){body.ui2.tk-browse:not(.tk-phone) #tkDock .tk-dockask span{display:none}}

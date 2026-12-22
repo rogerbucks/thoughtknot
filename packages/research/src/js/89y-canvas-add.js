@@ -37,9 +37,9 @@ mergeStores = function (k) {
 };
 
 /* ---------- a new note, ready to type ---------- */
-/* x, y is the middle of the note's top line. from is the box to link it to, if any. */
+/* x, y is the middle of the note's top line. from is the box to link it to, if any. shape makes it a shape (88r). */
 var cvOldNote = uiNewNote;
-uiNewNote = function (c, x, y, from) {
+uiNewNote = function (c, x, y, from, shape) {
   if (!T || !uiNew()) return cvOldNote.apply(this, arguments);
   if (S.endEdit) S.endEdit();
   /* a click still waiting for a second one would pick its box again, and end the typing */
@@ -51,11 +51,12 @@ uiNewNote = function (c, x, y, from) {
       type: 'note',
       uid: S.me || '',
       text: '',
-      x: Math.round(x - TW / 2),
+      x: Math.round(x - (shape ? SHAPES[shape][1] : TW) / 2),
       y: Math.round(y - 20),
     }),
     link = from ? Object.assign({}, base, { type: 'link', from: from, to: id, label: '' }) : null,
     home = homeOf('boardels', id, rec);
+  if (shape) rec.shape = shape;
   CVA.own[id] = {
     rec: Object.assign({ id: id, _home: home }, rec),
     link: link && Object.assign({ id: uid(), _home: home }, link),
@@ -74,7 +75,8 @@ uiNewNote = function (c, x, y, from) {
 function cvOwnDone(id, text) {
   var o = CVA.own[id];
   uiEditBack();
-  if (!text) {
+  /* a shape may stay without words, a note may not */
+  if (!text && !o.rec.shape) {
     cvOwnDrop(id);
     if (S.sel === id) S.sel = '';
     render();
@@ -89,8 +91,8 @@ function cvOwnDone(id, text) {
         ops.push(elAdd(o.link.id, o.link));
       return ops;
     },
-    'New note',
-    'New note added.',
+    o.rec.shape ? 'New shape' : 'New note',
+    o.rec.shape ? 'Shape added.' : 'New note added.',
   )
     .then(function () {
       bev('You added a note: "' + trunc(text, 140) + '" (note ' + id + ')');

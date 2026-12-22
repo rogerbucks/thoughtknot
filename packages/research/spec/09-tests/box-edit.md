@@ -4,5 +4,5 @@
 - inline edit grows the box and restores the set size
 - Option+Shift copy with link back
 - item size survives a move
-- table headers with no rows, Add row, reorder, Hide and Undo, Option-drag a row out to the Board
+- table headers with no rows, Add row, reorder, Remove and Undo, Option-drag a row out to the Board
 - Kanban drag between columns.

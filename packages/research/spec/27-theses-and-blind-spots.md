@@ -66,7 +66,7 @@ The Blind spots view sorts what the workspace knows into the known and unknown g
 3. **Must:** the reply is data. Unknown lenses, types and item names are dropped, text is cut to 300 characters, and repeats are dropped.
 4. Finds are saved as proposals marked as Claude's and not checked. Nothing else changes.
 5. **Accept** turns a question or new area into an open question, and a thesis or assumption into a claim. It marks the proposal in the same change, with Undo. **Turn down** keeps it, so it is not proposed again.
-6. A workspace keeps at most 60 proposals, newest waiting ones first.
+6. A workspace keeps at most 300 proposals, newest waiting ones first.
 
 ## Links that might open new research areas
 

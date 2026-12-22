@@ -32,7 +32,6 @@ var UI_ASK_CSS = [
   'body.tk-phone .tk-swatch{width:32px;height:32px}',
   '#tkHint{position:fixed;z-index:55;top:60px;left:50%;transform:translateX(-50%);background:var(--tk-dark);color:#fff;border-radius:999px;padding:6px 14px;font:500 var(--tk-t1) var(--tk-font);pointer-events:none;white-space:nowrap}',
   'body:not(.tk-phone) #tkHint{top:56px;left:calc(50% + 34px)}',
-  'body.ui2 svg.board path.ink.tk-hlstroke{opacity:.35}',
   '.tk-grid{display:grid;grid-template-columns:repeat(12,1fr);gap:2px}',
   '.tk-cell{aspect-ratio:1;border:0;border-radius:3px;cursor:pointer;min-width:0;padding:0}',
   '.tk-spectrum{height:180px;border-radius:var(--tk-r-ctl);cursor:crosshair;background:linear-gradient(to bottom,rgba(255,255,255,.9),rgba(255,255,255,0) 50%,rgba(0,0,0,0) 50%,rgba(0,0,0,.9)),linear-gradient(to right,red,#ff0,lime,cyan,blue,#f0f,red)}',
@@ -114,30 +113,15 @@ function uiFill() {
       h('span', { text: say + '\u2026' }),
     );
   };
-  /* strokes keep their colour as written, and a highlighter stroke its width and see-through ink */
+  /* strokes keep their colour as written, and a stroke says when it is a highlighter's or has a pen style */
   inkNew = function (o) {
-    return DRAW.tool === 'hl' ? Object.assign(o, { hl: true, w: 14 }) : o;
+    if (DRAW.tool === 'hl') o.hl = true;
+    else if (uiNew() && inkTipNow() !== 'pen') o.tip = inkTipNow();
+    return o;
   };
   var col = inkCol;
   inkCol = function (e) {
     return e && /^#[0-9a-f]{6}$/i.test(e.col || '') ? e.col : col.apply(this, arguments);
-  };
-  var board = boardSvg;
-  boardSvg = function (c) {
-    var st = board.apply(this, arguments),
-      svg = st && st.querySelector && st.querySelector('svg.board');
-    if (svg)
-      svg.querySelectorAll('path.ink[data-id]').forEach(function (p) {
-        var r = inksIn(c).find(function (e) {
-          return e.id === p.getAttribute('data-id');
-        });
-        if (r && r.hl) {
-          p.classList.add('tk-hlstroke');
-          p.setAttribute('stroke-width', '14');
-        }
-      });
-    if (svg && inkOn(c || MAIN) && DRAW.tool === 'hl') svg.classList.add('tk-hlpen');
-    return st;
   };
   var drawn = draw;
   draw = function () {

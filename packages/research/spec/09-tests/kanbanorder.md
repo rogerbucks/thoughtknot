@@ -1,0 +1,7 @@
+- cards show in the section's saved order, each with its reason
+- Move down swaps a card with the one below, and the numbers in the timings follow
+- a move never changes a card's trust status
+- Undo puts the order and the numbers back in one step
+- dragging a card above another puts it there
+- dragging into another column changes the stage and places the card there
+- no page errors.

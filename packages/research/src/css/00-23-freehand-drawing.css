@@ -14,3 +14,8 @@ svg.board.inking{cursor:crosshair;touch-action:none}
 td.vercell{white-space:pre-wrap;vertical-align:top;max-width:28rem;overflow-wrap:anywhere}
 tr.verchg td:first-child{font-weight:600}
 .verlist li,.binlist li{padding:6px 0;border-bottom:1px solid #E2E2DF}
+/* a highlighter pen: what lies under it stays as readable as before, on a light canvas and a dark one */
+svg .inkhl{opacity:.6;mix-blend-mode:multiply}
+:root[data-theme="dark"] svg .inkhl{opacity:.4;mix-blend-mode:screen}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) svg .inkhl{opacity:.4;mix-blend-mode:screen}}
+svg .inkrub{fill:#fff;fill-opacity:.35;stroke:#6B7280;stroke-width:1.5;vector-effect:non-scaling-stroke;pointer-events:none}

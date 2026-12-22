@@ -140,14 +140,14 @@ const fs = require('fs');
   await p.waitForSelector('#tkDockDraw');
   console.log('the Draw button shows the pen colour', await bar(p, '#tkDockDraw'));
 
-  // a note: Highlight uses the highlight colour at once, and the selector changes it
+  // a note: Note colour uses the highlighter's colour at once, and the selector changes it
   const act = async (id, name) => {
     await p.click(`#view .drag[data-id="${id}"]`);
     await p.waitForSelector('#tkElMenu');
     await p.click(`#tkElMenu [aria-label="${name}"]`);
     await p.waitForSelector('#tkColours:popover-open');
   };
-  await act('n1', 'Highlight');
+  await act('n1', 'Note colour');
   await p.waitForFunction(() => __store.boardels.n1.hl);
   console.log('highlighted in', (await rec(p, 'n1')).hlc);
   await p.click('#tkColours [data-hex="#EC4899"]');
@@ -187,7 +187,7 @@ const fs = require('fs');
   await p.click('#tkNoColour');
   await p.waitForFunction(() => __store.boardels.n1.tc === '');
   await p.keyboard.press('Escape');
-  await act('n1', 'Highlight');
+  await act('n1', 'Note colour');
   await p.click('#tkNoColour');
   await p.waitForFunction(() => __store.boardels.n1.hl === false);
   console.log('both can be taken off', true);
@@ -228,7 +228,7 @@ const fs = require('fs');
   for (const id of ['n1', 'n2']) {
     await m.tap(`#view .drag[data-id="${id}"]`);
     await m.waitForSelector('#tkElMenu');
-    await m.tap('#tkElMenu [aria-label="Highlight"]');
+    await m.tap('#tkElMenu [aria-label="Note colour"]');
     await m.waitForSelector('#tkColours:popover-open');
     console.log(
       'phone: the note stays in view',

@@ -1,0 +1,16 @@
+/* shapes (88r): the box of the note is still there, unseen, for its handles and its editor */
+svg .shape:not(.editing)>rect:first-child{opacity:0}
+svg .shape.editing>.shp{display:none}
+svg .shape>.shp{fill:var(--panel);stroke:var(--mute);stroke-width:1.5;stroke-linejoin:round}
+body.ui2 svg.board .shape>.shp{fill:var(--tk-surface);stroke:var(--tk-mute)}
+body.ui2 svg.board .shape.cl>.shp{fill:var(--tk-sunken);stroke-dasharray:4 3}
+body.ui2 svg.board .shape.tk-hl>.shp{fill:var(--tk-hl)}
+body.ui2 svg.board .shape.tk-hl.tk-hlc>.shp{fill:var(--hl-l)}
+:root[data-theme="dark"] body.ui2 svg.board .shape.tk-hl.tk-hlc>.shp{fill:var(--hl-d)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.ui2 svg.board .shape.tk-hl.tk-hlc>.shp{fill:var(--hl-d)}}
+body.ui2 svg.board .shape.tk-near>.shp{stroke:var(--tk-accent);stroke-opacity:.55;stroke-width:2.5}
+body.ui2 svg.board .shape.sel>.shp,body.ui2 svg.board .shape.msel>.shp{stroke:var(--tk-accent);stroke-opacity:1;stroke-width:2.5}
+#tkGhost.tk-ghostshape{padding:0;border:0;background:none}
+#tkGhost.tk-ghostshape svg{width:100%;height:100%;overflow:visible;fill:var(--panel);stroke:var(--mute);stroke-width:2;stroke-dasharray:5 4}
+#tkGhost.tk-ghostshape.tk-ghoston svg{stroke:var(--accent);stroke-dasharray:none}
+#tkStrip[data-key="shapes"] .tk-chip{touch-action:none}

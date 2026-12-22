@@ -4,7 +4,7 @@ Claude gets {"workspace":"Test topic","scope":"{}","choice":"The version is old"
 talk What are the pros and cons of each? | Checking the date takes a minute.
 Stop brings the words back wait for me
 a stopped reply is dropped true
-talking changed nothing true
+talking changed nothing else true
 kept What are the pros and cons of each? | Checking the date takes a minute.
 picked dismissed,planned / open 0
 decide on ISO

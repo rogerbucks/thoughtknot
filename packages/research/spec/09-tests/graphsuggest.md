@@ -1,0 +1,9 @@
+- Graph suggests links between items nothing links yet, each with its reason, on the map as +N and on the card
+- picking an element draws its own suggestions and says what they rest on
+- one button hides and shows them all
+- Turn down removes a pair, keeps the person's reason as a decision, and Undo brings it back
+- Accept saves a link of the person's own with their reason, opens its properties, and Undo removes it
+- Claude's extra pairs are checked: linked, repeated, unknown and unexplained ones are dropped, and none makes a link
+- an item held back from Obsidian is not sent, and Claude is told which way each link points
+- ink that joins two elements is suggested first, once per pair, and its answer goes back to the ink, with Undo
+- no sideways scroll on a phone, and no page errors.

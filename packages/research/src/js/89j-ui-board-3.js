@@ -79,6 +79,7 @@ function uiStripOpen(chips, from, key, reorder) {
 /* ---------- Tools: every tool in the strip, in the person's order ---------- */
 var UI_TOOLS = [
   ['note', 'Note', 'note', 'N'],
+  ['shapes', 'Shapes', 'shape', 'S'],
   ['image', 'Image', 'image', 'I'],
   ['table', 'Table', 'table'],
   ['draw', 'Draw', 'draw', 'P'],
@@ -131,6 +132,7 @@ function uiToolRun(id) {
     note: function () {
       if (need()) cvNewHere(c);
     },
+    shapes: shapeTools,
     image: function () {
       if (need()) imgAddForm(c);
     },

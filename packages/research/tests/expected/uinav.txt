@@ -1,5 +1,5 @@
 desktop: old header, tabs and navigator hidden true
-desktop rail Search or command, Pages and elements, Home, Capture, Pages, Check, 2, Ask Claude, Settings
+desktop rail Search or command, Pages and elements, Home, Capture, Pages, Check, 2, Ask Claude, Discussions, Settings
 desktop rail is 68 px 68
 Boards is current page
 top bar is 56 px 56
@@ -24,7 +24,7 @@ bottom bar Menu | Ask or do… | Tools
 bottom bar at the bottom 0
 touch targets at least 44 px true
 menu opens with search first tkMenuQ
-menu holds View this page as, Canvas, Document, Outline, Slides, All views, Pages and elements, Filter by tag, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
+menu holds View this page as, Canvas, Document, Outline, Slides, All views, Pages and elements, Discussions, Filter by tag, Go to, Home, Capture, Pages, Check, Ask Claude, Canvases in Test topic, Security, Suppliers, Settings, Show labels on all buttons
 the menu switches the view to Test topic · Graph
 labels from the menu 2
 no sideways scroll true

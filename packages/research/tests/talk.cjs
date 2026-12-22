@@ -58,7 +58,12 @@ const fs = require('fs');
   };
   const other = 'button:text-is("Discuss")';
   const texts = (sel) => p.$$eval(sel, (x) => x.map((e) => e.textContent).join(' | '));
-  const store = () => p.evaluate(() => JSON.stringify(__store));
+  // everything but the words of the conversation, which are kept as comments
+  const store = () =>
+    p.evaluate(() => {
+      const { comments, journal, provenance, versions, ...rest } = __store;
+      return JSON.stringify(rest);
+    });
   const states = () => p.evaluate(() => __store.reviews.r1.findings.map((f) => f.state).join());
   const last = () => p.evaluate(() => __calls[__calls.length - 1]);
   const say = async (t) => {
@@ -86,7 +91,7 @@ const fs = require('fs');
   console.log('a stopped reply is dropped', !(await texts('#tkTalkLog .bub')).includes('too late'));
   await p.keyboard.press('Escape');
   await settle(p);
-  console.log('talking changed nothing', (await store()) === before);
+  console.log('talking changed nothing else', (await store()) === before);
   await p.click(`.q:has-text("The version is old") ${other}`);
   console.log('kept', await texts('#tkTalkLog .bub'));
   await p.evaluate(() => {
