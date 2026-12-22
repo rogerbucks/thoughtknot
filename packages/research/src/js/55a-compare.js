@@ -83,6 +83,27 @@ function cmpEdit(r, fd) {
     },
   );
 }
+function cmpCell(r, fd, common) {
+  var t = cmpText(fd.get(r)),
+    differs = common != null && t !== common;
+  return h(
+    'td',
+    { class: differs ? 'cmp-diff' : null, 'data-id': r.ref.id },
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'cmp-cell',
+        'aria-label': fd.label + ' of ' + r.title + ': ' + t + (differs ? ', differs' : '') + '. Edit.',
+        onclick: function () {
+          cmpEdit(r, fd);
+        },
+      },
+      t,
+      differs ? h('span', { class: 'cmp-mark', text: ' \u2260' }) : null,
+    ),
+  );
+}
 function cmpGrid(rows, rc, key) {
   var kinds = cmpKinds(rows).filter(function (k) {
       return cmpFields(
@@ -114,27 +135,6 @@ function cmpGrid(rows, rc, key) {
   var top = function (r) {
     return h('th', { 'data-id': r.ref.id, text: trunc(r.title, 30) });
   };
-  var cell = function (r, fd, common) {
-    var t = cmpText(fd.get(r)),
-      differs = common != null && t !== common;
-    return h(
-      'td',
-      { class: differs ? 'cmp-diff' : null, 'data-id': r.ref.id },
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'cmp-cell',
-          'aria-label': fd.label + ' of ' + r.title + ': ' + t + (differs ? ', differs' : '') + '. Edit.',
-          onclick: function () {
-            cmpEdit(r, fd);
-          },
-        },
-        t,
-        differs ? h('span', { class: 'cmp-mark', text: ' \u2260' }) : null,
-      ),
-    );
-  };
   /* every row uses the same key, so all rows and the head grow together */
   var cols = 'cmp:' + key + ':' + kind,
     head = h('tr', null, h('th', { text: 'Field' })),
@@ -151,7 +151,7 @@ function cmpGrid(rows, rc, key) {
       head.append.apply(head, next.map(top));
       trs.forEach(function (tr, i) {
         next.forEach(function (r) {
-          tr.append(cell(r, shown[i], commons[i]));
+          tr.append(cmpCell(r, shown[i], commons[i]));
         });
       });
       n = to;
