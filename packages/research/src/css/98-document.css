@@ -24,6 +24,14 @@
 .tk-docgrip{width:44px;height:44px}
 }
 body.tk-phone .tk-docacts .btn{min-width:44px;min-height:44px}
+/* what an element holds (50i): a table, steps, or parts in a list */
+.tk-doctext table.tk-parttable{display:block;max-width:100%;overflow-x:auto;width:max-content}
+body .tk-parttable tbody th{font-family:inherit;vertical-align:inherit;text-transform:none;letter-spacing:0;font-size:inherit;font-weight:600;color:inherit;background:none}
+.tk-doctext :is(h4,h5){font-size:15px;margin:12px 0 4px}
+body .tk-partsteps,.slide .tk-partsteps{list-style:none;padding-left:0}
+.tk-parts li>p{margin:0}
+.tk-doctext .tk-docpart{margin:4px 0 0 -8px}
+@media print{.tk-docpart{display:none}}
 .tk-docpic{padding-right:0}
 .tk-docpic svg{max-width:100%;height:auto;display:block}
 .tk-docpic figcaption{font-size:13px;color:var(--mute)}

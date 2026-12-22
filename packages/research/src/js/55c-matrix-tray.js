@@ -1,7 +1,6 @@
 /* ---------- Matrix view, part 4: typing values (spec/38) ----------
    Things that lack one of the two values are listed under the picture, with the reason. One that can have
    the value opens a small form to set it. When no thing has both values, the view offers pairs that work. */
-var MX_LIST = 12;
 /* the things that share one dot */
 function mxPileList(pile, A) {
   modal(
@@ -109,20 +108,17 @@ function mxTray(rows, A, key) {
   );
 }
 function mxNames(list, A, key) {
-  var all = S.mxAll === key,
-    shown = all ? list : list.slice(0, MX_LIST);
   return h(
     'div',
     { class: 'mx-names' },
-    shown.map(function (r) {
-      return mxName(r, A);
-    }),
-    list.length > shown.length
-      ? btn('Show all ' + list.length, function () {
-          S.mxAll = key;
-          render();
-        })
-      : null,
+    growList(
+      'matrix:' + key,
+      list,
+      function (r) {
+        return mxName(r, A);
+      },
+      { first: 60, end: h('span') },
+    ),
   );
 }
 /* a kind that has no such field: say which, and keep the names one press away */

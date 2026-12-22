@@ -1,5 +1,5 @@
 /* Browse (spec/41): what the workspace holds, and what is on this canvas already. The panel itself is 89zc. */
-var BR = { open: null, q: '', shut: {}, kids: {}, more: {}, few: 8, step: 50, drag: null };
+var BR = { open: null, q: '', shut: {}, kids: {}, drag: null };
 
 /* ---------- what there is ---------- */
 /* the first line of a note, without its formatting marks */
