@@ -163,6 +163,7 @@ const fs = require('fs');
     __emit('shared_topics');
   });
   await p.waitForSelector('#tkNewHere');
+  await settle(p);
   console.log('only shared work', await text(p, '#tkNewHere, .tk-homelist li b'));
   await p.click('#tkSample');
   await p.waitForSelector('#view svg.board');
