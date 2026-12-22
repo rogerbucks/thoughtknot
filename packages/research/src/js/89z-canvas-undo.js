@@ -208,6 +208,15 @@ function cvUndoBar() {
   /* the other half of the Undo icon */
   ICONS.redo = 'M15 14l5-5l-5-5M20 9H9a5 5 0 0 0 0 10h3';
   var run = runOps;
+  /* the places a board's first open gives its items are the app's, not a step to take back */
+  var placeAll = placeFlush;
+  placeFlush = function () {
+    var self = this,
+      a = arguments;
+    return cvOwnWrite(function () {
+      return placeAll.apply(self, a);
+    });
+  };
   runOps = function (ops, label) {
     CVU.seen++;
     var mine = cvIsStep(ops),
@@ -218,6 +227,7 @@ function cvUndoBar() {
   /* single saves become steps too, unless the save went on as a many-record change, which is one already */
   var single = function (save, op) {
     return function (c, id, data) {
+      if (CVU.off && !CVU.toast) return save.apply(this, arguments);
       var n = CVU.seen,
         old = recNow(c, id),
         what = op(c, id, data ? Object.assign({}, data) : null, old),

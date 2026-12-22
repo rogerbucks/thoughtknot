@@ -1,0 +1,24 @@
+menu Derive a note from 3 selected…
+sources "Cost falls by 30%."; "Staff need training."; ISO 27001
+several Made from n1 + n2 + item:i2 | c0 | auto | links i2,n1,n2
+claude saw ["Cost falls by 30%.","Staff need training.","ISO 27001\nSecurity management.\nOwner: ISO\nclauses: 93"]
+undone 0
+item Made from item:i2 | c0 | auto | links i2 i2
+page source page Security
+page Made from page:p1 | c0 | auto | links none i2,i3
+page text true true its own summary left out true
+already made 1
+added page Security; section Documents
+none left true
+empty The source page is empty.
+current Not checked,Not checked
+moved a note Not checked,Not checked
+item changed Out of date,Out of date
+rebuilt Not checked,Not checked
+held item note, page note false,true
+export file 1, canvas note 1, vault 2
+detached false,true file 1, canvas note 1, vault 2
+held item deleted false,true
+cleared false,false file 2, canvas note 2, vault 2
+deleted Made from item:i2Headlinea deleted itemOut of dateA source item was deleted.
+errors []

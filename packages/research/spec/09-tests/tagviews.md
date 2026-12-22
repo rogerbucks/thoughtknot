@@ -1,0 +1,11 @@
+- the F key opens the list of tags on this page, with a count for each and nested tags counted for their parent
+- one press shows a tag, a second leaves it out, a third lets it go; focus stays on the tag
+- with two tags shown, All of these and Any of these change what matches
+- a canvas dims what does not match and moves nothing; a table card on it lists only what matches
+- Document, Outline, Slides, Graph and Timeline show only what matches, and the filter stays between them
+- a planning view that the filter leaves too little for says so
+- a Kanban section, Master data and .Plan's own search box filter by tag
+- while a page is filtered, everything outside drawing still reads every element, and nothing is written
+- Show all takes the filter off; another page has its own
+- on a phone the menu opens the same list
+- no page errors.
