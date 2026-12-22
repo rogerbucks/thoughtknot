@@ -1,5 +1,5 @@
 ---
-covers: 'Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links.'
+covers: "Drawing on boards, finding boxes, arrows and writing, Claude reading the words, and the checked preview that adds notes and links."
 ---
 
 # Freehand drawing
