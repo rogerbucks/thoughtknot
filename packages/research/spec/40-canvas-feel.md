@@ -36,6 +36,8 @@ Links stay joined to a box, and to a group, while it is dragged or resized.
 - **A dragged box snaps to the middle of the gap between two neighbours.** A parent then sits centred above two children.
   It works for two boxes side by side, and for two boxes in a column.
 - A dashed line shows the middle, and a bar shows the gap.
+- **The middle wins.** It pulls from about 10 screen pixels, and other magnets from 7. When both are in reach, the box
+  goes to the middle. The edges of the gap keep their own magnets a little further out.
 - A box that stands in the gap splits it, and each part has its own middle.
 - Ctrl or ⌘ places a box exactly, as with the other magnets ([05](05-board.md)).
 

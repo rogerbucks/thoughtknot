@@ -89,6 +89,30 @@ const fs = require('fs');
   lines = await to(680, 324);
   console.log('beside two boxes in a column', (await place('p'))[1], lines.includes('995,260,995,440'));
 
+  // a small gap, 30 wide, with a note below. In the middle, the dragged note also lines up with the edge of another one.
+  await p.evaluate(() => {
+    const note = (text, x, y, w, h) => ({ topic: 't1', type: 'note', container: 'c0', text, x, y, w, h });
+    __store.boardels = {
+      p: note('Test this out', 143, 600, 190, 44),
+      req: note('Requirements', 0, 210, 230, 110),
+      des: note('Design', 260, 210, 230, 110),
+      git: note('GitHub stays the record', 340, 390, 230, 90),
+    };
+    __emit('boardels');
+  });
+  await p.waitForFunction(() => document.querySelector('#view .drag[data-id="git"]'));
+  await settle(p);
+  const middle = [];
+  for (const x of [153, 147, 141, 159, 150]) {
+    lines = await to(x, 590 + middle.length);
+    middle.push((await place('p'))[0] + (lines.includes('230,265,260,265') ? ' bar' : ' no bar'));
+  }
+  console.log('in a small gap the middle wins, and shows', middle.join(', '));
+  await to(135, 620);
+  const left = (await place('p'))[0];
+  await to(165, 630);
+  console.log('the edges of the gap still have their own magnets', left, (await place('p'))[0]);
+
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
 })();
