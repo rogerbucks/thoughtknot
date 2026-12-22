@@ -274,6 +274,38 @@ const fs = require('fs');
   await p.waitForSelector('#view .drag[data-id="a"]', { state: 'detached' });
   await settle(p);
   console.log('removed here, still on', (await note(p, 'a')).container, '|', await p.textContent('#toast button'));
+
+  // ---------- off their only page: they stay in the workspace, and their group forgets them all ----------
+  await p.evaluate(() => {
+    __store.boardels.g = {
+      topic: 't1',
+      type: 'group',
+      container: 'c0',
+      label: 'Pair',
+      members: ['b', 'c'],
+      x: 280,
+      y: 40,
+    };
+    __emit('boardels');
+    openNotes(['b', 'c']);
+  });
+  await p.waitForSelector('#tkNote');
+  await settle(p);
+  const homes = async () => [
+    (await note(p, 'b')).container,
+    (await note(p, 'c')).container,
+    (await note(p, 'g'))?.members,
+  ];
+  await press(p, 'page.p1');
+  console.log('off their only page', JSON.stringify(await homes()));
+  await undo(p);
+  console.log('undone', JSON.stringify(await homes()));
+  await close(p);
+  await p.evaluate(() => openNotes(['c']));
+  await p.waitForSelector('#tkNote');
+  await settle(p);
+  await press(p, 'page.p1');
+  console.log('then on', await places(), '| can leave it', await p.locator(k('page.c:main')).count());
   await ctx.close();
 
   // ---------- a phone ----------

@@ -23,14 +23,17 @@ function nmChip(label, count, k, press) {
   );
 }
 function nmRun(build, label, msg) {
-  NP.add = '';
-  return elRun(
+  return nmRunAll(
     function () {
       return [].concat.apply([], NP.ids.map(build));
     },
     label,
     msg,
-  )
+  );
+}
+function nmRunAll(build, label, msg) {
+  NP.add = '';
+  return elRun(build, label, msg)
     .then(render)
     .catch(handleErr);
 }
@@ -93,9 +96,17 @@ function nmPages() {
     var has = on[p.id] || {},
       count = Object.keys(has).length,
       all = count === NP.ids.length,
-      can = NP.ids.every(function (id) {
-        return all ? npOffOps(id, has[id]).length : has[id] || npCanvas(id, p);
-      });
+      /* the page's canvases that hold any of the notes */
+      cids = (p.containers || []).filter(function (cid) {
+        return Object.keys(has).some(function (id) {
+          return has[id].indexOf(cid) >= 0;
+        });
+      }),
+      can = all
+        ? npOffOps(NP.ids, cids).length
+        : NP.ids.every(function (id) {
+            return has[id] || npCanvas(id, p);
+          });
     if (!count && !can) return null;
     return nmChip(
       p.name,
@@ -103,12 +114,20 @@ function nmPages() {
       'page.' + p.id,
       can
         ? function (add) {
+            if (!add)
+              return nmRunAll(
+                function () {
+                  return npOffOps(NP.ids, cids);
+                },
+                'Pages of notes',
+                'Taken off ' + p.name + '.',
+              );
             nmRun(
               function (id) {
-                return add ? npOnOps(id, p) : npOffOps(id, has[id]);
+                return npOnOps(id, p);
               },
               'Pages of notes',
-              (add ? 'Put on ' : 'Taken off ') + p.name + '.',
+              'Put on ' + p.name + '.',
             );
           }
         : null,

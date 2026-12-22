@@ -175,8 +175,8 @@ function npShow(part) {
 function npMenu() {
   var one = NP.ids.length === 1,
     c = (uiBoard() || {}).c,
-    /* only where the note stays somewhere else: this never deletes it */
-    off = one && c && npOffOps(NP.id, [c.cid]).length > 0;
+    /* only where taking it off keeps the note: this never deletes it */
+    off = one && noteCanLeave(NP.id, c);
   var act = function (label, fn) {
     return h('button', {
       type: 'button',
@@ -192,7 +192,7 @@ function npMenu() {
     'div',
     { id: 'tkNoteMenu', class: 'tk-npmenu', hidden: true },
     off
-      ? act('Remove from this page', function () {
+      ? act(offLabel(), function () {
           noteOff(NP.id, c);
         })
       : null,
