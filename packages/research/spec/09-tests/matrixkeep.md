@@ -1,0 +1,7 @@
+- one press swaps across and up, and the quarter names turn with them
+- a thing with no value for an axis is named under the matrix, and setting the value places it
+- a kind that lacks the field is listed with the reason, and every thing is on the matrix or in the list
+- a pair of fields nothing shares offers pairs that work, and the picker marks it
+- things at one spot share a dot with a count that lists them
+- a small slip changes nothing, a drag along one axis changes only that value, and Escape cancels a drag
+- a chosen axis stays when all its values become the same.

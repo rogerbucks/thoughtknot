@@ -11,8 +11,15 @@ var cvStored = boxOf;
 boxOf = function (id, c) {
   var b = cvStored.apply(this, arguments);
   if (!b || b.kind === 'group') return b;
-  var h = CVM.hold[cvKey(id, c)],
-    v = CVM.live;
+  var v = CVM.live,
+    any = false,
+    h;
+  /* most draws hold no place, so they skip the key */
+  for (h in CVM.hold) {
+    any = true;
+    break;
+  }
+  h = any && CVM.hold[cvKey(id, c)];
   if (h) {
     b.x = h.x;
     b.y = h.y;
@@ -97,7 +104,7 @@ function cvMoveOps(list, c) {
   var ops = [];
   list.forEach(function (m) {
     var f = { x: Math.round(m.x), y: Math.round(m.y) };
-    if (m.kind === 'item') {
+    if (m.kind === 'item' || noteAway(m.id, c)) {
       var k = lkey(m.id, c),
         l = recNow('layout', k);
       ops.push(

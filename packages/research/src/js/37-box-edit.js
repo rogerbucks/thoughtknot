@@ -57,6 +57,18 @@ function noteG(b,cls){var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,M
   s('text',{class:'code',x:10,y:16,'font-size':10.5},truncPx((n.by==='claude'?'Claude':whoName(n.uid))+(n.itemId?' \u2192 item':'')+(n.copyOf?' \u00b7 copy, not checked':''),b.w-20,10.5)),
   L.map(function(l,k){return s('text',{x:10,y:34+k*17,'font-size':13},l)}),cmBadge(n.id,b.w),edgeHandles(b.w,b.h,'note'))}
 /* ---------- snap magnets ---------- */
+/* the middle of the gap between two neighbours in a row or a column: a parent above two children, say. A box in the
+   gap splits it in two, but a frame around both neighbours does not. */
+function gapMagnets(r,o,tol,cand){
+ [['x','y','w','h'],['y','x','h','w']].forEach(function(k){
+  var X=k[0],Y=k[1],W=k[2],H=k[3],at=r[X]+r[W]/2;
+  o.forEach(function(a){o.forEach(function(b){
+   var g0=a[X]+a[W],g1=b[X],m=(g0+g1)/2,y0=Math.max(a[Y],b[Y]),y1=Math.min(a[Y]+a[H],b[Y]+b[H]);
+   if(g1-g0<4||y1<=y0||Math.abs(m-at)>tol)return;
+   if(o.some(function(q){return q[X]<g1&&q[X]+q[W]>g0&&q[Y]<y1&&q[Y]+q[H]>y0&&!(q[X]<=a[X]&&q[X]+q[W]>=b[X]+b[W])}))return;
+   var y=(y0+y1)/2,l=[m,Math.min(r[Y],y)-8,m,Math.max(r[Y]+r[H],y)+8],s=[g0,y,g1,y],line=function(v,c){return X==='x'?{x1:v[0],y1:v[1],x2:v[2],y2:v[3],k:c}:{x1:v[1],y1:v[0],x2:v[3],y2:v[2],k:c}},g=line(l,'mid');
+   g.bar=line(s,'space');cand(X,m-at,g)})})})
+}
 /* r: the moving rect. edges: which sides move ('all' for a move). Returns the snapped rect and guide lines. */
 function snapRect(r,others,edges,tol){
  var bx=null,by=null,o=others.filter(Boolean);
@@ -78,9 +90,10 @@ function snapRect(r,others,edges,tol){
    if(oy)gx.forEach(function(gp){cand('x',b.x+b.w+gp-r.x,{x1:b.x+b.w,y1:my,x2:b.x+b.w+gp,y2:my,k:'space'});cand('x',b.x-gp-(r.x+r.w),{x1:b.x-gp,y1:my,x2:b.x,y2:my,k:'space'})});
    if(ox)gy.forEach(function(gp){cand('y',b.y+b.h+gp-r.y,{x1:mx,y1:b.y+b.h,x2:mx,y2:b.y+b.h+gp,k:'space'});cand('y',b.y-gp-(r.y+r.h),{x1:mx,y1:b.y-gp,x2:mx,y2:b.y,k:'space'})})});
  }
+ if(mv)gapMagnets(r,o,tol,cand);
  var out={x:r.x,y:r.y,w:r.w,h:r.h},gs=[];
- if(bx){if(mv)out.x+=bx.d;else if(edges.indexOf('r')>=0)out.w+=bx.d;else{out.x+=bx.d;out.w-=bx.d}gs.push(bx.g)}
- if(by){if(mv)out.y+=by.d;else if(edges.indexOf('b')>=0)out.h+=by.d;else{out.y+=by.d;out.h-=by.d}gs.push(by.g)}
+ if(bx){if(mv)out.x+=bx.d;else if(edges.indexOf('r')>=0)out.w+=bx.d;else{out.x+=bx.d;out.w-=bx.d}gs.push(bx.g);if(bx.g.bar)gs.push(bx.g.bar)}
+ if(by){if(mv)out.y+=by.d;else if(edges.indexOf('b')>=0)out.h+=by.d;else{out.y+=by.d;out.h-=by.d}gs.push(by.g);if(by.g.bar)gs.push(by.g.bar)}
  return {r:out,guides:gs};
 }
 function svgScale(svg){var vb=svg.viewBox&&svg.viewBox.baseVal,cw=svg.getBoundingClientRect().width;return vb&&vb.width&&cw?vb.width/cw:1}
@@ -104,6 +117,7 @@ function copyBare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;de
 function resizeTo(id,c,r,edge){var b=boxOf(id,c);if(!b)return Promise.resolve();r={x:Math.round(r.x),y:Math.round(r.y),w:Math.round(r.w),h:Math.round(r.h)};
  /* keep a side the user did not drag automatic: a width drag leaves the height following the text */
  var old=b.kind==='note'?b.o:(layOf(id,c)||{}),f={x:r.x,y:r.y,w:/[lr]/.test(edge)?r.w:(old.w||null),h:/[tb]/.test(edge)?r.h:(old.h||null)};
+ if(b.kind==='note'&&noteAway(id,c))return noteAwaySize(id,c,f);
  if(b.kind==='note')return patch('boardels',id,f).then(function(){bev('You resized a note (note '+id+')')});
  if(b.kind==='item')return saveItemLay(id,c,f);
  var base=groupBox(b.o,c,0,null,true)||b;return patch('boardels',id,{minW:r.w>base.w+2?r.w:0,minH:r.h>base.h+2?r.h:0});
@@ -153,7 +167,7 @@ function copyItem(it,c,p){var k=it.kind,kd=KINDS.filter(function(y){return y[0]=
  return put('items',id,o).then(function(){return put('layout',lk,{topic:T.id,item:id,container:c.cid,x:p.x,y:p.y,by:'you'})}).then(function(){return put('boardels',lid,{topic:T.id,type:'link',container:c.cid,from:id,to:it.id,label:'copy of',by:'you',createdAt:now()})})
   .then(function(){bev('You copied '+nameCode(it)+' as a new item, not checked');return {id:id,undo:function(){return Promise.all([del('boardels',lid),del('layout',lk)]).then(function(){return del('items',id)})}}})}
 function boardCs(except){return allCs().filter(function(x){return x.kind==='board'&&x.id!==except})}
-function moveToForm(n){var opts=boardCs(n.container||'main').map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other canvas to move it to. Make one on a page first.');return}
+function moveToForm(n){var opts=boardCs(n.container||'main').filter(function(x){return !layOf(n.id,{cid:x.id})}).map(function(x){return [x.id,x.name]});if(!opts.length){toast('There is no other canvas to move it to. Make one on a page first.');return}
  openForm('Move note to another canvas',[{id:'to',label:'Canvas',type:'select',options:opts,hint:'The note keeps its id, comments and links. Its old canvas no longer shows it.'}],'Move',function(v){
   var from=n.container||'main',ctx={cid:v.to,filter:{}},p=freeSlot(allBoxes(null,ctx),null),ls=EL.filter(function(e){return e.type==='link'&&(e.from===n.id||e.to===n.id)});
   var undo=function(){return Promise.all([patch('boardels',n.id,{container:from,x:n.x,y:n.y})].concat(ls.map(function(l){return patch('boardels',l.id,{container:l.container||'main'})})))};

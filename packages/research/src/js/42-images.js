@@ -67,7 +67,7 @@ var _imgState=boardState;boardState=function(){var st=_imgState();st.images=EL.f
 var _imgMap=VIEWS.map;VIEWS.map=function(){var root=_imgMap();var b=[].slice.call(root.querySelectorAll('button')).find(function(x){return x.textContent==='Add note'});if(b)b.after(imgAddBtn(MAIN,'btn'));return root};
 
 function imgDraw(svg,c){
- var ims=imgsIn(c),here={};itemsIn(c).forEach(function(i){here[i.id]=1});EL.forEach(function(e){if((e.type==='note'||isImg(e))&&inC(e,c))here[e.id]=1});
+ var ims=imgsIn(c),here={};itemsIn(c).forEach(function(i){here[i.id]=1});EL.forEach(function(e){if(noteOn(e,c)||(isImg(e)&&inC(e,c)))here[e.id]=1});
  var first=svg.querySelector(':scope>.drag'),eg=svg.querySelectorAll(':scope>g')[1];
  ims.forEach(function(m){var b=boxOf(m.id,c),cls=(S.sel===m.id||S.from===m.id?' sel':'')+(S.multi.indexOf(m.id)>=0?' msel':'')+(focusDim(m)?' dim':'');svg.insertBefore(imgG(b,cls),first)});
  if(eg)EL.forEach(function(e){if(e.type!=='link'||!inC(e,c)||!(imgById(e.from)||imgById(e.to))||!here[e.from]||!here[e.to])return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(!a||!b)return;

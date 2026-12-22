@@ -51,13 +51,20 @@ function clustersOf(){var p={},find=function(x){while(p[x]&&p[x]!==x)x=p[x]=p[p[
  R.forEach(function(r){if(p[r.from]&&p[r.to])p[find(r.from)]=find(r.to)});var out={};I.forEach(function(i){out[i.id]=find(i.id)});return out}
 function nbrs(){var m={};R.forEach(function(r){(m[r.from]=m[r.from]||{})[r.to]=1;(m[r.to]=m[r.to]||{})[r.from]=1});return m}
 function bridgeKey(a,b){return 'b:'+[a,b].sort().join('|')}
-function bridges(){var cl=clustersOf(),nb=nbrs(),ws={},out=[],gone={};probesOf(T).forEach(function(p){if(p.key)gone[p.key]=1});
- var its=I.filter(function(i){return !isClaim(i)}).slice(0,400);its.forEach(function(i){ws[i.id]=words(i)});
- for(var a=0;a<its.length;a++)for(var b=a+1;b<its.length;b++){var x=its[a],y=its[b],k=bridgeKey(x.id,y.id);if(gone[k]||(nb[x.id]&&nb[x.id][y.id]))continue;
-  var common=Object.keys(nb[x.id]||{}).filter(function(n){return nb[y.id]&&nb[y.id][n]});
-  if(common.length>=2){out.push({a:x,b:y,key:k,score:common.length+1,why:'Both link to '+common.map(function(n){return (itemById(n)||{}).name}).filter(Boolean).slice(0,3).join(' and ')+', but not to each other.'});continue}
-  if(cl[x.id]===cl[y.id])continue;var sh=ws[x.id].filter(function(w){return ws[y.id].indexOf(w)>=0});
-  if(sh.length)out.push({a:x,b:y,key:k,score:sh.length,why:'Separate parts of the map that share: '+sh.slice(0,4).join(', ')+'.'})}
+/* a word or neighbour that few items share says more than one that most of them share */
+function rareness(n,df){return Math.log(1+n/df)}
+function wordCounts(lists){var df={};lists.forEach(function(l){l.forEach(function(w){df[w]=(df[w]||0)+1})});return df}
+/* the shared words that say something, rarest first: a word in over a third of the items says nothing */
+function telling(shared,df,n){return shared.filter(function(w){return n<12||df[w]<=n/3}).sort(function(a,b){return df[a]-df[b]||a.localeCompare(b)})}
+function sumRare(list,df,n){return list.reduce(function(s,w){return s+rareness(n,df[w])},0)}
+function bridges(){var cl=clustersOf(),nb=nbrs(),ws={},has={},out=[],gone={},deg={};probesOf(T).forEach(function(p){if(p.key)gone[p.key]=1});
+ var its=I.filter(function(i){return !isClaim(i)}).slice(0,400),n=its.length;its.forEach(function(i){ws[i.id]=words(i);has[i.id]=new Set(ws[i.id])});
+ var df=wordCounts(its.map(function(i){return ws[i.id]}));Object.keys(nb).forEach(function(k){deg[k]=Object.keys(nb[k]).length});
+ for(var a=0;a<n;a++)for(var b=a+1;b<n;b++){var x=its[a],y=its[b],k=bridgeKey(x.id,y.id);if(gone[k]||(nb[x.id]&&nb[x.id][y.id]))continue;
+  var common=Object.keys(nb[x.id]||{}).filter(function(m){return nb[y.id]&&nb[y.id][m]&&itemById(m)});
+  if(common.length>=2){common.sort(function(p,q){return deg[p]-deg[q]});out.push({a:x,b:y,key:k,score:sumRare(common,deg,n),why:'Both link to '+common.map(function(m){return itemById(m).name}).slice(0,3).join(' and ')+', but not to each other.'});continue}
+  if(cl[x.id]===cl[y.id])continue;var sh=telling(ws[x.id].filter(function(w){return has[y.id].has(w)}),df,n);
+  if(sh.length)out.push({a:x,b:y,key:k,score:sumRare(sh,df,n),why:'Separate parts of the map that share: '+sh.slice(0,4).join(', ')+'.'})}
  return out.sort(function(p,q){return q.score-p.score||String(p.a.name).localeCompare(q.a.name)}).slice(0,8)}
 /* ---------- Claude's lenses ---------- */
 var PROBE_PRE='You look for blind spots in a piece of research. Think creatively and outside the box: look for what is not obvious.';
@@ -101,7 +108,7 @@ function probeRow(p){return h('tr',{class:'probe','data-id':p.id},td(lensName(p.
  td(h('div',{class:'acts'},talkActs([{label:'Accept',cls:'primary',run:guard(function(){return acceptProbe(p).then(function(){toast('Added.')})})},{label:'Turn down',run:guard(function(){return dismissProbe(p)})}],function(){return {key:'probe'+p.id,title:p.text,about:'Blind spot, not checked. It would become: '+(p.type==='area'?'a new area':p.type),details:['Why: '+p.why,'Lens: '+lensName(p.lens),'Touches: '+p.touches.join(', ')]}}))))}
 regView('blindspots',{label:'Blind spots'});
 VIEWS.blindspots=function(){
- if(!T)return noTopic();var k=knowing(),root=h('div',{class:'stack'}),pr=probesOf(T).filter(function(p){return p.state==='new'&&p.type!=='bridge'}),bs=bridges();
+ if(!T)return noTopic();var k=knowing(),root=h('div',{class:'stack'}),pr=probesOf(T).filter(function(p){return p.state==='new'&&p.type!=='bridge'}),bs=bridges().filter(function(b){return !b.workspace});
  root.append(sec('Blind spots',h('p',{class:'sowhat',text:'What this workspace knows, what it knows it does not know, and where it may not know what it does not know. '+(k.fk.length?k.fk.length+' false knowns need a look first.':'')}),
   h('div',{class:'row'},btn('Look for blind spots',function(){lensForm()},'primary'))));
  root.append(h('div',{class:'quads'},QUADS.map(function(q){var l=k[q[0]];return h('section',{class:'card quad q'+q[0],'data-q':q[0]},h('h3',null,q[1]+' ',h('span',{class:'pill',text:String(l.length)})),h('p',{class:'small mute',text:q[2]}),
@@ -109,6 +116,7 @@ VIEWS.blindspots=function(){
  root.append(sec('Proposals to review',pr.length?tbl(['Lens','Blind spot','Becomes','',''],pr.map(probeRow)):h('p',{class:'small mute',text:'None. Look for blind spots to get some.'})));
  root.append(sec('Links that might open new research areas',h('p',{class:'small mute',text:'Things in separate parts of the map that share words, and things with shared neighbours but no link. Turn one into a question, or link them.'}),
   bs.length?tbl(['Between','Why',''],bs.map(function(b){return h('tr',{class:'bridge','data-key':b.key},td(b.a.name+' \u2194 '+b.b.name),td(b.why),td(h('div',{class:'acts'},talkActs([{label:'Ask as a question',run:guard(function(){return bridgeAct(b,'ask')})},{label:'Link them',run:function(){bridgeAct(b,'link')}},{label:'Turn down',run:guard(function(){return bridgeAct(b,'dismiss')})}],function(){return {title:b.a.name+' \u2194 '+b.b.name,about:'A link that might open a new research area',details:['Why: '+b.why]}}))))})):h('p',{class:'small mute',text:'None found yet.'})));
+ if(typeof acrossSec==='function')root.append(acrossSec());
  return root};
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#blindspots"]');if(a&&!a.textContent)a.textContent='Blind spots';return r}})();
 /* ---------- Claude: read the five kinds of knowing, add proposals; never accept them ---------- */
@@ -116,9 +124,9 @@ CHAT_PRE+=' To look for blind spots, read get_blind_spots and add what you find 
 function blindTools(){return [
  {name:'get_blind_spots',description:'Read the five kinds of knowing here (known knowns, known unknowns, unknown knowns, unknown unknowns, false knowns), the proposals waiting, and links that might open new research areas.',inputSchema:{type:'object',properties:{}},execute:function(){
   var k=knowing();return JSON.stringify({knownKnowns:k.kk,knownUnknowns:k.ku,unknownKnowns:k.uk,unknownUnknowns:k.uu,falseKnowns:k.fk,waiting:probesOf(T).filter(function(p){return p.state==='new'}).map(function(p){return {lens:p.lens,type:p.type,text:p.text}}),
-   bridges:bridges().map(function(b){return {between:[b.a.name,b.b.name],why:b.why}}),lenses:LENSES.map(function(l){return l[0]})})}},
+   bridges:bridges().map(function(b){return Object.assign({between:[b.a.name,b.b.name],why:b.why},b.workspace?{inWorkspace:b.workspace.name}:{})}),lenses:LENSES.map(function(l){return l[0]})})}},
  {name:'propose_blind_spots',description:'Add blind spots as proposals for the person to accept or turn down. Each: lens (an id from get_blind_spots), type (question, thesis, assumption or area), quad (uk, uu or fk), text, why, touches (item names).',inputSchema:{type:'object',properties:{probes:{type:'array',items:{type:'object'}}},required:['probes']},execute:function(a){
   var got=takeProbes(a.probes,LENSES,'claude');if(!got.length)throw new Error('Nothing new to add.');return saveProbes(got.concat(probesOf(T))).then(function(){return 'added '+got.length+' proposals'})}}]}
 regTool(function(){return T?blindTools():[]});
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
-if(window.__calls&&window.__store)window.__blind={tool:function(n,a){var t=blindTools().filter(function(x){return x.name===n})[0];return asSrc('ai',function(){return t.execute(a||{})})},knowing:knowing,bridges:bridges,probes:function(){return probesOf(T)},save:function(l){return asSrc('ai',function(){return saveProbes(l)})}};
+if(window.__calls&&window.__store)window.__blind={tool:function(n,a){var t=blindTools().filter(function(x){return x.name===n})[0];return asSrc('ai',function(){return t.execute(a||{})})},knowing:knowing,bridges:function(){return bridges()},probes:function(){return probesOf(T)},save:function(l){return asSrc('ai',function(){return saveProbes(l)})}};

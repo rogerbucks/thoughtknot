@@ -61,6 +61,20 @@ project wherever it sits. Tags only find things. They never change a record's tr
 14. **Shelf walls.** Make a term offers only vocabularies the workspace may read, nearest shelf first: local terms,
     then the workspace's client, then Global. Another client's vocabulary is never offered.
 
-## Not yet
+## A tag filter in every view
 
-- A tag filter inside each view type (outline, table, Kanban, spatial) beyond Focus.
+15. **One filter per page.** A page, the main canvas and Master data can each be filtered by tag, with the same filter
+    words as Search. The filter stays while the person moves between that page's views, and covers its sub-pages where
+    a view shows them. It lasts until the app is closed, and is never saved on the page.
+16. **What a filter does.** Document, Outline, Slides, Graph, tables, lists, Kanban, Timeline, Project plan, Matrix,
+    Decision table and Workflow show only what matches. A canvas and a spatial view keep every box in its place and dim
+    the rest, so the layout does not move. Pictures carry no tags, so a filtered list leaves them out.
+17. **Always visible.** While a filter is on, a line names it, says how many of how many things match, and has Show all.
+    A view with nothing left says the filter is why. A screen reader hears the filter and the count when it changes.
+18. **Ways in.** The Filter button beside the views on a computer, the F key, Tools, the phone menu and the command
+    list. Tags on this page are buttons. One press shows a tag, a second leaves it out and a third lets it go. With two
+    or more tags shown, choose All of these or Any of these. Saved filters are there too.
+19. **Drawing only.** The filter works only while a view is drawn. Saving, export, sharing, search and Claude's tools
+    always read everything.
+20. **Views with their own filter.** Live lists take `#tag` in their query (36), and the search box in .Plan takes the
+    same filter words.
