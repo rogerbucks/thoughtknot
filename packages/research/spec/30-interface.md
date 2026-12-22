@@ -180,7 +180,7 @@ one change, with provenance. Master data items are not deleted from a board: the
 Every state has a visible way out, and leaving one never loses work.
 
 1. **A mode says it is on.** On a phone, a sign above the bottom bar names Pan, Lasso, linking or the notes picked, with
-   Done, Cancel, Group or Clear.
+   Done, Cancel, Group or Clear. A computer shows it only when several boxes are picked.
 2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does not add a note as well.
 3. **Leaving a board tidies up.** The note being typed is saved. Menus, rings, strips and sheets close. Linking, picks and
    Draw turn off, and so do Pan and Lasso on a phone.

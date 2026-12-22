@@ -62,7 +62,7 @@ function askWhere(c, kids) {
   if ((ASK.busy || ASK.plan) && (!bd || bd.c.cid !== c.cid))
     kids.push(h('div', { class: 'tk-about', id: 'tkAskWhere', text: 'For the canvas: ' + cName(c.cid) }));
 }
-/* ---------- the sign: on a phone, a mode that is on says so, with its way out ---------- */
+/* ---------- the sign: a mode that is on says so, with its way out ---------- */
 function uiSignParts() {
   if (S.connect)
     return [
@@ -123,7 +123,8 @@ function uiLassoOn() {
 }
 function uiSign() {
   var old = document.getElementById('tkSign'),
-    bd = uiNew() && uiPhone() && uiBoard(),
+    /* a computer shows the sign only for several picked boxes: its dock already shows the mode */
+    bd = uiNew() && (uiPhone() || S.multi.length > 1) && uiBoard(),
     parts = bd && !inkOn(bd.c) ? uiSignParts() : null;
   if (old) old.remove();
   if (!parts) return;

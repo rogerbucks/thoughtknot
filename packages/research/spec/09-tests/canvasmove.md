@@ -1,0 +1,7 @@
+- A dropped box shows at its new place before the save lands, and a quick second drag saves too
+- A save that fails puts the box back and says so
+- A link follows its box while the box is dragged
+- Picked boxes move together, keep their arrangement at the edge, and one Undo puts them all back
+- Arrow keys, Ctrl+D, Delete and Select all act on every picked box
+- On a phone, one finger on a picked note moves all the picked notes
+- The outline of a picked box shows: nothing is drawn over it
