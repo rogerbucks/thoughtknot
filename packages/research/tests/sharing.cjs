@@ -4,9 +4,13 @@ const fs = require('fs');
 (async () => {
   fs.writeFileSync(
     OUT + '/index.html',
-    fs
-      .readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'), 'utf8')
-      .replace('<script>', '<script src="mock.js"></script><script>'),
+    fs.readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'), 'utf8').replace(
+      '<script>',
+      // old shared storage holds records before the app opens: it is read once, not followed live
+      '<script src="mock.js"></script><script>' +
+        '__store.legacy_topics={old1:{name:"Old topic",createdAt:0}};' +
+        '__store.legacy_items={oi:{topic:"old1",kind:"term",name:"Old item"}};</script><script>',
+    ),
   );
   const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
   const errs = [];
@@ -23,13 +27,7 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#overview');
   await settle(p);
   // old shared storage: the owner is offered a move
-  await p.evaluate(() => {
-    __store.legacy_topics = { old1: { name: 'Old topic', createdAt: 0 } };
-    __store.legacy_items = { oi: { topic: 'old1', kind: 'term', name: 'Old item' } };
-    __emit('legacy_topics');
-    __emit('legacy_items');
-  });
-  await settle(p);
+  await p.waitForFunction(() => /old shared storage/.test(document.querySelector('#banner').textContent));
   console.log('legacy banner', /old shared storage/.test(await p.textContent('#banner')));
   await p.click('#banner button');
   await settle(p);

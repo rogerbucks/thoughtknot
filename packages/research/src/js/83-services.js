@@ -20,7 +20,7 @@ function svcStart(){
  var path=svcPath(),take=function(sn){SVC.allow=SVC.saved=(sn&&sn.exists&&(sn.data()||{}).allow)||{}};
  /* a failed read asks again (safe), and the next call tries the read again */
  SVC.ready=SH.raw.doc(path).get().then(take,function(){SVC.ready=null});
- if(!SVC.live){SVC.live=true;try{SH.raw.doc(path).onSnapshot(function(sn){take(sn);render()},function(){})}catch(e){}}
+ if(!SVC.live){SVC.live=true;try{watch(SH.raw.doc(path),'outside services',function(sn){take(sn);render()},function(){})}catch(e){}}
  return SVC.ready;
 }
 /* a failed save puts back the last list the store confirmed, never one that was only in memory */

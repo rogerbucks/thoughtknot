@@ -118,6 +118,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Layouts.** A layout keeps where each placement sits in one view: position and size on Canvas, slide and region in
   Slides, collapsed or open in Document. A placement with no layout yet is placed from the recipe and the reading
   order, so new content never breaks a view.
+  - Current build: layouts are records in the workspace, one per page, view and element. They hold how a sub-page
+    shows on its parent page. Formats kept in the browser move into layouts once, after a backup.
 - **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
   strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
 - **Make this a note** turns a decoration into an element when it starts to carry meaning.
@@ -185,7 +187,8 @@ changes nothing.
    and history.
 
 After each step the Orphans view (spec/07) also lists placements with no element and layouts with no placement. Each
-step has tests that check no orphans, a second run that changes nothing, and Undo.
+step has tests that check no orphans, a second run that changes nothing, and Undo. A step runs only once every
+collection has loaded, so it never acts on a partial load.
 
 ## Standards that apply
 
