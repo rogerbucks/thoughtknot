@@ -24,3 +24,13 @@ body.ui2 .tk-pzbar .tk-btn[aria-pressed="true"]{background:var(--tk-danger);bord
 .tk-vowords{flex:1;min-width:0;padding:var(--tk-s1);border-radius:var(--tk-r-ctl);overflow-wrap:anywhere;cursor:text}
 .tk-vowords:hover{background:var(--tk-field)}
 body.tk-phone .tk-vowords{padding:10px var(--tk-s1)}
+/* pictures and files */
+.tk-pzimg{display:flex;flex-direction:column;gap:var(--tk-s2)}
+.tk-pzpic{display:block;max-width:100%;width:auto;height:auto;max-height:420px;border-radius:var(--tk-r-ctl)}
+.tk-pzalt{min-height:var(--tk-hit);width:100%;box-sizing:border-box}
+.tk-pzfname,.tk-pzfwords .tk-mute{font-size:var(--tk-t1);overflow-wrap:anywhere}
+.tk-pzfile{display:flex;flex-wrap:wrap;align-items:center;gap:var(--tk-s2)}
+.tk-pzfwords{flex:1;min-width:120px;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.tk-pzfile a.tk-btn{text-decoration:none}
+.tk-pzmark{pointer-events:none}
+.tk-pzmark rect{fill:var(--tk-surface);stroke:var(--tk-border)}

@@ -822,6 +822,7 @@ try {
       return Promise.resolve({ id: id, url: URL.createObjectURL(b), sizeBytes: b.size, contentType: b.type });
     },
   };
+  window.__assets = assets;
   // limits only when a test asks (window.__limits set by an init script), so other tests keep their timing
   if (window.__limits)
     sample.limits = function () {
