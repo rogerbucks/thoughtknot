@@ -106,6 +106,7 @@ function rcpMoveOps(tid) {
 }
 /* one change after a backup; the moved settings leave this browser only once the store has them */
 function rcpMove(tid) {
+  if (!SH.ready) return Promise.reject(plcNotLoaded());
   var ops = rcpMoveOps(tid);
   if (!ops.length) return Promise.resolve({ made: 0 });
   var backup = typeof bkSnapshot === 'function' ? Promise.resolve(bkSnapshot(true)) : Promise.resolve();

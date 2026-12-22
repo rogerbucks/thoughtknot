@@ -204,9 +204,15 @@ function plcSetUpOps(tid) {
   });
   return ops;
 }
+/* A data step reads whole collections. It waits until every collection has answered once, so it never acts on a
+ partial load. */
+function plcNotLoaded() {
+  return new Error('Your store has not finished loading. Try again in a moment.');
+}
 /* the set-up for one workspace: a backup first, then one change with one Undo. Nothing to do writes nothing. A
  quiet set-up, which runs on its own, backs up only on a change and leaves the person's own Undo alone. */
 function plcSetUp(tid, quiet) {
+  if (!SH.ready) return Promise.reject(plcNotLoaded());
   var ops = plcSetUpOps(tid);
   if (!ops.length) return Promise.resolve({ made: 0 });
   var label = 'Set up sections and placements';

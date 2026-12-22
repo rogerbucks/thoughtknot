@@ -187,7 +187,8 @@ changes nothing.
    and history.
 
 After each step the Orphans view (spec/07) also lists placements with no element and layouts with no placement. Each
-step has tests that check no orphans, a second run that changes nothing, and Undo.
+step has tests that check no orphans, a second run that changes nothing, and Undo. A step runs only once every
+collection has loaded, so it never acts on a partial load.
 
 ## Standards that apply
 

@@ -125,6 +125,7 @@ function lytMoveOps(tid) {
 }
 /* One change after a backup. The moved formats leave this browser only once the store has them. */
 function lytMove(tid) {
+  if (!SH.ready) return Promise.reject(plcNotLoaded());
   var ops = lytMoveOps(tid);
   if (!ops.length) return Promise.resolve({ made: 0 });
   var backup = typeof bkSnapshot === 'function' ? Promise.resolve(bkSnapshot(true)) : Promise.resolve();
@@ -185,4 +186,13 @@ partDocs = function (kind, id) {
 };
 
 /* the mock runtime's scenarios reach the move and the readers */
-if (window.__calls && window.__store) window.__lyt = { auto: lytAuto, of: layoutOf, fmt: subFmt, setFmt: setSubFmt };
+if (window.__calls && window.__store)
+  window.__lyt = {
+    auto: lytAuto,
+    of: layoutOf,
+    fmt: subFmt,
+    setFmt: setSubFmt,
+    loaded: function (v) {
+      SH.ready = v;
+    },
+  };
