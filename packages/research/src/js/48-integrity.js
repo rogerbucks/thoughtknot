@@ -102,6 +102,27 @@ function revUndo(op,top){var u=op&&op.undo;if(!u||!u.set)return u;var id=String(
 /* undos of a whole log, in reverse. A restored record also gets past the rev of any step that moved it elsewhere. */
 function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
  return (log||[]).slice().reverse().map(function(op){return revUndo(op,top)})}
+/* ---------- Undo never writes over a later change. ---------- */
+/* Each record a change touched must still be as the change left it, or the Undo is refused before anything is written.
+   A newer version that matches in every field is fine, and so is a copy this page has not had back yet. An Undo built
+   from the copy there is now (the canvas merges by field) passes too. A Confirm or an edit since makes it refuse. */
+var UNDO_META={rev:1,updatedAt:1,_home:1,id:1};
+function undoSame(a,b){var ks=Object.keys(Object.assign({},a,b));return ks.every(function(k){return UNDO_META[k]||JSON.stringify(a[k])===JSON.stringify(b[k])})}
+function undoCopy(p){var k=KEYOF[p.c];return k?(S[k]||[]).find(function(x){return x.id===p.id&&(x._home||'p')===p.home}):null}
+function undoClash(log){
+ var by={},order=[];
+ (log||[]).forEach(function(op){var path=op.set||op.upd||op.del,p=binPathParts(path);if(!p||p.c==='bin'||!KEYOF[p.c])return;
+  var x=by[path];if(!x){x=by[path]={p:p,before:op.undo&&op.undo.set?op.undo.data:null};x.after=x.before;order.push(path)}
+  x.after=op.del?null:op.upd?Object.assign({},x.after,op.data):op.data;x.undo=op.undo});
+ var bad=order.map(function(path){var x=by[path],cur=undoCopy(x.p),fwd=x.after,r=(cur&&cur.rev)||0;
+  if(x.undo&&x.undo.data&&cur&&(x.undo.data.rev||0)>=r)return null;
+  if(!fwd)return cur&&r>((x.before&&x.before.rev)||0)?cur:null;
+  if(!cur)return x.before?Object.assign({gone:1},x.before):null;
+  return r>(fwd.rev||0)&&!undoSame(bare(cur),fwd)?cur:null}).filter(Boolean)[0];
+ if(!bad)return null;
+ var what=String(bad.name||bad.label||bad.text||'').split('\n')[0].slice(0,60),e=new Error((what?'"'+what+'"':'Something it changed')+(bad.gone?' was deleted since, and Undo would bring it back.':' has changed since, for example by an edit or a Confirm, and Undo would lose that.')+' Nothing was undone.');
+ e.clash=true;return e;
+}
 /* undo of every op, in reverse. Each undo is safe to repeat and safe for steps that never ran.
    Every step is tried even when one fails. The result is how many failed, so a half-undone change keeps its journal. */
 function rollbackOps(ops){var back=revUndos(ops).filter(Boolean),bad=0;
