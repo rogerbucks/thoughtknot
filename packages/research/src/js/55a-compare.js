@@ -1,5 +1,5 @@
 /* ---------- Matrix view, part 2: the comparison grid, and the view itself (spec/38) ---------- */
-var CMP_MAX = 12;
+var CMP_COLS = 24; // how many things are drawn at once; the rest follow as the table is scrolled sideways
 function cmpKinds(rows) {
   var k = {};
   rows.forEach(function (r) {
@@ -83,6 +83,27 @@ function cmpEdit(r, fd) {
     },
   );
 }
+function cmpCell(r, fd, common) {
+  var t = cmpText(fd.get(r)),
+    differs = common != null && t !== common;
+  return h(
+    'td',
+    { class: differs ? 'cmp-diff' : null, 'data-id': r.ref.id },
+    h(
+      'button',
+      {
+        type: 'button',
+        class: 'cmp-cell',
+        'aria-label': fd.label + ' of ' + r.title + ': ' + t + (differs ? ', differs' : '') + '. Edit.',
+        onclick: function () {
+          cmpEdit(r, fd);
+        },
+      },
+      t,
+      differs ? h('span', { class: 'cmp-mark', text: ' \u2260' }) : null,
+    ),
+  );
+}
 function cmpGrid(rows, rc, key) {
   var kinds = cmpKinds(rows).filter(function (k) {
       return cmpFields(
@@ -92,11 +113,9 @@ function cmpGrid(rows, rc, key) {
       ).length;
     }),
     kind = kinds.indexOf(rc.kind) >= 0 ? rc.kind : kinds[0],
-    things = rows
-      .filter(function (r) {
-        return r.kind === kind;
-      })
-      .slice(0, CMP_MAX),
+    things = rows.filter(function (r) {
+      return r.kind === kind;
+    }),
     fields = cmpFields(things),
     only = !!rc.diff,
     shown = fields.filter(function (fd) {
@@ -113,47 +132,37 @@ function cmpGrid(rows, rc, key) {
   ks.addEventListener('change', function () {
     setViewRecipe(key, 'matrix', { kind: ks.value });
   });
-  var head = h(
-    'tr',
-    null,
-    h('th', { text: 'Field' }),
-    things.map(function (r) {
-      return h('th', { 'data-id': r.ref.id, text: trunc(r.title, 30) });
+  var top = function (r) {
+    return h('th', { 'data-id': r.ref.id, text: trunc(r.title, 30) });
+  };
+  /* every row uses the same key, so all rows and the head grow together */
+  var cols = 'cmp:' + key + ':' + kind,
+    head = h('tr', null, h('th', { text: 'Field' })),
+    trs = shown.map(function (fd) {
+      return h('tr', { 'data-field': fd.key }, h('th', { text: fd.label }));
     }),
-  );
-  var body = shown.map(function (fd) {
-    var common = cmpCommon(things, fd);
-    return h(
-      'tr',
-      { 'data-field': fd.key },
-      h('th', { text: fd.label }),
-      things.map(function (r) {
-        var t = cmpText(fd.get(r)),
-          differs = common != null && t !== common;
-        return h(
-          'td',
-          { class: differs ? 'cmp-diff' : null, 'data-id': r.ref.id },
-          h(
-            'button',
-            {
-              type: 'button',
-              class: 'cmp-cell',
-              'aria-label': fd.label + ' of ' + r.title + ': ' + t + (differs ? ', differs' : '') + '. Edit.',
-              onclick: function () {
-                cmpEdit(r, fd);
-              },
-            },
-            t,
-            differs ? h('span', { class: 'cmp-mark', text: ' \u2260' }) : null,
-          ),
-        );
-      }),
-    );
-  });
-  var more =
-    rows.filter(function (r) {
-      return r.kind === kind;
-    }).length - things.length;
+    commons = shown.map(function (fd) {
+      return cmpCommon(things, fd);
+    }),
+    n = 0,
+    end = h('th'),
+    more = function (to) {
+      var next = things.slice(n, to);
+      head.append.apply(head, next.map(top));
+      trs.forEach(function (tr, i) {
+        next.forEach(function (r) {
+          tr.append(cmpCell(r, shown[i], commons[i]));
+        });
+      });
+      n = to;
+      GROWN[cols] = to;
+      if (n < things.length) head.append(end);
+      return n < things.length;
+    };
+  if (more(GROWN[cols] || CMP_COLS))
+    growEnd(end, 0, function () {
+      return more(n + CMP_COLS);
+    });
   return h(
     'div',
     null,
@@ -174,12 +183,12 @@ function cmpGrid(rows, rc, key) {
         'Only rows that differ',
       ),
     ),
-    h('div', { class: 'scroll' }, h('table', { class: 'cmp' }, h('thead', null, head), h('tbody', null, body))),
+    h('div', { class: 'scroll' }, h('table', { class: 'cmp' }, h('thead', null, head), h('tbody', null, trs))),
     h('p', {
       class: 'small mute',
       text:
-        '\u2260 marks a value that differs from the most common one in its row.' +
-        (more > 0 ? ' Showing the first ' + CMP_MAX + '; ' + more + ' more are left out.' : ''),
+        nOf(things.length, 'thing', 'things') +
+        ' side by side. \u2260 marks a value that differs from the most common one in its row.',
     }),
   );
 }

@@ -71,7 +71,7 @@ function orRow(x,acts){
 function orGroup(title,hint,list,open,tools){
  return sec(title+' ('+list.length+')',h('p',{class:'sowhat',text:hint}),list.length?h('div',null,
   h('div',{class:'frow'},btn('Pick all',function(){list.forEach(function(x){ORPH.pick[x.k+'|'+x.o.id]=x});render()}),btn('Pick none',function(){list.forEach(function(x){delete ORPH.pick[x.k+'|'+x.o.id]});render()}),tools),
-  h('ul',{class:'navl orlist'},list.slice(0,300).map(function(x){return orRow(x,{open:open&&function(){open(x)}})})),list.length>300?h('p',{class:'small mute',text:'Showing the first 300.'}):null):h('p',{class:'empty',text:'None.'}));
+  h('ul',{class:'navl orlist'},growList('orphans:'+title,list,function(x){return orRow(x,{open:open&&function(){open(x)}})}))):h('p',{class:'empty',text:'None.'}));
 }
 function orPicked(list){return list.filter(function(x){return ORPH.pick[x.k+'|'+x.o.id]})}
 regView('orphans',{label:'Orphans'});

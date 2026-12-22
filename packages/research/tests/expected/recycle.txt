@@ -4,7 +4,7 @@ list "Version history: NIST CSFCloseThe newest 50 versions are kept. Pick two to
 compare {"rows":["owner"],"del":["NIST,","US"],"ins":["National","Institute"]}
 restored NIST, US [[4,"Restore version 2","owner","NIST, US"]]
 bin [["items","i1","Delete"],["relations","r1","Delete"]] batches 1
-view "NIST CSF and 1 moreWHEN · You · Delete · in Test topic · kept 30 more daysRestoreDelete for good"
+view "NIST CSF (2 records)What it holdsNIST CSFmaps toWHEN · You · Delete · in Test topic · kept 30 more daysRestoreDelete for good"
 back ["NIST, US","maps to",0]
 gone [] []
 journaled {"kept":[["i2","Delete test"]],"back":true,"left":0}

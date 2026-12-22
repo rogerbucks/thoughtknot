@@ -1,4 +1,4 @@
-- A suggested link shows both items, their links and why it is suggested, and "and 2 more" opens the rest
+- A suggested link shows both items, all their links and why it is suggested
 - Claude gets both sides when the link is discussed
 - A reason keeps its words through a redraw, and is kept with the answer as a decided decision
 - An answer without a reason works and keeps nothing extra, and one that fails to save keeps the words
