@@ -1,15 +1,15 @@
 ---
-covers: "What a note holds besides its words: more text, recordings with their sound and times, pictures, files and PDF pages."
+covers: "What a note holds besides its words: more text, recordings with their sound and times, pictures, sketches, files and PDF pages."
 ---
 
 # 47. The pieces of a note
 
-A note is its words, and any number of pieces under them. A piece is typed text, a recording, a picture or a file.
-**Planned:** a sketch is one more kind.
+A note is its words, and any number of pieces under them. A piece is typed text, a recording, a picture, a sketch
+or a file.
 
 ## The list
 
-- **Adding.** Buttons under the pieces add them: Type, Talk, Photo or file, and Timeline. A piece goes in at once. Nothing asks for
+- **Adding.** Buttons under the pieces add them: Type, Talk, Photo or file, Timeline and Sketch. A piece goes in at once. Nothing asks for
   details first.
 - **Editing.** Every piece is edited where it is. A click outside saves it. Escape puts the old words back.
 - **Order.** Each piece has Move up, Move down and Take out. A piece taken out comes back where it was with Undo.
@@ -63,6 +63,19 @@ A note is its words, and any number of pieces under them. A piece is typed text,
   does the same. "No timeline" unties it. Each change has an Undo.
 - **Must: a replay changes nothing.** It only marks and fades what is on screen.
 
+## Sketching
+
+- **Sketch** opens a place to draw, right there in the note. It is kept once it has a stroke.
+- **Its tools** are a pen, a highlighter, an eraser, five colours and Undo. Colour, size and pen style are the ones the
+  canvas uses. The eraser takes away only what it touches.
+- **Taller** gives more room. **Done** puts the tools away, so a finger scrolls the note again. Draw brings them back.
+- **Any size.** Points are kept as parts of the width, so a sketch looks the same on a phone and in the Document view.
+- **Replay.** Each stroke keeps when it was drawn, and its second in a timeline that is running. A replay draws the
+  sketch again in that order.
+- **Claude can look.** Filling in the details sends Claude the sketch as a picture, only when asked.
+- **Two people at once.** A save changes only the strokes drawn or rubbed here, so the other person's stay.
+- **Limits.** A sketch holds up to 200 strokes and 20,000 points.
+
 ## Pictures and files
 
 - **Adding.** Files are chosen, pasted or dropped, up to ten at once, as one change with one Undo. A file that cannot be
@@ -90,7 +103,7 @@ A note is its words, and any number of pieces under them. A piece is typed text,
 - **Claude fills them in only when asked.** What it writes is marked not checked. It never changes what a person wrote. A
   description says when its piece has changed since.
 - **Find.** A search inside the note marks the pieces that hold the words, in their text or in their details.
-- **Summarise.** Claude writes one more text piece from all the others, marked not checked. It changes nothing else.
+- **Summarise** sits above the pieces, beside Find. A long note has it before any piece is added. Claude writes one more text piece from all the others, marked not checked. It changes nothing else.
 
 ## Where the words are read
 
@@ -109,6 +122,7 @@ each piece: a recording has a length and a list of phrases, and each phrase has 
 | Recording | When it was made, its length, its phrases with their times, when a person checked the words, and where its sound is |
 | Timeline  | When it was started and its length                                                                                  |
 | Picture   | Its stored file, name, size and description                                                                         |
+| Sketch    | Its height, and its strokes with their colour, width, points and times                                              |
 | File      | The document it points at or its stored file, its name, and how it shows                                            |
 
 Any piece can also hold its details, and its time: which timeline, and the second in it.

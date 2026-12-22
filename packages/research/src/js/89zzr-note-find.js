@@ -208,15 +208,25 @@ function pzTop(id) {
       else pzFindOpen(id);
     },
   });
+  var sum = ibtn({
+    icon: 'ask',
+    label: 'Summarise',
+    id: 'tkPzSum',
+    onclick: function () {
+      pzSummarise(id);
+    },
+  });
   var el = h(
     'div',
     { class: 'tk-pztop' },
     h('span', { class: 'tk-pztopname', text: 'What Claude reads about each piece' }),
     find,
     details,
+    sum,
     fill,
   );
   el.fill = fill;
+  el.pieces = [find, details];
   return el;
 }
 (function () {
@@ -260,23 +270,15 @@ function pzTop(id) {
   pzDraw = function () {
     var r = drawn.apply(this, arguments);
     if (!PZ.el || !PZ.top || NP.id !== PZ.id) return r;
-    PZ.top.hidden = !pzBody(PZ.id).length;
+    var none = !pzBody(PZ.id).length;
+    /* a long note can be summarised before it has any pieces */
+    PZ.top.hidden = none && str(cvRec(PZ.id).text).length < PZD.long;
+    PZ.top.pieces.forEach(function (el) {
+      el.hidden = none;
+    });
     PZ.top.classList.toggle('on', PZD.on);
     PZ.top.fill.hidden = !PZD.on || !S.sample || !npCanEdit();
     pzFindShow(PZ.id);
     return r;
-  };
-  var adds = pzAdds;
-  pzAdds = function (id) {
-    return adds.apply(this, arguments).concat([
-      {
-        id: 'tkPzSum',
-        icon: 'ask',
-        label: 'Summarise',
-        run: function () {
-          pzSummarise(id);
-        },
-      },
-    ]);
   };
 })();

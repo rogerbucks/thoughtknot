@@ -1,0 +1,5 @@
+- Sketch opens ready to draw, and is kept only once it has a stroke
+- Pen, highlighter and eraser, with Undo; quick strokes are all kept, and one drawn elsewhere meanwhile stays
+- A stroke drawn while the note listens keeps the time
+- The sketch shows in the Document view and goes along with a copy of the note
+- The same with a finger on a phone, where Done lets the note scroll again

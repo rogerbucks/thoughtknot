@@ -6,12 +6,19 @@ ICONS.play = 'M8 5v14l11-7z';
 ICONS.pause = 'M8 5v14M16 5v14';
 ICONS.clock = 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3 2';
 
+/* the moments of a timeline at which a piece, or a stroke of a sketch, was added */
+function tlCues(body, bid) {
+  var list = [];
+  body.forEach(function (b) {
+    [b].concat(b.t === 'sketch' ? b.s : []).forEach(function (x) {
+      if (x.cue && x.cue.tl === bid) list.push(x.cue.t);
+    });
+  });
+  return list;
+}
 function tlEnd(b) {
   var last = b.p.length ? b.p[b.p.length - 1].t : 0;
-  var cues = pzBody(PZ.id).map(function (x) {
-    return x.cue && x.cue.tl === b.id ? x.cue.t : 0;
-  });
-  return Math.max.apply(null, [b.secs || 0, last, b.a ? b.a.off + b.a.secs : 0].concat(cues));
+  return Math.max.apply(null, [b.secs || 0, last, b.a ? b.a.off + b.a.secs : 0].concat(tlCues(pzBody(PZ.id), b.id)));
 }
 /* the phrase being said at a time: the last one that has begun */
 function tlPhrase(b, t) {
@@ -44,6 +51,10 @@ function tlShow() {
     var mine = !!v && b.cue && b.cue.tl === TL.bid;
     row.el.classList.toggle('tk-tllater', !!mine && b.cue.t > TL.t + 0.05);
     row.el.classList.toggle('tk-tlnow', !!mine && b.id === cur);
+    if (row.v.later)
+      row.v.later(function (x) {
+        return !!v && x.cue && x.cue.tl === TL.bid && x.cue.t > TL.t + 0.05;
+      });
     if (b.t !== 'voice' || !row.v.line) return;
     var on = b.id === TL.bid,
       k = on ? tlPhrase(b, TL.t) : -1;
