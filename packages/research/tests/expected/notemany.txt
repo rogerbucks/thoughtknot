@@ -1,0 +1,21 @@
+added to a second page true home stays c1
+says Added "Shared note". It is the same note, not a copy.
+placements pl-p1-b, pl-p2-b
+undone: home c1 300,200 "Shared note" | also nowhere | placed nowhere
+a drag moves it here only 300,200
+Document shows it b, a, i1
+its home shows the new words true
+the panel says On this canvas
+off its home, the other page keeps it: true places t1_c0_i1
+placements pl-p1-b
+undone t1_c0_b, t1_c0_i1
+Delete takes it off this page only: c1
+asks Delete "Shared and edited" from the 2 canvases it is on, with its links?
+deleted: gone | also nowhere | placed nowhere
+undone pl-p1-b, pl-p2-b
+orphans none
+a shared page takes the note along boardels/b, layout/t1_c0_b, placements/pl-p1-b, provenance/boardels~b
+splitting off the other page moves nothing, drops lay t1_c0_b
+splitting off its home page moves els b, drops lay t1_c0_b
+deleting its home canvas set boardels/b, del layout/t1_c0_b, del containers/c1
+errors none

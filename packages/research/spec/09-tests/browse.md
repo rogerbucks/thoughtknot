@@ -1,0 +1,9 @@
+- the panel is closed at first; the rail, B, Tools, the phone menu and the command palette open it, and a computer remembers it
+- it lists pages with their sub-pages, and elements by kind with where each one is
+- an element with parts opens to show them, in their order
+- the + puts an existing item on this canvas as one record, with Undo, and the item itself does not change
+- a drag from the list puts the item where it is dropped, and Escape during the drag adds nothing
+- picking a name goes to its page and brings the element into view
+- the search needs every word, and Escape empties it, then closes the panel
+- the + beside a page adds a page inside it
+- on a phone the canvas stays in view above the panel, and nothing scrolls sideways
