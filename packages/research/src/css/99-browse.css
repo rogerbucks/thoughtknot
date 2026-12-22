@@ -297,3 +297,57 @@ body.ui2 :is(.tk-i-browse, .tk-i-document) {
   margin: 0;
   font-size: var(--tk-t1);
 }
+/* several at once */
+#tkBrPick[aria-pressed='true'],
+.tk-brrow.tk-brpicked {
+  background: var(--tk-sel);
+}
+.tk-brrow .tk-brname[aria-pressed] {
+  position: relative;
+  padding-left: 32px;
+}
+.tk-brname[aria-pressed]::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -9px;
+  border: 2px solid var(--tk-mute);
+  border-radius: 4px;
+}
+.tk-brname[aria-pressed='true']::before {
+  border-color: var(--tk-accent);
+  background: var(--tk-accent);
+}
+.tk-brname[aria-pressed='true']::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  width: 4px;
+  height: 8px;
+  margin-top: -6px;
+  border: solid var(--tk-surface);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.tk-brbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--tk-border);
+}
+.tk-brbar[hidden] {
+  display: none;
+}
+.tk-brbar span {
+  flex: 1 0 100%;
+  font-weight: 600;
+}
+body.tk-phone .tk-brbar .btn {
+  min-height: 44px;
+}
