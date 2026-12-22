@@ -369,7 +369,7 @@ if (window.__calls && window.__store)
     show: setPmode,
     gallery: smGallery,
     rec: function (id) {
-      return (itemById(id) ? tplRec('items', itemById(id)) : tplRec('els', cvRec(id))).d;
+      return (recNow('items', id) ? tplRec('items', recNow('items', id)) : tplRec('els', recNow('boardels', id))).d;
     },
     held: function (id) {
       return vpHeldRec('templates', recNow('templates', id), vpHeldIds());

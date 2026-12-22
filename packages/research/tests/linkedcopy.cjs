@@ -67,17 +67,23 @@ const fs = require('fs');
   const state = (id) => p.evaluate((x) => __copies.state(x), id);
   const menu = async (id, word) => {
     await p.keyboard.press('Escape');
-    const at = await p.$eval('#view .drag[data-id="' + id + '"] > rect', (e) => {
-      const r = e.getBoundingClientRect();
-      return [r.left + r.width / 2, r.top + r.height / 2];
-    });
-    // a click on a picked note puts its menu away, so a second one brings it back
-    for (let n = 0; n < 3 && !(await p.$('#tkElMenu')); n++) {
-      await p.mouse.click(...at);
+    // pick the note, then More actions, then the action. A drawing in between puts a menu away, so each step looks again.
+    for (let n = 0; n < 40; n++) {
+      const at = await p.evaluate(
+        ([i, w]) => {
+          const go = document.querySelector('#tkStrip [aria-label^="' + w + '"]'),
+            more = document.querySelector('#tkElMenu [aria-label="More actions"]');
+          if (go || more) return (go || more).click() || (go ? 'done' : 'more');
+          const r = document.querySelector('#view .drag[data-id="' + i + '"] > rect').getBoundingClientRect();
+          return [r.left + r.width / 2, r.top + r.height / 2];
+        },
+        [id, word],
+      );
+      if (at === 'done') return;
+      if (at !== 'more') await p.mouse.click(...at);
       await settle(p);
     }
-    await p.click('#tkElMenu [aria-label="More actions"]');
-    await p.click('#tkStrip [aria-label^="' + word + '"]');
+    throw new Error('no action ' + word);
   };
   const text = (id) => p.evaluate((x) => __store.boardels[x].text, id);
   const note = (id) => p.evaluate((x) => __store.boardels[x], id);
