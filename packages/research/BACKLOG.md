@@ -104,9 +104,9 @@ The owner asked on 20 Dec 2026 for these to be first-class kinds used in researc
 - Each kind has a concept in the vocabulary library, so its meaning can be mapped across vocabularies.
 - Built with the ontology rules (module 75).
 
-### Vocabulary health check (first part built)
+### Vocabulary health check (built)
 
-The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in module 75b (spec/25): missing terms, one word with several meanings, near-duplicates and the rising share of Other. Still to build: overcrowded or empty categories, overused "related", crosswalk coverage, and searches that find nothing.
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in modules 75b and 75c (spec/25), except that a superseded source still shows only in Upgrades waiting.
 
 | Signal | Suggestion |
 | --- | --- |
