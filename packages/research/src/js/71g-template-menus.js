@@ -46,6 +46,17 @@ ctxAction({
   },
 });
 ctxAction({
+  id: 'tpl.ws',
+  group: 'c',
+  label: 'Save workspace as a template\u2026',
+  when: function (t) {
+    return t.kind === 'navws' && wtCan(topicOf(t.id));
+  },
+  run: function (t) {
+    wtAskName(topicOf(t.id));
+  },
+});
+ctxAction({
   id: 'tpl.page',
   group: 'a',
   label: 'New page from a template\u2026',

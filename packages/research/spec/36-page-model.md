@@ -59,6 +59,13 @@ the interface. Stored field names may keep their old spelling behind the new wor
   table adds a totals row as its footer: number columns add up and percent columns average.
 - **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.
   Using one makes fresh copies with new ids, as one change with Undo. Every copied item starts not checked.
+- **Workspace templates.** A whole workspace can be saved as a template, from its menu in the side bar or from the
+  command list. It keeps the pages, sections, notes, elements, relationships and lists, with the workspace's own
+  rules and kinds. To-dos, decisions, questions, sources and comments stay behind.
+- **Start from.** New workspace offers nothing, a ready-made start, or a saved workspace or page template. The ready-made
+  starts are Compare options and decide, Research a question, and Plan a project. The new workspace arrives as one
+  change with Undo. Every element in it starts not checked, and relationships start as my link. A template from
+  client work makes a workspace for the same client. A template made in a workspace someone else shared is not offered.
 - **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
