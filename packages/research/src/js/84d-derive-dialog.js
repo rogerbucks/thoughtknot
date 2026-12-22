@@ -31,6 +31,49 @@ function derChoices(used) {
     return g[1].length;
   });
 }
+/* one chosen source, with the button that takes it off the list */
+function derSrcRow(s, remove) {
+  return h(
+    'li',
+    { 'data-src': s },
+    h('span', { text: derName(s, 80) }),
+    h('button', {
+      type: 'button',
+      class: 'btn ghost small',
+      style: 'min-width:44px;min-height:44px',
+      'aria-label': 'Remove ' + derName(s, 80),
+      text: '\u00d7',
+      onclick: remove,
+    }),
+  );
+}
+function derOptions(used) {
+  var first = used.length ? 'Add another source\u2026' : 'Choose a source\u2026';
+  return [h('option', { value: '', text: first })].concat(
+    derChoices(used).map(function (g) {
+      return h(
+        'optgroup',
+        { label: g[0] },
+        g[1].map(function (x) {
+          return h('option', { value: x[0], text: x[1] });
+        }),
+      );
+    }),
+  );
+}
+/* the notes already made from this one source */
+function derMade(s) {
+  var made = derKids(s);
+  if (!made.length) return [];
+  var row = function (n) {
+    var open = function (e) {
+      e.preventDefault();
+      derBack(n.id);
+    };
+    return h('li', null, h('a', { href: '#', text: trunc(n.text, 80), onclick: open }), ' ', derPill(derStatus(n)));
+  };
+  return [h('h3', { text: 'Already made from this' }), h('ul', null, made.map(row))];
+}
 /* Derive a note from the sources in ids. cid is the canvas it was asked from, if any. */
 function deriveForm(ids, cid) {
   ids = ids.slice();
@@ -45,68 +88,15 @@ function deriveForm(ids, cid) {
     list.replaceChildren.apply(
       list,
       ids.map(function (s, i) {
-        return h(
-          'li',
-          { 'data-src': s },
-          h('span', { text: derName(s, 80) }),
-          h('button', {
-            type: 'button',
-            class: 'btn ghost small',
-            style: 'min-width:44px;min-height:44px',
-            'aria-label': 'Remove ' + derName(s, 80),
-            text: '\u00d7',
-            onclick: function () {
-              ids.splice(i, 1);
-              paint();
-              add.focus();
-            },
-          }),
-        );
+        return derSrcRow(s, function () {
+          ids.splice(i, 1);
+          paint();
+          add.focus();
+        });
       }),
     );
-    add.replaceChildren.apply(
-      add,
-      [h('option', { value: '', text: ids.length ? 'Add another source\u2026' : 'Choose a source\u2026' })].concat(
-        derChoices(ids).map(function (g) {
-          return h(
-            'optgroup',
-            { label: g[0] },
-            g[1].map(function (x) {
-              return h('option', { value: x[0], text: x[1] });
-            }),
-          );
-        }),
-      ),
-    );
-    var made = ids.length === 1 ? derKids(ids[0]) : [];
-    kids.replaceChildren.apply(
-      kids,
-      made.length
-        ? [
-            h('h3', { text: 'Already made from this' }),
-            h(
-              'ul',
-              null,
-              made.map(function (n) {
-                return h(
-                  'li',
-                  null,
-                  h('a', {
-                    href: '#',
-                    text: trunc(n.text, 80),
-                    onclick: function (e) {
-                      e.preventDefault();
-                      derBack(n.id);
-                    },
-                  }),
-                  ' ',
-                  derPill(derStatus(n)),
-                );
-              }),
-            ),
-          ]
-        : [],
-    );
+    add.replaceChildren.apply(add, derOptions(ids));
+    kids.replaceChildren.apply(kids, ids.length === 1 ? derMade(ids[0]) : []);
     msg.textContent = '';
     go_.disabled = !ids.length;
   };
