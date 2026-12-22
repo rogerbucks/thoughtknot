@@ -58,9 +58,9 @@ function vpClear(list){if(!SH.owner)return Promise.reject(new Error('Only the ap
  return opsRun(ops,'Cleared '+list.length+' from Obsidian for sharing')}
 function vpSection(){var held=I.filter(function(i){return i.topic===T.id&&vpHeld(i)});
  return sec('From Obsidian: kept inside',h('p',{class:'sowhat',text:'What came from your vault is never shared, exported or copied out until you clear it. Public information you add yourself has no such limit.'}),
-  held.length?h('div',null,tbl(['Item','Came in',''],held.map(function(i){var o=i.obsidian||{};return h('tr',{'data-id':i.id},td(h('b',{text:i.name})),
+  held.length?h('div',null,tbl(['Item','Came in',''],held.map(function(i){var o=i.obsidian||{};return h('tr',{'data-id':i.id},td(ctxItem(i)),
    td(o.at?'Vault read, '+new Date(o.at).toLocaleDateString()+((o.fields||[]).length?': '+o.fields.join(', '):''):'Imported from a vault'),
-   td(SH.owner?btn('Allow sharing',guard(function(){return vpClear([i])})):h('span',{class:'small mute',text:'Only the owner can clear it'})))})),
+   td(SH.owner?h('div',{class:'acts'},btn('Allow sharing',guard(function(){return vpClear([i])})),talkBtn(function(){return {key:'share'+i.id,title:'Allow sharing of '+i.name+'?',items:[i],held:true,choices:[{label:'Allow sharing',run:guard(function(){return vpClear([i])})},{label:'Keep it inside',run:function(){}}]}})):h('span',{class:'small mute',text:'Only the owner can clear it'})))})),
    SH.owner&&held.length>1?h('div',{class:'row'},btn('Allow sharing for all '+held.length,guard(function(){return vpClear(held)}))):null):h('p',{class:'empty',text:'Nothing from Obsidian is held back here.'}))}
 var vpFeeds=VIEWS.feeds;
 VIEWS.feeds=function(){var root=vpFeeds.apply(this,arguments);if(T&&root&&root.append)root.append(vpSection());return root};

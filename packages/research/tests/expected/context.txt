@@ -1,0 +1,21 @@
+suggested link Vendor policy Not checked document · Risk team Rules for cloud vendors 5 links references Annex One references Annex Two references Annex Three and 2 more Data residency My link document Where cloud data is kept No links yet. Why it is suggested: Separate parts of the map that share: cloud. Ask as a questionLink themTurn downDiscuss Add your reason (optional)
+more links [ 'references Annex Four', 'references Annex Five' ]
+Claude gets both sides true
+typing goes on after a redraw Different laws apply
+turned down 0 / kept Vendor policy ↔ Data residency / Turn down / Different laws apply / decided / Why it was suggested: Separate parts of the map that share: cloud. / a1+a2
+proposal shows [ 'Vendor policy' ]
+accepted without a reason 0 / kept 1
+failed It is new / kept 1
+held stays out true 1
+finding shows [ 'Data residency' ]
+kept 2
+read later [ 'No date', 'Vendor policy ↔ Data residency' ]
+changed true
+reason as a question true
+the review reads them apart 0 / true
+Claude learns true
+clash true true
+confirm shows [ 'Vendor policy' ]
+still asks Tick the box once you have checked the source. / not checked
+phone true,true
+errors none

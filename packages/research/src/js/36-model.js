@@ -117,6 +117,7 @@ function decForm(d){
   return put('decisions',d?d.id:uid(),o);
  });
 }
+function decFacts(d){return (d.options||[]).map(function(o){return o.text+'. For: '+(o.pro||'none given')+'. Against: '+(o.con||'none given')})}
 function decideForm(d,at){
  openForm('Decide: '+trunc(d.question,60),[
   {id:'chosen',label:'Chosen option',type:'select',options:(d.options||[]).map(function(o,i){return [String(i),o.text]}),value:at!=null?String(at):(d.chosen!=null?String(d.chosen):'0')},
@@ -125,24 +126,27 @@ function decideForm(d,at){
   if(!v.why)throw new Error('Say why.');
   return patch('decisions',d.id,{chosen:parseInt(v.chosen,10),why:v.why,effects:v.effects,status:'decided',decidedBy:S.me||'',decidedAt:today()});
  });
+ formContext(h('div',null,h('p',{text:d.question}),d.context?h('p',{class:'small mute',text:d.context}):null,h('ul',{class:'small ctx-links'},decFacts(d).map(function(x){return h('li',{text:x})}))),{details:[d.question,d.context||''].concat(decFacts(d))});
 }
 regView('decisions',{label:'Decisions',rank:60});
 VIEWS.decisions=function(){
  if(!T)return noTopic();
- var ds=decsHere(),open=ds.filter(function(d){return d.status==='open'});
+ var all=decsHere(),ds=all.filter(function(d){return !isAnswered(d)}),said=all.filter(isAnswered),open=ds.filter(function(d){return d.status==='open'});
  var root=h('div',{class:'stack'});
  root.append(sec('Decisions',h('p',{class:'sowhat',text:ds.length?(open.length+' open, '+(ds.length-open.length)+' decided. Each one keeps the options, the arguments and why one was chosen.'):'No decisions yet. Record one when a choice changes what the canvas says or how it is built.'}),
   h('div',{class:'row'},btn('Record a decision',function(){decForm()}))));
- ds.forEach(function(d){
-  root.append(h('section',{class:'card dec','data-id':d.id},
+ var box=h('details',{class:'stack',id:'decSaid',open:S.decSaid?true:null,ontoggle:function(){S.decSaid=box.open}},h('summary',{text:'Suggestions you answered with a reason ('+said.length+')'}));
+ ds.concat(said).forEach(function(d){
+  (isAnswered(d)?box:root).append(h('section',{class:'card dec','data-id':d.id},
    h('div',{class:'row'},h('h3',{text:d.question}),h('span',{class:'sp'}),d.status==='decided'?h('span',{class:'pill ok',text:'Decided'+(d.decidedAt?' '+d.decidedAt:'')}):(d.status==='superseded'?h('span',{class:'pill neu',text:'Superseded'}):h('span',{class:'pill todo',text:'Open'})),d.by==='claude'?h('span',{class:'pill gov',text:'proposed by Claude'}):null),
    d.context?h('p',{class:'small mute',text:d.context}):null,
    tbl(['Option','For','Against'],(d.options||[]).map(function(o,i){return h('tr',{class:d.chosen===i&&d.status==='decided'?'chosen':''},td(h('b',{text:(d.chosen===i&&d.status==='decided'?'\u2713 ':'')+o.text})),td(o.pro||'\u2013'),td(o.con||'\u2013'))})),
    d.status==='decided'?h('p',null,h('b',{text:'Why: '}),d.why):null,d.effects?h('p',{class:'small'},h('b',{text:'What follows: '}),d.effects):null,
-   h('div',{class:'acts'},d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:(d.options||[]).map(function(o){return o.text+'. For: '+(o.pro||'none given')+'. Against: '+(o.con||'none given')}),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
+   h('div',{class:'acts'},isAnswered(d)?btn('Edit the reason',function(){sayEdit(d)}):d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:decFacts(d),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,isAnswered(d)?sayAsk(d):btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
     d.status==='decided'?btn('Mark superseded',guard(function(){return patch('decisions',d.id,{status:'superseded'})})):null,
     btn('Delete',function(){askConfirm('Delete decision','Delete this decision record? The rationale goes with it.','Delete',function(){return del('decisions',d.id)})},'danger'))));
  });
+ if(said.length)root.append(box);
  return root;
 };
 function decisionTool(){return {name:'add_decision',description:'Propose an open decision record: the question, at least two options with arguments for and against, and context. Only the person can decide it.',inputSchema:{type:'object',properties:{question:{type:'string'},context:{type:'string'},options:{type:'array',items:{type:'object',properties:{text:{type:'string'},for:{type:'string'},against:{type:'string'}},required:['text']}}},required:['question','options']},execute:function(a){

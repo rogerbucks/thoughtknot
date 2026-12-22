@@ -40,10 +40,12 @@ function dupPlan(p){return opsRun([opNew('plans',T.id,uid(),{topic:T.id,pri:'Med
 function extractSec(){if(XT.busy)return sec('Extracting',h('p',{class:'mute',text:'Claude is reading '+(XT.src&&(XT.src.title||XT.src.url))+'.'}));if(!XT.rows.length)return null;
  return sec('Found in '+trunc(XT.src.title||XT.src.url,80),h('p',{class:'sowhat',text:'Tick what to keep. A match adds the name to the element you have; it never makes a copy.'}),
   h('ul',{class:'extract'},XT.rows.map(function(e){var c=h('input',{type:'checkbox','aria-label':'Keep '+e.name});c.checked=e.pick;c.onchange=function(){e.pick=c.checked};var it=e.match&&itemById(e.match);
-   return h('li',{'data-match':it?'1':'0'},h('label',{class:'chk'},c,h('b',{text:e.name})),h('span',{class:'small mute',text:' '+e.kind+(e.code?' \u00b7 '+e.code:'')+(it?' \u00b7 already here as '+nameCode(it):' \u00b7 new')}),e.quote?h('div',{class:'small',text:'\u201c'+e.quote+'\u201d'}):null)})),
-  h('div',{class:'row'},btn('Keep ticked',guard(keepExtract),'primary'),btn('Discard',function(){XT.rows=[];XT.src=null;render()})))}
+   return h('li',{'data-match':it?'1':'0'},h('label',{class:'chk'},c,h('b',{text:e.name})),h('span',{class:'small mute',text:' '+e.kind+(e.code?' \u00b7 '+e.code:'')+(it?' \u00b7 already here as '+nameCode(it):' \u00b7 new')}),e.definition?h('div',{class:'small',text:e.definition}):null,e.quote?h('div',{class:'small',text:'\u201c'+e.quote+'\u201d'}):null,it?ctxRow([it]):null)})),
+  h('div',{class:'row'},talkActs([{label:'Keep ticked',run:guard(keepExtract),cls:'primary'},{label:'Discard',run:function(){XT.rows=[];XT.src=null;render()}}],extractTalk)))}
+function extractTalk(){return {key:'xt'+XT.src.id,title:'Which of these to keep?',about:'Found in '+(XT.src.title||XT.src.url)+'. Not checked',items:XT.rows.map(function(e){return itemById(e.match)}).filter(Boolean),
+ details:XT.rows.map(function(e){var it=itemById(e.match);return (e.pick?'Ticked: ':'Not ticked: ')+e.name+' ('+e.kind+'). '+e.definition+(it?' Already here as '+nameCode(it)+': '+(it.definition||'no definition'):' New here')})}}
 function dupSec(){var ps=dupPairs();if(!ps.length)return null;
- return sec('Possible duplicates',h('ul',{class:'dups'},ps.map(function(p){return h('li',null,h('span',{text:nameCode(p.a)+' and '+nameCode(p.b)+' share "'+p.why+'". '}),btn('Add to .Plan',guard(function(){return dupPlan(p)})),btn('Not the same',guard(function(){return notDup(p)})))})))}
+ return sec('Possible duplicates',h('ul',{class:'dups'},ps.map(function(p){return h('li',null,linkSuggestion({a:p.a,b:p.b,title:nameCode(p.a)+' and '+nameCode(p.b),why:'Both are called "'+p.why+'".',about:'These may be the same thing',acts:[{label:'Add to .Plan',run:function(){return dupPlan(p)}},{label:'Not the same',run:function(){return notDup(p)}}]}))})))}
 var xtRow=evRow;
 evRow=function(s){var tr=xtRow.apply(this,arguments),acts=tr.querySelector('.acts');if(acts)acts.append(h('button',{class:'btn small',type:'button',title:XT_SVC,text:'Extract',onclick:guard(function(){return extractFrom(s)})}));return tr};
 var xtView=VIEWS.evidence;

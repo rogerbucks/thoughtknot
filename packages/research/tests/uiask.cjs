@@ -179,15 +179,10 @@ const fs = require('fs');
   console.log('a colour from the grid', await p.$eval('#tkColNow', (e) => e.textContent));
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('#tkColours:popover-open'));
-  // Done offers to turn the sketch into notes and links, and Convert hands it to Claude's checked preview
+  // Done only puts the pen away: nothing asks about the sketch
   await p.click('#tkDrawDone');
-  await p.waitForSelector('#tkConvert');
-  console.log('Done asks', await p.$eval('dialog[open] h2, dialog[open] h3', (e) => e.textContent));
-  await p.click('#tkConvertBtn');
-  await p.waitForFunction(() =>
-    /Turn drawing into notes/.test((document.querySelector('dialog[open]') || {}).textContent || ''),
-  );
-  console.log('Convert opens the checked preview', true);
+  await p.waitForSelector('#tkDock #tkDockAsk');
+  console.log('Done asks nothing', await p.evaluate(() => !document.querySelector('dialog[open]')));
   console.log('the dock is back', await p.evaluate(() => !!document.querySelector('#tkDock #tkDockAsk')));
   await ctx.close();
 
