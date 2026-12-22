@@ -1,0 +1,6 @@
+while four are still saving: not ended yet
+one step failed: refused: write failed | left nothing | journals 0
+answer lost: refused: no answer | left nothing | journals 0
+deleted elsewhere: refused: write failed | left nothing | journals 0
+nothing failed: saved | left d1 d2 | journals 0
+errors none
