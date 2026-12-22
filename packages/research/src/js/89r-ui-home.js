@@ -108,7 +108,7 @@ function uiPicBox(b) {
         ? ' ' + ({ official: 'ok', 'my link': 'link' }[o.status] || 'todo')
         : '',
     rows = Math.max(1, Math.floor((b.h - 14) / 17));
-  return s(
+  var g = s(
     'g',
     { class: 'tk-pic' + st, transform: 'translate(' + b.x + ' ' + b.y + ')' },
     s('rect', { width: b.w, height: b.h, rx: 10 }),
@@ -116,6 +116,7 @@ function uiPicBox(b) {
       return s('text', { x: 12, y: 22 + i * 17, 'font-size': 13, 'font-weight': note ? 400 : 600 }, l);
     }),
   );
+  return note ? uiTint(g, o) : g;
 }
 /* the top left of the board, at a size its words can be read */
 function uiPreview(last) {
