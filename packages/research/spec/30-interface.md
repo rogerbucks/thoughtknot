@@ -77,7 +77,7 @@ The app has five jobs. Every other view is reached through search, the command p
 | Home       | The last board, then every workspace            | None                   |
 | Capture    | Inbox, scratch notes and voice capture          | Count of unfiled items |
 | Pages      | The pages and canvases of the current workspace | None                   |
-| Check      | The sharing gate: fixes first, passes collapsed | Count of fixes         |
+| Check      | "Ready to share?": fixes first, passes collapsed | Count of fixes         |
 | Ask Claude | A conversation about the workspace              | None                   |
 
 **Moved to search and the palette.**

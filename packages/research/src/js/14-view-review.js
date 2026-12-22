@@ -2,7 +2,7 @@ regView('review',{label:'Review',rank:50});
 VIEWS.review=function(){
  if(!T)return noTopic();
  var cs=checks(),root=h('div',{class:'stack'}),g=gate(),last=RV.slice().sort(function(a,b){return b.ts-a.ts})[0];
- root.append(sec('Gate checks',h('div',{class:'tiles'},cs.map(function(c){return h('div',{class:'tile '+(c.ok?'pass':(c.block?'fail':'warn'))},h('b',{text:(c.ok?'Pass \u00b7 ':(c.block?'Fix \u00b7 ':'Warn \u00b7 '))+c.title}),h('span',{class:'small',text:c.detail}))})),
+ root.append(sec('Ready to share?',h('div',{class:'tiles'},cs.map(function(c){return h('div',{class:'tile '+(c.ok?'pass':(c.block?'fail':'warn'))},h('b',{text:(c.ok?'Pass \u00b7 ':(c.block?'Fix \u00b7 ':'Warn \u00b7 '))+c.title}),h('span',{class:'small',text:c.detail}))})),
   h('p',{class:'sowhat',text:g.ready?'Every blocking check passes.':g.fails.length+' blocking check'+(g.fails.length>1?'s':'')+' failing.'})));
  var revs=(T.reviewers||[]);
  root.append(sec('Adversarial review',h('p',{text:'A separate reader that has not seen the work attacks it on the strongest tier. Every finding must carry a test that can be checked. Findings without one are listed as opinion.'}),
