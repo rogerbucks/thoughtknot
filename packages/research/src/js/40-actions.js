@@ -26,7 +26,7 @@ function showReport(){
  L.push('# '+T.name,'As of '+(T.asOf||'not set')+'. '+countLine()+'.','');
  var w=T.w5||{};['who','what','when','where','why','how'].forEach(function(k){if(w[k])L.push('- '+k[0].toUpperCase()+k.slice(1)+': '+w[k])});
  KINDS.forEach(function(k){var l=I.filter(function(i){return i.kind===k[0]});if(!l.length)return;L.push('','## '+k[1]);l.forEach(function(i){L.push('- '+(i.key?'\u2605 ':'')+nameCode(i)+' \u2014 '+[i.owner,i.version&&ver(i.version),i.asOf,i.status,i.own&&'my suggestion, not a standard',i.url].filter(Boolean).join(', '))})});
- if(R.length){L.push('','## Relationships');R.forEach(function(r){var a=itemById(r.from),b=itemById(r.to);if(a&&b)L.push('- '+a.name+' '+relLabel(r)+' '+b.name+' ('+r.status+')'+(r.why?' \u2013 '+r.why:''))})}
+ if(R.length){L.push('','## Relationships');R.forEach(function(r){var a=itemById(r.from),b=itemById(r.to);if(a&&b)L.push('- '+a.name+' '+relLabel(r)+' '+b.name+' ('+r.status+')'+(r.why?' \u2013 '+r.why:'')+({none:' [no direction]',both:' [both ways]',to:' [one way]'}[linkArrow(r)]||''))})}
  var fs=Q.filter(function(q){return q.state==='answered'});if(fs.length){L.push('','## Findings');fs.forEach(function(q){L.push('- '+q.text+' \u2014 '+((q.result||{}).finding||'')+' ['+(q.fstatus||'not checked')+']')})}
  if(SR.length){L.push('','## Sources');SR.forEach(function(x){L.push('- '+(x.title||x.url)+' '+x.url)})}
  var txt=L.join('\n'),ta=h('textarea',{rows:14,readonly:true});ta.value=txt;

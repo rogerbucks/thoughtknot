@@ -46,7 +46,7 @@ function writeFor(a,old){
  if(!S.sample)return Promise.reject(new Error('Claude is not available here.'));
  var sc=inScope(a),words={brief:120,standard:300,full:700}[a.detail]||300;
  var facts={items:sc.items.map(function(i){return {name:i.name,code:i.code,aka:akaList(i.aka),kind:i.kind,definition:i.definition||'',owner:i.owner,version:i.version,asOf:i.asOf,status:i.status,mySuggestion:!!i.own}}),
-  relationships:sc.rels.map(function(r){var x=itemById(r.from),y=itemById(r.to);return {from:x?x.name:'?',verb:relLabel(r),to:y?y.name:'?',status:r.status,why:r.why||''}})};
+  relationships:sc.rels.map(function(r){var x=itemById(r.from),y=itemById(r.to);return {from:x?x.name:'?',verb:relLabel(r),to:y?y.name:'?',status:r.status,why:r.why||'',reads:linkWords(r)}}),linkRule:LINK_RULE};
  var p='Write for this AUDIENCE: '+a.name+'. Detail: '+a.detail+' (at most '+words+' words). Tone and needs: '+(a.tone||'plain English')+'.\nTopic: '+T.name+'.\nRules: use only the facts below. Never call anything official unless its status is official. Mark anything not checked as "not checked" and anything my link as "unofficial". Names first, codes in brackets. No order words unless the facts define an order.\nFacts: '+JSON.stringify(facts)+'\nReturn ONLY JSON: {"title":"short title","text":"the writing, plain text with line breaks","why":"one sentence on what you chose to put first and why"}';
  return S.sample(p,{modelTier:'complex',cache:false}).then(function(res){
   var d=parseJson(res.text)||{};var text=str(d.text)||str(res.text);if(!text)throw new Error('Claude returned nothing.');
