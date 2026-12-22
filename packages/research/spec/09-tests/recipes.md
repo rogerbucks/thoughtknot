@@ -1,0 +1,7 @@
+- a page's view settings kept in this browser move into recipes, once, and workspace-wide settings stay in the browser
+- a view reads its page's recipe, and a second move adds nothing
+- changing a setting updates the recipe and keeps its other settings
+- the first setting for another page and view makes its recipe
+- a recipe must name its view, and its settings must be an object
+- deleting a page takes its recipes with it
+- no page errors.
