@@ -1,5 +1,5 @@
-// Drawing quickly (spec/14): no stroke is lost when the canvas is drawn again under the pen, while a save is still on
-// its way, or when a save fails the first time.
+// Drawing quickly (spec/14): no stroke is lost. The canvas is drawn again under the pen, a save is still on its way, or
+// a save fails the first time.
 const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 const path = require('path');
