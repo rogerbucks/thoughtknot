@@ -1,5 +1,5 @@
-// Which way a link points (spec/02): none, one way or both, set by a person, kept on relationships and canvas links, and
-// told to Claude in words.
+// Which way a link points (spec/02): none, one way or both, set by a person.
+// It is kept on relationships and canvas links, and told to Claude in words.
 const { chromium, out: OUT, settle, loaded } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

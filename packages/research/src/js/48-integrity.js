@@ -42,8 +42,8 @@ function validateRec(c,o,partial){
  return o;
 }
 function recNow(c,id){var k=KEYOF[c];return k?(S[k]||[]).find(function(x){return x.id===id}):null}
-/* what this page itself last wrote to a record, and the copy it started from: two quick edits can both start before
- the first one comes back, and the second must not take the first for someone else's */
+/* What this page itself last wrote to a record, and the copy it started from. Two quick edits can both start
+ before the first one comes back. The second must not take the first for someone else's. */
 var OWNW={};
 function ownWrite(c,id,o,from){OWNW[c+'/'+id]={rev:o.rev,at:o.updatedAt,from:from};return o}
 function ownCopy(c,id,cur,held){var w=OWNW[c+'/'+id];return !!w&&w.at!==undefined&&w.rev===cur.rev&&w.at===cur.updatedAt&&w.from<=held}
