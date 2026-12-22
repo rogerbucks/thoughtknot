@@ -160,7 +160,9 @@ describe('the frame', () => {
     }
     // the legend wraps a long wide label too
     const legend = [{ label: '京都の旅の計画と記録のまとめ'.repeat(3), fill: '#f8dfeb', stroke: '#a8336c' }];
-    const rows = lines(framed(INNER, { ...TEXT, legend }, PALETTES.light).svg, px(STYLE.edge_font_size));
+    const rows = lines(framed(INNER, { ...TEXT, legend }, PALETTES.light).svg, px(STYLE.edge_font_size)).filter(
+      (line) => line.includes('の'),
+    ); // the frame's own words may share the legend's size
     assert.ok(rows.length >= 2);
     for (const line of rows) assert.ok([...line].length * ((STYLE.edge_font_size * 4) / 3) <= wide - 20, line);
     // plain letters are not made wider

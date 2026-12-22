@@ -6,6 +6,7 @@ import type { Graph } from '@thoughtknot/graph-spec';
 import { valueText } from './inline-properties.ts';
 import { calcText, calculatedOf, numberOf } from './table-calculated.ts';
 import type { GraphDrawing } from './note-reading.ts';
+import { WORDS_SCALE } from './layout.ts';
 import type { DiagramType } from './style-graph.ts';
 import { LARGE_GRAPH } from './types.ts';
 import { word } from './words.ts';
@@ -93,8 +94,12 @@ export const ONE_WAY_TYPES: readonly DiagramType[] = ['tree', 'flow', 'timeline'
  * Whether a drawing of `type`, `width` wide at natural size, scrolls one way only in a card `room` wide (§15,
  * wide_types_phone). That is on a phone, for a tree, a flow or a timeline wider than its card. It is fitted to its
  * height and scrolled across (zoom.ts, `Zoom`'s `across`), rather than shrunk to the card's width until it cannot be
- * read.
+ * read. A network and lanes do so too, but only once the card's width would shrink their smallest words past
+ * reading (drawing_words_readable). A radial drawing never does, for it is read from its middle.
  */
 export function scrollsOneWay(type: DiagramType, phone: boolean, width: number, room: number): boolean {
-  return phone && ONE_WAY_TYPES.includes(type) && width > room;
+  if (!phone) return false;
+  return ONE_WAY_TYPES.includes(type)
+    ? width > room
+    : (type === 'network' || type === 'lanes') && width * WORDS_SCALE > room;
 }

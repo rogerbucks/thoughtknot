@@ -465,7 +465,7 @@ the user saves a view as shown (untangle-saved.ts).
   - `VIEW_SWITCHES`, and `switchName`, each switch's name from the catalogue.
   - `startingSwitches`: from the settings' defaults, the style graph's merging and a view's switches saved as shown
     (view_switch_defaults).
-  - `labelsHidden` and `LABEL_SCALE`: a link's label under 11 pixels is hidden (untangle_labels).
+  - `labelsHidden` and `LABEL_SCALE`: a link's label under 12 pixels is hidden (untangle_labels).
   - `ViewState`: one card's switches and the folds opened since. It folds a styled drawing for its layout (`folded`). It
     offers a hub's fold from its details (`hub`). It gives the switches a view saves (`saved`).
   - These are the drawing's alone, never written to the note (view_switch_view_only).
@@ -475,7 +475,7 @@ the user saves a view as shown (untangle-saved.ts).
     with each of its links.
   - `Trail`: the things chosen from them, back and forward.
   - `glideAt` and `MOVE_MS`: the brief eased move to a chosen thing.
-  - `READABLE_SCALE`: below it a thing's words are under 11 pixels, too small to read.
+  - `READABLE_SCALE`: below it a thing's words are under 12 pixels, too small to read.
   - `pointerTo`: the arrow at the view's edge pointing to a selection out of sight.
   - `sheetLimit` and `coverOf`: how tall the details sheet may be, and how much of a viewport it covers.
 
@@ -1082,7 +1082,7 @@ seven `DIAGRAM_TYPES`. style-checks.ts and style-conflicts.ts check a Diagram's 
     `python/graph_spec/tests/type_cases.json` by `test/layout-parity.test.js`.
 - `types-table.ts` — the table, which the host draws as a plain table (`tableOf`: Thing, Kind and each property, and each
   link). Also the way in to a graph of more than `LARGE_GRAPH` things (`wayIn`, large_way_in). Also which types scroll
-  one way only on a phone (`scrollsOneWay`).
+  one way only on a phone (`scrollsOneWay`), and the scale its smallest words need to be read (`WORDS_SCALE`).
 
 #### A timeline's order and what it shows
 

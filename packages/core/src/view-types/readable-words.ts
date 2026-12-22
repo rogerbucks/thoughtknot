@@ -6,7 +6,8 @@
 // - a name beside its thing grows with the thing's links, up to HUB_LARGER times, so the busiest read from far out;
 // - a name that would cover another is left out. The picked thing's and those in focus are placed first. Then come
 //   the things with the most links, then the largest, then the rest in drawing order;
-// - a name past the edge of the view is nudged back in, so it is not cut off and stays in reach.
+// - a name past the edge of the view is nudged back in, so it is not cut off and stays in reach. A name inside its
+//   thing's box is nudged only as far as the box goes, so it never lies over another thing.
 // Zooming in shows more names, as more grow large enough and the room between them grows. Host-free.
 import { LETTER } from './fit-text.ts';
 import { NAME_CEILING } from './type-scale.ts';
@@ -36,6 +37,8 @@ export interface Word {
   letters: number;
   /** Set on a name inside its thing's box, which keeps its size so it fits; else it is beside its thing, as a map's. */
   inside?: boolean;
+  /** The box a name inside its thing keeps to when it is nudged into view. */
+  room?: Box;
 }
 
 /** How a word shows at this zoom: its size and place in the drawing's units, or left out. */
@@ -75,10 +78,24 @@ const overlaps = (a: Box, b: Box, gap: number): boolean =>
 const into = (from: number, to: number, lo: number, hi: number): number =>
   to - from > hi - lo ? 0 : from < lo ? lo - from : to > hi ? hi - to : 0;
 
+/** `by`, the way to move a name along one axis, cut short so it stays between `lo` and `hi`, its thing's own edges. */
+const kept = (by: number, from: number, to: number, lo: number, hi: number): number =>
+  by > 0 ? Math.min(by, Math.max(0, hi - to)) : Math.max(by, Math.min(0, lo - from));
+
 /** How far to move `box` to bring it inside `view`: none for a box wholly out of view, as its thing is. */
 function inward(box: Box, view: Box): [number, number] {
   if (!overlaps(box, view, 0)) return [0, 0];
   return [into(box.left, box.right, view.left, view.right), into(box.top, box.bottom, view.top, view.bottom)];
+}
+
+/** `inward`, but a name inside its thing's box, `room`, stops `edge` short of that box's sides. */
+function nudge(box: Box, view: Box, room: Box | undefined, edge: number): [number, number] {
+  const [dx, dy] = inward(box, view);
+  if (!room) return [dx, dy];
+  return [
+    kept(dx, box.left, box.right, room.left + edge, room.right - edge),
+    kept(dy, box.top, box.bottom, room.top + edge, room.bottom - edge),
+  ];
 }
 
 /**
@@ -134,7 +151,7 @@ export function readableWords(
         : b;
     }
     if (!box) continue;
-    const [dx, dy] = view ? inward(box, view) : [0, 0];
+    const [dx, dy] = view ? nudge(box, view, own.find((w) => w.room)?.room, gap * 3) : [0, 0];
     if (dx || dy) {
       for (const i of at) {
         (out[i] as Shown).x += dx;

@@ -9,6 +9,12 @@ import type { GraphDrawing } from './note-reading.ts';
 export type Style = typeof STYLE;
 export { STYLE };
 
+/** The fewest pixels a word may be drawn at and still be read (§25, drawing_words_readable): a name or a label. */
+export const READABLE_PX = 12;
+
+/** The scale at which a drawing's smallest words, its kinds and its links' labels, are the least that can be read. */
+export const WORDS_SCALE = READABLE_PX / ((Math.min(STYLE.kind_font_size, STYLE.edge_font_size) * 4) / 3);
+
 /** What is handed to Graphviz for one direction: the DOT source, and the kinds and readings to colour it by. */
 export interface LayoutSource {
   source: string;

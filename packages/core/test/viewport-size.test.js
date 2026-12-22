@@ -5,6 +5,7 @@
 import { test, describe, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { viewportSize, zoomSize } from '../src/display/graph-view/viewport-size.ts';
+import { WORDS_SCALE } from '../src/layout.ts';
 import { Zoom } from '../src/zoom.ts';
 import { tallestOf } from '../src/settings-aids.ts';
 import { DEFAULT_SETTINGS, OPTIONS, settingsFrom } from '../src/settings.ts';
@@ -40,8 +41,15 @@ describe('a drawing in a note', () => {
   });
 
   test('a drawing scrolled across keeps its own lower limit, and a lower setting lowers it', () => {
-    assert.equal(viewportSize(viewport(375), { width: 2000, height: 900 }, 'note', true, 0.75).height, 600);
+    assert.equal(viewportSize(viewport(375), { width: 2000, height: 700 }, 'note', true, 0.75).height, 600);
     assert.equal(viewportSize(viewport(375), { width: 2000, height: 900 }, 'note', true, 0.5).height, 500);
+  });
+
+  // proves: drawing_words_readable
+  test('a drawing scrolled across grows past its lower limit to keep its smallest words at 12 pixels, never past the setting', () => {
+    const at = (height) => viewportSize(viewport(375), { width: 2000, height }, 'note', true, 0.75).height;
+    assert.equal(at(900), 900 * WORDS_SCALE);
+    assert.equal(at(3000), 750, 'too tall even so: the setting still holds');
   });
 
   test('full screen and the pane are as tall as the page makes them, whatever the setting', () => {

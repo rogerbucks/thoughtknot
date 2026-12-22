@@ -3,9 +3,9 @@
 // a size its text can be read. Kept apart so board-view.ts stays small.
 
 import { STYLE, type Zoom } from '@thoughtknot/core';
+import { READABLE_PX } from '../../layout.ts';
 
 import type { Board } from '../../board.ts';
-import { READABLE_PX } from '../../details-nav.ts';
 import { aimAt, type Place } from './board-aim.ts';
 import { boardOutline, itemBox, type Box } from '../../board-svg.ts';
 

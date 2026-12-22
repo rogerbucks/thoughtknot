@@ -23,6 +23,7 @@ export const VALUES_LATE = [
   'QUESTION_MOST',
   'REASON_MOST',
   'STEPS_MOST',
+  'WORDS_SCALE',
   'Walk',
   'answerForClaude',
   'decisionItems',

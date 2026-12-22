@@ -109,8 +109,8 @@ describe('the switches', () => {
 });
 
 describe('labels by zoom', () => {
-  test('hide link labels only while the drawing is shown too small to read them, under 11 pixels', () => {
-    assert.ok(Math.abs(LABEL_SCALE - 11 / ((10.5 * 4) / 3)) < 1e-12);
+  test('hide link labels only while the drawing is shown too small to read them, under 12 pixels', () => {
+    assert.ok(Math.abs(LABEL_SCALE - 12 / ((11.5 * 4) / 3)) < 1e-12);
     const on = { labels: true };
     assert.equal(labelsHidden(on, LABEL_SCALE - 0.01), true);
     assert.equal(labelsHidden(on, LABEL_SCALE), false);

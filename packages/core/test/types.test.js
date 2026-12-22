@@ -565,8 +565,7 @@ describe('a wide tree, flow or timeline on a phone', () => {
       assert.equal(scrollsOneWay(type, true, 300, 375), false, `${type} that fits its card`);
       assert.equal(scrollsOneWay(type, false, 1200, 375), false, `${type} on a desktop`);
     }
-    for (const type of ['network', 'radial', 'lanes', 'table'])
-      assert.equal(scrollsOneWay(type, true, 1200, 375), false);
+    for (const type of ['radial', 'table']) assert.equal(scrollsOneWay(type, true, 1200, 375), false);
   });
 });
 

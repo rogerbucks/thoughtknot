@@ -1814,6 +1814,6 @@
   "OB1": {
     "title": "Obsidian on a phone: the drawing first",
     "size": "S",
-    "requirements": ["phone_drawing_first", "type_rail"]
+    "requirements": ["phone_drawing_first", "type_rail", "drawing_words_readable"]
   }
 }
