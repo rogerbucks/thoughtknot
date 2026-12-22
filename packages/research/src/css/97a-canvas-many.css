@@ -1,4 +1,4 @@
-/* the bar for several picked objects (89zx): it looks like the bar of one object */
+/* the bar for several picked objects (89zzzd): it looks like the bar of one object */
 #tkMany{position:fixed;z-index:58;display:flex;flex-wrap:wrap;align-items:center;gap:2px;max-width:calc(100vw - 16px);padding:4px;border-radius:var(--tk-r-bar);background:var(--tk-dark);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:var(--tk-font)}
 #tkMany>span{padding:0 8px 0 10px;font:600 var(--tk-t2) var(--tk-font);white-space:nowrap}
 #tkMany .tk-lab{display:none}

@@ -8,7 +8,7 @@ import { button } from '../button';
 import { renderRail } from './type-rail';
 import type { SpaceMode } from './space-view-options.ts';
 import { CHIP_LINES, renderChip } from './controls-chip';
-import { renderSheet } from './controls-sheet';
+import { renderSheet, type ControlSheet } from './controls-sheet';
 import { keepPlace } from './controls-place';
 import { watchEdges } from './controls-edges';
 import { isPhone, setIcon } from '../host';
@@ -60,6 +60,8 @@ export interface BarPlaced {
   source: HTMLButtonElement | null;
   /** The rail's four ways, which say how the drawing is shown now; none for a table. */
   space: HTMLElement | null;
+  /** The bar's More list on a phone, where Draw waits; none elsewhere. */
+  more: HTMLElement | null;
   /** The bar, and the side rail the type strip puts its groups of types in (§15, type_rail). */
   types: { bar: HTMLElement; before: HTMLElement; rail: HTMLElement };
 }
@@ -181,13 +183,29 @@ export function renderBar(root: HTMLElement, o: ViewOptions, on: BarActions): Ba
       ? button(more, word('bar.show-source'), 'code', () => source && on.toggleSource(source), word('bar.show-source'))
       : null;
   badgeOf(bar, o, on);
-  return { editButton, editing, source, space: ways, types: { bar, before: full, rail } };
+  return { editButton, editing, source, more: phone ? more : null, space: ways, types: { bar, before: full, rail } };
 }
 
 /** The panels the bar opens, by their class: each lies over the drawing (panels_over_drawing). */
 const OVER = ['thoughtknot-problems', 'thoughtknot-find', 'thoughtknot-filter'];
 /** The panels that go in the phone's sheet instead, in reach of a thumb: the filter and its queries (ES§75). */
 const IN_SHEET = ['thoughtknot-filter'];
+
+/** The phone's sheet in `layer`, shut until Controls, first in the bar's More list, opens it (phone_drawing_first). */
+function sheetFrom(root: HTMLElement, layer: HTMLElement, corner: HTMLElement): ControlSheet {
+  const more = root.querySelector<HTMLElement>('.thoughtknot-bar-more');
+  const sheet = renderSheet(layer, root, corner, () => more?.querySelector('button')?.focus());
+  const list = more?.querySelector<HTMLElement>('.thoughtknot-bar-more-list');
+  if (!list) return sheet;
+  const name = word('sheet.controls');
+  const open = () => {
+    sheet.tab('controls');
+    sheet.height('half');
+    sheet.el.querySelector('button')?.focus();
+  };
+  list.insertBefore(button(list, name, 'sliders-horizontal', open, name), list.firstChild);
+  return sheet;
+}
 
 /**
  * Puts the panels the bar opens in one layer just above the card's drawing, `viewport`. Export opens there too
@@ -205,7 +223,7 @@ export function overDrawing(
   // the top start corner: the chip of what the drawing shows, then the docks, under any panel opened (§25)
   const corner = layer.createDiv({ cls: 'thoughtknot-corner' }),
     chip = renderChip(corner);
-  const sheet = isPhone() ? renderSheet(layer, root, corner) : null; // on a phone, at the foot of the drawing (controls_sheet)
+  const sheet = isPhone() ? sheetFrom(root, layer, corner) : null; // on a phone, at the foot of the drawing (controls_sheet)
   const panels = layer.createDiv({ cls: 'thoughtknot-over-panels' });
   const is = (el: Element, classes: string[]) => classes.some((cls) => el.classList.contains(cls));
   for (const el of Array.from(root.children))
@@ -215,7 +233,10 @@ export function overDrawing(
       keepPlace(el as HTMLElement, el.getAttribute('aria-label') ?? ''); // where it was left (controls_panels)
     } else if (is(el, CHIP_LINES))
       chip.body.appendChild(el); // controls_chip
-    else if (is(el, ['thoughtknot-rail'])) layer.insertBefore(el, layer.firstChild); // the side rail, at the start edge (type_rail)
+    else if (is(el, ['thoughtknot-rail']))
+      // the side rail, at the start edge; on a phone, at the top of the sheet's controls (type_rail)
+      if (sheet) sheet.controls.insertBefore(el, corner);
+      else layer.insertBefore(el, layer.firstChild);
   // as tall as the drawing at most, kept as it changes size
   const room = () =>
     viewport.clientHeight > 0 && layer.setCssProps({ '--thoughtknot-room': `${viewport.clientHeight}px` });

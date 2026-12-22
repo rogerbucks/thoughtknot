@@ -5,7 +5,7 @@
 import { word } from '@thoughtknot/core';
 import type { LegendFilter, LegendItem, LegendState } from '@thoughtknot/core';
 // the panel shown or hidden; in a phone's sheet, shown, it turns the sheet to it (controls_sheet)
-export { panelShown as legendShown } from './controls-sheet';
+export { panelOut as legendOut, panelShown as legendShown } from './controls-sheet';
 
 const SAYS: Record<LegendState, () => string> = {
   normal: () => '',

@@ -18,9 +18,8 @@ function cvManyActs(ids, c) {
     act('tags', 'Tags', () => tagsForm(ids.map(tagFind)), { bar_: true }),
     act('link', 'Link in order', () => cvLinkMany(ids, c)),
     act('tidy', 'Tidy', () => Promise.resolve(tidy(c)).catch(handleErr)),
-    typeof openNotesMany === 'function' && notes.length > 1
-      ? act('details', 'Details', () => openNotesMany(notes))
-      : null,
+    /* the note panel puts its own function here */
+    UI.notesMany && notes.length > 1 ? act('details', 'Details', () => UI.notesMany(notes)) : null,
     act('ask', 'Ask Claude', () => uiAskOpen()),
     act('delete', 'Delete', () => cvDelete(ids, c), { bar_: true, danger: true, key: 'Delete' }),
   ].filter(Boolean);

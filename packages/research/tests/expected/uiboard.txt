@@ -5,7 +5,7 @@ message New note added.Undo
 Undo removes it true
 tap a note opens its menu Edit, Highlight, Text colour, Link, Delete, More actions
 Highlight fills the note true
-More actions opens the action strip Delete, Hide for me, Copy text, Version history, Languages and translation…, Derive a note…, Give it a kind, Edit, Highlight, Text colour, Comment, Tags, Details, Ask Claude, Shape
+More actions opens the action strip Delete, Hide for me, Copy text, Save as template…, Version history, Languages and translation…, Derive a note…, Edit, Highlight, Text colour, Comment, Tags, Details, Ask Claude, Give it a kind, Make a table, Make a checklist, Not on any page, Edit card, Shape
 Delete never asks true
 the note and its link are gone true
 message Note deleted.Undo

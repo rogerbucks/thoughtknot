@@ -1,0 +1,8 @@
+roll-up {"parts":3,"ticked":1,"open":2,"cols":{"c2":{"n":2,"sum":12.5,"avg":6.25,"show":"sum"},"c3":{"n":2,"sum":120,"avg":60,"show":"avg"}}}
+line 3 parts · 1 ticked · 2 not official
+no parts ""
+footer Totals | Total 12.5 | Average 60
+caption Options (3 parts · 1 ticked · 2 not official)
+toast Confirmed. 2 parts are not official yet: each part needs its own Confirm.
+parts official,not checked,not checked
+errors none

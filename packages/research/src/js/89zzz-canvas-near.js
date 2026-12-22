@@ -55,8 +55,9 @@ function cvNearAll(svg, c, x, y, reach) {
       d = path && g.getAttribute('data-id') ? cvLineGap(cvLinePoints(path), p.x, p.y) : Infinity;
     if (d <= far) out.push({ id: g.getAttribute('data-id'), kind: 'link', d: d, g: g });
   });
-  if (typeof cvNearInk === 'function') {
-    var ink = cvNearInk(p, far, c);
+  /* the ink tools put their own two functions here: near(point, reach, canvas) and pick(id) */
+  if (UIB.ink) {
+    var ink = UIB.ink.near(p, far, c);
     if (ink) out.push({ id: ink.id, kind: 'ink', d: ink.d, g: ink.g || null });
   }
   var rank = function (q) {
@@ -73,7 +74,7 @@ function cvPickReach() {
 /* ---------- picking ---------- */
 function cvPickNear(q, c) {
   if (q.kind === 'link') cvLinkPick(q.id, c);
-  else if (q.kind === 'ink') inkPick(q.id);
+  else if (q.kind === 'ink') UIB.ink.pick(q.id);
   else clickBox(q.id, c);
 }
 /* what a click at a place picks: the closest, or the next one beneath when the same place is clicked again */
