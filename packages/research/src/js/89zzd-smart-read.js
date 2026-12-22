@@ -103,6 +103,8 @@ regView('smart', {
   icon: 'table',
   scope: 'page',
   rank: 45,
+  group: 'Compare and decide',
+  about: 'Smart notes side by side, one row each',
   fits: function (pid) {
     return smOnPage(pageById(pid)).length > 0;
   },
