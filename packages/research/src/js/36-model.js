@@ -117,9 +117,9 @@ function decForm(d){
   return put('decisions',d?d.id:uid(),o);
  });
 }
-function decideForm(d){
+function decideForm(d,at){
  openForm('Decide: '+trunc(d.question,60),[
-  {id:'chosen',label:'Chosen option',type:'select',options:(d.options||[]).map(function(o,i){return [String(i),o.text]}),value:d.chosen!=null?String(d.chosen):'0'},
+  {id:'chosen',label:'Chosen option',type:'select',options:(d.options||[]).map(function(o,i){return [String(i),o.text]}),value:at!=null?String(at):(d.chosen!=null?String(d.chosen):'0')},
   {id:'why',label:'Why',type:'textarea',value:d.why||'',hint:'The reason, in a sentence or two. This is the rationale people will read later.'},
   {id:'effects',label:'What follows from it',type:'textarea',value:d.effects||''}],'Decide',function(v){
   if(!v.why)throw new Error('Say why.');
@@ -139,7 +139,7 @@ VIEWS.decisions=function(){
    d.context?h('p',{class:'small mute',text:d.context}):null,
    tbl(['Option','For','Against'],(d.options||[]).map(function(o,i){return h('tr',{class:d.chosen===i&&d.status==='decided'?'chosen':''},td(h('b',{text:(d.chosen===i&&d.status==='decided'?'\u2713 ':'')+o.text})),td(o.pro||'\u2013'),td(o.con||'\u2013'))})),
    d.status==='decided'?h('p',null,h('b',{text:'Why: '}),d.why):null,d.effects?h('p',{class:'small'},h('b',{text:'What follows: '}),d.effects):null,
-   h('div',{class:'acts'},d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
+   h('div',{class:'acts'},d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:(d.options||[]).map(function(o){return o.text+'. For: '+(o.pro||'none given')+'. Against: '+(o.con||'none given')}),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
     d.status==='decided'?btn('Mark superseded',guard(function(){return patch('decisions',d.id,{status:'superseded'})})):null,
     btn('Delete',function(){askConfirm('Delete decision','Delete this decision record? The rationale goes with it.','Delete',function(){return del('decisions',d.id)})},'danger'))));
  });

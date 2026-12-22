@@ -83,7 +83,8 @@ inlineEdit=function(svg,id,c){var b=boxOf(id,c),g=svg&&svg.querySelector('.drag[
  S.dragging=true;S.sel=id;g.parentNode.append(g);g.classList.add('editing');var rect=g.querySelector('rect');rect.setAttribute('width',w);rect.setAttribute('height',hh);
  g.querySelectorAll('text,.rsz').forEach(function(t){t.style.display='none'});
  var done=false,fo=s('foreignObject',{x:6,y:6,width:w-12,height:hh-12}),R=richSurface(val,'Edit note',{input:grow,key:function(e){var mod=e.metaKey||e.ctrlKey;
-  if(e.key==='Escape'){e.preventDefault();finish(false);return true}if(e.key==='Enter'&&mod){e.preventDefault();finish(true);return true}}}),ed=R.ed,wrap=R.wrap;
+  /* Escape puts the editor away and keeps the words, like a click elsewhere; Undo takes them back */
+  if(e.key==='Escape'){e.preventDefault();finish(true);return true}if(e.key==='Enter'&&mod){e.preventDefault();finish(true);return true}}}),ed=R.ed,wrap=R.wrap;
  fo.append(wrap);g.append(fo);
  function grow(){var need=wrap.scrollHeight-ed.clientHeight+ed.scrollHeight+12;if(need>hh){hh=Math.min(need,900);rect.setAttribute('height',hh);fo.setAttribute('height',hh-12)}}
  /* S.endEdit saves and closes the open editor; S.edited (the interface) may take over what happens to the words */

@@ -206,6 +206,7 @@ function uiViewSwitch(pg, modes) {
 }
 var UI_MODES = [
   ['whiteboard', 'Canvas', 'boards'],
+  ['document', 'Document', 'document'],
   ['outline', 'Outline', 'outline'],
   ['slides', 'Slides', 'slides'],
   ['graph', 'Graph', 'graph'],
@@ -286,8 +287,8 @@ function uiTop() {
       ),
     );
     var ms = pg ? uiModesFor(pg) : [];
-    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 3)));
-    if (ms.length > 3) kids.push(uiMoreViews(pg, ms.slice(3)));
+    if (pg) kids.push(uiViewSwitch(pg, ms.slice(0, 4)));
+    if (ms.length > 4) kids.push(uiMoreViews(pg, ms.slice(4)));
     kids.push(h('span', { class: 'tk-grow' }));
     if (fixes && uiShares())
       kids.push(

@@ -88,6 +88,7 @@ var ICONS = {
   palette:
     'M12 3a9 9 0 0 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5s1-1.5 2-1.5h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8zM7.5 11h.01M10 7h.01M15 7h.01',
   reorder: 'M7 4v16M4 7l3-3l3 3M17 20V4M14 17l3 3l3-3',
+  document: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h7',
   outline: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   slides: 'M3 5h18v12H3zM8 21h8M12 17v4',
   graph: 'M6 6a2 2 0 1 0 0 .1M18 8a2 2 0 1 0 0 .1M10 18a2 2 0 1 0 0 .1M7.7 7l2 9M8 6l8 2M16.5 9.5l-5 7.5',
