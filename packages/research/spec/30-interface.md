@@ -251,8 +251,8 @@ types or speaks a request, or picks a suggestion.
 1. **About what is selected.** With a note or item selected, the sheet says so, and the request is about it.
 2. **A plan first.** Claude answers in plain words and lists each change it proposes under "Claude will". Nothing
    changes yet.
-3. **Confirm or Change.** Confirm makes every change as one step, with Undo in the message. Change puts the request
-   back in the field to edit.
+3. **Confirm or Discuss.** Confirm makes every change as one step, with Undo in the message. Discuss opens a
+   conversation about the plan ([42](42-talk-it-over.md)). One of its choices puts the request back in the field to edit.
 4. **Only safe changes.** Claude can add, edit, link, highlight, group or delete notes, and set an item to Not checked
    or My link. It can never mark anything official: only the person's Confirm does that. A proposed change it can't
    make is left out, and the sheet says how many were left out.
