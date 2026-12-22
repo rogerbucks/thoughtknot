@@ -191,6 +191,13 @@ const fs = require('fs');
   await paste('A paragraph\nof two lines\n\nAnother one');
   await saved(p, 'Another one');
   console.log('blank lines split paragraphs', (await notes(p)).length - n0);
+  // Linux sends a paste of the last selected text after a middle press
+  const n1 = (await notes(p)).length;
+  q = await spot(p, 60, 300);
+  await p.mouse.click(q.x, q.y, { button: 'middle' });
+  await paste('Never pasted');
+  await settle(p);
+  console.log('a middle press pastes nothing', (await notes(p)).length - n1);
   await ctx.close();
 
   // ---------- phone ----------

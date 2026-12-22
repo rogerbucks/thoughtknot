@@ -89,8 +89,8 @@ const fs = require('fs');
   );
   // empty canvas far from the notes still takes a click
   await p.mouse.click(1100, 640);
-  await p.waitForFunction(() => Object.values(__store.boardels).filter((e) => e.type === 'note').length === 4);
-  console.log('a click on far empty canvas adds a note', await count(p, 'note'));
+  await p.waitForSelector('#view .drag.editing');
+  console.log('a click on far empty canvas adds a note', await p.$$eval('#view svg.board .drag', (x) => x.length));
   await p.waitForSelector('#view [contenteditable="true"]');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => document.querySelectorAll('#view svg.board .drag').length === 3);
