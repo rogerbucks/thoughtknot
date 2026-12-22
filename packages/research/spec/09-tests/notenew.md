@@ -1,0 +1,7 @@
+- a new note shows Talk, Photo, Timeline, Sketch, Format and More at once, and typing is as quick as before
+- a press on a tool takes the words along, starts it, and saves the note once
+- a note without words is saved with its first piece, and goes by that piece on the canvas
+- nothing said, and an empty timeline, leave no note behind
+- a failed save keeps the words, also when the note is closed
+- a note that is there already has the same tools
+- on a phone every tool fits and is 44 px high, and Talk without dictation puts the cursor in the words

@@ -18,6 +18,20 @@ or a file.
 - **Working while things arrive.** Words that arrive never move the cursor or replace what someone is typing. Saves run
   one after the other, each on the newest copy.
 
+## From the first moment
+
+- **Typing comes first.** A note on the canvas opens for typing, as before. Above the words are Talk, Photo, Timeline,
+  Sketch, Format and More. It is the same for a new note and for one that is opened again there.
+- **One press starts a tool.** It opens the note's details ([46](46-note-details.md)) with that tool started and the
+  words typed so far. More opens them with nothing started. Format shows the formatting buttons.
+- **A note may have no words.** It then needs at least one piece. On the canvas and in lists it goes by its first
+  piece: the words said, or the name of the picture or file.
+- **Must: nothing empty is saved.** A new note is saved with the first thing it holds, as one change with one Undo.
+  Closed with nothing in it, it is gone. Its tags and pages show once it is saved.
+- **Must: no words are lost.** When the save fails, the words stay in the note's details. When those are closed too, a
+  window gives the words back.
+- **With no dictation**, Talk on a new note puts the cursor in the words, ready for the keyboard's own microphone.
+
 ## Talking
 
 - **How it works.** Talk starts the device's own dictation, and the same button stops it and shows the time. The words

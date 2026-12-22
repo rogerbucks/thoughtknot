@@ -61,7 +61,9 @@ function voCue(id) {
 function voStart(id, quiet) {
   var d = quiet ? null : S.dict;
   if (!d && !quiet && !sndWanted()) {
-    pzType(id);
+    /* a new note takes the words themselves */
+    if (nnNew(id) && NP.words) NP.words.R.ed.focus();
+    else pzType(id);
     npSay(
       'Talking into a note works in the Claude app on a computer, and in Chrome or Edge. Here, press the microphone on your keyboard.',
     );
