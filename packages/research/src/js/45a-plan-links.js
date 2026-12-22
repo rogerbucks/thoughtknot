@@ -112,13 +112,12 @@ function plkFind(id) {
     )
   );
 }
-/* the mark stays until the next click or key, so a redraw in between cannot lose it */
+/* the mark and the focus stay until the next click or key, so a redraw or a closing dialog cannot lose them */
 function plkFlash() {
-  var el = PLK.flash && plkFind(PLK.flash),
-    on = document.activeElement;
-  if (!el || el.classList.contains('plflash')) return;
+  var el = PLK.flash && plkFind(PLK.flash);
+  if (!el || (el.classList.contains('plflash') && el === document.activeElement)) return;
   el.classList.add('plflash');
-  if (!on || on === document.body) {
+  if (!dlg.open) {
     if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1');
     el.focus({ preventScroll: true });
   }
@@ -279,7 +278,11 @@ function planDoneRow(r) {
   };
   draw = function () {
     var out = drawn.apply(this, arguments);
-    if (PLK.flash) requestAnimationFrame(plkFlash);
+    /* at once, so no redraw shows without the mark, and again for a view that fills in a frame later */
+    if (PLK.flash) {
+      plkFlash();
+      requestAnimationFrame(plkFlash);
+    }
     return out;
   };
 })();
