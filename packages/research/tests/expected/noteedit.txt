@@ -34,5 +34,8 @@ dates Start date set on 4 notes. [ 'Start', 'Due\nMixed' ]
 shows on each [ 'Agree the rule' ]
 its only page: remove is offered (spec/41) 1
 removed here, still on c1 | Undo
+off their only page ["main","main",null]
+undone ["c0","c0",["b","c"]]
+then on Main canvas | can leave it 0
 phone: fits true targets of 44 px true
 errors []

@@ -228,24 +228,23 @@ function npPlaces(id) {
     }),
   );
 }
-/* the changes that take a note off some canvases; none when it would then be nowhere */
-function npOffOps(id, cids) {
-  if (cids.length === 1) return noteOffOps(id, { cid: cids[0], filter: {} });
-  var n = cvRec(id),
-    lays = noteLays(id),
-    gone = lays.filter(function (l) {
-      return cids.indexOf(l.container || 'main') >= 0;
-    }),
-    next = lays.filter(function (l) {
-      return gone.indexOf(l) < 0;
-    })[0],
-    home = cids.indexOf(n.container || 'main') >= 0;
-  if (home && !next) return [];
-  return dropOps(
-    gone.map(function (l) {
-      return { k: 'lay', o: l };
-    }),
-  ).concat(home ? noteRehomeOps(n, next) : []);
+/* The changes that take notes off some canvases, as one set, so a group they share forgets them all. None when one of
+   them is on the Main canvas and nowhere else: it has no page to leave. */
+function npOffOps(ids, cids) {
+  var stuck =
+    cids.indexOf('main') >= 0 &&
+    ids.some(function (id) {
+      return [cvRec(id)].concat(noteLays(id)).every(function (r) {
+        return cids.indexOf(r.container || 'main') >= 0;
+      });
+    });
+  if (stuck) return [];
+  var taken = allBoxes(null, MAIN);
+  return ids
+    .reduce(function (ops, id) {
+      return ops.concat(noteLeaveOps(id, cids, taken));
+    }, [])
+    .concat(groupLeaveOps(ids, cids));
 }
 /* the canvas a page would show the note on: its first one; null when it has none, or shows the note already */
 function npCanvas(id, pg) {
@@ -281,7 +280,7 @@ function npPages(n) {
       'div',
       { class: 'tk-npchips' },
       at.map(function (x) {
-        var can = npOffOps(n.id, x.cids).length;
+        var can = npOffOps([n.id], x.cids).length;
         return npChip(
           x.name,
           'Take off ' + x.name,
@@ -290,7 +289,7 @@ function npPages(n) {
             function () {
               run(
                 function () {
-                  return npOffOps(n.id, x.cids);
+                  return npOffOps([n.id], x.cids);
                 },
                 'Taken off ' + x.name + '.',
               );
