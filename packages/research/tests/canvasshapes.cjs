@@ -132,6 +132,12 @@ const fs = require('fs');
   await p.waitForFunction(() => !__store.boardels.a.shape);
   console.log('one Undo each', (await rec('a')).text);
 
+  // ---------- other views ----------
+  await p.keyboard.press('Escape');
+  await p.locator('.tk-segbtn', { hasText: 'Outline' }).click();
+  await p.waitForSelector('#view :text("no words")');
+  console.log('an outline names a shape without words', await p.textContent('#view li:text("no words")'));
+
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
 })();

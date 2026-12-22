@@ -39,7 +39,7 @@ function docNote(n, ctx) {
   return h(
     'div',
     { class: 'tk-docel', 'data-id': n.id },
-    h('div', { class: 'tk-doctext' }, t.trim() ? mdDom(t) : h('p', { class: 'mute', text: '(empty note)' })),
+    h('div', { class: 'tk-doctext' }, t.trim() ? mdDom(t) : h('p', { class: 'mute', text: noWords(n) })),
     docEdit('note ' + noteText(n), function () {
       noteForm(n, 0, 0, ctx);
     }),

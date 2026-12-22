@@ -13,7 +13,7 @@ function pageParts(pg){return (pg.containers||[]).filter(function(cid){return cB
  return {c:c,items:E.items,notes:E.notes}})}
 function pageItemIds(pg,deep){var ids={};pageParts(pg).forEach(function(p){p.items.forEach(function(i){ids[i.id]=1});p.notes.forEach(function(n){(n.itemIds||(n.itemId?[n.itemId]:[])).forEach(function(x){ids[x]=1})})});
  if(deep)kidsOf(pg.id).forEach(function(k){Object.assign(ids,pageItemIds(k,true))});return ids}
-function noteText(n){return String(n.text||'').split('\n')[0].slice(0,80)||'(empty note)'}
+function noteText(n){return String(n.text||'').split('\n')[0].slice(0,80)||noWords(n)}
 function itemLabel(i){return (i.ref?i.ref+' ':'')+i.name}
 function outlineOf(pg,depth){
  var li=h('li',null,h(depth?'b':'strong',{text:pg.name}));var ul=h('ul',null);
@@ -52,7 +52,7 @@ function graphView(pg){var G=pageSphere(pg);
 function slidePages(pg){var out=[],walk=function(p,d,trail){out.push({pg:p,trail:trail});if(d<6)kidsOf(p.id).forEach(function(k){walk(k,d+1,trail.concat(p.name))})};walk(pg,0,[]);return out}
 function slideBody(pg){var parts=pageParts(pg);if(!parts.length)return [h('p',{class:'empty',text:'This page shows no sections.'})];
  return parts.map(function(p){var list=h('ul',null,p.items.map(function(i){return h('li',null,itemLabel(i),' ',pill(i.status||'not checked'),i.definition?h('div',{class:'small mute',text:i.definition}):null)}),
-  p.notes.map(function(n){var t=String(n.text||'');return h('li',{class:'slnote'},t&&typeof mdDom==='function'?mdDom(t):(t||'(empty note)'))}));
+  p.notes.map(function(n){var t=String(n.text||'');return h('li',{class:'slnote'},t&&typeof mdDom==='function'?mdDom(t):(t||noWords(n)))}));
   if(!p.items.length&&!p.notes.length)list.append(h('li',{class:'mute',text:tvEx()?'Nothing here matches the filter':'Empty'}));
   return h('div',{class:'slpart'},h('h4',{text:p.c.name}),list)})}
 function slideAt(pid,n){S.slideAt=S.slideAt||{};if(n!==undefined)S.slideAt[pid]=n;return S.slideAt[pid]||0}

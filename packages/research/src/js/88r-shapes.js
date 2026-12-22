@@ -14,6 +14,11 @@ var SHAPES = {
 function shapeOf(n) {
   return n && n.type === 'note' && Object.prototype.hasOwnProperty.call(SHAPES, n.shape) ? n.shape : '';
 }
+/* what stands for a note without words in a list */
+function noWords(n) {
+  var k = shapeOf(n);
+  return k ? '(' + SHAPES[k][0].toLowerCase() + ', no words)' : '(empty note)';
+}
 /* the outline of a shape that fills w by hh */
 function shapePath(k, w, hh) {
   var r = Math.min(hh, w) / 2,
