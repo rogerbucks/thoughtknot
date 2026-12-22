@@ -154,6 +154,7 @@ function grDrag(v, L, svg) {
     });
     var id = over && over.getAttribute('data-k').slice(2);
     if (id && id !== was.id) grLink(v, v.M.C.by[was.id], v.M.C.by[id]);
+    else if (drop && !id) grDropOn(v, was.id, e);
   };
   svg.addEventListener('pointerup', function (e) {
     end(e, true);

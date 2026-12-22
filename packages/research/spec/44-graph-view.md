@@ -70,6 +70,15 @@ Four steps change how much Graph shows. From left to right they are:
 - On a phone, the bar shows minus, the name of the step and plus.
 - The step is not saved. It stays while the app is open.
 
+## Groups a person arranges
+
+- **Name a group.** Pick a group and type a name on its card. An empty name brings back the one Graph gives it.
+- **Move an element.** Pick another group on its card, or drag its dot onto an empty part of that group. "A new group"
+  gives it one of its own. "Let its links decide" takes it back.
+- Both are part of the page's Graph recipe, and both have Undo. No element or link changes.
+- Each choice hangs on an element. When links change and the groups are worked out again, the name and the move hold.
+- Only groups made from links can be arranged. A section, a column or a kind is a fact about its elements.
+
 ## Suggested links
 
 A suggestion is a pair of items that nothing links yet. Nothing is linked until a person accepts.

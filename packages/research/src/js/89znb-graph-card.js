@@ -41,8 +41,7 @@ function grRoad(v, L, r, w, lines, marks, pan) {
     t = !n ? '' : mine ? mine + ' of ' + n : nOf(n, 'link', 'links'),
     plus = more ? '+' + more : '',
     /* read out as it is shown, then explained */
-    said =
-      [t, plus].filter(Boolean).join(' ') + (plus ? ', with ' + more + ' suggested' : mine ? ' links' : ''),
+    said = [t, plus].filter(Boolean).join(' ') + (plus ? ', with ' + more + ' suggested' : mine ? ' links' : ''),
     half = (t.length + plus.length + (t && plus ? 1 : 0)) * 4 + 11,
     cx = Math.min(w.at[0], L.W - half - 3),
     cy = w.at[1],
@@ -204,6 +203,7 @@ function grCardEl(v, e) {
         : null,
     ),
     st.aim === e.id ? grLinkTo(v, e) : null,
+    grGroupField(v, e),
     near.length ? h('h4', { text: 'In the same group' }) : null,
     near.length ? grList(near) : null,
     far.length ? h('h4', { text: 'By highway' }) : null,
@@ -256,6 +256,7 @@ function grCardGroup(v, g) {
       class: 'small mute',
       text: nOf(g.ids.length, 'element', 'elements') + ', ' + nOf(inside.length, 'link', 'links') + ' between them',
     }),
+    grNameField(v, g),
     grList(
       inside.map(function (l) {
         return grLinkRow(v, l);

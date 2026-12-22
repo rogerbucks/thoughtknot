@@ -73,36 +73,39 @@ function grShow2(v) {
     shut = M.G.list.filter(function (g) {
       return st.shut[g.id];
     }).length;
-  v.bar.replaceChildren(
-    grZoomBar(v),
-    h('span', {
-      class: 'small mute',
-      role: 'status',
-      text:
-        nOf(M.C.els.length, 'element', 'elements') +
-        ', ' +
-        nOf(M.C.links.length, 'link', 'links') +
-        (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
-    }),
-    h('span', { class: 'sp' }),
-    M.sug.length || st.quiet ? grSugBtn(v) : null,
-    M.C.els.length ? grLooks(v) : null,
-    all > 1
-      ? h('button', {
-          type: 'button',
-          class: 'btn small',
-          'data-k': 'all',
-          text: shut === all ? 'Expand all' : 'Collapse all',
-          onclick: function () {
-            st.shut = {};
-            if (shut < all)
-              M.G.list.forEach(function (g) {
-                st.shut[g.id] = 1;
-              });
-            grShow(v);
-          },
-        })
-      : null,
+  v.bar.replaceChildren.apply(
+    v.bar,
+    [
+      grZoomBar(v),
+      h('span', {
+        class: 'small mute',
+        role: 'status',
+        text:
+          nOf(M.C.els.length, 'element', 'elements') +
+          ', ' +
+          nOf(M.C.links.length, 'link', 'links') +
+          (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
+      }),
+      h('span', { class: 'sp' }),
+      M.sug.length || st.quiet ? grSugBtn(v) : null,
+      M.C.els.length ? grLooks(v) : null,
+      all > 1
+        ? h('button', {
+            type: 'button',
+            class: 'btn small',
+            'data-k': 'all',
+            text: shut === all ? 'Expand all' : 'Collapse all',
+            onclick: function () {
+              st.shut = {};
+              if (shut < all)
+                M.G.list.forEach(function (g) {
+                  st.shut[g.id] = 1;
+                });
+              grShow(v);
+            },
+          })
+        : null,
+    ].filter(Boolean),
   );
   /* the card stays as it is while a person is typing in it */
   if (!grBusy(v)) v.card.replaceChildren.apply(v.card, grCard(v).filter(Boolean));

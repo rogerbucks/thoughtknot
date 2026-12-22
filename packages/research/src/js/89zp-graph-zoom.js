@@ -71,7 +71,7 @@ function grGrouped(C, list, how, alone) {
 function grSceneOut(pg) {
   var near = grNear(pg),
     C = grUnion([pg].concat(near)),
-    own = graphGroups(pageContents(pg.id), grAlone(pg.id)),
+    own = grPageGroups(pg, pageContents(pg.id)),
     deg = grDegree(C.links),
     list = [];
   own.list.forEach(function (g) {
@@ -164,7 +164,7 @@ function grScene(pg, st) {
   if (st.zoom === 'all') return grSceneAll(pg);
   if (st.zoom === 'out') return grSceneOut(pg);
   var C = pageContents(pg.id),
-    G = graphGroups(C, grAlone(pg.id));
+    G = grPageGroups(pg, C);
   return st.zoom === 'idea' ? grSceneIdea(st, C, G) : { C: C, G: G };
 }
 
