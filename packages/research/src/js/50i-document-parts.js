@@ -1,6 +1,7 @@
 /* ---------- what an element holds, in Document and Slides (spec/41, spec/53) ----------
-   That is a table, a checklist, card fields, text, or parts (spec/36). Document and Slides show them in full under the element, in its own order. A part on the same canvas as its parent is shown once,
-   inside the parent. In Document a step can be ticked. A slide shows the same things to read only.
+   That is a table, a checklist, card fields, text, or parts (spec/36). Document and Slides show them in full under
+   the element, in its own order. A part on the same canvas as its parent is shown once, inside the parent.
+   In Document a step can be ticked. A slide shows the same things to read only.
    o.live means Document; o.may says which records may be shown, for a file or for Claude. */
 function prtRec(id, o) {
   var r = partRec(id);
