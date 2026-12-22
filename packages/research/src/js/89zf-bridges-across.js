@@ -117,8 +117,8 @@ bridges = function () {
   return bridgesHere().concat(bridgesAcross());
 };
 var bridgeActHere = bridgeAct;
-bridgeAct = function (b, how) {
-  if (!b.workspace) return bridgeActHere(b, how);
+bridgeAct = function (b, how, mine) {
+  if (!b.workspace) return bridgeActHere(b, how, mine);
   if (how === 'open') {
     S.topicId = b.workspace.id;
     save();
@@ -153,34 +153,27 @@ bridgeAct = function (b, how) {
 };
 function acrossRow(b) {
   var act = function (how) {
-      return guard(function () {
-        return bridgeAct(b, how);
-      });
-    },
-    acts = [
-      { label: 'Ask as a question', run: act('ask') },
-      { label: 'Open it there', run: act('open') },
-      { label: 'Turn down', run: act('dismiss') },
-    ];
+    return function () {
+      return bridgeAct(b, how);
+    };
+  };
   return h(
-    'tr',
+    'li',
     { class: 'bridge across', 'data-key': b.key },
-    td(b.a.name),
-    td(h('b', { text: b.b.name }), h('div', { class: 'small mute', text: 'in ' + b.workspace.name })),
-    td(b.why),
-    td(
-      h(
-        'div',
-        { class: 'acts' },
-        talkActs(acts, function () {
-          return {
-            title: b.a.name + ' \u2194 ' + b.b.name,
-            about: 'A link to another workspace that might open a new research area',
-            details: ['Why: ' + b.why, 'The other workspace: ' + b.workspace.name],
-          };
-        }),
-      ),
-    ),
+    linkSuggestion({
+      a: b.a,
+      b: b.b,
+      why: b.why,
+      about: 'A link to another workspace that might open a new research area',
+      details: ['The other workspace: ' + b.workspace.name],
+      /* a saved answer does not name the other item, as this workspace may be shared later */
+      keepAs: 'A link from ' + b.a.name + ' to another workspace',
+      acts: [
+        { label: 'Ask as a question', run: act('ask') },
+        { label: 'Open it there', form: true, run: act('open') },
+        { label: 'Turn down', run: act('dismiss') },
+      ],
+    }),
   );
 }
 function acrossSec() {
@@ -193,7 +186,7 @@ function acrossSec() {
       text: off || 'Things here that share a name or rare words with something in another workspace of yours.',
     }),
     list.length
-      ? tbl(['Here', 'There', 'Why', ''], list.map(acrossRow))
+      ? h('ul', { class: 'vpick' }, list.map(acrossRow))
       : off
         ? null
         : h('p', { class: 'small mute', text: 'None found yet.' }),
