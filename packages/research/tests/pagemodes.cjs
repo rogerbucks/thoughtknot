@@ -80,10 +80,10 @@ const fs = require('fs');
     JSON.stringify(await p.$$eval('.subpg .pagetree li', (x) => x.map((li) => li.firstChild.textContent))),
   );
   await fmt('slides');
-  await p.waitForSelector('.subpg .slide');
-  console.log('inline slides', await p.getAttribute('.subpg .slide', 'aria-label'));
+  await p.waitForSelector('.subpg .slide[tabindex]');
+  console.log('inline slides', await p.getAttribute('.subpg .slide[tabindex]', 'aria-label'));
   await fmt('card');
-  await p.waitForFunction(() => !document.querySelector('.subpg .slide'));
+  await p.waitForFunction(() => !document.querySelector('.subpg .slide[tabindex]'));
   console.log('card again', await p.$eval('.subpg', (e) => e.className));
   await p.click('.subpg-name:text-is("Threats")');
   await p.waitForSelector('.partof');
@@ -110,17 +110,17 @@ const fs = require('fs');
   console.log('graph nodes', JSON.stringify(await p.$$eval('svg.pgraph text', (x) => x.map((t) => t.textContent))));
   console.log('links out', JSON.stringify(await p.$$eval('.card h3 + ul li', (x) => x.map((li) => li.textContent))));
   await p.click('.pmodes button:text-is("Slides")');
-  await p.waitForSelector('.slide');
-  const slide = () => p.getAttribute('.slide', 'aria-label');
+  await p.waitForSelector('.slide[tabindex]');
+  const slide = () => p.getAttribute('.slide[tabindex]', 'aria-label');
   console.log('slide', await slide(), 'previous off', await p.isDisabled('.slnav button:text-is("← Previous")'));
-  console.log('slide shows', JSON.stringify(await p.$$eval('.slide h4', (x) => x.map((t) => t.textContent))));
+  console.log('slide shows', JSON.stringify(await p.$$eval('.slide[tabindex] h3', (x) => x.map((t) => t.textContent))));
   // a redraw between the focus and the key takes the focus away, and the key goes nowhere: then press it again. Both
   // keys stop at an end, so a second press changes nothing.
   const press = async (key, n) => {
     for (let i = 0; i < 10; i++) {
-      await p.locator('.slide').press(key);
+      await p.locator('.slide[tabindex]').press(key);
       const there = p.waitForFunction(
-        (x) => document.querySelector('.slide').getAttribute('aria-label').startsWith(x),
+        (x) => document.querySelector('.slide[tabindex]').getAttribute('aria-label').startsWith(x),
         n,
         { timeout: 3000 },
       );
@@ -129,8 +129,8 @@ const fs = require('fs');
     throw new Error('the slide did not change to ' + n);
   };
   await press('ArrowRight', '2');
-  console.log('slide', await slide(), 'trail', await p.textContent('.slide .small'));
-  console.log('focus stays on the slide', await p.evaluate(() => document.activeElement.className));
+  console.log('slide', await slide(), 'trail', await p.textContent('.slide[tabindex] .sld-trail'));
+  console.log('focus stays on the slide', await p.evaluate(() => document.activeElement.matches('.slide[tabindex]')));
   console.log('next off at the end', await p.isDisabled('.slnav button:text-is("Next →")'));
   await press('Home', '1');
   console.log('home', await slide());

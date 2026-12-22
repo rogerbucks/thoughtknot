@@ -1,0 +1,33 @@
+cut to fit
+  1: Review canvas [a b c d m]
+  2: Review canvas (continued) [e]
+  3: Review canvas (continued) [e]
+  4: Review canvas (continued) [e]
+  5: Scores [k1 to k11]
+  6: Scores (continued) [k12 to k22]
+  7: Scores (continued) [k23 k24]
+  8: Next steps []
+every slide fits true
+no sentence lost true
+each table slide has its header true
+picture beside the words 1
+my own cut
+  1: Review canvas [a m]
+  2: Review canvas (continued) [b c d e]
+  3: Review canvas (continued) [e]
+  4: Review canvas (continued) [e]
+  5: Scores [k1 to k11]
+  6: Scores (continued) [k12 to k22]
+  7: Scores (continued) [k23 k24]
+  8: Next steps []
+stored for this view only slides start b
+undone 8
+left off 1: Review canvas [b c d e m]
+put back 1: Review canvas [a b c d m] | 0
+renamed 1: One decision covers three contracts [a b c d m]
+the arrow keys move 2 of 8: Review canvas (continued)
+full screen covers the app true
+phone shape 7 phone
+a phone gets phone slides 1
+big enough true no sideways scroll true
+errors none
