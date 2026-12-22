@@ -8,17 +8,18 @@ A note can be read in other languages. Claude translates it, and a person checks
 
 ## What a note keeps
 
-- **Written in.** The note's own language, as a BCP 47 code (`lang`). Claude fills it in the first time it translates the note. A person can change it in the note dialog.
+- **Written in.** The note's own language, as a BCP 47 code (`lang`). Claude fills it in the first time it translates the note. A person can change it in the note's details.
 - **Translations.** One per language (`tr`), each with its text, a state, who made it, and a fingerprint of the note's text it was made from (`src`).
 - **States.** Auto, not checked: Claude made it. Edited, not checked: a person wrote or fixed it. Verified: a person read it beside the original and confirmed that they say the same thing.
 - **Out of date.** When the note's text changes, every translation made from the old text is out of date. The board stops showing it, and a verified one no longer counts as verified.
+- **Off for one note.** A note can leave out a language the workspace uses (`trOff`). Claude then never makes that translation for it.
 - Editing a note on the board always edits the original text, never a translation.
 
 ## Translating
 
-- **On request.** The note dialog has a Languages part. Choose a language and press Translate. Translate again replaces a translation that is not verified.
-- **Automatically.** A workspace setting names the languages to translate into. Claude then translates new and changed notes by itself, a few per call. Each note's text is tried once per set of languages, so a failure does not repeat.
-- **By hand.** Edit writes or fixes a translation. It is saved as edited, not checked.
+- **On request.** The note's details have a Languages part ([46](46-note-details.md)). Choose a language and press Translate. Translate again replaces a translation that is not verified.
+- **Automatically.** Settings has a button for each common language, and a field for any other code. Claude then translates new and changed notes by itself, a few per call. Each note's text is tried once per set of languages, so a failure does not repeat.
+- **By hand.** Edit writes or fixes a translation. It is saved as edited, not checked. When the note changes, Claude never replaces an edited or verified translation by itself. It is marked out of date, and Translate again replaces an edited one.
 - Claude is told to keep the meaning and tone, Markdown marks, names, codes, numbers, dates and links. It keeps a standard's official title as written.
 - A note already written in the target language is not translated into it.
 

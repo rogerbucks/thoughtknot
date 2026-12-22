@@ -203,8 +203,8 @@ Every state has a visible way out, and leaving one never loses work.
    message says so.
 6. **Typing at a readable size.** On a phone, a note on a board drawn small comes up to reading size while it is edited.
    The board goes back to its place after.
-7. **Half-typed words wait.** The comment box opens again with what was in it. So does a form, such as Details, that is
-   closed with changes in it. A message says they are kept, and the form offers to discard them. Cancel drops them, and
+7. **Half-typed words wait.** The comment box opens again with what was in it. So does a form, such as an item's, that is
+   closed with changes in it. A note's details save by themselves ([46](46-note-details.md)). A message says they are kept, and the form offers to discard them. Cancel drops them, and
    Save saves them.
 8. **Back leaves the board.** Choosing notes adds no steps to the browser's history.
 9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;

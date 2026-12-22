@@ -1,0 +1,38 @@
+shows ["Tags","On pages","More"]
+formatting waits for the cursor true
+Escape: Reviews happen. Nobody owns the exceptions. | The old words are back. | open true
+click outside: Saved.
+undone: Reviews happen. Nobody owns the exceptions. | Reviews happen. Nobody owns the exceptions.
+empty: Reviews happen. Nobody owns the exceptions. | A note needs some words, so the old ones are back.
+a click beside the panel closes it true
+tags access audit owner | Tagged #owner, #audit.
+off access owner
+undone access audit owner
+on pages Ideas, Details | Added to Details. It is the same note, not a copy.
+moved Details | home c1
+undone Ideas, Details | home c0
+More ["Add a to-do","Make a version of this","Discuss","Set dates"]
+to-do [ 'Find an owner {"k":"el","id":"a"}' ]
+ticked [ 'Done' ] Done.
+version First sentence Not checked Closing saves too Open Check and confirm Make again
+updated The words are new.
+due "2099-03-07"
+no second to-do list in the comments true
+used parts show ["Tags","On pages","To-dos","Versions of this note","Discussion","Dates"]
+first Languages | Also in German | auto [de] Leavers keep their rights #urgent | off []
+by hand edited Von Hand | off []
+kept when the note changes edited Von Hand | off [] | calls 0
+turned off none | off ["de"] | No translation on this note
+undone edited Von Hand | off []
+language set by hand fr
+4 notes ["A change here goes to all 4. One Undo takes it back everywhere.","Tags","On pages","Dates","To-dos"] true
+shared ["#access, on 2 of 4 mixed","#audit, on 1 of 4 mixed","#owner, on 1 of 4 mixed","Ideas, on all true","Details, on 1 of 4 mixed"]
+on all [["access","audit","owner"],["access"],["access"]]
+one Undo [["access","audit","owner"],["access"],null]
+one to-do a and 3 more
+dates Start date set on 4 notes. [ 'Start', 'Due\nMixed' ]
+shows on each [ 'Agree the rule' ]
+its only page: remove is not offered 0
+removed here, still on c1 | Undo
+phone: fits true targets of 44 px true
+errors []
