@@ -77,6 +77,7 @@ function cardEditOf(id, r, b) {
     var e = elmOf(b.e);
     return h('p', { class: 'tkCardEl', text: e ? e.text.split('\n')[0] : 'An element that is gone' });
   }
+  if (CARD_KINDS[b.t]) return CARD_KINDS[b.t].edit(b);
   var f = cardField(r, b.f);
   if (!f) return h('p', { class: 'empty', text: 'A field this kind no longer has' });
   var fi = cardInput(f, cardValue(r, f), f.label);

@@ -1,0 +1,27 @@
+offers ["Type","Talk"]
+listening Stop 0:00 | Listening…
+saved as it goes ["voice 4s 4:Nobody owns the exceptions."]
+cursor kept true
+kept ["voice 12s 4:Nobody owns the exceptions. / 12:So the review is late.","text Ask Finance first @9"]
+shows ["Recording 1|","Text|Added at 0:09 in Recording 1"] | Your words are kept. | Talk
+Undo takes out only the recording ["text Ask Finance first @9"] ["Text|"]
+a phrase put right voice 10s 5:Leavers keep their rights. / 10:Um. | Saved.
+an emptied phrase voice 10s 5:Leavers keep their rights. | Phrase taken out.
+undone voice 10s 5:Leavers keep their rights. / 10:Um.
+checked voice 10s 5:Leavers keep their rights. / 10:Um. ok | Checked by you
+undone voice 10s 5:Leavers keep their rights. / 10:Um. | Not checked
+moved ["Recording 1|","Text|"] | Moved up.
+taken out ["Text|"] | Recording 1 taken out.
+undone ["Recording 1|","Text|"]
+nothing said: No words were heard, so nothing was added. | pieces added 0 0
+closed voice 10s 10:Last words.
+search has the words true | says not checked true
+export has the words true | says not checked true
+document has the words true | says not checked true
+claude has the words true | says not checked true
+a copy has them all true
+a bad recording is refused A recording is a list of timed phrases.
+no dictation: Talking into a note works in the Claude app on a computer, and in Chrome or Edge. Here, press the microphone on your keyboard. | typing true
+["text From the keyboard"]
+phone: fits true targets of 44 px true
+errors []
