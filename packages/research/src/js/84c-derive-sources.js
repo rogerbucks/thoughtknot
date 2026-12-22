@@ -92,7 +92,7 @@ function derPieces(s) {
       .filter(Boolean)
       .forEach(function (c) {
         section(c, function (list) {
-          return docOrder(o, list);
+          return ordSort(list, ordAts(o.id));
         });
       });
   }

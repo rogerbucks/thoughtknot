@@ -94,12 +94,8 @@ Where a published standard covers a behaviour, it is cited here and only the exc
   **Document** ([41](41-finding-things.md)), **Outline**, **Slides** or **Graph**. One mode shows at a time.
 - **Outline** lists the page, each container on it with its kind and what it holds, then each sub-page the same way.
   It is built from the page every time and never saved apart from it.
-- **Slides** shows the page, then each sub-page in tree order (depth first, six levels), one slide at a time.
-  Document shows everything in full on one page; Slides is for reviewing the same content in sequence.
-- Each slide shows the page's place in the tree, its name, and each container with its items, trust labels,
-  definitions and notes in full. Notes keep their Markdown formatting.
-- Previous and Next buttons, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. Focus stays
-  on the slide, and a polite live region says "Slide 2 of 5". Full screen shows the slides alone.
+- **Slides** shows the page and each sub-page in tree order (depth first, six levels) as slides that fit the screen
+  ([53](53-slides.md)). Document shows everything in full on one page; Slides is for showing it a screen at a time.
 - The slide reached is kept for each page until the app is reloaded.
 - **Graph** puts the page in the middle. The inner ring holds the items on the page and its sub-pages, and the
   sub-pages themselves. The outer ring holds items outside the page that a relation links to.

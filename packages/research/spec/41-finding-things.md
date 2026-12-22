@@ -21,6 +21,20 @@ Document shows a page from top to bottom, like a written document. It is one of 
 - Links to the sub-pages close the document.
 - The view is built from the page every time and changes no data. The choice is kept per person and page.
 
+### One reading order, and changing it
+
+Document, Outline and Slides read a page in the same order: its sections, then in each what sits in no group, then each
+group.
+
+- **Up and Down** on each note, item and picture move it one place. Past the end of its block it goes into the next
+  group, or out of its own. The buttons keep the focus, so a second press goes on.
+- **The grip** drags it to any place in its section. A line shows where it lands. Escape stops the drag.
+- Groups and sections have Up and Down beside their heading.
+- **Use the canvas order** puts everything in the order the canvas shows: from the top, and left to right in a row. It
+  is there only when the two differ.
+- Each is one change with Undo. The canvas keeps its places, and a drag on the canvas never changes the order.
+- On a phone, a tap on a paragraph shows its buttons below it.
+
 ## Pages and elements panel
 
 A panel lists every page and element of the workspace. It is off until someone opens it, because the content comes

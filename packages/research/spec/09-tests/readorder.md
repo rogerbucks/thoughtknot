@@ -1,0 +1,7 @@
+- Up and Down move a note, an item or a picture one place, with Undo, and the button keeps the focus
+- a move past the end goes into the next group and back out again, and the group's members follow
+- a group moves whole, a section moves on its page, and the canvas keeps its places
+- the grip drags a picture to the top, with a line that shows where it lands
+- Use the canvas order puts the page in the order the canvas shows, and goes away once it matches
+- Outline follows the same order
+- on a phone the buttons wait for a tap, are big enough, and move the paragraph

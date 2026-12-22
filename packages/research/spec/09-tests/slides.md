@@ -1,0 +1,8 @@
+- a page is cut so that every slide fits, and no sentence is lost or shown twice
+- each part of a long table has its header
+- a picture sits beside the words on a wide slide
+- a person starts a slide, leaves something off and puts it back, and names a slide, each with Undo and in this view only
+- the arrow keys move between slides, full screen covers the app, and Escape ends it
+- the PowerPoint file of a page has a title slide and then the same slides
+- Claude's suggestion is a preview: nothing is saved before Use this, made-up ids are dropped, and Undo takes it back
+- a phone gets phone slides, big enough buttons and no sideways scroll

@@ -3,13 +3,26 @@
 .tk-doc h1{font-size:28px;line-height:1.25;margin:0 0 16px}
 .tk-doc h2{font-size:21px;margin:32px 0 8px}
 .tk-doc h3{font-size:17px;margin:24px 0 8px}
-.tk-docel{position:relative;margin:0 0 12px;padding-right:100px;overflow-wrap:anywhere}
+.tk-docel{position:relative;margin:0 0 12px;padding-right:180px;overflow-wrap:anywhere;outline-offset:6px}
+.tk-dochead{position:relative;display:flow-root;padding-right:80px}
 .tk-doctext :is(h1,h2){font-size:17px;margin:16px 0 8px}
 .tk-doctext>:first-child{margin-top:0}
 .tk-doctext>:last-child{margin-bottom:0}
-.tk-docacts{position:absolute;top:0;right:0;display:flex;gap:4px;opacity:0}
-.tk-docel:hover .tk-docacts,.tk-docacts:focus-within{opacity:1}
-@media (hover:none){.tk-docacts{opacity:1}}
+.tk-docacts{position:absolute;top:0;right:0;display:flex;align-items:center;gap:4px;opacity:0}
+:is(.tk-docel,.tk-dochead):hover>.tk-docacts,.tk-docacts:focus-within{opacity:1}
+.tk-dochead .tk-docacts{top:auto;bottom:4px}
+.tk-docacts .btn[disabled]{opacity:.35}
+.tk-docgrip{display:inline-flex;align-items:center;justify-content:center;width:28px;color:var(--mute);cursor:grab;touch-action:none}
+.tk-docdrag{opacity:.4}
+.tk-docline{position:fixed;z-index:90;height:3px;border-radius:2px;background:var(--tk-accent);pointer-events:none}
+@media (hover:hover){.tk-dochead:has(h1){padding-right:200px}}
+/* a finger has no hover: a tap on a paragraph shows its buttons below it */
+@media (hover:none){
+.tk-docel,.tk-dochead{padding-right:0}
+:is(.tk-docel,.tk-dochead) .tk-docacts{position:static;display:none;opacity:1;margin:4px 0 8px}
+:is(.tk-docel,.tk-dochead):focus-within .tk-docacts{display:flex}
+.tk-docgrip{width:44px;height:44px}
+}
 body.tk-phone .tk-docacts .btn{min-width:44px;min-height:44px}
 .tk-docpic{padding-right:0}
 .tk-docpic svg{max-width:100%;height:auto;display:block}

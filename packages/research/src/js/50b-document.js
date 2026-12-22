@@ -1,5 +1,6 @@
 /* The Document view (spec/41): a page read from top to bottom, like a written document. Each section is a heading.
-   Each note, item and picture shows in full, in the page's reading order. It is built from the page each time. */
+   Each note, item and picture shows in full, in the page's reading order (50c). It is built from the page each
+   time. The buttons and the drag that change the order are in 50d. */
 regView('document', {
   label: 'Document',
   scope: 'page',
@@ -8,23 +9,6 @@ regView('document', {
     return docView(pg);
   },
 });
-/* the reading order: the page's placements, then anything not placed yet, in the order it was made */
-function docOrder(pg, list) {
-  var at = {};
-  placementsOn(pg.id).forEach(function (p, i) {
-    if (at[p.el.id] == null) at[p.el.id] = i;
-  });
-  return list
-    .map(function (e, i) {
-      return { e: e, k: at[e.id] == null ? 1e6 + i : at[e.id] };
-    })
-    .sort(function (a, b) {
-      return a.k - b.k;
-    })
-    .map(function (x) {
-      return x.e;
-    });
-}
 function docEdit(label, fn) {
   return h('button', {
     type: 'button',
@@ -51,27 +35,28 @@ function docOff(id, label, ctx) {
     icon('delete', 16),
   );
 }
-function docNote(n, ctx) {
+function docNote(n, at) {
   var t = String(n.text || '');
   return h(
     'div',
-    { class: 'tk-docel', 'data-id': n.id },
+    { class: 'tk-docel', 'data-id': n.id, 'data-g': at.g, tabindex: '-1' },
     h('div', { class: 'tk-doctext' }, t.trim() ? mdDom(t) : h('p', { class: 'mute', text: noWords(n) })),
     h(
       'div',
       { class: 'tk-docacts' },
+      docMove(n.id, noteText(n), at),
       docEdit('note ' + noteText(n), function () {
-        noteForm(n, 0, 0, ctx);
+        noteForm(n, 0, 0, at.ctx);
       }),
-      docOff(n.id, 'note ' + noteText(n), ctx),
+      docOff(n.id, 'note ' + noteText(n), at.ctx),
     ),
   );
 }
-function docItem(i, ctx) {
+function docItem(i, at) {
   var more = [i.owner, i.version ? ver(i.version) : ''].filter(Boolean).join(' \u00b7 ');
   return h(
     'div',
-    { class: 'tk-docel', 'data-id': i.id },
+    { class: 'tk-docel', 'data-id': i.id, 'data-g': at.g, tabindex: '-1' },
     h(
       'div',
       { class: 'tk-doctext' },
@@ -83,14 +68,15 @@ function docItem(i, ctx) {
     h(
       'div',
       { class: 'tk-docacts' },
+      docMove(i.id, i.name, at),
       docEdit(i.name, function () {
         itemForm(i.kind, i);
       }),
-      docOff(i.id, i.name, ctx),
+      docOff(i.id, i.name, at.ctx),
     ),
   );
 }
-function docImage(m) {
+function docImage(m, at) {
   var w = Math.min(680, imgW(m)),
     hh = Math.round(w / imgAspect(m)),
     pic = s(
@@ -98,90 +84,54 @@ function docImage(m) {
       { viewBox: '0 0 ' + w + ' ' + hh, width: w, height: hh, role: 'img', 'aria-label': m.alt || imgLabel(m) },
       imgPic(m, w, hh),
     );
-  return h('figure', { class: 'tk-docel tk-docpic', 'data-id': m.id }, pic, h('figcaption', { text: imgLabel(m) }));
+  return h(
+    'figure',
+    { class: 'tk-docel tk-docpic', 'data-id': m.id, 'data-g': at.g, tabindex: '-1' },
+    pic,
+    h('figcaption', { text: imgLabel(m) }),
+    h('div', { class: 'tk-docacts' }, docMove(m.id, imgLabel(m), at)),
+  );
 }
-function docEl(e, ctx) {
-  if (e.kind) return docItem(e, ctx);
-  return isImg(e) ? docImage(e) : docNote(e, ctx);
+/* at says where it sits: the page, the canvas and the group */
+function docEl(e, at) {
+  if (e.kind) return docItem(e, at);
+  return isImg(e) ? docImage(e, at) : docNote(e, at);
 }
 /* a canvas as prose: what sits in no group first, then each group under its own heading */
 function docCanvas(pg, c) {
-  var E = elemsOf(c),
-    all = docOrder(pg, E.notes.concat(imgsIn(E.ctx), E.items)).filter(function (e) {
-      return !bHidden(E.ctx, e.id);
-    }),
-    left = {},
-    ink = inksIn(E.ctx).length,
-    out = [];
-  all.forEach(function (e) {
-    left[e.id] = e;
+  var D = ordCanvas(pg, c),
+    ink = inksIn(D.ctx).length,
+    box = h('div', { class: 'tk-docsec', 'data-cid': c.id });
+  D.blocks.forEach(function (b, i) {
+    var gid = b.g ? b.g.id : '';
+    if (b.g) box.append(docHead('h3', b.g.label || 'Group', docGroupMove(pg, c, gid, i, D.blocks.length), gid));
+    b.els.forEach(function (e) {
+      box.append(docEl(e, { pg: pg, c: c, ctx: D.ctx, g: gid }));
+    });
   });
-  var take = function (ids) {
-    return all.filter(function (e) {
-      var mine = left[e.id] && ids.indexOf(e.id) >= 0;
-      if (mine) delete left[e.id];
-      return mine;
-    });
-  };
-  /* the outer groups come first, so a group inside a group stays under the outer one's heading */
-  var groups = groupsIn(E.ctx)
-    .map(function (g) {
-      return { g: g, ids: leaves(g) };
-    })
-    .sort(function (a, b) {
-      return b.ids.length - a.ids.length;
-    })
-    .map(function (x) {
-      return { g: x.g, els: take(x.ids) };
-    })
-    .filter(function (x) {
-      return x.els.length;
-    });
-  var draw1 = function (e) {
-    return docEl(e, E.ctx);
-  };
-  out = all
-    .filter(function (e) {
-      return left[e.id];
-    })
-    .map(draw1);
-  docOrder(
-    pg,
-    groups.map(function (x) {
-      return x.els[0];
-    }),
-  ).forEach(function (first) {
-    var x = groups.find(function (y) {
-      return y.els[0] === first;
-    });
-    out.push(h('h3', { text: x.g.label || 'Group' }));
-    out = out.concat(x.els.map(draw1));
-  });
-  if (!all.length) out.push(h('p', { class: 'empty', text: 'Nothing here yet.' }));
+  if (!D.size) box.append(h('p', { class: 'empty', text: 'Nothing here yet.' }));
   if (ink)
-    out.push(
+    box.append(
       h('p', { class: 'small mute', text: nOf(ink, 'pen stroke is', 'pen strokes are') + ' on the canvas only.' }),
     );
-  return out;
+  return box;
 }
 function docView(pg) {
-  var shown = (pg.containers || []).filter(function (cid) {
-      return cById(cid) && !pHidden(pg.id, cid);
-    }),
+  var shown = ordSections(pg),
     kids = kidsOf(pg.id),
     root = h('article', {
       class: 'card tk-doc',
       'data-ctx': 'page',
       'data-id': pg.id,
       'aria-label': 'Document: ' + pg.name,
+      onpointerdown: docGrab,
     });
-  root.append(h('h1', { text: pg.name }));
-  shown.forEach(function (cid) {
-    var c = cById(cid);
+  root.append(docHead('h1', pg.name, docCanvasOrder(pg)));
+  shown.forEach(function (c, i) {
     /* a page's own canvas needs no heading of its own: the page's name already says it */
-    if (shown.length > 1 || c.kind !== 'board') root.append(h('h2', { text: c.name }));
-    if (c.kind === 'board') root.append.apply(root, docCanvas(pg, c));
-    else root.append(renderView(c, viewOf(pg, c)));
+    if (shown.length > 1 || c.kind !== 'board')
+      root.append(docHead('h2', c.name, docSectionMove(pg, c, i, shown.length)));
+    root.append(c.kind === 'board' ? docCanvas(pg, c) : renderView(c, viewOf(pg, c)));
   });
   if (!shown.length) root.append(h('p', { class: 'empty', text: 'This page shows no sections yet.' }));
   if (kids.length)
