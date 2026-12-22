@@ -1,0 +1,19 @@
+/* the Document view (50b), its place in the view switch, and quick tooltips (89za) */
+.tk-doc{box-sizing:border-box;width:100%;max-width:760px;margin:0 auto;padding:32px 40px 48px;line-height:1.6}
+.tk-doc h1{font-size:28px;line-height:1.25;margin:0 0 16px}
+.tk-doc h2{font-size:21px;margin:32px 0 8px}
+.tk-doc h3{font-size:17px;margin:24px 0 8px}
+.tk-docel{position:relative;margin:0 0 12px;padding-right:56px;overflow-wrap:anywhere}
+.tk-doctext :is(h1,h2){font-size:17px;margin:16px 0 8px}
+.tk-doctext>:first-child{margin-top:0}
+.tk-doctext>:last-child{margin-bottom:0}
+.tk-docedit{position:absolute;top:0;right:0;opacity:0}
+.tk-docel:hover .tk-docedit,.tk-docedit:focus-visible{opacity:1}
+@media (hover:none){.tk-docedit{opacity:1}}
+.tk-docpic{padding-right:0}
+.tk-docpic svg{max-width:100%;height:auto;display:block}
+.tk-docpic figcaption{font-size:13px;color:var(--mute)}
+body.tk-phone .tk-doc{padding:16px 16px 32px}
+@media (min-width:1100px){body.ui2:not(.tk-labels) #tkTop .tk-segbtn span{display:inline}}
+body.ui2 #tkSheet .tk-seg{flex-wrap:wrap}
+#tkTip{position:fixed;z-index:120;max-width:280px;padding:6px 10px;border-radius:8px;background:#1c1c1e;color:#fff;font:500 12px/1.4 var(--tk-font);pointer-events:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
