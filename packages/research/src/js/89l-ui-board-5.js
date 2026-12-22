@@ -1,5 +1,6 @@
 /* Interface board, part 5 of 5 (spec/30). */
-/* the link dot on a selected note: drag it onto another note to link the two */
+/* the link dot on a selected note: drag it onto another note to link the two. A tap, or a drop on empty space, makes
+   a new note that is linked already. */
 function uiLinkDot(svg, c) {
   var old = svg.querySelector('.tk-linkdot');
   if (old) old.remove();
@@ -11,7 +12,7 @@ function uiLinkDot(svg, c) {
     cy = b.y + b.h / 2;
   var dot = s(
     'g',
-    { class: 'tk-linkdot', role: 'button', 'aria-label': 'Drag to link' },
+    { class: 'tk-linkdot', role: 'button', 'aria-label': 'Add a linked note, or drag to link' },
     s('circle', { cx: cx, cy: cy, r: 14, class: 'tk-dothit' }),
     s('circle', { cx: cx, cy: cy, r: 6 }),
   );
@@ -39,7 +40,8 @@ function uiLinkDot(svg, c) {
             return q.o.id !== from && l.x >= q.x && l.x <= q.x + q.w && l.y >= q.y && l.y <= q.y + q.h;
           });
         if (!hit) {
-          toast('Drop the dot on another note to link them.');
+          var far = Math.hypot(l.x - cx, l.y - cy) > 24 * svgScale(svg);
+          cvLinkNew(from, c, far ? l : null);
           return;
         }
         var A = boxOf(from, c);

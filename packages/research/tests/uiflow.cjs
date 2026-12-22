@@ -167,7 +167,7 @@ const fs = require('fs');
   await tap(EMPTY);
   console.log('a tap that closes Tools adds nothing', !(await has('#tkStrip')), (await kinds('note')) - n0);
   await tap(EMPTY);
-  console.log('the next tap adds a note', (await kinds('note')) - n0);
+  console.log('the next tap adds a note', await p.$$eval('#view .drag.editing', (x) => x.length));
   await tap(await spot('#tkToolsBtn'));
   await p.waitForFunction((n) => Object.values(__store.boardels).filter((e) => e.container === 'c0').length === n, n0);
   console.log('left without a word, it is not kept', (await kinds('note')) - n0);
