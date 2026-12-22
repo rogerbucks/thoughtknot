@@ -130,6 +130,10 @@ const fs = require('fs');
   };
   await press('ArrowRight', '2');
   console.log('slide', await slide(), 'trail', await p.textContent('.slide[tabindex] .sld-trail'));
+  // a redraw replaces the slide, and the focus follows
+  await p
+    .waitForFunction(() => document.activeElement.matches('.slide[tabindex]'), null, { timeout: 5000 })
+    .catch(() => {});
   console.log('focus stays on the slide', await p.evaluate(() => document.activeElement.matches('.slide[tabindex]')));
   console.log('next off at the end', await p.isDisabled('.slnav button:text-is("Next →")'));
   await press('Home', '1');

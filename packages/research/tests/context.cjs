@@ -74,12 +74,11 @@ const fs = require('fs');
     await settle(p);
   };
 
-  // a suggested link: both items, why, and the links that do not fit open in place
+  // a suggested link: both items, why, and all its links with nothing to open
   await view('blindspots');
   const card = 'li.bridge:has(.ctx-link[aria-label="Vendor policy \u2194 Data residency"])';
   console.log('suggested link', (await p.innerText(card)).replace(/\s+/g, ' '));
-  await p.click(`${card} .ctx-item summary`);
-  console.log('more links', await p.locator(`${card} .ctx-item details li:visible`).allTextContents());
+  console.log('its links', await p.locator(`${card} .ctx-item li:visible`).count());
   await discuss(card, 'Are they close?');
   const sent = await last();
   console.log('Claude gets both sides', /Rules for cloud vendors/.test(sent) && /Where cloud data is kept/.test(sent));

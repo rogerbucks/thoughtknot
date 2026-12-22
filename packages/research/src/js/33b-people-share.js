@@ -165,10 +165,10 @@ function nsRow(g){
    btn('Remove',function(){askConfirm('Stop sharing','They lose their copy of "'+T.name+'" now. Anything they already saw on their device may stay in its cache.','Stop sharing',function(){return nsRevoke(g)})})));
 }
 function nsAddForm(){
- var pick={id:''},q=h('input',{type:'search',id:'ns_q',placeholder:'Name or email','aria-label':'Find a person'}),hits=h('div',{class:'stack',role:'list'});
+ var pick={id:''},q=h('input',{type:'search',id:'ns_q',placeholder:'Name or email','aria-label':'Find a person'}),hits=h('div',{class:'stack fulllist',role:'list'});
  function find(){if(!S.user||!S.user.search){hits.replaceChildren(h('p',{class:'small mute',text:'Finding people is not available here.'}));return}
-  Promise.resolve(S.user.search(q.value.trim())).then(function(list){hits.replaceChildren.apply(hits,(list||[]).slice(0,8).map(function(p){
-   return h('button',{class:'btn small',type:'button',role:'listitem','aria-pressed':String(pick.id===p.id),onclick:function(){pick.id=p.id;S.names[p.id]=p.name||'';find()},text:(p.name||'Someone')+(p.guest?' (guest)':'')})}))}).catch(function(){})}
+  Promise.resolve(S.user.search(q.value.trim())).then(function(list){hits.replaceChildren.apply(hits,growList('people:'+q.value,list||[],function(p){
+   return h('button',{class:'btn small',type:'button',role:'listitem','aria-pressed':String(pick.id===p.id),onclick:function(){pick.id=p.id;S.names[p.id]=p.name||'';find()},text:(p.name||'Someone')+(p.guest?' (guest)':'')})},{end:h('span')}))}).catch(function(){})}
  q.addEventListener('input',find);q.addEventListener('focus',find);
  var role=h('select',{id:'ns_role'},NS_ROLES.map(function(x){return h('option',{value:x,text:x})}));role.value='viewer';
  var cl=h('select',{id:'ns_client'},[h('option',{value:'',text:'No client'})].concat(clientList().map(function(c){return h('option',{value:c.id,text:c.name})})));cl.value=wsClient(T);

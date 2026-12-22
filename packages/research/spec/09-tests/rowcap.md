@@ -1,3 +1,5 @@
-- A long table shows 200 rows and a button for the next 200
-- The button says how many rows are not shown yet
-- Opening every row removes the button
+- A long table draws 200 rows, then the next ones by itself as its end comes near, and its heading has the full count
+- A redraw keeps the rows already drawn; the browser's find and printing draw every row first
+- The navigator, the command palette, Blind spots and the comparison grid list everything too
+- Ask Claude stays in sight under a long list of matches, and the arrow keys keep the chosen line in sight
+- No button for more rows, and no count of what is missing, is on the page

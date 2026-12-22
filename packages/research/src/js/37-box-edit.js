@@ -220,7 +220,7 @@ function tableView(c,its,ns){
   :[h('tr',null,h('td',{colspan:5+pc.length,class:'empty',text:'No rows yet.'}))];
  wrap.append(h('table',null,h('thead',null,h('tr',null,['','Name','Kind','Status'].concat(pc.map(function(x){return x.label}),['']).map(function(x){return h('th',{text:x})}))),h('tbody',null,body)));
  if(canEditView(c)&&window.ResizeObserver){var first=true,tm=0,ro=new ResizeObserver(function(){if(first){first=false;return}clearTimeout(tm);tm=setTimeout(function(){if(!wrap.isConnected){ro.disconnect();return}var nh={w:Math.round(wrap.offsetWidth),h:Math.round(wrap.offsetHeight)};if(nh.h!==ts.h||nh.w!==ts.w)patch('containers',c.id,{tsize:nh}).catch(handleErr)},700)});ro.observe(wrap)}
- return h('div',null,wrap,viewFoot(c));
+ return h('div',null,growCount(rows),wrap,viewFoot(c));
 }
 function listView(c,its,ns){var rows=orderRows(c,its.concat(ns||[])),ul=h('ul',{class:'vlist'});
  if(!rows.length)ul.append(h('li',{class:'empty',text:'No rows yet.'}));

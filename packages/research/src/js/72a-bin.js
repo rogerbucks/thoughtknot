@@ -69,7 +69,10 @@ var BIN_ORDER=['topics','pages','containers','items','boardels','questions','dec
 function binRank(c){var i=BIN_ORDER.indexOf(c);return i<0?99:i}
 function binWhat(b){var main=b.rows.filter(function(r){return r.c!=='layout'}).sort(function(x,y){return binRank(x.c)-binRank(y.c)}),top=main.find(function(r){return r.c==='topics'});
  if(top)return 'Workspace "'+trunc(binName(top),60)+'" ('+main.length+' records)';
- return trunc(binName(main[0]),60)+(main.length>1?' and '+(main.length-1)+' more':'')}
+ return trunc(binName(main[0]),60)+(main.length>1?' ('+main.length+' records)':'')}
+/* everything one deletion took, by name */
+function binHolds(b){var main=b.rows.filter(function(r){return r.c!=='layout'}).sort(function(x,y){return binRank(x.c)-binRank(y.c)});
+ return main.length>1?h('details',{open:true},h('summary',{class:'small',text:'What it holds'}),fullList('What it holds',h('ul',{class:'small'},growList('bin:'+b.id,main,function(r){return h('li',{text:binName(r)})})))):null}
 /* ---------- restore ---------- */
 function binRestoreOps(b,all){
  var rows=b.rows.slice(),tids={};rows.forEach(function(r){if(r.c==='topics')tids[r.rid]=1});
@@ -103,7 +106,7 @@ function binExpire(){if(!SH.raw||!S.me)return Promise.resolve(0);
 function binShow(){BIN.rows=null;if(S.view==='bin')render();else go('bin')}
 function binRow(b){
  var days=Math.max(0,Math.ceil((BIN.keep-(now()-b.at))/86400000));
- return h('li',{class:'binrow'},h('div',null,h('b',{text:binWhat(b)})),
+ return h('li',{class:'binrow'},h('div',null,h('b',{text:binWhat(b)}),binHolds(b)),
   h('div',{class:'small mute',text:fmtWhen(b.at)+' \u00b7 '+(typeof provWho==='function'?provWho(b.by):whoName(b.by))+' \u00b7 '+b.label+(b.topicName?' \u00b7 in '+b.topicName:'')+' \u00b7 kept '+days+' more day'+(days===1?'':'s')}),
   h('div',{class:'frow'},btn('Restore',guard(function(){return binRestore(b)}),'primary'),
    btn('Delete for good',function(){askConfirm('Delete for good','Delete '+binWhat(b)+' for good? This cannot be undone.','Delete for good',function(){return binPurge(b.rows).then(function(){toast('Deleted for good.');binShow()})})},'danger ghost')));
@@ -115,7 +118,7 @@ VIEWS.bin=function(){
   root.append(sec('Recycle bin',h('p',{class:'mute',text:'Loading\u2026'})));return root}
  var bs=binBatches(BIN.rows);
  root.append(sec('Recycle bin',h('p',{class:'sowhat',text:'Deleted things stay here for 30 days. Restore puts a deletion back as a whole, with its links, positions and comments, and can be undone.'}),
-  bs.length?h('div',null,h('ul',{class:'navl binlist'},bs.slice(0,200).map(binRow)),
+  bs.length?h('div',null,h('ul',{class:'navl binlist'},growList('bin',bs,binRow)),
    h('div',{class:'frow'},btn('Empty the recycle bin',function(){askConfirm('Empty the recycle bin','Delete everything in the recycle bin for good? This cannot be undone.','Empty',function(){return binPurge(BIN.rows).then(function(){toast('Recycle bin emptied.');binShow()})})},'danger ghost'))):h('p',{class:'empty',text:'The recycle bin is empty.'})));
  return root;
 };
