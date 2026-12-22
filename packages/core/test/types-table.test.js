@@ -1,4 +1,4 @@
-// Which drawings scroll across on a phone (editor spec §15 and §25, wide_types_phone and drawing_words_readable). They are
+// Which drawings scroll across on a phone (ES§15 and ES§25, wide_types_phone and drawing_words_readable). They are
 // those whose words could not be read if the drawing were shrunk to its card.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
