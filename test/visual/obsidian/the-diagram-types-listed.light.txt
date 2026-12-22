@@ -1,21 +1,21 @@
-<svg viewBox="0 0 228 159" width="304" height="212" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:16px;font-weight:400;font-style:normal;color:rgb(34, 34, 34);display:block;visibility:visible">
-  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 63.6)" paint="display:inline">
+<svg viewBox="0 0 250 165" width="333.33" height="220" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:16px;font-weight:400;font-style:normal;color:rgb(34, 34, 34);display:block;visibility:visible">
+  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 66.6)" paint="display:inline">
     <g id="p2">
-      <path d="M71.57,-47.4C71.57,-47.4 21,-47.4 21,-47.4 15,-47.4 9,-41.4 9,-35.4 9,-35.4 9,-3 9,-3 9,3 15,9 21,9 21,9 71.57,9 71.57,9 77.57,9 83.57,3 83.57,-3 83.57,-3 83.57,-35.4 83.57,-35.4 83.57,-41.4 77.57,-47.4 71.57,-47.4" paint="fill:rgba(213, 57, 132, 0.16);stroke:rgb(168, 51, 108)">
-      <text x="25.12" y="-26.6" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PERSON
-      <text x="35.16" y="-6.3" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Ada
+      <path d="M82.13,-50.4C82.13,-50.4 21,-50.4 21,-50.4 15,-50.4 9,-44.4 9,-38.4 9,-38.4 9,-3 9,-3 9,3 15,9 21,9 21,9 82.13,9 82.13,9 88.13,9 94.13,3 94.13,-3 94.13,-3 94.13,-38.4 94.13,-38.4 94.13,-44.4 88.13,-50.4 82.13,-50.4" paint="fill:rgba(213, 57, 132, 0.16);stroke:rgb(168, 51, 108)">
+      <text x="24.52" y="-27.1" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PERSON
+      <text x="40.44" y="-6.3" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Ada
     <g id="p3">
-      <path d="M192.14,-12.45C192.14,-12.45 137.57,-12.45 137.57,-12.45 131.57,-12.45 125.57,-6.45 125.57,-0.45 125.57,-0.45 125.57,31.95 125.57,31.95 125.57,37.95 131.57,43.95 137.57,43.95 137.57,43.95 192.14,43.95 192.14,43.95 198.14,43.95 204.14,37.95 204.14,31.95 204.14,31.95 204.14,-0.45 204.14,-0.45 204.14,-6.45 198.14,-12.45 192.14,-12.45" paint="fill:rgba(8, 109, 221, 0.16);stroke:rgb(14, 90, 174)">
-      <text x="141.33" y="8.35" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PROJECT
-      <text x="150.96" y="28.65" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Atlas
+      <path d="M214.36,-13.95C214.36,-13.95 148.13,-13.95 148.13,-13.95 142.13,-13.95 136.13,-7.95 136.13,-1.95 136.13,-1.95 136.13,33.45 136.13,33.45 136.13,39.45 142.13,45.45 148.13,45.45 148.13,45.45 214.36,45.45 214.36,45.45 220.36,45.45 226.36,39.45 226.36,33.45 226.36,33.45 226.36,-1.95 226.36,-1.95 226.36,-7.95 220.36,-13.95 214.36,-13.95" paint="fill:rgba(8, 109, 221, 0.16);stroke:rgb(14, 90, 174)">
+      <text x="151.19" y="9.35" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PROJECT
+      <text x="167.35" y="30.15" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Atlas
     <g id="p4">
-      <path d="M83.57,-19.2C83.57,-19.2 83.57,-19.2 83.57,-19.2 104.57,-19.2 104.57,15.75 125.57,15.75 125.57,15.75 125.57,15.75 125.57,15.75" paint="stroke:rgb(168, 51, 108);stroke-width:2px">
-      <polygon points="118.57,18.2 125.57,15.75 118.57,13.3 118.57,18.2" paint="fill:rgb(168, 51, 108);stroke:rgb(168, 51, 108);stroke-width:2.2px">
-      <text x="139.2" y="-21.77" text-anchor="middle" paint="fill:rgb(124, 45, 83);stroke:rgb(255, 255, 255);stroke-width:5.6px"> works on
+      <path d="M94.13,-20.7C94.13,-20.7 94.13,-20.7 94.13,-20.7 115.13,-20.7 115.13,15.75 136.13,15.75 136.13,15.75 136.13,15.75 136.13,15.75" paint="stroke:rgb(168, 51, 108);stroke-width:2px">
+      <polygon points="129.13,18.2 136.13,15.75 129.13,13.3 129.13,18.2" paint="fill:rgb(168, 51, 108);stroke:rgb(168, 51, 108);stroke-width:2.2px">
+      <text x="152.96" y="-25.05" text-anchor="middle" paint="fill:rgb(124, 45, 83);stroke:rgb(255, 255, 255);stroke-width:5.6px"> works on
     <g id="p5">
-      <path d="M71.57,22.5C71.57,22.5 21,22.5 21,22.5 15,22.5 9,28.5 9,34.5 9,34.5 9,66.9 9,66.9 9,72.9 15,78.9 21,78.9 21,78.9 71.57,78.9 71.57,78.9 77.57,78.9 83.57,72.9 83.57,66.9 83.57,66.9 83.57,34.5 83.57,34.5 83.57,28.5 77.57,22.5 71.57,22.5" paint="fill:rgba(213, 57, 132, 0.16);stroke:rgb(168, 51, 108)">
-      <text x="25.12" y="43.3" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PERSON
-      <text x="35.16" y="63.6" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Bob
+      <path d="M82.13,22.5C82.13,22.5 21,22.5 21,22.5 15,22.5 9,28.5 9,34.5 9,34.5 9,69.9 9,69.9 9,75.9 15,81.9 21,81.9 21,81.9 82.13,81.9 82.13,81.9 88.13,81.9 94.13,75.9 94.13,69.9 94.13,69.9 94.13,34.5 94.13,34.5 94.13,28.5 88.13,22.5 82.13,22.5" paint="fill:rgba(213, 57, 132, 0.16);stroke:rgb(168, 51, 108)">
+      <text x="24.52" y="45.8" text-anchor="start" paint="fill:rgb(92, 92, 92);stroke:rgb(255, 255, 255);stroke-width:5.6px"> PERSON
+      <text x="40.44" y="66.6" text-anchor="start" paint="fill:rgb(34, 34, 34);stroke:rgb(255, 255, 255);stroke-width:5.6px"> Bob
     <g id="p6">
-      <path d="M83.57,50.7C83.57,50.7 83.57,50.7 83.57,50.7 104.57,50.7 104.57,15.75 125.57,15.75 125.57,15.75 125.57,15.75 125.57,15.75" paint="stroke:rgb(168, 51, 108);stroke-width:2px">
-      <polygon points="118.57,18.2 125.57,15.75 118.57,13.3 118.57,18.2" paint="fill:rgb(168, 51, 108);stroke:rgb(168, 51, 108);stroke-width:2.2px">
+      <path d="M94.13,52.2C94.13,52.2 94.13,52.2 94.13,52.2 115.13,52.2 115.13,15.75 136.13,15.75 136.13,15.75 136.13,15.75 136.13,15.75" paint="stroke:rgb(168, 51, 108);stroke-width:2px">
+      <polygon points="129.13,18.2 136.13,15.75 129.13,13.3 129.13,18.2" paint="fill:rgb(168, 51, 108);stroke:rgb(168, 51, 108);stroke-width:2.2px">

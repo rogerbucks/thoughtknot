@@ -1,22 +1,22 @@
-<svg viewBox="0 0 341 89" width="454.67" height="118.67" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:16px;font-weight:400;font-style:normal;color:rgb(34, 34, 34);display:block;visibility:visible">
-  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 63.6)" paint="display:inline">
+<svg viewBox="0 0 346 92" width="461.33" height="122.67" paint="fill:rgb(0, 0, 0);fill-opacity:1;stroke:none;stroke-opacity:1;stroke-width:1px;stroke-dasharray:none;opacity:1;font-size:16px;font-weight:400;font-style:normal;color:rgb(34, 34, 34);display:block;visibility:visible">
+  <g id="p1" transform="scale(1 1) rotate(0) translate(7.2 66.6)" paint="display:inline">
     <g id="p2">
-      <path d="M68.9,-47.4C68.9,-47.4 21,-47.4 21,-47.4 15,-47.4 9,-41.4 9,-35.4 9,-35.4 9,-3 9,-3 9,3 15,9 21,9 21,9 68.9,9 68.9,9 74.9,9 80.9,3 80.9,-3 80.9,-3 80.9,-35.4 80.9,-35.4 80.9,-41.4 74.9,-47.4 68.9,-47.4" paint="fill:rgba(0, 191, 188, 0.16);stroke:rgb(8, 152, 150)">
-      <text x="28.39" y="-26.6" transform="translate(0 0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> PLACE
-      <text x="28.28" y="-6.3" transform="translate(0 -0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> Home
+      <path d="M71.27,-50.4C71.27,-50.4 21,-50.4 21,-50.4 15,-50.4 9,-44.4 9,-38.4 9,-38.4 9,-3 9,-3 9,3 15,9 21,9 21,9 71.27,9 71.27,9 77.27,9 83.27,3 83.27,-3 83.27,-3 83.27,-38.4 83.27,-38.4 83.27,-44.4 77.27,-50.4 71.27,-50.4" paint="fill:rgba(0, 191, 188, 0.16);stroke:rgb(8, 152, 150)">
+      <text x="24.98" y="-27.1" transform="translate(0.09 0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> PLACE
+      <text x="29.46" y="-6.3" transform="translate(-0.09 -0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> Home
     <g id="p3">
-      <path d="M198.79,-47.4C198.79,-47.4 134.9,-47.4 134.9,-47.4 128.9,-47.4 122.9,-41.4 122.9,-35.4 122.9,-35.4 122.9,-3 122.9,-3 122.9,3 128.9,9 134.9,9 134.9,9 198.79,9 198.79,9 204.79,9 210.79,3 210.79,-3 210.79,-3 210.79,-35.4 210.79,-35.4 210.79,-41.4 204.79,-47.4 198.79,-47.4" paint="fill:rgba(0, 191, 188, 0.16);stroke:rgb(8, 152, 150)">
-      <text x="150.28" y="-26.6" transform="translate(-0.16 0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> PLACE
-      <text x="142.18" y="-6.3" transform="translate(0.16 -0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> The park
+      <path d="M201.16,-50.4C201.16,-50.4 137.27,-50.4 137.27,-50.4 131.27,-50.4 125.27,-44.4 125.27,-38.4 125.27,-38.4 125.27,-3 125.27,-3 125.27,3 131.27,9 137.27,9 137.27,9 201.16,9 201.16,9 207.16,9 213.16,3 213.16,-3 213.16,-3 213.16,-38.4 213.16,-38.4 213.16,-44.4 207.16,-50.4 201.16,-50.4" paint="fill:rgba(0, 191, 188, 0.16);stroke:rgb(8, 152, 150)">
+      <text x="148.06" y="-27.1" transform="translate(-0.07 0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> PLACE
+      <text x="144.55" y="-6.3" transform="translate(0.07 -0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> The park
     <g id="p4">
-      <path d="M80.9,-19.2C80.9,-19.2 80.9,-19.2 80.9,-19.2 101.9,-19.2 101.9,-19.2 122.9,-19.2 122.9,-19.2 122.9,-19.2 122.9,-19.2" paint="stroke:rgb(177, 138, 8);stroke-width:2px">
-      <polygon points="115.9,-16.75 122.9,-19.2 115.9,-21.65 115.9,-16.75" paint="fill:rgb(177, 138, 8);stroke:rgb(177, 138, 8);stroke-width:2.2px">
-      <text x="101.9" y="-24.97" text-anchor="middle" paint="fill:rgb(129, 103, 17);stroke:rgb(255, 255, 255);stroke-width:5.6px"> near
+      <path d="M83.27,-20.7C83.27,-20.7 83.27,-20.7 83.27,-20.7 104.27,-20.7 104.27,-20.7 125.27,-20.7 125.27,-20.7 125.27,-20.7 125.27,-20.7" paint="stroke:rgb(177, 138, 8);stroke-width:2px">
+      <polygon points="118.27,-18.25 125.27,-20.7 118.27,-23.15 118.27,-18.25" paint="fill:rgb(177, 138, 8);stroke:rgb(177, 138, 8);stroke-width:2.2px">
+      <text x="104.27" y="-27.02" text-anchor="middle" paint="fill:rgb(129, 103, 17);stroke:rgb(255, 255, 255);stroke-width:5.6px"> near
     <g id="p5">
-      <path d="M305.75,-47.4C305.75,-47.4 264.79,-47.4 264.79,-47.4 258.79,-47.4 252.79,-41.4 252.79,-35.4 252.79,-35.4 252.79,-3 252.79,-3 252.79,3 258.79,9 264.79,9 264.79,9 305.75,9 305.75,9 311.75,9 317.75,3 317.75,-3 317.75,-3 317.75,-35.4 317.75,-35.4 317.75,-41.4 311.75,-47.4 305.75,-47.4" paint="fill:rgba(8, 109, 221, 0.16);stroke:rgb(14, 90, 174)">
-      <text x="271.83" y="-26.6" transform="translate(0 0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> CAFE
-      <text x="272.07" y="-6.3" transform="translate(0 -0.41)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> Cafe
+      <path d="M310.39,-50.4C310.39,-50.4 267.16,-50.4 267.16,-50.4 261.16,-50.4 255.16,-44.4 255.16,-38.4 255.16,-38.4 255.16,-3 255.16,-3 255.16,3 261.16,9 267.16,9 267.16,9 310.39,9 310.39,9 316.39,9 322.39,3 322.39,-3 322.39,-3 322.39,-38.4 322.39,-38.4 322.39,-44.4 316.39,-50.4 310.39,-50.4" paint="fill:rgba(8, 109, 221, 0.16);stroke:rgb(14, 90, 174)">
+      <text x="271.6" y="-27.1" transform="translate(0.08 0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> CAFE
+      <text x="275.57" y="-6.3" transform="translate(-0.08 -0.42)" text-anchor="start" paint="stroke:rgb(255, 255, 255);stroke-width:5.6px"> Cafe
     <g id="p6">
-      <path d="M210.79,-19.2C210.79,-19.2 210.79,-19.2 210.79,-19.2 231.79,-19.2 231.79,-19.2 252.79,-19.2 252.79,-19.2 252.79,-19.2 252.79,-19.2" paint="stroke:rgb(177, 138, 8);stroke-width:2px">
-      <polygon points="245.79,-16.75 252.79,-19.2 245.79,-21.65 245.79,-16.75" paint="fill:rgb(177, 138, 8);stroke:rgb(177, 138, 8);stroke-width:2.2px">
-      <text x="231.79" y="-24.97" text-anchor="middle" paint="fill:rgb(129, 103, 17);stroke:rgb(255, 255, 255);stroke-width:5.6px"> near
+      <path d="M213.16,-20.7C213.16,-20.7 213.16,-20.7 213.16,-20.7 234.16,-20.7 234.16,-20.7 255.16,-20.7 255.16,-20.7 255.16,-20.7 255.16,-20.7" paint="stroke:rgb(177, 138, 8);stroke-width:2px">
+      <polygon points="248.16,-18.25 255.16,-20.7 248.16,-23.15 248.16,-18.25" paint="fill:rgb(177, 138, 8);stroke:rgb(177, 138, 8);stroke-width:2.2px">
+      <text x="234.16" y="-27.02" text-anchor="middle" paint="fill:rgb(129, 103, 17);stroke:rgb(255, 255, 255);stroke-width:5.6px"> near

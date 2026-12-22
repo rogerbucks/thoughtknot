@@ -3,375 +3,375 @@
   "accepted": [
     {
       "picture": "test/visual/claude-code/a-menu-open-with-the-keyboard-on-its-second-row.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/a-menu-open-with-the-keyboard-on-its-second-row.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/a-menu-open.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/a-menu-open.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/a-notice-shown.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/a-notice-shown.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/reduced-motion-asked-for.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/reduced-motion-asked-for.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-details-of-a-thing-opened-beside-the-text.dark.txt",
-      "sha256": "d46c78b4504a6354cf2957a4031fb5c9e8bc85eaf3a5ea4b41d632381a8c4582",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "71338176741f2310d1a96dc6881d86a6807befa17589a9c32fa8551563967dfc",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-details-of-a-thing-opened-beside-the-text.light.txt",
-      "sha256": "3227757c5d1892c05108c6bc22deae3348d24ebd02bba23c03988654c14031d2",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "d6c0443bdd2aebfbbc3097f9f4c0e29d29eb942acfe14b86b5b8b8f2a4d6c40b",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-details-of-an-estimated-link-with-its-quick-fix.dark.txt",
-      "sha256": "b223ea8a72b7c7e86765c70c194f93d992ee0f3511153f54b84ffa022a69b6e1",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "d9778b38279cf66559a4d7ff81fc2155209e86b05c9d5121ddc5054a721e8aff",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-details-of-an-estimated-link-with-its-quick-fix.light.txt",
-      "sha256": "738721fea159fcad6e856f0ea089c02645510d1daf46737456434264e8752a41",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9a614a080495fad7ebb9e6360e6e4a42814a6f8cfac259c9d7ea5f54e82840ec",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-a-kept-draft-offered-back.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-a-kept-draft-offered-back.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-a-problem-listed-and-marked.dark.txt",
-      "sha256": "a7c5c51f1fb7113f8769f55231b94b96227e567ebb55a4aff2e7529423fb41a1",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "71f23f96b8aa572dd9f0709b2fe002db7c5ad2115143859f4ca1d07069e68dab",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-a-problem-listed-and-marked.light.txt",
-      "sha256": "18e8647ac19333a943c23018267a43318bf4daf85e4cff36e65d221def4880fa",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "cf12a611d63d5863252911f80768ee666d607bbdf8882f1c0d9230772f9a421e",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-the-picker-of-two-graph-blocks.dark.txt",
-      "sha256": "7fe3f1999a94a3b1ce15e93d7c96afa4c1faa28c8b4b5993ba01603db294971d",
-      "reason": "A board opens with its text at 11 px on its first frame (review ruling D1), so the starter board is drawn larger",
-      "day": "2026-11-15"
+      "sha256": "03d5f2b494d618b6dbe6f0f9113c639cc3ddf8fdd0ed702a59b4fc423267478c",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-edit-pane-with-the-picker-of-two-graph-blocks.light.txt",
-      "sha256": "3d01043dd5ef6c6e73e3e76a3660c2083413ea61e35e555fcf6ec0c1e4cb6428",
-      "reason": "A board opens with its text at 11 px on its first frame (review ruling D1), so the starter board is drawn larger",
-      "day": "2026-11-15"
+      "sha256": "74bbfee7a94bcf8859a1aadaaf193625e7fd2eb33fb7975923ef57de32696a7a",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-export-form-open.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-export-form-open.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-note-words-a-code-block-a-link-and-the-graph-drawn-with-its-words.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-note-words-a-code-block-a-link-and-the-graph-drawn-with-its-words.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-skip-link-focused.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-skip-link-focused.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-text-version-shown.dark.txt",
-      "sha256": "20877d49fc9e49912b3158ae8af5b89818556df7459388add4b48dad4a965e05",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9d807661d8ed2e8db424e2721f9c1133a8bcd1a7e2641cf00aa2a72fec18fab7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/claude-code/the-text-version-shown.light.txt",
-      "sha256": "2edc059c81099733a3c14d68f1912d663cf3e01eda9c648874a933a6bafa98de",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "da9906d3d78acb2efd1af84280265f2fa2cbe417f79d3400f1a9bda2d0e3a594",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-being-edited-in-place.dark.txt",
-      "sha256": "ea55a5b98a379c41cc80c11c2926662ccffa33eeb74e5a3244ec9005a4c3b5f3",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "3cc1e422f9be44a78c44f99a9119fb2bc8b22de606698cbfdd33cb68d68c8460",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-being-edited-in-place.light.txt",
-      "sha256": "760d29bb9239d430ad7ad5b19aaff2a7169c2d6b1077f56b418561624de9245b",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "46a24c65e831d51b1971ab5a5c48258713b0524174552edf97e12100d9c20375",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-in-full-screen.dark.txt",
-      "sha256": "b645b6971e29471f567e2f6927b9763a98b64dbbb442a70d8d73c343e8f6b5ed",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "a1b84ad730483e9f4d1376c193724b5b9b4789aea44d13ef6dd74ce36d5f6c32",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-in-full-screen.light.txt",
-      "sha256": "c98ac8a73e866c50d4ee8a7f633eb3c6003abcb9b10144219984c591ef196be9",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "412950eb5fe5734c1cbf7ada310bc2c9ca0d44dee63e35845490ba0539467bba",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-reading-view.dark.txt",
-      "sha256": "13232efb734ac40709f1e1dca9e8c4a96098012dd6958545a88fa28aa037e610",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "94c4f40b922a15865e4ed6a0326cf4a4691b2a84e0d3c82633598fcf9e169fb5",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-reading-view.light.txt",
-      "sha256": "804c666d9518869ba1c71523ea5017c819618ccb4ae1e9572c8768ad1ec2dcf4",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "79e115e13a9c08392743e5b541ed4e8457d0802555e81e55b688540dcd1e17e7",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-with-its-problems-listed.dark.txt",
-      "sha256": "2f93ddf2852b08df254dc077b5de07415ab3e84a60c6bcb6e662be6e402fd72f",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "b8a317693c5e08dcc7943662a3e11186f5598aae2e85bd9449f6886c68ff30fb",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-card-with-its-problems-listed.light.txt",
-      "sha256": "eba16d1e633984684ffa890cb82da9aabb6315692f35b5b84bc39842246cbe54",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "87689ff73e38f9a1704fedf45b42e6527b5d31581956f2552fe5ff8db4bfac42",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-drawing-untangled-to-a-thing-and-its-neighbours-behind-its-banner.dark.txt",
-      "sha256": "505654d7d4954a2dfb2071badd945bffa4898658da05e39a99a6bd40f1c7bf03",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "a233074fad4f9c565351403ebda4600e4d2eecc2120cd8a33688b7fd176192ae",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-drawing-untangled-to-a-thing-and-its-neighbours-behind-its-banner.light.txt",
-      "sha256": "45821d49917cd45317793ac5578ce9b1418f8ddf84e745df2bfac1cf9b3f610e",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "c080392659e6d804e42e38912e94b08b346b0275054394b4f8c67ad162ef90b9",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-path-playing-its-step-said.dark.txt",
-      "sha256": "ade3820e90e21e357e868596aed99865a939dc37f157cf88c72eed14ef2b744d",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "3f997b6ffdb4e029e9fcfb763cf674f05e8b678ac05ff12e9f9a7420d8a163be",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-path-playing-its-step-said.light.txt",
-      "sha256": "ae0c4c03efb5b16c0c64c876c7192ec92a0533693549b170042a6b6427277f3f",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "a2f28019fd25f88b14d61922f7f22da512aea4d52d3d4085f268ada2c8150169",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-proposal-drawn-over-its-graph-its-changes-listed.dark.txt",
-      "sha256": "1b220a5862ef621fa70640cf4102e99f32db517f469cbfdddb6e6bde2843cfcd",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "ca246d7eb6155e3ab9ba9c6fc112205d55ea189c1d79393b1e1f3b1577bd08c1",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-proposal-drawn-over-its-graph-its-changes-listed.light.txt",
-      "sha256": "672e7a072c9179e8b9828a841336d2f7d567b47ccfa3951409c05ada26985761",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "c517b9ec1d7fdc5f4499ce7def2163315364a372d481fe206a9869e79b30fef8",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-view-read-in-plain-english-with-what-is-outside-it-faded.dark.txt",
-      "sha256": "67df372954a2e474cf40a04c5f370f863cdc3cecb33852b5a4af34aabab1da13",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "c271bbec3a8cfd6100202d2734f566be28ccbbc1a81eceab1986832d1640b038",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/a-view-read-in-plain-english-with-what-is-outside-it-faded.light.txt",
-      "sha256": "9fa37ac2b1c1a1170eaa3050dfce41b71ce0253666e5baee01420fb83149671b",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "60ac10910454d4eeca220a4571164eec4fc4104e9a41c8a8ed436cf7f5b8b3ca",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/adding-a-thing-while-editing-in-place.dark.txt",
-      "sha256": "ea55a5b98a379c41cc80c11c2926662ccffa33eeb74e5a3244ec9005a4c3b5f3",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "3cc1e422f9be44a78c44f99a9119fb2bc8b22de606698cbfdd33cb68d68c8460",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/adding-a-thing-while-editing-in-place.light.txt",
-      "sha256": "760d29bb9239d430ad7ad5b19aaff2a7169c2d6b1077f56b418561624de9245b",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "46a24c65e831d51b1971ab5a5c48258713b0524174552edf97e12100d9c20375",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-details-after-a-choice-with-the-trail.dark.txt",
-      "sha256": "ca340e8bfacf5d4e6991aa4df863fbdb80f1a1b43e3db2f2c90e4dd6883fdd1d",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "0f86d39cd39769f7e0d59e3042d56923a2d1cfd19b60c8d150aa294e5b5148ea",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-details-after-a-choice-with-the-trail.light.txt",
-      "sha256": "e7ed29aa627f9abcdfbd06d356b265dfd20594580d377c0f759e6ef804b47cb2",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "8603579e45cde3de2ad1dbf55d2626675edcbc1a46847daa18244edf0175e60e",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-details-of-a-thing-as-a-sheet.dark.txt",
-      "sha256": "bef301be175d841dd222100125e47a8b35ae33ad53758e3f887e4b26e53855c5",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "2f4dc1ac94ce116662b3783b9ba45451fa16504ebfb39cd257f59b51e3d0f92b",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-details-of-a-thing-as-a-sheet.light.txt",
-      "sha256": "fd903ea7b914e72d0ca54fa2fe53fcd5f1e958ddb733f66bed48dba2340469e7",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "4aee108d267d018122ff1d646b68339cff19f01fd83da7b3f7f9a3dc395dfe46",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-diagram-types-listed.dark.txt",
-      "sha256": "15ac936a9c4bf79e634392a58f62b97916fb55b0d7b45e1bde72a2cdc34664d6",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "e580cf73c11ba549a7df57b64ad5e3e4443550a44344979c4eccc10e381fe674",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-diagram-types-listed.light.txt",
-      "sha256": "6a9b8e8ff443ee81de788d0938869ffa9e01571ec27056602ec4f6f8a1018880",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "88ba7d872352071bcd020a28c623522d448f2d645994ae2fd86a806ab1ac4423",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-edit-pane.dark.txt",
-      "sha256": "6f714d99cbe73e6a2c1e5b9ae0a2dae1e91c0afa5a15f7a170409c1de3f4a7f7",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "6e884ddd8570cc87b0f8b2eb181039937a0ec99fdce8952f79dd1da35bdf2025",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-edit-pane.light.txt",
-      "sha256": "ff923ff15b9b158269b13d6a4d64c2fa13cf2af3ff7bfdb52e8ab5e0c02eb181",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "38872fa378b0c7606e1ca2e86d278ea0665d4eab38113d1cae45fe30a1c0dd04",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-export-form-asking-first-for-a-note-above-its-classification.dark.txt",
-      "sha256": "b5c24e6a6001d5cd64c0dd075a2a2ee383ce67d6f248e2d30f41b194a5dccda9",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "a7ebbf89e227a529cc5b50aa74eab4b06c359771fce67c1a1c607de046a96852",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-export-form-asking-first-for-a-note-above-its-classification.light.txt",
-      "sha256": "f3b6abe8f100075b207db11b4f912aad2e9846c8324a8f027f37d49141dbe1d8",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "e57aa643160f19bc4774a3aa0a937a79710f1ccd06fcfe38803d34acfa2474ca",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-export-form-open-on-a-card.dark.txt",
-      "sha256": "67df372954a2e474cf40a04c5f370f863cdc3cecb33852b5a4af34aabab1da13",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "c271bbec3a8cfd6100202d2734f566be28ccbbc1a81eceab1986832d1640b038",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-export-form-open-on-a-card.light.txt",
-      "sha256": "9fa37ac2b1c1a1170eaa3050dfce41b71ce0253666e5baee01420fb83149671b",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "60ac10910454d4eeca220a4571164eec4fc4104e9a41c8a8ed436cf7f5b8b3ca",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-live-preview-card.dark.txt",
-      "sha256": "c1913bfe28d8d6643a1342160d33b2d935e7c4d0b8254d316ec99d7c81355bc5",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "4fa203aceebd872be8659353c566ae09af3efddaf95386fa5b56172bababab11",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-live-preview-card.light.txt",
-      "sha256": "77283570725ad852ad64e83598875e6ac2af2d872a2a85a84aa8c7fa6cc4b958",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "012bca80b88536d20a2a36b61c6d348dae888a9921bb9337247250c39ae14644",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-mini-map-once-zoomed-in-past-the-fit.dark.txt",
-      "sha256": "e1f3c4582f524a74e5ce8982ef2d227277b3d242e5dbf76620033af109a9e9bc",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "2c37f186a7301c014251f62cb86d89a0455387ef3a389eafbd2ac2858fa05c09",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-mini-map-once-zoomed-in-past-the-fit.light.txt",
-      "sha256": "e30d642da85395e870fab1243168f12694f7454161471a5e09f1e348dfc06c09",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "9bbb2d229a5a1d4067ec2c24f8627b4280fa79ed0609a8b109499cf8e47a5465",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-properties-form-of-a-thing-while-editing-in-place.dark.txt",
-      "sha256": "48af1da3f352bb79715e34585aa4e6210aab40ed72624fd4a74f272b132ebf96",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "569e1fcedd9ad091750a4c5580545f512913e50001fcd1ffe5cd97fbd3691a3c",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     },
     {
       "picture": "test/visual/obsidian/the-properties-form-of-a-thing-while-editing-in-place.light.txt",
-      "sha256": "b867efebee93be26ca45f947b50fa0aee75a4f3c38739d92a97d62772236644f",
-      "reason": "jsdom 31 writes computed paint differently: no stroke is none, the svg is a block, and a mixed colour can be one step of 255 off. Checked: no reference differs in any other way.",
-      "day": "2026-11-15"
+      "sha256": "2c321d169ffee972ca06f8d3d562dba58200b745427f34e794965c0dafa887d4",
+      "reason": "Kinds and link labels are bigger, 11.5 points, so a drawing's words can be read (drawing_words_readable, Roger 22 Dec 2026)",
+      "day": "2026-12-22"
     }
   ]
 }
