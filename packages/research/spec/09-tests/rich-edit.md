@@ -5,4 +5,4 @@
 - table cell edits, Tab to a new row and an added column save as Markdown
 - an unchanged note is not rewritten
 - Ctrl+B, line-start shortcuts and a paste that ignores HTML
-- Escape cancels.
+- Escape closes the editor and keeps the words.

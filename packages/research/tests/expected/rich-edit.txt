@@ -6,5 +6,5 @@ saved table "# Plan\n\n- first\n- **second**\n\n| Name | Count | fresh |\n| --- 
 unchanged "Plain line one\nline two\n\n\nkept as typed"
 pasted html 0,0
 typed "## Heading\n\nSome **strong** words. pasted *text*\n\n- *item*"
-escape "## Heading\n\nSome **strong** words. pasted *text*\n\n- *item*" false
+escape "## throw away" false
 errors []

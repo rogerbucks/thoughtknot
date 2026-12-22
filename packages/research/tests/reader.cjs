@@ -1,7 +1,7 @@
 // Document reader (spec/34). Open PDF, Word and text files and read them page by page.
 // Highlight words, add a note, and make a claim that cites the page. The files are made here, so no fixtures are needed.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded } = require('./pw.cjs');
+const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path'),
   zlib = require('zlib');
@@ -167,9 +167,11 @@ function docx() {
   );
   console.log('uploaded', JSON.stringify(await p.evaluate(() => __uploads.map((u) => u.type))));
 
-  // Select words on page 1 and highlight them.
-  const select = (page, para, from, to) =>
-    p.evaluate(
+  // Select words on page 1 and highlight them. A redraw still to come from the last save would drop the selection,
+  // so the page is idle first.
+  const select = async (page, para, from, to) => {
+    await settle(p);
+    await p.evaluate(
       ([pg, pa, a, z]) => {
         const el = document.querySelectorAll('.rdpage')[pg].querySelectorAll('.rdp')[pa];
         const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -194,6 +196,7 @@ function docx() {
       },
       [page, para, from, to],
     );
+  };
   await select(0, 0, 0, 14);
   await p.waitForSelector('#rdbar');
   console.log(

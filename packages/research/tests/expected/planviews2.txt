@@ -1,4 +1,4 @@
-options modes ["Canvas","Outline","Slides","Graph","Matrix"]
+options modes ["Canvas","Document","Outline","Slides","Graph","Matrix"]
 axes Impact effort
 dots 3
 arrow up {"effort":1,"value":3} | "D3 Tidy docs" moved on the matrix.
@@ -7,19 +7,19 @@ quarter of Big rebuild Big bets
 grid fields ["Impact","effort","value"]
 differs []
 impact edited Low
-rules modes ["Canvas","Outline","Slides","Graph","Decision table"]
+rules modes ["Canvas","Document","Outline","Slides","Graph","Decision table"]
 columns ["#","Rule","If risk","If data","Then review"]
 checks ["Rules 1 and 2 both match some cases and give different outcomes.","Not covered: risk = low, data = personal."]
 try Rule 2 (F2 High risk): review = security
 first policy checks ["Not covered: risk = low, data = personal."]
 condition added {"if risk":"high","then review":"security","if data":"low"}
-steps modes ["Canvas","Outline","Slides","Graph","Workflow"]
+steps modes ["Canvas","Document","Outline","Slides","Graph","Workflow"]
 summary 6 steps in 2 lanes. Starts at T5 Import, T6 Late note; ends at T4 Archive. 1 link loops back, dashed.
 warning More than one start: T5 Import, T6 Late note. Link them if one leads to the other.
 lanes ["Author","Reviewer"] loops 1
 moved lane {"actor":"Reviewer","next":"T4"} | "T3 Publish" now done by Reviewer.
-top bar whiteboard outline slides
+top bar whiteboard document outline slides
 more views More views graph workflow
 workflow from the list 6
-phone menu views whiteboard outline slides graph workflow
+phone menu views whiteboard document outline slides graph workflow
 errors []
