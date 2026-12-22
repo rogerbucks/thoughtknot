@@ -1,5 +1,5 @@
-// Graph (spec/44): a page's elements in groups, highways between the groups, an element and what it touches, and linking
-// two elements by search or by drag, with the link's properties edited in place.
+// Graph (spec/44): a page's elements in groups, highways between them, and what one element touches.
+// Two elements are linked by search or by drag, and the link's properties are edited in place.
 const { chromium, out: OUT, settle, loaded } = require('./pw.cjs');
 const fs = require('fs');
 const NAMES = {
