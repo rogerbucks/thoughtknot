@@ -72,7 +72,7 @@ function tvRecs() {
         var c = cById(cid);
         if (c && !pHidden(pg.id, cid)) parts = parts.concat(part(c));
       });
-      if (mode !== 'whiteboard' && mode !== 'document')
+      if (mode !== 'whiteboard' && mode !== 'document' && mode !== 'kanban')
         parts = parts.concat(
           planEls({ page: pg.id }).map(function (r) {
             return r.rec;
