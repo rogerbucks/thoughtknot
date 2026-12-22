@@ -59,6 +59,10 @@ the interface. Stored field names may keep their old spelling behind the new wor
   table adds a totals row as its footer: number columns add up and percent columns average.
 - **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.
   Using one makes fresh copies with new ids, as one change with Undo. Every copied item starts not checked.
+- **Checklists.** A checklist is an element whose parts can be ticked. Ticking marks a step done and never makes it
+  official. The parent shows how many steps are done.
+### Trust, dates and other rules
+
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.
