@@ -9,8 +9,8 @@ form of the older look, which keeps that form.
 
 ## One note
 
-**What shows.** The words, the note's tags and the pages it is on. A part of the list under More shows by itself as
-soon as the note has something in it, so nothing a note holds is ever behind a button.
+**What shows.** The words, the note's tags and the pages it is on. A part under More shows by itself
+once the note has something in it. So nothing a note holds is ever behind a button.
 
 - **The words.** Edited in place, with the formatting bar while the cursor is in them. A click outside saves, and so
   do Ctrl or Cmd+Enter and closing the panel. Escape puts the old words back and leaves the panel open. A note is
@@ -18,8 +18,8 @@ soon as the note has something in it, so nothing a note holds is ever behind a b
 - **Tags.** Each has its own ×. Add a tag takes one or several, with commas between them.
 - **On pages.** Every page the note is on. Add to a page puts the same note there, not a copy. Taking it off a page
   leaves it on the others, and off its first page it moves to the next one. This replaces Move to another board.
-- **More.** What the note does not use yet, each with a line that says what it does: add a to-do, make a version of
-  this, discuss, set dates.
+- **More.** What the note does not use yet, each with a line that says what it does. The rows are
+  Add a to-do, Make a version of this, Discuss and Set dates.
 - **The ⋯ menu.** Remove from this page, when the note is on another page too; Duplicate; and Make a version from
   several. Nothing in this panel deletes a note.
 
