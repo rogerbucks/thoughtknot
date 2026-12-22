@@ -1,0 +1,11 @@
+/* The context of a choice (18b) */
+.ctx-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.ctx-item{flex:1 1 200px;min-width:0;box-sizing:border-box;padding:8px 12px;border:1px solid var(--tk-border,var(--line));border-radius:var(--tk-r-card,8px);overflow-wrap:anywhere}
+.ctx-links{margin:4px 0;padding-left:18px}
+.ctx-link{padding:8px 0}
+.ctx-link+.ctx-link{border-top:1px solid var(--tk-border,var(--line))}
+.ctx-form{margin-bottom:8px}
+.ctx-item summary{min-height:24px;cursor:pointer}
+.ctx-say{flex-basis:100%}
+.ctx-say summary{min-height:24px;cursor:pointer}
+.ctx-say textarea{box-sizing:border-box;width:100%;max-width:480px;min-height:44px}

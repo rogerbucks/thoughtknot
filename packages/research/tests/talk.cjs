@@ -1,4 +1,4 @@
-// Other: talk it over. A last option on a choice opens a conversation with Claude about it. Talking changes nothing,
+// Discuss a choice. A last option on a choice opens a conversation with Claude about it. Talking changes nothing,
 // and the conversation ends with the same choices.
 const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
@@ -56,7 +56,7 @@ const fs = require('fs');
     await p.goto('file://' + OUT + '/index.html#' + v);
     await settle(p);
   };
-  const other = 'button:text-is("Other: talk it over")';
+  const other = 'button:text-is("Discuss")';
   const texts = (sel) => p.$$eval(sel, (x) => x.map((e) => e.textContent).join(' | '));
   const store = () => p.evaluate(() => JSON.stringify(__store));
   const states = () => p.evaluate(() => __store.reviews.r1.findings.map((f) => f.state).join());
@@ -126,7 +126,7 @@ const fs = require('fs');
   await p.click('button:text-is("Add to Plan"), button:text-is("Add plan row"), button:has-text("Add action")');
   await p.fill('#f_action', 'Call the supplier');
   const pri = () => p.inputValue('#f_pri');
-  await p.selectOption('#f_pri', { label: 'Other: talk it over\u2026' });
+  await p.selectOption('#f_pri', { label: 'Other: discuss\u2026' });
   console.log('dropdown', await texts('#tkTalk h2'), '/ stays', await pri(), '/', await texts('.tk-talkpick'));
   await say('It is urgent');
   console.log('the form comes along', (await last()).msgs[0].content.includes('Action: Call the supplier'));
@@ -141,7 +141,7 @@ const fs = require('fs');
   await view('data');
   await p.click('tr:has-text("Secret vault word") button:text-is("Edit")');
   await p.fill('#f_name', 'Renamed');
-  await p.selectOption('#f_impact', { label: 'Other: talk it over\u2026' });
+  await p.selectOption('#f_impact', { label: 'Other: discuss\u2026' });
   await say('How much does it matter?');
   const sent = JSON.stringify((await last()).msgs);
   console.log('held', /Secret vault|Only for the vault/.test(sent), '/', await texts('#tkTalkHeld'));

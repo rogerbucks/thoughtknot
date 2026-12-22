@@ -57,22 +57,23 @@ function noteG(b,cls){var n=b.o,L=cutLines(wrapPx(n.text,b.w-20,13),Math.max(1,M
   s('text',{class:'code',x:10,y:16,'font-size':10.5},truncPx((n.by==='claude'?'Claude':whoName(n.uid))+(n.itemId?' \u2192 item':'')+(n.copyOf?' \u00b7 copy, not checked':''),b.w-20,10.5)),
   L.map(function(l,k){return s('text',{x:10,y:34+k*17,'font-size':13},l)}),cmBadge(n.id,b.w),edgeHandles(b.w,b.h,'note'))}
 /* ---------- snap magnets ---------- */
-/* the middle of the gap between two neighbours in a row or a column: a parent above two children, say. A box in the
-   gap splits it in two, but a frame around both neighbours does not. */
+/* The middle of the gap between two neighbours in a row or a column: a parent above two children, say. A box in the
+   gap splits it in two, but a frame around both neighbours does not. The middle pulls from further away than an edge,
+   and wins over one. In a small gap the edges are close by. Another box may also line up with the same place. */
 function gapMagnets(r,o,tol,cand){
  [['x','y','w','h'],['y','x','h','w']].forEach(function(k){
   var X=k[0],Y=k[1],W=k[2],H=k[3],at=r[X]+r[W]/2;
   o.forEach(function(a){o.forEach(function(b){
    var g0=a[X]+a[W],g1=b[X],m=(g0+g1)/2,y0=Math.max(a[Y],b[Y]),y1=Math.min(a[Y]+a[H],b[Y]+b[H]);
-   if(g1-g0<4||y1<=y0||Math.abs(m-at)>tol)return;
+   if(g1-g0<4||y1<=y0||Math.abs(m-at)>tol*1.5)return;
    if(o.some(function(q){return q[X]<g1&&q[X]+q[W]>g0&&q[Y]<y1&&q[Y]+q[H]>y0&&!(q[X]<=a[X]&&q[X]+q[W]>=b[X]+b[W])}))return;
    var y=(y0+y1)/2,l=[m,Math.min(r[Y],y)-8,m,Math.max(r[Y]+r[H],y)+8],s=[g0,y,g1,y],line=function(v,c){return X==='x'?{x1:v[0],y1:v[1],x2:v[2],y2:v[3],k:c}:{x1:v[1],y1:v[0],x2:v[3],y2:v[2],k:c}},g=line(l,'mid');
-   g.bar=line(s,'space');cand(X,m-at,g)})})})
+   g.bar=line(s,'space');cand(X,m-at,g,true)})})})
 }
 /* r: the moving rect. edges: which sides move ('all' for a move). Returns the snapped rect and guide lines. */
 function snapRect(r,others,edges,tol){
  var bx=null,by=null,o=others.filter(Boolean);
- function cand(axis,d,g){if(Math.abs(d)>tol)return;var cur=axis==='x'?bx:by;if(cur&&Math.abs(cur.d)<=Math.abs(d))return;if(axis==='x')bx={d:d,g:g};else by={d:d,g:g}}
+ function cand(axis,d,g,mid){if(!mid&&Math.abs(d)>tol)return;var cur=axis==='x'?bx:by;if(cur&&!!cur.mid===!!mid&&Math.abs(cur.d)<=Math.abs(d))return;if(axis==='x')bx={d:d,g:g,mid:mid};else by={d:d,g:g,mid:mid}}
  var mv=edges==='all',ax=[],ay=[];
  if(mv){ax=[['l',r.x],['c',r.x+r.w/2],['r',r.x+r.w]];ay=[['t',r.y],['c',r.y+r.h/2],['b',r.y+r.h]]}
  else{if(edges.indexOf('l')>=0)ax.push(['l',r.x]);if(edges.indexOf('r')>=0)ax.push(['r',r.x+r.w]);if(edges.indexOf('t')>=0)ay.push(['t',r.y]);if(edges.indexOf('b')>=0)ay.push(['b',r.y+r.h])}
