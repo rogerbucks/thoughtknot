@@ -114,9 +114,11 @@ describe('the requirements file at a ref', () => {
     const side = fakeRepoSide();
     side.hub.files.main = 'the text';
     assert.equal(readRequirementsAt(side.run, REPO, 'main'), 'the text');
-    const [list, ask, get] = side.hub.calls;
+    const [query, list, ask, get] = side.hub.calls;
+    assert.equal(query.args[1], 'graphql', 'the folder is asked for in one query first');
+    assert.ok(query.args.includes('expr=main:' + REQUIREMENTS), 'by ref and path, as data');
     const where = ['api', `repos/${REPO}/contents/${REQUIREMENTS}`, '--method', 'GET', '-f', 'ref=main'];
-    assert.deepEqual(list.args, where, 'the folder is asked for first');
+    assert.deepEqual(list.args, where, 'where it holds no folder, by REST');
     assert.deepEqual(ask.args, where, 'its size is asked for before it is downloaded');
     assert.deepEqual(get.args, [...where, '-H', 'Accept: application/vnd.github.raw+json']);
   });
@@ -137,6 +139,37 @@ describe('the requirements file at a ref', () => {
       /section_1:Section[^\n]*\),\n\(section_2:Section[^\n]*\)\n```\n$/,
       'by number, the last comma dropped',
     );
+  });
+
+  test('costs one call for the whole folder, however many files it holds, so a busy day stays inside the API allowance', () => {
+    const side = fakeRepoSide();
+    const part = (line) => `# A part\n\n\`\`\`gql-part\n${line}\n\`\`\`\n`;
+    side.hub.files.split = {
+      [`${REQUIREMENTS}/README.md`]: '# Editor requirements\n',
+      [`${REQUIREMENTS}/01-one.md`]: part("(section_1:Section {num: '1', title: 'One'}),"),
+      [`${REQUIREMENTS}/02-two.md`]: part("(section_2:Section {num: '2', title: 'Two'}),"),
+    };
+    const note = readRequirementsAt(side.run, REPO, 'split');
+    assert.equal(side.hub.calls.length, 1, side.hub.calls.map((c) => c.args[1]).join(', '));
+    assert.match(note, /section_1:Section[^\n]*\),\n\(section_2:Section[^\n]*\)\n```\n$/);
+  });
+
+  test('is read file by file through REST where the one query fails or cuts a text, and is the same note', () => {
+    const files = {
+      [`${REQUIREMENTS}/README.md`]: '# Editor requirements\n',
+      [`${REQUIREMENTS}/01-one.md`]: "# A part\n\n```gql-part\n(section_1:Section {num: '1', title: 'One'})\n```\n",
+    };
+    const whole = fakeRepoSide();
+    whole.hub.files.split = files;
+    const expected = readRequirementsAt(whole.run, REPO, 'split');
+    for (const how of ['fails', 'cuts']) {
+      const side = fakeRepoSide();
+      side.hub.files.split = files;
+      side.hub.graphql = how;
+      assert.equal(readRequirementsAt(side.run, REPO, 'split'), expected, how);
+      assert.equal(side.hub.calls[0].args[1], 'graphql', how);
+      assert.ok(side.hub.calls.length > 1, `${how}: read again by REST`);
+    }
   });
 
   test('is the former graph file at a ref from before the requirements became a note', () => {
@@ -168,7 +201,12 @@ describe('the requirements file at a ref', () => {
       () => readRequirementsAt(side.run, REPO, 'big'),
       (e) => e instanceof Unreadable && /too large/.test(e.message),
     );
-    assert.equal(side.hub.calls.length, 2, 'the file itself was never downloaded');
+    assert.equal(side.hub.calls[0].args[1], 'graphql', 'the one query found no folder');
+    assert.equal(
+      side.hub.calls.length,
+      3,
+      'then the folder and the size by REST: the file itself was never downloaded',
+    );
   });
 });
 

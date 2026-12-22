@@ -1,5 +1,5 @@
 ---
-covers: "Missing terms, one word with two meanings, hidden synonyms and growing Other buckets; a score per vocabulary; fixes proposed, applied only by Confirm."
+covers: "Missing terms, one word with two meanings, hidden synonyms and Other buckets. Crowded or empty categories, vague links, thin crosswalks and searches that find nothing. A score per vocabulary; fixes proposed, applied only by Confirm."
 ---
 
 # Vocabulary health check
@@ -20,13 +20,21 @@ The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and appro
 | Hidden synonyms | Two concepts in one vocabulary, sharing no word, whose definitions share at least 60% of their content words (each has at least four). | Merge them, or add another name. |
 | Hidden synonyms | Two or more workspace items that mean the same concept (Means) under different names. | Use one name. |
 | Growing "Other" buckets | A catch-all value (Other, Misc, General, Unknown, Unclassified, None, TBD, Various and the like) that holds at least 3 items and at least a quarter of the values of a choice field or a text property, per kind. It is marked growing when its share among items made in the last 30 days is higher than among older ones. | Move some of its items to a new choice. |
+| Crowded or empty categories | A choice that holds at least 10 items and at least 60% of a field's values, in a field with three or more choices. | Split it. |
+| Crowded or empty categories | A choice no item uses, once 10 items have a value in that field. | Retire it. |
+| Crowded or empty categories | A concept with more than 12 concepts straight under it, by kind or by part. | Group them under narrower concepts. |
+| Vague links | "References", "related to" or a similar link that is at least 8 links and at least 40% of those in the workspace or vocabulary. | Use a more exact link. |
+| Low crosswalk coverage | A reference vocabulary with five or more concepts, fewer than half of them linked to the home vocabulary. A match and a false friend both count as linked. | Map them in the Crosswalk. |
+| Searches that find nothing | Words searched for twice or more, in this workspace or the whole app, that no record and no vocabulary has. | Add them as another name of a concept. |
 
 ## Scores
 
 - Each finding costs points:
   - a missing term 3, a missing definition 2;
   - one word with two meanings in one vocabulary 8, an unreviewed shared word 4 to each side;
-  - a hidden synonym 5, an Other bucket 10.
+  - a hidden synonym 5, an Other bucket 10;
+  - a crowded category 6, an empty one 2, a vague link 5;
+  - low crosswalk coverage 6, a search that finds nothing 3.
 - A vocabulary's score is 100 less the cost of its findings, never below 0. Missing terms and Other buckets count against the home vocabulary.
 - The workspace's score is 100 less the cost of every finding.
 - 90 and over is healthy, 70 to 89 is watch, under 70 needs work.
@@ -52,6 +60,7 @@ The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and appro
 ## Claude
 
 - `get_vocabulary_health` returns the scores, the findings and the proposals waiting.
+- Searches that find nothing are never sent to Claude.
 - `propose_vocabulary_fix` saves up to 20 proposals; those it cannot check are refused with the reason.
 - Ask Claude for fixes, on the panel, sends the check to Claude and saves its answer the same way. It uses no web search, so no outside service (spec/12 security 10).
 - A Claude write to `topic.vhealth` may only add its own not-checked proposals. Confirming, rejecting, dismissing or editing the record of applied fixes is refused in the save check (`guardWrite`).
@@ -59,11 +68,13 @@ The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and appro
 ## Where to see it
 
 - Vocabulary health, on Master data next to Vocabularies, with the workspace's score, and in the Library.
-- The panel shows the scores per vocabulary and the proposals with Confirm and Reject. It lists each signal's findings, at most 40 each, with Suggest fix, Crosswalk or Dismiss, and the applied fixes.
+- The panel shows the scores per vocabulary and the proposals with Confirm and Reject. It lists each signal that found something, at most 40 findings each, then names the signals that found nothing. A finding has Dismiss, and Suggest fix or a button that opens where to fix it. The applied fixes come last.
 
-## Not built yet
+## Searches stay on the device
 
-The backlog's other signals: overcrowded or empty categories, overused "related" links, low crosswalk coverage of a reference standard, and searches that find nothing.
+- Words that found nothing are kept in this browser only, at most 40 for each workspace. They are never saved to the store, shared or sent to Claude.
+- A word drops out once a record or a vocabulary has it. Dismiss forgets it.
+- A word reaches the workspace only when the person adds it as another name, and that is a proposal like any other.
 
 ## Standards that apply
 
