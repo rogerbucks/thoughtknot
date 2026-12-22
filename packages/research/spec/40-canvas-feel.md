@@ -76,7 +76,7 @@ on a computer. With only pictures or frames picked, Remove reads Delete.
 - **Two or more picked objects have one bar.** It is beside them, never on top of them, and follows the canvas. It says
   how many are picked. It steps aside during a drag, and Escape clears it with the picks.
 - **On the bar:** New page with these, Copy, Summarise, Group, Colour, Tags and Delete. More adds Link in order, Tidy,
-  Details and Ask Claude. On a phone the same list is under Tools in the sign.
+  Details and Ask Claude, and Show flow when links join what is picked. On a phone the same list is under Tools in the sign.
 - **Each acts at once.** None asks first. Undo takes it back. Tags opens its own window, because it needs words.
 - **New page with these** opens a page with the same notes and items, in the same layout and with their links. They are
   not copies, and they stay on the first page too. A picture lives on one canvas, so it is copied. Drawings are left
@@ -121,9 +121,19 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 - **A bar opens beside what was picked.** It holds the actions for that kind of object, and never lies on top of it.
   Escape, a drag or a click elsewhere puts it away. Details are one press away, and never open by themselves.
 
-**The bar of a link** has its label, its arrow and Delete. The arrow is at neither end, on the left, on the right, or at
+**The bar of a link** has its label, its arrow, Show flow and Delete. The arrow is at neither end, on the left, on the right, or at
 both ends. For a link that stands, that is top and bottom. The choice is saved as the link's direction
 ([02](02-data-model.md)). A new link keeps the arrow at its end. Each choice is one change with one Undo.
+
+**Flow** is a way to show a link: dots travel along the line to its arrow. It is off until the person asks.
+
+- **Show flow** is on a link's bar and in its menu. For several, it is under More, and covers the links between what is
+  picked. Stop flow takes it off.
+- The dots go to the arrow. With an arrow at both ends they leave the middle for each end. A link with no arrow has no
+  flow, because nobody said which way it goes. Its flow comes back with its arrow.
+- With less motion, on the device or in Settings, the dots stay and stand still.
+- With more than 40 in view the dots move in larger steps, so a large canvas stays quick.
+- It is only a look. The label, the direction and the status of the link do not change ([02](02-data-model.md)).
 
 ## The right button
 
