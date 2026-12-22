@@ -3,6 +3,7 @@
 - a tag goes on and off with Undo, and adding a page keeps one note on both
 - a to-do added here is tied to the note, and a version says when the note has changed
 - parts in use show without opening More
-- a language pressed in Settings translates by itself, a translation written by hand stays when the note changes, and one note can turn a language off
+- a language pressed in Settings translates by itself, and one note can turn a language off
+- a translation written by hand stays when the note changes
 - with several notes, a tag goes on all of them with one Undo, and one to-do shows on each
 - on a phone nothing scrolls sideways and every target is at least 44 px high
