@@ -97,6 +97,8 @@ async function settling(page) {
   page.__settling = true;
   await page.addInitScript(IDLE);
   if (CLASSIC.includes(SCENARIO)) await page.addInitScript(() => (window.__classicUi = 1));
+  // ONE_STORE=1 runs a scenario with notes kept with the items, as after the move (docs/design/one-store.md)
+  if (process.env.ONE_STORE) await page.addInitScript(() => (window.__oneSeed = 1));
   const go = page.goto.bind(page);
   page.goto = async (url, opts) => {
     const r = await go(url, opts);

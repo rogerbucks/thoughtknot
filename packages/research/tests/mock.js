@@ -16,7 +16,81 @@ try {
 (function () {
   var store = {},
     subs = {};
+  // window.__oneSeed: every scenario can run as after the move to one store (docs/design/one-store.md). Notes are
+  // kept with the items, and __store still shows them under boardels, so a scenario's own reads need no change.
+  function oneSeed(c) {
+    if (!window.__oneSeed || c !== 'boardels' || !store.boardels) return;
+    var moved = 0;
+    Object.keys(store.boardels).forEach(function (id) {
+      var o = store.boardels[id];
+      if (!o || o.type !== 'note' || o.kind) return;
+      store.items = store.items || {};
+      store.items[id] = o;
+      delete store.boardels[id];
+      moved++;
+      if (store.topics && store.topics[o.topic]) store.topics[o.topic].oneStore = true;
+    });
+    if (moved) {
+      emit('items');
+      emit('topics');
+    }
+  }
+  function isNote(o) {
+    return !!o && o.type === 'note' && !o.kind;
+  }
+  function oneView() {
+    var view = function (c) {
+      return new Proxy(
+        {},
+        {
+          get: function (t, id) {
+            var a = store.boardels || {},
+              b = store.items || {};
+            if (c === 'boardels') return id in a ? a[id] : isNote(b[id]) ? b[id] : undefined;
+            return isNote(b[id]) ? undefined : b[id];
+          },
+          set: function (t, id, v) {
+            var b = store.items || {};
+            if (c === 'boardels' && isNote(b[id])) b[id] = v;
+            else (store[c] = store[c] || {})[id] = v;
+            return true;
+          },
+          deleteProperty: function (t, id) {
+            if (c === 'boardels' && store.items && isNote(store.items[id])) delete store.items[id];
+            else if (store[c]) delete store[c][id];
+            return true;
+          },
+          ownKeys: function () {
+            var a = Object.keys(store.boardels || {}),
+              b = Object.keys(store.items || {});
+            return c === 'boardels'
+              ? a.concat(
+                  b.filter(function (id) {
+                    return isNote(store.items[id]) && a.indexOf(id) < 0;
+                  }),
+                )
+              : b.filter(function (id) {
+                  return !isNote(store.items[id]);
+                });
+          },
+          getOwnPropertyDescriptor: function (t, id) {
+            var v = this.get(t, id);
+            return v === undefined ? undefined : { value: v, enumerable: true, configurable: true, writable: true };
+          },
+          has: function (t, id) {
+            return this.get(t, id) !== undefined;
+          },
+        },
+      );
+    };
+    return new Proxy(store, {
+      get: function (t, k) {
+        return k === 'boardels' || k === 'items' ? (store[k] ? view(k) : undefined) : store[k];
+      },
+    });
+  }
   function emit(c) {
+    oneSeed(c);
     (subs[c] || []).forEach(function (cb) {
       cb({
         docs: Object.keys(store[c] || {}).map(function (id) {
@@ -192,7 +266,7 @@ try {
       },
     };
   }
-  window.__store = store;
+  window.__store = window.__oneSeed ? oneView() : store;
   window.__emit = emit;
   // someone other than the owner starts with nothing of their own
   if (viewer === 'u1') store.topics = { t1: { name: 'Test topic', createdAt: 1, w5: {} } };

@@ -1,0 +1,15 @@
+before boardels a+b items - flag false | 2,1,1,0,1,1,0,0 | a,b,i1
+moved 2
+after boardels - items a+b flag true | the same on screen
+the record is the same First idea,60,60,220,yellow,true
+a save of a note goes to data/users/u1/rb/items/a
+a new note goes to data/users/u1/rb/items/n9
+a link stays data/users/u1/rb/boardels/l9
+a drag saves the note in items boardels - items a+b flag true
+given a kind boardels - items b flag true | item First idea
+its Undo boardels - items a+b flag true
+back 2
+after the way back boardels a+b items - flag false | counts kept true
+again 2 boardels - items a+b flag true
+and once more changes nothing 0
+no page errors
