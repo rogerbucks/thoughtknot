@@ -4,6 +4,7 @@ the owner's to-do list. Done rows are removed. Last updated 22 December 2026, st
 
 | Priority | Action | Why it matters | Status |
 | --- | --- | --- | --- |
+| High | Fix: items disappear from the Matrix after a change (spec/38) | The owner changed items and they vanished from view | Under way, comes first |
 | High | Live test topic: fix the review findings (unconfirmed versions stated as fact, no sources, no as-of dates, empty scope) | First full adversarial review found them; the gate is failing | Open (test data only) |
 | High | Seven additions to the element model, one pull request each, in this order: parts, table element, roll-ups, templates, checklists, where used, and CSV and Markdown tables. A table has header rows and header columns. Left out: merged cells, formulas and synced copies (spec/36) | An element can hold others, such as a table and its rows | Under way (stream PM): parts, table and roll-ups are built and land first |
 | High | An optional panel on the left that lists pages and elements, to add what already exists to a page. The Document view, Escape and quick tooltips are built (spec/41) | The owner found it unclear how the app works | Under way |
@@ -17,7 +18,10 @@ the owner's to-do list. Done rows are removed. Last updated 22 December 2026, st
 | Medium | A private Inbox workspace for captures and scratch notes | One private place for thoughts that are not filed yet | Under way (stream Z) |
 | Medium | Obsidian plugin: a phone layout and bigger text first, then drawings sized to the theme's own font | The owner picked this order on 22 December 2026 | Next (stream S) |
 | Medium | Document is an ordered set of sections, groups and elements | The owner asked on 22 December 2026 | Design under review, then built |
-| Medium | Slides split a page into screen-sized slides, and Claude can suggest the split | The owner asked on 22 December 2026 | Design under review, then built after Document |
+| Medium | Slides split a page into screen-sized slides: the app splits to fit at once, and Claude suggests a split only when asked | The owner asked on 22 December 2026 | Design under review, then built after Document |
+| Medium | A picture gallery with a question box, to choose a view. It replaces the view selector and copes with a growing number of views | The owner does not like the view selector as it is | Under way (wave 2) |
+| Medium | Swap the across and up fields of the Matrix in one step (spec/38) | The owner asked on 22 December 2026 | Open, after the Matrix fix (wave 2) |
+| Medium | Redesign Graph: it shows related ideas and ideas not connected yet, and is clear to use | It is not obvious how to use it today | Design under way, then built after the cards (wave 2) |
 | Medium | Try the canvas on a real phone (spec/40) | Tested only in a phone-sized browser | Open |
 | Medium | Finish the page model: canvas positions as layouts, decorations and connectors, one store for notes and items, merging a note into an item, and other forms of one element (spec/36) | The rest of the model is built | Open (stream PM) |
 | Medium | Export to other documents and integrations, including shared Apple Notes. Plan: see "Export and integrations (stream E)" below | Get research out to where people already work | Partly done: Markdown, HTML and CSV files, share sheet and copy. Next: local Apple Notes server, connectors (stream E) |
@@ -39,7 +43,7 @@ The owner asked on 22 December 2026 for the remaining features to be put in sequ
 | Wave | What it holds | Why here |
 | --- | --- | --- |
 | 1. Land what is built | Parts, Document view, table element, roll-ups, the panel of pages and elements, "Other: talk it over", coloured tools, the gap magnet and right button, the private Inbox | It is built, and later waves rest on it |
-| 2. Cards and editing | Cards with linkable blocks, one shared editor, Kanban order, Outline expand, templates, checklists, where used, CSV and Markdown tables, the Obsidian phone layout, Document as an ordered set, and Slides that fit the screen | The shared editor and Outline both need cards |
+| 2. Cards and editing | Cards with linkable blocks, one shared editor, Kanban order, Outline expand, templates, checklists, where used, CSV and Markdown tables, the Obsidian phone layout, the new view selector, Document as an ordered set, Slides that fit the screen, and the Graph redesign | The shared editor and Outline both need cards |
 | 3. Finish and quality | Reviews that read decisions and the backlog, automatic accessibility checks, the rule-fix test, vocabulary health, bridges between workspaces, tag filters in every view, derived notes from several sources, methods per page, scratch notes in Search | It barely touches cards, so it runs alongside wave 2 |
 | 4. Connect | The rest of the page model, confirmed changes sent to GitHub, a suggested Kanban order, capture from Claude chat, Obsidian sync in place | It needs the finished model |
 | 5. Extras | Apple Notes, replay of a card's path, the view type review, more samples, search inside artifacts, orphan suggestions, picture and drawing tools, scanned pages, side bar drag, the live test topic | Useful, and nothing waits on it |
