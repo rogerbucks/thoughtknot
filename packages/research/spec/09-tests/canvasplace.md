@@ -1,0 +1,3 @@
+- A click on empty canvas adds nothing
+- The Note button and N add a note in the free place nearest the middle of the view
+- A note dragged from the button opens where it is dropped; Escape, or a drop outside the canvas, adds nothing
