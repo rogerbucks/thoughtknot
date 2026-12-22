@@ -1,4 +1,4 @@
-lines Security, edit page name, Ideas, edit section name, Zero trust, edit name, First thought, edit note
+lines Security, edit page name, Ideas, edit section name, First thought, edit note, Zero trust, edit name
 enter saved Zero trust model / not checked
 escape First thought | First thought
 click away saved Ideas to test

@@ -247,7 +247,7 @@ function grZoomBar(v) {
   return h(
     'div',
     { class: 'gr-seg gr-zoom', role: 'group', 'aria-label': 'How much to show' },
-    step('\u2212', -1, 'Zoom out to see more', 'all'),
+    step('\u2212', -1, 'Zoom out to see a wider area', 'all'),
     GR_ZOOM.map(function (z) {
       return h('button', {
         type: 'button',

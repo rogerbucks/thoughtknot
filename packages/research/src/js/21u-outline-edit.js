@@ -2,12 +2,12 @@
  Every line of the Outline can be edited in place: the page and sub-page names, section names, item names and
  notes. The ⋯ beside an item or note opens its details. An item with a card body has a ▸ that shows its headings.
  Show everything there lists every block, and each heading and text block edits in place too. */
-function olName(c, id, field, label, text, multi, show) {
+function olName(c, id, field, label, text, multi, show, none) {
   return edEdit({
     key: c + ':' + id + ':' + field,
     label: label,
     text: text,
-    empty: multi ? '(empty note)' : '',
+    empty: none || (multi ? '(empty note)' : ''),
     multi: multi,
     show: show,
     save: function (v) {
@@ -105,7 +105,7 @@ function olCard(i) {
 function olItem(i) {
   return h(
     'li',
-    { class: 'olItem' },
+    { class: 'olItem', 'data-id': i.id },
     h(
       'span',
       { class: 'olLabel' },
@@ -121,9 +121,8 @@ function olItem(i) {
 function olNote(n) {
   return h(
     'li',
-    { class: 'olNote mute' },
-    h('span', { text: 'Note: ' }),
-    olName('boardels', n.id, 'text', 'Note', n.text || '', true, noteText(n)),
+    { class: 'olNote mute', 'data-id': n.id },
+    h('span', { class: 'olLabel' }, 'Note: ', olName('boardels', n.id, 'text', 'Note', n.text || '', true, noteText(n), noWords(n))),
     edMore(n.id, 'boardels', noteText(n)),
   );
 }
@@ -131,8 +130,21 @@ outlineOf = function (pg, depth) {
   var li = h('li', null, h(depth ? 'b' : 'strong', null, olName('pages', pg.id, 'name', 'Page name', pg.name)));
   var ul = h('ul', null);
   pageParts(pg).forEach(function (p) {
-    var inner = h('ul', null, p.items.map(olItem), p.notes.map(olNote));
-    if (!p.items.length && !p.notes.length)
+    var one = function (e) {
+      if (e.kind) return olItem(e);
+      return isImg(e) ? h('li', { class: 'mute', 'data-id': e.id }, 'Picture: ' + imgLabel(e)) : olNote(e);
+    };
+    /* a canvas in the page's reading order (50c), its groups as branches; other sections as they list their rows */
+    var inner = h(
+      'ul',
+      null,
+      p.c.kind === 'board'
+        ? ordCanvas(pg, p.c).blocks.map(function (b) {
+            return b.g ? h('li', null, h('span', { text: b.g.label || 'Group' }), h('ul', null, b.els.map(one))) : b.els.map(one);
+          })
+        : p.items.concat(p.notes).map(one),
+    );
+    if (!inner.children.length)
       inner.append(h('li', { class: 'mute', text: tvEx() ? 'Nothing here matches the filter' : 'Empty' }));
     var name = p.c.builtin
       ? h('span', { text: p.c.name })

@@ -136,7 +136,10 @@ const fs = require('fs');
   await p.keyboard.press('Escape');
   await p.locator('.tk-segbtn', { hasText: 'Outline' }).click();
   await p.waitForSelector('#view :text("no words")');
-  console.log('an outline names a shape without words', await p.textContent('#view li:text("no words")'));
+  console.log(
+    'an outline names a shape without words',
+    await p.textContent('#view li.olNote:has(:text("no words")) .olLabel'),
+  );
 
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
