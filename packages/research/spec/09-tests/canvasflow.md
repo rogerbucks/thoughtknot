@@ -1,0 +1,4 @@
+- A link shows flow only when the person asks, from its bar, its menu, or the bar for several picked objects
+- The dots go to the arrow, or from the middle to both ends; a link with no arrow has none and is not offered it
+- Flow never changes the label, the direction or the status; the AI cannot set it; one Undo takes it back
+- The dots follow a drag, keep their beat over a redraw, and stand still with less motion

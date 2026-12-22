@@ -109,7 +109,7 @@ function brPageRow(p, depth, ctx) {
 }
 /* the end of an element's row: a tick when it is on this page, which takes it off again, else a + that adds it */
 function brAddEnd(e, ctx) {
-  if (!ctx.c) return null;
+  if (!ctx.c || ctx.pick) return null;
   if (ctx.here[e.id]) return brOffEnd(e, ctx);
   if (!ctx.can) return null;
   return h(
@@ -136,7 +136,11 @@ function brElRow(e, depth, ctx) {
     null,
     h(
       'div',
-      { class: 'tk-brrow', style: '--d:' + depth, 'data-el': e.id },
+      {
+        class: 'tk-brrow' + (ctx.pick && ctx.pick[e.id] ? ' tk-brpicked' : ''),
+        style: '--d:' + depth,
+        'data-el': e.id,
+      },
       brArrow(e.id, open, 'Parts of ' + e.name, kids.length ? brTurn(BR.kids, 'e:' + e.id, open) : null),
       h(
         'button',
@@ -145,8 +149,9 @@ function brElRow(e, depth, ctx) {
           class: 'tk-brname',
           'data-k': 'e:' + e.id,
           'data-drag': ctx.c && ctx.can && !here ? e.id : null,
-          onclick: function () {
-            if (!BR.drag) brGo(e);
+          'aria-pressed': ctx.pick ? String(!!ctx.pick[e.id]) : null,
+          onclick: function (ev) {
+            if (!BR.drag && !brPickPress(e.id, ev)) brGo(e);
           },
         },
         h('span', { class: 'tk-brt', text: e.name }),
@@ -158,7 +163,7 @@ function brElRow(e, depth, ctx) {
         }),
       ),
       brAddEnd(e, ctx),
-      brMoreEnd(e, ctx),
+      ctx.pick ? null : brMoreEnd(e, ctx),
     ),
     kids.length && open
       ? h(
@@ -254,6 +259,7 @@ function brGroup(g, ctx) {
 }
 /* one line that says what to do here */
 function brHint(ctx, any) {
+  if (ctx.pick) return brPickHint(ctx);
   if (BR.q && !any) return 'Nothing here matches "' + trunc(BR.q, 40) + '".';
   if (BR.q) return '';
   if (!ctx.c) return 'Pick a name to go to it. Open a page to add things to it.';
@@ -295,6 +301,7 @@ function brBuild() {
       'div',
       { class: 'tk-brtop' },
       h('h2', { text: 'Pages and elements' }),
+      brPickBtn(),
       ibtn({
         icon: 'close',
         label: 'Close',
@@ -306,6 +313,7 @@ function brBuild() {
     h('div', { class: 'tk-palq' }, icon('search', 18), q),
     h('p', { class: 'tk-brhint', role: 'status' }),
     h('div', { class: 'tk-brlist' }),
+    h('div', { class: 'tk-brbar', role: 'group', 'aria-label': 'Picked elements' }),
   );
   document.body.append(side);
   brDragOn(side);
@@ -318,6 +326,7 @@ function brDraw() {
   if (!open) {
     if (side) side.remove();
     BR.q = '';
+    BR.pick = null;
     return;
   }
   side = side || brBuild();
@@ -325,7 +334,15 @@ function brDraw() {
     f = list.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : '',
     top = list.scrollTop,
     c = brTarget(),
-    ctx = { c: c, here: brHere(c), where: brWhere(), parts: brParts(), can: canChange(T), hid: brHid(c) },
+    ctx = {
+      c: c,
+      here: brHere(c),
+      where: brWhere(),
+      parts: brParts(),
+      can: canChange(T),
+      hid: brHid(c),
+      pick: brPickMap(),
+    },
     parts = [brHidNote(ctx), brPages(ctx), brSections(ctx)]
       .concat(
         brGroups(ctx.where).map(function (g) {
@@ -338,6 +355,7 @@ function brDraw() {
   list.replaceChildren.apply(list, parts);
   list.scrollTop = top;
   if (say.textContent !== hint) say.textContent = hint;
+  brPickDraw(side, ctx);
   if (!f) return;
   /* an Add button turns into a tick, so the name beside it takes the focus */
   var el = [f, f.replace(/^(add|off|more):/, 'e:')]

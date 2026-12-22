@@ -1,0 +1,7 @@
+- each Kanban card names the feedback it is about, done cards too, and a shared card says how many points share it
+- a shared card lists its points, and each opens on its own row, marked
+- a row shows its open card, a card it shares, and a done card
+- Open card goes from the row to the card on its Kanban, marked
+- the same links work on the free canvas
+- no card changes
+- no page errors.

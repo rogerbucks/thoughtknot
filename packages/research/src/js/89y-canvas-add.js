@@ -68,7 +68,9 @@ uiNewNote = function (c, x, y, from, shape) {
   draw();
   var svg = document.querySelector('#view svg.board[data-cid="' + c.cid + '"]');
   CVA.tapped = UIB.lastType === 'touch';
-  if (svg) inlineEdit(svg, id, c);
+  /* a note opens in the editor (89zzyb), a shape is typed in place */
+  if (!shape) nnOpen(id, c);
+  else if (svg) inlineEdit(svg, id, c);
   return Promise.resolve();
 };
 /* the editor of a new note closed: save it with its words, or let it go when there are none */

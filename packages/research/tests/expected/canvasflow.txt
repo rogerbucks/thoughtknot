@@ -1,0 +1,19 @@
+at the start no link flows: none
+its bar: Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Show flow, Delete
+asked for, the dots run along the line: l:l1 x1 · tkflow linear
+saved [true,"-"]
+the button now reads Stop flow
+with two arrows the dots leave the middle for each end: l:l1 x2
+with no arrow nothing moves, and it is not offered: none · false
+the arrow brings it back: l:l1 x1
+in a drag the dots follow the line true
+a relation flows and stays official · r:r1 x1, l:l1 x1
+one Undo takes it back: l:l1 x1
+its arrow, and Undo: none, my link · -, official
+for several picked: r:r1 x1, l:l1 x1 · Flow shown on the link.Undo
+with less motion the dots stay, still: r:r1 x1, l:l1 x1 · none ease
+more than 150 at once: tkflow steps(27)
+the AI cannot change it: Only a person shows flow on a link.
+only on or off: Flow on a link is on or off.
+a line of several curves is cut in the middle too M30,0 to L-5 0 and M30,0 to L65 0 and M30,0 to M30,0 h0.01
+errors none

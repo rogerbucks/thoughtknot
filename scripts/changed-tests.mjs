@@ -47,6 +47,7 @@ const DEVICE_QUOTES = 'test/device-check-quotes.test.js';
  * - test-vault.test.js reads test-vault/ and its reset script;
  * - device-check-notes.test.js reads its Device checks notes and the device checklist;
  * - requirements.test.js reads requirements/ and its check;
+ * - layout-gate.test.js draws three real notes in requirements/ (ethos, graph-spec and architecture) by file name;
  * - cheap-checks.test.js reads AGENTS.md, CLAUDE.md, .ignore and its own three tools;
  * - agents-guide.test.js reads AGENTS.md, its handbook, CLAUDE.md and .ignore;
  * - run-ceiling.test.js reads AGENTS.md and changed-tests.mjs as well as its own runner, and runs quality-suite.mjs;
@@ -63,6 +64,10 @@ const READERS = [
   [/^(test-vault\/.*|scripts\/reset-test-vault\.mjs)$/, ['test/test-vault.test.js', DEVICE_NOTES, DEVICE_QUOTES]],
   [/^packages\/obsidian\/test\/device-checklist\.md$/, [DEVICE_NOTES, DEVICE_QUOTES]],
   [/^requirements\/workstreams\.json$/, ['test/github-project.test.js']],
+  [
+    /^requirements\/(ethos|graph-spec|architecture)\.gql$/,
+    ['test/requirements.test.js', 'packages/core/test/layout-gate.test.js'],
+  ],
   [/^(requirements\/.*|scripts\/check-requirements\.mjs)$/, ['test/requirements.test.js']],
   [/^scripts\/check-requirements-flips\.mjs$/, ['test/check-requirements-flips.test.js']],
   [/^(scripts\/check-classification\.mjs)$/, ['test/classification.test.js']],

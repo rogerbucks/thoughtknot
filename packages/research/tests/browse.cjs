@@ -52,9 +52,11 @@ const fs = require('fs');
     await settle(p);
     return { ctx, p };
   };
+  // Found and read in one step: $$eval finds first and reads after, so a redraw in between left it
+  // reading removed rows, whose innerText has no space before the count ("Terms5").
   const rows = (p) =>
-    p.$$eval('#tkSide .tk-brlist :is(.tk-brhead h3,.tk-brrow)', (x) =>
-      x
+    p.evaluate(() =>
+      [...document.querySelectorAll('#tkSide .tk-brlist :is(.tk-brhead h3,.tk-brrow)')]
         .map((e) => {
           const t = e.querySelector('.tk-brt'),
             s = e.querySelector('.tk-brsub'),

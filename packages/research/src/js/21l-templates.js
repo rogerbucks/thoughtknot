@@ -4,13 +4,16 @@
  Every copied item starts not checked, because a template is never evidence. The template keeps no link to its copies.
  Templates are saved in the workspace they came from, and any of them can be used in any workspace. */
 COLL.tpl = 'templates';
-var TPL = { max: 600, keep: { pgs: 1, cns: 1, els: 1, lay: 1, items: 1, lls: 1, rcp: 1, lyt: 1 } };
+var TPL = { max: 600, keep: { pgs: 1, cns: 1, els: 1, lay: 1, items: 1, lls: 1, rcp: 1, lyt: 1, rels: 1 } };
 gw.schema('templates', function (o, partial) {
-  if (partial && !('name' in o) && !('recs' in o)) return;
-  if (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 80)
+  var has = function (k) {
+    return !partial || k in o;
+  };
+  if (has('name') && (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 80))
     throw IntegrityError('A template needs a name of up to 80 characters.');
-  if (['element', 'page', 'arrangement'].indexOf(o.what) < 0)
-    throw IntegrityError('A template is an element, a page or an arrangement.');
+  if (has('what') && ['element', 'page', 'arrangement', 'workspace'].indexOf(o.what) < 0)
+    throw IntegrityError('A template is an element, a page, an arrangement or a workspace.');
+  if (!has('recs')) return;
   if (!Array.isArray(o.recs) || !o.recs.length || o.recs.length > TPL.max)
     throw IntegrityError('A template holds 1 to ' + TPL.max + ' records.');
   o.recs.forEach(function (r) {

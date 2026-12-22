@@ -126,7 +126,7 @@ function smpItem(x, at) {
 /* one page: its canvas, then the notes, groups, links and item places on it */
 function smpPageOps(add, id, pg, n) {
   var cid = id(pg.key + 'canvas');
-  add('containers', cid, { name: pg.name + ' canvas', kind: 'board', filter: {} });
+  add('containers', cid, { name: pg.name + ' canvas', kind: pg.kind || 'board', filter: {} });
   add('pages', id(pg.key + 'page'), { name: pg.name, parent: '', at: n + 1, containers: [cid] });
   var el = function (key, o) {
     add('boardels', id(key), Object.assign({ container: cid, by: 'you' }, o));
