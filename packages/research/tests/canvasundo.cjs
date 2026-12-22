@@ -49,7 +49,8 @@ const fs = require('fs');
     await settle(p);
     return { ctx, p };
   };
-  const xy = (p, k) => p.evaluate((i) => [__store.boardels[i].x, __store.boardels[i].y].join(), k);
+  // the place the page holds: its own layout, or the board's place (spec/36)
+  const xy = (p, k) => p.evaluate((i) => __cpl.place(i).join(), k);
   const drawn = (p, k) =>
     p.$eval(`#view .drag[data-id="${k}"]`, (g) =>
       /translate\(([-\d.]+) ([-\d.]+)\)/.exec(g.getAttribute('transform')).slice(1).map(Number).join(),
@@ -69,9 +70,7 @@ const fs = require('fs');
     await p.keyboard.up('Control');
   };
   const till = (p, k, want) =>
-    p
-      .waitForFunction(([i, w]) => [__store.boardels[i].x, __store.boardels[i].y].join() === w, [k, want])
-      .then(() => settle(p));
+    p.waitForFunction(([i, w]) => __cpl.place(i).join() === w, [k, want]).then(() => settle(p));
   const said = (p, text) =>
     p.waitForFunction((t) => document.querySelector('#toast').textContent.includes(t), text).then(() => settle(p));
   const all = (p) => p.evaluate(() => Object.values(__store.boardels).filter((e) => e.type === 'note').length);
@@ -152,8 +151,11 @@ const fs = require('fs');
   await drag(p, 'a', 30, 0);
   await till(p, 'a', '110,100');
   await p.evaluate(() => {
-    Object.assign(__store.boardels.a, { x: 500, rev: (__store.boardels.a.rev || 0) + 1 });
-    __emit('boardels');
+    // someone else moves it on the same page: the page's layout changes
+    const L = (__store.layouts || {})['lo-p1-canvas-a'],
+      r = L || __store.boardels.a;
+    Object.assign(r, { x: 500, rev: (r.rev || 0) + 1 });
+    __emit(L ? 'layouts' : 'boardels');
   });
   await p.waitForFunction(() =>
     /translate\(500 /.test(document.querySelector('#view .drag[data-id="a"]').getAttribute('transform')),

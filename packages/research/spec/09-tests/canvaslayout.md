@@ -1,0 +1,7 @@
+- nothing moves at the start: every box sits where the board keeps it
+- a move on a page's Canvas writes that page's layout for the note or the element, and the board keeps its places
+- a resize writes the place to the page and the size to the note
+- one Undo takes the resize back, with the page's layout it made
+- the same board on another page keeps the board's places, and the first page keeps its own
+- switched off, the page reads the board's places again with no change to the data
+- no page errors.
