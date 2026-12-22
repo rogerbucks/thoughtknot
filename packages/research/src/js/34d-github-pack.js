@@ -199,6 +199,47 @@ function ghCopy(text) {
     ? navigator.clipboard.writeText(text)
     : Promise.reject(new Error('no clipboard'));
 }
+/* the confirmed changes, each with a tick, and what stays with the reason */
+function ghReady(plan, pick, show) {
+  if (!plan.ready.length)
+    return h('p', {
+      class: 'empty',
+      text: 'Nothing confirmed yet. Only items, relationships and findings you marked with Confirm can go.',
+    });
+  return h(
+    'ul',
+    { class: 'ghl', id: 'ghReady', 'aria-label': 'Confirmed changes' },
+    plan.ready.map(function (x) {
+      var box = h('input', { type: 'checkbox', 'data-key': x.key });
+      box.checked = pick[x.key];
+      box.onchange = function () {
+        pick[x.key] = box.checked;
+        show();
+      };
+      return h(
+        'li',
+        null,
+        h('label', { class: 'chk' }, box, h('span', { text: x.name })),
+        x.sent ? h('span', { class: 'small mute', text: 'Handed over' }) : null,
+      );
+    }),
+  );
+}
+function ghStay(plan) {
+  if (!plan.stay.length) return null;
+  return h(
+    'details',
+    { id: 'ghStay' },
+    h('summary', { text: 'Staying here: ' + plan.stay.length }),
+    h(
+      'ul',
+      { class: 'ghl' },
+      plan.stay.map(function (x) {
+        return h('li', null, h('span', { text: x.name }), h('span', { class: 'small mute', text: x.stop }));
+      }),
+    ),
+  );
+}
 function ghDialog() {
   var tid = T.id,
     plan = ghPlan(),
@@ -257,43 +298,8 @@ function ghDialog() {
         text: 'Copy the request and paste it to Claude Code, which opens a draft pull request. Nothing leaves the app until you paste it.',
       }),
       h('label', { class: 'ghrepo', for: 'ghRepo' }, 'Repository', repo),
-      plan.ready.length
-        ? h(
-            'ul',
-            { class: 'ghl', id: 'ghReady', 'aria-label': 'Confirmed changes' },
-            plan.ready.map(function (x) {
-              var box = h('input', { type: 'checkbox', 'data-key': x.key });
-              box.checked = pick[x.key];
-              box.onchange = function () {
-                pick[x.key] = box.checked;
-                show();
-              };
-              return h(
-                'li',
-                null,
-                h('label', { class: 'chk' }, box, h('span', { text: x.name })),
-                x.sent ? h('span', { class: 'small mute', text: 'Handed over' }) : null,
-              );
-            }),
-          )
-        : h('p', {
-            class: 'empty',
-            text: 'Nothing confirmed yet. Only items, relationships and findings you marked with Confirm can go.',
-          }),
-      plan.stay.length
-        ? h(
-            'details',
-            { id: 'ghStay' },
-            h('summary', { text: 'Staying here: ' + plan.stay.length }),
-            h(
-              'ul',
-              { class: 'ghl' },
-              plan.stay.map(function (x) {
-                return h('li', null, h('span', { text: x.name }), h('span', { class: 'small mute', text: x.stop }));
-              }),
-            ),
-          )
-        : null,
+      ghReady(plan, pick, show),
+      ghStay(plan),
       h('p', {
         class: 'small mute',
         text: 'Read it through first. A public repository shows these words to everyone.',
