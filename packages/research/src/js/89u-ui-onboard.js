@@ -102,7 +102,7 @@ function kidsIn(tid) {
     });
 }
 function obSteps(t) {
-  var tap = matchMedia('(pointer:coarse)').matches ? 'Tap' : 'Click';
+  var touch = matchMedia('(pointer:coarse)').matches;
   return [
     {
       id: 'open',
@@ -114,7 +114,7 @@ function obSteps(t) {
     {
       id: 'note',
       text: 'Add a note',
-      hint: tap + ' an empty place on a canvas, then type.',
+      hint: (touch ? 'Open Tools and tap Note' : 'Press Note in the bar under a canvas') + ', then type.',
       done: obAdded(t, 'note'),
       run: obOnCanvas(t),
     },
