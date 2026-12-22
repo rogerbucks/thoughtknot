@@ -189,7 +189,12 @@ const fs = require('fs');
   await settle(p);
   console.log('new page inside Ideas', await p.$eval('#tkSide [aria-current="page"]', (e) => e.textContent));
   await p.click('#tkSide [data-id="p2"] .tk-brname', { button: 'right' });
-  console.log('page menu', await p.$$eval('#ctxmenu [role="menuitem"]', (x) => x.map((e) => e.textContent).join(', ')));
+  /* only the rows this panel needs, so a row another feature adds changes nothing here */
+  const menu = await p.$$eval('#ctxmenu [role="menuitem"]', (x) => x.map((e) => e.textContent).join(', '));
+  console.log(
+    'page menu has',
+    ['Open', 'Rename', 'New subpage', 'Copy to', 'Move to', 'Move up'].filter((t) => menu.includes(t)).join(', '),
+  );
   await p.keyboard.press('Escape');
   console.log('remembered on a computer', await p.evaluate(() => localStorage.getItem('rb.browse')));
   await ctx.close();
