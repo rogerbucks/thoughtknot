@@ -1,5 +1,37 @@
 /* Interface Ask and Draw, part 2 of 3 (spec/30). */
-/* the plan: the request, Claude's answer, what it will change, and Change or Confirm */
+/* the plan can be discussed before it runs. Putting the request back to edit it is one of the choices */
+function askTalk(c, lines, runs) {
+  talkOver({
+    key: 'ask' + ASK.plan.req,
+    title: '\u201c' + ASK.plan.req + '\u201d',
+    about: ASK.plan.answer,
+    details: lines.map(function (l) {
+      return 'Claude will: ' + l.text;
+    }),
+    choices: (runs
+      ? [
+          {
+            label: 'Confirm',
+            run: function () {
+              askPlanConfirm(c);
+            },
+          },
+        ]
+      : []
+    ).concat(
+      {
+        label: 'Change the request',
+        run: function () {
+          ASK.draft = ASK.plan.req;
+          ASK.plan = null;
+          askSheet(c);
+        },
+      },
+      { label: runs ? 'Discard' : 'Close', run: askClose },
+    ),
+  });
+}
+/* the plan: the request, Claude's answer, what it will change, and Discuss or Confirm */
 function askPlanView(c, kids) {
   var lines = ASK.plan.changes
     .map(function (ch) {
@@ -44,14 +76,12 @@ function askPlanView(c, kids) {
       { class: 'tk-planbar' },
       runs ? tbtn('Discard', 'quiet', askClose, 'tkAskDiscard') : null,
       tbtn(
-        'Change',
+        TALK_OTHER,
         'secondary',
         function () {
-          ASK.draft = ASK.plan.req;
-          ASK.plan = null;
-          askSheet(c);
+          askTalk(c, lines, runs);
         },
-        'tkAskChange',
+        'tkAskDiscuss',
       ),
       runs
         ? tbtn(

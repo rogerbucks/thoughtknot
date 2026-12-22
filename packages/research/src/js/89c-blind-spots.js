@@ -65,7 +65,7 @@ function probePrompt(ls){var memo={};return PROBE_PRE+'\nWorkspace: '+T.name+'. 
  '\nItems: '+JSON.stringify(I.filter(function(i){return !isClaim(i)}).slice(0,60).map(function(i){return i.kind+': '+i.name}))+
  '\nTheses and assumptions: '+JSON.stringify(claims().slice(0,40).map(function(c){return {kind:c.kind,statement:c.name,confidence:(c.conf&&c.conf.level)||'',working:confName(effLevel(c.id,memo).level),verdict:vState(c)}}))+
  '\nOpen questions: '+JSON.stringify(openQs().slice(0,20).map(function(q){return q.text}))+
- '\nAlready proposed or turned down (do not repeat): '+JSON.stringify(probesOf(T).filter(function(p){return p.type!=='bridge'}).map(function(p){return p.text}).slice(0,40))+
+ '\nAlready proposed or turned down (do not repeat): '+JSON.stringify(probesOf(T).filter(function(p){return p.type!=='bridge'}).map(function(p){return p.text}).slice(0,40))+sayBrief()+
  '\nLenses to use: '+JSON.stringify(ls.map(function(l){return {id:l[0],name:l[1],ask:l[2]}}))+
  '\nUnder each lens find up to 3 blind spots. type: question (to research), thesis (to prove or disprove), assumption (taken for granted) or area (a new research area this opens). quad: uk (known somewhere but not used here), uu (nobody has thought of it), fk (held as sure but may be wrong). touches: names of items above it concerns.'+
  '\nReturn ONLY JSON: {"probes":[{"lens":"","type":"","quad":"","text":"one sentence","why":"one line","touches":[""]}]}'}
@@ -90,15 +90,16 @@ function acceptProbe(p){var on=p.touches.map(function(n){var x=findItem(n);retur
  var qid=uid(),text=p.type==='area'?'New area: '+p.text:p.text;
  return opsRun([opNew('questions',T.id,qid,{topic:T.id,text:text,why:p.why+' (lens: '+lensName(p.lens)+')',state:'open',createdAt:now()}),opUpd('topics',T,{probes:mark({c:'questions',id:qid}).map(cleanProbe)})],'Added a question').then(function(){T.probes=mark({c:'questions',id:qid})})}
 function dismissProbe(p){var before=probesOf(T).slice();return saveProbes(before.map(function(x){return x.id===p.id?Object.assign({},x,{state:'dismissed'}):x})).then(function(){if(typeof toastUndo==='function')toastUndo('Turned down.',function(){return saveProbes(before)})})}
-function bridgeAct(b,how){
+function bridgeAct(b,how,mine){
  if(how==='dismiss')return saveProbes(probesOf(T).concat([{type:'bridge',key:b.key,text:b.a.name+' \u2194 '+b.b.name,state:'dismissed',by:'you'}]));
  if(how==='ask'){if(openQs().length>=CAP)return Promise.reject(new Error('The question queue is full.'));return put('questions',uid(),{topic:T.id,text:'How does '+b.a.name+' relate to '+b.b.name+', and does that open a new area?',why:b.why,state:'open',createdAt:now()})}
- openForm('Link '+b.a.name+' and '+b.b.name,[{id:'label',label:'How they relate',type:'select',options:VERBS},{id:'why',label:'Why',value:b.why}],'Link',function(v){
+ openForm('Link '+b.a.name+' and '+b.b.name,[{id:'label',label:'How they relate',type:'select',options:VERBS},{id:'why',label:'Why',value:mine||b.why}],'Link',function(v){
   if(typeof relCheck==='function'){var w=relCheck(b.a,v.label,b.b);if(w)toast(w)}return put('relations',uid(),{topic:T.id,from:b.a.id,to:b.b.id,label:v.label,status:'my link',by:'you',why:v.why,createdAt:now()})})}
 /* ---------- the Blind spots view ---------- */
-function probeRow(p){return h('tr',{class:'probe','data-id':p.id},td(lensName(p.lens)),td(h('b',{text:p.text}),p.why?h('div',{class:'small mute',text:p.why}):null,p.touches.length?h('div',{class:'small',text:'Touches: '+p.touches.join(', ')}):null),
+function probeItems(p){return p.touches.map(findItem).filter(Boolean)}
+function probeRow(p){return h('tr',{class:'probe','data-id':p.id},td(lensName(p.lens)),td(h('b',{text:p.text}),h('div',{class:'small'},h('strong',{text:'Why it is suggested: '}),p.why||'Claude gave no reason.'),p.touches.length?h('div',{class:'small',text:'Touches: '+p.touches.join(', ')}):null,ctxRow(probeItems(p))),
  td(p.type==='area'?'New area':p.type),td(h('span',{class:'pill gov',text:'Claude: not checked'})),
- td(h('div',{class:'acts'},talkActs([{label:'Accept',cls:'primary',run:guard(function(){return acceptProbe(p).then(function(){toast('Added.')})})},{label:'Turn down',run:guard(function(){return dismissProbe(p)})}],function(){return {key:'probe'+p.id,title:p.text,about:'Blind spot, not checked. It would become: '+(p.type==='area'?'a new area':p.type),details:['Why: '+p.why,'Lens: '+lensName(p.lens),'Touches: '+p.touches.join(', ')]}}))))}
+ td(h('div',{class:'acts'},suggestActs('probe'+p.id,[{label:'Accept',cls:'primary',run:function(){return acceptProbe(p).then(function(){toast('Added.')})}},{label:'Turn down',run:function(){return dismissProbe(p)}}],function(){return {title:p.text,why:p.why,about:'Blind spot, not checked. It would become: '+(p.type==='area'?'a new area':p.type),items:probeItems(p),details:['Why: '+p.why,'Lens: '+lensName(p.lens),'Touches: '+p.touches.join(', ')].concat(ctxAllFacts(probeItems(p)))}}))))}
 regView('blindspots',{label:'Blind spots'});
 VIEWS.blindspots=function(){
  if(!T)return noTopic();var k=knowing(),root=h('div',{class:'stack'}),pr=probesOf(T).filter(function(p){return p.state==='new'&&p.type!=='bridge'}),bs=bridges();
@@ -108,7 +109,7 @@ VIEWS.blindspots=function(){
   l.length?h('ul',{class:'small'},l.slice(0,8).map(function(x){return h('li',{text:x})}),l.length>8?h('li',{class:'mute',text:'and '+(l.length-8)+' more'}):null):h('p',{class:'small mute',text:'None.'}))})));
  root.append(sec('Proposals to review',pr.length?tbl(['Lens','Blind spot','Becomes','',''],pr.map(probeRow)):h('p',{class:'small mute',text:'None. Look for blind spots to get some.'})));
  root.append(sec('Links that might open new research areas',h('p',{class:'small mute',text:'Things in separate parts of the map that share words, and things with shared neighbours but no link. Turn one into a question, or link them.'}),
-  bs.length?tbl(['Between','Why',''],bs.map(function(b){return h('tr',{class:'bridge','data-key':b.key},td(b.a.name+' \u2194 '+b.b.name),td(b.why),td(h('div',{class:'acts'},talkActs([{label:'Ask as a question',run:guard(function(){return bridgeAct(b,'ask')})},{label:'Link them',run:function(){bridgeAct(b,'link')}},{label:'Turn down',run:guard(function(){return bridgeAct(b,'dismiss')})}],function(){return {title:b.a.name+' \u2194 '+b.b.name,about:'A link that might open a new research area',details:['Why: '+b.why]}}))))})):h('p',{class:'small mute',text:'None found yet.'})));
+  bs.length?h('ul',{class:'vpick'},bs.map(function(b){return h('li',{class:'bridge','data-key':b.key},linkSuggestion({a:b.a,b:b.b,why:b.why,about:'A link that might open a new research area',acts:[{label:'Ask as a question',run:function(){return bridgeAct(b,'ask')}},{label:'Link them',form:true,run:function(why){bridgeAct(b,'link',why)}},{label:'Turn down',run:function(){return bridgeAct(b,'dismiss')}}]}))})):h('p',{class:'small mute',text:'None found yet.'})));
  return root};
 (function(){var d0=draw;draw=function(){var r=d0.apply(this,arguments);var a=$('#tabs a[href="#blindspots"]');if(a&&!a.textContent)a.textContent='Blind spots';return r}})();
 /* ---------- Claude: read the five kinds of knowing, add proposals; never accept them ---------- */

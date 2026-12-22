@@ -61,7 +61,8 @@ function foundSec(){if(EV.busy==='find')return sec('Searching',h('p',{class:'mut
  return sec('Found for "'+trunc(EV.q,80)+'"',h('p',{class:'sowhat',text:'Tick what to keep. Kept sources arrive not checked, marked as found by Claude.'}),
   h('ul',{class:'found'},EV.found.map(function(x){var c=h('input',{type:'checkbox','aria-label':'Keep '+(x.title||x.url)});c.checked=x.pick;c.disabled=x.have;c.onchange=function(){x.pick=c.checked};
    return h('li',null,h('label',{class:'chk'},c,h('b',{text:x.title||x.url})),' ',ext(x.url,'open'),h('div',{class:'small mute',text:[x.type,x.owner,x.date,x.have?'already here':''].filter(Boolean).join(' \u00b7 ')}),x.why?h('div',{class:'small',text:x.why}):null)})),
-  h('div',{class:'row'},btn('Keep ticked',guard(keepFound),'primary'),btn('Discard',function(){EV.found=[];render()})))}
+  h('div',{class:'row'},talkActs([{label:'Keep ticked',run:guard(keepFound),cls:'primary'},{label:'Discard',run:function(){EV.found=[];render()}}],function(){return {key:'found'+EV.q,title:'Which of these sources to keep?',about:'Found for '+EV.q+'. Not checked',
+   details:EV.found.map(function(x){return (x.pick?'Ticked: ':'Not ticked: ')+[x.title||x.url,x.type,x.owner,x.date,x.have?'already here':'',x.why].filter(Boolean).join(' \u00b7 ')})}})))}
 regView('evidence',{label:'Evidence'});
 VIEWS.evidence=function(){
  if(!T)return noTopic();
