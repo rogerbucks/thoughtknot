@@ -4,6 +4,11 @@ nothing is picked, no menu opens and no note moves  false true
 the menu waits for a long press false
 held on a note, its menu opens and stays Note actions
 held on empty space, the tools open Tools
+a drag after the menu has opened closes it and moves the canvas true false
+the main button held on a note opens its menu Note actions true
+held on empty space, it opens the tools Tools true
+and adds no note true 0
+a drag after that menu moves the note true false
 a quick right click does nothing true false true
 with Ctrl held, a click opens the menu at once true
 Shift+F10 opens it for the selected note, and for the canvas Note actions Tools

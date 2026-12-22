@@ -6,7 +6,7 @@ covers: "How the canvas feels to use: boxes stay where they are dropped, picked 
 
 The canvas answers at once and does what a person who knows other whiteboards expects. This area adds to Board
 behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interface.md)). It changes only
-what the right button does.
+what the right button does, and what a held main button does.
 
 ## Standards that apply
 
@@ -97,10 +97,21 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
 | Ctrl and a click on a Mac trackpad | The menu opens at once. Ctrl and a right click does the same on a computer |
 
 - A right drag may start on a note, and never moves that note. The chosen tool stays on.
+- **A slow start still drags.** When the menu has already opened and the pointer then moves on with the button down, the
+  menu closes and the drag goes ahead.
 - The Menu key and Shift+F10 open the menu of the selected box, or of the canvas when nothing is selected.
 - Beside a note being typed in, a right press saves the note and does nothing else. In the text, the browser's own menu
   opens.
 - Outside a canvas, a right click opens the menu at once, as before.
+
+## The main button held still
+
+- Held still for half a second, the main button opens the same menu, as a long press with a finger does. On a note it is
+  that note's menu, and on empty space it is the tools.
+- The menu stays when the button comes up. No note is added and nothing is selected by that release.
+- A drag after the menu has opened closes it, and moves the note or does what the chosen tool does.
+- A quick click is as before: on empty space it adds a note. A held press does nothing extra while a drawing tool or a
+  link is on, or while a note is open for typing.
 
 ## Adding ideas fast
 
