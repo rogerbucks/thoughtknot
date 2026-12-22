@@ -48,7 +48,8 @@ function elmRef(tid, kind) {
     top = (S.items || []).reduce(function (m, i) {
       return i.topic === tid && i.kind === kind ? Math.max(m, parseInt(String(i.ref).slice(1), 10) || 0) : m;
     }, 0);
-  return k[2] + (top + 1);
+  /* a kind of the workspace's own has no letter in KINDS, so it takes its first letter */
+  return (k ? k[2] : String(kind || 'X').charAt(0).toUpperCase()) + (top + 1);
 }
 /* the changes that turn one note into an item of this kind, on the same spot */
 function elmKindOps(noteId, kind) {

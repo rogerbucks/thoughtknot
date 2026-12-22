@@ -1,0 +1,14 @@
+default field:priority, field:rationale, field:testing, field:@note
+field High not checked
+bad value refused: Priority must be one of: High, Low.
+mixed field:priority, heading:Background, text:Roger cannot see rows today., field:rationale, field:testing, field:@note
+address true Background
+promoted el true
+part Roger cannot see rows today.
+undo field:priority, text:Roger cannot see rows today., field:rationale, field:testing, field:@note, heading:Background
+text "Priority: High\n\nRoger cannot see rows today.\n\nNotes: Old notes\n\n## Background"
+editor Priority, Text, Rationale, Testing required, Notes, Heading
+escape kept Rows are hidden true
+bad block refused: A block is a field, a heading or text.
+same ids refused: Each block needs its own id.
+errors none

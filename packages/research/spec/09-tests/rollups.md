@@ -1,0 +1,6 @@
+- a parent's roll-up counts its parts, the ticked ones and the ones not yet official
+- number columns add up and percent columns average, over the rows that have a value
+- an element with no parts shows no roll-up line
+- a table shows its totals as a footer row and its roll-up beside its caption
+- confirming a parent says how many parts still need their own Confirm, and leaves them as they are
+- no page errors.
