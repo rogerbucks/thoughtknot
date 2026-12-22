@@ -6,7 +6,7 @@
 var UI_JOBS = [
   { id: 'home', view: 'home', icon: 'home', label: 'Home' },
   { id: 'capture', view: 'inbox', icon: 'capture', label: 'Capture' },
-  { id: 'boards', view: 'pages', icon: 'boards', label: 'Boards' },
+  { id: 'boards', view: 'pages', icon: 'boards', label: 'Pages' },
   { id: 'check', view: 'review', icon: 'check', label: 'Check' },
   { id: 'ask', view: 'claude', icon: 'ask', label: 'Ask Claude' },
 ];
@@ -138,8 +138,8 @@ function uiRail() {
 }
 /* ---------- the top bar ---------- */
 function uiCrumbMenu() {
-  var m = uiEl('tkCrumbMenu', 'div', { class: 'tk-pop', popover: 'auto', role: 'menu', 'aria-label': 'Switch board' });
-  var rows = [h('div', { class: 'tk-pophead', text: 'Boards in ' + (T ? T.name : 'this workspace') })];
+  var m = uiEl('tkCrumbMenu', 'div', { class: 'tk-pop', popover: 'auto', role: 'menu', 'aria-label': 'Switch canvas' });
+  var rows = [h('div', { class: 'tk-pophead', text: 'Canvases in ' + (T ? T.name : 'this workspace') })];
   PG.forEach(function (p) {
     rows.push(
       h('button', {
@@ -203,7 +203,7 @@ function uiViewSwitch(pg, modes) {
   );
 }
 var UI_MODES = [
-  ['whiteboard', 'Board', 'boards'],
+  ['whiteboard', 'Canvas', 'boards'],
   ['outline', 'Outline', 'outline'],
   ['slides', 'Slides', 'slides'],
   ['graph', 'Graph', 'graph'],
@@ -274,7 +274,7 @@ function uiTop() {
           type: 'button',
           class: 'tk-btn tk-quiet tk-crumb',
           popovertarget: 'tkCrumbMenu',
-          'aria-label': 'Where you are: switch board',
+          'aria-label': 'Where you are: switch canvas',
         },
         h('span', { class: 'tk-mute', text: uiShares() ? T.name : 'ThoughtKnot' }),
         h('span', { class: 'tk-mute', text: '\u203a' }),

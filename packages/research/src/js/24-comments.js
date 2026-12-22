@@ -3,11 +3,11 @@ function cmFor(id,open){return CM.filter(function(x){return x.target===id&&!x.pi
 function whoName(id){if(!id||id===S.me)return 'You';return (S.names[id]||'Someone')}
 function people(){var o={};Object.keys(S.names).forEach(function(i){if(S.names[i]&&i!==S.me)o[i]=S.names[i]});return o}
 function mentionsIn(t){var ps=people(),out=[];Object.keys(ps).forEach(function(i){if(new RegExp('@'+ps[i].split(' ')[0].replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\b','i').test(t))out.push(i)});if(/@claude\b/i.test(t))out.push('claude');return out}
-function cmLabel(target){var e=EL.find(function(x){return x.id===target});if(e)return e.type==='group'?'group "'+e.label+'"':'note "'+trunc(e.text||'',40)+'"';var i=itemById(target);if(i)return 'item "'+i.name+'"';var pg=PG.find(function(x){return x.id===target});if(pg)return 'page "'+pg.name+'"';var c=CN.find(function(x){return x.id===target});if(c)return 'container "'+c.name+'"';return target==='main'?'the board':'an element'}
+function cmLabel(target){var e=EL.find(function(x){return x.id===target});if(e)return e.type==='group'?'group "'+e.label+'"':'note "'+trunc(e.text||'',40)+'"';var i=itemById(target);if(i)return 'item "'+i.name+'"';var pg=PG.find(function(x){return x.id===target});if(pg)return 'page "'+pg.name+'"';var c=CN.find(function(x){return x.id===target});if(c)return 'section "'+c.name+'"';return target==='main'?'the canvas':'an element'}
 function forYou(){return CM.filter(function(x){return !x.resolved&&S.me&&(x.mentions||[]).indexOf(S.me)>=0&&x.uid!==S.me})}
 function claudeReply(target,label,text,pin){
  var th=(pin?pinThread(pin):cmFor(target)).map(function(x){return (x.by==='claude'?'Claude':whoName(x.uid))+': '+x.text}).join('\n');
- var p='You are Claude, a research colleague, answering a comment on a research board. The comment thread is on '+label+'.\nThread so far:\n'+th+'\nReply in at most 60 plain-English words. Say "not checked" for anything you have not verified. Return ONLY JSON: {"reply":""}';
+ var p='You are Claude, a research colleague, answering a comment on a research workspace. The comment thread is on '+label+'.\nThread so far:\n'+th+'\nReply in at most 60 plain-English words. Say "not checked" for anything you have not verified. Return ONLY JSON: {"reply":""}';
  return ask(p,{cache:false}).then(function(r){var t=str((r.data||{}).reply).trim();if(t)return put('comments',uid(),Object.assign({topic:T.id,target:target,text:t,by:'claude',uid:'',createdAt:now()},pin?{parent:pin.id}:{}))}).catch(handleErr)}
 function commentsUI(target,label,pin){
  function thread(){return pin?pinThread(pin):cmFor(target)}

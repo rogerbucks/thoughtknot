@@ -57,7 +57,7 @@ function uiMenu() {
       if (n) b.append(h('span', { class: 'tk-badge', text: String(n) }));
       return b;
     }),
-    PG.length ? h('div', { class: 'tk-sheethead', text: 'Boards in ' + (T ? T.name : '') }) : null,
+    PG.length ? h('div', { class: 'tk-sheethead', text: 'Canvases in ' + (T ? T.name : '') }) : null,
     PG.map(function (p) {
       return item(
         'note',
@@ -118,7 +118,7 @@ function uiCommands() {
   PG.forEach(function (p) {
     out.push({
       label: p.name,
-      hint: 'Board',
+      hint: 'Canvas',
       icon: 'boards',
       run: function () {
         openPage(p.id);
@@ -165,8 +165,8 @@ function uiCommands() {
         exportDialog();
       },
     ],
-    ['New topic', 'plus', newTopic],
-    ['Edit topic', 'edit', editTopic],
+    ['New workspace', 'plus', newTopic],
+    ['Edit workspace', 'edit', editTopic],
     ['Backup', 'export', typeof backupDialog === 'function' ? backupDialog : null],
     ['Split or merge', 'group', typeof splitDialog === 'function' ? splitDialog : null],
   ].forEach(function (a) {

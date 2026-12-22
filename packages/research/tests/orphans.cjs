@@ -100,8 +100,8 @@ const fs = require('fs');
   await settle(p);
   console.log('placed', await p.evaluate(() => !!__store.layout.t1_c1_i4));
   // show a loose container on a page
-  await p.click(sec('Containers on no page') + ' .orrow input');
-  await p.click(sec('Containers on no page') + ' button:text-is("Show on a page…")');
+  await p.click(sec('Sections on no page') + ' .orrow input');
+  await p.click(sec('Sections on no page') + ' button:text-is("Show on a page…")');
   await p.click('dialog .btn.primary:text-is("Place")');
   await settle(p);
   console.log('page shows', await p.evaluate(() => __store.pages.p1.containers.join(',')));

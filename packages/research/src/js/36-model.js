@@ -131,7 +131,7 @@ VIEWS.decisions=function(){
  if(!T)return noTopic();
  var ds=decsHere(),open=ds.filter(function(d){return d.status==='open'});
  var root=h('div',{class:'stack'});
- root.append(sec('Decisions',h('p',{class:'sowhat',text:ds.length?(open.length+' open, '+(ds.length-open.length)+' decided. Each one keeps the options, the arguments and why one was chosen.'):'No decisions yet. Record one when a choice changes what the board says or how it is built.'}),
+ root.append(sec('Decisions',h('p',{class:'sowhat',text:ds.length?(open.length+' open, '+(ds.length-open.length)+' decided. Each one keeps the options, the arguments and why one was chosen.'):'No decisions yet. Record one when a choice changes what the canvas says or how it is built.'}),
   h('div',{class:'row'},btn('Record a decision',function(){decForm()}))));
  ds.forEach(function(d){
   root.append(h('section',{class:'card dec','data-id':d.id},
@@ -159,7 +159,7 @@ var FIELD_SETS={
  plan:{label:'Plan item',fields:[['start','Start','date','start'],['end','End','date','end'],['duration','Duration (days)','number','duration'],['milestone','Milestone','bool','milestone'],['dependsOn','Depends on','item','dependsOn'],['pstatus','Status','select','status','Not started,In progress,Blocked,Done'],['powner','Owner','text','owner'],['done','Percent done','percent','percent']]},
  timeline:{label:'Timeline point',fields:[['when','Date','date','date'],['order','Order number','number','order']]},
  place:{label:'Place',fields:[['lat','Latitude','number','lat'],['lon','Longitude','number','lon'],['region','Region','text','region']]},
- column:{label:'Board column',fields:[['column','Column','select','column','To do,Doing,Done']]}
+ column:{label:'Canvas column',fields:[['column','Column','select','column','To do,Doing,Done']]}
 };
 var VIEW_NEEDS={
  plan:{label:'Project plan',all:[['start'],['end','duration']]},schedule:{label:'Schedule',all:[['start'],['end','duration']]},

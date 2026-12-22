@@ -133,12 +133,12 @@ const fs = require('fs');
   );
   // untick B2: its link is refused and nothing is written
   await p.uncheck('input[aria-label="Add B2"]');
-  await p.click('button:text-is("Add to board")');
+  await p.click('button:text-is("Add to canvas")');
   await settle(p);
   console.log('refused', await p.textContent('.inkprev .ferr'), (await els('note')).length);
   await p.check('input[aria-label="Add B2"]');
   await p.fill('input[aria-label="Text for B2"]', 'Controls (checked)');
-  await p.click('button:text-is("Add to board")');
+  await p.click('button:text-is("Add to canvas")');
   await settle(p);
   const notes = (await els('note')).filter((n) => n.fromInk).sort((a, b) => a.x - b.x);
   console.log('notes', JSON.stringify(notes.map((n) => [n.text, n.x, n.y, n.w, n.h, n.fromInk.length])));

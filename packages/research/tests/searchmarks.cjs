@@ -51,7 +51,7 @@ const fs = require('fs');
   );
   await p.click('#sqmClear');
   await p.waitForFunction(() => !document.querySelector('#sqmBar'));
-  await p.click('.pmodes button:text("Whiteboard")');
+  await p.click('.pmodes button:text("Canvas")');
   await p.waitForFunction(() => document.querySelector('#view svg .drag'));
   console.log(
     'Clear removes every mark',

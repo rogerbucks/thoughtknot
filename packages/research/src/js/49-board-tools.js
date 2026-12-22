@@ -46,12 +46,12 @@ function boardBar(c,svg){
  var mini=userSet('boardBar')==='mini',z=bZoom(),hid=bHiddenList(c).length;
  if(svg&&!S.fit){var w=+svg.getAttribute('width'),hh=+svg.getAttribute('height');svg.style.width=Math.round(w*z)+'px';svg.style.height=Math.round(hh*z)+'px'}
  var tb=function(label,tip,on,fn,pressed){return h('button',{type:'button',class:'btn small'+(on?' primary':''),title:tip,'aria-label':tip,'aria-pressed':pressed==null?null:(on?'true':'false'),onclick:fn,text:label})};
- if(mini)return h('div',{class:'bbar mini'},tb('\u2630','Show the board toolbar',false,function(){saveView({boardBar:'open'})}));
+ if(mini)return h('div',{class:'bbar mini'},tb('\u2630','Show the canvas toolbar',false,function(){saveView({boardBar:'open'})}));
  var t=S.btool||'select',pick=function(x){return function(){S.btool=x;render()}};
- return h('div',{class:'bbar',role:'toolbar','aria-label':'Board tools'},
+ return h('div',{class:'bbar',role:'toolbar','aria-label':'Canvas tools'},
   tb('\u25ad','Select: drag on empty space to pick boxes in a rectangle',t==='select',pick('select'),1),
   tb('\u27b0','Lasso: draw around the boxes to pick',t==='lasso',pick('lasso'),1),
-  tb('\u270b','Pan: drag to move around the board',t==='pan',pick('pan'),1),
+  tb('\u270b','Pan: drag to move around the canvas',t==='pan',pick('pan'),1),
   h('span',{class:'bsep'}),
   tb('\u2212','Zoom out',false,function(){zoomStep(-1)}),
   h('span',{class:'small bz',text:S.fit?'Fit':Math.round(z*100)+'%'}),
@@ -60,7 +60,7 @@ function boardBar(c,svg){
   tb('100%','Actual size',false,function(){S.fit=false;setZoom(1)}),
   h('span',{class:'bsep'}),
   S.multi.length?tb('Hide '+S.multi.length,'Hide the picked boxes from your view (nothing is deleted)',false,function(){var ids=S.multi.slice();S.multi=[];saveBview(c,{hidden:bHiddenList(c).concat(ids.filter(function(i){return !bHidden(c,i)}))}).then(function(){toastUndo('Hidden '+ids.length+' from your view.',function(){return saveBview(c,{hidden:bHiddenList(c).filter(function(i){return ids.indexOf(i)<0})})})})}):null,
-  hid?tb(hid+' hidden, show','Show the boxes you hid on this board',false,function(){saveBview(c,{hidden:[]})}):null,
+  hid?tb(hid+' hidden, show','Show the boxes you hid on this canvas',false,function(){saveBview(c,{hidden:[]})}):null,
   tb('\u2013','Minimise the toolbar',false,function(){saveView({boardBar:'mini'})}));
 }
 /* ---------- edges: edit the label in place, or split the link around a new note ---------- */
@@ -74,7 +74,7 @@ function edgeEdit(e,c){
  });
 }
 function splitEdge(L,label,text,c){
- var a=boxOf(L.from,c),b=boxOf(L.to,c);if(!a||!b)return Promise.reject(new Error('Both ends of the link must be on this board.'));
+ var a=boxOf(L.from,c),b=boxOf(L.to,c);if(!a||!b)return Promise.reject(new Error('Both ends of the link must be on this canvas.'));
  var home=T._home||'p',P_=function(k,id){return storePath(COLL[k],home)+'/'+id},nid=uid(),l1=uid(),l2=uid(),t0=now();
  var x=Math.round((a.x+a.w/2+b.x+b.w/2)/2-TW/2),y=Math.round((a.y+a.h/2+b.y+b.h/2)/2-30);
  var base={topic:T.id,container:L.container||c.cid,by:'you',createdAt:t0,updatedAt:t0,rev:1};

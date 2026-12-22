@@ -1,7 +1,7 @@
 groups drawn 2
 inner members ["i1","i2","i3"]
 side visible true
-dimmed 2 side pages Workspaces▾Test topic currentBoard▾Pages 1 pageSpatial pageBoard minimap1 matching elements: open in Navigator
+dimmed 2 side pages Workspaces▾Test topic currentCanvas▾Pages 1 pageSpatial pageCanvas minimap1 matching elements: open in Navigator
 nav other true foryou true
 spatial boxes 3
 swap {"x":"status","y":"kind","swap":false,"flipX":false,"flipY":false,"zoom":1}

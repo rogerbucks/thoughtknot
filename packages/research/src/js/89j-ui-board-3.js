@@ -119,7 +119,7 @@ function uiToolRun(id) {
   uiStripClose();
   var need = function () {
     if (!bd) {
-      toast('Open a board first.');
+      toast('Open a canvas first.');
       return false;
     }
     return true;
@@ -136,7 +136,7 @@ function uiToolRun(id) {
     },
     pan: function () {
       S.btool = S.btool === 'pan' ? 'select' : 'pan';
-      toast(S.btool === 'pan' ? 'Pan: drag to move around the board.' : 'Pan off.');
+      toast(S.btool === 'pan' ? 'Pan: drag to move around the canvas.' : 'Pan off.');
       render();
     },
     lasso: function () {

@@ -94,11 +94,11 @@ VIEWS.settings=function(){
  var chk=function(val,fn){var c=h('input',{type:'checkbox'});c.checked=!!val;c.addEventListener('change',function(){Promise.resolve(fn(c.checked)).then(function(){toast('Saved.')}).catch(handleErr)});return c};
  var sel=function(val,opts,fn){var x=h('select',null,opts.map(function(o){return h('option',{value:o[0],text:o[1],selected:String(o[0])===String(val)})}));x.addEventListener('change',function(){Promise.resolve(fn(x.value)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
  var num=function(val,min,max,fn){var x=h('input',{type:'number',min:min,max:max,value:val,style:'width:6em'});x.addEventListener('change',function(){var n=Math.max(min,Math.min(max,parseInt(x.value,10)||min));x.value=n;Promise.resolve(fn(n)).then(function(){toast('Saved.')}).catch(handleErr)});return x};
- var views=(uiNew()?[['last','Home'],['board','My last board']]:[['last','Where I left off']]).concat([['overview','Overview'],['nav','Navigator'],['map','Board'],['pages','Pages']]),first=uiNew()?[['home','Home']].concat(views.slice(2)):views.slice(1);
+ var views=(uiNew()?[['last','Home'],['board','My last canvas']]:[['last','Where I left off']]).concat([['overview','Overview'],['nav','Navigator'],['map','Canvas'],['pages','Pages']]),first=uiNew()?[['home','Home']].concat(views.slice(2)):views.slice(1);
  root.append(sec('Your settings',h('p',{class:'sowhat',text:'These follow you to every device. Nobody else can see them.'}),
   row('Show the top tabs too',chk(userSet('topTabs'),function(v){return saveUser({topTabs:v})}),'Every view is in the navigator. Turn this on to keep the row of tabs above the page as well.'),
   row('Pin the navigator open',chk(userSet('pinNav'),function(v){return saveUser({pinNav:v})}),'Docked beside the page and stays open. You can still unpin it on any screen.'),
-  row('Claude follows the board',chk(userSet('watch'),function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveUser({watch:v}).then(function(){applyWsSettings()})}),'Default for workspaces that do not set their own.'),
+  row('Claude follows the canvas',chk(userSet('watch'),function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveUser({watch:v}).then(function(){applyWsSettings()})}),'Default for workspaces that do not set their own.'),
   row('Open the app on',sel(userSet('openView'),views,function(v){return saveUser({openView:v})})),
   row('Export format',sel(userSet('exportFmt'),[['md','Markdown'],['html','Web page'],['csv','Table (CSV)']],function(v){return saveUser({exportFmt:v})}),'Highlighted first in the Export dialog.')));
  var cur=PRESETS.find(function(pr){return Object.keys(pr[1]).every(function(k){return userSet(k)===pr[1][k]})});
@@ -118,13 +118,13 @@ VIEWS.settings=function(){
   dsel('links',[['plain','Only where they stand out'],['underline','Always underline']]),
   dsel('focus',[['normal','Standard'],['strong','Thick and easy to spot']],'The outline that shows where the keyboard is.'),
   dsel('targets',[['normal','Standard'],['device',follow(dv('(pointer:coarse)','touch, bigger','mouse, standard'))],['large','Bigger (44 px)']],'Buttons and boxes you click or tap.'),
-  row('Board minimap',chk(userSet('minimap'),function(v){return saveUser({minimap:v})}))));
+  row('Canvas minimap',chk(userSet('minimap'),function(v){return saveUser({minimap:v})}))));
  if(T)root.append(sec('Workspace settings: '+T.name,h('p',{class:'sowhat',text:'These belong to this workspace and travel with it when it is shared, split or merged.'}),
   row('Open questions at most',num(wsSet('cap'),1,12,function(n){return saveWs({cap:n})}),'The standard caps the queue at 12. You can set it lower, not higher.'),
   row('As-of date goes stale after (days)',num(wsSet('freshDays'),1,365,function(n){return saveWs({freshDays:n})}),'Used by the sharing gate.'),
-  row('Claude follows this board',sel(wsSet('watch'),[['','Use my setting'],['on','On'],['off','Off']],function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveWs({watch:v})})),
+  row('Claude follows this canvas',sel(wsSet('watch'),[['','Use my setting'],['on','On'],['off','Off']],function(v){try{localStorage.removeItem('rb.watch')}catch(e){}return saveWs({watch:v})})),
   row('Show comments as',sel(wsSet('cmDisplay'),CMMODES,function(v){return saveWs({cmDisplay:v})}),'An icon, a title link or a card. A page or a single comment can choose its own.'),
-  row('Name and scope',btn('Edit topic',editTopic))));
+  row('Name and scope',btn('Edit workspace',editTopic))));
  var own=!!(SH&&SH.owner),firstNew=appSet('newUserView');if(!uiNew()&&firstNew==='home')firstNew='overview';
  root.append(sec('App settings',h('p',{class:'sowhat',text:own?'For everyone who opens this copy of the app. Only you, the owner, can change them.':'Set by the app owner. Shown so you know what applies.'}),
   row('New people start with the navigator pinned',own?chk(appSet('newUserPinNav'),function(v){return saveApp({newUserPinNav:v})}):h('span',{text:appSet('newUserPinNav')?'Yes':'No'})),

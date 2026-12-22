@@ -158,6 +158,8 @@ branch is a view choice for one person and changes no data.
 changes nothing.
 
 1. **Words.** The interface uses the terms above. No data moves.
+   - Current build: labels, messages and Claude's prompts say workspace, canvas and section. Stored names, file
+     names and the standard's own text keep their old words. Groups keep their name until sections replace them.
 2. **Placements and sections.** Each board container becomes a section of each page that shows it. Its notes, images
    and ink become placements there, with the first page as their home. Groups become sections; groups nested deeper
    than two levels become frame decorations.
