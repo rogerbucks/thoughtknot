@@ -1,0 +1,27 @@
+dock tools each have their own tint true 7
+light: every icon at least 3 to 1 true
+dark: every icon at least 3 to 1 true
+a colour that is not a colour is not used true
+highlighter starts #EAB308 pen stays #4338CA
+highlighter now #22C55E pen stays #4338CA
+back to the pen #4338CA Pen: indigo
+most used #0F766E #EAB308 #BE185D
+quick #1C1C1E #4338CA #15803D #B45309 #EAB308
+selectors Grid, Spectrum, Sliders
+one press uses it #0F766E highlighter stays #22C55E
+a slider sets it #D92626 red
+Escape closes only the selector 1
+the Draw button shows the pen colour #D92626
+highlighted in #22C55E
+its fill, light rgb(249, 200, 224)
+its fill, dark rgb(90, 41, 68)
+a press outside only closes it true
+text in #1D4ED8 highlight stays #EC4899
+pale text still reads true
+both can be taken off true
+kept when the app opens again #D92626
+phone: Colour and Done fit true
+phone: selector {"atBottom":true,"wide":true,"tap":44}
+phone: the note stays in view true
+phone: the note stays in view true
+errors []

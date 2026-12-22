@@ -168,7 +168,7 @@ var UI_BOARD_CSS = [
       uiElMenu(id, c || MAIN);
     });
   };
-  /* a long press on a board, or the right button held still (88c), opens a ring; elsewhere the context menu stays */
+  /* a long press on a board, or the right button held still (88d), opens a ring; elsewhere the context menu stays */
   var open = ctxOpen;
   ctxOpen = function (t) {
     /* a pen held still is still drawing */
@@ -205,7 +205,7 @@ var UI_BOARD_CSS = [
       var t = e.target;
       var ring = UIB.ring && !UIB.ring.contains(t),
         strip = UIB.strip && !UIB.strip.contains(t) && !t.closest('#tkBottom,#tkDock,#tkElMenu');
-      UIB.shut = !!(ring || strip);
+      UIB.shut = !!(ring || strip || uiColoursShut(t));
       if (ring) uiRingClose();
       if (strip) uiStripClose();
       if (!t.closest('#tkElMenu,svg.board,dialog')) uiMenuClose();

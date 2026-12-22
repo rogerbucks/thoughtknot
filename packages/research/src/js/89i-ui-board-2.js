@@ -6,6 +6,10 @@ function uiPick(A, names) {
     })
     .filter(Boolean);
 }
+/* the tooltip: the name, its key and the colour it will use */
+function uiActTitle(a) {
+  return (a.key ? a.label + ' (' + a.key + ')' : a.label) + (a.bar ? ': ' + uiColName(a.bar) : '');
+}
 /* ---------- the element menu: a small dark bar on the element ---------- */
 function uiMenuClose() {
   var m = document.getElementById('tkElMenu');
@@ -20,15 +24,26 @@ function uiElMenu(id, c) {
   var A = uiActs(id, c),
     phone = uiPhone() || document.body.classList.contains('tk-coarse');
   var list = phone
-    ? uiPick(A, ['edit', 'highlight', 'link', 'del'])
-    : uiPick(A, ['edit', 'link', 'comment', 'status', 'tags', 'ask', 'details']);
+    ? uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'del'])
+    : uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'comment', 'status', 'tags', 'ask', 'details']);
   var more = {
     icon: 'more',
     label: 'More actions',
     run: function () {
       uiMenuClose();
       uiStripOpen(
-        uiPick(A, ['edit', 'highlight', 'comment', 'status', 'tags', 'file', 'details', 'ask', 'del']).concat(A.extra),
+        uiPick(A, [
+          'edit',
+          'highlight',
+          'textcol',
+          'comment',
+          'status',
+          'tags',
+          'file',
+          'details',
+          'ask',
+          'del',
+        ]).concat(A.extra),
         'center',
         'actions',
       );
@@ -45,11 +60,11 @@ function uiElMenu(id, c) {
           role: 'menuitem',
           class: 'tk-elbtn' + (a.danger ? ' tk-danger' : ''),
           'aria-label': a.label,
-          title: a.key ? a.label + ' (' + a.key + ')' : a.label,
+          title: uiActTitle(a),
           'aria-pressed': a.pressed == null ? null : a.pressed ? 'true' : 'false',
           onclick: a.run,
         },
-        icon(a.icon, 18),
+        icon(a.icon, 18, a.bar),
         h('span', { class: 'tk-lab', text: a.label }),
       );
     }),
@@ -81,12 +96,22 @@ function uiBoardSlices(c, p) {
     uiAct('note', 'Note', function () {
       uiNewNote(c, p.x, p.y);
     }),
-    uiAct('draw', 'Draw', function () {
-      UI.draw(c, 'pen');
-    }),
-    uiAct('highlighter', 'Highlighter', function () {
-      UI.draw(c, 'hl');
-    }),
+    uiAct(
+      'draw',
+      'Draw',
+      function () {
+        UI.draw(c, 'pen');
+      },
+      { bar: uiColGet('pen') },
+    ),
+    uiAct(
+      'highlighter',
+      'Highlighter',
+      function () {
+        UI.draw(c, 'hl');
+      },
+      { bar: uiColGet('hl') },
+    ),
     uiAct('image', 'Image', function () {
       imgAddForm(c);
     }),
@@ -119,7 +144,7 @@ function uiRing(t) {
   } else {
     S.sel = t.id;
     var A = uiActs(t.id, c);
-    slices = uiPick(A, ['edit', 'highlight', 'link', 'comment', 'status', 'ask', 'del']);
+    slices = uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'comment', 'status', 'ask', 'del']);
   }
   var R = 78,
     edge = Math.max(96, R + 36),
@@ -132,6 +157,14 @@ function uiRing(t) {
     'aria-label': t.kind === 'board' ? 'Tools' : 'Note actions',
     style: 'left:' + x + 'px;top:' + y + 'px',
   });
+  /* the finger that opened the ring lifts over it, near a screen edge even over a slice: that lift is not a press */
+  var pressed = false;
+  ring.addEventListener('pointerdown', function () {
+    pressed = true;
+  });
+  var lifted = function (e) {
+    return !pressed && e.detail > 0;
+  };
   slices.forEach(function (a, i) {
     var ang = -Math.PI / 2 + (i * 2 * Math.PI) / slices.length;
     ring.append(
@@ -142,20 +175,19 @@ function uiRing(t) {
           role: 'menuitem',
           class: 'tk-slice' + (a.danger ? ' tk-danger' : ''),
           'aria-label': a.label,
-          title: a.label,
+          title: uiActTitle(a),
           style: 'transform:translate(' + Math.round(Math.cos(ang) * R) + 'px,' + Math.round(Math.sin(ang) * R) + 'px)',
-          onclick: function () {
+          onclick: function (e) {
+            if (lifted(e)) return;
             uiRingClose();
             a.run();
           },
         },
-        icon(a.icon, 20),
+        icon(a.icon, 20, a.bar),
         h('span', { class: 'tk-lab', text: a.label }),
       ),
     );
   });
-  /* the finger that opened the ring lifts over its middle: that lift is not a press of Close */
-  var opened = now();
   ring.append(
     h(
       'button',
@@ -163,8 +195,8 @@ function uiRing(t) {
         type: 'button',
         class: 'tk-ringmid',
         'aria-label': 'Close',
-        onclick: function () {
-          if (now() - opened > 400) uiRingClose();
+        onclick: function (e) {
+          if (!lifted(e)) uiRingClose();
         },
       },
       icon('close', 16),
@@ -195,11 +227,11 @@ function uiChip(a, i, reorder) {
       type: 'button',
       class: 'tk-chip' + (a.danger ? ' tk-danger' : '') + (reorder && reorder.at === i ? ' tk-picked' : ''),
       'aria-label': a.label,
-      title: a.key ? a.label + ' (' + a.key + ')' : a.label,
+      title: uiActTitle(a),
       'aria-pressed': a.pressed == null ? null : a.pressed ? 'true' : 'false',
       'data-tool': a.id || '',
     },
-    icon(a.icon, 20),
+    icon(a.icon, 20, a.bar),
     h('span', { class: 'tk-lab', text: a.label }),
   );
   b.addEventListener('click', function () {

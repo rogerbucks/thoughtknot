@@ -1,0 +1,44 @@
+/* Tool icons in colour, and the colour selector (spec/30). Each tint has at least 3 to 1 on its ground. */
+body.ui2{--tk-c-slate:#475569;--tk-c-amber:#B45309;--tk-c-indigo:#4338CA;--tk-c-green:#15803D;--tk-c-sky:#0369A1;--tk-c-purple:#7E22CE;--tk-c-pink:#BE185D;--tk-c-teal:#0F766E;--tk-c-orange:#C2410C;--tk-c-red:#B91C1C}
+/* the element menu is dark in both themes */
+body.ui2 #tkElMenu,:root[data-theme="dark"] body.ui2{--tk-c-slate:#CBD5E1;--tk-c-amber:#FBBF24;--tk-c-indigo:#A5B4FC;--tk-c-green:#4ADE80;--tk-c-sky:#38BDF8;--tk-c-purple:#D8B4FE;--tk-c-pink:#F9A8D4;--tk-c-teal:#2DD4BF;--tk-c-orange:#FDBA74;--tk-c-red:#FCA5A5}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body.ui2{--tk-c-slate:#CBD5E1;--tk-c-amber:#FBBF24;--tk-c-indigo:#A5B4FC;--tk-c-green:#4ADE80;--tk-c-sky:#38BDF8;--tk-c-purple:#D8B4FE;--tk-c-pink:#F9A8D4;--tk-c-teal:#2DD4BF;--tk-c-orange:#FDBA74;--tk-c-red:#FCA5A5}}
+body.ui2 :is(.tk-i-pointer,.tk-i-search,.tk-i-settings,.tk-i-help,.tk-i-fit,.tk-i-details){color:var(--tk-c-slate)}
+body.ui2 :is(.tk-i-note,.tk-i-capture,.tk-i-highlighter,.tk-i-tidy){color:var(--tk-c-amber)}
+body.ui2 :is(.tk-i-draw,.tk-i-pen,.tk-i-edit,.tk-i-boards){color:var(--tk-c-indigo)}
+body.ui2 :is(.tk-i-image,.tk-i-check,.tk-i-export,.tk-i-done){color:var(--tk-c-green)}
+body.ui2 :is(.tk-i-connect,.tk-i-link,.tk-i-home,.tk-i-group,.tk-i-share){color:var(--tk-c-sky)}
+body.ui2 :is(.tk-i-ask,.tk-i-palette){color:var(--tk-c-purple)}
+body.ui2 :is(.tk-i-comment,.tk-i-eraser,.tk-i-graph){color:var(--tk-c-pink)}
+body.ui2 :is(.tk-i-table,.tk-i-status,.tk-i-outline){color:var(--tk-c-teal)}
+body.ui2 :is(.tk-i-pan,.tk-i-voice,.tk-i-tags,.tk-i-textcol,.tk-i-slides){color:var(--tk-c-orange)}
+body.ui2 :is(.tk-i-delete,.tk-i-lasso){color:var(--tk-c-red)}
+body.ui2 .tk-i-tools{color:var(--tk-mute)}
+body.ui2 .tk-primary .tk-ic{color:inherit}
+/* the bar under an icon: the colour that tool will use */
+body.ui2 .tk-ic .tk-icbar{stroke:var(--tk-mute);stroke-width:1}
+@media (forced-colors:active){body.ui2 .tk-ic{color:inherit}.tk-swatch,.tk-cell,.tk-pickswatch,.tk-spectrum{forced-color-adjust:none}}
+#tkElMenu{flex-wrap:wrap;max-width:calc(100vw - 16px)}
+/* a note's own colours */
+body.ui2 svg.board .note.tk-hl.tk-hlc>rect:first-child,.tk-homepic .tk-hl.tk-hlc rect{fill:var(--hl-l)!important}
+body.ui2 svg.board .note.tk-hl.tk-hlc text.code{fill:var(--tk-ink)}
+body.ui2 svg.board .note.tk-tc text:not(.code),body.ui2 .tk-homepic .tk-tc text{fill:var(--tc-l)}
+:root[data-theme="dark"] body.ui2 svg.board .note.tk-hl.tk-hlc>rect:first-child,:root[data-theme="dark"] .tk-homepic .tk-hl.tk-hlc rect{fill:var(--hl-d)!important}
+:root[data-theme="dark"] body.ui2 svg.board .note.tk-tc text:not(.code),:root[data-theme="dark"] body.ui2 .tk-homepic .tk-tc text{fill:var(--tc-d)}
+@media (prefers-color-scheme:dark){
+:root:not([data-theme="light"]) body.ui2 svg.board .note.tk-hl.tk-hlc>rect:first-child,:root:not([data-theme="light"]) .tk-homepic .tk-hl.tk-hlc rect{fill:var(--hl-d)!important}
+:root:not([data-theme="light"]) body.ui2 svg.board .note.tk-tc text:not(.code),:root:not([data-theme="light"]) body.ui2 .tk-homepic .tk-tc text{fill:var(--tc-d)}}
+/* the selector */
+#tkColours{position:fixed;inset:auto;margin:0;box-sizing:border-box;width:348px;max-height:calc(100dvh - 16px);overflow:auto;padding:var(--tk-s3) var(--tk-s4) var(--tk-s4);border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);background:var(--tk-surface);color:var(--tk-ink);box-shadow:0 6px 20px rgba(0,0,0,.25);font:var(--tk-t2) var(--tk-font)}
+body.tk-phone #tkColours{inset:auto 0 0;width:100%;max-height:70dvh;border-radius:var(--tk-r-sheet) var(--tk-r-sheet) 0 0;padding-bottom:calc(var(--tk-s4) + env(safe-area-inset-bottom))}
+body.tk-phone #tkColours.tk-pickhalf{max-height:45dvh}
+body.tk-phone #tkColours.tk-picktop{inset:0 0 auto;border-radius:0 0 var(--tk-r-sheet) var(--tk-r-sheet);padding-top:calc(var(--tk-s3) + env(safe-area-inset-top))}
+.tk-pickhead{display:flex;align-items:center;gap:var(--tk-s2)}
+#tkColours .tk-pickrow{margin:var(--tk-s2) 0}
+.tk-picklab{display:block;font-size:var(--tk-t1);color:var(--tk-mute);margin-bottom:var(--tk-s1)}
+#tkColours .tk-swatches{flex-wrap:wrap}
+#tkColours .tk-seg{display:flex;margin:var(--tk-s3) 0}
+#tkColours .tk-segbtn{flex:1;justify-content:center}
+#tkColours #tkNoColour{margin-top:var(--tk-s1);width:100%}
+body.tk-phone #tkColours .tk-swatch{width:44px;height:44px}
+.tk-swatch[aria-pressed="true"],.tk-cell[aria-pressed="true"]{outline:2px solid var(--tk-ink);outline-offset:2px}
