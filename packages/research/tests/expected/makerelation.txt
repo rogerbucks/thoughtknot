@@ -1,0 +1,18 @@
+k1 can
+k2 Give the line a label first: the label becomes the relation.
+k3 Both ends must be elements. A note can be merged into one first.
+k4 These two elements are already related.
+k5 That label implies an order. Use a neutral verb unless the source defines one.
+k6 can
+menu k1 true
+menu k2 false
+bar Label, No arrow, Arrow on the left, Arrow on the right, Arrows on both ends, Make a relation, Delete
+relation a | depends on | b | to | my link | you | From the workshop
+comment moved
+line gone true
+drawn as the relation, once 1 | 0
+toast Made a relation: depends on.
+official false
+undone true | true | k1
+warns true
+no page errors

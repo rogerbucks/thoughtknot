@@ -1,4 +1,5 @@
-/* Canvas, the bar of a link (spec/40): its label, which end has an arrow, and Delete. The bar of any object goes beside
+/* Canvas, the bar of a link (spec/40): its label, which end has an arrow, Make a relation
+   (21x) and Delete. The bar of any object goes beside
    it and never on top of it. */
 Object.assign(ICONS, {
   linenone: 'M4 12h16',
@@ -151,6 +152,7 @@ function cvLinkBar(key, c, x) {
       rel
         ? []
         : [
+            mkRelBarAct(x.l.id),
             {
               icon: 'delete',
               label: 'Delete',
@@ -160,7 +162,7 @@ function cvLinkBar(key, c, x) {
                 cvLinkDelete(key);
               },
             },
-          ],
+          ].filter(Boolean),
     ),
     m = cvBar('Actions for a link' + (x.l.label ? ': ' + x.l.label : ''), acts),
     r = g.getBoundingClientRect(),

@@ -160,8 +160,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
   strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
 - **Make this a note** turns a decoration into an element when it starts to carry meaning.
-- **Connectors** are arrows drawn in one view. **Make a relation** turns one into a relation, which starts as not
-  checked and asks for a source.
+- **Connectors** are arrows drawn in one view. **Make a relation** turns a labelled one between two elements into a
+  relation. Like every link a person draws, it is "my link". Its own form takes a source.
 - **Light history.** Changes to recipes, layouts and decorations keep a short history with Undo. They do not join the
   sign-off list.
 
@@ -223,6 +223,9 @@ changes nothing.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
+   - Current build: a labelled line between two elements offers Make a relation, on its bar and its menu. The
+     relation takes the line's place, label, direction and comments, in one change with one Undo. A line to a note,
+     with no label, or with an order word does not offer it. Nor does one whose two ends are already related.
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
