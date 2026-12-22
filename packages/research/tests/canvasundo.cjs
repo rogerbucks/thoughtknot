@@ -179,7 +179,7 @@ const fs = require('fs');
   await p.tap('#tkToolsBtn');
   await p.tap('#tkStrip [aria-label="Note"]');
   await p.keyboard.type('Typed');
-  await p.evaluate(() => document.activeElement.blur());
+  await p.click('#dlg .dhead button:has-text("Close")');
   await p.waitForFunction(() => Object.values(__store.boardels).some((e) => e.text === 'Typed'));
   await settle(p);
   await p.click('#tkToolsBtn');
