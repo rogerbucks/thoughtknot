@@ -9,6 +9,7 @@ covers: "Trust labels in practice, the research loop and the gate checks."
 - **Run search** (default tier, web search): one question returns a JSON finding with owner, version, date, confidence, what could not be confirmed, sources, candidate items and raised questions. Items arrive `not checked`.
 - **Verify** (strongest tier): checks an item against its owner's source and proposes changes. The person reviews and clicks Confirm, which sets `official` and `verifiedAt`.
 - **Research pass**: runs the open queue (at most 2 rounds), saves items as `not checked`, adds raised questions within the cap.
+- **Review**: a hostile reader on the strongest tier reads the whole workspace. It gets the items, relationships, questions, comments, decisions, theses and assumptions, and the backlog. It also gets the links between notes, each end named by the note's own words. It looks in all of these before it calls something missing. A list too long to send is cut, with open and high-priority actions kept first. The review is told how many records were left out.
 - Sources record how they were found (search, confirmed, manual, linked).
 
 ## 9. Gate checks
