@@ -77,7 +77,7 @@ The app has five jobs. Every other view is reached through search, the command p
 | Home       | The last board, then every workspace            | None                   |
 | Capture    | Inbox, scratch notes and voice capture          | Count of unfiled items |
 | Pages      | The pages and canvases of the current workspace | None                   |
-| Check      | The sharing gate: fixes first, passes collapsed | Count of fixes         |
+| Check      | "Ready to share?": fixes first, passes collapsed | Count of fixes         |
 | Ask Claude | A conversation about the workspace              | None                   |
 
 **Moved to search and the palette.**
@@ -86,7 +86,8 @@ The app has five jobs. Every other view is reached through search, the command p
 - More views: Orphans, Methods, Evidence, Theses, Blind spots and App docs.
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
-**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
+**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
+([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
 
@@ -206,6 +207,8 @@ Every state has a visible way out, and leaving one never loses work.
 9. **Escape puts away one thing at a time,** the nearest first. The order is: the note being typed, whose words are kept;
    a window, menu, ring or strip; Draw, Connect, Pan or Lasso; what is picked; then a section that fills the page. Draw
    keeps the strokes and asks what to do with them, as Done does.
+9. **Two fingers are never a tap.** A second finger ends what the first one began on a note. The note stays where it was,
+   and no menu or ring opens.
 
 ## Tools and the context strip
 
@@ -233,8 +236,8 @@ also works. The order is kept per person on each device.
 **Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
 the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
 
-**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
-command, Ctrl+Z or ⌘Z Undo.
+**Shortcuts** are named in tooltips. On a canvas: V Pointer, N Note, P Draw, I Image, L Connect, T Tools
+and Delete. Anywhere: B Pages and elements, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture
@@ -248,8 +251,8 @@ types or speaks a request, or picks a suggestion.
 1. **About what is selected.** With a note or item selected, the sheet says so, and the request is about it.
 2. **A plan first.** Claude answers in plain words and lists each change it proposes under "Claude will". Nothing
    changes yet.
-3. **Confirm or Change.** Confirm makes every change as one step, with Undo in the message. Change puts the request
-   back in the field to edit.
+3. **Confirm or Discuss.** Confirm makes every change as one step, with Undo in the message. Discuss opens a
+   conversation about the plan ([42](42-talk-it-over.md)). One of its choices puts the request back in the field to edit.
 4. **Only safe changes.** Claude can add, edit, link, highlight, group or delete notes, and set an item to Not checked
    or My link. It can never mark anything official: only the person's Confirm does that. A proposed change it can't
    make is left out, and the sheet says how many were left out.
@@ -274,8 +277,7 @@ desktop the dock's Draw button starts it.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
   marks a whole note.
-- **Done** asks whether to turn the sketch into notes and links. Claude reads the sketch and shows a preview with each
-  note and link ticked. Nothing is added until the person confirms. Keep the sketch leaves the strokes as they are.
+- **Done** only puts the pen away. Nothing pops up about the ink: what to do with it is up to the person.
 
 ## Colour
 

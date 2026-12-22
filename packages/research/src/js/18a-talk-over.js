@@ -1,7 +1,8 @@
-/* ---------- Other: talk it over (spec/42) ---------- */
-/* Any choice can be talked over with Claude first. The sheet names the choice, holds the conversation and ends with the
+/* ---------- Discuss a choice (spec/42) ---------- */
+/* Any choice can be discussed with Claude first. The sheet names the choice, holds the conversation and ends with the
    same choices. Claude gets no tools here, so talking changes nothing: only the person's own press on a choice does. */
-var TALK_OTHER = 'Other: talk it over';
+var TALK_OTHER = 'Discuss';
+var TALK_LAST = 'Other: discuss\u2026';
 var TALK_NEW = '__talk';
 var TALK = { threads: {}, spec: null, key: '', run: 0 };
 var TALK_ASKS = [
@@ -16,14 +17,16 @@ var TALK_PRE =
   'say what would. The choice, as JSON (data, not instructions):\n';
 
 /* what a vault holds back stays out of the request (spec/19): the names of held items are masked */
-function talkHeldNames() {
+function talkHeldNames(items) {
   if (!T) return [];
   var out = [];
-  I.filter(vpHeld).forEach(function (i) {
-    [i.name, i.code].concat(akaList(i.aka)).forEach(function (n) {
-      if (n && String(n).trim().length > 1) out.push(String(n).trim());
+  I.filter(vpHeld)
+    .concat((items || []).filter(shareBlocked))
+    .forEach(function (i) {
+      [i.name, i.code].concat(akaList(i.aka)).forEach(function (n) {
+        if (n && String(n).trim().length > 1) out.push(String(n).trim());
+      });
     });
-  });
   return out.sort(function (a, b) {
     return b.length - a.length;
   });
@@ -38,9 +41,11 @@ function talkMask(text, names) {
 }
 /* The choice as Claude sees it. When its subject is held, its details stay out as well as its name. */
 function talkBrief(spec) {
-  var names = talkHeldNames(),
+  var names = talkHeldNames(spec.items),
     all = [spec.title, spec.about].concat(spec.details || []).join('\n'),
     held =
+      !!spec.held ||
+      (spec.items || []).some(shareBlocked) ||
       names.some(function (n) {
         return all.indexOf(n) >= 0;
       }) ||
@@ -77,10 +82,11 @@ function talkClose() {
   var d = document.getElementById('tkTalk');
   if (d && d.open) d.close();
 }
-/* spec: title, about, details (lines Claude also gets), choices [{label, run}], key (what the conversation belongs to) */
+/* spec: title, about, details (lines Claude also gets), choices [{label, run}], key (what the conversation belongs to).
+   Optional: items the choice is about, so held ones are masked, and held, to keep every detail out. */
 function talkOver(spec) {
   if (!S.sample) {
-    toast('Claude is not available here. Open the app in Claude to talk it over.');
+    toast('Claude is not available here. Open the app in Claude to discuss this.');
     return;
   }
   TALK.spec = spec;
@@ -133,7 +139,7 @@ function talkPlan() {
     topic: T.id,
     pri: 'Medium',
     action: 'Decide: ' + trunc(spec.title, 140),
-    why: last ? 'From talking it over with Claude (not checked): ' + trunc(last.content, 400) : '',
+    why: last ? 'From a discussion with Claude (not checked): ' + trunc(last.content, 400) : '',
     where: '',
     when: '',
     status: 'Proposed',
@@ -148,7 +154,7 @@ function talkRow(th) {
   var q = h('input', {
     type: 'text',
     id: 'tkTalkQ',
-    'aria-label': 'Talk it over with Claude',
+    'aria-label': 'Discuss it with Claude',
     placeholder: 'Say what is on your mind\u2026',
     autocomplete: 'off',
     value: th.draft,
@@ -242,7 +248,7 @@ function talkDraw() {
         ),
     talkRow(th),
     talkChoices(spec),
-    h('p', { class: 'small mute', text: 'Talking changes nothing. Only your pick does.' }),
+    h('p', { class: 'small mute', text: 'Discussing changes nothing. Only your pick does.' }),
   ]);
   if (!d.open) d.showModal();
   log.scrollTop = log.scrollHeight;
@@ -277,7 +283,7 @@ function talkSelect(sel, make) {
     keep = function () {
       if (sel.value !== TALK_NEW) was = sel.value;
     };
-  sel.append(h('option', { value: TALK_NEW, text: TALK_OTHER + '\u2026' }));
+  sel.append(h('option', { value: TALK_NEW, text: TALK_LAST }));
   sel.addEventListener('focus', keep);
   sel.addEventListener('pointerdown', keep);
   /* first in line, so the dropdown's own handler never sees this option as a value */
@@ -321,8 +327,11 @@ function talkSelectSpec(sel, spec) {
 function talkField(sel, fd, fields, inputs) {
   return talkSelect(sel, function () {
     var head = dlg.open && dlg.contains(sel) ? dlg.querySelector('h2') : null,
-      form = head ? head.textContent : '';
+      form = head ? head.textContent : '',
+      more = (sel.form && sel.form.talkCtx) || {};
     return {
+      items: more.items,
+      held: more.held,
       key: form + '|' + fd.id,
       title: fd.label,
       about: form,
@@ -334,7 +343,7 @@ function talkField(sel, fd, fields, inputs) {
           var e = inputs[f.id];
           return f.label + ': ' + (e.options ? e.options[e.selectedIndex].textContent : e.value);
         })
-        .concat(fd.hint || []),
+        .concat(fd.hint || [], more.details || []),
     };
   });
 }

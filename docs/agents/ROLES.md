@@ -173,8 +173,8 @@ These are the repo's own rules. AGENTS.md and CONTRIBUTING.md hold the detail; t
   refuses a commit whose sign-off names no person.
 - **Always a pull request.** Open it as a draft. No one pushes to `main`.
 - **Merge commits only**, never squash or rebase.
-- **No "all good" needed** (Roger, 20 Oct 2026). Mark a pull request ready. Once its full CI run is green, turn on
-  auto-merge, as a merge commit. Ask Roger only for a real decision.
+- **No "all good" needed** (Roger, 20 Oct 2026). Mark a pull request ready. The Auto-merge workflow merges it once
+  its full CI run is green, so never merge or turn auto-merge on yourself. Ask Roger only for a real decision.
 - **Security fixes keep their kind out.** Each one has a test that fails on the old code. It has a rule that stops the
   same kind of problem. And it has a risk in `quality/risks.json` that names both in `prevented_by`. `security/`
   branches belong to the Security workflow. An alert's details never go in a public issue: name its key, severity and

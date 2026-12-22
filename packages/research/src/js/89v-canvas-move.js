@@ -104,7 +104,7 @@ function cvMoveOps(list, c) {
   var ops = [];
   list.forEach(function (m) {
     var f = { x: Math.round(m.x), y: Math.round(m.y) };
-    if (m.kind === 'item') {
+    if (m.kind === 'item' || noteAway(m.id, c)) {
       var k = lkey(m.id, c),
         l = recNow('layout', k);
       ops.push(

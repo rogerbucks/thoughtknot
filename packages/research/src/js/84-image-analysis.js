@@ -75,14 +75,15 @@ function iaSection(m){
  IA.keys.forEach(function(k){var v=(m.props||{})[k];if(v==null)return;var i=iaInfo(m,k)||{},st=i.status||'not checked';
   var val=k==='palette'?h('div',{class:'row iapal'},(Array.isArray(v)?v:[]).map(function(c){var hx=/^#[0-9a-f]{6}/i.exec(String(c));return h('span',{class:'iasw'},hx?h('i',{style:'background:'+hx[0]}):null,String(c))})):Array.isArray(v)?h('ul',{class:'small'},v.map(function(x){return h('li',{text:String(x)})})):h('p',{class:'small iatext',text:String(v)});
   var prov=(i.by==='claude'?'Claude':i.by==='page'?'This page':'You')+' \u00b7 '+(i.how||'')+(i.at?' \u00b7 '+new Date(i.at).toLocaleString([],{dateStyle:'medium',timeStyle:'short'}):'')+(i.sure?' \u00b7 '+i.sure+' confidence':'')+(i.pic&&i.pic!==iaPrint(m)?' \u00b7 picture changed since':'')+(st==='official'&&i.confirmedAt?' \u00b7 confirmed '+new Date(i.confirmedAt).toLocaleDateString():'');
-  var acts=h('div',{class:'acts'},
-   st!=='official'?btn('Confirm',function(){iaSet(imgById(m.id)||m,k,{info:{status:'official',confirmedBy:S.me||'',confirmedAt:now()}},IA.names[k]+' confirmed.').then(function(){iaRefresh(m.id)}).catch(handleErr)},'primary'):null,
-   btn('Edit',function(){var ta=h('textarea',{rows:k==='text'?5:Math.min(8,Math.max(2,iaValText(v).split('\n').length)),'aria-label':'Edit '+IA.names[k]});ta.value=iaValText(v);
+  var acts=[
+   st!=='official'?{label:'Confirm',cls:'primary',run:function(){iaSet(imgById(m.id)||m,k,{info:{status:'official',confirmedBy:S.me||'',confirmedAt:now()}},IA.names[k]+' confirmed.').then(function(){iaRefresh(m.id)}).catch(handleErr)}}:null,
+   {label:'Edit',run:function(){var ta=h('textarea',{rows:k==='text'?5:Math.min(8,Math.max(2,iaValText(v).split('\n').length)),'aria-label':'Edit '+IA.names[k]});ta.value=iaValText(v);
     modal('Edit: '+IA.names[k],h('div',{class:'frm'},h('div',{class:'fld'},ta,h('small',{text:Array.isArray(v)?'One per line. Your words are saved as yours (my link), not official, until you confirm them.':'Your words are saved as yours (my link), not official, until you confirm them.'})),
      h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){imgFocus(imgById(m.id)||m)},text:'Back'}),h('button',{class:'btn primary',type:'button',onclick:function(){var t=ta.value.trim(),nv=Array.isArray(v)?t.split('\n').map(function(x){return x.trim().slice(0,IA.len)}).filter(Boolean).slice(0,IA.max):t.slice(0,k==='text'?IA.textLen:IA.len);
-      iaSet(imgById(m.id)||m,k,{v:nv,info:{status:'my link',by:'you',how:'Written by you',at:now(),pic:iaPrint(m),sure:null,why:null}},IA.names[k]+' saved as yours.').then(function(){iaRefresh(m.id)}).catch(handleErr)},text:'Save'}))));ta.focus()}),
-   btn('Remove',function(){iaSet(imgById(m.id)||m,k,{remove:true},IA.names[k]+' removed.').then(function(){iaRefresh(m.id)}).catch(handleErr)},'danger'));
-  sec0.append(h('div',{class:'iaprop','data-k':k},h('div',{class:'row'},h('b',{text:IA.names[k]}),' ',pill(st),h('span',{class:'sp'}),acts),val,i.why?h('p',{class:'small mute',text:'Why: '+i.why}):null,h('p',{class:'small mute iaprov',text:prov})));
+      iaSet(imgById(m.id)||m,k,{v:nv,info:{status:'my link',by:'you',how:'Written by you',at:now(),pic:iaPrint(m),sure:null,why:null}},IA.names[k]+' saved as yours.').then(function(){iaRefresh(m.id)}).catch(handleErr)},text:'Save'}))));ta.focus()}},
+   {label:'Remove',cls:'danger',run:function(){iaSet(imgById(m.id)||m,k,{remove:true},IA.names[k]+' removed.').then(function(){iaRefresh(m.id)}).catch(handleErr)}}].filter(Boolean);
+  var about=function(){return {key:'ia'+m.id+k,title:IA.names[k]+': is this right?',about:'Read from a picture. The picture itself is not sent',items:[itemById(m.itemId)].filter(Boolean),details:['Finding: '+iaValText(v),'Why: '+(i.why||'not given'),'Where it came from: '+prov,'Status: '+st]}};
+  sec0.append(h('div',{class:'iaprop','data-k':k},h('div',{class:'row'},h('b',{text:IA.names[k]}),' ',pill(st),h('span',{class:'sp'}),h('div',{class:'acts'},st!=='official'?talkActs(acts,about):acts.map(function(a){return btn(a.label,a.run,a.cls)}))),val,i.why?h('p',{class:'small mute',text:'Why: '+i.why}):null,h('p',{class:'small mute iaprov',text:prov})));
  });
  return sec0}
 /* layout boxes over the Focus preview, named, so the person can see what Claude meant */

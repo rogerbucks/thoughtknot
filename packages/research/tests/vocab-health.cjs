@@ -185,7 +185,7 @@ const fs = require('fs'),
   );
   await open();
   console.log('score after', await p.textContent('dialog .row b'));
-  console.log('applied', await p.textContent('dialog details summary'));
+  console.log('applied', await p.textContent('dialog details:not(.ctx-say, .ctx-item details) > summary'));
   // Dismiss hides a finding and keeps it out of the score
   const before = (await lis('dialog li[data-sig=missing]')).length;
   await p.click('dialog li[data-sig=missing] button:text-is("Dismiss")');

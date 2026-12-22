@@ -83,6 +83,75 @@ const fs = require('fs');
   );
   const v1 = await view();
   console.log('two fingers slide the board, from Fit too', !v1.fit && v1.x < v0.x - 50);
+  // a pinch that starts on a note is neither a tap on it nor a drag of it
+  const seen = () =>
+    p.$$eval('#view .drag', (x) => {
+      const e = x.find((n) => {
+        const r = n.getBoundingClientRect();
+        return r.left > 20 && r.right < innerWidth - 20 && r.top > 120 && r.bottom < innerHeight - 280;
+      });
+      const r = e.getBoundingClientRect();
+      return [r.left + r.width * 0.2, r.top + r.height / 2, r.right - r.width * 0.2, e.dataset.id];
+    });
+  const onNote = async (both, move) => {
+    const n = await seen();
+    const one = [n[0], n[1]],
+      two = both ? [n[2], n[1]] : [n[0], n[1] + 120];
+    await touch('touchStart', [one]);
+    await touch('touchStart', [one, two]);
+    for (let k = 1; move && k <= 5; k++)
+      await touch('touchMove', [
+        [one[0] - 3 * k, one[1] - 2 * k],
+        [two[0] + 3 * k, two[1] + 6 * k],
+      ]);
+    if (!move) await settle(p);
+    await p.evaluate(() => (window.__held = !!document.querySelector('#tkRing,#ctxmenu')));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [{ x: two[0], y: two[1], id: 1 }] });
+    await touch('touchEnd', []);
+    await settle(p);
+    return p.evaluate(() => ({
+      held: window.__held,
+      menu: !!document.querySelector('#tkElMenu,#tkRing'),
+      picked: document.querySelectorAll('#view .drag.sel').length,
+    }));
+  };
+  const places = () =>
+    p.evaluate(() => JSON.stringify(Object.values(__store.boardels).map((e) => [e.x, e.y, e.w, e.h, e.text])));
+  const at0 = await places();
+  console.log('a pinch from a note opens nothing', JSON.stringify(await onNote(false, true)));
+  console.log('a pinch across a note opens nothing', JSON.stringify(await onNote(true, true)));
+  console.log('two still fingers on a note open nothing', JSON.stringify(await onNote(true, false)));
+  // the first finger has begun to drag the note when the second lands
+  const [nx, ny] = await seen();
+  await touch('touchStart', [[nx, ny]]);
+  await touch('touchMove', [[nx + 30, ny + 30]]);
+  await fingers(
+    [
+      [nx + 30, ny + 30],
+      [nx + 30, ny + 130],
+    ],
+    [
+      [nx + 20, ny + 20],
+      [nx + 40, ny + 150],
+    ],
+  );
+  // the second finger lands off the canvas
+  const [mx, my] = await seen();
+  await touch('touchStart', [[mx, my]]);
+  await touch('touchStart', [
+    [mx, my],
+    [20, 20],
+  ]);
+  await touch('touchEnd', []);
+  await settle(p);
+  console.log('nor with a finger off the canvas', !(await p.$('#tkElMenu')));
+  console.log('no note moved', (await places()) === at0);
+  await p.tap(`#view .drag[data-id="${(await seen())[3]}"]`);
+  await p.waitForSelector('#tkElMenu');
+  console.log('a tap still opens the menu', true);
+  await p.keyboard.press('Escape');
+  await settle(p);
+  const v1b = await view();
   await fingers(
     [
       [170, 450],
@@ -94,7 +163,7 @@ const fs = require('fs');
     ],
   );
   const v2 = await view();
-  console.log('spreading two fingers zooms in', v2.w > v1.w * 1.5);
+  console.log('spreading two fingers zooms in', v2.w > v1b.w * 1.5);
   // someone else's edit redraws the board; it stays where it was
   await p.evaluate(() => {
     __store.boardels.n7.text = 'Edited elsewhere';
