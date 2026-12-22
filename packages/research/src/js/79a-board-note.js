@@ -21,7 +21,7 @@ function bnScopeCs(scope){scope=scope||{kind:'workspace'};
  return allCs().filter(function(c){return c.kind==='board'})}
 /** Each board in the scope as plain data: items, notes, groups and connectors, with places. Writes nothing. */
 function bnBoards(scope,opts){opts=opts||{};var left=0;
- var boards=bnScopeCs(scope).map(function(cn){var c={cid:cn.id,filter:cn.filter||{}},ids={},n=0,out={name:cn.name||'Board',items:[],connectors:[]},taken=[];
+ var boards=bnScopeCs(scope).map(function(cn){var c={cid:cn.id,filter:cn.filter||{}},ids={},n=0,out={name:cn.name||'Canvas',items:[],connectors:[]},taken=[];
   var add=function(o,kind,box,text,style,more){var id=(kind==='Card'?'i':kind==='Sticky'?'n':'g')+(++n);ids[o.id]=id;
    out.items.push({id:id,kind:kind,x:Math.round(box.x),y:Math.round(box.y),w:Math.round(box.w),h:Math.round(box.h),text:text,style:style,more:more||{}})};
   itemsIn(c).forEach(function(it){if(bnHeld(it,opts.keepHeld)){left++;return}
@@ -46,10 +46,10 @@ function bnBlock(b,used){var nm=bnName(b.name,'board');while(used[nm])nm+='_';us
 /** The note: front matter, a heading, and a block per board. A classification that is not one plain label is left out. */
 function bnText(got,opts){opts=opts||{};var cls=String(opts.classification||'').trim(),used={};
  var fm=['---'];if(BN_CLASS.test(cls))fm.push('classification: '+cls);fm.push('tk-workspace: '+JSON.stringify(String(T.name||'')),'tk-made: '+new Date(now()).toISOString().slice(0,10),'---');
- var body=['# '+String(T.name||'Board').replace(/[\r\n]+/g,' ')];
+ var body=['# '+String(T.name||'Canvas').replace(/[\r\n]+/g,' ')];
  if(got.left)body.push('','Left out: '+got.left+' Obsidian '+(got.left===1?'record':'records')+' not yet cleared for sharing.');
  got.boards.forEach(function(b){body.push('','## '+String(b.name).replace(/[\r\n]+/g,' '),'',bnBlock(b,used))});
- if(!got.boards.length)body.push('','No board here.');
+ if(!got.boards.length)body.push('','No canvas here.');
  return fm.concat(body).join('\n')+'\n'}
 function bnSave(scope){var cls=$('#bnClass')?$('#bnClass').value.trim():'';
  if(cls&&!BN_CLASS.test(cls)){toast('A classification is one plain label, such as Internal.');return}
@@ -60,6 +60,6 @@ function bnSave(scope){var cls=$('#bnClass')?$('#bnClass').value.trim():'';
 /* Export gains a row, through the send row 41 adds (kept with orig.apply). */
 (function(){var orig=typeof sendRow==='function'?sendRow:function(){return null};
  sendRow=function(scope){var r=orig.apply(this,arguments);if(!bnScopeCs(scope).length)return r;var last='';try{last=localStorage.getItem('rb.bnClass')||''}catch(e){}
-  var inp=h('input',{id:'bnClass',type:'text',placeholder:'Classification, e.g. Internal','aria-label':'Classification for the board note',value:last,style:'max-width:220px'});
-  return h('div',null,r,h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',text:'Board note for Claude chat (.md)',onclick:function(){Promise.resolve().then(function(){return bnSave(scope)}).catch(handleErr)}}),inp),
-   h('p',{class:'small mute',text:'Save it in your ThoughtKnot folder, then ask Claude to show the board. The classification decides whether Claude may read it.'}))}})();
+  var inp=h('input',{id:'bnClass',type:'text',placeholder:'Classification, e.g. Internal','aria-label':'Classification for the canvas note',value:last,style:'max-width:220px'});
+  return h('div',null,r,h('div',{class:'row',style:'margin-top:8px'},h('button',{class:'btn',type:'button',text:'Canvas note for Claude chat (.md)',onclick:function(){Promise.resolve().then(function(){return bnSave(scope)}).catch(handleErr)}}),inp),
+   h('p',{class:'small mute',text:'Save it in your ThoughtKnot folder, then ask Claude to show the canvas. The classification decides whether Claude may read it.'}))}})();

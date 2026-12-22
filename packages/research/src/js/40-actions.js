@@ -1,19 +1,19 @@
 /* ---------- actions ---------- */
 function newTopic(){
- openForm('New topic',[{id:'name',label:'Topic name'},{id:'what',label:'What is this about?',type:'textarea',rows:2},{id:'who',label:'Who will read it?'},{id:'why',label:'Why: what does it feed into?'}],'Create',function(v){
-  if(!v.name)throw new Error('Give the topic a name.');
+ openForm('New workspace',[{id:'name',label:'Workspace name'},{id:'what',label:'What is this about?',type:'textarea',rows:2},{id:'who',label:'Who will read it?'},{id:'why',label:'Why: what does it feed into?'}],'Create',function(v){
+  if(!v.name)throw new Error('Give the workspace a name.');
   var id=uid();return put('topics',id,{name:v.name,w5:{who:v.who,what:v.what,when:'',where:'',why:v.why,how:''},asOf:'',rules:[],reviewers:[],createdAt:now()}).then(function(){S.topicId=id;save();go('overview')});
  });
 }
 function editTopic(){
  var w=T.w5||{};
- openForm('Edit topic',[{id:'name',label:'Topic name',value:T.name},{id:'who',label:'Who',value:w.who},{id:'what',label:'What',value:w.what},{id:'when',label:'When',value:w.when},{id:'where',label:'Where',value:w.where},{id:'why',label:'Why',value:w.why},{id:'how',label:'How',value:w.how},{id:'asOf',label:'As of',type:'date',value:T.asOf}],'Save',function(v){
+ openForm('Edit workspace',[{id:'name',label:'Workspace name',value:T.name},{id:'who',label:'Who',value:w.who},{id:'what',label:'What',value:w.what},{id:'when',label:'When',value:w.when},{id:'where',label:'Where',value:w.where},{id:'why',label:'Why',value:w.why},{id:'how',label:'How',value:w.how},{id:'asOf',label:'As of',type:'date',value:T.asOf}],'Save',function(v){
   if(!v.name)throw new Error('Name is required.');return patch('topics',T.id,{name:v.name,w5:{who:v.who,what:v.what,when:v.when,where:v.where,why:v.why,how:v.how},asOf:v.asOf})});
 }
 function exampleTopic(){
  var id=uid();
  return put('topics',id,{name:'Example: NIST Cybersecurity Framework',w5:{who:'Executives and security leads',what:'How the NIST Cybersecurity Framework is structured and which version is current',when:'',where:'',why:'Decide whether to adopt it as our baseline',how:'Owner sources first'},asOf:'',rules:[],reviewers:[],createdAt:now()})
-  .then(function(){var qs=[['Which version of the NIST Cybersecurity Framework is current, and when was it published?','The board must name the current version.'],['What are the core functions of the current version?','They shape the map.'],['Which NIST documents supersede or support the framework?','To record supersedes and depends-on relationships.']];
+  .then(function(){var qs=[['Which version of the NIST Cybersecurity Framework is current, and when was it published?','The canvas must name the current version.'],['What are the core functions of the current version?','They shape the map.'],['Which NIST documents supersede or support the framework?','To record supersedes and depends-on relationships.']];
    return Promise.all(qs.map(function(x,i){return put('questions',uid(),{topic:id,text:x[0],why:x[1],state:'open',createdAt:now()+i})}))}).then(function(){S.topicId=id;save();go('research')});
 }
 function deleteTopic(){

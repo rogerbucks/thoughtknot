@@ -6,7 +6,7 @@ count  3 unfiled
 nudge 1 scratch note over a week old. File, break down or archive it.
 share refused Scratch notes are private. File them into a workspace to share them.
 menu Comments | Archive | Tags… | Edit group | File into… | Break down… | Version history
-places w:t1=Test topic › Main board / p:p1=Audits / c:c1=▸ Audit board / p:p2=Empty page
+places w:t1=Test topic › Main canvas / p:p1=Audits / c:c1=▸ Audit board / p:p2=Empty page
 suggestion Claude suggests: ▸ Audit board — It is about audits.A suggestion only. Nothing moves until you press File.Use this
 nothing moved yet true
 picked c:c1
@@ -15,7 +15,7 @@ placed below 40,140,300
 toast Filed 1 scratch note into "Audit board". 1 link to notes left behind removed.
 provenance true
 undone n1:scratch n2:scratch g1:scratch l1:scratch l2:scratch n3:scratch m1:scratch a1:scratch
-new board Empty page board | true | link removed
+new board Empty page canvas | true | link removed
 undone page 2
 archived  2 unfiled | nudge gone true
 back  3 unfiled

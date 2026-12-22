@@ -41,7 +41,7 @@ const fs = require('fs');
   console.log('pages tab', await where());
   await p.click('#view a:text-is("Second page")');
   console.log('second page', await where());
-  await p.click('#tabs a:text-is("Board")');
+  await p.click('#tabs a:text-is("Canvas")');
   await settle(p);
   await p.locator('g.nd[data-id="i1"]').click({ position: { x: 30, y: 20 } });
   await p.keyboard.press('Escape');

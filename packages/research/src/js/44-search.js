@@ -9,7 +9,7 @@
 var SQ={q:'',mode:'exact',scope:'ws',page:'',linked:false,res:null,ai:null,busy:false,note:''};
 (function(){try{var v=JSON.parse(localStorage.getItem('rb.search')||'{}');['mode','scope','linked'].forEach(function(k){if(v[k]!=null)SQ[k]=v[k]})}catch(e){}})();
 function sqSave(){try{localStorage.setItem('rb.search',JSON.stringify({mode:SQ.mode,scope:SQ.scope,linked:SQ.linked}))}catch(e){}}
-var SQ_KINDS={item:'Item',note:'Note',group:'Group',page:'Page',container:'Container',question:'Question',source:'Source',link:'Linked artifact',comment:'Comment',plan:'.Plan row',output:'Output'};
+var SQ_KINDS={item:'Item',note:'Note',group:'Group',page:'Page',container:'Section',question:'Question',source:'Source',link:'Linked artifact',comment:'Comment',plan:'.Plan row',output:'Output'};
 var SQ_AI_MAX=300;
 function sqFold(t){return String(t==null?'':t).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()}
 /* query -> terms: "quoted phrase" stays whole, other words split on spaces */

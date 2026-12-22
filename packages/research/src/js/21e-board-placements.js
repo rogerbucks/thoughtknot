@@ -225,7 +225,7 @@ put = function (c, id, o) {
   var mine = (c === 'boardels' || c === 'layout') && o && typeof o === 'object' && o.topic;
   if (mine && plfShown(o.topic, o.container) && !recNow(c, id)) {
     var op = opNew(c, o.topic, id, bare(o));
-    if (plfOps([op]).length) return runOps([op], c === 'layout' ? 'Place on board' : 'Add to board');
+    if (plfOps([op]).length) return runOps([op], c === 'layout' ? 'Place on canvas' : 'Add to canvas');
   }
   return plfPut.apply(this, arguments);
 };
@@ -235,7 +235,7 @@ patch = function (c, id, f) {
     moves = c === 'boardels' && f && ('container' in f || 'topic' in f);
   if (old && (moves || (c === 'pages' && f && 'containers' in f))) {
     var op = opUpd(c, old, f);
-    if (plfOps([op]).length) return runOps([op], c === 'pages' ? 'Change page boards' : 'Move on board');
+    if (plfOps([op]).length) return runOps([op], c === 'pages' ? 'Change page canvases' : 'Move on canvas');
   }
   return plfPatch.apply(this, arguments);
 };
@@ -303,12 +303,12 @@ function plfRemove(id, c) {
   var l = layOf(id, c);
   if (!l) return Promise.resolve([]);
   var many = plfPageCount(id) > 1,
-    label = many ? 'Remove from this board' : 'Remove from this page';
+    label = many ? 'Remove from this canvas' : 'Remove from this page';
   delete S.tmpPos[lkey(id, c)];
   return runOps(dropOps([{ k: 'lay', o: l }]), label)
     .then(function (log) {
-      bev('You removed ' + nameCode(itemById(id)) + ' from board "' + cName(c.cid) + '"');
-      return plfDone(label, 'Removed from the board. It stays in the workspace.', log);
+      bev('You removed ' + nameCode(itemById(id)) + ' from canvas "' + cName(c.cid) + '"');
+      return plfDone(label, 'Removed from the canvas. It stays in the workspace.', log);
     })
     .catch(handleErr);
 }
@@ -335,7 +335,7 @@ function plfDeleteAsk(id) {
   if (!it) return;
   askConfirm(
     'Delete everywhere',
-    'Delete "' + trunc(it.name || '', 80) + '" from every page and board, with its relationships?',
+    'Delete "' + trunc(it.name || '', 80) + '" from every page and canvas, with its relationships?',
     'Delete',
     function () {
       return plfDeleteAll(id);
@@ -348,7 +348,7 @@ uiActs = function (id, c) {
     b = boxOf(id, c);
   if (b && b.kind === 'item') {
     if (plfOwnBoard(id, c))
-      A.del = uiAct('delete', plfPageCount(id) > 1 ? 'Remove from this board' : 'Remove from this page', function () {
+      A.del = uiAct('delete', plfPageCount(id) > 1 ? 'Remove from this canvas' : 'Remove from this page', function () {
         uiMenuClose();
         plfRemove(id, c);
       });

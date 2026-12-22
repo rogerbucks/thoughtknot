@@ -45,7 +45,7 @@ function uiDock() {
     return;
   }
   if (!dock) {
-    dock = h('div', { id: 'tkDock', role: 'toolbar', 'aria-label': 'Board tools' });
+    dock = h('div', { id: 'tkDock', role: 'toolbar', 'aria-label': 'Canvas tools' });
     document.body.append(dock);
   }
   var c = bd.c,
@@ -121,11 +121,11 @@ function uiGuide() {
     ['Tap empty space', 'New note there'],
     ['Tap a note', 'Its menu'],
     ['Drag a selected note\u2019s dot', 'Link it to another note'],
-    ['Drag on empty space', 'Move the board'],
+    ['Drag on empty space', 'Move the canvas'],
     ['Two fingers', 'Move and zoom'],
     ['Lasso, in Tools or the ring', 'Draw around notes to pick them'],
     ['Long-press', 'The tool ring, or a note\u2019s ring'],
-    ['Swipe down from the top of the board', 'Search'],
+    ['Swipe down from the top of the canvas', 'Search'],
   ];
   modal(
     'Gestures',

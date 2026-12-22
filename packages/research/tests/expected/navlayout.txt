@@ -1,6 +1,6 @@
 wide nav-land side-on side 0,0,260,900 main left 260
-tree ScratchScratch notes emptyWorkspaces▾Test topic currentBoard▾Pages 2 pages▾Parent page▾Child pageMain board containerSpace container▾Containers 1 not on a pageLoose table
-here Board
+tree ScratchScratch notes emptyWorkspaces▾Test topic currentCanvas▾Pages 2 pages▾Parent page▾Child pageMain canvas sectionSpace section▾Sections 1 not on a pageLoose table Tab
+here Canvas
 after open page: here Child page | crumb You are here: Test topic › Parent page › Child page
 collapsed parent hides child true
 minimised nav-land side-mini side 0,0,44,900 crumb visible true main left 44
@@ -11,7 +11,7 @@ big tree note true rows 11
 narrow nav-land nav-narrow side-mini side 0,0,44,700
 narrow open nav-land nav-narrow side-on side 0,0,300,700 main left 44
 escape nav-land nav-narrow side-mini
-phone nav-port side-mini side 0,798,390,46 crumb You are here: Test topic › Board
+phone nav-port side-mini side 0,798,390,46 crumb You are here: Test topic › Canvas
 sheet nav-port side-on bottom-anchored true
 tap outside nav-port side-mini
 portrait dialog full width true at bottom true

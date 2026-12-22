@@ -91,14 +91,14 @@ document.addEventListener('paste',function(e){
 });
 
 /* ---------- adding ---------- */
-function imgAddBtn(c,cls){return h('button',{class:cls||'btn small',type:'button',onclick:function(){imgAddForm(c)},title:'Upload or link an image or SVG. You can also drop files on the board or paste an image.',text:'Add image'})}
+function imgAddBtn(c,cls){return h('button',{class:cls||'btn small',type:'button',onclick:function(){imgAddForm(c)},title:'Upload or link an image or SVG. You can also drop files on the canvas or paste an image.',text:'Add image'})}
 function imgAssets(){if(!S.imgAssets){var C=window.claude;S.imgAssets=(C&&C.use?Promise.race([C.use('assets'),new Promise(function(ok){setTimeout(function(){ok(null)},15000)})]):Promise.resolve(null)).catch(function(){return null})}return S.imgAssets}
 function imgAddForm(c,replace){
  var file=h('input',{id:'f_imgfile',type:'file',accept:'image/*,.svg',multiple:!replace}),url=h('input',{id:'f_imgurl',type:'url',placeholder:'https://\u2026'}),
   nm=h('input',{id:'f_imgname',type:'text',value:replace?replace.name||'':''}),alt=h('input',{id:'f_imgalt',type:'text',value:replace?replace.alt||'':''}),msg=h('p',{class:'ferr',role:'alert'});
  var f=h('form',{class:'frm'},
   h('div',{class:'fld'},h('label',{for:'f_imgfile',text:'Upload a file'}),file,h('small',{text:'PNG, JPEG, GIF, WebP or SVG. SVG files up to 100 KB stay editable (text and colours). Uploaded files go to this app\'s file store, where the app\'s owner and editors can list them.'})),
-  h('div',{class:'fld'},h('label',{for:'f_imgurl',text:'Or link to an image'}),url,h('small',{text:'The board shows the linked image without copying it. Some sites block this.'})),
+  h('div',{class:'fld'},h('label',{for:'f_imgurl',text:'Or link to an image'}),url,h('small',{text:'The canvas shows the linked image without copying it. Some sites block this.'})),
   h('div',{class:'fld'},h('label',{for:'f_imgname',text:'Name'}),nm),
   h('div',{class:'fld'},h('label',{for:'f_imgalt',text:'Description (alt text)'}),alt,h('small',{text:'What the picture shows, for people who cannot see it and for Claude.'})),
   msg,h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){dlg.close()},text:'Cancel'}),h('button',{class:'btn primary',type:'submit',text:replace?'Replace':'Add'})));
@@ -146,7 +146,7 @@ function imgAddLink(u,c,p,meta,replace){if(!/^https:\/\//.test(u))return Promise
 function imgSave(o,c,p,meta){c=c||MAIN;imgAllowSvg();var id=uid(),w=Math.min(IMG.maxW,o.nw||IMG.maxW),hh=Math.round(w*(o.nh||300)/(o.nw||400));
  if(!p){p=freeSlot(allBoxes(null,c),null)}reserve(c,p,w,hh);
  var rec=Object.assign({topic:T.id,type:'image',container:c.cid,uid:S.me||'',name:meta.name||o.name||'',alt:meta.alt||'',x:Math.max(0,p.x),y:Math.max(0,p.y),w:w,h:hh,by:'you',createdAt:now()},o);delete rec.bytes;if(meta.name)rec.name=meta.name;
- return put('boardels',id,rec).then(function(){S.sel=id;bev('You added '+(rec.svg?'an SVG picture':'an image')+' "'+imgLabel(rec)+'"'+(rec.alt?' showing: '+trunc(rec.alt,140):'')+(c.cid!=='main'?' on board "'+cName(c.cid)+'"':'')+' (image '+id+')')})}
+ return put('boardels',id,rec).then(function(){S.sel=id;bev('You added '+(rec.svg?'an SVG picture':'an image')+' "'+imgLabel(rec)+'"'+(rec.alt?' showing: '+trunc(rec.alt,140):'')+(c.cid!=='main'?' on canvas "'+cName(c.cid)+'"':'')+' (image '+id+')')})}
 function imgReplace(m,o,meta){imgAllowSvg();var old=imgFields(m),w=imgW(m),f={svg:o.svg||null,asset:o.asset||null,src:o.src||null,url:o.url||null,nw:o.nw,nh:o.nh,crop:null,w:w,h:Math.round(w*o.nh/o.nw)};if(meta.name)f.name=meta.name;if(meta.alt)f.alt=meta.alt;
  return patch('boardels',m.id,f).then(function(){bev('You replaced the picture in "'+imgLabel(m)+'" (image '+m.id+')');toastUndo('Picture replaced.',function(){return patch('boardels',m.id,old)})})}
 function imgFields(m){var o={};['name','alt','svg','asset','src','url','nw','nh','crop','w','h'].forEach(function(k){o[k]=m[k]==null?null:m[k]});return o}
@@ -168,7 +168,7 @@ function imgFocus(m){
  var dr=null;pv.addEventListener('pointerdown',function(e){var p=svgPt(pv,e);dr={x:p.x,y:p.y};pv.setPointerCapture(e.pointerId);e.preventDefault()});
  pv.addEventListener('pointermove',function(e){if(!dr)return;var p=svgPt(pv,e),x0=Math.min(dr.x,p.x),y0=Math.min(dr.y,p.y);cr=clampC({x:x0/PW,y:y0/PH,w:Math.abs(p.x-dr.x)/PW,h:Math.abs(p.y-dr.y)/PH});showCrop()});
  pv.addEventListener('pointerup',function(){dr=null});showCrop();
- var sizeW=h('input',{type:'number',min:MINW.image,value:imgW(m),'aria-label':'Width on the board'}),sizeH=h('input',{type:'number',min:MINH.image,value:imgH(m),'aria-label':'Height on the board'}),keep=h('input',{type:'checkbox',checked:true});
+ var sizeW=h('input',{type:'number',min:MINW.image,value:imgW(m),'aria-label':'Width on the canvas'}),sizeH=h('input',{type:'number',min:MINH.image,value:imgH(m),'aria-label':'Height on the canvas'}),keep=h('input',{type:'checkbox',checked:true});
  sizeW.addEventListener('input',function(){if(keep.checked)sizeH.value=Math.round((+sizeW.value||0)/imgAspect(m))});sizeH.addEventListener('input',function(){if(keep.checked)sizeW.value=Math.round((+sizeH.value||0)*imgAspect(m))});
  var nm=h('input',{type:'text',value:m.name||'','aria-label':'Name'}),alt=h('textarea',{rows:2,'aria-label':'Description (alt text)'});alt.value=m.alt||'';
  var host=imgBlocked(m);
@@ -179,7 +179,7 @@ function imgFocus(m){
   h('div',{class:'row'},h('label',null,'Left ',fx),h('label',null,'Top ',fy),h('label',null,'Width ',fw),h('label',null,'Height ',fh),
    btn('Apply crop',function(){var old=imgFields(m),w=imgW(m),c=clampC(cr),full=c.x<=0&&c.y<=0&&c.w>=1&&c.h>=1;done(patch('boardels',id,{crop:full?null:{x:c.x,y:c.y,w:c.w,h:c.h},h:Math.round(w/imgAspect(m,c))}).then(function(){bev('You cropped an image "'+imgLabel(m)+'" (image '+id+')')}),'Image cropped.',old)},'primary'),
    btn('Reset crop',function(){cr={x:0,y:0,w:1,h:1};showCrop()})),
-  h('h3',{text:'Size on the board'}),
+  h('h3',{text:'Size on the canvas'}),
   h('div',{class:'row'},h('label',null,'Width ',sizeW),h('label',null,'Height ',sizeH),h('label',{class:'chk'},keep,'Keep proportions'),
    btn('Apply size',function(){var old=imgFields(m);done(patch('boardels',id,{w:Math.max(MINW.image,Math.round(+sizeW.value||0)),h:Math.max(MINH.image,Math.round(+sizeH.value||0))}).then(function(){bev('You resized an image "'+imgLabel(m)+'" (image '+id+')')}),'Image resized.',old)})),
   h('h3',{text:'Name and description'}),

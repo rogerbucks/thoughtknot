@@ -89,7 +89,7 @@ const fs = require('fs'),
   await p.fill('#f_name', 'Structure');
   await p.click('dialog button[type=submit]');
   await settle(p);
-  await p.click('button:text-is("New container")');
+  await p.click('button:text-is("New section")');
   await p.fill('#f_name', 'All items');
   await p.selectOption('#f_kind', 'table');
   await p.click('dialog button[type=submit]');

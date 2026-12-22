@@ -70,7 +70,7 @@ function undoLast(){var u=WS.last;if(!u)return;WS.last=null;return undoOps(u.log
 function fail(e){if(e&&e.log&&e.log.length)return undoOps(e.log).then(function(){throw new Error('That did not finish, so nothing was changed: '+(e.message||e))});throw e}
 /* ---------- dialogs ---------- */
 function wsDialog(){
- if(!T){toast('Pick or create a topic first.');return}
+ if(!T){toast('Pick or create a workspace first.');return}
  var others=S.topics.filter(function(t){return t.id!==T.id&&canChange(t)});
  var box=h('div',{class:'stack'},
   h('p',{text:'Split part of "'+T.name+'" into a new workspace, or merge another workspace into it. You see a preview first, and you can undo the change afterwards.'}),
@@ -84,11 +84,11 @@ function splitDialog(){
  var ticks={pages:[],containers:[],items:[],notes:[]},box=h('div',{class:'stack'}),cross={};
  var name=h('input',{id:'f_wsname',type:'text',placeholder:'New workspace name'});
  box.append(h('div',{class:'fld'},h('label',{for:'f_wsname',text:'Name of the new workspace'}),name));
- var groups=[['Pages','pages',PG,function(o){return o.name}],['Containers','containers',CN,function(o){return o.name}],['Elements','items',I,nameCode],['Notes','notes',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}]];
+ var groups=[['Pages','pages',PG,function(o){return o.name}],['Sections','containers',CN,function(o){return o.name}],['Elements','items',I,nameCode],['Notes','notes',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}]];
  var prev=h('div',{class:'small',role:'status'});
  function current(){var s={};Object.keys(ticks).forEach(function(k){s[k]=ticks[k].filter(function(t){return t.cb.checked}).map(function(t){return t.id})});return s}
  function preview(){var pl=splitPlan(current(),cross),n={};pl.moves.forEach(function(m){n[m.k]=(n[m.k]||0)+1});
-  var parts=[['pgs','pages'],['cns','containers'],['items','elements'],['els','notes and board links'],['rels','relationships'],['lay','positions'],['cms','comments']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]});
+  var parts=[['pgs','pages'],['cns','containers'],['items','elements'],['els','notes and canvas links'],['rels','relationships'],['lay','positions'],['cms','comments']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]});
   prev.replaceChildren.apply(prev,[h('p',{text:pl.moves.length?'Moves '+parts.join(', ')+'.':'Tick what to move.'}),
    pl.drop.length?h('p',{class:'mute',text:pl.drop.length+' link'+(pl.drop.length>1?'s':'')+' or position'+(pl.drop.length>1?'s':'')+' that would cross workspaces will be removed (Undo brings them back).'}):null,
    pl.crossing.length?h('div',null,h('h4',{text:'Relationships that cross workspaces'}),pl.crossing.map(function(r){var a=itemById(r.from),b=itemById(r.to),sl=h('select',{'aria-label':'Decision'},h('option',{value:'bring',text:'Bring the other item along'}),h('option',{value:'drop',text:'Drop this relationship'}));sl.value=cross[r.id]||'bring';sl.addEventListener('change',function(){cross[r.id]=sl.value;preview()});return h('div',{class:'frow'},h('span',{text:(a?a.name:'?')+' '+(r.label||'relates to')+' '+(b?b.name:'?')}),sl)})):null].filter(Boolean))}

@@ -3,7 +3,7 @@
    goes back to the request. After Confirm, one Undo takes the whole change back, and provenance keeps the request. */
 var ASK = { about: '', plan: null, busy: false, draft: '', asked: '', c: null, topic: '', run: 0 };
 var UI_SUGGEST = {
-  board: ['What is missing from this board?', 'Summarise this board', 'Group notes by status'],
+  board: ['What is missing from this canvas?', 'Summarise this canvas', 'Group notes by status'],
   note: ['Find a source for this', 'Link to related notes', 'Mark as checked'],
 };
 /* ---------- the plan ---------- */
@@ -42,12 +42,12 @@ function askContext(c) {
   };
 }
 var ASK_PRE =
-  'You help a person change or understand a research board. You never change it yourself: you propose a plan, and the ' +
+  'You help a person change or understand a research workspace. You never change it yourself: you propose a plan, and the ' +
   'person confirms it. Reply with JSON only: {"answer": "a short reply in plain words", "changes": [...]}. Each change ' +
   'is one of: {"op":"add_note","text":"...","near":"<note or item id>"}, {"op":"edit_note","id":"...","text":"..."}, ' +
   '{"op":"link","from":"<id>","to":"<id>","label":"a word or two"}, {"op":"highlight","id":"<note id>"}, ' +
   '{"op":"status","id":"<item id>","status":"not checked" or "my link"}, {"op":"group","ids":["..."],"label":"..."}, ' +
-  '{"op":"delete_note","id":"<note id>"}. Use only ids from the board. Never mark anything official: only the person can, ' +
+  '{"op":"delete_note","id":"<note id>"}. Use only ids from the canvas. Never mark anything official: only the person can, ' +
   'with Confirm. You have no web access here; if the request needs a search, say so in the answer and propose no change. ' +
   'If the request asks a question, answer it and leave changes empty.';
 function askPrompt(req, about, c) {

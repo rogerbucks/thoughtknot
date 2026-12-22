@@ -15,7 +15,7 @@ function navResults(q){
   sec('Workspaces ('+S.topics.length+')',h('ul',{class:'navl'},S.topics.filter(function(t){return navMatch(q,t.name)||!q||t.id===S.topicId}).map(function(t){return h('li',null,t.id===S.topicId?h('b',{text:'\u25cf '+t.name}):link(t.name,function(){S.topicId=t.id;save();render()}))}))),
   sec('Pages ('+pgs.length+')',pgs.length?h('ul',{class:'navl'},pgs.map(function(p){var depth=0,x=p;while(x&&x.parent&&depth<6){x=PG.find(function(y){return y.id===x.parent});depth++}return h('li',{style:'padding-left:'+depth*14+'px'},link(p.name,function(){openPage(p.id)}),/^\./.test(p.name)?h('span',{class:'mute small',text:'  internal'}):null)})):h('p',{class:'empty',text:'No pages match.'})),
   sec('Publishable pages ('+pub.length+')',pub.length?h('ul',{class:'navl'},pub.map(function(p){return h('li',null,link(p.name,function(){openPage(p.id)}))})):h('p',{class:'empty',text:'None.'})),
-  sec('Containers ('+cs.length+')',cs.length?h('ul',{class:'navl'},cs.map(function(c){var ps=pagesShowing(c.id);return h('li',null,link(c.name,function(){if(c.id==='main')go('map');else if(ps.length)openPage(ps[0].id);else go('containers')}),h('span',{class:'mute small',text:'  '+(VIEWKINDS[c.kind]||c.kind)+(ps.length?' \u00b7 on '+ps.map(function(p){return p.name}).join(', '):'')}))})):h('p',{class:'empty',text:'None match.'})),
+  sec('Sections ('+cs.length+')',cs.length?h('ul',{class:'navl'},cs.map(function(c){var ps=pagesShowing(c.id);return h('li',null,link(c.name,function(){if(c.id==='main')go('map');else if(ps.length)openPage(ps[0].id);else go('containers')}),h('span',{class:'mute small',text:'  '+(VIEWKINDS[c.kind]||c.kind)+(ps.length?' \u00b7 on '+ps.map(function(p){return p.name}).join(', '):'')}))})):h('p',{class:'empty',text:'None match.'})),
   sec('Elements ('+els.length+')',els.length?h('ul',{class:'navl'},els.slice(0,200).map(function(e){return h('li',null,link(e.label,function(){openEl(e.id)}),' ',e.st?pill(e.st):h('span',{class:'mute small',text:e.kind}))})):h('p',{class:'empty',text:'None match.'})),
   q?otherWs(q,link):'');
  return out;
@@ -24,9 +24,9 @@ regView('nav',{label:'Navigator',rank:20});
 VIEWS.nav=function(){
  if(!T)return noTopic();
  var res=h('div',null,navResults(S.navq));
- var inp=h('input',{id:'navq',type:'search',placeholder:'Filter: type a word to focus on matching pages, containers and elements',value:S.navq||'','aria-label':'Filter'});
+ var inp=h('input',{id:'navq',type:'search',placeholder:'Filter: type a word to focus on matching pages, sections and elements',value:S.navq||'','aria-label':'Filter'});
  inp.addEventListener('input',function(){S.navq=inp.value;res.replaceChildren(navResults(S.navq))});
- return h('div',{class:'stack'},sec('Navigator',h('p',{class:'sowhat',text:'Everything in one place: workspaces, pages, publishable pages, containers and elements. Type to focus on a set, for example every page that mentions a word.'}),inp),res);
+ return h('div',{class:'stack'},sec('Navigator',h('p',{class:'sowhat',text:'Everything in one place: workspaces, pages, publishable pages, sections and elements. Type to focus on a set, for example every page that mentions a word.'}),inp),res);
 };
 function forYouSec(){var fy=forYou();if(!fy.length)return null;
  return sec('For you ('+fy.length+')',h('ul',{class:'navl'},fy.map(function(x){return h('li',null,h('a',{href:'#',onclick:function(e){e.preventDefault();openTarget(x.target)},text:whoName(x.uid)+' on '+cmLabel(x.target)}),h('div',{class:'small mute',text:trunc(x.text,120)}))})))}

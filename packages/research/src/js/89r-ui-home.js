@@ -202,7 +202,7 @@ function uiHomeCounts() {
 }
 function uiHomeList() {
   var row = function (w) {
-    var n = w.boards === 1 ? '1 board' : w.boards ? w.boards + ' boards' : 'No boards yet';
+    var n = w.boards === 1 ? '1 canvas' : w.boards ? w.boards + ' canvases' : 'No canvases yet';
     return h(
       'li',
       null,
@@ -244,7 +244,7 @@ function uiWelcome() {
     'section',
     { class: 'tk-homecard tk-welcome' },
     h('h2', { text: 'Welcome to ThoughtKnot' }),
-    h('p', { text: 'Collect notes on boards, link them, and check what is true before you share it.' }),
+    h('p', { text: 'Collect notes on canvases, link them, and check what is true before you share it.' }),
     h('button', { type: 'button', class: 'tk-btn tk-primary', onclick: newTopic, text: 'Start a workspace' }),
     h('button', {
       type: 'button',
@@ -266,7 +266,7 @@ function uiHomeView() {
       h('p', {
         class: 'tk-homelost',
         role: 'status',
-        text: 'This link points to a board you can\u2019t open. It was deleted, or it isn\u2019t shared with you.',
+        text: 'This link points to a canvas you can\u2019t open. It was deleted, or it isn\u2019t shared with you.',
       }),
     );
   if (S.topics.length) add(root, [uiHomeLast(), uiHomeList()]);

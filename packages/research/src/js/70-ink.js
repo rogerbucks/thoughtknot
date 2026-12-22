@@ -25,7 +25,7 @@ function inkBar(c){
  if(on){Object.keys(INK.cols).forEach(function(k){bar.append(h('button',{class:'inksw'+(S.ink.col===k&&!S.ink.erase?' on':''),type:'button','aria-label':'Pen '+k,title:'Pen '+k,style:'background:'+INK.cols[k],onclick:function(){S.ink.col=k;S.ink.erase=false;render()}}))});
   bar.append(h('button',{class:'btn small'+(S.ink.erase?' primary':''),type:'button','aria-pressed':S.ink.erase?'true':'false',onclick:function(){S.ink.erase=!S.ink.erase;render()},text:'Eraser'}),
    btn('Undo last stroke',function(){var mine=inksIn(c).filter(function(e){return e.uid===(S.me||'')}).sort(function(a,b){return (b.createdAt||0)-(a.createdAt||0)})[0];if(mine)inkRemove([mine],'Stroke removed.').catch(handleErr)}),
-   btn('Clear drawing',function(){var all=inksIn(c);if(!all.length)return;askConfirm('Clear drawing','Remove all '+all.length+' strokes on this board? Notes and other boxes stay.','Clear',function(){return inkRemove(all,'Drawing cleared.')})},'danger'))}
+   btn('Clear drawing',function(){var all=inksIn(c);if(!all.length)return;askConfirm('Clear drawing','Remove all '+all.length+' strokes on this canvas? Notes and other boxes stay.','Clear',function(){return inkRemove(all,'Drawing cleared.')})},'danger'))}
  var n=inksIn(c).length;if(n)bar.append(h('button',{class:'btn small',type:'button',onclick:function(){inkExtract(c)},title:'Find boxes, arrows and writing in the drawing and offer them as notes and links to check first',text:'Turn drawing into notes ('+n+')'}));
  return bar}
 function inkDraw(svg,c){var es=inksIn(c);if(!es.length)return;
@@ -48,7 +48,7 @@ function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
   var evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];(evs.length?evs:[e]).forEach(function(ev){if(cur.ps.length<INK.maxPts*4)cur.ps.push(svgPt(svg,ev))});cur.path.setAttribute('d',inkD(cur.ps))},true);
  function end(e){if(!cur)return;e.stopImmediatePropagation();var d=cur;cur=null;S.skipClick=true;
   if(d.erase){if(erased.length)inkRemove(erased.slice(),erased.length+' stroke'+(erased.length>1?'s':'')+' erased.').catch(handleErr);return}
-  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();toast('This board holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
+  var ps=inkSimplify(d.ps,1.2).slice(0,INK.maxPts);if(inksIn(c).length>=INK.maxStrokes){d.path.remove();toast('This canvas holds '+INK.maxStrokes+' strokes at most. Turn the drawing into notes, or clear some, to draw more.');return}
   var flat=[];ps.forEach(function(p){flat.push(Math.round(Math.max(0,p.x)*10)/10,Math.round(Math.max(0,p.y)*10)/10)});
   put('boardels',uid(),{topic:T.id,type:'ink',container:c.cid,uid:S.me||'',pts:flat,col:S.ink.col in INK.cols?S.ink.col:'ink',w:INK.w,by:'you',createdAt:now()}).catch(function(er){d.path.remove();handleErr(er)})}
  svg.addEventListener('pointerup',end,true);svg.addEventListener('pointercancel',end,true);
@@ -90,7 +90,7 @@ function inkPicture(c,an){var es=inksIn(c),all=[].concat.apply([],es.map(inkPts)
  var tag=function(t,x,y){g.font='bold '+Math.round(13*Math.max(1,k))+'px sans-serif';var w=g.measureText(t).width+8;g.fillStyle='#f59e0b';g.fillRect(x,y,w,18*Math.max(1,k));g.fillStyle='#000';g.fillText(t,x+4,y+14*Math.max(1,k))};
  an.shapes.forEach(function(s0,i){tag('B'+(i+1),X(s0.b.x),Math.max(0,Y(s0.b.y)-20*k))});an.free.forEach(function(f,i){tag('T'+(i+1),Math.max(0,X(f.b.x)-34*k),Y(f.b.y))});an.links.forEach(function(l,i){tag('L'+(i+1),X(l.mid.x)+6,Y(l.mid.y)+6)});
  return new Promise(function(ok){cv.toBlob(function(b){ok(b)},'image/png')})}
-var INK_PRE='Read the handwriting in this sketch from a research whiteboard. Orange tags name the parts: B1, B2 ... are boxes (read the words inside each box), T1, T2 ... are writing outside any box, L1, L2 ... are arrows (read the words written beside each arrow, if any). Reply with one JSON object only, mapping each tag to the words exactly as written, for example {"B1":"Risk register","L1":"feeds"}. Use "" when there are no words or you cannot read them. Do not guess, correct, summarise or add anything that is not written. Tags: ';
+var INK_PRE='Read the handwriting in this sketch from a research canvas. Orange tags name the parts: B1, B2 ... are boxes (read the words inside each box), T1, T2 ... are writing outside any box, L1, L2 ... are arrows (read the words written beside each arrow, if any). Reply with one JSON object only, mapping each tag to the words exactly as written, for example {"B1":"Risk register","L1":"feeds"}. Use "" when there are no words or you cannot read them. Do not guess, correct, summarise or add anything that is not written. Tags: ';
 function inkRead(c,an){var tags=an.shapes.map(function(x,i){return 'B'+(i+1)}).concat(an.free.map(function(x,i){return 'T'+(i+1)}),an.links.filter(function(l){return l.hasLabel}).map(function(l){return 'L'+(an.links.indexOf(l)+1)}));
  if(!tags.length)return Promise.resolve({read:{},why:''});
  if(!S.sample)return Promise.resolve({read:{},why:'Claude is not available in this view, so type the words yourself.'});
@@ -104,7 +104,7 @@ function inkParse(t,tags){var m=/\{[\s\S]*\}/.exec(String(t||'')),o={},out={};if
 
 /* ---------- preview, then apply in one step with one Undo ---------- */
 function inkExtract(c){
- var an=inkAnalyse(c);if(!an.count){toast('There is no drawing on this board.');return}
+ var an=inkAnalyse(c);if(!an.count){toast('There is no drawing on this canvas.');return}
  modal('Turn drawing into notes',h('p',{class:'mute',text:'Finding boxes and arrows, and asking Claude to read the writing\u2026'}));
  inkRead(c,an).then(function(r){if(dlg.open)inkPreview(c,an,r)}).catch(handleErr);
 }
@@ -115,7 +115,7 @@ function inkPreview(c,an,r){
  var lrows=an.links.map(function(l,i){var k='L'+(i+1);return {tag:k,kind:'link',from:l.from,to:l.to,ids:l.ids,text:r.read[k]||''}});
  var refName=function(ref){if(ref.charAt(0)==='#'){var b=boxOf(ref.slice(1),c);return b?(b.kind==='item'?b.o.name:b.kind==='image'?imgLabel(b.o):'note "'+trunc(b.o.text,30)+'"'):'?'}return 'new note '+ref};
  var ui=[],body=h('div',{class:'inkprev'},
-  h('p',{class:'sowhat',text:'Check each one before it goes on the board. Shapes and arrows were found from the drawing itself; the words are '+(r.why?'yours to type':'what Claude read, so correct anything it got wrong')+'. Nothing is saved until you press Add to board, and one Undo takes it all back.'}),
+  h('p',{class:'sowhat',text:'Check each one before it goes on the canvas. Shapes and arrows were found from the drawing itself; the words are '+(r.why?'yours to type':'what Claude read, so correct anything it got wrong')+'. Nothing is saved until you press Add to canvas, and one Undo takes it all back.'}),
   r.why?h('p',{class:'banner',text:r.why}):null);
  if(rows.length)body.append(h('h3',{text:'Notes ('+rows.length+')'}),h('div',{class:'frm'},rows.map(function(x){var inp=h('input',{type:'text','aria-label':'Text for '+x.tag,placeholder:'Words for this '+(x.tag.charAt(0)==='B'?'box':'writing')}),chk=h('input',{type:'checkbox',checked:true,'aria-label':'Add '+x.tag});inp.value=x.text;ui.push({row:x,inp:inp,chk:chk});
   return h('div',{class:'row'},chk,h('b',{text:x.tag}),inp)})));
@@ -128,7 +128,7 @@ function inkPreview(c,an,r){
    h('button',{class:'btn primary',type:'button',disabled:!(rows.length||lrows.length),onclick:function(){msg.textContent='';
     var pick=ui.filter(function(u){return u.chk.checked}).map(function(u){return Object.assign({},u.row,{text:u.inp.value.trim().slice(0,300)})});
     if(pick.some(function(x){return x.kind==='note'&&!x.text})){msg.textContent='Give every ticked note some words, or untick it.';return}
-    inkApply(c,pick,rm.checked).then(function(){dlg.close()}).catch(function(er){msg.textContent=(er&&er.message)||String(er)})},text:'Add to board'})));
+    inkApply(c,pick,rm.checked).then(function(){dlg.close()}).catch(function(er){msg.textContent=(er&&er.message)||String(er)})},text:'Add to canvas'})));
  modal('Turn drawing into notes',body);
 }
 /* one runOps change (spec/12): notes, then links, then the strokes used; checked before anything is written,

@@ -8,7 +8,7 @@ function miniMap(wrap,svg,c){
  var tries=0;function upd(){if(!wrap.clientWidth||!wrap.clientHeight){if(tries++<20)requestAnimationFrame(upd);return}vp.setAttribute('x',wrap.scrollLeft);vp.setAttribute('y',wrap.scrollTop);vp.setAttribute('width',Math.min(W,wrap.clientWidth));vp.setAttribute('height',Math.min(H,wrap.clientHeight))}
  wrap.addEventListener('scroll',upd);requestAnimationFrame(upd);
  m.addEventListener('click',function(e){var p=svgPt(m,e);wrap.scrollTo({left:Math.max(0,p.x-wrap.clientWidth/2),top:Math.max(0,p.y-wrap.clientHeight/2)})});
- return h('div',{class:'mmwrap',title:'Minimap: the whole board. The box shows where you are. Click to jump.'},m);
+ return h('div',{class:'mmwrap',title:'Minimap: the whole canvas. The box shows where you are. Click to jump.'},m);
 }
 /* Tidy: the standard's layout rules. Relationships read left to right in columns by kind
    (documents, frameworks, terms), each note sits just under the box it is linked to, about 9 boxes a picture. */
@@ -43,7 +43,7 @@ function tidy(c){
  if(hit){var dy=Math.max.apply(null,others.map(function(o){return o.y+o.h}))+40-y0;Object.keys(pos).forEach(function(id){pos[id].y+=dy})}
  S.undo={c:c,prev:sel.map(function(b){return [b.o.id,b.kind,b.x,b.y]})};
  var jobs=sel.map(function(b){var p=pos[b.o.id];return moveBox(b.o.id,b.kind,p.x,p.y,c)});
- return Promise.all(jobs).then(function(){S.multi=[];toastUndo('Tidied '+sel.length+' boxes as a '+shape+' picture.'+(sel.length>9?' That is more than 9 for one picture: consider splitting it onto another page.':''),undoTidy);bev('You tidied '+sel.length+' boxes on the board')});
+ return Promise.all(jobs).then(function(){S.multi=[];toastUndo('Tidied '+sel.length+' boxes as a '+shape+' picture.'+(sel.length>9?' That is more than 9 for one picture: consider splitting it onto another page.':''),undoTidy);bev('You tidied '+sel.length+' boxes on the canvas')});
 }
 function moveBox(id,kind,x,y,c){x=Math.round(x);y=Math.round(y);if(kind==='item')return saveItemLay(id,c,{x:x,y:y});return patch('boardels',id,{x:x,y:y})}
 function undoTidy(){var u=S.undo;if(!u)return;S.undo=null;return Promise.all(u.prev.map(function(p){return moveBox(p[0],p[1],p[2],p[3],u.c)})).then(function(){toast('Tidy undone.')})}

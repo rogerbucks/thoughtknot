@@ -9,10 +9,10 @@ tk-made: DATE
 
 Left out: 1 Obsidian record not yet cleared for sharing.
 
-## Main board
+## Main canvas
 
 ```gql
-// graph: Main_board · BOARD
+// graph: Main_canvas · BOARD
 (i1:Card {x: 100, y: 100, w: 190, h: 56, text: 'NIST CSF\nframework · not checked', style: 'orange', status: 'not checked'}),
 (i2:Card {x: 400, y: 100, w: 220, h: 56, text: 'CSF \'Govern\'\nframework · official', style: 'green', status: 'official'}),
 (n3:Sticky {x: 600, y: 400, w: 190, h: 60, text: 'Ask about\nscope', style: 'cyan', by: 'claude'}),

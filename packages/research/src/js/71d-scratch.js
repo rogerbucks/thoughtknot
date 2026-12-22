@@ -74,7 +74,7 @@ function scrClosure(ids){
 function scrDests(){
  var out=[];
  S.topics.filter(function(t){return !t.scratch&&canChange(t)}).sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)}).forEach(function(t){
-  out.push(['w:'+t.id,t.name+' \u203a Main board']);
+  out.push(['w:'+t.id,t.name+' \u203a Main canvas']);
   var walk=function(pid,dep){(S.pgs||[]).filter(function(p){return p.topic===t.id&&(p.parent||'')===(pid||'')}).sort(function(a,b){return (a.at||0)-(b.at||0)}).forEach(function(p){
    var pad='\u00a0\u00a0'.repeat(dep+1);out.push(['p:'+p.id,pad+p.name]);
    (p.containers||[]).forEach(function(cid){var c=(S.cns||[]).find(function(x){return x.id===cid&&x.topic===t.id&&x.kind==='board'});if(c)out.push(['c:'+cid,pad+'\u00a0\u00a0\u25b8 '+c.name])});
@@ -86,7 +86,7 @@ function scrDest(key){
  var s=scratchTopic(),tp=function(id){return S.topics.concat(s?[s]:[]).find(function(t){return t.id===id})};
  if(m[1]==='a'){return {t:s,cid:m[2],name:m[2]==='main'?'Scratch notes':'the archive'}}
  if(m[1]==='w'){var t=tp(m[2]);if(!t)throw new Error('That workspace is gone.');return {t:t,cid:'main',name:t.name}}
- if(m[1]==='c'){var c=(S.cns||[]).find(function(x){return x.id===m[2]});var t2=c&&tp(c.topic);if(!t2)throw new Error('That board is gone.');return {t:t2,cid:c.id,name:c.name}}
+ if(m[1]==='c'){var c=(S.cns||[]).find(function(x){return x.id===m[2]});var t2=c&&tp(c.topic);if(!t2)throw new Error('That canvas is gone.');return {t:t2,cid:c.id,name:c.name}}
  var pg=(S.pgs||[]).find(function(x){return x.id===m[2]}),t3=pg&&tp(pg.topic);if(!t3)throw new Error('That page is gone.');
  var cid=(pg.containers||[]).find(function(id){return id==='main'||(S.cns||[]).some(function(x){return x.id===id&&x.topic===pg.topic&&x.kind==='board'})});
  return {t:t3,cid:cid||'',page:pg,name:pg.name};
@@ -108,7 +108,7 @@ function scrFileOps(ids,d){
  if(!canChange(d.t))throw new Error('You cannot change "'+d.t.name+'".');
  var home=d.t._home==='s'?'s':'p',tid=d.t.id,cid=d.cid,ops=[],dels=[],pre=[];
  if(!cid){/* a page with no board yet: give it one, as a new page gets */
-  cid=uid();var cd={topic:tid,name:d.page.name+' board',kind:'board',filter:{},createdAt:now(),updatedAt:now(),rev:1};validateRec('containers',cd);
+  cid=uid();var cd={topic:tid,name:d.page.name+' canvas',kind:'board',filter:{},createdAt:now(),updatedAt:now(),rev:1};validateRec('containers',cd);
   pre.push({set:scrPath('cns',home,cid),data:cd,check:true,undo:{del:scrPath('cns',home,cid)}});
   var pp=scrPath('pgs',d.page._home,d.page.id);pre.push({upd:pp,data:{containers:(d.page.containers||[]).concat([cid]),updatedAt:now(),rev:(d.page.rev||0)+1},undo:{set:pp,data:bare(d.page)}});
  }
@@ -136,7 +136,7 @@ function scrFile(ids,key){
 function scratchFileInto(ids){
  ids=(ids||[]).filter(Boolean);if(!ids.length){toast('Pick a scratch note first.');return}
  var opts=scrDests();if(!opts.length){toast('Make a workspace first: scratch notes are filed into one.');return}
- openForm('File into\u2026',[{id:'to',label:'Where it goes',type:'select',options:opts,hint:'A workspace, a page or a board. Links between the notes, their comments and to-dos go with them. They stay not checked.'}],'File '+(ids.length>1?ids.length+' notes':'it'),function(v){return scrFile(ids,v.to)});
+ openForm('File into\u2026',[{id:'to',label:'Where it goes',type:'select',options:opts,hint:'A workspace, a page or a canvas. Links between the notes, their comments and to-dos go with them. They stay not checked.'}],'File '+(ids.length>1?ids.length+' notes':'it'),function(v){return scrFile(ids,v.to)});
  var sel=dlg.querySelector('#f_to'),box=h('div',{class:'scrSuggest',id:'scrSuggest'});
  if(S.sample){var b=h('button',{class:'btn small',type:'button',id:'scrAsk',text:'Ask Claude where it belongs'});
   b.addEventListener('click',function(){b.disabled=true;box.replaceChildren(h('p',{class:'small mute',text:'Asking Claude\u2026'}));

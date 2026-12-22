@@ -1,4 +1,4 @@
-preview Moves 1 pages, 1 containers, 3 elements, 1 notes and board links, 2 relationships, 3 positions, 1 comments.Relationships that cross workspacesNIST CSF cites PolicyBring the other item alongDrop this relationshipNIST CSF contains CSF GovernBring the other item alongDrop this relationship
+preview Moves 1 pages, 1 containers, 3 elements, 1 notes and canvas links, 2 relationships, 3 positions, 1 comments.Relationships that cross workspacesNIST CSF cites PolicyBring the other item alongDrop this relationshipNIST CSF contains CSF GovernBring the other item alongDrop this relationship
 after split {"topics":"NEW:- t1:- t2:-","items":"i1:NEW i2:t1 i3:NEW x1:t2 x2:t2","layout":"NEW_i1:NEW NEW_i3:NEW NEW_k1_i1:NEW","relations":"r1:NEW","pages":"p0:t1 p1:NEW","NEW":"k1:NEW","boardels":"n1:NEW","comments":"c1:NEW","plans":""}
 rev after split 1 1
 selected now Split off

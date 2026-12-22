@@ -12,9 +12,9 @@ function orFind(){
  var item={},el={},on=orOnPage(),all=orIds();I.forEach(function(i){item[i.id]=1});EL.forEach(function(e){el[e.id]=1});
  var cn={};CN.forEach(function(c){cn[c.id]=1});
  var broken=[];
- EL.filter(function(e){return e.type==='link'&&(!(item[e.from]||el[e.from])||!(item[e.to]||el[e.to]))}).forEach(function(e){broken.push({k:'els',o:e,label:'Board link "'+(e.label||'link')+'"',why:'one end is gone'})});
+ EL.filter(function(e){return e.type==='link'&&(!(item[e.from]||el[e.from])||!(item[e.to]||el[e.to]))}).forEach(function(e){broken.push({k:'els',o:e,label:'Canvas link "'+(e.label||'link')+'"',why:'one end is gone'})});
  R.filter(function(r){return !item[r.from]||!item[r.to]}).forEach(function(r){broken.push({k:'rels',o:r,label:'Relationship "'+(r.label||'relates to')+'"',why:'one end is gone'})});
- LY.filter(function(l){return !item[l.item]||(l.container&&l.container!=='main'&&!cn[l.container])}).forEach(function(l){broken.push({k:'lay',o:l,label:'Position of '+(item[l.item]?nameCode(itemById(l.item)):'a deleted element'),why:item[l.item]?'its container is gone':'its element is gone'})});
+ LY.filter(function(l){return !item[l.item]||(l.container&&l.container!=='main'&&!cn[l.container])}).forEach(function(l){broken.push({k:'lay',o:l,label:'Position of '+(item[l.item]?nameCode(itemById(l.item)):'a deleted element'),why:item[l.item]?'its section is gone':'its element is gone'})});
  CM.filter(function(c){return c.target&&!all[c.target]&&!c.pin}).forEach(function(c){broken.push({k:'cms',o:c,label:'Comment "'+trunc(c.text||'',50)+'"',why:'what it was on is gone'})});
  var loose=CN.filter(function(c){return !on[c.id]}).map(function(c){var n=EL.filter(function(e){return e.container===c.id&&e.type==='note'}).length;return {k:'cns',o:c,label:c.name,why:(VIEWKINDS[c.kind]||c.kind)+(c.kind==='board'?', '+n+' note'+(n===1?'':'s'):'')}});
  var placed={};LY.forEach(function(l){if(l.container&&on[l.container])placed[l.item]=1});
@@ -48,10 +48,10 @@ function orDelete(list,what){
 function orBoards(){var out=[];PG.forEach(function(p){(p.containers||[]).forEach(function(cid){var c=cById(cid);if(c&&c.kind==='board'&&cid!=='main')out.push({p:p,c:c})})});return out}
 function orPlace(list){
  var its=list.filter(function(x){return x.k==='items'}),cs=list.filter(function(x){return x.k==='cns'});
- if(!its.length&&!cs.length)throw new Error('Tick elements or containers to place.');
+ if(!its.length&&!cs.length)throw new Error('Tick elements or sections to place.');
  var opts=its.length?orBoards().map(function(b,i){return [String(i),b.p.name+' \u203a '+b.c.name]}):PG.map(function(p,i){return [String(i),p.name]});
- if(!opts.length)throw new Error(its.length?'No page has a board yet. Make a page first.':'Make a page first.');
- openForm('Place on a page',[{id:'to',label:its.length?'Board on a page':'Page',type:'select',options:opts,hint:its.length?'Elements go on that board; ticked containers stay as they are.':'A container on a page without a dot in its name becomes publishable.'}],'Place',function(v){
+ if(!opts.length)throw new Error(its.length?'No page has a canvas yet. Make a page first.':'Make a page first.');
+ openForm('Place on a page',[{id:'to',label:its.length?'Canvas on a page':'Page',type:'select',options:opts,hint:its.length?'Elements go on that canvas; ticked sections stay as they are.':'A section on a page without a dot in its name becomes publishable.'}],'Place',function(v){
   var ops=[];
   if(its.length){var b=orBoards()[+v.to],ctx={cid:b.c.id},base=allBoxes(null,ctx).length;
    its.forEach(function(x,n){var k=lkey(x.o.id,ctx),pt=freeSlot(allBoxes(null,ctx),null)||{x:40,y:40+base*24},p=storePath(COLL.lay,T._home==='s'?'s':'p')+'/'+k;
@@ -81,7 +81,7 @@ VIEWS.orphans=function(){
  return h('div',{class:'stack'},
   sec('Orphans',h('p',{class:'sowhat',text:'Elements and records that no page shows, or whose other end is gone. Open one to look, place it on a page, or delete it. Deletes take their links, positions and comments along, and Undo puts everything back.'})),
   orGroup('Broken records','Links, relationships, positions and comments that point at something deleted. Safe to clean up.',f.broken,null,btn('Delete picked',g(function(){return orDelete(orPicked(f.broken),'broken records')}),'danger')),
-  orGroup('Containers on no page','Boards, tables and lists that no page shows. Show one on a page, or delete it with its notes.',f.loose,function(){go('containers')},h('span',null,btn('Show on a page\u2026',g(function(){return orPlace(orPicked(f.loose))})),' ',btn('Delete picked',g(function(){return orDelete(orPicked(f.loose),'containers')}),'danger'))),
-  orGroup('Elements on no page','In Master data and the Main board, but placed on no page\'s board. Those with no relationships and no comments come first.',f.items,function(x){openTarget(x.o.id)},h('span',null,btn('Place on a page\u2026',g(function(){return orPlace(orPicked(f.items))})),' ',btn('Delete picked',g(function(){return orDelete(orPicked(f.items),'elements')}),'danger'))));
+  orGroup('Sections on no page','Canvases, tables and lists that no page shows. Show one on a page, or delete it with its notes.',f.loose,function(){go('containers')},h('span',null,btn('Show on a page\u2026',g(function(){return orPlace(orPicked(f.loose))})),' ',btn('Delete picked',g(function(){return orDelete(orPicked(f.loose),'containers')}),'danger'))),
+  orGroup('Elements on no page','In Master data and the Main canvas, but placed on no page\'s canvas. Those with no relationships and no comments come first.',f.items,function(x){openTarget(x.o.id)},h('span',null,btn('Place on a page\u2026',g(function(){return orPlace(orPicked(f.items))})),' ',btn('Delete picked',g(function(){return orDelete(orPicked(f.items),'elements')}),'danger'))));
 };
 ctxAction({id:'orph.del',group:'z',danger:true,label:'Delete with its links\u2026',when:function(t){return t.kind==='orphan'},run:function(t){var f=orFind(),x=f.items.concat(f.loose,f.broken).find(function(y){return y.k+'|'+y.o.id===t.id});if(x)return orDelete([x],'"'+x.label+'"')}});

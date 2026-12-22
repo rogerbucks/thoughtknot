@@ -55,7 +55,7 @@ function xCopyBox(text,msg){var ta=h('textarea',{rows:14,readonly:true,'aria-lab
   (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text).then(function(){return true},function(){return ok}):Promise.resolve(ok)).then(function(done){toast(done?'Copied.':'Select the text and copy it.')})},text:'Copy'}))));setTimeout(function(){ta.focus();ta.select()},50)}
 function exportDialog(scope){
  scope=scope||{kind:'workspace'};
- var what=scope.kind==='workspace'?'the public snapshot of "'+T.name+'" (leaves out .Plan, .Rules, Review and internal pages)':scope.kind==='page'?'the page "'+xName(scope)+'"':'the container "'+xName(scope)+'"';
+ var what=scope.kind==='workspace'?'the public snapshot of "'+T.name+'" (leaves out .Plan, .Rules, Review and internal pages)':scope.kind==='page'?'the page "'+xName(scope)+'"':'the section "'+xName(scope)+'"';
  var b=function(label,fn,primary){return h('button',{class:'btn'+(primary?' primary':''),type:'button',onclick:function(){Promise.resolve().then(fn).catch(handleErr)},text:label})};
  modal('Export',h('div',null,h('p',{text:'Export '+what+'.'}),
   (function(){var pf=typeof userSet==='function'?userSet('exportFmt'):'md';return h('div',{class:'row'},b('Markdown (.md)',function(){return xSave(scope,'md')},pf==='md'),b('Web page (.html)',function(){return xSave(scope,'html')},pf==='html'),b('Table (.csv)',function(){return xSave(scope,'csv')},pf==='csv'))})(),
