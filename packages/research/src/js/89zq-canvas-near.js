@@ -66,7 +66,7 @@ function cvNearAll(svg, c, x, y, reach) {
     return rank(a) - rank(b) || a.d - b.d;
   });
 }
-function cvReach() {
+function cvPickReach() {
   return UIB.lastType === 'touch' ? CVN.touch : CVN.mouse;
 }
 
@@ -93,7 +93,7 @@ function cvNearNext(all, x, y) {
    a box will do. */
 function cvNearClick(svg, x, y) {
   var c = svg.__c || MAIN,
-    all = cvNearAll(svg, c, x, y, cvReach()).filter(function (q) {
+    all = cvNearAll(svg, c, x, y, cvPickReach()).filter(function (q) {
       return !S.connect || (q.kind !== 'link' && q.kind !== 'ink' && q.kind !== 'group');
     });
   if (!all.length) {
@@ -152,7 +152,7 @@ function cvMayPick(svg) {
       }),
       b = boxOf(id, c || MAIN);
     if (hit && b && b.kind === 'group')
-      all = cvNearAll(svg, c || MAIN, d.x, d.y, cvReach()).filter(function (q) {
+      all = cvNearAll(svg, c || MAIN, d.x, d.y, cvPickReach()).filter(function (q) {
         return q.id === id || q.kind !== 'group';
       });
     var q = hit && all.length > 1 ? cvNearNext(all, d.x, d.y) : null;
