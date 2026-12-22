@@ -145,6 +145,7 @@ export const DRAWING_SOURCE_WORDS = {
   'controls.properties': 'Properties',
   'sheet.controls': 'Controls',
   'sheet.details': 'Details',
+  'sheet.shut': 'shut',
   'sheet.peek': 'peek',
   'sheet.half': 'half',
   'sheet.full': 'full',
