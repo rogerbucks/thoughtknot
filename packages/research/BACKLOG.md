@@ -13,7 +13,6 @@ the owner's to-do list. Done rows are removed. Last updated 22 December 2026, st
 | High | One shared editor in every view: edit every visible item, and expand to the ones not shown, for a page, a section or an element | Editing should not depend on which view is open | Open, after the basic card (stream PM) |
 | High | The Kanban keeps a chosen order, set by dragging or by Claude, and shows why each card is there. Today a card's place in a column cannot be saved | The owner wants cards in the best order by quality, dependency and outcome | Open. The section can already hold an `order`; the Kanban does not read it |
 | Medium | Suggest the best order on any Kanban, by dependency, outcome and quality, for a person to accept | Saves sorting by hand | Proposed, after the Kanban keeps an order |
-| Medium | A magnet at the middle of a gap between neighbours. The right button opens the menu on a long click, and a right-drag does the opposite of Pan or Select | The owner asked for both on 22 December 2026 | Built, lands next |
 | Medium | The review reads decisions, the backlog and links between notes | A review of a workspace on 22 December 2026 could not see them, so it reported gaps that were not there | Open |
 | Medium | A private Inbox workspace for captures and scratch notes | One private place for thoughts that are not filed yet | Under way (stream Z) |
 | Medium | Obsidian plugin: a phone layout and bigger text first, then drawings sized to the theme's own font | The owner picked this order on 22 December 2026 | Next (stream S) |
