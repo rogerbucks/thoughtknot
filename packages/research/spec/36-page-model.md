@@ -52,6 +52,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
   value per column. The header row names the columns; an optional header column names each row. Both are real
   table headers. Merged cells and formulas are left out on purpose.
+- **Roll-ups.** A parent shows how many parts it has, how many are ticked and how many are not yet official. A
+  table adds a totals row as its footer: number columns add up and percent columns average.
 - **Only Confirm makes an element official.** Giving a kind, editing a field or moving a card never does.
 - **Dates.** Every element may carry a start and a due date (ISO 8601). Views that need dates read these first, then
   a typed field with that role, then a property.
