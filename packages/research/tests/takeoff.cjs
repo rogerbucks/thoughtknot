@@ -91,12 +91,12 @@ const fs = require('fs');
   await p.click('#tkElMenu [aria-label="More actions"]');
   console.log(
     'more offers to hide or delete',
-    await p.$$eval('#tkStrip button', (x) =>
+    (await p.$$eval('#tkStrip button', (x) =>
       x
         .map((e) => e.getAttribute('aria-label'))
         .filter((t) => /hide|delete/i.test(t))
         .join(', '),
-    ),
+    )) || 'no',
   );
   await p.keyboard.press('Escape');
   await p.keyboard.press('Escape');
