@@ -4,7 +4,7 @@ arrow moves to Connect to…
 escape closes true
 note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Hide for me | Copy text | Tags… | Delete note | Save as template… | Version history
 link Edit label or split… | Delete link | Version history
-empty board Add note here | Pick everything | Fit to screen
+empty board Add note here | Pick everything | Add from a template… | Fit to screen
 picked i1,n1
 picked note offers Hide 2 for me
 hidden by menu 0

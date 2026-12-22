@@ -1,0 +1,24 @@
+before note 1, group 0, link 0
+gallery 2x2, SWOT, Decision tree, Cause and effect, For and against
+2x2 note 5, group 5, link 0
+clear of the old note true
+starters say nothing Idea / Effort / Impact / Part
+read Idea / Effort / Impact / Part | Reuse the login page / Low / High / Quick wins
+moved Idea / Effort / Impact / Part | Reuse the login page / High / High / Big bets
+cause Kind / Cause / Effect | Process / Three sign-offs / Reports are late | Process / No cover on leave / Reports are late
+counts note 10, group 10, link 4 then note 11, group 10, link 5
+dragged Kind / Cause / Effect | Process / Three sign-offs / Reports are late | Process / No cover on leave / Reports are late | Process / New staff / Reports are late
+emptied part stays 0 true
+tree From / When / Leads to | Is the data sensitive? / Yes / Is it held here? | Is the data sensitive? / No / Use the public cloud | Is it held here? / No / Ask the owner
+document Effort and impact, Quick wins, Big bets, Fill-ins, Leave for now, Cause and effect, People, Process, Tools, Surroundings, Decision tree
+answers Yes: Is it held here?, No: Use the public cloud, No: Ask the owner
+tables Effort and impact, Cause and effect, Decision tree
+yours Decision tree
+used note 15, group 11, link 8 then note 18, group 12, link 10
+copy From / When / Leads to | Is the data sensitive? / Yes / Is it held here? | Is the data sensitive? / No / Use the public cloud
+undone note 15, group 11, link 8
+where t1 to t8: yes | t9 to t8: "Client work" is client work, so it stays with that client. | t8 to t9: yes | t1 to none: You cannot add to that workspace.
+held before false
+held from the vault true
+taken along v2 marked true, cleared false, vn marked true, cleared false
+errors none

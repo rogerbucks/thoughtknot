@@ -23,13 +23,24 @@ function tplNewId(r, d) {
   if (r.k === 'lyt') return lytId(d.page, d.view, d.el && d.el.id);
   return null;
 }
+/* where a template's boxes are measured from: an element's first note, or the top left of an arrangement */
+function tplCorner(t) {
+  if (t.what === 'element') return { x: t.recs[0].d.x || 0, y: t.recs[0].d.y || 0 };
+  return t.recs.reduce(
+    function (m, r) {
+      return typeof r.d.x === 'number' ? { x: Math.min(m.x, r.d.x), y: Math.min(m.y, r.d.y || 0) } : m;
+    },
+    { x: Infinity, y: Infinity },
+  );
+}
 /* the changes that make one template's copies; target {topic, parent page, container, x, y} */
 function tplUseOps(t, target) {
   var tid = target.topic,
     map = {},
     refs = {},
     ops = [],
-    first = t.recs[0];
+    first = t.recs[0],
+    at0 = tplCorner(t);
   t.recs.forEach(function (r) {
     if (r.k !== 'lay' && r.k !== 'rcp' && r.k !== 'lyt') map[r.id] = uid();
   });
@@ -50,18 +61,20 @@ function tplUseOps(t, target) {
       d.parent = target.parent || '';
       d.at = navSibs(tid, d.parent).length;
     }
-    /* an element template's notes land on the target board, kept where they were beside its first note */
-    if (t.what === 'element' && r.k === 'els') {
+    /* a template that is not a page lands on the target board, its boxes as far apart as they were */
+    if (t.what !== 'page' && (r.k === 'els' || r.k === 'lay')) {
       d.container = target.container || 'main';
-      d.x = (target.x || 0) + ((r.d.x || 0) - (first.d.x || 0));
-      d.y = (target.y || 0) + ((r.d.y || 0) - (first.d.y || 0));
+      if (typeof r.d.x === 'number' || t.what === 'element') {
+        d.x = (target.x || 0) + ((r.d.x || 0) - at0.x);
+        d.y = (target.y || 0) + ((r.d.y || 0) - at0.y);
+      }
     }
     if (i === 0 && r.k === 'els') delete d.parent;
     if (i === 0 && r.k === 'items') delete d.parent;
     ops.push(opNew(COLL[r.k], tid, tplNewId(r, d) || map[r.id], d));
   });
   /* an item template lands on the board it is used on */
-  if (first.k === 'items' && target.container)
+  if (t.what === 'element' && first.k === 'items' && target.container)
     ops.push(
       opNew('layout', tid, tid + (target.container !== 'main' ? '_' + target.container : '') + '_' + map[first.id], {
         topic: tid,

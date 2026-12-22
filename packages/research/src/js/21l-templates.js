@@ -9,7 +9,8 @@ gw.schema('templates', function (o, partial) {
   if (partial && !('name' in o) && !('recs' in o)) return;
   if (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 80)
     throw IntegrityError('A template needs a name of up to 80 characters.');
-  if (o.what !== 'element' && o.what !== 'page') throw IntegrityError('A template is an element or a page.');
+  if (['element', 'page', 'arrangement'].indexOf(o.what) < 0)
+    throw IntegrityError('A template is an element, a page or an arrangement.');
   if (!Array.isArray(o.recs) || !o.recs.length || o.recs.length > TPL.max)
     throw IntegrityError('A template holds 1 to ' + TPL.max + ' records.');
   o.recs.forEach(function (r) {

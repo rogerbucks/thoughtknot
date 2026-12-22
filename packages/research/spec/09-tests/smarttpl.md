@@ -1,0 +1,8 @@
+- The gallery offers five built-in templates, and one press makes one clear of what is already there
+- A starter note nobody typed over says nothing; an idea takes its meaning from the part it sits in
+- The next-step button adds a linked note in its place, ready to type
+- A dragged note takes on the new part's meaning, and the part it left stays
+- A tree reads its answers, also for a branch linked by hand
+- Document gives each part a heading, and Table shows one table for each template
+- A saved arrangement keeps its meaning when used again, and Undo takes it back
+- A client's content is refused in another workspace, and held-back content keeps its hold

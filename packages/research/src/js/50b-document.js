@@ -128,7 +128,7 @@ function docCanvas(pg, c) {
       return y.els[0] === first;
     });
     out.push(h('h3', { text: x.g.label || 'Group' }));
-    out = out.concat(x.els.map(draw1));
+    out = out.concat(docInGroup(x.g, x.els, draw1));
   });
   if (!all.length) out.push(h('p', { class: 'empty', text: 'Nothing here yet.' }));
   if (ink)
