@@ -52,29 +52,15 @@ regView('kanban', {
     );
   },
 });
-/* the person's own choice first, then the page's own view, then Kanban when it leads the page */
-var kbcViewOf = pageViewOf;
-pageViewOf = function (pid) {
+/* a page with no view of its own opens as Kanban when a Kanban leads it */
+var kbcDefault = pageDefault;
+pageDefault = function (pid) {
   var pg = pageById(pid);
-  if (pg && !viewChoices()[pid] && !pg.view) {
+  if (pg && !pg.view) {
     var first = kbcShown(pg)[0];
     if (first && first.kind === 'kanban') return 'kanban';
   }
-  return kbcViewOf.apply(this, arguments);
-};
-
-/* Choosing the first view on a Kanban-led page is a real choice, so it is kept */
-var kbcSetView = setPageViewOf;
-setPageViewOf = function (pid, id) {
-  var r = kbcSetView.apply(this, arguments);
-  if (id && pageViewOf(pid) !== id) {
-    var all = viewChoices();
-    all[pid] = id;
-    try {
-      localStorage.setItem('rb.pmode', JSON.stringify(all));
-    } catch (e) {}
-  }
-  return r;
+  return kbcDefault.apply(this, arguments);
 };
 
 /* where a card sits on the canvas: its layout, or a grid by stage until it is moved */
