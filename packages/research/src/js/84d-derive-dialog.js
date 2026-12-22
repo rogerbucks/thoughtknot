@@ -52,6 +52,7 @@ function deriveForm(ids, cid) {
           h('button', {
             type: 'button',
             class: 'btn ghost small',
+            style: 'min-width:44px;min-height:44px',
             'aria-label': 'Remove ' + derName(s, 80),
             text: '\u00d7',
             onclick: function () {

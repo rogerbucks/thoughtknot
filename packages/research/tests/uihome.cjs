@@ -75,6 +75,8 @@ const fs = require('fs');
   await p.waitForSelector('#tkGuide');
   console.log('a workspace opens its board', await title(p));
   await p.keyboard.press('Escape');
+  // the board's own late address change must land first, or it replaces the next line's
+  await settle(p);
   await p.evaluate(() => (location.hash = '#pages-ta1-ppa2'));
   await p.waitForFunction(() => /Roadmap/.test(document.querySelector('#tkTop').innerText));
   await p.close();
