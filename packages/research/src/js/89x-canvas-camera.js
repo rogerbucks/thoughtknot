@@ -1,6 +1,6 @@
 /* Canvas camera (spec/40): the wheel and the trackpad pan and zoom around the pointer. The canvas goes on in every
    direction. A redraw or a zoom keeps the place the person is looking at. */
-var CVC = { at: {}, g: null, t: 0 };
+var CVC = { at: {}, g: null, t: 0, middle: false };
 
 /* ---------- how far the canvas reaches ---------- */
 /* the frame around everything on a canvas, or null when it is empty */
@@ -343,11 +343,29 @@ function cvZoomKey(e, c) {
   /* a press ends a zoom that is still settling, so it lands on the canvas as drawn */
   window.addEventListener('pointerdown', cvWheelEnd, true);
   window.addEventListener('pointerdown', cvHandDown, true);
-  /* Windows starts its own scrolling on a middle press */
+  /* A middle press moves the canvas and does nothing else. Windows would start its own scrolling, and Linux would paste
+     the last selected text. */
   window.addEventListener(
     'mousedown',
     function (e) {
-      if (e.button === 1 && uiNew() && e.target.closest && e.target.closest('svg.board')) e.preventDefault();
+      CVC.middle = e.button === 1 && uiNew() && !!e.target.closest && !!e.target.closest('svg.board');
+      if (CVC.middle) e.preventDefault();
+    },
+    true,
+  );
+  window.addEventListener(
+    'keydown',
+    function () {
+      CVC.middle = false;
+    },
+    true,
+  );
+  window.addEventListener(
+    'paste',
+    function (e) {
+      if (!CVC.middle) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
     },
     true,
   );
