@@ -36,6 +36,8 @@ function docOff(id, label, ctx) {
   );
 }
 function docNote(n, at) {
+  /* a reader of the words alone (89zzb) passes no place */
+  at = at || { ctx: null };
   var t = String(n.text || '');
   return h(
     'div',
@@ -44,7 +46,7 @@ function docNote(n, at) {
     h(
       'div',
       { class: 'tk-docacts' },
-      docMove(n.id, noteText(n), at),
+      at.pg ? docMove(n.id, noteText(n), at) : null,
       docEdit('note ' + noteText(n), function () {
         noteForm(n, 0, 0, at.ctx);
       }),
