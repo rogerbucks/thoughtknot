@@ -1,0 +1,8 @@
+- The list shows open threads, newest first, and filters by page, person, tag and age
+- A row goes to its exact place: a note on another page, and a pinned comment far from the notes, on a phone too
+- Claude sums up a long thread only when asked, and held names are masked
+- Closing as a decision waits for Confirm, and the thread and the decision link to each other
+- Closing as a to-do attaches it to the place, an edit keeps the link, and one Undo takes back both
+- A thread about an item held back from Obsidian is not summed up
+- A talk with Claude about a choice is kept, goes on where it stopped, and closes with the pick
+- On a phone the list fits, with targets of 44 pixels

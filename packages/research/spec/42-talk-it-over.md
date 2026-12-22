@@ -55,14 +55,14 @@ question that allows an outside service. Without Claude, it is not shown at all.
 
 1. **The choice comes along.** Claude gets the choice, what it is about, its details and its options. The person does not
    explain it again.
-2. **Talking changes nothing.** Claude has no tools here. Only the person's press on a choice does something, and it does
+2. **Talking changes nothing else.** The words are kept, and that is all. Claude has no tools here. Only the person's press on a choice does something, and it does
    exactly what the same choice does outside the sheet. Confirming at the source stays the only way to official.
 3. **It ends in a pick.** The same choices stay under the conversation. In a form, the pick fills the dropdown and the
    form still waits for Save. For a decision, it opens the Decide form, which still asks why.
 4. **None fit.** "None fit: add a to-do" adds a plan row with the status Proposed. Its reason is Claude's last answer,
    marked as not checked.
-5. **Closing keeps it.** The words so far come back when the same choice is opened again. They stay in memory only, until
-   the page is reloaded.
+5. **Closing the sheet keeps it.** Each question and its answer is kept as a thread under Discussions
+   ([45](45-discussions.md)). The words come back when the same choice is opened again. A pick closes the thread.
 6. **A dropdown stays as it was** until a choice is picked.
 
 ## What Claude sees

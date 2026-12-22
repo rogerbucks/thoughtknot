@@ -90,7 +90,7 @@ The app has five jobs. Every other view is reached through search, the command p
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
 **Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
-([41](41-finding-things.md)), the five jobs and Settings.
+([41](41-finding-things.md)), the five jobs, Discussions ([45](45-discussions.md)) and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the views used last with All views ([43](43-view-gallery.md)), the share pill and
 Share. From 1100 px wide those views show names beside their icons.
@@ -98,7 +98,7 @@ Share. From 1100 px wide those views show names beside their icons.
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
-(Canvas, Document, Outline, Slides, Graph). The five jobs, the workspace's canvases, Settings and the labels setting follow.
+(Canvas, Document, Outline, Slides, Graph), Pages and elements, and Discussions. The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
 **Menu search.** Results show while the person types. The menu moves to the top of the screen, clear of the keyboard.
 
