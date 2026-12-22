@@ -1,0 +1,26 @@
+open Scope | One | This page needs a summary | Leavers
+a row On note "Leavers keep their rights", page Details | You: Ask Secret vault word about it | 4 comments · #urgent · #access
+page Details -> Leavers / Showing 1 of 4Clear filters
+page Not on a page -> One / Showing 1 of 4Clear filters
+who Mentions me -> Scope / Showing 1 of 4Clear filters
+tag #urgent -> Leavers / Showing 1 of 4Clear filters
+age Quiet for a month -> Leavers / Showing 1 of 4Clear filters
+closed Fixed already
+goes to the note #pages-tt1-pp2-sfar true
+summary Nobody owns the removal. | Who removes them?
+held name sent false
+decision Leavers / IT removes them / open / From the discussion on note "Leavers keep their rights".
+left open 0
+confirmed decided
+the way back Decision: IT removes them Open the decision
+goes to the pin true
+to-do Is cloud in scope? / From the discussion "Scope" / {"k":"el","id":"c0"}
+an edit keeps the link b1
+Undo takes back both true
+held 0 / This is about something from Obsidian that is not cleared for sharing, so Claude cannot sum it up.
+kept With Claude, about a choice | Claude: The owner page is the best place to look. | 2 comments · just now
+goes on Where do I look? | The owner page is the best place to look. | And then? | Compare both dates.
+closed with You picked: Does not hold
+phone fits [ true, true ]
+phone goes to the pin true
+errors none

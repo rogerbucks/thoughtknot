@@ -29,7 +29,7 @@ VIEWS.nav=function(){
  return h('div',{class:'stack'},sec('Navigator',h('p',{class:'sowhat',text:'Everything in one place: workspaces, pages, publishable pages, sections and elements. Type to focus on a set, for example every page that mentions a word.'}),inp),res);
 };
 function forYouSec(){var fy=forYou();if(!fy.length)return null;
- return sec('For you ('+fy.length+')',h('ul',{class:'navl'},fy.map(function(x){return h('li',null,h('a',{href:'#',onclick:function(e){e.preventDefault();openTarget(x.target)},text:whoName(x.uid)+' on '+cmLabel(x.target)}),h('div',{class:'small mute',text:trunc(x.text,120)}))})))}
+ return sec('For you ('+fy.length+')',h('ul',{class:'navl'},fy.map(function(x){return h('li',null,h('a',{href:'#',onclick:function(e){e.preventDefault();dsGoTo(x.id)},text:whoName(x.uid)+' on '+cmLabel(x.target)}),h('div',{class:'small mute',text:trunc(x.text,120)}))})))}
 function openTarget(id){if(itemById(id)){S.sel=id;go('map');return}openEl(id)}
 function tName(id){var t=S.topics.find(function(x){return x.id===id});return t?t.name:'?'}
 function otherWs(q,link){

@@ -52,7 +52,7 @@ function planForm(r,at){
   {id:'note',label:'Automation note',value:r?r.note:'',hint:'If a scheduled task may stop at approval prompts, say so and name the change that would stop it.'}],'Save',function(v){
   if(!v.action)throw new Error('Describe the action.');if(v.start&&v.due&&v.start>v.due)throw new Error('Start is after the due date.');var a=pick.read();
   var o={topic:T.id,pri:v.pri,action:v.action,why:v.why,where:v.where,owner:v.owner,when:v.when,start:v.start,due:v.due,status:v.status,note:v.note,createdAt:r?r.createdAt:now()};if(r&&r.after)o.after=r.after;if(r&&r.capture)o.capture=r.capture;
-  if(r&&r.stage)o.stage=r.stage;if(a)o.at=a;
+  if(r&&r.stage)o.stage=r.stage;if(a)o.at=a;dsKeep(r,o);
   return put('plans',r?r.id:uid(),o).then(function(){if(!r)toast('Added to .Plan'+(a?': '+atLabel(a):'')+'.')})});
  form.prepend(pick);var ow=form.querySelector('#f_owner');if(ow)ow.setAttribute('list','planOwners');form.append(ownerList);
  modal(r?'Edit action':'Add action',form);var i=dlg.querySelector('#f_action');if(i)i.focus();

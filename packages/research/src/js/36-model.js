@@ -112,8 +112,8 @@ function decForm(d){
   {id:'question',label:'Question',value:d?d.question:'',placeholder:'Which framework do we map everything to?'},
   {id:'options',label:'Options, one per line: option | for | against',type:'textarea',rows:5,value:d?(d.options||[]).map(function(o){return [o.text,o.pro,o.con].join(' | ')}).join('\n'):''},
   {id:'context',label:'Context',type:'textarea',value:d?d.context||'':'',hint:'What made this a question now.'}],'Save',function(v){
-  if(!v.question)throw new Error('State the question.');var opts=optLines(v.options);if(opts.length<2)throw new Error('Give at least two options.');
-  var o={topic:T.id,question:v.question,options:opts,context:v.context,status:d?d.status:'open',chosen:d&&d.chosen!=null&&d.chosen<opts.length?d.chosen:null,why:d?d.why||'':'',effects:d?d.effects||'':'',by:d?d.by||'you':'you',createdAt:d?d.createdAt:now()};
+  if(!v.question)throw new Error('State the question.');var opts=optLines(v.options);if(opts.length<(d&&d.cm?1:2))throw new Error('Give at least two options.');
+  var o=dsKeep(d,{topic:T.id,question:v.question,options:opts,context:v.context,status:d?d.status:'open',chosen:d&&d.chosen!=null&&d.chosen<opts.length?d.chosen:null,why:d?d.why||'':'',effects:d?d.effects||'':'',by:d?d.by||'you':'you',createdAt:d?d.createdAt:now()});
   return put('decisions',d?d.id:uid(),o);
  });
 }
@@ -142,7 +142,7 @@ VIEWS.decisions=function(){
    d.context?h('p',{class:'small mute',text:d.context}):null,
    tbl(['Option','For','Against'],(d.options||[]).map(function(o,i){return h('tr',{class:d.chosen===i&&d.status==='decided'?'chosen':''},td(h('b',{text:(d.chosen===i&&d.status==='decided'?'\u2713 ':'')+o.text})),td(o.pro||'\u2013'),td(o.con||'\u2013'))})),
    d.status==='decided'?h('p',null,h('b',{text:'Why: '}),d.why):null,d.effects?h('p',{class:'small'},h('b',{text:'What follows: '}),d.effects):null,
-   h('div',{class:'acts'},isAnswered(d)?btn('Edit the reason',function(){sayEdit(d)}):d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null,d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:decFacts(d),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,isAnswered(d)?sayAsk(d):btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),
+   h('div',{class:'acts'},isAnswered(d)?btn('Edit the reason',function(){sayEdit(d)}):dsConfirm(d)||(d.status!=='superseded'?btn(d.status==='decided'?'Change decision':'Decide',function(){decideForm(d)}):null),d.status==='open'?talkBtn(function(){return {key:'dec'+d.id,title:d.question,about:d.context||'',details:decFacts(d),choices:(d.options||[]).map(function(o,i){return {label:o.text,run:function(){decideForm(d,i)}}})}}):null,isAnswered(d)?sayAsk(d):btn('Edit',function(){decForm(d)}),provBtn('decisions',d.id,d.question),dsBack(d),
     d.status==='decided'?btn('Mark superseded',guard(function(){return patch('decisions',d.id,{status:'superseded'})})):null,
     btn('Delete',function(){askConfirm('Delete decision','Delete this decision record? The rationale goes with it.','Delete',function(){return del('decisions',d.id)})},'danger'))));
  });

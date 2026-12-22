@@ -24,7 +24,7 @@ function cmDelete(list){
 }
 function cmWho(x){return x.by==='claude'?'Claude':whoName(x.uid)}
 function cmOpen(spec){
- if(spec.pin){var p=CM.find(function(x){return x.id===spec.pin});if(p)modal(cmTitle(p),commentsUI(p.target,'comment on '+cmLabel(p.target),p));return}
+ if(spec.pin){var p=CM.find(function(x){return x.id===spec.pin});if(p)modal(cmTitle(p),commentsUI(p.target,p.talk?'choice':'comment on '+cmLabel(p.target),p));return}
  modal('Comments on '+cmLabel(spec.target),commentsUI(spec.target,cmLabel(spec.target)));
 }
 function cmSpecOf(node){var p=node.getAttribute('data-cmp');return p?{pin:p}:{target:node.getAttribute('data-cmt')}}
