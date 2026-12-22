@@ -1,0 +1,8 @@
+- A note can go on another page as the same note, a linked copy or a separate copy, and a search finds the page
+- A linked copy lands clear of what is there, says when its original changed, and shows the words that differ
+- Taking the change updates only what the original changed, and Undo takes it back
+- When both changed, the person's words are shown first, and Keep mine leaves them alone
+- A copied item starts not checked, and is not checked again after a change is taken
+- A note given a kind still follows its original
+- A copy whose original is deleted stays, and can be made separate
+- A client's content is refused in another workspace, held-back content keeps its hold, and links are never shared

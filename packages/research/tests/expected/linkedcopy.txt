@@ -1,0 +1,27 @@
+as The same one, Linked copy, Separate copy
+pages Plan, Bare, Client page, Findings
+same 4 records, links undefined
+found Findings
+linked t8 c8 Keep records for five years | below true | step
+changed changed, theirs text | copy still says Keep records for five years
+diff Keep records for  Removed: five Added: seven years
+taken Keep records for seven years | step
+undone Keep records for five years | changed, theirs text
+both both, theirs text, mine text
+yours Yours: Keep records for five years, sealed
+kept Keep records for five years, sealed | mine, mine text
+item Retention, not checked | links 2 | canvas made 1
+item changed, theirs note,f.basis
+took {"basis":"Law"} not checked | step
+given a kind step
+still follows step
+separate 0 links, names 0
+tags Linked copy, Linked copy, Original changed
+opens Take the change, Keep mine, Open the original, Make it separate
+original deleted gone | Keep records for five years, sealed
+made separate null
+shared with the workspace 0
+client work "Test topic" is client work, so it stays with that client.
+not offered Acme review: "Test topic" is client work, so it stays with that client. | Other subject: "Test topic" is client work, so it stays with that client.
+held content stays held true
+errors none

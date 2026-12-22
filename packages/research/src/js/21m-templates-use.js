@@ -84,7 +84,7 @@ function tplUseOps(t, target) {
         y: target.y || 0,
       }),
     );
-  return { ops: ops, id: map[first.id] };
+  return { ops: ops, id: map[first.id], map: map };
 }
 function tplUse(tplId, target) {
   var t = recNow('templates', tplId);
