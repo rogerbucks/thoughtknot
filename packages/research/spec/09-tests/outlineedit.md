@@ -1,0 +1,9 @@
+- every line of the Outline can be edited, and each has a name
+- Enter saves a new name, and the item's status stays as it was
+- Escape puts the words back and saves nothing
+- clicking away saves
+- Undo puts the old words back
+- the ▸ shows a card's headings, and Show everything shows every block
+- a heading edits in place and saves in the card
+- the ⋯ opens the details
+- no page errors.

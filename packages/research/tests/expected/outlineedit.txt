@@ -1,0 +1,10 @@
+lines Security, edit page name, Ideas, edit section name, Zero trust, edit name, First thought, edit note
+enter saved Zero trust model / not checked
+escape First thought | First thought
+click away saved Ideas to test
+undo Ideas
+headings Why | Tests
+everything Why | Old perimeter fails | Tests
+heading saved Why, Old perimeter fails, Testing required
+details Note
+errors none
