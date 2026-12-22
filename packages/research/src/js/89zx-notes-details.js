@@ -244,6 +244,8 @@ ctxAction({
   };
 })();
 
+/* the bar beside several picked notes opens the panel through this */
+UI.notesMany = openNotesMany;
 /* the mock runtime's scenarios open the panel for what is picked, or for the notes they name */
 if (window.__calls && window.__store)
   window.openNotes = function (ids) {
