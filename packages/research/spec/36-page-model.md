@@ -193,6 +193,9 @@ changes nothing.
      apart from items.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words
    and history.
+   - Current build: the Scratch area becomes the Inbox, and each private capture moves into it after a backup, in
+     one journaled change. A capture keeps the workspace it was for in `fromTopic` and is broken down there. Its
+     to-do stays in that workspace. In the Inbox, Break down into… picks or changes that workspace.
 
 After each step the Orphans view (spec/07) also lists placements with no element and layouts with no placement. Each
 step has tests that check no orphans, a second run that changes nothing, and Undo. A step runs only once every
