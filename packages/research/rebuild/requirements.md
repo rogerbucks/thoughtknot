@@ -1,6 +1,6 @@
 # Every requirement
 
-215 requirements, each with a number that never changes. As of 23 December 2026, 1:30 AM Brisbane time, from the main branch at `4e0ab4ae5`.
+223 requirements, each with a number that never changes. As of 23 December 2026, 6:30 AM Brisbane time, from the main branch at `7089cd0a4`.
 
 **How to read it.** Must: it is not ThoughtKnot without it. Should: a full rebuild has it. Could: add it last.
 
@@ -16,25 +16,25 @@ The links under each heading go to the full rules. A later row wins only when [t
 | Area | All | Live | Being built | Planned | Parked |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | [Rules no version may break](#rules-no-version-may-break) | 12 | 12 | 0 | 0 | 0 |
-| [Workspaces, pages and Home](#workspaces-pages-and-home) | 18 | 13 | 4 | 1 | 0 |
-| [Canvas](#canvas) | 32 | 23 | 5 | 4 | 0 |
-| [Drawing by hand](#drawing-by-hand) | 11 | 4 | 7 | 0 | 0 |
-| [Notes, items and links](#notes-items-and-links) | 20 | 11 | 9 | 0 | 0 |
-| [Views of a page](#views-of-a-page) | 18 | 11 | 5 | 2 | 0 |
-| [Finding things](#finding-things) | 9 | 6 | 3 | 0 | 0 |
-| [Capture and Inbox](#capture-and-inbox) | 9 | 6 | 2 | 1 | 0 |
+| [Workspaces, pages and Home](#workspaces-pages-and-home) | 18 | 17 | 0 | 1 | 0 |
+| [Canvas](#canvas) | 33 | 33 | 0 | 0 | 0 |
+| [Drawing by hand](#drawing-by-hand) | 12 | 12 | 0 | 0 | 0 |
+| [Notes, items and links](#notes-items-and-links) | 22 | 22 | 0 | 0 | 0 |
+| [Views of a page](#views-of-a-page) | 20 | 20 | 0 | 0 | 0 |
+| [Finding things](#finding-things) | 9 | 9 | 0 | 0 | 0 |
+| [Capture and Inbox](#capture-and-inbox) | 10 | 9 | 0 | 1 | 0 |
 | [Research and trust](#research-and-trust) | 15 | 14 | 0 | 0 | 1 |
-| [Plans and decisions](#plans-and-decisions) | 9 | 7 | 2 | 0 | 0 |
-| [Working with Claude](#working-with-claude) | 11 | 10 | 1 | 0 | 0 |
+| [Plans and decisions](#plans-and-decisions) | 10 | 10 | 0 | 0 | 0 |
+| [Working with Claude](#working-with-claude) | 11 | 11 | 0 | 0 | 0 |
 | [Vocabularies](#vocabularies) | 5 | 5 | 0 | 0 | 0 |
-| [Documents, citations and exports](#documents-citations-and-exports) | 8 | 5 | 2 | 0 | 1 |
+| [Documents, citations and exports](#documents-citations-and-exports) | 8 | 7 | 0 | 0 | 1 |
 | [Sharing and other people](#sharing-and-other-people) | 3 | 1 | 0 | 0 | 2 |
-| [Sync with other tools](#sync-with-other-tools) | 6 | 3 | 2 | 1 | 0 |
+| [Sync with other tools](#sync-with-other-tools) | 6 | 5 | 1 | 0 | 0 |
 | [Safety, history and recovery](#safety-history-and-recovery) | 9 | 9 | 0 | 0 | 0 |
 | [Access for everyone](#access-for-everyone) | 10 | 10 | 0 | 0 | 0 |
 | [Phone and desktop](#phone-and-desktop) | 6 | 6 | 0 | 0 | 0 |
 | [Speed and size](#speed-and-size) | 4 | 4 | 0 | 0 | 0 |
-| **Total** | **215** | **160** | **42** | **9** | **4** |
+| **Total** | **223** | **216** | **1** | **2** | **4** |
 
 ## Rules no version may break
 
@@ -57,7 +57,7 @@ Full rules: [01](../spec/01-purpose-and-invariants.md), [12](../spec/12-integrit
 
 ## Workspaces, pages and Home
 
-Full rules: [01](../spec/01-purpose-and-invariants.md), [06](../spec/06-pages-and-containers.md), [30](../spec/30-interface.md), [36](../spec/36-page-model.md), [39](../spec/39-getting-started.md).
+Full rules: [01](../spec/01-purpose-and-invariants.md), [06](../spec/06-pages-and-containers.md), [30](../spec/30-interface.md), [36](../spec/36-page-model.md), [39](../spec/39-getting-started.md), [41](../spec/41-finding-things.md), [48](../spec/48-smart-templates.md), [49](../spec/49-linked-copies.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -74,15 +74,15 @@ Full rules: [01](../spec/01-purpose-and-invariants.md), [06](../spec/06-pages-an
 | WSP-11 | A workspace can be copied, split into two or merged with another, with a preview and Undo. | Should | Live |
 | WSP-12 | Links can join elements in different workspaces. Each side shows where the other one lives. | Should | Live |
 | WSP-13 | A shared layout can set how a set of sub-pages looks, and one change updates them all. | Should | Live |
-| WSP-14 | Home lists pages and elements that nothing links to. | Should | Being built |
-| WSP-15 | A page can be saved as a template with its sub-pages and contents. Using it makes fresh, unchecked copies. | Should | Being built |
-| WSP-16 | Smart templates know what each part means, so they can fill themselves from the workspace. | Could | Being built |
-| WSP-17 | A linked copy in another workspace follows its original and says when it has changed. | Could | Being built |
+| WSP-14 | A view lists elements that are on no page. It suggests a page for each, with the reason. | Should | Live |
+| WSP-15 | A page can be saved as a template with its sub-pages and contents. Using it makes fresh, unchecked copies. | Should | Live |
+| WSP-16 | Smart templates know what each part means: 2x2, SWOT, decision tree, cause and effect, for and against. A note takes its meaning from where it sits. | Could | Live |
+| WSP-17 | A linked copy in another place says when its original changed, shows the difference, and lets the person take the change or keep theirs. | Could | Live |
 | WSP-18 | Every element, note and placement lives in one store with one shape, and each view is a saved layout over it. | Could | Planned |
 
 ## Canvas
 
-Full rules: [05](../spec/05-board.md), [30](../spec/30-interface.md), [40](../spec/40-canvas-feel.md).
+Full rules: [05](../spec/05-board.md), [30](../spec/30-interface.md), [40](../spec/40-canvas-feel.md), [41](../spec/41-finding-things.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -108,20 +108,21 @@ Full rules: [05](../spec/05-board.md), [30](../spec/30-interface.md), [40](../sp
 | CAN-20 | Pasting several lines makes a note from each line. | Should | Live |
 | CAN-21 | Page cards show sub-pages on the canvas, live, and open in place. | Should | Live |
 | CAN-22 | Images and SVG pictures can be added by file, paste or drop. SVG is made safe first. | Must | Live |
-| CAN-23 | Notes have a highlight colour and a text colour, from quick colours or a full selector. | Should | Live |
-| CAN-24 | Pressing empty canvas adds nothing. Note, or the N key, adds a note in the middle of the view and starts typing. | Must | Being built |
-| CAN-25 | A note can be dragged out of the dock to a place on the canvas. | Must | Being built |
-| CAN-26 | The dock, zoom, minimap and any message never cover each other, at any window size. | Must | Being built |
-| CAN-27 | Deleting on a page takes the element off that page only. Deleting it for good is in the side panel, with Undo. | Must | Being built |
-| CAN-28 | Kanban sections show their cards on the canvas as boxes that move freely, without changing their stage. | Should | Being built |
-| CAN-29 | One small bar of tools sits beside whatever is selected and never covers it. A faint outline shows what a press will pick. | Should | Planned |
-| CAN-30 | Pressing again in the same place steps through a stack of overlapping things. | Should | Planned |
-| CAN-31 | Regular shapes, such as a rectangle, ellipse or diamond, are real elements with words, links and tags. | Should | Planned |
-| CAN-32 | With several things picked: make a new page from them, or a summary note. | Could | Planned |
+| CAN-23 | Notes have a note colour and a text colour, from quick colours or a full selector. | Should | Live |
+| CAN-24 | Pressing empty canvas adds nothing. Note, or the N key, adds a note in the middle of the view and starts typing. | Must | Live |
+| CAN-25 | A note can be dragged out of the dock to a place on the canvas. | Must | Live |
+| CAN-26 | The dock, zoom and minimap never cover each other, at any window size. | Must | Live |
+| CAN-27 | Deleting on a page takes the element off that page only. Deleting it for good is in the side panel, with Undo. | Must | Live |
+| CAN-28 | Kanban sections show their cards on the canvas as boxes that move freely, without changing their stage. | Should | Live |
+| CAN-29 | One small bar of tools sits beside whatever is selected and never covers it. A faint outline shows what a press will pick. | Should | Live |
+| CAN-30 | A press on or near something picks the closest one. Pressing again goes to what lies beneath. | Should | Live |
+| CAN-31 | Eight shapes, such as a rectangle, ellipse or diamond, are notes with an outline. They hold words, links and tags, and any note can become one. | Should | Live |
+| CAN-32 | With several things picked, one bar makes a new page from them, a copy, a summary, a group, a colour or tags, at once. | Could | Live |
+| CAN-33 | A picked link has its own bar: its words, which ends carry an arrow, and Delete. | Should | Live |
 
 ## Drawing by hand
 
-Full rules: [14](../spec/14-freehand-drawing.md).
+Full rules: [14](../spec/14-freehand-drawing.md), [52](../spec/52-ink-everywhere.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -129,44 +130,47 @@ Full rules: [14](../spec/14-freehand-drawing.md).
 | INK-02 | Every stroke is kept, however fast the person draws. | Must | Live |
 | INK-03 | Ink stays ink when drawing ends. Nothing asks to convert it. | Must | Live |
 | INK-04 | Claude can read handwriting and propose notes and links. The person sees them before they are added. | Should | Live |
-| INK-05 | Pen, highlighter and eraser each have four sizes, and each keeps its last one. | Must | Being built |
-| INK-06 | The highlighter is see-through, and does not get darker where strokes of one colour cross. | Must | Being built |
-| INK-07 | The eraser removes only the part it touches. One rub is one Undo. | Must | Being built |
-| INK-08 | The pen has four styles: Fine pen, Marker, Pencil and Dashed. | Should | Being built |
-| INK-09 | Ink can be picked by the word, the phrase or a drag round it, then moved, coloured or deleted. | Should | Being built |
-| INK-10 | Convert turns picked ink into notes, boxes, links or groups at once, with one Undo. | Should | Being built |
-| INK-11 | Ink can be drawn in every view, and stays with the element it was drawn on. | Could | Being built |
+| INK-05 | Pen, highlighter and eraser each have four sizes, and each keeps its last one. | Must | Live |
+| INK-06 | The highlighter is see-through, and does not get darker where strokes of one colour cross. | Must | Live |
+| INK-07 | The eraser removes only the part it touches. One rub is one Undo. | Must | Live |
+| INK-08 | The pen has four styles: Fine pen, Marker, Pencil and Dashed. | Should | Live |
+| INK-09 | Ink can be picked by the word, the phrase or a drag round it, then moved, coloured or deleted. | Should | Live |
+| INK-10 | Convert turns picked ink into notes, shapes, links or groups at once, with one Undo. Words it cannot read are never guessed. | Should | Live |
+| INK-11 | Ink can be drawn in every view. It holds on to the words, picture or item it was drawn on, and shows there in other views. | Could | Live |
+| INK-12 | Highlighter ink over a note marks the words it covers, and the mark moves with the words. | Should | Live |
 
 ## Notes, items and links
 
-Full rules: [02](../spec/02-data-model.md), [05](../spec/05-board.md), [13](../spec/13-comments.md), [16](../spec/16-rich-edit.md), [36](../spec/36-page-model.md).
+Full rules: [02](../spec/02-data-model.md), [05](../spec/05-board.md), [13](../spec/13-comments.md), [16](../spec/16-rich-edit.md), [36](../spec/36-page-model.md), [46](../spec/46-note-details.md), [47](../spec/47-note-pieces.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
 | ELE-01 | A note holds free words with simple formatting: bold, italic, lists, headings, links, quotes, code and tables. | Must | Live |
 | ELE-02 | Formatting is seen as it will look while typing. It is stored as Markdown. | Must | Live |
-| ELE-03 | Escape in a note keeps the words. Escape in a one-line name puts the old name back. | Must | Live |
+| ELE-03 | Escape in a note on a canvas or in Document keeps the words. In a one-line field, a card, Outline or the details panel it puts the old words back. | Must | Live |
 | ELE-04 | An item is a note with a kind, such as a standard or a term. It has a reference, a name, an owner, a version, an as-of date and a source. | Must | Live |
 | ELE-05 | Giving a note a kind turns it into an item in place, and keeps its links. | Must | Live |
 | ELE-06 | Each workspace can add its own kinds, fields and link words to the starting set. | Must | Live |
-| ELE-07 | Fields have types: text, number, percent, date, choice, yes or no, web address, and link to another item. | Must | Live |
+| ELE-07 | Fields have types: text, long text, number, percent, date, choice, yes or no, web address, and link to another item. | Must | Live |
 | ELE-08 | A link has a word, its opposite word for the other direction, a status, and an optional reason and source. | Must | Live |
 | ELE-09 | Words that suggest an order, such as "then" or "step", are refused on links unless the source sets that order. | Must | Live |
 | ELE-10 | Comments can be put on a page, an element or a place on the canvas, with replies, mentions and Resolve. | Must | Live |
 | ELE-11 | Vocabulary checks warn when a link joins two kinds that should not be joined. | Should | Live |
-| ELE-12 | A card holds fields, headings and free words in any order. Each block has a lasting address. | Must | Being built |
-| ELE-13 | An element can hold parts, such as a table and its rows. Each part keeps its own trust label. | Must | Being built |
-| ELE-14 | Tables have typed columns and a totals row. Checklists show how many steps are done. | Should | Being built |
-| ELE-15 | A parent shows how many parts it has, how many are ticked and how many are not checked. | Should | Being built |
-| ELE-16 | An element lists every page it is on. | Should | Being built |
-| ELE-17 | A note's details show its words, tags and pages first. Everything unused is under More. | Must | Being built |
-| ELE-18 | With several notes picked, one panel edits them all, says "Mixed" where they differ, and has one Undo. | Must | Being built |
-| ELE-19 | One note can hold words, ink, voice with its transcript, photos and files. | Should | Being built |
-| ELE-20 | A table can be pasted from, and copied as, CSV or Markdown. | Could | Being built |
+| ELE-12 | A card holds fields, headings and free words in any order. Each block has a lasting address. | Must | Live |
+| ELE-13 | An element can hold parts, such as a table and its rows. Each part keeps its own trust label. | Must | Live |
+| ELE-14 | Tables have typed columns and a totals row. Checklists show how many steps are done. | Should | Live |
+| ELE-15 | A parent shows how many parts it has, how many are ticked and how many are not checked. | Should | Live |
+| ELE-16 | An element lists every page it is on. | Should | Live |
+| ELE-17 | A note's details show its words, tags and pages first. Everything unused is under More. | Must | Live |
+| ELE-18 | With several notes picked, one panel edits them all, says "Mixed" where they differ, and has one Undo. | Must | Live |
+| ELE-19 | One note can hold text, sketches, recordings with their words and times, photos, files and PDF pages, in any order. | Should | Live |
+| ELE-20 | A table can be pasted from, and copied as, CSV or Markdown. | Could | Live |
+| ELE-21 | Talking into a note types the words as they are heard, with their times. The sound is kept only if the person turns that on. | Must | Live |
+| ELE-22 | A note's pieces can be played back as a timeline, with or without sound. | Should | Live |
 
 ## Views of a page
 
-Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-navigation.md), [28](../spec/28-content-first.md), [38](../spec/38-planning-views.md), [41](../spec/41-finding-things.md).
+Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-navigation.md), [28](../spec/28-content-first.md), [38](../spec/38-planning-views.md), [41](../spec/41-finding-things.md), [43](../spec/43-view-gallery.md), [44](../spec/44-graph-view.md), [53](../spec/53-slides.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -175,23 +179,25 @@ Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-
 | VIW-03 | Document reads from top to bottom, with a contents list. Words can be edited in place. | Must | Live |
 | VIW-04 | Outline shows pages, sections and elements as a tree that folds. | Must | Live |
 | VIW-05 | Slides shows the page one screen at a time, full screen, with keys to move. | Must | Live |
-| VIW-06 | Graph shows elements as dots and how they link. | Should | Live |
+| VIW-06 | Graph shows every element of a page as a dot, how they link, and what is not connected yet. | Should | Live |
 | VIW-07 | Timeline, Project plan, Matrix, Decision table and Workflow appear only when the page has data that fits. | Should | Live |
 | VIW-08 | Dates move by dragging on the Timeline or with the arrow keys, with Undo. | Should | Live |
 | VIW-09 | Kanban shows cards in stages: Backlog, Next, Doing, Blocked, Done. | Must | Live |
 | VIW-10 | A page's sections can be a canvas, a table, a list or a Kanban, each with its own filter. | Must | Live |
 | VIW-11 | A card glides to its new stage and the change is said in words. | Should | Live |
-| VIW-12 | Four quick views stay one press away, on keys 1 to 4. A gallery (G) shows every view as a small picture of the page. | Should | Being built |
-| VIW-13 | A page can have a default view, which a person's own choice on a device overrides. | Should | Being built |
-| VIW-14 | Kanban is a view of its own. Cards keep the order the person gives them, with a reason. | Should | Being built |
-| VIW-15 | Graph sorts elements into groups, joins groups with highways, and links two elements by dragging. | Should | Being built |
-| VIW-16 | Outline edits words in place. | Should | Being built |
-| VIW-17 | Document follows an order the person sets. Slides split long content by themselves. | Should | Planned |
-| VIW-18 | Claude suggests an order for the Kanban, with a reason for each move. | Could | Planned |
+| VIW-12 | Four quick views stay one press away, on keys 1 to 4. A gallery (G) shows every view as a small picture of the page. | Should | Live |
+| VIW-13 | A page can have a default view, which a person's own choice on a device overrides. | Should | Live |
+| VIW-14 | Kanban is a view of its own. Cards keep the order the person gives them, with a reason. | Should | Live |
+| VIW-15 | Graph sorts elements into groups, joins groups with highways, and links two elements by dragging. | Should | Live |
+| VIW-16 | Every view edits its words in place, Outline and Kanban included. | Should | Live |
+| VIW-17 | Document, Outline and Slides read a page in one order, which the person can change without moving anything on the canvas. | Should | Live |
+| VIW-18 | Claude suggests an order for the Kanban, with a reason for each move. | Could | Live |
+| VIW-19 | Slides cuts a page into slides that fit the screen, wide or phone-shaped. Text never shrinks, and a cut can be moved. | Should | Live |
+| VIW-20 | Claude can suggest the cuts and slide titles when asked, as a preview. | Could | Live |
 
 ## Finding things
 
-Full rules: [07](../spec/07-views-and-navigation.md), [30](../spec/30-interface.md), [32](../spec/32-tags.md), [41](../spec/41-finding-things.md).
+Full rules: [07](../spec/07-views-and-navigation.md), [30](../spec/30-interface.md), [32](../spec/32-tags.md), [34](../spec/34-document-reader.md), [41](../spec/41-finding-things.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -201,9 +207,9 @@ Full rules: [07](../spec/07-views-and-navigation.md), [30](../spec/30-interface.
 | FND-04 | Every view can be filtered by tags, with and, or and not. | Must | Live |
 | FND-05 | Tags can be renamed, merged and deleted everywhere, with Undo. | Should | Live |
 | FND-06 | Search can ask Claude when plain matching finds nothing. It says that it did. | Should | Live |
-| FND-07 | Long lists are never cut off. The heading gives the true total, and more rows load while scrolling. | Must | Being built |
-| FND-08 | Search also finds Inbox notes and the words inside linked artifacts and scanned pages. | Should | Being built |
-| FND-09 | One view shows all the pictures in a workspace. | Should | Being built |
+| FND-07 | Long lists are never cut off. The heading gives the true total, and more rows load while scrolling. | Must | Live |
+| FND-08 | Search also finds Inbox notes and the words inside documents, scanned pages and links whose words were added. | Should | Live |
+| FND-09 | All the pictures on a canvas or in a workspace can be analysed in one go, with one Undo. | Should | Live |
 
 ## Capture and Inbox
 
@@ -217,9 +223,10 @@ Full rules: [11](../spec/11-capture.md), [35](../spec/35-scratch-notes.md).
 | CAP-04 | The desktop app captures from any program with one key (Alt+Shift+N). | Should | Live |
 | CAP-05 | Claude can suggest where to file a note, and says why. | Should | Live |
 | CAP-06 | A note not filed after seven days gets one quiet reminder. | Should | Live |
-| CAP-07 | One private Inbox holds every capture and every note not yet filed. | Must | Being built |
-| CAP-08 | An Inbox note can be dragged to any page. | Should | Being built |
-| CAP-09 | A capture can be sent from a Claude chat. | Could | Planned |
+| CAP-07 | One private Inbox holds every capture and every note not yet filed. | Must | Live |
+| CAP-08 | An Inbox note can be dragged to any page. | Should | Live |
+| CAP-09 | A thought can be sent to the Inbox from a Claude chat that can use the person's own artifacts. | Could | Live |
+| CAP-10 | Short typed lines, such as "a -> b", make notes and links. | Could | Planned |
 
 ## Research and trust
 
@@ -245,7 +252,7 @@ Full rules: [03](../spec/03-research-and-trust.md), [09](../spec/09-acceptance-t
 
 ## Plans and decisions
 
-Full rules: [07](../spec/07-views-and-navigation.md), [38](../spec/38-planning-views.md), [42](../spec/42-talk-it-over.md).
+Full rules: [07](../spec/07-views-and-navigation.md), [20](../spec/20-stage-motion.md), [38](../spec/38-planning-views.md), [42](../spec/42-talk-it-over.md), [45](../spec/45-discussions.md).
 
 | No. | The app must do this | Priority | Status |
 | --- | --- | --- | --- |
@@ -256,8 +263,9 @@ Full rules: [07](../spec/07-views-and-navigation.md), [38](../spec/38-planning-v
 | PLN-05 | Every suggestion shows what it is about, its context and why it was made. | Must | Live |
 | PLN-06 | Every suggestion offers Accept, Discuss and Turn down. A reason is optional. | Must | Live |
 | PLN-07 | Discuss opens a conversation with Claude about that one choice, beside the choice itself. | Must | Live |
-| PLN-08 | One view lists every discussion, open and settled, with a link to its place. | Should | Being built |
-| PLN-09 | The path a piece of work took through its stages can be played back. | Could | Being built |
+| PLN-08 | One view lists every discussion, open and settled, with a link to its place. | Should | Live |
+| PLN-09 | The path a card took through its stages can be played back, step by step. | Could | Live |
+| PLN-10 | A discussion can be closed as a proposed decision or as a to-do. Claude sums up a long one only when asked. | Should | Live |
 
 ## Working with Claude
 
@@ -275,7 +283,7 @@ Full rules: [04](../spec/04-ai.md), [21](../spec/21-translation.md), [22](../spe
 | AIA-08 | Notes can be read in other languages. A translation is checked only when a person confirms it. | Should | Live |
 | AIA-09 | An image can be analysed for its words, layout, mood, data and colours. The person confirms each finding. | Should | Live |
 | AIA-10 | Claude can follow along on a canvas and suggest links and gaps, and can be paused. | Should | Live |
-| AIA-11 | A translation can be corrected by hand and is then never replaced by itself. | Should | Being built |
+| AIA-11 | A translation can be corrected by hand and is then never replaced by itself. | Should | Live |
 
 ## Vocabularies
 
@@ -300,8 +308,8 @@ Full rules: [08](../spec/08-privacy-sharing-export.md), [23](../spec/23-board-no
 | DOC-03 | Reference lists export as BibTeX, RIS and CSL JSON. | Should | Live |
 | DOC-04 | Copy report leaves out internal pages, plans, rules and reviews. | Should | Live |
 | DOC-05 | A canvas can be saved as a note that a Claude chat can draw. | Should | Live |
-| DOC-06 | Scanned pages can be read as text. | Should | Being built |
-| DOC-07 | Notes export to Apple Notes. | Could | Being built |
+| DOC-06 | Claude can read scanned pages when asked. The words are marked as not checked, beside the scan. | Should | Live |
+| DOC-07 | An export can be copied with its formatting, to paste into Apple Notes, Mail or Word. | Could | Live |
 | DOC-08 | A font pack lets PDF export show every writing system. | Could | Parked |
 
 ## Sharing and other people
@@ -323,9 +331,9 @@ Full rules: [08](../spec/08-privacy-sharing-export.md), [19](../spec/19-obsidian
 | SYN-01 | Items sync with an Obsidian vault, one note each. The person settles any clash field by field. | Should | Live |
 | SYN-02 | What comes from Obsidian stays inside the app until the owner clears it. | Should | Live |
 | SYN-03 | An Obsidian plugin shows the same canvases in Obsidian. | Should | Live |
-| SYN-04 | The plugin's phone layout gives the drawing the first place, with one row of controls. | Should | Being built |
-| SYN-05 | Obsidian sync works on the vault in place, with no copying of files. | Should | Being built |
-| SYN-06 | Confirmed changes can be sent to GitHub as a change to review. | Could | Planned |
+| SYN-04 | The plugin's phone layout gives the drawing the first place, with one row of controls. It is built and waits for the next plugin release. | Should | Being built |
+| SYN-05 | In the desktop app, sync works on the vault folder directly. It never deletes a file or writes over an edit it has not read. | Should | Live |
+| SYN-06 | What the person confirmed can be copied as one request that Claude Code turns into a draft change on GitHub. | Could | Live |
 
 ## Safety, history and recovery
 

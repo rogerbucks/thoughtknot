@@ -229,6 +229,7 @@ var PZ_SIGNS = [
   ['image', 'image', 'a picture'],
   ['file', 'document', 'a file'],
   ['text', 'edit', 'more text'],
+  ['sketch', 'draw', 'a sketch'],
 ];
 function pzSigns(n) {
   return PZ_SIGNS.filter(function (x) {
@@ -277,6 +278,7 @@ function pzMark(b) {
         id: 'tkPzAdd',
         icon: 'image',
         label: 'Photo or file',
+        short: 'Photo',
         run: function () {
           pzChoose(id);
         },

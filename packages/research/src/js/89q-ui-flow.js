@@ -199,8 +199,11 @@ var UI_READ = 0.85;
 function uiEditRoom(svg, id, c) {
   var ctm = svg.getScreenCTM(),
     b = boxOf(id, c);
-  if (!ctm || !b || ctm.a >= UI_READ) return svg;
-  var wrap = uiWrapOf(svg);
+  if (!ctm || !b) return svg;
+  var wrap = uiWrapOf(svg),
+    left = ctm.a * b.x + ctm.e;
+  /* readable already, and the whole box is on screen */
+  if (ctm.a >= UI_READ && left >= 0 && left + ctm.a * Math.max(b.w, 320) <= window.innerWidth) return svg;
   UIB.back = { fit: S.fit, z: S.bzoom, at: [wrap.scrollLeft, wrap.scrollTop], place: uiPlace() };
   S.fit = false;
   S.bzoom = Math.min(1.25, (window.innerWidth - 16) / Math.max(b.w, 320));
