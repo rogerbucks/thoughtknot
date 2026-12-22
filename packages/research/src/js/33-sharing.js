@@ -39,7 +39,7 @@ function scopedDb(db){
 function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.topics||[]).find(function(t){return t.id===id&&t.stub});if(st&&homeOf(c,id)==='p')SH.raw.doc(sPath('topics')+'/'+id).update({name:f.name,updatedAt:now()}).catch(function(e){writeFailed('The shared name',e,true)})}
 /* ---------- live listeners within the platform's budget ----------
  The store allows 64 live listeners per page; the 65th is refused. Every listener goes through watch(), which
- counts them. Past the budget, or when the store refuses one, the data is read once instead, so it is still
+ counts them. Past the budget, or when the store refuses one, the data is read once instead. So it is still
  complete, and the collection is marked not live (SH.still) until the page is reloaded. */
 var SUB_MAX=56;SH.subs=0;SH.still={};
 function watch(ref,label,next,fail){
@@ -51,7 +51,7 @@ function watch(ref,label,next,fail){
 }
 /* not live: named for the person, so a stale view is never silent */
 function stillNote(){var l=Object.keys(SH.still);return l.length?'Not updating live: '+l.join(', ')+'. Reload to see changes made elsewhere.':''}
-/* A save to a collection this page has not read yet would go out without the stored copy to check against, and
+/* A save to a collection this page has not read yet has no stored copy to check against. It
  could overwrite a record the page never saw. So it is refused until that collection has loaded. */
 function notLoaded(w){var k=KEYOF[w.c];if(!k||!SH.raw||S.loaded[k])return false;
  return !w.path||w.path.indexOf(pPath(''))===0||w.path.indexOf('shared_')===0}

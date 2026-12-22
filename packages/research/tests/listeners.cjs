@@ -1,5 +1,5 @@
-// Live listeners (spec/12): the store allows 64 per page and refuses the 65th. Every collection still loads in full,
-// a collection read once instead of live is named on the page, and a save to a collection not yet read is refused.
+// Live listeners (spec/12): the store allows 64 per page and refuses the 65th. Every collection still loads in full.
+// A collection read once instead of live is named on the page. A save to a collection not yet read is refused.
 const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 const SEED =
