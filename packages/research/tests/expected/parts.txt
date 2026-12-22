@@ -1,0 +1,26 @@
+tree
+pt1
+  pr2
+  pr1
+    pn1
+path pt1 > pr1 > pn1
+added Approver term not checked
+moved part 0 pn1
+itself refused: An element cannot be a part of itself.
+inside its own part refused: An element cannot be inside its own part.
+other workspace refused: A part must be in the same workspace as its parent.
+no parent refused: A part needs a parent note or item that exists.
+too deep refused: Parts go at most 4 levels deep.
+split parent d1<pn1 d2<d1 pn1<pr2 pr2
+split part alone d1 d2<d1
+confirm pt1:official pr1:not checked pr2:not checked
+deleted all gone
+undone
+pt1
+  pr2
+    pn1
+      d1
+        d2
+  pr1
+  new
+errors none

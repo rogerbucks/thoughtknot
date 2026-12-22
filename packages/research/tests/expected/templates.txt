@@ -1,0 +1,7 @@
+before items 4, boardels 2, layout 1, pages 2, containers 1, recipes 1
+saved Risk register 2
+element copy Risk register | T4 | not checked | cols Risk+Score | row T5 not checked Delay 3 | placed [400,300] | new id true
+page copy Discovery workshop | new board true | note Agenda | link joined true | item Stakeholder map not checked new true | sub-pages Notes | lane kind
+undone items 6, boardels 2, layout 2, pages 2, containers 1, recipes 1
+no name refused: A template needs a name of up to 80 characters.
+errors none
