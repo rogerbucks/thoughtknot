@@ -131,7 +131,7 @@ const fs = require('fs');
 
   // the message's own Undo is a step back as well
   await p.keyboard.press('Control+a');
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   await p.keyboard.press('ArrowRight');
   await till(p, 'b', '48,240');
   await p.waitForSelector('#toast button');

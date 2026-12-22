@@ -115,10 +115,10 @@ const fs = require('fs');
     await p.keyboard.up('Shift');
     await settle(p);
   }
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   console.log(
     'the sign',
-    await p.$$eval('#tkSign span, #tkSign button', (x) => x.map((e) => e.textContent).join(' | ')),
+    await p.$$eval('#tkMany span[role], #tkMany button', (x) => x.map((e) => e.ariaLabel || e.textContent).join(' | ')),
   );
   // the invisible resize strips lie over the border, so they must have no fill of their own
   console.log(
@@ -173,7 +173,7 @@ const fs = require('fs');
   await settle(p);
   console.log('Delete takes all the picked notes', (await count(p)) === n0, '|', await toast(p));
   await p.keyboard.press('Control+a');
-  await p.waitForSelector('#tkSign');
+  await p.waitForSelector('#tkMany');
   await p.keyboard.press('Delete');
   await p.waitForFunction(() => !Object.values(__store.boardels).some((e) => e.type === 'note'));
   await settle(p);

@@ -1,0 +1,9 @@
+/* the bar for several picked objects (89zx): it looks like the bar of one object */
+#tkMany{position:fixed;z-index:58;display:flex;flex-wrap:wrap;align-items:center;gap:2px;max-width:calc(100vw - 16px);padding:4px;border-radius:var(--tk-r-bar);background:var(--tk-dark);color:#fff;box-shadow:0 6px 20px rgba(0,0,0,.25);font-family:var(--tk-font)}
+#tkMany>span{padding:0 8px 0 10px;font:600 var(--tk-t2) var(--tk-font);white-space:nowrap}
+#tkMany .tk-lab{display:none}
+body.tk-labels #tkMany .tk-lab{display:inline}
+#tkMany .tk-ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#tkMany.tk-aside{visibility:hidden}
+body:not(.ui2) #tkMany{display:none}
+body.ui2 #tkMany{--tk-c-slate:#CBD5E1;--tk-c-amber:#FBBF24;--tk-c-green:#4ADE80;--tk-c-sky:#38BDF8;--tk-c-purple:#D8B4FE;--tk-c-orange:#FDBA74;--tk-c-red:#FCA5A5}

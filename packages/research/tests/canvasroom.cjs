@@ -86,11 +86,11 @@ const fs = require('fs');
     await p.keyboard.up('Shift');
     await settle(p);
   }
-  console.log('two notes picked, the sign shows', await has('#tkSign'));
-  await sweep('with the sign and the panel:');
+  console.log('two notes picked, their bar shows', await has('#tkMany'));
+  await sweep('with two picked and the panel:');
   await p.click('#tkRail [data-browse]');
   await settle(p);
-  await sweep('with the sign alone:');
+  await sweep('with two picked alone:');
   await p.setViewportSize({ width: 740, height: 800 });
   await settle(p);
   console.log('on a phone:', await clash(), await has('#view .mmwrap'));

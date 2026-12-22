@@ -71,6 +71,20 @@ Shift-click, a drag over empty space on a computer, Lasso, or Ctrl+A (⌘A) pick
 **The sign.** With several boxes picked, a sign says how many. It offers Group, Copy, Delete and Clear, on a phone and
 on a computer.
 
+## A bar for several
+
+- **Two or more picked objects have one bar.** It is beside them, never on top of them, and follows the canvas. It says
+  how many are picked. It steps aside during a drag, and Escape clears it with the picks.
+- **On the bar:** New page with these, Copy, Summarise, Group, Colour, Tags and Delete. More adds Link in order, Tidy,
+  Details and Ask Claude. On a phone the same list is under Tools in the sign.
+- **Each acts at once.** None asks first. Undo takes it back. Tags opens its own window, because it needs words.
+- **New page with these** opens a page with the same notes and items, in the same layout and with their links. They are
+  not copies, and they stay on the first page too. A picture lives on one canvas, so it is copied. Drawings are left
+  out, and the message says so. Undo goes back to the first page.
+- **Summarise** makes one note beside them. It is by Claude, linked to each source, and not checked. The rules for
+  derived notes and for held content apply (spec 29).
+- **Group** makes the group first and opens its name for typing.
+
 ## Getting around
 
 The canvas has no edge. A box can sit left of or above the first corner, and there is room to move on every side.
