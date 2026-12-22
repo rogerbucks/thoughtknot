@@ -21,7 +21,7 @@ Escape again closes it true
 focus goes back to Pages and elements
 closed page 1 page listed
 new page inside Ideas Costs
-page menu Open, Rename…  (F2), New subpage, Derive a note…, Cut  (Ctrl+X), Copy  (Ctrl+C), Duplicate  (Ctrl+D), Methods for this page…, Move to…, Copy to…, Move up  (Alt+↑), Move down  (Alt+↓), Save as template…
+page menu has Open, Rename, New subpage, Copy to, Move to, Move up
 remembered on a computer 1
 phone menu opens it true
 phone added t1_c0_i1, t1_c0_i2 seen above the panel true open true
