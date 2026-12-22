@@ -70,18 +70,24 @@ const fs = require('fs');
   console.log('tooltip', await p.$eval('#tkTop .tk-recent [data-mode="document"]', (e) => e.title || e.dataset.tip));
   await p.keyboard.press('g');
   await p.waitForSelector('#tkViews:popover-open');
+  // only the views that were there when the gallery came, so a new view elsewhere changes nothing here
+  const known = 'whiteboard document outline slides graph timeline plan workflow matrix decision'.split(' ');
   console.log(
-    await p.$$eval('#tkViews section', (x) =>
-      x
-        .map(
-          (s) =>
-            s.querySelector('h3').textContent +
-            ': ' +
-            [...s.querySelectorAll('.tk-vpcard')]
-              .map((c) => c.querySelector('b').textContent + (c.getAttribute('aria-disabled') ? ' (faded)' : ''))
-              .join(', '),
-        )
-        .join('\n'),
+    await p.$$eval(
+      '#tkViews section',
+      (x, known) =>
+        x
+          .map(
+            (s) =>
+              s.querySelector('h3').textContent +
+              ': ' +
+              [...s.querySelectorAll('.tk-vpcard')]
+                .filter((c) => known.includes(c.dataset.mode))
+                .map((c) => c.querySelector('b').textContent + (c.getAttribute('aria-disabled') ? ' (faded)' : ''))
+                .join(', '),
+          )
+          .join('\n'),
+      known,
     ),
   );
   console.log('a faded one says', await p.$eval('.tk-vpcard[data-mode="matrix"] small', (e) => e.textContent));
