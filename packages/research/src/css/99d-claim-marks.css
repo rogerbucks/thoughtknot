@@ -1,0 +1,7 @@
+/* confidence and shaken marks on canvas boxes (spec/27) */
+svg .clm{pointer-events:none}
+svg.board .clm rect{fill:var(--bg);stroke:var(--line);stroke-width:1}
+svg.board .clm text{fill:var(--ink)}
+svg.board .clm-bad rect{fill:var(--badbg);stroke:var(--bad);stroke-width:1.5}
+svg.board .clm-bad text{fill:var(--bad)}
+svg.board .clm-held rect{stroke-dasharray:3 2;stroke:var(--mute)}
