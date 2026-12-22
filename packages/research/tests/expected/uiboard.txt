@@ -15,7 +15,7 @@ the ring stays on screen true
 Note from the ring adds a note where pressed true
 long-press on a note: note ring Edit, Highlight, Link, Comment, Ask Claude, Delete
 Tools is expanded true
-strip {"rows":2,"first":"Image","nearTools":true,"chips":true}
+strip {"rows":2,"first":"Undo","nearTools":true,"chips":true}
 with labels, the rest scrolls sideways true
 messages never cover the strip or the bottom bar true
 Reorder saves the order on this device table image

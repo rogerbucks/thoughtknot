@@ -173,7 +173,8 @@ one change, with provenance. Master data items are not deleted from a board: the
 
 **Highlight.** Highlight fills a note with the highlight colour. A second press clears it.
 
-**Undo.** Ctrl+Z or ⌘Z presses the Undo of the latest message.
+**Undo.** Ctrl+Z or ⌘Z takes back the latest change, on a canvas step by step ([40](40-canvas-feel.md)). Elsewhere it
+presses the Undo of the latest message.
 
 ## Ways in and out
 

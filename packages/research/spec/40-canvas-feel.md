@@ -11,7 +11,8 @@ behaviour ([05](05-board.md)) and to the gestures in Interface ([30](30-interfac
 
 - WCAG 2.2, 2.1.1 Keyboard, and 2.5.7 Dragging Movements: arrow keys move what is picked.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): the sign's buttons are at least 44 by 44 pixels.
-- Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete and Escape. Exceptions: none.
+- Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete, Escape, Undo and Redo. Exceptions:
+  none.
 - Zoom at the pointer, Space and a drag, Shift+1 and Shift+2 follow common design-tool practice too.
 - Ctrl+D or ⌘D for a copy follows common design-tool practice, not a formal standard.
 
@@ -83,3 +84,18 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   paragraphs instead. At most 50 notes come from one paste, and the message says how many lines were left out. They are
   picked, so they move together, and one Undo takes them all back.
 - A box that is gone, for example after Undo, is no longer selected.
+
+## Undo and Redo
+
+- **Every change made on a canvas can be taken back,** step by step, up to 50 steps, and made again. That covers adds,
+  moves, sizes, words, links, groups, copies and deletes.
+- **Keys and buttons.** Ctrl+Z or ⌘Z is Undo. Ctrl+Shift+Z, ⌘⇧Z or Ctrl+Y is Redo. On a computer the buttons sit beside
+  the zoom. On a phone they come first in Tools, which stays open for the next press.
+- **One press or key is one step,** however many records it changed. A new change ends what could be made again.
+- **It never writes over someone else.** When they changed the same thing since, the step is left out, and a message
+  says so. Their changes to other things stay.
+- The Undo in a message works as before, and it counts as a step back. When the latest message offers an Undo for
+  something that is no canvas change, Ctrl+Z takes that one first.
+- Each canvas has its own steps. They last until the page is reloaded. Claude's own changes are not steps here: their
+  message and the history of the note take them back.
+- **A click picks a box at once.**

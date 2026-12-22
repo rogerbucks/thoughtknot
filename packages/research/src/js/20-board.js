@@ -126,6 +126,8 @@ function boardSvg(c){
    if(S.connect){clickBox(d.id,c);return}
    var t=now(),lt=S.lastTap;clearTimeout(S.tapT);
    if(lt&&lt.id===d.id&&t-lt.t<400){S.lastTap=null;S.boxDbl=t;if(lt.edge||d.edge)fitBox(d.id,c);else inlineEdit(svg,d.id,c);return}
+   /* picked at once; what else a click does waits, in case a second one follows */
+   if(uiNew()&&!d.edge){S.sel=d.id;S.multi=[];render()}
    S.lastTap={id:d.id,t:t,edge:!!d.edge};S.tapT=setTimeout(function(){S.lastTap=null;clickBox(d.id,c)},300);return}
   var b=d.b,mode=dragMode(e);
   if(d.edge){if(d.r)resizeTo(d.id,c,d.r,d.edge).then(function(){if(b.kind==='group')clearSoon(d.id,c)}).catch(handleErr);render();return}
