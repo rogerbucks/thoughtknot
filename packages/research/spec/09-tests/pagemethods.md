@@ -1,0 +1,7 @@
+- Use a method on one page: it applies there and on the page under it, not on a page beside it
+- the same method on the whole workspace has its own steps, and a second use in the same place is refused
+- moving a method keeps its evidence and confirmation, and Undo moves it back
+- the page menu lists what applies and where it comes from
+- the filter in the Methods view
+- Claude must name the page when a method is in use twice, and the nearest use wins
+- deleting the page keeps the method and its steps, and restoring the page brings it back.
