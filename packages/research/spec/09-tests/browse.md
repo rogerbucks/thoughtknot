@@ -7,3 +7,4 @@
 - the search needs every word, and Escape empties it, then closes the panel
 - the + beside a page adds a page inside it
 - on a phone the canvas stays in view above the panel, and nothing scrolls sideways
+- a page in the panel has the page menu, with the rows for opening, renaming, adding inside, copying and moving; rows from other features are not checked here
