@@ -173,8 +173,15 @@ function uiToolRun(id) {
     },
   })[id]();
 }
+/* away from a board, only the tools that work there */
+var UI_ANYWHERE = ['table', 'export', 'voice', 'ask'];
 function uiToolChips() {
-  return uiToolOrder().map(function (id) {
+  var ids = uiToolOrder();
+  if (!uiBoard())
+    ids = ids.filter(function (id) {
+      return UI_ANYWHERE.indexOf(id) >= 0;
+    });
+  return ids.map(function (id) {
     var t = UI_TOOLS.find(function (x) {
       return x[0] === id;
     });

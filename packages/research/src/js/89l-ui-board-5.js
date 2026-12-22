@@ -169,6 +169,8 @@ var UI_BOARD_CSS = [
   /* long-press and right-click on a board open a ring; elsewhere the context menu stays */
   var open = ctxOpen;
   ctxOpen = function (t) {
+    /* a pen held still is still drawing */
+    if (uiNew() && t && t.svg && S.ink) return true;
     if (uiNew() && t && t.svg && ['board', 'note', 'item', 'group'].indexOf(t.kind) >= 0) return uiRing(t);
     return open.apply(this, arguments);
   };
@@ -184,9 +186,7 @@ var UI_BOARD_CSS = [
       document.body.classList.toggle('tk-board', onBoard);
       if (onBoard && window.scrollY) window.scrollTo(0, 0);
       uiDock();
-      var sel = S.sel && document.getElementById('tkElMenu');
-      if (sel && !S.sel) uiMenuClose();
-      if (!uiBoard()) uiMenuClose();
+      if (!S.sel || !uiBoard()) uiMenuClose();
     } else {
       document.body.classList.remove('tk-board');
       uiDock();
@@ -201,8 +201,11 @@ var UI_BOARD_CSS = [
     function (e) {
       if (!uiNew()) return;
       var t = e.target;
-      if (UIB.ring && !UIB.ring.contains(t)) uiRingClose();
-      if (UIB.strip && !UIB.strip.contains(t) && !t.closest('#tkBottom,#tkDock,#tkElMenu')) uiStripClose();
+      var ring = UIB.ring && !UIB.ring.contains(t),
+        strip = UIB.strip && !UIB.strip.contains(t) && !t.closest('#tkBottom,#tkDock,#tkElMenu');
+      UIB.shut = !!(ring || strip);
+      if (ring) uiRingClose();
+      if (strip) uiStripClose();
       if (!t.closest('#tkElMenu,svg.board,dialog')) uiMenuClose();
     },
     true,

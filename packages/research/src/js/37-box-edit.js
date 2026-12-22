@@ -125,7 +125,8 @@ function inlineEdit(svg,id,c){
  ta.className='inl';ta.value=val||'';ta.setAttribute('aria-label',multi?'Edit note':b.kind==='item'?'Edit item name':'Edit group name');fo.append(ta);g.append(fo);
  var done=false;
  function grow(){if(!multi)return;var need=ta.scrollHeight+12;if(need>hh){hh=need;rect.setAttribute('height',hh);fo.setAttribute('height',hh-12)}}
- function finish(keep){if(done)return;done=true;var v=ta.value.trim();S.dragging=false;fo.remove();
+ S.endEdit=function(){finish(true)};
+ function finish(keep){if(done)return;done=true;S.endEdit=null;var v=ta.value.trim();S.dragging=false;fo.remove();
   if(!keep||!v||v===String(val||'').trim()){render();return}
   var job;
   if(b.kind==='note')job=patch('boardels',id,{text:v}).then(function(){bev('You edited a note: "'+trunc(v,140)+'" (note '+id+')')});

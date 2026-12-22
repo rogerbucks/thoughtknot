@@ -42,18 +42,14 @@ function askPlanView(c, kids) {
     h(
       'div',
       { class: 'tk-planbar' },
+      runs ? tbtn('Discard', 'quiet', askClose, 'tkAskDiscard') : null,
       tbtn(
         'Change',
         'secondary',
         function () {
-          var req = ASK.plan.req;
+          ASK.draft = ASK.plan.req;
           ASK.plan = null;
           askSheet(c);
-          var q = document.getElementById('tkAskQ');
-          if (q) {
-            q.value = req;
-            q.focus();
-          }
         },
         'tkAskChange',
       ),
@@ -78,6 +74,10 @@ function askInputView(c, sel, kids) {
     placeholder: sel ? 'Ask about this note\u2026' : 'Ask or do\u2026',
     'aria-label': sel ? 'Ask about this note' : 'Ask or do',
     autocomplete: 'off',
+    value: ASK.draft,
+    oninput: function () {
+      ASK.draft = q.value;
+    },
   });
   var send = function () {
     var v = q.value.trim();
@@ -103,6 +103,7 @@ function askInputView(c, sel, kids) {
         }
         var off = dd.onFinal(function (e) {
           q.value += (q.value ? ' ' : '') + String(e.text || '').trim();
+          ASK.draft = q.value;
           off && off();
         });
         dd.start().catch(function () {});
@@ -132,7 +133,7 @@ function askInputView(c, sel, kids) {
       label: 'Sketch an idea (draw)',
       draw: true,
       run: function () {
-        askClose();
+        askHide();
         UI.draw(c, 'pen');
       },
     });
@@ -159,12 +160,9 @@ function askSheet(c) {
   if (!d) {
     d = h('dialog', { id: 'tkAskSheet', class: 'tk-sheet tk-asksheet', 'aria-label': 'Ask or do' });
     d.addEventListener('click', function (e) {
-      if (e.target === d) askClose();
+      if (e.target === d) askHide();
     });
-    d.addEventListener('close', function () {
-      ASK.plan = null;
-      uiBottom();
-    });
+    d.addEventListener('close', uiBottom);
     document.body.append(d);
   }
   var sel = ASK.about && boxOf(ASK.about, c),
@@ -178,7 +176,8 @@ function askSheet(c) {
         h('b', { text: uiTitleOf(sel) }),
       ),
     );
-  if (ASK.busy) kids.push(h('p', { class: 'tk-mute', role: 'status', text: 'Claude is making a plan\u2026' }));
+  askWhere(c, kids);
+  if (ASK.busy) askBusyView(c, kids);
   else if (ASK.plan) askPlanView(c, kids);
   else askInputView(c, sel, kids);
   d.replaceChildren();

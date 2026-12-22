@@ -38,7 +38,10 @@ function inkPen(svg,c){if(!inkOn(c))return;svg.classList.add('inking');
  var cur=null,erased=[];
  function eraseAt(e){var q=svgPt(svg,e),a=cur&&cur.last||q;if(cur)cur.last=q;
   inksIn(c).forEach(function(r){if(erased.indexOf(r)>=0)return;var ps=inkPts(r);for(var i=0;i<ps.length;i++){var u=ps[i],v=ps[i+1]||u;if(inkSegDist(a,q,u,v)<=8){erased.push(r);var el=svg.querySelector('path.ink[data-id="'+r.id+'"]');if(el)el.remove();return}}})}
- svg.addEventListener('pointerdown',function(e){if(e.button>0)return;e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);
+ svg.addEventListener('pointerdown',function(e){if(e.button>0)return;
+  /* a second finger pans: the stroke the first one began is dropped, not saved */
+  if(typeof uiInkTwo==='function'&&uiInkTwo(e)){if(cur&&cur.path)cur.path.remove();cur=null;return}
+  e.stopImmediatePropagation();e.preventDefault();svg.setPointerCapture(e.pointerId);
   if(S.ink.erase){erased=[];cur={erase:true};eraseAt(e);return}
   var p=svgPt(svg,e);cur={ps:[p],path:s('path',{class:'ink',d:inkD([p]),stroke:INK.cols[S.ink.col]||INK.cols.ink,'stroke-width':INK.w,fill:'none','stroke-linecap':'round','stroke-linejoin':'round'})};svg.append(cur.path)},true);
  svg.addEventListener('pointermove',function(e){if(!cur)return;e.stopImmediatePropagation();if(cur.erase){eraseAt(e);return}

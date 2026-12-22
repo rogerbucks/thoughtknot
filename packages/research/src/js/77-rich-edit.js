@@ -86,7 +86,10 @@ inlineEdit=function(svg,id,c){var b=boxOf(id,c),g=svg&&svg.querySelector('.drag[
   if(e.key==='Escape'){e.preventDefault();finish(false);return true}if(e.key==='Enter'&&mod){e.preventDefault();finish(true);return true}}}),ed=R.ed,wrap=R.wrap;
  fo.append(wrap);g.append(fo);
  function grow(){var need=wrap.scrollHeight-ed.clientHeight+ed.scrollHeight+12;if(need>hh){hh=Math.min(need,900);rect.setAttribute('height',hh);fo.setAttribute('height',hh-12)}}
- function finish(keep){if(done)return;done=true;var v=R.md();S.dragging=false;fo.remove();
+ /* S.endEdit saves and closes the open editor; S.edited (the interface) may take over what happens to the words */
+ S.endEdit=function(){finish(true)};
+ function finish(keep){if(done)return;done=true;S.endEdit=null;var v=R.md();S.dragging=false;fo.remove();
+  if(S.edited&&S.edited(id,keep&&v!==R.base.trim()?v:'',b.o))return;
   if(!keep||!v||v===R.base.trim()){render();return}
   patch('boardels',id,{text:v}).then(function(){bev('You edited a note: "'+trunc(v,140)+'" (note '+id+')')}).catch(handleErr).then(render)}
  wrap.addEventListener('focusout',function(){setTimeout(function(){if(!wrap.contains(document.activeElement))finish(true)},0)});
