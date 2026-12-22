@@ -1,5 +1,5 @@
 ---
-covers: 'The redesigned interface: design tokens, one icon set with a labels setting, five jobs in the navigation, board gestures, the Ask-or-do bar and Draw.'
+covers: "The redesigned interface: design tokens, one icon set with a labels setting, five jobs in the navigation, board gestures, the Ask-or-do bar and Draw."
 ---
 
 # 30. Interface

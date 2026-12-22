@@ -1,5 +1,5 @@
 // Shared by the ink scenarios that work in every view: a small workspace, a pen, and what is stored in plain words.
-const { out: OUT, settle } = require('./pw.cjs');
+const { out: OUT, settle } = require('../pw.cjs');
 const fs = require('fs');
 const path = require('path');
 
@@ -8,7 +8,7 @@ const PIC =
 
 /* the built page, with the mock store in front of it */
 function pageOut() {
-  const page = fs.readFileSync(path.join(__dirname, '..', 'app', 'index.html'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'index.html'), 'utf8');
   fs.writeFileSync(OUT + '/index.html', page.replace('<script>', '<script src="mock.js"></script><script>'));
 }
 

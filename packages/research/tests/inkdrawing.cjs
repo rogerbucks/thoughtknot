@@ -1,7 +1,7 @@
 // A drawing as an element (spec/52): ink with a name, a purpose, a reason or a comment. Nothing asks for them. The
 // ink stays loose until one is given. Also the links that ink implies, and what Claude is told about ink.
 const { chromium, settle } = require('./pw.cjs');
-const { start, pageOut } = require('./ink-lib.cjs');
+const { start, pageOut } = require('./fixtures/ink-lib.cjs');
 
 (async () => {
   pageOut();

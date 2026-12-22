@@ -1,7 +1,7 @@
 // Ink in every view (spec/52): it holds on to words, items and places, so it stays right in another view. It can be
 // erased, picked and converted there. Links that ink implies are offered, and are only made when accepted.
 const { chromium, settle } = require('./pw.cjs');
-const { start, pageOut } = require('./ink-lib.cjs');
+const { start, pageOut } = require('./fixtures/ink-lib.cjs');
 
 (async () => {
   pageOut();
