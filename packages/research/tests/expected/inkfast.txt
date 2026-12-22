@@ -1,0 +1,17 @@
+desktop redrawn under the pen: saved 1 seen 1
+desktop the next stroke: saved 2 seen 2
+desktop five quick ones, not saved yet: seen 7
+desktop saved 7 seen 7
+desktop a save that fails: seen 8 saved 7
+desktop tried again: saved 8 seen 8
+desktop Done only puts the pen away: true
+desktop errors none
+phone redrawn under the pen: saved 1 seen 1
+phone the next stroke: saved 2 seen 2
+phone five quick ones, not saved yet: seen 7
+phone saved 7 seen 7
+phone a save that fails: seen 8 saved 7
+phone tried again: saved 8 seen 8
+a palm beside the pen: saved 9 whole true
+phone Done only puts the pen away: true
+phone errors none

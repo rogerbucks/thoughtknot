@@ -47,6 +47,7 @@ document.addEventListener('keydown',function(e){if(!(e.key==='ContextMenu'||(e.k
 /* long-press on touch: hold still about half a second (iOS Safari sends no contextmenu event) */
 (function(){var lp=null;
  document.addEventListener('pointerdown',function(e){if(e.pointerType!=='touch')return;var x=e.clientX,y=e.clientY,el=e.target;clearTimeout(lp&&lp.t);
+  if(!e.isPrimary){lp=null;return} /* a second finger: a pinch, not a long-press */
   lp={x:x,y:y,t:setTimeout(function(){lp=null;if(typeof CMP!=='undefined'&&CMP.long)return; /* a comment popup took this press */var t=ctxTarget(el,x,y);if(t&&ctxItems(t).length){S.ctxTouch=true;S.skipClick=true;S.dragging=false;ctxOpen(t)}},550)}},true);
  document.addEventListener('pointermove',function(e){if(lp&&Math.abs(e.clientX-lp.x)+Math.abs(e.clientY-lp.y)>10){clearTimeout(lp.t);lp=null}},true);
  ['pointerup','pointercancel'].forEach(function(n){document.addEventListener(n,function(){if(lp){clearTimeout(lp.t);lp=null}},true);

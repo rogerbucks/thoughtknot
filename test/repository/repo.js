@@ -18,11 +18,22 @@ const SKIP = new Set(['.claude', '.DS_Store', 'node_modules', '.git', '.venv', '
 /** Every file under a folder, as repo-relative paths. */
 export function walk(rel) {
   if (!exists(rel)) return [];
-  return readdirSync(path(rel)).flatMap((name) => {
-    if (SKIP.has(name)) return [];
-    const child = rel === '.' ? name : `${rel}/${name}`;
-    return statSync(path(child)).isDirectory() ? walk(child) : [child];
+  return readdirSync(path(rel), { withFileTypes: true }).flatMap((entry) => {
+    if (SKIP.has(entry.name)) return [];
+    const child = rel === '.' ? entry.name : `${rel}/${entry.name}`;
+    return isFolder(entry, child) ? walk(child) : [child];
   });
+}
+
+// The listing already says what each entry is. So a file another job renames meanwhile, such as a build's part file,
+// cannot fail the walk. Only a link is looked up, and one that leads nowhere counts as a file.
+function isFolder(entry, child) {
+  if (!entry.isSymbolicLink()) return entry.isDirectory();
+  try {
+    return statSync(path(child)).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 /** True when git would not ignore the file, so it can be committed. */

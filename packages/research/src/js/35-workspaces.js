@@ -23,9 +23,11 @@ function splitPlan(sel,cross){
  var crossing=inTopic('rels',tid).filter(function(r){return moved(r.from)!==moved(r.to)});
  crossing.forEach(function(r){var other=moved(r.from)?r.to:r.from;if((cross[r.id]||'bring')==='bring')add('items',byId('items',other))});
  var drop=[],patches=[];
+ /* a note shown on a moved page but kept on another one stays, so its place here goes */
+ Object.keys(move).forEach(function(x){var m=move[x];if(m.k==='lay'&&byId('els',m.o.item)&&!has('els',m.o.item)){delete move[x];drop.push(m)}});
  inTopic('rels',tid).forEach(function(r){if(moved(r.from)&&moved(r.to))add('rels',r);else if(moved(r.from)||moved(r.to))drop.push({k:'rels',o:r})});
  /* main board positions of moved items go too; positions in containers that stay are dropped */
- inTopic('lay',tid).forEach(function(l){if(!has('items',l.item)||has('lay',l.id))return;if(!l.container||l.container==='main')add('lay',l);else drop.push({k:'lay',o:l})});
+ inTopic('lay',tid).forEach(function(l){if(!moved(l.item)||has('lay',l.id))return;if(!l.container||l.container==='main')add('lay',l);else drop.push({k:'lay',o:l})});
  inTopic('els',tid).forEach(function(e){if(e.type==='link'&&!has('els',e.id)&&(moved(e.from)||moved(e.to))){if(moved(e.from)&&moved(e.to))add('els',e);else drop.push({k:'els',o:e})}});
  inTopic('cms',tid).forEach(function(cm){if(moved(cm.target)||has('pgs',cm.target)||has('cns',cm.target))add('cms',cm)});
  /* pages that stay stop showing containers that leave */
@@ -92,7 +94,7 @@ function splitDialog(){
   var parts=[['pgs','pages'],['cns','containers'],['items','elements'],['els','notes and canvas links'],['rels','relationships'],['lay','positions'],['cms','comments']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]});
   prev.replaceChildren.apply(prev,[h('p',{text:pl.moves.length?'Moves '+parts.join(', ')+'.':'Tick what to move.'}),
    pl.drop.length?h('p',{class:'mute',text:pl.drop.length+' link'+(pl.drop.length>1?'s':'')+' or position'+(pl.drop.length>1?'s':'')+' that would cross workspaces will be removed (Undo brings them back).'}):null,
-   pl.crossing.length?h('div',null,h('h4',{text:'Relationships that cross workspaces'}),pl.crossing.map(function(r){var a=itemById(r.from),b=itemById(r.to),sl=h('select',{'aria-label':'Decision'},h('option',{value:'bring',text:'Bring the other item along'}),h('option',{value:'drop',text:'Drop this relationship'}));sl.value=cross[r.id]||'bring';sl.addEventListener('change',function(){cross[r.id]=sl.value;preview()});return h('div',{class:'frow'},h('span',{text:(a?a.name:'?')+' '+(r.label||'relates to')+' '+(b?b.name:'?')}),sl)})):null].filter(Boolean))}
+   pl.crossing.length?h('div',null,h('h4',{text:'Relationships that cross workspaces'}),pl.crossing.map(function(r){var a=itemById(r.from),b=itemById(r.to),sl=h('select',{'aria-label':'Decision'},h('option',{value:'bring',text:'Bring the other item along'}),h('option',{value:'drop',text:'Drop this relationship'}));sl.value=cross[r.id]||'bring';sl.addEventListener('change',function(){cross[r.id]=sl.value;preview()});var say=(a?a.name:'?')+' '+(r.label||'relates to')+' '+(b?b.name:'?');talkSelect(sl,function(){return {key:'cross'+r.id,title:say,about:'This relationship would cross two workspaces',items:[a,b].filter(Boolean),details:['Why it was made: '+(r.why||'not given')].concat(ctxAllFacts([a,b]))}});return h('div',null,h('div',{class:'frow'},h('span',{text:say}),sl),ctxRow([a,b]))})):null].filter(Boolean))}
  groups.forEach(function(g){if(!g[2].length)return;box.append(h('h4',{text:g[0]}));g[2].forEach(function(o){var id='ws_'+g[1]+'_'+o.id,cb=h('input',{type:'checkbox',id:id});cb.addEventListener('change',preview);ticks[g[1]].push({id:o.id,cb:cb});box.append(h('label',{class:'chk',for:id},cb,g[3](o)||'(untitled)'))})});
  box.append(prev,h('div',{class:'frow'},h('button',{class:'btn',type:'button',onclick:function(){dlg.close()},text:'Cancel'}),h('button',{class:'btn primary',type:'button',onclick:guard(function(){
   var nm=name.value.trim();if(!nm)throw new Error('Give the new workspace a name.');

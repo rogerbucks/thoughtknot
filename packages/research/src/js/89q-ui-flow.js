@@ -269,9 +269,14 @@ function uiEdited(id, text, was) {
 /* a second finger while drawing pans the board: says so to the pen, which drops its stroke */
 function uiInkTwo(e) {
   if (!uiNew() || e.pointerType !== 'touch') return false;
+  /* the first finger down is on its own, whatever a busy page still remembers of the one before it */
+  if (e.isPrimary) UIB.pts.clear();
   if (UIB.pts.size) return true;
   UIB.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   return false;
+}
+function uiInkUp(e) {
+  UIB.pts.delete(e.pointerId);
 }
 (function () {
   var drawn = draw;

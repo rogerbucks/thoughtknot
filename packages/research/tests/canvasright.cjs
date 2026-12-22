@@ -95,6 +95,53 @@ const fs = require('fs');
   console.log('held on empty space, the tools open', await label());
   await p.keyboard.press('Escape');
 
+  // ---------- a pause before the drag ----------
+  const holdDrag = async (button, x, y, dx, dy) => {
+    await p.mouse.move(x, y);
+    await p.mouse.down({ button });
+    await p.waitForSelector('#tkRing');
+    await p.mouse.move(x + dx, y + dy, { steps: 6 });
+    await p.mouse.up({ button });
+    await settle(p);
+  };
+  await holdDrag('right', a0.x + 60, a0.y + 160, 120, 70);
+  a1 = await seen('a');
+  console.log(
+    'a drag after the menu has opened closes it and moves the canvas',
+    near(a1.x - a0.x, 120) && near(a1.y - a0.y, 70),
+    await menu(),
+  );
+  await right(a1.x + 60, a1.y + 160, -120, -70);
+  a0 = await seen('a');
+
+  // ---------- the main button held still ----------
+  const hold = async (x, y) => {
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.waitForSelector('#tkRing');
+    const name = await label();
+    await p.mouse.up();
+    await settle(p);
+    return name;
+  };
+  console.log('the main button held on a note opens its menu', await hold(a0.x + 60, a0.y + 20), await menu());
+  await p.keyboard.press('Escape');
+  await p.keyboard.press('Escape');
+  console.log('held on empty space, it opens the tools', await hold(a0.x + 60, a0.y + 160), await menu());
+  await p.keyboard.press('Escape');
+  console.log('and adds no note', before === (await store()), await p.$$eval('#view .drag.editing', (l) => l.length));
+  const far0 = await seen('far');
+  await holdDrag('left', far0.x + 60, far0.y + 20, 0, 60);
+  const far1 = await seen('far');
+  console.log('a drag after that menu moves the note', near(far1.y - far0.y, 60), await menu());
+  await p.evaluate((was) => {
+    __store.boardels = JSON.parse(was);
+    __emit('boardels');
+  }, before);
+  await p.keyboard.press('Escape');
+  await settle(p);
+  a0 = await seen('a');
+
   // ---------- a quick right click ----------
   // a quick click must leave no wait behind, or a menu would open later
   await p.evaluate(() => {
