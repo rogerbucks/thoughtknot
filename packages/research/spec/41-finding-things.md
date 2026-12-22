@@ -8,7 +8,7 @@ Someone new can find what a workspace holds, read it, and use it, without being 
 
 ## Document view
 
-Document shows a page from top to bottom, like a written document. It sits second in the view switch, after Canvas.
+Document shows a page from top to bottom, like a written document. It is one of the four quick views until others are used more (spec/43).
 
 - The page's name is the title. Each section is a heading, and so is each group on a canvas. A page with one canvas
   shows no heading for it.
