@@ -45,14 +45,14 @@ const fs = require('fs');
   );
   await settle(p);
 
+  // read in one step, so a redraw between finding a box and measuring it cannot give a wrong place
   const at = (id, dx, dy) =>
-    p.$eval(
-      `#view .drag[data-id="${id}"] rect`,
-      (g, d) => {
-        const r = g.getBoundingClientRect();
-        return { x: r.left + (d[0] < 0 ? r.width - d[0] : d[0]), y: r.top + (d[1] < 0 ? r.height - d[1] : d[1]) };
+    p.evaluate(
+      ([i, x, y]) => {
+        const r = document.querySelector(`#view .drag[data-id="${i}"] rect`).getBoundingClientRect();
+        return { x: r.left + (x < 0 ? r.width - x : x), y: r.top + (y < 0 ? r.height - y : y) };
       },
-      [dx, dy],
+      [id, dx, dy],
     );
   const picked = () =>
     p.evaluate(() => {
