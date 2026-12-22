@@ -216,7 +216,7 @@ function uiActs(id, c) {
     highlight: note
       ? uiAct(
           'highlighter',
-          'Highlight',
+          'Note colour',
           function () {
             uiMenuClose();
             uiNoteColour(id, 'hl');

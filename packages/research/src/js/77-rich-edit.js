@@ -16,7 +16,7 @@ var RICH_CSS='.rich-wrap{display:flex;flex-direction:column;height:100%;box-sizi
 (function(){var st=document.createElement('style');st.textContent=RICH_CSS;document.head.appendChild(st)})();
 /* board notes draw their Markdown as plain lines: no ** or # marks, bullets and table rows kept readable */
 var _richNoteG=noteG;
-noteG=function(b,cls){if(!b||!b.o||typeof b.o.text!=='string'||!/[*_`#>|[\]~\-+]|^\s*\d+[.)] /m.test(b.o.text))return _richNoteG.apply(this,arguments);
+noteG=function(b,cls){if(!b||!b.o||typeof b.o.text!=='string'||!/[*_`#>|[\]~\-+]|==|^\s*\d+[.)] /m.test(b.o.text))return _richNoteG.apply(this,arguments);
  var a=[].slice.call(arguments);a[0]=Object.assign({},b,{o:Object.assign({},b.o,{text:mdPlain(b.o.text)})});return _richNoteG.apply(this,a)};
 /* ---------- editing helpers ---------- */
 function richCell(ed){var sel=window.getSelection(),n=sel&&sel.anchorNode;if(!n)return null;var el=n.nodeType===1?n:n.parentNode,c=el&&el.closest&&el.closest('td,th');return c&&ed.contains(c)?c:null}

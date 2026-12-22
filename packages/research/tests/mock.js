@@ -598,7 +598,11 @@ try {
       window.__inkImages = (opts.images || []).map(function (b) {
         return b.type;
       });
-      var words = { B: ['Risk register', 'Controls', 'Owners'], T: ['Ask Alex'], L: ['feeds', 'checks'] },
+      var words = window.__inkWords || {
+          B: ['Risk register', 'Controls', 'Owners'],
+          T: ['Ask Alex'],
+          L: ['feeds', 'checks'],
+        },
         o = {};
       /Tags: ([^.]*)\./
         .exec(txt)[1]

@@ -1,0 +1,25 @@
+words: under "three suppliers" in Pick a supplier; ring "contract" in Sign the contract; mark "delivery time" in Train the team
+one word rubbed out: mark "time" in Train the team
+undone: mark "delivery time" in Train the team
+a narrow window, still under the words: true
+slides: 3 strokes, 0 dots
+two rows: one ring round Sign the contract and Train the team
+a click picks it: Convert: group these 2
+converted: a group of n1 and n2
+another view has dots: 3 strokes, 2 dots
+a press shows it here: 4 strokes, 0 dots
+line: a line from Move the data to Agree the budget; the head of a line
+picked: Convert: link "move the data" and "agree the budget"
+converted: n3 to n4
+picture: a place on Site plan
+on the canvas too: true
+a note deleted, its ink goes too: 2 then 0
+one Undo brings both back: 2
+table: ring "Pick a supplier Compare three" in Pick a supplier
+Kanban: a line from Call them to Visit the depot
+ink hidden: 0 strokes, 0 dots
+shown again: 1 strokes, 0 dots
+errors none
+phone: ring "contract" in Sign the contract
+a tap picks it, menu on screen: true
+errors none

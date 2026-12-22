@@ -8,7 +8,7 @@ function mdSafeUrl(u){u=String(u||'').trim();return MD_SAFE_URL.test(u)?u:''}
 function mdEl(tag,kids,attrs){var e=document.createElement(tag);if(attrs)Object.keys(attrs).forEach(function(k){if(attrs[k]!=null)e.setAttribute(k,attrs[k])});
  (kids||[]).forEach(function(k){if(k!=null)e.append(k)});return e}
 /* ---------- inline: escapes, code, strong, em, strike, links, bare URLs ---------- */
-var MD_PUNCT='\\`*_{}[]()#+-.!|~>';
+var MD_PUNCT='\\`*_{}[]()#+-.!|~>=';
 function mdInline(t){var out=[],buf='',i=0;t=String(t||'');
  function flush(){if(buf){out.push(document.createTextNode(buf));buf=''}}
  function closeAt(mark,from){var j=t.indexOf(mark,from);while(j>0&&t[j-1]==='\\')j=t.indexOf(mark,j+1);return j}
@@ -18,6 +18,9 @@ function mdInline(t){var out=[],buf='',i=0;t=String(t||'');
   if(c==='`'&&(m=/^(`+)([^]*?[^`])\1(?!`)/.exec(r))){flush();out.push(mdEl('code',[m[2].replace(/^ (.*) $/,'$1')]));i+=m[0].length;continue}
   if((r.slice(0,2)==='**'||r.slice(0,2)==='~~')&&r.length>4&&!/\s/.test(r[2])){var mk=r.slice(0,2),j=closeAt(mk,i+3);
    if(j>0&&!/\s/.test(t[j-1])){flush();out.push(mdEl(mk==='**'?'strong':'del',mdInline(t.slice(i+2,j))));i=j+2;continue}}
+  /* ==marked== as in Obsidian, never inside a word, so a comparison such as a==b stays as it is */
+  if(r.slice(0,2)==='=='&&r.length>4&&!/[\s=]/.test(r[2])&&!/[A-Za-z0-9=]/.test(t[i-1]||'')){var e2=closeAt('==',i+3);
+   if(e2>0&&!/\s/.test(t[e2-1])&&!/[A-Za-z0-9=]/.test(t[e2+2]||'')){flush();out.push(mdEl('mark',mdInline(t.slice(i+2,e2))));i=e2+2;continue}}
   if((c==='*'||(c==='_'&&!/[A-Za-z0-9]/.test(t[i-1]||'')))&&r.length>2&&!/[\s*_]/.test(r[1])){var k=i+1;
    while((k=closeAt(c,k+1))>0&&(/\s/.test(t[k-1])||t[k+1]===c||(c==='_'&&/[A-Za-z0-9]/.test(t[k+1]||''))));
    if(k>0){flush();out.push(mdEl('em',mdInline(t.slice(i+1,k))));i=k+1;continue}}
@@ -64,7 +67,7 @@ function mdBlocks(lines){var out=[],i=0,para=[];
  flush();return out}
 function mdDom(md){var f=document.createDocumentFragment();mdBlocks(String(md||'').replace(/\r\n?/g,'\n').split('\n')).forEach(function(b){f.append(b)});return f}
 /* ---------- DOM back to Markdown ---------- */
-function mdEsc(t,cell){t=t.replace(/\u00a0/g,' ').replace(/([\\`*[\]])/g,'\\$1').replace(/~~/g,'\\~\\~')
+function mdEsc(t,cell){t=t.replace(/\u00a0/g,' ').replace(/([\\`*[\]])/g,'\\$1').replace(/~~/g,'\\~\\~').replace(/(^|[^A-Za-z0-9=])==(?=[^\s=])/g,'$1\\=\\=')
   .replace(/(^|[^A-Za-z0-9])_|_(?=[^A-Za-z0-9]|$)/g,function(m){return m.length>1?m[0]+'\\_':'\\_'});
  return cell?t.replace(/\|/g,'\\|'):t}
 function mdLineStart(t){return t.replace(/(^|\n)( {0,3})(#{1,6} |>|[-+] |\d{1,9}([.)]) |```|([-*_])( *\5){2,} *(?=\n|$))/g,function(m,a,sp,mk){
@@ -78,6 +81,7 @@ function mdInlineNode(n,cell){if(n.nodeType===3)return mdEsc(n.nodeValue,cell);i
  inner=mdInlineOf(n,cell);
  if(tg==='STRONG'||tg==='B')return mdWrap('**',inner);
  if(tg==='EM'||tg==='I')return mdWrap('*',inner);
+ if(tg==='MARK')return mdWrap('==',inner);
  if(tg==='DEL'||tg==='S'||tg==='STRIKE')return mdWrap('~~',inner);
  if(tg==='A'){var u=mdSafeUrl(n.getAttribute('data-href'));if(!u)return inner;return n.textContent===u?u:'['+inner+']('+u+')'}
  return inner}
