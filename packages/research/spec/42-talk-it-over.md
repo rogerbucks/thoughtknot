@@ -17,7 +17,7 @@ fits, "Discuss" opens a conversation with Claude about the choice, which ends wi
 ## The context
 
 1. **The items.** Each item shows its name, status, kind, code, owner and version. Below that come its definition or
-   note, and its links. "and 2 more" opens the rest in place.
+   note, and all its links.
 2. **Why it is suggested.** Every suggestion gives its reason, or says that none was given.
 3. **One card for suggested links.** Every screen that suggests a link uses the same card. It shows both items, the reason
    and the answers. It can also quote words from both, say how sure Claude is and where each item sits. It can say what

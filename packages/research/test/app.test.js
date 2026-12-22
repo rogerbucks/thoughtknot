@@ -391,6 +391,7 @@ test('nothing is held back: no "show more" button, no "and N more", and no list 
       /\.slice\(0, ?(?:[1-9]\d+|[4-9]|[A-Z][A-Z_]+)\) ?\.map\(function ?\(\w+(?:, ?\w+)?\) ?\{ ?return h\(/,
       'a list cut short in silence',
     ],
+    [/\b(?:ctxRow|ctxList|growList|capRows|fullList)\((?:[^()]|\([^()]*\))*?\.slice\(0/, 'a list cut short in silence'],
   ];
   const found = [];
   for (const f of readdirSync(join(HERE, 'src/js')).filter((f) => !WAITING.includes(f))) {

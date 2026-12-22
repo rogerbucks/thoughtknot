@@ -6,3 +6,5 @@
 .tk-palist .tk-palitem{flex-shrink:0}
 .tk-palist .tk-palask{position:sticky;bottom:0;background:var(--tk-surface)}
 .tk-palist .tk-palask[aria-selected="true"]{background:var(--tk-sel)}
+.ctx-row.fulllist{max-height:420px}
+.ctx-item .fulllist{max-height:120px}
