@@ -1,0 +1,5 @@
+kanban saved Parts and rows / Tables | stage Backlog
+undo Parts / Tables
+escape Parts / Tables | moved false
+dragged Parts / Tables | box open false
+errors none

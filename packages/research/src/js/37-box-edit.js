@@ -227,10 +227,11 @@ function listView(c,its,ns){var rows=orderRows(c,its.concat(ns||[])),ul=h('ul',{
  return h('div',null,ul,viewFoot(c))}
 /* Kanban: drag a card to another column to change its stage */
 function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(function(card){
- card.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;e.preventDefault();card.setPointerCapture(e.pointerId);var x0=e.clientX,y0=e.clientY,over=null;card.classList.add('kdrag');
+ card.addEventListener('pointerdown',function(e){if(e.target.closest('button,.edBox'))return;var tap=e.target.closest('.edLine');e.preventDefault();card.setPointerCapture(e.pointerId);var x0=e.clientX,y0=e.clientY,over=null;card.classList.add('kdrag');
   function col(ev){var el=document.elementFromPoint(ev.clientX,ev.clientY);return el&&el.closest('.kcol')}
   function mv(ev){card.style.transform='translate('+(ev.clientX-x0)+'px,'+(ev.clientY-y0)+'px)';var k=col(ev);if(over&&over!==k)over.classList.remove('kover');over=k;if(k)k.classList.add('kover');dragHint(ev,'card')}
   function up(ev){card.removeEventListener('pointermove',mv);card.removeEventListener('pointerup',up);card.removeEventListener('pointercancel',up);dragHint(null);card.classList.remove('kdrag');card.style.transform='';if(over)over.classList.remove('kover');
+   if(tap&&ev.type==='pointerup'&&Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<=3){tap.click();return}
    var k=ev.type==='pointerup'&&col(ev),st=k&&k.getAttribute('data-stage'),id=card.getAttribute('data-id'),p=P.find(function(x){return x.id===id});
    if(!p||!st)return;var cid=root.getAttribute('data-cid'),bf=kbDropBefore(k,card,ev.clientY);
    if(cid){if(st!==(p.stage||'Backlog')||bf!==kbNextOf(cid,id))kbMove(cid,id,bf,st).catch(handleErr);return}

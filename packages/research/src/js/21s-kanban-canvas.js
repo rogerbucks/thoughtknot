@@ -118,18 +118,19 @@ function kbcCard(pg, p, at) {
       style: 'left:' + at.x + 'px;top:' + at.y + 'px',
     },
     h('div', { class: 'small mute', text: (p.stage || 'Backlog') + ' \u00b7 ' + (p.pri || 'Medium') }),
-    h('p', { text: p.action }),
+    h('p', null, edField('plans', p, 'action', 'Card')),
   );
   var why = kbReason(p);
   if (why) card.append(h('p', { class: 'small kwhy', text: why }));
   card.addEventListener('keydown', function (e) {
     var d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!d) return;
+    if (!d || e.target.closest('.edBox')) return;
     e.preventDefault();
     kbcSave(pg, p.id, at.x + d[0] * KBC.step, at.y + d[1] * KBC.step).catch(handleErr);
   });
   card.addEventListener('pointerdown', function (e) {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.target.closest('.edBox')) return;
+    var tap = e.target.closest('.edLine');
     e.preventDefault();
     card.setPointerCapture(e.pointerId);
     var x0 = e.clientX,
@@ -146,6 +147,7 @@ function kbcCard(pg, p, at) {
         dy = ev.clientY - y0;
       if (ev.type === 'pointerup' && Math.abs(dx) + Math.abs(dy) > 3)
         kbcSave(pg, p.id, at.x + dx, at.y + dy).catch(handleErr);
+      else if (tap && ev.type === 'pointerup') tap.click();
     }
     card.addEventListener('pointermove', mv);
     card.addEventListener('pointerup', up);

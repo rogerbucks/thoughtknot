@@ -75,6 +75,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   clicking away saves, and Escape puts the words back. The ⋯ beside it opens the details for everything else.
 - **Outline editing.** Page, section, item and note lines edit in place. An item with a card body has a ▸ that shows
   its headings. Show everything lists every block, and heading and text blocks edit in place too.
+- **Kanban editing.** A Kanban card's words edit in place, in the Kanban view and on the canvas. A drag that starts
+  on the words still moves the card.
 - **Tables as text.** A table copies out as Markdown or CSV. Rows paste in from either, or from a spreadsheet. The
   first pasted line names the columns: a name that matches a column fills it, and a new name adds a column. A paste
   is one change with Undo. A CSV cell never starts a spreadsheet formula.

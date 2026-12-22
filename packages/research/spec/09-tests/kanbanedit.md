@@ -1,0 +1,5 @@
+- in the Kanban view, a click on a card's words edits them, Enter saves, and the stage stays
+- Undo puts the words back
+- on the canvas, a click edits, arrow keys type rather than move the card, and Escape keeps the old words
+- a drag that starts on the words still moves the card, and edits nothing
+- no page errors.

@@ -84,6 +84,20 @@ function edEdit(o) {
   });
   return shown;
 }
+/* one field of a record as an editable line */
+function edField(c, r, field, label, multi) {
+  return edEdit({
+    key: c + ':' + r.id + ':' + field,
+    label: label,
+    text: String(r[field] || ''),
+    multi: multi,
+    save: function (v) {
+      var f = {};
+      f[field] = v;
+      return edSave(c, r.id, f, 'Edited ' + label.toLowerCase());
+    },
+  });
+}
 /* the ⋯ button: the note's details panel where that exists, else the edit form */
 function edMore(id, c, label) {
   return h('button', {
