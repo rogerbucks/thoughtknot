@@ -158,7 +158,7 @@ The owner asked for this on 20 Dec 2026. Spec 27 holds the design.
 - Creative lenses (inversion, pre-mortem, another field and more) give proposals the owner accepts or turns down.
 - Links that might open new research areas: separate clusters that share words, and shared neighbours with no link.
 
-Next: bridges across the owner's workspaces; confidence and shaken marks on board notes.
+Bridges across the owner's workspaces, and confidence and shaken marks on board notes, are built (spec/27).
 
 ### Getting started with a sample workspace (built)
 
