@@ -7,7 +7,7 @@ requires-python = ">=3.12"
 # Pinned exactly, as the JavaScript side is; each is needed only by the functions that use it.
 # A plain install reads, checks, joins and fills hashes with no engine (req:14.no-engine-install).
 dependencies = [
-    "pyyaml==6.0.4",
+    "pyyaml==6.0.5",
     "lxml==6.2.1",
     "rfc8785==0.1.4",
 ]
@@ -39,7 +39,7 @@ default-groups = ["dev", "reference"]
 
 [dependency-groups]
 # Ruff checks the library against PEP 8 and formats it (CONTRIBUTING.md). Pinned, as every tool is.
-dev = ["ruff==0.17.6"]
+dev = ["ruff==0.17.7"]
 # The reference engine the tests prove the reader against (req:17.engine-agreement), a test
 # dependency only; CI's python-no-engine job runs without it.
 reference = ["grafeo==0.6.3"]
