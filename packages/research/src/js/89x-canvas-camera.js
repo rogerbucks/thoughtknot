@@ -214,6 +214,7 @@ function cvPinch(e) {
 
 /* ---------- Space or the middle button and a drag ---------- */
 function cvHandDown(e) {
+  CVC.middle = false;
   var svg = e.target.closest && e.target.closest('svg.board');
   if (!uiNew() || !svg || e.pointerType === 'touch' || S.endEdit) return;
   if (e.button !== 1 && !(e.button === 0 && UIB.space)) return;
@@ -223,8 +224,10 @@ function cvHandDown(e) {
   uiMenuClose();
   g.cam = uiCamStart(g, [{ x: e.clientX, y: e.clientY }]);
   if (!g.cam) return;
+  /* this also keeps Windows from starting its own scrolling */
   e.preventDefault();
   e.stopPropagation();
+  CVC.middle = e.button === 1;
   wrap.classList.add('panning');
   var move = function (ev) {
       if (ev.pointerId === id) uiCamMove(g, [{ x: ev.clientX, y: ev.clientY }]);
@@ -343,16 +346,7 @@ function cvZoomKey(e, c) {
   /* a press ends a zoom that is still settling, so it lands on the canvas as drawn */
   window.addEventListener('pointerdown', cvWheelEnd, true);
   window.addEventListener('pointerdown', cvHandDown, true);
-  /* A middle press moves the canvas and does nothing else. Windows would start its own scrolling, and Linux would paste
-     the last selected text. */
-  window.addEventListener(
-    'mousedown',
-    function (e) {
-      CVC.middle = e.button === 1 && uiNew() && !!e.target.closest && !!e.target.closest('svg.board');
-      if (CVC.middle) e.preventDefault();
-    },
-    true,
-  );
+  /* Linux pastes the last selected text after a middle press, which here only moves the canvas */
   window.addEventListener(
     'keydown',
     function () {
