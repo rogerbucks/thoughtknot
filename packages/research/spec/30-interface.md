@@ -83,7 +83,8 @@ The app has five jobs. Every other view is reached through search, the command p
 - More views: Orphans, Methods, Evidence, Theses, Blind spots and App docs.
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
-**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), the five jobs and Settings.
+**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
+([41](41-finding-things.md)), the five jobs and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the view switch (Canvas, Document, Outline, Slides), the share pill and Share.
 
@@ -226,8 +227,8 @@ also works. The order is kept per person on each device.
 **Desktop dock.** Pointer, Note, Draw, Image, Connect and Tools float at the bottom centre, with zoom (−, the size, +) in
 the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
 
-**Shortcuts,** named in tooltips: V Pointer, N Note, P Draw, I Image, L Connect, T Tools, Delete, Ctrl+K or ⌘K Search or
-command, Ctrl+Z or ⌘Z Undo.
+**Shortcuts** are named in tooltips. On a canvas: V Pointer, N Note, P Draw, I Image, L Connect, T Tools
+and Delete. Anywhere: B Pages and elements, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture

@@ -1,5 +1,5 @@
 /* ---------- minimap and tidy-up ---------- */
-function boardBoxes(c){var out=[];itemsIn(c).forEach(function(i){out.push(boxOf(i.id,c))});EL.forEach(function(e){if(e.type==='note'&&inC(e,c))out.push(boxOf(e.id,c))});return out}
+function boardBoxes(c){var out=[];itemsIn(c).forEach(function(i){out.push(boxOf(i.id,c))});EL.forEach(function(e){if(noteOn(e,c))out.push(boxOf(e.id,c))});return out}
 function miniMap(wrap,svg,c){
  var W=+svg.getAttribute('width'),H=+svg.getAttribute('height'),MW=170,k=MW/W,MH=Math.max(40,Math.round(H*k));
  var vp=s('rect',{class:'mmvp',x:0,y:0,width:10,height:10,rx:2});
@@ -45,6 +45,6 @@ function tidy(c){
  var jobs=sel.map(function(b){var p=pos[b.o.id];return moveBox(b.o.id,b.kind,p.x,p.y,c)});
  return Promise.all(jobs).then(function(){S.multi=[];toastUndo('Tidied '+sel.length+' boxes as a '+shape+' picture.'+(sel.length>9?' That is more than 9 for one picture: consider splitting it onto another page.':''),undoTidy);bev('You tidied '+sel.length+' boxes on the canvas')});
 }
-function moveBox(id,kind,x,y,c){x=Math.round(x);y=Math.round(y);if(kind==='item')return saveItemLay(id,c,{x:x,y:y});return patch('boardels',id,{x:x,y:y})}
+function moveBox(id,kind,x,y,c){x=Math.round(x);y=Math.round(y);if(kind==='item'||noteAway(id,c))return saveItemLay(id,c,{x:x,y:y});return patch('boardels',id,{x:x,y:y})}
 function undoTidy(){var u=S.undo;if(!u)return;S.undo=null;return Promise.all(u.prev.map(function(p){return moveBox(p[0],p[1],p[2],p[3],u.c)})).then(function(){toast('Tidy undone.')})}
 function tidyBar(c){var m=S.multi.length>1;return [h('button',{class:'btn',type:'button',disabled:!m,title:m?'':'Shift-click two or more boxes first',onclick:function(){groupSel(c)},text:'Group'+(m?' ('+S.multi.length+')':'')}),h('button',{class:'btn',type:'button',onclick:guard(function(){return tidy(c)}),text:m?'Tidy ('+S.multi.length+')':'Tidy up'}),]}

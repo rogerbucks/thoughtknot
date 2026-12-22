@@ -18,7 +18,7 @@ Tools is expanded true
 strip {"rows":2,"first":"Undo","nearTools":true,"chips":true}
 with labels, the rest scrolls sideways true
 messages never cover the strip or the bottom bar true
-Reorder saves the order on this device table image
+Reorder saves the order on this device browse table
 swipe down from the top opens search true
 drag around a note lassoes it n1
 no sideways scroll true

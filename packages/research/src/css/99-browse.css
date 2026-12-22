@@ -1,0 +1,271 @@
+/* Browse: pages and elements down the left side, or over the lower part of a phone's screen (89zb-89zd) */
+#tkSide {
+  position: fixed;
+  z-index: 39;
+  left: 68px;
+  top: 56px;
+  bottom: 0;
+  width: 288px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0 0;
+  background: var(--tk-surface);
+  border-right: 1px solid var(--tk-border);
+  font: var(--tk-t2) var(--tk-font);
+  color: var(--tk-ink);
+  outline: none;
+}
+body.tk-labels:not(.tk-phone) #tkSide {
+  left: 232px;
+}
+body.ui2.tk-browse:not(.tk-phone) > main {
+  padding-left: 372px;
+}
+body.ui2.tk-browse.tk-labels:not(.tk-phone) > main {
+  padding-left: 536px;
+}
+body.ui2.tk-browse.tk-board:not(.tk-phone) > main {
+  padding-left: 356px;
+}
+body.ui2.tk-browse.tk-board.tk-labels:not(.tk-phone) > main {
+  padding-left: 520px;
+}
+body.ui2.tk-browse:not(.tk-phone) :is(#tkSign, #toast) {
+  left: calc(50% + 178px);
+}
+body.ui2.tk-browse:not(.tk-phone) #tkDock {
+  left: 372px;
+  transform: none;
+}
+body.ui2.tk-browse.tk-labels:not(.tk-phone) #tkDock {
+  left: 536px;
+}
+/* no room for both in one line */
+@media (max-width: 1180px) {
+  body.ui2.tk-browse:not(.tk-phone) #tkZoom {
+    bottom: 84px;
+  }
+}
+body.tk-phone #tkSide {
+  z-index: 42;
+  left: 0;
+  right: 0;
+  top: auto;
+  bottom: calc(68px + env(safe-area-inset-bottom));
+  width: auto;
+  height: 55dvh;
+  border-right: 0;
+  border-top: 1px solid var(--tk-border);
+  border-radius: var(--tk-r-sheet) var(--tk-r-sheet) 0 0;
+  box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
+}
+#tkSide .tk-ic {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+#tkSide .tk-lab {
+  display: none;
+}
+.tk-brtop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 16px;
+}
+.tk-brtop h2 {
+  font: 600 var(--tk-t3) var(--tk-font);
+  margin: 0;
+}
+#tkSide .tk-palq {
+  margin: 0 12px;
+}
+#tkSide .tk-palq input {
+  min-width: 0;
+  min-height: 36px;
+  font-size: var(--tk-t2);
+  color: var(--tk-ink);
+}
+.tk-brhint {
+  margin: 0;
+  padding: 0 16px;
+  color: var(--tk-mute);
+  font-size: var(--tk-t1);
+  line-height: 1.4;
+}
+.tk-brhint:empty {
+  display: none;
+}
+.tk-brlist {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 16px;
+}
+.tk-brlist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tk-brhead {
+  display: flex;
+  align-items: center;
+  margin-top: 8px;
+}
+.tk-brhead h3 {
+  flex: 1;
+  margin: 0;
+}
+.tk-brhead h3 button {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  padding: 0 4px;
+  font: 600 var(--tk-t2) var(--tk-font);
+  color: var(--tk-ink);
+  cursor: pointer;
+  text-align: left;
+}
+.tk-brcount {
+  color: var(--tk-mute);
+  font-weight: 400;
+  margin-left: 4px;
+}
+:is(.tk-brhead, .tk-brrow) button[aria-expanded='false'] .tk-ic {
+  transform: rotate(-90deg);
+}
+.tk-brrow {
+  display: flex;
+  align-items: center;
+  border-radius: var(--tk-r-ctl);
+  padding-left: calc(var(--d) * 16px);
+}
+.tk-brrow:hover {
+  background: var(--tk-sunken);
+}
+.tk-brflat .tk-brrow {
+  padding-left: 0;
+}
+.tk-brarrow {
+  flex: none;
+  width: 24px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--tk-mute);
+  cursor: pointer;
+}
+span.tk-brarrow {
+  cursor: default;
+}
+.tk-brname {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  border: 0;
+  background: none;
+  padding: 4px;
+  text-align: left;
+  font: var(--tk-t2)/1.35 var(--tk-font);
+  color: var(--tk-ink);
+  cursor: pointer;
+  border-radius: var(--tk-r-ctl);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-brname[aria-current='page'] {
+  background: var(--tk-sel);
+  color: var(--tk-seltext);
+  font-weight: 600;
+}
+.tk-brname[data-drag] {
+  cursor: grab;
+}
+.tk-brt {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.tk-brsub {
+  display: block;
+  font-size: var(--tk-t1);
+  color: var(--tk-mute);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tk-bradd,
+.tk-brhere {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  border-radius: var(--tk-r-ctl);
+  color: var(--tk-accent);
+}
+.tk-bradd {
+  cursor: pointer;
+}
+.tk-bradd:hover {
+  background: var(--tk-sel);
+}
+.tk-brhere {
+  color: var(--tk-mute);
+}
+body.tk-phone :is(.tk-bradd, .tk-brhere, .tk-brarrow) {
+  width: 44px;
+  height: 44px;
+}
+body.tk-phone :is(.tk-brname, .tk-brhead h3 button) {
+  min-height: 44px;
+}
+.tk-brmore {
+  border: 0;
+  background: none;
+  min-height: 36px;
+  padding: 0 28px;
+  font: 600 var(--tk-t1) var(--tk-font);
+  color: var(--tk-accent);
+  cursor: pointer;
+}
+#tkBrGhost {
+  position: fixed;
+  z-index: 130;
+  transform: translate(-50%, -50%);
+  max-width: 220px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 2px dashed var(--tk-border);
+  background: var(--tk-surface);
+  color: var(--tk-ink);
+  font: 500 var(--tk-t2)/1.35 var(--tk-font);
+  pointer-events: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  opacity: 0.8;
+}
+#tkBrGhost.on {
+  border: 2px solid var(--tk-accent);
+  opacity: 1;
+}
+body.tk-brdrag,
+body.tk-brdrag * {
+  cursor: grabbing !important;
+  user-select: none;
+}
