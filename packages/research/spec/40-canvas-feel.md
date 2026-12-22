@@ -125,8 +125,8 @@ The canvas has no edge. A box can sit left of or above the first corner, and the
   view. When every place in view is taken, it goes a little beside the middle, on top.
 - **A note can be dragged from the button.** It opens where it is dropped. Escape, or a drop outside the canvas, adds
   nothing.
-- **A click on empty canvas adds nothing.** It only clears what is selected. The owner chose this for the mouse. On a
-  phone a tap still adds a note ([30](30-interface.md)).
+- **A click on empty canvas adds nothing.** It only clears what is selected. A tap on a phone does the
+  same. There, Note comes first in Tools, and is in the ring a long press opens.
 - **A new note opens for typing at once.** It waits for no save. It is saved with its words when the typing ends, as one
   change with one Undo. A note left without a word is never saved.
 - **A save that fails gives the words back.** A window shows them, with Save again.

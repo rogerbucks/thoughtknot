@@ -114,7 +114,7 @@ function obSteps(t) {
     {
       id: 'note',
       text: 'Add a note',
-      hint: touch ? 'Tap an empty place on a canvas, then type.' : 'Press Note in the bar under a canvas, then type.',
+      hint: (touch ? 'Open Tools and tap Note' : 'Press Note in the bar under a canvas') + ', then type.',
       done: obAdded(t, 'note'),
       run: obOnCanvas(t),
     },

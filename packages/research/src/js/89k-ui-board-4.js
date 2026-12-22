@@ -118,7 +118,7 @@ function uiDock() {
 /* ---------- the gesture guide: shown once on first use, and again from ? ---------- */
 function uiGuide() {
   var rows = [
-    ['Tap empty space', 'New note there'],
+    ['Note, in Tools', 'New note in the middle of the view'],
     ['Tap a note', 'Its menu'],
     ['Drag a selected note\u2019s dot', 'Link it to another note'],
     ['Drag on empty space', 'Move the canvas'],
@@ -289,10 +289,7 @@ function uiGUp(g, e) {
     S.from = '';
     if (S.connect) S.connect = false;
     render();
-    return;
   }
-  var q = svgPt(g.svg, e);
-  uiNewNote(g.svg.__c, q.x, q.y);
 }
 /* mouse and pen: a click on empty space with nothing selected does nothing, and goes no further (spec/40) */
 function uiGClick(g, e) {

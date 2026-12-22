@@ -202,9 +202,14 @@ const fs = require('fs');
   // ---------- phone ----------
   ({ ctx, p } = await start({ width: 390, height: 844 }, true));
   q = await spot(p, 60, 250);
+  const nPhone = (await notes(p)).length;
   await p.touchscreen.tap(q.x, q.y);
   await settle(p);
-  console.log('phone: a tap opens a note for typing', await typing(p));
+  console.log('phone: a tap on empty canvas adds nothing', !(await typing(p)), (await notes(p)).length === nPhone);
+  await p.tap('#tkToolsBtn');
+  await p.tap('#tkStrip [aria-label="Note"]');
+  await settle(p);
+  console.log('phone: Note in Tools opens one for typing', await typing(p));
   await p.keyboard.type('From the phone');
   await p.evaluate(() => document.activeElement.blur());
   await saved(p, 'From the phone');

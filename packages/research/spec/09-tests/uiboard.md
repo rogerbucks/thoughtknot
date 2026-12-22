@@ -1,5 +1,5 @@
 - On a phone the old board toolbars give way to gestures, the bottom bar and Tools
-- A tap on empty space adds a note there, ready to type, and Undo removes it
+- Note in Tools adds a note, ready to type, and Undo removes it
 - A tap on a note opens its menu; Highlight fills the note; More opens the action strip
 - Delete never asks, takes the note's links too, and Undo brings both back
 - A long-press opens the tool ring on empty space and the note ring on a note; the ring stays on screen

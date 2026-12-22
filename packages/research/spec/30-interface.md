@@ -134,8 +134,7 @@ the board scrolls inside. Containers on a board show their content, never their 
 
 | Gesture                                 | Result                                                                                          |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| Tap empty space                         | A new note at that point, ready to type. Message: "New note added · Undo"                       |
-| Tap empty space with something selected | Clears the selection                                                                            |
+| Tap empty space                         | Clears the selection, and adds nothing                                                          |
 | Tap a note                              | Selects it and opens the element menu                                                           |
 | Drag a selected note's link dot         | Draws a link to another note. On empty space, or with a tap on the dot, a new linked note opens |
 | Drag on empty space                     | Moves the board, also from Fit                                                                  |
@@ -192,10 +191,10 @@ Every state has a visible way out, and leaving one never loses work.
 
 1. **A mode says it is on.** On a phone, a sign above the bottom bar names Pan, Lasso, linking or the notes picked, with
    Done, Cancel, Group or Clear. A computer shows it only when several boxes are picked.
-2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does not add a note as well.
+2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does nothing else.
 3. **Leaving a board tidies up.** The note being typed is saved. Menus, rings, strips and sheets close. Linking, picks and
    Draw turn off, and so do Pan and Lasso on a phone.
-4. **An empty new note is not kept.** A note made by a tap and left without a word goes again.
+4. **An empty new note is not kept.** A note left without a word goes again.
 5. **Someone else deletes the note.** Its menu closes. If it was being typed in, the words go into a new note, and a
    message says so.
 6. **Typing at a readable size.** On a phone, a note on a board drawn small comes up to reading size while it is edited.
@@ -213,7 +212,7 @@ Every state has a visible way out, and leaving one never loses work.
 Tools is a grey wrench icon, never a coloured plus. It opens every tool in the context strip, and a second press closes
 it.
 
-**Tools, in their default order:** Image, Table, Draw, Pan, Lasso, Group, Tidy up, Fit, Export, Voice, Connect,
+**Tools, in their default order:** Note, Image, Table, Draw, Pan, Lasso, Group, Tidy up, Fit, Export, Voice, Connect,
 Comment and Ask Claude. The last chip is Reorder.
 
 Away from a board, Tools offers only what works there: Table, Export, Voice and Ask Claude.

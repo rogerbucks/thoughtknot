@@ -98,9 +98,10 @@ const fs = require('fs');
   );
   let bd = await board(p);
   const n0 = await notes(p);
-  await p.touchscreen.tap(bd.left + 260, bd.top + 120);
+  await p.tap('#tkToolsBtn');
+  await p.tap('#tkStrip [aria-label="Note"]');
   await p.waitForSelector('#view .drag.editing');
-  console.log('tap on empty space adds a note there', await p.$$eval('#view .drag.editing', (x) => x.length));
+  console.log('Note in Tools adds a note', await p.$$eval('#view .drag.editing', (x) => x.length));
   await p.waitForSelector('#view textarea, #view [contenteditable="true"]');
   console.log('ready to type', true);
   await p.keyboard.type('An idea');
@@ -210,7 +211,7 @@ const fs = require('fs');
     'Reorder saves the order on this device',
     await p.evaluate(() =>
       JSON.parse(localStorage.getItem('rb.toolorder.u1') || localStorage.getItem('rb.toolorder.me'))
-        .slice(0, 2)
+        .slice(0, 3)
         .join(' '),
     ),
   );
