@@ -1,5 +1,5 @@
 /* Photos and files in a note (spec/47). A picture is kept as pictures on a canvas are (42). A document the Reader can
-   open is added to the Reader once, and the note points at it, so its text is kept and searched in one place. */
+   open is added there once, and the note points at it. So its text is kept and searched in one place. */
 var PZF = { max: 10, warned: 0 };
 LONG_FIELDS.svg = 1;
 
@@ -242,7 +242,7 @@ function pzMark(b) {
   if (!list.length) return null;
   var g = s(
     'g',
-    { class: 'tk-pzmark', transform: 'translate(8 ' + (b.h - 9) + ')' },
+    { class: 'tk-pzmark', transform: 'translate(' + (b.w - list.length * 18 - 14) + ' ' + (b.h - 9) + ')' },
     s(
       'title',
       null,

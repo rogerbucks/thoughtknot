@@ -2,14 +2,14 @@
 const { chromium, out: OUT, loaded, settle } = require('../pw.cjs');
 const fs = require('fs');
 const path = require('path');
-module.exports = async function noteKit() {
+module.exports = async function noteKit(launch = {}) {
   fs.writeFileSync(
     OUT + '/index.html',
     fs
       .readFileSync(path.join(__dirname, '..', '..', 'app', 'index.html'), 'utf8')
       .replace('<script>', '<script src="mock.js"></script><script>'),
   );
-  const b = await chromium.launch({ executablePath: process.env.CHROME || undefined });
+  const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, ...launch });
   const errs = [];
   /** A page with the note open on its canvas. o: {touch, init: [function, argument]}. The clock stands still once
    * __at(seconds) sets it, so every time shown is exact. */

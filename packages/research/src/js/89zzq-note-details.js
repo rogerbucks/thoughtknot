@@ -9,7 +9,7 @@ function pzMeta(b) {
 /* a short print of what the piece says, so its details can tell that it changed since */
 function pzPrint(b) {
   var k = Object.assign({}, b);
-  ['id', 'm', 'cue', 'ok', 'by', 'sum', 'secs', 'alt'].forEach(function (x) {
+  ['id', 'm', 'cue', 'ok', 'by', 'sum', 'secs', 'alt', 'a', 'view'].forEach(function (x) {
     delete k[x];
   });
   return trHash(JSON.stringify(k));

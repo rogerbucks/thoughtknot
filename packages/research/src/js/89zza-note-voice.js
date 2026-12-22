@@ -1,6 +1,6 @@
 /* Talking into a note (spec/47). Words arrive as text, a phrase at a time, and each phrase keeps when it was said. A
    piece added meanwhile keeps the time too. The words come from the device's own dictation, so they start as not
-   checked. No sound is kept here. */
+   checked. The sound itself is kept only when the person turns that on (89zzs). */
 var VO = {
   id: '',
   bid: '',
@@ -24,6 +24,7 @@ cardKind('voice', {
     if (!Array.isArray(p) || p.length > 2000 || p.some(bad))
       throw IntegrityError('A recording is a list of timed phrases.');
     if (typeof b.secs !== 'number' || !(b.secs >= 0)) throw IntegrityError('A recording has a length in seconds.');
+    sndCheck(b.a);
   },
   text: function (b) {
     return (
@@ -57,14 +58,14 @@ function voCue(id) {
 /* start() must run straight from the press, with nothing awaited first */
 function voStart(id) {
   var d = S.dict;
-  if (!d) {
+  if (!d && !sndWanted()) {
     pzType(id);
     npSay(
       'Talking into a note works in the Claude app on a computer, and in Chrome or Edge. Here, press the microphone on your keyboard.',
     );
     return;
   }
-  if (d.active()) {
+  if (voOn() || (d && d.active())) {
     npSay('Something else is listening. Stop it first.');
     return;
   }
@@ -82,6 +83,14 @@ function voStart(id) {
     seen: false,
     gone: false,
   });
+  /* the sound starts from the same press; without dictation it is all there is */
+  sndStart(id, VO.bid);
+  VO.tick = setInterval(voShow, 1000);
+  VO.off = [];
+  voShow();
+  if (d) voListen(d);
+}
+function voListen(d) {
   VO.off = [
     d.onPartial(function (e) {
       VO.live = e.text || '';
@@ -102,8 +111,6 @@ function voStart(id) {
       else voShow();
     }),
   ];
-  VO.tick = setInterval(voShow, 1000);
-  voShow();
   d.start().catch(function (e) {
     if (e && e.code === 'unavailable') S.dict = null;
     voEnd(e && e.code);
@@ -111,6 +118,7 @@ function voStart(id) {
 }
 function voStop() {
   if (S.dict && S.dict.active()) S.dict.stop().catch(function () {});
+  else voEnd('stopped');
 }
 /* adds the phrases that wait. They leave the queue only once they are saved, so a failed save loses none. */
 function voSave() {
@@ -157,7 +165,8 @@ function voSave() {
 function voEnd(why) {
   var id = VO.id,
     bid = VO.bid;
-  if (!bid) return;
+  if (!bid || VO.ending) return;
+  VO.ending = true;
   clearInterval(VO.tick);
   VO.off.forEach(function (f) {
     f();
@@ -167,6 +176,7 @@ function voEnd(why) {
   var said = why && ['stopped', 'viewer_stopped', 'hidden'].indexOf(why) < 0 ? capMicWhy(why) : '',
     finish = function () {
       VO.bid = '';
+      VO.ending = false;
       voShow();
       pzDraw();
     };
@@ -178,12 +188,22 @@ function voEnd(why) {
     .catch(last)
     .then(
       function () {
+        return sndEnd(id, bid, VO.gone);
+      },
+      function (e) {
+        sndEnd(id, bid, true);
+        throw e;
+      },
+    )
+    .then(
+      function (heard) {
+        said = [said, heard].filter(Boolean).join(' ');
         var kept = !!pzBlock(id, bid),
           gone = VO.gone;
         finish();
         if (gone) return;
         if (!kept) return npSay(said || 'No words were heard, so nothing was added.');
-        toastUndo((said ? said + ' ' : '') + 'Your words are kept.', function () {
+        toastUndo((said ? said + ' ' : '') + 'Recording kept.', function () {
           return pzEdit(id, pzWithout(bid));
         });
         bev('You talked into a note (note ' + id + ')');
@@ -220,129 +240,6 @@ function voShow() {
     .join(' ')
     .trim();
   el.textContent = words || 'Listening\u2026';
-}
-/* one phrase: its time, and its words to edit in place */
-function voPhrase(id, bid, x) {
-  var ed = h('div', {
-      class: 'tk-vowords',
-      contenteditable: npCanEdit() ? 'true' : 'false',
-      role: 'textbox',
-      'aria-label': 'Words at ' + pzClock(x.t),
-      text: x.x,
-    }),
-    p = { x: x, el: h('li', null, h('span', { class: 'tk-votime', text: pzClock(x.t) }), ed) };
-  p.set = function (nx) {
-    if (nx.x !== p.x.x && document.activeElement !== ed) ed.textContent = nx.x;
-    p.x = nx;
-  };
-  ed.addEventListener('keydown', function (e) {
-    e.stopPropagation();
-    if (e.key !== 'Enter' && e.key !== 'Escape') return;
-    e.preventDefault();
-    if (e.key === 'Escape') ed.textContent = p.x.x;
-    ed.blur();
-  });
-  /* only plain words go in */
-  ed.addEventListener('paste', function (e) {
-    e.preventDefault();
-    document.execCommand(
-      'insertText',
-      false,
-      ((e.clipboardData && e.clipboardData.getData('text/plain')) || '').replace(/\s+/g, ' '),
-    );
-  });
-  ed.addEventListener('drop', function (e) {
-    e.preventDefault();
-  });
-  p.save = function () {
-    var was = p.x,
-      text = ed.textContent.replace(/\s+/g, ' ').trim();
-    if (text === was.x) return;
-    voPhraseSet(id, bid, was, text).catch(function (e) {
-      handleErr(e);
-      npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
-    });
-  };
-  ed.addEventListener('blur', p.save);
-  return p;
-}
-/* phrases are found by their time and words, because more may arrive meanwhile. Empty words take the phrase out. */
-function voPhraseSet(id, bid, was, text) {
-  var next = Object.assign({}, was, { x: text });
-  var swap = function (from, to) {
-    return function (body) {
-      var i = cardAt(body, bid);
-      if (i < 0) return null;
-      var p = body[i].p.slice(),
-        k = p.findIndex(function (x) {
-          return x.t === from.t && x.x === from.x;
-        });
-      if (from.x && k < 0) return null;
-      if (from.x) p.splice.apply(p, [k, 1].concat(to.x ? [to] : []));
-      else {
-        k = p.findIndex(function (x) {
-          return x.t > to.t;
-        });
-        p.splice(k < 0 ? p.length : k, 0, to);
-      }
-      body[i] = Object.assign({}, body[i], { p: p });
-      return body;
-    };
-  };
-  return pzEdit(id, swap(was, next), text ? 'Saved.' : 'Phrase taken out.', swap(next, was));
-}
-/* says whether a person has checked some words, with the button that says they did */
-function pzTrust(label, run) {
-  var pill_ = h('span', null),
-    ok = tbtn(label, 'quiet', function () {
-      run().catch(handleErr);
-    });
-  ok.dataset.k = 'ok';
-  return {
-    el: h('span', { class: 'tk-voside' }, pill_, npCanEdit() ? ok : null),
-    set: function (done) {
-      pill_.className = 'pill ' + (done ? 'link' : 'todo');
-      pill_.textContent = done ? 'Checked by you' : 'Not checked';
-      ok.hidden = done;
-    },
-  };
-}
-function voPiece(id, b) {
-  var list = h('ol', { class: 'tk-volist' }),
-    rows = [],
-    trust = pzTrust('Words are right', function () {
-      return pzSet(id, b.id, { ok: now() }, 'Marked as checked.');
-    });
-  var v = { el: list, side: h('span', { class: 'tk-voside' }) },
-    len = h('span', { class: 'tk-mute' });
-  v.side.append(len, trust.el);
-  v.set = function (nb) {
-    b = nb;
-    len.textContent = pzClock(nb.secs);
-    trust.set(!!nb.ok);
-    /* a phrase that is being edited stays where it is while others arrive */
-    var left = rows.slice();
-    rows = nb.p.map(function (x) {
-      var k = left.findIndex(function (r) {
-        return r.x.t === x.t;
-      });
-      var r = k < 0 ? voPhrase(id, nb.id, x) : left.splice(k, 1)[0];
-      r.set(x);
-      return r;
-    });
-    left.forEach(function (r) {
-      r.el.remove();
-    });
-    rows.forEach(function (r, i) {
-      if (list.children[i] !== r.el) list.insertBefore(r.el, list.children[i] || null);
-    });
-  };
-  v.save = function () {
-    rows.forEach(function (r) {
-      r.save();
-    });
-  };
-  return v;
 }
 (function () {
   pieceKind('voice', voPiece);

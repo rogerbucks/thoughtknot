@@ -3,7 +3,7 @@ listening Stop 0:00 | Listening…
 saved as it goes ["voice 4s 4:Nobody owns the exceptions."]
 cursor kept true
 kept ["voice 12s 4:Nobody owns the exceptions. / 12:So the review is late.","text Ask Finance first @9"]
-shows ["Recording 1|","Text|Added at 0:09 in Recording 1"] | Your words are kept. | Talk
+shows ["Recording 1|","Text|At 0:09 in Recording 1"] | Recording kept. | Talk
 Undo takes out only the recording ["text Ask Finance first @9"] ["Text|"]
 a phrase put right voice 10s 5:Leavers keep their rights. / 10:Um. | Saved.
 an emptied phrase voice 10s 5:Leavers keep their rights. | Phrase taken out.

@@ -114,13 +114,14 @@ function rdFont(P,ref){var key=ref&&ref.r!=null?'r'+ref.r:'';if(key&&P.fonts[key
  var f=rdGet(P,ref)||{},type0=rdName(f.Subtype)==='Type0',font={bytes:type0?2:1,map:null,enc:{},w:{},dw:type0?1000:500,known:false};
  var enc=rdGet(P,f.Encoding);
  if(enc&&!enc.n&&Array.isArray(rdGet(P,enc.Differences))){var code=0;rdGet(P,enc.Differences).forEach(function(x){if(typeof x==='number')code=x;else if(x&&x.n!=null){font.enc[code]=rdGlyph(x.n);code++}})}
+ font.mac=[enc,enc&&enc.BaseEncoding].some(function(e){return rdName(e)==='MacRomanEncoding'});
  if(type0){var df=rdGet(P,(rdGet(P,f.DescendantFonts)||[])[0])||{},W=rdGet(P,df.W)||[];if(typeof df.DW==='number')font.dw=df.DW;
   for(var i=0;i<W.length;){var a=W[i],nx=rdGet(P,W[i+1]);if(Array.isArray(nx)){nx.forEach(function(v,j){font.w[a+j]=v});i+=2}else{for(var c=a;c<=nx&&c-a<65536;c++)font.w[c]=W[i+2];i+=3}}}
  else{var ws=rdGet(P,f.Widths),fc=f.FirstChar|0;if(Array.isArray(ws))ws.forEach(function(v,j){font.w[fc+j]=rdGet(P,v)})}
  var job=f.ToUnicode?rdStream(P,P.O[f.ToUnicode.r]).then(function(s){var cm=rdCMap(s);font.map=cm.map;font.known=true;if(!type0)font.bytes=1}):Promise.resolve();
  var out=job.then(function(){if(!type0)font.known=true;return font});if(key)P.fonts[key]=out;return out}
 function rdChar(font,code){if(font.map&&font.map[code]!=null)return font.map[code];if(font.enc[code]!=null)return font.enc[code];if(font.bytes===2)return '';
- if(code<32)return '';return String.fromCharCode(RD_WIN[code]||code)}
+ if(code<32)return '';if(font.mac&&code>127)return new TextDecoder('macintosh').decode(new Uint8Array([code]));return String.fromCharCode(RD_WIN[code]||code)}
 
 /* ---------- page text. ---------- */
 function rdMul(a,b){return [a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3],a[4]*b[0]+a[5]*b[2]+b[4],a[4]*b[1]+a[5]*b[3]+b[5]]}

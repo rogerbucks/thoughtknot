@@ -1,0 +1,26 @@
+starts Closed | ["Closed","Small","Large","Full","Text"]
+red box, paper ["255,0,0","255,255,255"]
+picture ["255,128,0","0,128,128"]
+stencil, clear part ["0,255,0","255,255,255"]
+half clear blue ["127,127,255"]
+clipped: inside, outside ["0,0,0","255,255,255"]
+spot colour ["255,0,255"]
+said aloud as Page 1: Access – reviewed yearly
+kept large | Shown: large. | Page 1 of 12
+a turned page ["255,0,0","255,255,255","255,255,255"] | Page 2 of 12
+small keeps the page Page 2 of 12 | true
+undone Large
+full 12 pages | first drawn true | last drawn false
+at the end: first drawn false | last drawn true
+words Access – reviewed yearly | parts 12
+a page of lines only No words were found here. It may be a scanned picture.
+now text Access – reviewed yearly | From Access policy.pdf, page 1. | ["File|","Text|"]
+undone 1
+closed Closed | true
+opened again Small ["255,0,0"]
+not there: The file did not open. Its words are still under Text.
+the wrong file: That is a different file. Choose Access policy.pdf.
+the right file ["255,0,0"]
+other documents ["Closed","Text"]
+phone fits true
+page errors 0 

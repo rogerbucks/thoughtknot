@@ -6,7 +6,7 @@ kept what it could ["image Badge reader 600x300","file Policy.txt"] | 2 added. A
 one document, not two 1
 described The reader by the north door | The reader by the north door
 pasted while talking ["image Badge reader 600x300","file Policy.txt","image image 20x20 @7"]
-in order ["Picture|","File|","Recording 1|","Picture|Added at 0:07 in Recording 1"]
+in order ["Picture|","File|","Recording 1|","Picture|At 0:07 in Recording 1"]
 on the canvas: Also holds a recording, a picture, a file
 search true true
 export true true

@@ -142,7 +142,7 @@ function pzName(id, b) {
 /* when a piece was added, as words, while its recording is still in the note */
 function pzWhen(id, b) {
   var v = b.cue && pzBlock(id, b.cue.tl);
-  return v ? 'Added at ' + pzClock(b.cue.t) + ' in ' + pzName(id, v) : '';
+  return v ? 'At ' + pzClock(b.cue.t) + ' in ' + pzName(id, v) : '';
 }
 
 /* ---------- typed text ---------- */

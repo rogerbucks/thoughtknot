@@ -8,7 +8,8 @@ covers: "Rules no feature may break. No silent loss, move before delete, validat
 
 ## Capabilities in the current build
 
-The page declares storage, downloads, the viewer's profile, web search and images, uploaded pictures and dictation.
+The page declares storage, downloads, the viewer's profile, web search and images, uploaded pictures, dictation and the
+microphone. The microphone is used only while a person talks into a note and has chosen to keep the sound.
 Its only connector tools are a notes app's create_note and search_notes, for Send to an app and sources.
 
 ## Standards that apply

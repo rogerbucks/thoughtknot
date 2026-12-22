@@ -33,7 +33,7 @@ body.tk-phone .tk-vowords{padding:10px var(--tk-s1)}
 .tk-pzfwords{flex:1;min-width:120px;display:flex;flex-direction:column;overflow-wrap:anywhere}
 .tk-pzfile a.tk-btn{text-decoration:none}
 .tk-pzmark{pointer-events:none}
-.tk-pzmark rect{fill:var(--tk-surface);stroke:var(--tk-border)}
+svg .note .tk-pzmark rect{fill:var(--tk-surface);stroke:var(--tk-border);stroke-width:1;stroke-dasharray:none}
 /* details, Find and Summarise */
 .tk-pzs [hidden]{display:none!important}
 .tk-pztop{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:var(--tk-s1)}
@@ -49,3 +49,35 @@ body.ui2 .tk-pztop .tk-ib[aria-pressed="true"]{background:var(--tk-sel);color:va
 .tk-pzmeta{display:flex;gap:var(--tk-s2);font-size:var(--tk-t1)}
 .tk-pzmeta>span{flex:0 0 72px;color:var(--tk-mute);padding-top:var(--tk-s1)}
 .tk-pzmeta textarea{flex:1;min-width:0;box-sizing:border-box;font:var(--tk-t2)/1.4 var(--tk-font);field-sizing:content}
+/* the sound, the timeline and the time of a piece */
+.tk-pzsound{display:flex;align-items:center;gap:var(--tk-s2);flex-basis:100%;min-height:var(--tk-hit);font-size:var(--tk-t1);color:var(--tk-mute)}
+.tk-pzsound input{width:18px;height:18px;margin:0}
+.tk-tlrow{display:flex;align-items:center;gap:var(--tk-s1)}
+.tk-tlrow input[type="range"]{flex:1;min-width:0;height:var(--tk-hit);margin:0;accent-color:var(--tk-accent)}
+.tk-tlgap{flex:1}
+.tk-pztiming{padding:var(--tk-s1) var(--tk-s2);margin-bottom:var(--tk-s2);border-radius:var(--tk-r-ctl);background:var(--tk-field)}
+.tk-pztiming p{margin:0;font-size:var(--tk-t1)}
+.tk-pztiming select{min-height:var(--tk-hit);max-width:45%}
+button.tk-votime,button.tk-pzwhen{border:0;background:transparent;padding:0;min-height:var(--tk-hit);font:400 var(--tk-t1)/1.4 var(--tk-font);color:var(--tk-mute);text-align:left;cursor:pointer}
+button.tk-votime:hover,button.tk-pzwhen:hover{color:var(--tk-accent);text-decoration:underline}
+.tk-volist li.tk-tlnow{background:var(--tk-sel);color:var(--tk-seltext);border-radius:var(--tk-r-ctl)}
+.tk-volist li.tk-tlnow .tk-votime{color:inherit}
+.tk-tllater{opacity:.6}
+.tk-pz.tk-tlnow{border-color:var(--tk-accent);box-shadow:0 0 0 2px var(--tk-sel)}
+/* each recording has its own colour, and so do the pieces tied to it; the name says it too */
+.tk-pz[data-line="0"]{border-left:4px solid var(--tk-c-indigo)}
+.tk-pz[data-line="1"]{border-left:4px solid var(--tk-c-teal)}
+.tk-pz[data-line="2"]{border-left:4px solid var(--tk-c-orange)}
+.tk-pz[data-line="3"]{border-left:4px solid var(--tk-c-pink)}
+/* a document in the note: five ways to show it */
+.tk-pdways{display:flex;flex-wrap:wrap;margin:var(--tk-s2) 0 0}
+.tk-pdways .tk-segbtn{flex:1;justify-content:center;min-height:var(--tk-hit)}
+.tk-pdview{margin-top:var(--tk-s2)}
+.tk-pdpage{width:100%;background:#fff;border:1px solid var(--tk-border);border-radius:var(--tk-r-ctl);overflow:hidden}
+.tk-pdpage canvas{display:block;width:100%;height:auto}
+.tk-pdsmall .tk-pdpage{width:min(240px,60%);margin:0 auto}
+.tk-pdmove{justify-content:center}
+.tk-pdall .tk-pdpage+.tk-pdpage{margin-top:var(--tk-s3)}
+.tk-pdall{max-height:80vh;overflow:auto;padding:var(--tk-s2);background:var(--tk-field);border-radius:var(--tk-r-ctl)}
+.tk-pdtext{max-height:60vh;overflow:auto;padding:var(--tk-s1) var(--tk-s3);background:var(--tk-field);border-radius:var(--tk-r-ctl);user-select:text}
+.tk-pdpart p{margin:0 0 var(--tk-s2)}
