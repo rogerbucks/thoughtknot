@@ -1,0 +1,6 @@
+- a note becomes a checklist, and each step added to it is a part of its own
+- the checklist opens as a list of tick boxes, each labelled with its step
+- ticking a step saves it, and the parent shows how many steps are done
+- a step added from the box goes last
+- a tick is yes or no
+- no page errors.
