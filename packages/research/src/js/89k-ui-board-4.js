@@ -161,7 +161,7 @@ function uiGDown(g, e) {
   if (!uiNew()) return;
   uiMenuClose();
   UIB.lastType = e.pointerType;
-  UIB.down = { x: e.clientX, y: e.clientY, sel: !!(S.sel || S.multi.length || S.from) };
+  UIB.down = { x: e.clientX, y: e.clientY, sel: !!(S.sel || S.multi.length || S.from), shut: UIB.shut };
   if (e.pointerType !== 'touch') {
     if (UIB.space && !e.target.closest('.drag')) {
       S.btool = 'pan';
@@ -173,6 +173,7 @@ function uiGDown(g, e) {
   if (UIB.pts.size === 2) {
     /* g.two fingers: pan and zoom, whatever the first finger started */
     g.pend = null;
+    if (S.dropDrag) S.dropDrag();
     var a = Array.from(UIB.pts.values()),
       w = uiWrapOf(g.svg);
     g.two = {
@@ -197,7 +198,15 @@ function uiGDown(g, e) {
   /* empty space, one finger: wait to see whether it is a tap, a lasso or a swipe */
   var w0 = uiWrapOf(g.svg),
     top = w0 ? w0.getBoundingClientRect().top : 0;
-  g.pend = { e: e, x: e.clientX, y: e.clientY, edge: e.clientY - top < 28, t: now(), sel: UIB.down.sel };
+  g.pend = {
+    e: e,
+    x: e.clientX,
+    y: e.clientY,
+    edge: e.clientY - top < 28,
+    t: now(),
+    sel: UIB.down.sel,
+    shut: UIB.shut,
+  };
   /* hold still for half a second: the tool ring */
   var mine = g.pend;
   setTimeout(function () {
@@ -241,6 +250,7 @@ function uiGMove(g, e) {
     return;
   }
   /* a drag on empty space: lasso */
+  if (S.endEdit) S.endEdit();
   var was = S.btool;
   S.btool = 'lasso';
   bgDown(g.svg, p.e, g.svg.__c);
@@ -269,6 +279,8 @@ function uiGUp(g, e) {
   g.pend = null;
   if (!p || e.type === 'pointercancel' || S.ctxTouch || UIB.ring) return;
   S.skipClick = true;
+  /* a tap that closed a strip or a ring only closes it */
+  if (p.shut && !p.sel) return;
   if (p.sel || S.connect) {
     S.sel = '';
     S.multi = [];
@@ -293,7 +305,7 @@ function uiGClick(g, e) {
   )
     return;
   var d = UIB.down;
-  if (!d || d.sel || S.connect || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
+  if (!d || d.sel || d.shut || S.connect || Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 6) return;
   var q = svgPt(g.svg, e);
   e.stopPropagation();
   uiNewNote(g.svg.__c, q.x, q.y);

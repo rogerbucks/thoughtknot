@@ -321,7 +321,7 @@ function uiBottom() {
         },
       },
       icon('ask', 18),
-      h('span', { text: sel ? 'Ask about this note\u2026' : 'Ask or do\u2026' }),
+      h('span', { text: askWaiting() || (sel ? 'Ask about this note\u2026' : 'Ask or do\u2026') }),
       icon('voice', 18),
     ),
     ibtn({

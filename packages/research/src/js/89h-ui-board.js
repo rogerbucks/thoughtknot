@@ -65,6 +65,7 @@ function uiNewNote(c, x, y) {
   )
     .then(function () {
       S.sel = id;
+      UIB.fresh = id;
       bev('You added a note');
       uiEditSoon(id, c);
     })

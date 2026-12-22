@@ -1,0 +1,8 @@
+- A tap on a note keeps a panned board where it is
+- The Pan tool pans over notes too, says it is on, and a tap still opens a note's menu
+- Two fingers in Draw pan the board and leave no stroke
+- A tap that closes Tools only closes it, and a new note left empty is not kept
+- Leaving a board saves the open note and turns off its menu, modes and picks
+- Words typed into a note that someone else deletes are kept in a new note
+- A request to Claude, its reply and half-typed words survive putting the sheet away
+- A note on a wide board opens for typing at a readable size

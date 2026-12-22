@@ -199,11 +199,15 @@ try {
       tools[t.name] = t;
     });
     var txt = typeof msgs === 'string' ? msgs : msgs[msgs.length - 1].content;
-    /* a scenario can answer a prompt itself: window.__answers is a list of [pattern, reply text] */
+    /* a scenario can answer a prompt itself: window.__answers is a list of [pattern, reply text].
+       A function may return a promise, for a reply that comes later */
     var own = (window.__answers || []).find(function (a) {
       return new RegExp(a[0]).test(txt);
     });
-    if (own) return Promise.resolve({ text: typeof own[1] === 'function' ? own[1](txt) : own[1] });
+    if (own)
+      return Promise.resolve(typeof own[1] === 'function' ? own[1](txt) : own[1]).then(function (text) {
+        return { text: text };
+      });
     // note translation (84a-translate): each note comes back tagged with its target language
     if (/You translate notes on a research board/.test(txt)) {
       window.__trCalls = (window.__trCalls || 0) + 1;

@@ -120,7 +120,9 @@ the board scrolls inside. Containers on a board show their content, never their 
 | Swipe down from the top of the board | Search |
 
 The board stays where the person left it when it is drawn again, for example after their own edit or someone else's.
-The Pan tool drags the board with one finger or the mouse, also from Fit.
+Selecting a note is no reason to move it either, and coming back to a board brings back its place. On a phone there is
+room on every side, so any note can be moved to the middle of the screen. The Pan tool drags the board with one finger or
+the mouse, also from Fit. A finger that starts on a note pans too, and a tap on a note still opens its menu.
 
 On a desktop a click works as a tap, right-click as a long-press, and Space with a drag pans.
 
@@ -146,6 +148,22 @@ one change, with provenance. Master data items are not deleted from a board: the
 
 **Undo.** Ctrl+Z or ⌘Z presses the Undo of the latest message.
 
+## Ways in and out
+
+Every state has a visible way out, and leaving one never loses work.
+
+1. **A mode says it is on.** On a phone, a sign above the bottom bar names Pan, linking or the notes picked, with Done,
+   Cancel, Group or Clear.
+2. **A tap that closes only closes.** Tapping the board to put away Tools or a ring does not add a note as well.
+3. **Leaving a board tidies up.** The note being typed is saved. Menus, rings, strips and sheets close. Linking, picks and
+   Draw turn off, and so does Pan on a phone.
+4. **An empty new note is not kept.** A note made by a tap and left without a word goes again.
+5. **Someone else deletes the note.** Its menu closes. If it was being typed in, the words go into a new note, and a
+   message says so.
+6. **Typing at a readable size.** On a phone, a note on a board drawn small comes up to reading size while it is edited.
+   The board goes back to its place after.
+7. **Half-typed comments wait.** The comment box opens again with what was in it.
+
 ## Tools and the context strip
 
 Tools is a grey wrench icon, never a coloured plus. It opens every tool in the context strip, and a second press closes
@@ -153,6 +171,8 @@ it.
 
 **Tools, in their default order:** Image, Table, Draw, Pan, Group, Tidy up, Fit, Export, Voice, Connect, Comment and
 Ask Claude. The last chip is Reorder.
+
+Away from a board, Tools offers only what works there: Table, Export, Voice and Ask Claude.
 
 **Context strip rules.**
 
@@ -195,6 +215,11 @@ types or speaks a request, or picks a suggestion.
 6. **Marked as Claude's.** Notes and links that a plan adds carry Claude's name. The change history records the
    whole plan as Claude's, under the person's request.
 
+7. **Putting the sheet away keeps everything.** Half-typed words, a running request and a plan are all there when it
+   opens again. A reply that comes while the sheet is away shows a message with "See the plan", and the bar says so too.
+   Stop ends a running request, and Discard drops a plan. A plan always goes to the board it was asked about, and says
+   which one when another board is on screen.
+
 ## Draw
 
 Draw is the only real mode. On a phone it starts from Sketch an idea in the Ask sheet, the tool ring or Tools. On a
@@ -202,6 +227,7 @@ desktop the dock's Draw button starts it.
 
 - The bottom bar, or the dock, becomes the draw bar: Pen, Highlighter, Eraser, the page's colours, the colour picker,
   Undo stroke and Done. On a phone the bar scrolls sideways and Done always shows.
+- A second finger pans and drops the stroke the first one began. Holding the pen still never opens a ring.
 - A message at the top says the board is in Draw, and that two fingers still pan.
 - **Highlighter** draws a wide see-through stroke. It is also a slice of the tool ring, and the element menu's Highlight
   marks a whole note.

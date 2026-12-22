@@ -91,12 +91,8 @@ const fs = require('fs');
   await p.mouse.click(1100, 640);
   await p.waitForFunction(() => Object.values(__store.boardels).filter((e) => e.type === 'note').length === 4);
   console.log('a click on far empty canvas adds a note', await count(p, 'note'));
+  await p.waitForSelector('#view [contenteditable="true"]');
   await p.keyboard.press('Escape');
-  await p.evaluate(() => {
-    const id = Object.keys(__store.boardels).find((k) => __store.boardels[k].type === 'note' && !/^n\d$/.test(k));
-    delete __store.boardels[id];
-    __emit('boardels');
-  });
   await p.waitForFunction(() => document.querySelectorAll('#view svg.board .drag').length === 3);
 
   // Ask: a plan first, nothing changes until Confirm

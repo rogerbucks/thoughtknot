@@ -246,10 +246,15 @@ function uiFill() {
     vb = (svg.getAttribute('viewBox') || '').split(' ').map(Number),
     W = Math.max(w, Math.ceil(wrap.clientWidth / z)),
     H = Math.max(hh, Math.ceil(wrap.clientHeight / z));
+  /* on a phone, room on every side, so any note can be moved to the middle of the screen */
+  var px = uiPhone() ? Math.round((wrap.clientWidth * 0.45) / z) : 0,
+    py = uiPhone() ? Math.round((wrap.clientHeight * 0.45) / z) : 0;
+  W += 2 * px;
+  H += 2 * py;
   if (W === w && H === hh) return;
   svg.setAttribute('width', W);
   svg.setAttribute('height', H);
-  if (vb.length === 4) svg.setAttribute('viewBox', [vb[0], vb[1], vb[2] + W - w, vb[3] + H - hh].join(' '));
+  if (vb.length === 4) svg.setAttribute('viewBox', [vb[0] - px, vb[1] - py, vb[2] + W - w, vb[3] + H - hh].join(' '));
   svg.style.width = Math.round(W * z) + 'px';
   svg.style.height = Math.round(H * z) + 'px';
 }
@@ -264,7 +269,7 @@ function uiFill() {
       return;
     }
     ASK.about = '';
-    ASK.plan = null;
+    askDrop();
     askSheet(bd.c);
     var q = document.getElementById('tkAskQ');
     if (q && text) {
