@@ -97,12 +97,25 @@ function elmGiveKind(noteId, kind) {
   return withAct(label, from, function () {
     return gw.run(ops, label, { by: 'you', route: 'canvas', why: 'Give it a kind' });
   }).then(function (log) {
-    WS.last = { label: label, log: log };
+    WS.last = { label: label, log: log, elm: noteId };
     toastUndo('Now a ' + kind + ', not checked.', undoLast);
     render();
     return log;
   });
 }
+/* Undo puts the note back only while the item is as it was made. A later edit, such as a Confirm, would be lost. */
+function elmChanged(u) {
+  var it = u && u.elm && recNow('items', u.elm);
+  return !!it && (it.rev || 1) > 1;
+}
+var elmUndoRaw = undoLast;
+undoLast = function () {
+  if (elmChanged(WS.last)) {
+    toast('The item has changed since, so Undo would lose that change. Nothing was undone.');
+    return Promise.resolve(false);
+  }
+  return elmUndoRaw.apply(this, arguments);
+};
 /* the kind picker on a selected note */
 function elmKindPick(id) {
   uiStripOpen(

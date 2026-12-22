@@ -84,7 +84,13 @@ const fs = require('fs');
   await p.waitForFunction(() => !__store.items.en1 && __store.boardels.en1);
   await p.waitForFunction(() => (__elm.of('en1') || {}).kind === '');
   console.log('undone', await state());
-  // 4. only a note can be given a kind, and only a kind the workspace knows
+  // 4. once the item has changed, for example by a Confirm, Undo leaves it alone
+  await p.evaluate(() => __elm.give('en1', 'term'));
+  await p.waitForFunction(() => (__elm.of('en1') || {}).kind === 'term');
+  await p.evaluate(() => __gw.gw.patch('items', 'en1', { status: 'official' }));
+  await p.waitForFunction(() => (__elm.of('en1') || {}).status === 'official');
+  console.log('after a change', await p.evaluate(() => __elm.undo()), await state());
+  // 5. only a note can be given a kind, and only a kind the workspace knows
   const tryIt = (fn) =>
     p.evaluate(fn).then(
       () => 'saved',
