@@ -96,16 +96,10 @@ function cplLater() {
     );
   };
   /* Every way off a board ends in one of these three. offPlaceOps keeps a place to come back to; itemListOps hides an
-     element only listed there; noteLeaveOps takes a note off. runOps keeps one of each drop. */
+     element only listed there; noteLeaveOps takes a note off. cplOffOps gives each drop once. */
   var leave0 = noteLeaveOps;
   noteLeaveOps = function (id, cids) {
     return leave0.apply(this, arguments).concat(cplOffOps([id], cids));
-  };
-  var run0 = runOps;
-  runOps = function (ops) {
-    var args = [].slice.call(arguments);
-    args[0] = cplOnce(ops);
-    return run0.apply(this, args);
   };
   var off0 = offPlaceOps;
   offPlaceOps = function (id, cids) {
@@ -162,22 +156,22 @@ function cplOffOps(ids, cids) {
     if (!home || cids.indexOf(home.id) < 0) return;
     ids.forEach(function (id) {
       var l = layoutOf(pg.id, 'canvas', id);
-      if (l && typeof l.x === 'number') out.push({ k: 'lyt', o: l });
+      if (l && typeof l.x === 'number' && cplOnce(l.id)) out.push({ k: 'lyt', o: l });
     });
   });
-  return (out.length ? dropOps(out) : []).map(function (op) {
-    op.cpl = 1;
-    return op;
-  });
+  return out.length ? dropOps(out) : [];
 }
-/* A way off a board can call two of the wrapped helpers for one note, so the same drop can come twice. */
-function cplOnce(ops) {
-  var seen = {};
-  return (ops || []).filter(function (op) {
-    if (!op || !op.cpl) return true;
-    if (seen[op.del]) return false;
-    return (seen[op.del] = 1);
-  });
+/* One way off a board can call two of the wrapped helpers for one note, in one go. So a drop is given only once
+   until the code that builds the change has finished. */
+function cplOnce(id) {
+  if (!CPL.gave) {
+    CPL.gave = {};
+    Promise.resolve().then(function () {
+      CPL.gave = null;
+    });
+  }
+  if (CPL.gave[id]) return false;
+  return (CPL.gave[id] = 1);
 }
 Promise.resolve().then(cplLater);
 /* the place the store holds for a box on the page shown now, whatever this screen shows meanwhile: for tests */
