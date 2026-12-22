@@ -1,14 +1,15 @@
 // The phone's control sheet (editor spec §25, controls_sheet). Roger, 1 Nov 2026: each screen size gets controls that
 // suit it. On a phone they sit in one sheet at the foot of the drawing, in reach of a thumb. The built plugin, loaded
 // against the stand-ins as a phone.
-// - The chip and the docks are in its Controls tab. Its handle steps through three heights.
-// - Choosing a thing turns it to Details, at peek; closing them turns it back. The details are not pinned on their own.
+// - It starts shut, and Controls in the bar's More list opens it (phone_drawing_first, Roger 22 Dec 2026).
+// - The chip, the docks and the types are in its Controls tab. Its handle steps through three heights, then shuts it.
+// - Choosing a thing turns it to Details, at peek; closing them turns it back, and shuts it if it was shut. The details are not pinned on their own.
 // - Off a phone there is no sheet. Its styles lay it over the foot of the drawing.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { build } from './host/load-plugin.js';
-import { fence } from './host/notes.js';
+import { fence, labelled } from './host/notes.js';
 import { load, GRAPH, show } from './host/view-notes.js';
 import { tapKey } from './host/inspector-steps.js';
 import { rules, winner } from './host/cascade.js';
@@ -26,6 +27,7 @@ const sheet = () => el.querySelector('.thoughtknot-phone-sheet');
 const handle = () => sheet().querySelector('.thoughtknot-phone-sheet-handle');
 const tabs = () => sheet().querySelectorAll('.thoughtknot-phone-sheet-tab');
 const panes = () => sheet().querySelectorAll('.thoughtknot-phone-sheet-pane');
+const stands = () => ['shut', 'peek', 'half', 'full'].filter((h) => sheet().classList.contains(`is-${h}`)).join();
 const selected = () => tabs().find((t) => t.getAttribute('aria-selected') === 'true')?.textContent;
 
 // proves: controls_sheet
@@ -43,21 +45,52 @@ test('on a phone the chip and the docks sit in the Controls tab of one sheet ove
 });
 
 // proves: controls_sheet
-test('its handle steps through three heights, peek first, and says which', () => {
-  assert.ok(sheet().classList.contains('is-peek'));
-  assert.match(handle().getAttribute('aria-label'), /peek/);
+test('it opens from Controls in More at half height; its handle steps up, says which, then shuts it', () => {
+  assert.equal(stands(), 'shut', 'the drawing comes first');
+  labelled(el.querySelector('.thoughtknot-bar-more-list'), 'Controls').click();
+  assert.equal(stands(), 'half');
+  assert.match(handle().getAttribute('aria-label'), /half/);
   handle().click();
-  assert.ok(sheet().classList.contains('is-half') && !sheet().classList.contains('is-peek'));
-  handle().click();
-  assert.ok(sheet().classList.contains('is-full'));
+  assert.equal(stands(), 'full');
   assert.match(handle().getAttribute('aria-label'), /full/);
   handle().click();
-  assert.ok(sheet().classList.contains('is-peek'), 'and back to the strip');
+  assert.equal(stands(), 'shut');
+  assert.equal(el.ownerDocument.activeElement, labelled(el, 'More'), 'the focus goes to More, still in sight');
+});
+
+// proves: phone_drawing_first
+test('Escape shuts the controls and gives the focus back to More', () => {
+  labelled(el.querySelector('.thoughtknot-bar-more-list'), 'Controls').click();
+  sheet().dispatch('keydown', { key: 'Escape' });
+  assert.equal(stands(), 'shut');
+  assert.equal(el.ownerDocument.activeElement, labelled(el, 'More'));
+});
+
+// proves: phone_drawing_first
+test('View raises the shut sheet to its panel, and pressed again shuts it', () => {
+  labelled(el, 'View').click();
+  assert.equal(stands(), 'half');
+  assert.ok(!el.querySelector('.thoughtknot-view-menu').hidden);
+  labelled(el, 'View').click();
+  assert.equal(stands(), 'shut');
+  labelled(el, 'View').click();
+  handle().click();
+  handle().click();
+  assert.equal(stands(), 'shut', 'shut by hand');
+  labelled(el, 'View').click();
+  assert.equal(stands(), 'half', 'one press brings it back');
+  labelled(el, 'View').click();
+});
+
+// proves: phone_drawing_first
+test('nothing but the bar is over the drawing: the types, the ways and Draw wait in the sheet and in More', () => {
+  assert.ok(panes()[0].contains(el.querySelector('.thoughtknot-rail')), 'the types and ways are in the sheet');
+  assert.ok(!el.querySelector('.thoughtknot-card-tools').querySelector('button'), 'no second row under the bar');
+  assert.ok(el.querySelector('.thoughtknot-mini-map').hidden, 'no copy of a drawing wholly in view');
 });
 
 // proves: controls_sheet
 test('choosing a thing turns it to Details at peek, and closing them turns it back to Controls', () => {
-  handle().click(); // half
   tapKey(el, 'large');
   const details = el.querySelector('.thoughtknot-details');
   assert.ok(!details.hidden);
@@ -65,7 +98,7 @@ test('choosing a thing turns it to Details at peek, and closing them turns it ba
   assert.ok(!details.classList.contains('thoughtknot-sheet'), 'not pinned to the screen on their own');
   assert.equal(selected(), 'Details');
   assert.ok(!tabs()[1].hidden && panes()[0].hidden && !panes()[1].hidden);
-  assert.ok(sheet().classList.contains('is-peek'), 'at peek, so the thing stays in sight');
+  assert.equal(stands(), 'peek', 'so the thing stays in sight');
   handle().click();
   tapKey(el, 'tablet');
   assert.ok(sheet().classList.contains('is-half'), 'a thing chosen next keeps the height');

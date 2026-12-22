@@ -25,6 +25,7 @@ import type { Drawn, GraphDrawing, Kept, LayoutOptions, NoteReading, ViewState, 
 import type { SwitchesShown } from './view-options';
 import { viewDock } from './controls-view';
 import { dockHead } from './controls-dock';
+import { panelOut, panelShown } from './controls-sheet';
 import { DETAIL_LEVELS, LABEL_SCALE, type DetailLevel } from '../../view-switches.ts';
 import type { SemanticRung } from '../../semantic-zoom.ts';
 import { GROUP_BY_ROW, HINTS, OWN_HINT_CLASS, ladderAttributes } from '../../view-menu-rows.ts';
@@ -174,7 +175,7 @@ export function renderViewMenu(
   const menu: ViewMenu = {
     el,
     toggle: (b) => {
-      el.hidden = !el.hidden;
+      panelShown(el, panelOut(el)); // on a phone, its sheet turns to it (phone_drawing_first)
       if (!el.hidden) {
         folds.fold(false); // opened from the bar, it opens whole
         fill();
