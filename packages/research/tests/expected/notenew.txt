@@ -1,0 +1,21 @@
+tools at once: Talk, Photo, Timeline, Sketch, Format, More
+formatting waits true
+until Format true
+typing is as quick as before [["Quick idea stays",""]]
+Talk is on true | words: With words
+both kept [["With words","voice"]]
+nothing saved yet [] | tags wait true
+a stroke saves the note [["","sketch"]] | tags true
+on the canvas it says [ 'Sketch' ]
+a photo alone [["","image"]] [ 'plan' ]
+nothing said [] []
+an empty timeline [] []
+not saved, and still there: Do not lose me
+closed, given back: Do not lose me
+saved again [["Do not lose me",""]]
+an older note First, changed
+phone: every tool fits and is 44 high 6 true
+phone: words kept [["On the phone",""]] | sketch open true
+phone: with no dictation the words wait for the keyboard true | Talking into a note works in the Claude app on a computer, and in Chrome or Edge. Here, press the microphone on your keyboard.
+phone: saved [["Said with the keyboard",""]]
+errors none

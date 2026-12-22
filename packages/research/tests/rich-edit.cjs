@@ -129,6 +129,8 @@ const TABLE = '# Plan\n\n- first\n- **second**\n\n| Name | Count |\n| --- | ---:
   await p.keyboard.type('figs');
   await p.keyboard.press('Tab');
   await p.keyboard.type('5');
+  // the formatting buttons come with Format
+  await p.click('.tk-nnbar [data-tool="format"]');
   await p.click('.rich-bar button[aria-label="Add a column to the right"]');
   await p.keyboard.type('fresh');
   await p.keyboard.press('Control+Enter');
