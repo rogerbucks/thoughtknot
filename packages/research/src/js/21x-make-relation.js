@@ -8,8 +8,8 @@
 function mkRelWhyNot(l) {
   if (!l || l.type !== 'link') return 'This is not a line between two boxes.';
   if (!String(l.label || '').trim()) return 'Give the line a label first: the label becomes the relation.';
-  if (!itemById(l.from) || !itemById(l.to)) return 'Both ends must be elements. A note can be merged into one first.';
-  if (l.from === l.to) return 'An element cannot relate to itself.';
+  if (!itemById(l.from) || !itemById(l.to)) return 'Both ends need a kind. Give each note a kind first.';
+  if (l.from === l.to) return 'A note cannot relate to itself.';
   if (ORDER_WORDS.test(l.label))
     return 'That label implies an order. Use a neutral verb unless the source defines one.';
   /* the same claim twice is refused; a different relation between the same two is a new claim */
@@ -23,7 +23,7 @@ function mkRelWhyNot(l) {
           .toLowerCase() === verb
       );
     });
-  return twin ? 'These two elements are already related this way.' : '';
+  return twin ? 'These two notes are already related this way.' : '';
 }
 /* the relation, the line's comments moved to it, and the line gone: one list of changes */
 function mkRelOps(l, id) {

@@ -1,7 +1,7 @@
 k1 can
 k2 Give the line a label first: the label becomes the relation.
-k3 Both ends must be elements. A note can be merged into one first.
-k4 These two elements are already related this way.
+k3 Both ends need a kind. Give each note a kind first.
+k4 These two notes are already related this way.
 k5 That label implies an order. Use a neutral verb unless the source defines one.
 k6 can
 k7 can
