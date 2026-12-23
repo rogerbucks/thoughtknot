@@ -34,6 +34,7 @@ function npSay(text, undo) {
 }
 /* one change to a note, with one Undo */
 function npSave(id, f, label, msg) {
+  if (itemById(id)) return kdWrite(id, f, msg).catch(handleErr);
   return elRun(
     function () {
       return [opUpd('boardels', cvRec(id), f)];
@@ -48,7 +49,7 @@ function npSave(id, f, label, msg) {
 /* ---------- the words ---------- */
 /* Clicking outside saves, and Escape puts the old words back. A note keeps some words, unless it holds pieces. */
 function npWords(n) {
-  var w = { id: n.id, was: String(n.text || ''), el: h('div', { class: 'tk-npwords' }) };
+  var w = { id: n.id, was: kdText(n), el: h('div', { class: 'tk-npwords' }) };
   w.dirty = function () {
     return w.R.md() !== w.R.base.trim();
   };
@@ -86,11 +87,12 @@ function npWords(n) {
     if (!w.dirty()) return Promise.resolve();
     var text = w.R.md(),
       was = w.was;
-    if (!text && !pzBody(w.id).length) {
+    if (!text && (itemById(w.id) || !pzBody(w.id).length)) {
       w.fill(was);
       npSay('A note needs some words, so the old ones are back.');
       return Promise.resolve();
     }
+    var base = w.R.base;
     w.was = text;
     w.R.base = text;
     w.busy = true;
@@ -107,6 +109,7 @@ function npWords(n) {
       })
       .then(function (first) {
         if (first) return render();
+        if (itemById(w.id)) return kdSaveNow(w.id, kdWords(text, base));
         var rev = ((recNow('boardels', w.id) || {}).rev || 0) + 1;
         return patch('boardels', w.id, { text: text }).then(function () {
           return pzArrived(w.id, rev).then(function () {
@@ -121,7 +124,7 @@ function npWords(n) {
         w.was = was;
         w.R.base = was;
         handleErr(e);
-        npSay('Not saved: ' + ((e && e.message) || 'try again') + '.');
+        npSay('Not saved: ' + String((e && e.message) || 'try again').replace(/\.$/, '') + '.');
         if (o) nnFailed(w.id, was, text);
       })
       .then(function () {
@@ -147,12 +150,13 @@ function npHead(what) {
   var el = document.getElementById('tkNoteTitle');
   if (el && what === 'focus') el.focus();
 }
-/* everything the panel shows, as text: it is drawn again only when this changes */
+/* everything the panel shows, as text: it is drawn again only when this changes. The saved copy can be newer than the
+ one the parts are drawn from. So both count, or a draw in between would keep the older one on show. */
 function npSign() {
   var where = brWhere();
   return JSON.stringify([
     NP.ids.map(function (id) {
-      return [recNow('boardels', id), where[id], plansAt({ k: 'el', id: id }, true)];
+      return [recNow(tblColl(id), id), ntRec(id), where[id], plansAt({ k: 'el', id: id }, true)];
     }),
     NP.ids.length === 1 ? derKids(NP.id) : 0,
     PG.map(function (p) {
@@ -168,19 +172,25 @@ function npSign() {
 /* a person is typing in one of the panel's fields */
 function npTyping() {
   var a = document.activeElement;
-  return !!a && !!a.closest('#tkNoteParts') && !!a.closest('input:not([type="checkbox"]),textarea') && !!a.value;
+  /* a detail that was just emptied counts too */
+  return (
+    !!a &&
+    !!a.closest('#tkNoteParts') &&
+    !!a.closest('input:not([type="checkbox"]),textarea') &&
+    (!!a.value || !!a.closest('.tk-kd'))
+  );
 }
 function npDraw(force) {
   if (!npOn()) return;
   var box = document.getElementById('tkNoteParts'),
     a = document.activeElement,
     k = a && box.contains(a) ? a.dataset.k : '';
-  NP.ids = NP.ids.filter(cvRec);
+  NP.ids = NP.ids.filter(ntRec);
   if (!NP.ids.length) return dlg.close();
   if (NP.words) {
-    var n = cvRec(NP.id);
+    var n = ntRec(NP.id);
     /* words on their way to the store are not taken back by the older copy */
-    if (!NP.words.busy && (n.text || '') !== NP.words.was && !NP.words.el.contains(a)) NP.words.fill(n.text);
+    if (!NP.words.busy && kdText(n) !== NP.words.was && !NP.words.el.contains(a)) NP.words.fill(kdText(n));
     var more = document.getElementById('tkNoteMore');
     if (more) more.hidden = nnNew(NP.id);
   }
@@ -188,7 +198,7 @@ function npDraw(force) {
   /* a button that is being pressed stays where it is until the press is over */
   if (!force && (sig === NP.sig || npTyping() || NP_DOWN)) return;
   NP.sig = sig;
-  box.replaceChildren.apply(box, (NP.ids.length > 1 ? nmParts() : npParts(cvRec(NP.id))).filter(Boolean));
+  box.replaceChildren.apply(box, (NP.ids.length > 1 ? nmParts() : npParts(ntRec(NP.id))).filter(Boolean));
   /* the button that was pressed keeps the focus after its part is drawn again */
   var to = k && box.querySelector('[data-k="' + CSS.escape(k) + '"]');
   if (to) to.focus();
@@ -214,7 +224,8 @@ function npMenu() {
   var one = NP.ids.length === 1,
     c = (uiBoard() || {}).c,
     /* only where taking it off keeps the note: this never deletes it */
-    off = one && noteCanLeave(NP.id, c);
+    item = one && itemById(NP.id),
+    off = item ? itemCanLeave(NP.id, c) : one && noteCanLeave(NP.id, c);
   var act = function (label, fn) {
     return h('button', {
       type: 'button',
@@ -231,14 +242,14 @@ function npMenu() {
     { id: 'tkNoteMenu', class: 'tk-npmenu', hidden: true },
     off
       ? act(offLabel(), function () {
-          noteOff(NP.id, c);
+          (item ? offItem : noteOff)(NP.id, c);
         })
       : null,
     act(one ? 'Duplicate' : 'Duplicate all', function () {
-      var at = c || { cid: cvRec(NP.ids[0]).container || 'main', filter: {} };
+      var at = c || { cid: ntRec(NP.ids[0]).container || 'main', filter: {} };
       cvCopy(NP.ids, at, 24, 24).catch(handleErr);
     }),
-    one
+    one && cvRec(NP.id)
       ? act('Make a version from several\u2026', function () {
           deriveForm([NP.id], cvRec(NP.id).container);
         })
@@ -247,7 +258,7 @@ function npMenu() {
 }
 function npOpen(ids) {
   NP = { id: ids[0], ids: ids, show: {}, add: '', more: false, menu: false, words: null, sig: '' };
-  if (ids.length === 1) NP.words = npWords(cvRec(ids[0]));
+  if (ids.length === 1) NP.words = npWords(ntRec(ids[0]));
   var menu = npCanEdit() ? npMenu() : null,
     more =
       menu &&
@@ -281,16 +292,12 @@ function npOpen(ids) {
   title.focus();
 }
 /* Opens a note's details, at one part when it is named: words, tags, pages, lang, todo, version, comments or dates.
-   An item opens its own form. */
+   A note with a kind has details in place of versions and dates (89zzyf). */
 function openNoteAt(id, part) {
-  var n = trNote(id);
-  if (!n) {
-    if (itemById(id)) itemForm(itemById(id).kind, itemById(id));
-    else toast('That note is not here any more.');
-    return;
-  }
+  if (!trNote(id) && !itemById(id)) return toast('That note is not here any more.');
   npOpen([id]);
   if (part === 'words') NP.words.R.ed.focus();
+  else if (part === 'dates' && itemById(id)) npShow('details');
   else if (['tags', 'pages', 'lang', 'todo', 'version', 'comments', 'dates'].indexOf(part) >= 0) npShow(part);
 }
 (function () {
@@ -319,6 +326,9 @@ function openNoteAt(id, part) {
   /* a click beside the panel closes it. The words are saved first. */
   dlg.addEventListener('pointerdown', function (e) {
     NP_DOWN = true;
+    /* the words keep their tools until the press is over, so the button under it does not move away */
+    var held = document.activeElement && document.activeElement.closest('.tk-npwords');
+    if (held) held.classList.add('tk-npheld');
     if (e.target === dlg && npOn()) dlg.close();
   });
   ['pointerup', 'pointercancel'].forEach(function (k) {
@@ -328,6 +338,9 @@ function openNoteAt(id, part) {
         if (!NP_DOWN) return;
         setTimeout(function () {
           NP_DOWN = false;
+          dlg.querySelectorAll('.tk-npheld').forEach(function (el) {
+            el.classList.remove('tk-npheld');
+          });
           npDraw();
         }, 0);
       },

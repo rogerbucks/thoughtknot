@@ -43,8 +43,8 @@ function navMoveAcross(pg,d){
  var pl=splitPlan({pages:[pg.id],containers:[],items:[],notes:[]},{}),n={};pl.moves.forEach(function(m){n[m.k]=(n[m.k]||0)+1});
  var at=navAt(navSibs(d.tid,d.parent),d.i);
  var ops=moveOps(pl.moves,T.id,d.tid,to._home==='s'?'s':'p',function(x){return x.k==='pgs'&&x.o.id===pg.id?{parent:d.parent,at:at}:null}).concat(dropOps(pl.drop),patchOps(pl.patches));
- var what=[['pgs','page'],['cns','container'],['items','element'],['els','note or link'],['cms','comment']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]+(n[x[0]]>1?'s':'')}).join(', ');
- return new Promise(function(ok){askConfirm('Move to "'+to.name+'"?','This moves '+what+' out of "'+T.name+'". Elements shown on these canvases leave this workspace\'s Master data too.'+(pl.drop.length?' '+pl.drop.length+' links or positions that would cross workspaces are removed.':'')+' Undo puts everything back.','Move',function(){return navRun(ops,'Move to workspace','Moved "'+pg.name+'" to "'+to.name+'".').then(ok)})});
+ var what=[['pgs','page'],['cns','container'],['items','note'],['els','canvas note or link'],['cms','comment']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]+(n[x[0]]>1?'s':'')}).join(', ');
+ return new Promise(function(ok){askConfirm('Move to "'+to.name+'"?','This moves '+what+' out of "'+T.name+'". Notes shown on these canvases leave this workspace\'s Master data too.'+(pl.drop.length?' '+pl.drop.length+' links or positions that would cross workspaces are removed.':'')+' Undo puts everything back.','Move',function(){return navRun(ops,'Move to workspace','Moved "'+pg.name+'" to "'+to.name+'".').then(ok)})});
 }
 /* a copy in the open workspace: the page, its subpages, and copies of their containers, notes, links and positions.
  Elements in Master data are shared, not copied, and so is the Main board. */
@@ -59,7 +59,9 @@ function navCopyOps(pid,d){
   return nc;
  }
  function page(p,parent,at,root,dep){if(dep>8)return;var np=uid();
-  ops.push(navNew('pgs',p,np,{parent:parent,at:at,name:root?p.name+' (copy)':p.name,containers:(p.containers||[]).map(cont).filter(Boolean)}));
+  var pf={parent:parent,at:at,name:root?p.name+' (copy)':p.name,containers:(p.containers||[]).map(cont).filter(Boolean)};
+  if(p.note)pf.note=map[p.note]||''; /* a note's page follows the copy of its note, or stands alone */
+  ops.push(navNew('pgs',p,np,pf));
   kidsOf(p.id).forEach(function(k){page(k,np,k.at||0,false,dep+1)});return np}
  var src=PG.find(function(p){return p.id===pid});if(!src)return null;
  var nid=page(src,d.parent,navAt(navSibs(T.id,d.parent),d.i),true,0);

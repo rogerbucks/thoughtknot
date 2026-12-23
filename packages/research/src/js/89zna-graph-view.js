@@ -51,6 +51,8 @@ function graphView(pg) {
   /* the width is only known once the view is on the page */
   if (typeof ResizeObserver === 'function')
     new ResizeObserver(function () {
+      /* a drag keeps its map; the draw after it looks at the width again */
+      if (S.dragging) return void (S.missed = true);
       var w = pic.clientWidth;
       if (w && w !== v.w) grShow(v);
       if (old) grFocus(v, old);
@@ -86,7 +88,7 @@ function grShow2(v) {
         class: 'small mute',
         role: 'status',
         text:
-          nOf(M.C.els.length, 'element', 'elements') +
+          nOf(M.C.els.length, 'note', 'notes') +
           ', ' +
           nOf(M.C.links.length, 'link', 'links') +
           (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
@@ -239,20 +241,23 @@ function grPaint(v, L, pan) {
       on = st.sel ? l.a === st.sel || l.b === st.sel : a !== b && st.road === grKey(a, b);
     if (!a || !b) return;
     if (a !== b) {
-      if (on) lines.append(s('path', { class: 'gr-l on', d: grRoute(l, way[grKey(a, b)], M.G, at) }));
+      var w = way[grKey(a, b)];
+      if (on) grLinkLine(lines, l, 'gr-l on', grRoute(l, w, M.G, at), a !== w.p);
       return;
     }
     var p = L.dots[l.a],
       q = L.dots[l.b];
     if (p && q)
-      lines.append(
-        s('path', {
-          class: 'gr-l' + (on ? ' on' : keep ? ' dim' : ''),
-          d: 'M' + p + ' ' + grBend(p, q, L.dots[M.by[a].ids[0]]),
-        }),
+      grLinkLine(
+        lines,
+        l,
+        'gr-l' + (on ? ' on' : keep ? ' dim' : ''),
+        'M' + p + ' ' + grBend(p, q, L.dots[M.by[a].ids[0]]),
+        false,
       );
   });
   lines.append.apply(lines, grSugLines(v, L, way, at));
+  if (lines.querySelectorAll('.tkflow').length > FLOW.many) svg.classList.add('tk-manyflow');
   svg.append(lines);
   M.G.list.forEach(function (g, n) {
     grName(v, L, g, svg);
@@ -268,6 +273,16 @@ function grPaint(v, L, pan) {
   }
   v.pic.replaceChildren.apply(v.pic, [svg, pan].filter(Boolean));
 }
+/* One link's line, with its flow when a person asked for it. A highway never flows, as its links point different ways.
+   back = the line was drawn from the link's second end to its first. */
+function grLinkLine(lines, l, cls, d, back) {
+  var dots = d && l.flow && !/ dim/.test(cls) ? flowPaths(d, l.flow) : [];
+  lines.append(s('path', { class: cls + (dots.length ? ' hasflow' : ''), d: d }));
+  dots.forEach(function (p) {
+    if (!(l.flow.from && l.flow.to) && l.flow.from !== back) p.style.animationDirection = 'reverse';
+    lines.append(p);
+  });
+}
 function grBox(v, L, g, n) {
   var b = L.box[g.id],
     M = v.M,
@@ -279,7 +294,7 @@ function grBox(v, L, g, n) {
     e = grBtn(
       'gr-g' + (g.lone ? ' lone' : ' c' + (n % 6)) + (g.page ? ' page' : '') + (off ? ' dim' : ''),
       'g:' + g.id,
-      g.name + ', ' + nOf(g.ids.length, 'element', 'elements'),
+      g.name + ', ' + nOf(g.ids.length, 'note', 'notes'),
       function () {
         grPick(v, 'group', g.id);
       },
@@ -314,7 +329,7 @@ function grName(v, L, g, svg) {
         b.cx,
         b.y + 44,
         (g.page ? g.sub + ', ' : '') +
-          nOf(g.ids.length, 'element', 'elements') +
+          nOf(g.ids.length, 'note', 'notes') +
           (g.lone ? ', ' + (g.sub ? 'on no page' : 'nothing links here') : '') +
           (g.sug ? ', +' + g.sug + ' suggested' : ''),
       ),

@@ -73,8 +73,8 @@ const fs = require('fs');
   await settle(p);
   console.log('after undo', await left());
   // delete an element: its relationship and comment go with it, so nothing new is left broken
-  await p.click(sec('Elements on no page') + ' .orrow:has-text("Related") input');
-  await p.click(sec('Elements on no page') + ' button:text-is("Delete picked")');
+  await p.click(sec('Notes on no page') + ' .orrow:has-text("Related") input');
+  await p.click(sec('Notes on no page') + ' button:text-is("Delete picked")');
   console.log('confirm element', await p.textContent('dialog p'));
   await p.click('dialog .btn.primary:text-is("Delete")');
   await settle(p);
@@ -93,8 +93,8 @@ const fs = require('fs');
     ),
   );
   // place an element on a page's board
-  await p.click(sec('Elements on no page') + ' .orrow:has-text("Lonely") input');
-  await p.click(sec('Elements on no page') + ' button:text-is("Place on a page…")');
+  await p.click(sec('Notes on no page') + ' .orrow:has-text("Lonely") input');
+  await p.click(sec('Notes on no page') + ' button:text-is("Place on a page…")');
   console.log('place to', await p.$$eval('#f_to option', (o) => o.map((x) => x.textContent).join(' | ')));
   await p.click('dialog .btn.primary:text-is("Place")');
   await settle(p);
@@ -107,7 +107,7 @@ const fs = require('fs');
   console.log('page shows', await p.evaluate(() => __store.pages.p1.containers.join(',')));
   for (const g of await groups()) console.log(g);
   // the row menu
-  await p.click(sec('Elements on no page') + ' .orrow a', { button: 'right' });
+  await p.click(sec('Notes on no page') + ' .orrow a', { button: 'right' });
   console.log('row menu', await p.$$eval('#ctxmenu .ctxi', (x) => x.map((y) => y.textContent).join(' | ')));
   console.log('errors', JSON.stringify(errs));
   await b.close();

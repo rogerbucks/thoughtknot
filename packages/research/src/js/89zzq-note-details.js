@@ -34,7 +34,7 @@ function pzByClaude(b) {
     return out.filter(Boolean).join(' ');
   };
   gw.guard(function (w) {
-    var body = w.kind !== 'del' && w.c === 'boardels' && w.data && w.data.body;
+    var body = w.kind !== 'del' && (w.c === 'boardels' || w.c === 'items') && w.data && w.data.body;
     (Array.isArray(body) ? body : []).forEach(function (b) {
       var m = b && b.m;
       if (m == null) return;

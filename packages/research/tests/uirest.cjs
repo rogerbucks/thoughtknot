@@ -67,15 +67,17 @@ const fs = require('fs');
   await settle(p);
   console.log('Forward returns', await title());
 
-  // An item's form: Close keeps what was typed, only for that item; Cancel and Save do not
+  // A to-do's form: Close keeps what was typed, only for that to-do; Cancel and Save do not
   await p.evaluate(() => {
     const S = __store;
+    S.plans = S.plans || {};
     ['Backup', 'Logging'].forEach((name, n) => {
       const id = 'i' + (n + 2);
       S.items[id] = { topic: 't1', kind: 'control', name, status: 'not checked' };
       S.layout['t1_c0_' + id] = { topic: 't1', item: id, container: 'c0', x: 40, y: 340 + n * 90 };
+      S.plans['p' + (n + 2)] = { topic: 't1', action: name, pri: 'Medium', status: 'Open', at: { k: 'el', id } };
     });
-    ['items', 'layout'].forEach(__emit);
+    ['items', 'layout', 'plans'].forEach(__emit);
   });
   await p.waitForSelector('#view .drag[data-id="i3"]');
   await settle(p);
@@ -83,13 +85,13 @@ const fs = require('fs');
     await tapNote(id);
     await p.tap('#tkElMenu [aria-label="More actions"]');
     await p.tap('#tkStrip [aria-label="Details"]');
-    await p.click('#dlg button:text-is("Edit item")');
-    await p.waitForSelector('#dlg[open] #f_name');
+    await p.click('#tkNoteParts [data-k="todo.open.' + id.replace('i', 'p') + '"]');
+    await p.waitForSelector('#dlg[open] #f_action');
     await settle(p);
   };
-  const words = () => p.inputValue('#dlg #f_name');
+  const words = () => p.inputValue('#dlg #f_action');
   const type = async (t) => {
-    await p.click('#dlg #f_name');
+    await p.click('#dlg #f_action');
     await p.keyboard.press('End');
     await p.keyboard.type(t);
   };
@@ -103,15 +105,15 @@ const fs = require('fs');
   await type(' with more');
   await shut(CLOSE);
   console.log('Close says', await text('#toast'));
-  console.log('nothing saved yet', await p.evaluate(() => __store.items.i2.name));
+  console.log('nothing saved yet', await p.evaluate(() => __store.plans.p2.action));
   await details('i3');
-  console.log('another item has its own words', await words(), await p.locator('.tk-kept').count());
+  console.log('another to-do has its own words', await words(), await p.locator('.tk-kept').count());
   await shut(CLOSE);
   await details('i2');
   console.log('opened again', await words(), '|', await text('.tk-kept'));
   await shut('#dlg .frm button[type="submit"]');
-  await p.waitForFunction(() => /with more/.test(__store.items.i2.name));
-  console.log('Save saves it', await p.evaluate(() => __store.items.i2.name));
+  await p.waitForFunction(() => /with more/.test(__store.plans.p2.action));
+  console.log('Save saves it', await p.evaluate(() => __store.plans.p2.action));
   await details('i2');
   console.log('and keeps nothing', await p.locator('.tk-kept').count());
   await type(' again');

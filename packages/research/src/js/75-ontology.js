@@ -64,13 +64,15 @@ function openIssues(){return R.map(function(r){return {r:r,msgs:ontoIssues(r)}})
 function isBlocked(r){return ontoIssues(r).length&&!String(r.ontoWhy||'').trim()}
 /* drafts warn: Claude's add-link answer and the link form say what rule breaks */
 (function(){var rc=relCheck;relCheck=function(a,b,label,strength){var w=rc.apply(this,arguments);if(w||!a||!b)return w;var m=ontoIssues({from:a.id,to:b.id,label:label});return m.length?m[0]:''}})();
-/* Confirm is blocked while a rule is broken and not explained */
-function ontoConfirmCheck(c,id,o){if(!o||o.status!=='official')return;
+/* Confirm is blocked while a rule is broken and not explained. A many-record change may move a
+ record that is official already, or put one back with its Confirm stamp. That is not a Confirm. */
+function ontoConfirmCheck(c,id,o,batch){if(!o||o.status!=='official')return;
+ if(batch){var was=recNow(c,id);if(was?was.status==='official':o.verifiedAt)return}
  if(c==='relations'){var old=(S.rels||[]).find(function(r){return r.id===id})||{},rec=Object.assign({},old,o,{id:id});
   if(isBlocked(rec))throw IntegrityError('This link breaks a link rule: '+ontoIssues(rec)[0]+' Fix it, or explain why in Link rules, before you confirm it.','rule');return}
  if(c==='items'){var bad=(S.rels||[]).filter(function(r){return (r.from===id||r.to===id)&&isBlocked(r)});
   if(bad.length)throw IntegrityError('A link to this item breaks a link rule: '+ontoIssues(bad[0])[0]+' Fix it, or explain why in Link rules, before you confirm it.','rule')}}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{ontoConfirmCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw(c,id,o,partial)}})();
+gw.guard(function(w){if(w.kind!=='del')ontoConfirmCheck(w.c,w.id,w.data,!!w.path)});
 /* the research kinds pack: kinds, typed fields, and a concept each in the shared vocabulary */
 function hasResearchKinds(){var ids=kindIds();return RK_IDS.every(function(k){return ids.indexOf(k)>=0})}
 function addResearchKinds(){var m=topicModel(T),ks=m.kinds.slice(),fs=Object.assign({},m.fields||{});

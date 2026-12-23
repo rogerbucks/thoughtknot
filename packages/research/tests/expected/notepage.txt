@@ -1,0 +1,26 @@
+its parts ["Ask the baker first","Open near the station.","Sell loose leaf tea.","Three tables outside"]
+recording with its moment bv1+bk1@4
+the note itself ["Tea shop plan","c0","Tea shop plan","p1","el+el+el+el+el",true]
+read as one Tea shop plan | Open near the station. | Sell loose leaf tea. | Recording, 0:09, words not checked: Ask the baker first | Said at four seconds | Three tables outside
+back ["Rent","Tea shop plan / Page · 4"] | link kept true
+picture of its page 4 | shown once true
+a double press goes in, and makes nothing 7 on canvases, 2 pages
+its sign goes in too
+the page follows the note Tea room plan
+the note follows the page Tea house plan
+one Undo takes it all back 3 on canvases, 1 pages true
+Undo after an edit "\"Sell green tea.\" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone." 7 on canvases, 2 pages
+a copied page [ 'Tea shop plan of the note', 'Tea shop plan of its copy' ]
+kinds ["None","Documents and standards","Frameworks and sources","Terms"]
+given a kind ["Tea shop plan","term","not checked",["tea"],true,"Tea shop plan"] | link kept true | its page Page · 4
+and back Tea shop plan
+Document shows each piece [ 1, 1 ]
+an empty one waits: Type or draw something first. | 3 on canvases, 1 pages
+from a new note ["Two from the coast"] 5 on canvases, 2 pages
+details Two from the coast | Open page | pieces hidden true
+Document "Suppliers\n\nTwo from the coast\n\nOpen page"
+inside an internal page .Rent | empty []
+deleted { pages: [ '.Working', '.Rent' ], kept: [ 'main' ] }
+phone: the menu fits true true | cards 4
+no sideways scroll true | back is true
+errors []

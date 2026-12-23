@@ -37,7 +37,7 @@ function pick(){
  applyWsSettings();
 }
 function draw(){
- if(S.dragging)return;
+ if(S.dragging){S.missed=true;return}
  pick();
  if(Object.keys(S.loaded).length>=Object.keys(COLL).length)trackChanges();
  var sig=S.topics.map(function(t){return t.id+t.name}).join('|')+'|'+S.topicId;
