@@ -1,0 +1,5 @@
+- Opening the view and adding questions asks Claude nothing.
+- Questions from facts use only official items that are true today and not held back.
+- A run gives Claude only the tools that read, and marks each answer by its words.
+- The mark follows the fact: a new version is a new right answer, and a fact no longer official cannot be marked.
+- Claude cannot change the questions, and deleting one has Undo.

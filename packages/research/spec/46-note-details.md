@@ -22,7 +22,8 @@ once the note has something in it. So nothing a note holds is ever behind a butt
   Add a to-do, Make a version of this, Discuss and Set dates.
 - **The ⋯ menu.** Remove from this page, Duplicate, and Make a version from several. Nothing in this panel deletes a note.
 
-**Saving.** Every change saves at once and says so in the panel, with Undo. There is no Save button.
+**Saving.** Every change saves at once and says so in the panel, with Undo. There is no Save button. When Claude's own read of
+the canvas fails, the Undo on offer stays.
 
 ## To-dos, versions and dates
 

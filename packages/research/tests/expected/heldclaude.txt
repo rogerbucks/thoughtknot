@@ -1,0 +1,20 @@
+get_board leaks none - the free note is there
+get_standard leaks none
+get_model leaks none
+search_workspace leaks none - the free note is there
+get_tree leaks none
+get_vocabulary leaks none
+get_methods leaks none
+get_vocabulary_health leaks none
+read_document leaks none
+get_reasoning leaks none
+get_blind_spots leaks none - the free note is there
+search [["Open harbour","Follows the [held: from Obsidian]."]]
+add added as not checked
+its number D9
+watch leaks none
+review leaks none
+a person still finds it 1
+Ask Claude leaks none - the free note is there true
+cleared Quiet Harbour, Secret vault
+errors none

@@ -1,0 +1,14 @@
+nothing asked by opening it 0
+from facts [["Which version of Safety Frame is current?","version",null,null],["Who owns Safety Frame?","owner",null,null]]
+needs an answer Say what a right answer says.
+still nothing asked 0
+row Passed | Which version of Safety Frame is current? | Must say: 2.0 (from Safety Frame)
+row Missed | Who owns Safety Frame? | Must say: Acme Labs (from Safety Frame)
+row Passed | When was it published? | Must say: 26 February 2024 or February 2024
+toast 2 of 3 passed.
+asked 3 only reads true true
+new version ["Which version of Safety Frame is current?","version",false,["2.0.1"]]
+no longer official Cannot be marked | Which version of Safety Frame is current? | The fact it follows is no longer official and current. (from Safety Frame)
+Claude refused: Only a person can change the test questions.
+deleted 2 undo 3
+errors none

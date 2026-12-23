@@ -71,9 +71,9 @@ if(window.__calls&&window.__store)window.__subs={live:function(){return SH.subs}
  has:function(c,id){return !!recNow(c,id)},unloaded:function(){return Object.keys(COLL).filter(function(k){return !S.loaded[k]})}};
 /* work that must wait until every collection has loaded */
 SH.wait=[];function whenReady(fn){if(SH.ready)fn();else SH.wait.push(fn)}
-function takeP(k,snap,done){var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);
+function takeP(k,snap,done){var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);raceLook(k);
  if(!S.loaded[k]){S.loaded[k]=1;done(k)}else if(echoOnly(k,was))return;render()}
-function takeS(k,snap){SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);render()}
+function takeS(k,snap){SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);raceLook(k);render()}
 /* The app-wide shared area is read by the owner and the app's Editors only (spec/37). Every shared record belongs
  to a shared workspace or its stub, so the other shared collections are followed only once one exists. */
 function watchShared(db){

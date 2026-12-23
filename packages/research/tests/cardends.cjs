@@ -47,11 +47,12 @@ const fs = require('fs');
     { polling: 500 },
   );
   await settle(p);
+  // found and measured in one step: a redraw in between would leave a box that is no longer on the page, at 0, 0
   const head = (id) =>
-    p.$eval(`#view .drag[data-id="${id}"]`, (g) => {
-      const r = g.getBoundingClientRect();
+    p.evaluate((id) => {
+      const r = document.querySelector(`#view .drag[data-id="${id}"]`).getBoundingClientRect();
       return { x: r.left + 60, y: r.top + 12 };
-    });
+    }, id);
   const tap = async (id) => {
     const q = await head(id);
     await p.mouse.click(q.x, q.y);

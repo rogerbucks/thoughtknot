@@ -50,7 +50,8 @@ function placeItems(c){
    The saves land in one burst, and the board is not drawn again for them. */
 var PLQ={list:[],t:0,echo:{}};
 function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
-function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
+function placeFlush(){var l=PLQ.list;PLQ.list=[];PLQ.t=0;return placesFree(l).then(function(free){return placeSave(free)})}
+function placeSave(l){var bad=0;
  return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A canvas position',e,bad>1);delete PLQ.echo[x[0]]})}))}
 /* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
    and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
@@ -211,11 +212,11 @@ function watchRun(){
  if(!S.watch||!S.sample||!T)return;
  if(S.wbusy||S.busy||S.auto){queueWatch();return}
  var ev=S.bev.filter(function(e){return e.t>S.wseen});if(!ev.length)return;
- S.wseen=ev[ev.length-1].t;S.wbusy=true;render();
+ S.wseen=ev[ev.length-1].t;ev=heldSteps(ev);if(!ev.length)return;S.wbusy=true;render();
  var prompt=WATCH_PRE+'\nTopic: '+T.name+'.\nBoard: '+boardJson()+'\nWhat the person just did:\n- '+ev.map(function(e){return e.text}).join('\n- ');
  S.sample([{role:'user',content:prompt}],{tools:watchTools(),modelTier:'complex',cache:false}).then(function(res){
   var t=((res&&res.text)||'').trim();S.feed.unshift({t:now(),text:t||'Nothing to add.'});
- }).catch(function(e){S.feed.unshift({t:now(),text:(e&&e.message)||'Claude could not respond.'});handleErr(e)}).then(function(){S.feed=S.feed.slice(0,20);S.wbusy=false;render();if(S.bev.some(function(e){return e.t>S.wseen}))queueWatch()});
+ }).catch(function(e){S.feed.unshift({t:now(),text:(e&&e.message)||'Claude could not respond.'});if(!undoOffered()||(e&&e.code==='not_granted'))handleErr(e)}).then(function(){S.feed=S.feed.slice(0,20);S.wbusy=false;render();if(S.bev.some(function(e){return e.t>S.wseen}))queueWatch()});
 }
 function trackChanges(){
  if(!T)return;
@@ -243,7 +244,7 @@ VIEWS.map=function(){
   !S.sample?h('p',{class:'banner',text:'Claude is not available in this view.'}):!S.watch?h('p',{class:'mute',text:'Paused. Turn on "Claude follows the canvas" to have Claude react to each change.'}):h('p',{class:'small mute',text:S.wbusy?'Reading your latest change\u2026':'Waiting for your next change. Claude reacts about 4 seconds after you stop editing.'}),
   S.feed.length?h('ul',{class:'small'},S.feed.map(function(f){return h('li',null,h('span',{class:'mute',text:new Date(f.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' '}),f.text)})):null,
   h('p',{class:'small mute',text:'Claude can add items, questions, relationships and notes. It never moves, edits or deletes what you made, and nothing it adds is official until you confirm it.'})));
- root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link')),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the canvas.'}),
+ root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link'),validPill(r)),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the canvas.'}),
   h('p',{class:'small mute',text:'Name each relationship. Do not use words that imply an order unless the source defines one. Your own mappings are "my link" until you confirm them at the owner\'s source.'})));
  return root;
 };

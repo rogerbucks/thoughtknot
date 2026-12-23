@@ -1,0 +1,16 @@
+before boardels a+b items - flag false | 2,1,1,0,1,1,0,0 | a,b,i1
+moved 2
+after boardels - items a+b flag true | the same on screen
+the record is the same First idea,60,60,220,yellow,true
+a save of a note goes to items
+a new note goes to items
+a link stays boardels
+a drag saves the note in items boardels - items a+b flag true
+given a kind boardels - items b flag true | item First idea
+its Undo boardels - items a+b flag true
+many notes at once, one changed elsewhere refused: Someone else changed color at the same time. You are now seeing their copy: make your change again. · that one is red | boardels - items a+b flag true
+back 2
+after the way back boardels a+b items - flag false | counts kept true
+again 2 boardels - items a+b flag true
+and once more changes nothing 0
+no page errors
