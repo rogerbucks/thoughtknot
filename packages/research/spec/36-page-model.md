@@ -89,8 +89,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
   blocks never changes it. A heading or text block can become an element of its own: a part, at the same address.
 - **Edit in place.** Every view edits what it shows. Click a line, or press Enter on it, to edit it there. Enter or
   clicking away saves, and Escape puts the words back. The ⋯ beside it opens the details for everything else.
-- **Outline editing.** Page, section, item and note lines edit in place. A part shows under its parent. An item with a card body has a ▸ that shows
-  its headings. Show everything lists every block, and heading and text blocks edit in place too.
+- **Outline editing.** Page, section, group, item and note lines edit in place. A click puts the caret where it was
+  made, and a click on the empty end of a line opens it too. A part shows under its parent. An item with a card body has
+  a ▸ that shows its headings. Show everything lists every block, and heading and text blocks edit in place too.
 - **Kanban editing.** A Kanban card's words edit in place, in the Kanban view and on the canvas. A drag that starts
   on the words still moves the card.
 - **Tables as text.** A table copies out as Markdown or CSV. Rows paste in from either, or from a spreadsheet. The
@@ -203,8 +204,33 @@ branch is a view choice for one person and changes no data.
 
 Current build: Document is built ([41](41-finding-things.md)) and a page's order can be changed there. Document,
 Outline and Slides read the same order. It is each placement's `at`, a number, so a move writes one record when there
-is room. What sits in no group is read first, then each group. Outline is still one open list of names. Slides keeps a
-layout for each cut, slide title and thing left off ([53](53-slides.md)).
+is room. What sits in no group is read first, then each group. Slides keeps a layout for each cut, slide title and thing
+left off ([53](53-slides.md)).
+
+#### Outline opens and closes
+
+Every branch has an arrow that hides or shows what is inside it. Four buttons set how deep
+the whole list opens: Sections, Groups, Notes, and Inside notes, which shows everything and is the start. A closed branch
+says how many things it holds, so nothing is hidden in silence.
+
+What a person closes is kept in their own settings for that
+page, and changes no data. While a search marks its words, every branch is open, so a match is never out of sight.
+
+#### Outline moves lines
+
+Each move is one change with Undo, and never makes anything official.
+
+- **Three ways.** Drag a line by its grip, press its buttons, or press Alt with an arrow key. Up and Down move it one
+  place. Right puts it inside the line above, and Left takes it out one level. On a phone a tap on a line shows its grip and buttons under it.
+- **Where a line can go.** A note, item or picture goes before or after another, into a group, or to another canvas on this
+  page or a sub-page. A note or item also goes inside another one. A group moves among the groups or to another canvas. A
+  section moves on its page or to a sub-page. A sub-page moves among its neighbours or into another page. The rows of a
+  table or list keep an order of their own.
+- **What the drop does is shown first.** A line shows a place between two others. A box round a line means inside it. Escape
+  cancels the drag. A drop into a closed branch opens it.
+- **The canvas keeps its places.** A line that goes to another canvas takes a free place there. What is inside it and the
+  links drawn from it go along.
+- **A note held by several notes.** A move takes it out of the one note it was dragged from. It stays in the others.
 
 ## The Inbox workspace
 

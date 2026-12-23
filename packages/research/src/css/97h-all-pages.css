@@ -1,0 +1,89 @@
+/* All pages (51a): a card for each page on Canvas, and the pages one after another in Document */
+.allcards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.allcards .growend {
+  grid-column: 1 / -1;
+}
+.allcard button {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  background: var(--tk-surface);
+  border: 1px solid var(--tk-border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .allcard button:hover {
+    border-color: var(--tk-accent);
+  }
+}
+.allcard :is(b, small) {
+  padding: 0 4px;
+  overflow-wrap: anywhere;
+}
+.allcard small {
+  font-size: 13px;
+  color: var(--tk-mute);
+}
+.allpic {
+  width: 100%;
+  aspect-ratio: 1.6;
+  margin-bottom: 4px;
+  border-radius: 8px;
+  background: var(--tk-ground);
+}
+.allpic rect {
+  fill: var(--tk-surface);
+  stroke: var(--tk-border);
+  stroke-width: 1.5;
+}
+.allpic .allitem {
+  stroke: var(--tk-accent);
+}
+.allpic text {
+  fill: var(--tk-ink);
+}
+.allhead {
+  margin-bottom: 8px;
+}
+.alldoc {
+  gap: 24px;
+}
+/* the panel's Pages heading: the arrow folds the list, the word shows every page */
+.tk-brhead h3:has(.allgo) {
+  display: flex;
+}
+.tk-brhead h3 button.allfold {
+  flex: none;
+  width: 28px;
+}
+.tk-brhead h3 button.allgo {
+  flex: 1;
+  border-radius: var(--tk-r-ctl);
+}
+@media (hover: hover) {
+  .tk-brhead h3 button.allgo:hover {
+    background: var(--tk-sunken);
+  }
+}
+.tk-brhead h3 button.allgo[aria-current] {
+  background: var(--tk-sel);
+  color: var(--tk-seltext);
+}
+body.tk-phone .tk-brhead h3 button.allfold {
+  width: 44px;
+}
