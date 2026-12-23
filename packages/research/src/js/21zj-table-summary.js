@@ -95,7 +95,7 @@ function tlPivot(ll, lines) {
     specs = [sum.down, sum.across, sum.val],
     P = { down: [], across: [], cells: {}, rows: {}, cols: {}, all: [] },
     had = { d: {}, a: {}, ids: {} },
-    put = function (k, box, id) {
+    putRow = function (k, box, id) {
       var h1 = (had.ids[k] = had.ids[k] || {});
       box = box || [];
       if (id && !h1[id]) {
@@ -143,10 +143,10 @@ function tlPivot(ll, lines) {
       if (!had.d['k' + d.k]) had.d['k' + d.k] = P.down.push(d);
       if (!had.a['k' + a.k]) had.a['k' + a.k] = P.across.push(a);
       var k = JSON.stringify([d.k, a.k]);
-      P.cells[k] = put('c' + k, P.cells[k], t[2]);
-      P.rows['k' + d.k] = put('d' + d.k, P.rows['k' + d.k], t[2]);
-      P.cols['k' + a.k] = put('a' + a.k, P.cols['k' + a.k], t[2]);
-      put('all', P.all, t[2]);
+      P.cells[k] = putRow('c' + k, P.cells[k], t[2]);
+      P.rows['k' + d.k] = putRow('d' + d.k, P.rows['k' + d.k], t[2]);
+      P.cols['k' + a.k] = putRow('a' + a.k, P.cols['k' + a.k], t[2]);
+      putRow('all', P.all, t[2]);
     });
   });
   /* a column that no row falls in says nothing; an empty line does, as it shows a gap */

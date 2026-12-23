@@ -26,7 +26,7 @@ function gtTwo(table) {
 function gtLinks(C, lines) {
   var by = {},
     list = grLinks(C.by),
-    put = function (a, b, verb, row) {
+    putLink = function (a, b, verb, row) {
       if (!C.by[a] || !C.by[b] || a === b) return;
       var k = grKey(a, b);
       if (by[k]) {
@@ -48,13 +48,13 @@ function gtLinks(C, lines) {
       if (two)
         return (cells[two[0].id] || []).forEach(function (a) {
           (cells[two[1].id] || []).forEach(function (b) {
-            put(a, b, gtSay(t, row), row);
+            putLink(a, b, gtSay(t, row), row);
           });
         });
       tblCols(t).forEach(function (c) {
         if (c.to)
           (cells[c.id] || []).forEach(function (x) {
-            put(row, x, c.label, row);
+            putLink(row, x, c.label, row);
           });
       });
     });
