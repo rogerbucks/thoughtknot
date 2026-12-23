@@ -50,7 +50,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
 ### Parts, tables, templates and more
 
 - **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
-  in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
+  in its parent's workspace and can go as many levels deep as you like. Deleting or moving a parent takes its parts. Each part
   keeps its own trust label, so confirming a parent never confirms its parts.
 - **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
   value per column. The header row names the columns; an optional header column names each row. Both are real
@@ -77,7 +77,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
   notes. A contains link is a placement that names its container note instead of a page. It holds the note's place
   in that container, so each container keeps its own order. Until the switch, parts keep one parent field.
 - **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
-  held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
+  held nowhere else, in one change with one Undo. Loops and another workspace are refused; depth has no limit. A
   table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
 - **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup
   comes first, and a count after: if any part lacks its link, the switch undoes itself. The old parent fields stay for

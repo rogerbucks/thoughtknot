@@ -2,7 +2,7 @@
  With contains links on, "inside" is a link of its own, not a parent field. A link
  is a placement that names its container (in) instead of a page, the note inside it (el) and its place there (at).
  So one note can sit in many notes, each with its own order. Being a placement, it needs no store listener of its
- own: the store allows only so many (33). The checks of parts hold for every link: no loops, at most four levels, one
+ own: the store allows only so many (33). The checks of parts hold for every link: no loops, no depth limit, one
  workspace, and a table row in one table only. A link is structure, not a research claim, so it never needs Confirm.
  Until a workspace is switched (topic.ctnLinks), parts keep their parent field and nothing here changes them.
  The functions that read parts keep their names: elmKids, elmParent and elmPath read links in a switched workspace. */
@@ -140,7 +140,8 @@ function ctnGuard(w) {
     throw IntegrityError('A note can only go inside a note in the same workspace.');
   if (!ctnOn(inn.topic) && !ctnGoing(inn.topic)) throw IntegrityError('This workspace keeps one parent for each part.');
   if (ctnAbove(me.in)[pid]) throw IntegrityError('A note cannot be inside its own part.');
-  if (ctnUp(me.in) + ctnDown(pid) > PARTS.max) throw IntegrityError('Parts go at most ' + PARTS.max + ' levels deep.');
+  if (ctnUp(me.in) + ctnDown(pid) > PARTS.max)
+    throw IntegrityError('Notes go at most ' + PARTS.max + ' levels deep, to stop runaway data.');
   if (!tblOf(me.in)) return;
   if (
     ctnOf(pid).some(function (l) {

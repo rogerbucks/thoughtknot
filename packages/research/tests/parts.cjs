@@ -1,5 +1,5 @@
 // spec/36 parts. An element can hold other elements as its parts, in order. A part stays in its parent's workspace,
-// never contains its own parent, and parts go at most four levels deep. Deleting a parent takes its parts in one
+// never contains its own parent, and loops are refused at any depth. Deleting a parent takes its parts in one
 // change with Undo. Confirming a parent leaves its parts as they are. Splitting a parent off takes its parts along.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
@@ -92,7 +92,7 @@ const fs = require('fs');
     await p.waitForFunction((id) => __parts.parent(id) !== '', id);
   }
   console.log(
-    'too deep',
+    'deeper than four',
     await tryIt(() => __gw.gw.put('items', 'd3', { topic: 't1', kind: 'term', name: 'd3', parent: 'd2' })),
   );
   // 4. splitting a part off with its parent takes the parts along; a part on its own stands alone
