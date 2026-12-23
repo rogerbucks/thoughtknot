@@ -1,0 +1,9 @@
+map | 14 elements, 14 links, 3 highways | groups Countries, Products, Quotes, Suppliers | highways Countries and Suppliers: 3 links; Products and Quotes: 6 links; Quotes and Suppliers: 5 links | dots
+card Tables in this workspace / Each table is a group and each row a dot. A highway says how many links join two tables. / Open a group to see its rows. Press a row to see what it touches. / Countries 2 rowsLinked from Suppliers. / Products 2 rowsLinked from Quotes. / Quotes 6 rowsOne row is one quote, for its supplier and product.Draw rows as lines / Suppliers 4 rowsOne row is one supplier, for its country. Linked from Quotes.
+suppliers open | 14 elements, 14 links, 3 highways | groups Countries, Products, Quotes, Suppliers | highways Countries and Suppliers: 3 links; Products and Quotes: 6 links; Quotes and Suppliers: 5 links | dots Acme, 4 links; Birch, 3 links; Cole, 1 link; Dorn, no links
+row Acme / Open Suppliers / Supplier, in Suppliers My link / Fee 100 / Edit / Link to… / By highway / Acme, SteelSupplier / Acme, CopperSupplier / Acme, SteelSupplier / NorlandCountry / Outside the tables / Fair trade codesupportsEdit link
+lines | 8 elements, 7 links, 2 highways | groups Countries, Products, Suppliers | highways Suppliers and Countries: 3 links; Suppliers and Products: 4 links | dots Acme, 3 links; Birch, 3 links; Cole, 1 link; Dorn, no links
+row Acme / Open Suppliers / Supplier, in Suppliers My link / Fee 100 / Edit / Link to… / By highway / SteelPrice 40, Given 2027-01-10; Price 41, Given 2027-05-20 / CopperPrice 70, Given 2027-02-11 / NorlandCountry / Outside the tables / Fair trade codesupportsEdit link
+back false
+phone fits true
+errors none
