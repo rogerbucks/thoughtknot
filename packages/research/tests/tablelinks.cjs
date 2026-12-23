@@ -188,6 +188,53 @@ const fs = require('fs');
       }, id),
     );
   }
+  // 9. the same in a workspace whose notes can sit in many notes, where a row's table is a contains link
+  await p.evaluate(() => {
+    const plc = (__store.placements = __store.placements || {});
+    Object.entries(__store.items).forEach(([id, r]) => {
+      if (r.topic !== 't1' || !r.parent) return;
+      const link = { topic: 't1', in: r.parent, el: { c: 'items', id }, at: r.at, by: 'you', createdAt: 1 };
+      plc['pt-' + r.parent + '-' + id] = link;
+      delete r.parent;
+      delete r.at;
+    });
+    __store.topics.t1.ctnLinks = true;
+    ['topics', 'items', 'placements'].forEach(__emit);
+  });
+  await p.waitForFunction(() => __tbl.rows('quo').length === 4);
+  console.log('with contains links', await quotes(), '|', await p.evaluate(() => __tl.grain('sup')));
+  await p.evaluate(() => __tbl.set('s1', 'c1', 'Acme Group'));
+  await p.waitForFunction(() => __store.items.s1.name === 'Acme Group');
+  await p.evaluate(() => __tbt.paste('quo', 'Supplier,Price\nFern; Gale; Birch,9'));
+  await p.waitForFunction(() => __tbl.rows('quo').length === 5);
+  console.log('pasted', await quotes(), '| suppliers', await suppliers());
+  await p.evaluate(() => __tl.type('sup', 'c1', { type: 'item', to: 'new' }));
+  await p.waitForFunction(() => Array.isArray(__tbl.rows('sup')[0].cells.c1));
+  console.log(
+    'split',
+    await p.evaluate(() => {
+      const t = __tbl.cols('sup')[0].to,
+        rows = __tbl.rows(t);
+      return (
+        rows.map((r) => __tl.name(r.id)).join(', ') +
+        ' | parent fields ' +
+        rows.filter((r) => __store.items[r.id].parent).length +
+        ' | places ' +
+        rows.map((r) => __store.placements['pt-' + t + '-' + r.id].at).join(',')
+      );
+    }),
+  );
+  console.log('wrong table', await tryIt(() => __tl.link(__tbl.rows('quo')[0].id, 'c1', ['q2'])));
+  // moved away without the table it links to, the row's link becomes the name it showed
+  console.log(
+    'moved away',
+    await p.evaluate(() => {
+      const at = (c, id) => 'data/users/u1/rb/' + c + '/' + id,
+        copy = (c, id) => ({ set: at(c, id), data: JSON.parse(JSON.stringify(__store[c][id])) }),
+        ops = __tl.stay([copy('items', 'quo'), copy('items', 'q3'), copy('placements', 'pt-quo-q3')], 't2');
+      return ops[0].data.table.cols[0].type + ' ' + ops[1].data.cells.c1;
+    }),
+  );
   console.log('errors', errs.join(' | ') || 'none');
   await b.close();
 })();

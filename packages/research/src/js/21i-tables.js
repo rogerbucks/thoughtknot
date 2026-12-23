@@ -159,10 +159,12 @@ function tblSetCell(rowId, colId, v) {
   var cells = Object.assign({}, r.cells || {});
   cells[colId] = v;
   var f = { cells: cells },
-    c = tblColl(rowId);
+    c = tblColl(rowId),
+    tid = elmParent(rowId),
+    col = tblCols(tid)[0];
   /* an item row's name follows its first cell, so search and lists find it by that */
-  if (c === 'items' && tblCols(r.parent)[0] && tblCols(r.parent)[0].id === colId && v !== '' && v != null)
-    f.name = tblRowName(r.parent, { cells: cells }).slice(0, 300);
+  if (c === 'items' && col && col.id === colId && v !== '' && v != null)
+    f.name = tblRowName(tid, { cells: cells }).slice(0, 300);
   return gw.patch(c, rowId, f, TBL_HOW);
 }
 /* a row's name, for a screen reader and for search: its header cell, or its first non-empty cell */

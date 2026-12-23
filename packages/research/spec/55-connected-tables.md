@@ -32,6 +32,8 @@ A row lives in one table. Every other place that shows it reads it from there, s
 - **Values that do not fit a new type stop the change**, and the message names their rows. Nothing is lost.
 - **A table says what one row is**: "One row is one quote, for its supplier and product."
 - **A deleted row leaves a broken link**, marked as such. Restoring the row mends it.
+- **It works with contains links too.** Where notes can sit in many notes (spec/36), a new linked row gets a contains
+  link to its table. It has no parent field.
 - **Links stay inside one workspace.** Rows copied or moved to another keep the links between them. A link to a table
   that stays behind becomes the name it showed.
 - A link in a cell is part of its row. It is not a research link, so it has no trust label of its own.

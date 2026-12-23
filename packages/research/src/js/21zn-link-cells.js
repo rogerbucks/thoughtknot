@@ -27,7 +27,7 @@ gw.guard(function (w) {
         throw IntegrityError('"' + c.label + '" must link to a table in this workspace.');
     });
   if (!d.cells) return;
-  tblCols(d.parent || elmParent(w.id)).forEach(function (c) {
+  tblCols(ctnOn(me.topic) ? elmParent(w.id) : me.parent).forEach(function (c) {
     if (!c.to || !Array.isArray(d.cells[c.id])) return;
     d.cells[c.id].forEach(function (id) {
       if (partRec(id) && elmParent(id) !== c.to)
@@ -37,11 +37,11 @@ gw.guard(function (w) {
 });
 
 /* ---------- reading: which row is in which table, and what links to what ---------- */
-var TL_IX = { items: null, els: null };
+var TL_IX = { items: null, els: null, plc: null };
 /* {tables, rows: table -> ids, of: row -> table, back: row -> [{row, table, col}]}, worked out once per load */
 function tlIndex() {
-  if (TL_IX.items === S.items && TL_IX.els === S.els) return TL_IX;
-  var ix = { items: S.items, els: S.els, tables: [], rows: {}, of: {}, back: {} };
+  if (TL_IX.items === S.items && TL_IX.els === S.els && TL_IX.plc === S.plc) return TL_IX;
+  var ix = { items: S.items, els: S.els, plc: S.plc, tables: [], rows: {}, of: {}, back: {} };
   (S.items || []).concat(S.els || []).forEach(function (r) {
     if (r.table && r.table.cols) ix.tables.push(r.id);
   });
@@ -199,15 +199,14 @@ function tlMaker() {
     if (!c || !/^(text|long)$/.test(c.type))
       throw new Error('No row called "' + name + '" in ' + tlTableName(table) + ', and its first column is not text.');
     cells[c.id] = name;
-    var p = elmPartRec(table, name, { cells: cells }),
-      n = (count[table] = (count[table] || 0) + 1) - 1,
+    var n = (count[table] = (count[table] || 0) + 1) - 1,
+      p = elmPartRec(table, name, { cells: cells, at: elmKids(table).length + n }),
       ref = /^(\D*)(\d+)$/.exec(p.rec.ref || '');
     if (elmKids(table).length + n >= TBL.maxRows)
       throw new Error(tlTableName(table) + ' is full: a table holds up to ' + TBL.maxRows + ' rows.');
-    p.rec.at += n;
     if (p.c === 'boardels') p.rec.y += n * 40;
     if (ref) p.rec.ref = ref[1] + (+ref[2] + n);
-    M.ops.push(opNew(p.c, p.rec.topic, p.id, p.rec));
+    M.ops = M.ops.concat(elmPartOps(p));
     M.made++;
     return p.id;
   };
@@ -352,11 +351,16 @@ function tlSplitOps(id, colId) {
     else {
       if (!ids[k]) {
         ids[k] = uid();
-        var row = { topic: me.topic, parent: tid, at: n, cells: { c1: text }, createdAt: now() };
+        var row = { topic: me.topic, cells: { c1: text }, createdAt: now() };
+        if (!ctnOn(me.topic)) Object.assign(row, { parent: tid, at: n });
         if (c === 'items')
           Object.assign(row, { kind: me.kind, ref: ref[1] + (+ref[2] + n + 1), name: text.slice(0, 300), status: 'not checked' });
         else Object.assign(row, { type: 'note', container: rec.container, text: text, x: rec.x + 20, y: rec.y + 80 + n * 40, by: 'you' });
         ops.push(opNew(c, me.topic, ids[k], row));
+        if (ctnOn(me.topic)) {
+          var link = { topic: me.topic, in: tid, el: { c: c, id: ids[k] }, at: n, by: 'you', createdAt: now() };
+          ops.push(opNew('placements', me.topic, ctnId(tid, ids[k]), link));
+        }
         n++;
       }
       cells[colId] = [ids[k]];

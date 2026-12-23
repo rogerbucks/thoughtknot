@@ -335,6 +335,7 @@ tblSig = function (id) {
 
 if (window.__calls && window.__store)
   window.__tl = {
+    stay: tlStay,
     type: tlSetType,
     name: tlName,
     names: tlNames,

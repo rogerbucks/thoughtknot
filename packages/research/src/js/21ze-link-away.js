@@ -5,9 +5,13 @@
 /* the ops of a copy or a move to workspace tid, with every link that would leave it turned into words */
 function tlStay(ops, tid) {
   var here = {},
-    lost = {};
+    lost = {},
+    up = {};
   ops.forEach(function (op) {
-    if (op.set) here[gwPathRec(op.set).id] = 1;
+    if (!op.set) return;
+    here[gwPathRec(op.set).id] = 1;
+    /* a row's table is its parent field, or the contains link that goes with it (21zc) */
+    if (op.data && op.data.in) (up[ctnPart(op.data)] = up[ctnPart(op.data)] || []).push(op.data.in);
   });
   var inside = function (id) {
     return here[id] || (partRec(id) || {}).topic === tid;
@@ -30,7 +34,14 @@ function tlStay(ops, tid) {
   ops.forEach(function (op) {
     var d = op.set && op.data;
     if (!d || !d.cells) return;
-    var cut = lost[d.parent] || {},
+    var cut = Object.assign.apply(
+        null,
+        [{}].concat(
+          (up[gwPathRec(op.set).id] || [d.parent]).map(function (t) {
+            return lost[t] || {};
+          }),
+        ),
+      ),
       cells = Object.assign({}, d.cells);
     Object.keys(cells).forEach(function (k) {
       if (!Array.isArray(cells[k])) return;

@@ -16,4 +16,9 @@ pasted [Birch, Dune] [Steel] / [Birch, Acme Ltd] [Copper] / [Cole] [Steel] / [Ec
 text again Birch; Dune [Steel] / Birch; Acme Ltd [Copper] / Cole [Steel] / Echo -
 copy in t1 item to sup: [Birch, Dune] / [Birch, Acme Ltd] / [Cole] / [Echo]
 copy in t2 text: Birch; Dune / Birch; Acme Ltd / Cole / Echo
+with contains links [Birch, Dune] [Steel] / [Birch, Acme Ltd] [Copper] / [Cole] [Steel] / [Echo] - | Linked from Quotes and Quotes.
+pasted [Birch, Dune] [Steel] / [Birch, Acme Group] [Copper] / [Cole] [Steel] / [Echo] - / [Fern, Gale, Birch] - | suppliers Acme Group, Birch, Cole, Dune, Echo, Fern, Gale
+split Acme Group, Birch, Cole, Dune, Echo, Fern, Gale | parent fields 0 | places 0,1,2,3,4,5,6
+wrong table refused: "Supplier" can only link to rows of Suppliers.
+moved away text Cole
 errors none

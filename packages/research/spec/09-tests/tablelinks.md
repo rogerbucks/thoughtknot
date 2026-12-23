@@ -9,4 +9,5 @@
 - CSV has the linked names, and pasted names become links
 - links turn back into text
 - a copy keeps its links in the same workspace, and shows the names as text in another one
+- where notes can sit in many notes, a new row gets a contains link and no parent field, and links work the same
 - no page errors.
