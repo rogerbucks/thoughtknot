@@ -6,7 +6,7 @@ svg .imgbox.broken .imgerr{display:block}
 svg .imgbox.dim{opacity:.22}
 svg .imgask text{fill:var(--mute)}
 svg .imgask rect{stroke-dasharray:4 3}
-svg .pcard>.pcbg{fill:var(--panel);stroke:var(--line);stroke-width:1}
+svg .pcard>.pcbg{fill:var(--panel);stroke:var(--edge);stroke-width:1}
 svg .pcard>.pchead{fill:var(--bg);cursor:grab}
 svg .pcard>.pctitle{fill:var(--ink);pointer-events:none}
 svg .pcard.sel>.pcbg,svg .pcard:focus-visible>.pcbg{stroke:var(--accent);stroke-width:3}

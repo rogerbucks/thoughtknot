@@ -1,0 +1,10 @@
+frame in its note venue,food,g1 · none · held by plan
+frame holds food,music · food in plan,g2 · music in g2
+names Bookings | Untitled · Order food
+search note: Bookings · holds 0 | note: Untitled · Order food · holds 2
+not switched none · none
+drawn frame "" · holds both
+section holds s1,sg · Quote B in sg
+section in search note: Venue research · holds 2
+frame deleted, notes kept food,music
+errors none

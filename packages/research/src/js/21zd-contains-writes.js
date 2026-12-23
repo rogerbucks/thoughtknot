@@ -26,7 +26,9 @@ function ctnPutOps(id, inId, at) {
     }),
   ];
 }
+/* the steps that delete links; a frame's links (21zu) are read from the frame, so there is nothing to delete */
 function ctnLinkOps(links) {
+  links = ctnStored(links);
   return links.length
     ? dropOps(
         links.map(function (l) {
@@ -117,7 +119,7 @@ elmSetParent = function (id, parentId) {
 var ctnKind0 = elmKindOps;
 elmKindOps = function (noteId) {
   return ctnKind0.apply(this, arguments).concat(
-    ctnOf(noteId).map(function (l) {
+    ctnStored(ctnOf(noteId)).map(function (l) {
       return opUpd('placements', l, { el: { c: 'items', id: noteId } });
     }),
   );
@@ -127,11 +129,9 @@ elmKindOps = function (noteId) {
 /* a deleted note takes the links inside it and the links that hold it */
 ['items', 'boardels'].forEach(function (c) {
   gw.cascade(c, function (id) {
-    return ctnIn(id)
-      .concat(ctnOf(id))
-      .map(function (l) {
-        return ['placements', l.id];
-      });
+    return ctnStored(ctnIn(id).concat(ctnOf(id))).map(function (l) {
+      return ['placements', l.id];
+    });
   });
 });
 var ctnSplit0 = splitPlan;

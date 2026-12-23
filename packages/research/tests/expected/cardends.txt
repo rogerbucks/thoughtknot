@@ -1,0 +1,13 @@
+the form says One way, from the note "First" to the section "Sources"
+and One way, from the page "Costs" to the note "First"
+a link keeps the section or the page itself: a uses c1, p2 about a
+drawn 2
+while it is dragged true · after the drop true
+its actions Open, Link, Comment, Remove from this page, More actions
+broken records 0
+what Claude reads Costs about note a, note a uses Sources
+a copy links to its own parts its note uses its section, its sub-page about its note · cards 2 · broken 0
+without the section p2 about a
+without the sub-page a uses c1 · broken 0
+Undo a uses c1, p2 about a
+errors 0

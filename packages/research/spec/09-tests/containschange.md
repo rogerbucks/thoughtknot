@@ -1,6 +1,7 @@
 - switching a workspace gives each part a contains link with its place, and keeps the parent fields
 - after the switch each container shows the same parts in the same order, and a note can go in a second note
 - going back keeps each note in its home only, writes its parent field and takes every link away
-- trying it on a copy switches only the copy, which holds the same parts, and leaves the workspace as it was
+- trying it on a copy switches only the copy, which holds the same parts, and keeps its notes with the items
+- the workspace itself stays as it was
 - the menu offers the copy on a workspace not switched, and going back on a switched one
 - no page errors.

@@ -24,6 +24,12 @@ function vpViews(pg) {
     };
   });
 }
+/* the ways to draw inside another view, as cards */
+function vpAlsoViews() {
+  return (VP_ALSO || []).map(function (o) {
+    return Object.assign({ ok: true }, o, { words: [o.label, o.about, o.words].join(' ').toLowerCase() });
+  });
+}
 /* the views that suit what this page holds, best first: dates and steps, then links, then plenty to read */
 function vpGood(pg, D, views) {
   var cur = pageViewOf(pg.id),
@@ -57,7 +63,7 @@ function vpFind(views, q) {
     .split(/[^\p{L}\p{N}]+/u)
     .filter(function (w) {
       return (
-        w && ['a', 'i', 'is', 'it', 'the', 'to', 'of', 'do', 'me', 'my', 'show', 'see', 'view', 'as'].indexOf(w) < 0
+        w && ['a', 'i', 'is', 'it', 'the', 'to', 'of', 'do', 'me', 'my', 'show', 'see', 'view', 'as', 'what'].indexOf(w) < 0
       );
     });
   return views
@@ -78,7 +84,7 @@ function vpFind(views, q) {
     });
 }
 function vpCard(pg, v, D) {
-  var cur = pageViewOf(pg.id) === v.id,
+  var cur = !v.use && pageViewOf(pg.id) === v.id,
     pic = s('svg', { viewBox: '0 0 160 100', class: 'tk-vppic', 'aria-hidden': 'true', focusable: 'false' }),
     kids = v.ok && v.sketch ? v.sketch(D).flat().filter(Boolean) : [];
   pic.append.apply(pic, kids);
@@ -87,15 +93,16 @@ function vpCard(pg, v, D) {
     {
       type: 'button',
       class: 'tk-vpcard',
-      'data-mode': v.id,
+      'data-mode': v.use ? '' : v.id,
       'aria-current': cur ? 'true' : null,
       onclick: function () {
+        if (v.use) v.use(pg);
         vpUse(pg, v.id, true);
       },
     },
     kids.length ? pic : h('span', { class: 'tk-vppic' }, icon(v.icon, 32)),
     h('span', { class: 'tk-vpname' }, icon(v.icon, 16), h('b', { text: v.label })),
-    pageDefault(pg.id) === v.id ? h('span', { class: 'tk-vpfirst', text: 'Default' }) : null,
+    !v.use && pageDefault(pg.id) === v.id ? h('span', { class: 'tk-vpfirst', text: 'Default' }) : null,
     v.about ? h('small', { text: v.about }) : null,
   );
 }
@@ -117,7 +124,7 @@ function vpFill(pg, host) {
       out.push(h('section', { 'aria-label': name }, h('h3', { class: 'tk-vphead', text: name }), vpRow(pg, list, D)));
     };
   if (VP.q.trim()) {
-    var got = vpFind(views, VP.q);
+    var got = vpFind(views.concat(vpAlsoViews()), VP.q);
     if (got.length) part(nOf(got.length, 'view', 'views') + ' found', got);
     else
       out.push(

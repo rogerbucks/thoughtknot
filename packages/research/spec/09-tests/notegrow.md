@@ -1,0 +1,6 @@
+- growing a note outlines what will join while dragging, then takes in the notes whose middle it surrounds
+- a note far outside stays out
+- shrinking outlines what will leave, then lets it go; it stays on the page
+- one Undo puts back both the size and the note let go
+- a note with its own pictures takes in a picture and a note at once: the picture as a piece, the note by a link
+- no page errors.

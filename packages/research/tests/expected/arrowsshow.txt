@@ -1,0 +1,6 @@
+drawn on Ideas 1
+on Plan, which holds both 1
+on Later, which holds one 0
+end on Plan true false
+in the exports 1 1 0
+errors none

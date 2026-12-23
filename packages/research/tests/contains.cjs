@@ -1,5 +1,5 @@
 // spec/36 contains links. In a workspace switched to links, one note can sit inside many notes, each container with
-// its own order. Loops, more than four levels, another workspace and a row in two tables are refused. Taking a note
+// its own order. Loops, another workspace and a row in two tables are refused. Taking a note
 // out of one container leaves it in the others. Deleting a container bins only the parts held nowhere else.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
@@ -89,7 +89,7 @@ const fs = require('fs');
   console.log('levels', await p.evaluate(() => __ctn.up('d2') + ' up, ' + __ctn.down('meet') + ' below'));
   console.log('four levels below', await tryIt(() => __ctn.put('d3', 'd2')));
   await p.waitForFunction(() => __parts.parent('d3') === 'd2');
-  console.log('too deep', await tryIt(() => __ctn.put('d4', 'd3')));
+  console.log('deeper than four', await tryIt(() => __ctn.put('d4', 'd3')));
   // 4. a new part saves a link, not a parent field; a row lives in one table
   const nid = await p.evaluate(() => __parts.add('event', 'Budget'));
   names[nid] = 'budget';

@@ -121,7 +121,7 @@ function brSectionOps(cid, taken) {
     if (e.type === 'card' && e.refId === cid) gone[e.id] = 1;
   });
   EL.forEach(function (e) {
-    if (e.type === 'link' && (gone[e.from] || gone[e.to])) gone[e.id] = 1;
+    if (e.type === 'link' && (gone[e.from] || gone[e.to] || e.from === cid || e.to === cid)) gone[e.id] = 1;
     else if (e.type === 'link' && (e.container || 'main') === cid)
       ops.push(opUpd('boardels', e, { container: 'main' }));
     else if (e.type === 'note' && noteOn(e, { cid: cid })) ops = ops.concat(noteLeaveOps(e.id, [cid], taken));

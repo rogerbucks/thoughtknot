@@ -34,7 +34,7 @@ function bnBoards(scope,opts){opts=opts||{};var left=0;
   groupsIn(c).forEach(function(g){var gb=groupBox(g,c);if(gb)add(g,'Frame',gb,g.name||g.label||'Group')});
   var link=function(f,t,label){if(ids[f]&&ids[t])out.connectors.push({from:ids[f],to:ids[t],label:label||''})};
   R.forEach(function(r){link(r.from,r.to,relLabel(r)+(r.status==='official'?'':' (not checked)'))});
-  EL.forEach(function(e){if(e.type==='link'&&inC(e,c))link(e.from,e.to,e.label)});
+  EL.forEach(function(e){if(e.type==='link')link(e.from,e.to,e.label)});
   return out});
  return {boards:boards,left:left}}
 /** One board as its gql block, in the board's fixed form. */
