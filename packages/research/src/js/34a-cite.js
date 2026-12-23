@@ -12,7 +12,7 @@ function ctInitials(g){return str(g).split(/[\s.]+/).filter(Boolean).map(functio
 function ctFlags(s){var f=[];if(s.retracted)f.push('Retracted');if(s.status==='not checked')f.push('source not checked');return f.length?' ['+f.join('; ')+']':''}
 /* a link with no title of its own is named by its site */
 function ctTitle(s){var t=str(s.title),u=str(s.url);if(t&&t!==u)return t;var m=/^https:\/\/([^\/?#]+)/.exec(u);return m?m[1].replace(/^www\./,''):u}
-function ctLink(s){var d=typeof normDoi==='function'?normDoi(s.doi):str(s.doi);return d?'https://doi.org/'+d:str(s.url)}
+function ctLink(s){var d=typeof normDoi==='function'?normDoi(s.doi):str(s.doi);return d?'https://doi.org/'+d:str(s.url).replace(/\s/g,'%20')}
 /* APA 7 shape for author-date, IEEE shape for numbered and footnotes */
 function ctApa(s){var au=ctAuthors(s),y=ctYear(s),t=ctTitle(s),c=str(s.owner||s.publisher),parts=[];
  var nm=au.map(function(a){return a.literal||(a.family+(a.given?', '+ctInitials(a.given):''))});

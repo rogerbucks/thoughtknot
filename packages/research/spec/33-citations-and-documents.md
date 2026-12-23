@@ -34,6 +34,14 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 
 ## Word, PDF and slides
 
+- **Links work.** In a Word or PDF file, a web address in the text is a link. So is the name of an item that has a
+  page on the web, and each address in the references and the footnotes. A link is blue and underlined. Only web
+  addresses become links.
+- **Pictures are in the file.** A page's Word and PDF files hold its pictures, sketches and drawings. One inside a note
+  comes right after the note. One inside an item comes after the table. Pictures that stand on their own end their
+  section. Each keeps its shape and carries its description for a screen reader. A picture that cannot be read, such as
+  one on a website not allowed yet, stays as its name. Slides hold pictures too ([53](53-slides.md)).
+
 - **Word (.docx)**, **PDF (.pdf)** and **Slides (.pptx)** sit in the Export dialog beside Markdown. They are built in
   the page from the same blocks as the other formats, so all formats say the same thing.
 - **Word:** headings, paragraphs, bullet lists and tables with a header row that repeats on each page. A4 page.
@@ -48,7 +56,7 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 
 - **PDF:** A4 pages with the title and page numbers in the footer. Tables are drawn as grids, with a shaded header
   row that repeats after a page break. The PDF is tagged, so a screen reader reads headings, lists and tables in
-  order, with each header cell tied to its column. Page footers, borders and repeated headers are marked as
+  order, with each header cell tied to its column. Pictures are figures with a description, and links are links. Page footers, borders and repeated headers are marked as
   decoration, so a screen reader skips them.
 - **Every script shows.** The PDF embeds subsets of the Noto fonts, so Arabic, Hebrew, Indic scripts, Thai, Chinese,
   Korean and the rest draw correctly. Letters are joined and ordered by HarfBuzz, and right-to-left text follows the
@@ -79,7 +87,7 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 - Word and slides: Office Open XML, ECMA-376 (WordprocessingML and PresentationML), in a zip with no compression.
 - PDF: ISO 32000-1, tagged as PDF/UA-1 (ISO 14289-1): a structure tree, the document language, the title shown,
   and marked decoration. Fonts are embedded as CID fonts with a ToUnicode map. Text order follows Unicode UAX #9,
-  and shaping follows OpenType as HarfBuzz does it. Exception: images and links are not in the PDF yet, and no
+  and shaping follows OpenType as HarfBuzz does it. Exception: no
   validator runs in CI.
 - Fonts: Noto Sans at a pinned Google Fonts commit, each file checked by its SHA-256 (`pdf-fonts.json`). Licensed
   under the SIL Open Font License 1.1, listed in THIRD_PARTY_NOTICES.md and `pdf/NOTICES.md`.
@@ -90,5 +98,5 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 ## Not yet
 
 - Slides made from derived notes (the slide recipe) in place of the full text.
-- Links and images in the PDF, and a bold face for Chinese, Korean, symbols and maths (shown as drawn bold).
+- A bold face for Chinese, Korean, symbols and maths (shown as drawn bold).
 - Citations for a selection, and a style list beyond these three.
