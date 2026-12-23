@@ -6,3 +6,5 @@
 - Outline follows the same order
 - on a phone the buttons wait for a tap, are big enough, and move the paragraph
 - a note is typed in place, bold and all: Escape gives the focus back, Ctrl and Enter saves, and Undo brings back the words
+- the grip and Edit are left of the words, and the other buttons are on the right
+- one click types, with the caret where the click was, and a tap does so on a phone; selecting words opens nothing

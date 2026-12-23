@@ -94,7 +94,7 @@ const fs = require('fs');
       (e) => e.querySelectorAll('strong,b').length + ' bold, ' + e.querySelectorAll('li').length + ' in a list',
     ),
   );
-  console.log('picture', await p.$eval('.tk-docpic svg', (e) => e.getAttribute('aria-label')));
+  console.log('picture', await p.$eval('.tk-docpic > svg', (e) => e.getAttribute('aria-label')));
   console.log('the pen is the only tool here', (await p.$$('#tkDock #tkDockDraw')).length);
   await p.hover('.tk-docel[data-id="b"]');
   await p.click('.tk-docel[data-id="b"] .tk-docedit');

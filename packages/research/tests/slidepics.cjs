@@ -52,6 +52,7 @@ const fs = require('fs');
       /* opened as a page: one sketch moved to a note there, one was added to the note since */
       rec: note('The record', 560, { body: [{ id: 'be1', t: 'el', e: 'moved' }, sk('bs4')] }),
       moved: note('', 40, { container: 'c1', body: [sk('bs3')] }),
+      told: note('Said on the page', 300, { container: 'c1' }),
       sea: {
         topic: 't1',
         type: 'image',
@@ -125,6 +126,21 @@ const fs = require('fs');
     console.log('Document', id + ':', (await pics('.tk-docel[data-id="' + id + '"] ' + DRAWN)).join(' | '));
   }
   console.log('under it', await p.innerText('.tk-doc .tk-docsec > p.mute'));
+
+  /* the words of a part, and of what is on a note's page, are typed where they are read */
+  for (const [id, was] of [
+    ['part', 'The part'],
+    ['told', 'Said on the page'],
+  ]) {
+    await p.locator('.tk-doc .tk-docwords:has-text("' + was + '")').click();
+    await p.waitForSelector('.tk-doc .inl.rich');
+    await p.keyboard.press('End');
+    await p.keyboard.type(', and more');
+    await p.keyboard.press('Escape');
+    await p.waitForFunction((k) => /and more/.test(__store.boardels[k].text), id);
+    await settle(p);
+    console.log('typed in its place:', await p.evaluate((k) => __store.boardels[k].text, id));
+  }
 
   // ---------- Slides ----------
   await view('slides', '#view .sld-thumb');

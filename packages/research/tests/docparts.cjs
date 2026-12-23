@@ -118,6 +118,15 @@ const fs = require('fs');
   await p.keyboard.press('Escape');
   await p.waitForFunction(() => !document.querySelector('#dlg').open);
 
+  await p.click('#view .tk-docwords:has-text("Three contracts end next year.")');
+  await p.waitForSelector('#view .inl.rich');
+  await p.keyboard.press('End');
+  await p.keyboard.type(' All of them.');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => /All of them/.test(JSON.stringify(__store.items.k1.body)));
+  await settle(p);
+  console.log('a text piece typed in place', await p.evaluate(() => __store.items.k1.body[1].text));
+
   // ---------- Slides ----------
   await view('slides', '#view .sld-thumb');
   const slides = await p.$$eval('.sld-thumb', (x) =>

@@ -66,10 +66,13 @@ function prtSteps(id, o) {
 }
 /* one part: its words, then what it holds itself */
 function prtOne(r, o, depth) {
-  var words = r.kind
-    ? [nameCode(r), ' ', pill(r.status || 'not checked')]
-    : [].slice.call(mdDom(String(r.text || '')).childNodes);
-  if (r.kind && r.definition) words.push(h('p', { text: r.definition }));
+  var type = o.live && canChange(T),
+    words = r.kind
+      ? [type ? docItemWords(r, 'name') : nameCode(r), ' ', pill(r.status || 'not checked')]
+      : type && String(r.text || '').trim()
+        ? [docNoteWords(r)]
+        : [].slice.call(mdDom(String(r.text || '')).childNodes);
+  if (r.kind && r.definition) words.push(type ? docItemWords(r, 'definition') : h('p', { text: r.definition }));
   return words.concat(prtOf(r, o, depth + 1));
 }
 /* How a kind of piece is drawn, for the pieces that are pictures: 89zzp and 89zzw add theirs. */
@@ -94,6 +97,7 @@ function prtBody(r, o, depth, used) {
     if (b.t === 'text' || CARD_KINDS[b.t]) {
       var said = cardWords(b, b.t === 'text' ? b.text : CARD_KINDS[b.t].text(b));
       if (PRT_DRAW[b.t]) return out.push(prtPic(b, said));
+      if (b.t === 'text' && o.live && canChange(T) && said === b.text) return out.push(docPieceWords(r.id, b));
       return (out = out.concat([].slice.call(mdDom(said).childNodes)));
     }
     if (b.t === 'el') {
