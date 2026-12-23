@@ -1,0 +1,45 @@
+Not ready to share yet | Left: confirm 1 fact, set the as-of date, challenge it.
+1, Fill the gaps, 2 open, optional; 2, Confirm facts, 2 to do; 3, Challenge it, Not done yet
+opens on: Fill the gaps, Question 1 of 2 / How loud may the outdoor unit be?
+moves on while it searches: Fill the gaps, Question 2 of 2 / What grant is there?
+1, Fill the gaps, Searching 1; 2, Confirm facts, 2 to do; 3, Challenge it, Not done yet
+after the questions, the fact that must be confirmed: Confirm facts, Fact 1 of 2 / Efficiency rating
+the found fact is saved as not checked
+left arrow: Fill the gaps, Question 2 of 2 / What grant is there? / Left open
+Undo opens it again: Fill the gaps, Question 2 of 2 / What grant is there?
+and the searched one: Fill the gaps, Question 1 of 2 / How loud may the outdoor unit be? / 1 fact found, see step 2
+step 2: Confirm facts, Fact 1 of 3 / Efficiency rating
+around it: Points at this = feeds into this, Heat loss survey, My link | This points at = this describes, Outdoor unit, Not checked
+a related item opens in the card: Confirm facts, Fact 1 of 3 / Outdoor unit
+typing outlives a redraw Outside unit,12
+a name in use is refused: "Outside unit" already uses that name. Edit it instead, or pick another name.
+saved An average over a whole heating season.
+after Confirm: Challenge it / Ready to be challenged?
+Not ready to share yet | Left: challenge it.
+the confirmed fact: Confirm facts, Fact 1 of 3 / Efficiency rating / Official
+taken back not checked,no as-of date
+the first finding: Challenge it, Finding 1 of 2 / It has no test temperature
+Not ready to share yet | Left: answer 2 findings.
+around it: This points at = this is about, Efficiency rating, Official
+the next one: Challenge it, Finding 2 of 2 / The wall is not named
+on the Plan Fix: It has no test temperature
+back: Challenge it, Finding 1 of 2 / It has no test temperature / On the Plan
+Undo takes the action off the Plan 0
+Not ready to share yet | Left: answer 1 finding.
+the end: Result / All done. It is ready to share.
+Ready to share | Every check passes, and nothing has changed since.
+Official facts name owner, version, date and source; The as-of date is recent; Not too many open questions; No link suggests an order; Every link joins two things that exist; Names come before codes; No duplicate names
+Not ready to share yet | Left: challenge it again.
+goes to: Challenge it / Challenge it again
+nothing found: Result / All done. It is ready to share.
+Ready to share | Every check passes, and nothing has changed since.
+Not ready to share yet | Left: set the as-of date, reword a link, challenge it again.
+one card for each: Confirm facts / How old is this work?
+then: Confirm facts / A link suggests an order
+leads to #map
+phone: Fill the gaps, Question 1 of 2 / How loud may the outdoor unit be?
+true,all targets fit
+swipe left: Fill the gaps, Question 2 of 2 / What grant is there?
+swipe right: Fill the gaps, Question 1 of 2 / How loud may the outdoor unit be?
+related items are in the card Outdoor unit
+errors none

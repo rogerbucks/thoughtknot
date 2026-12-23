@@ -214,7 +214,8 @@ const fs = require('fs');
 
   // a talk with Claude about a choice is kept, goes on, and closes with the pick
   await open(p, 'review');
-  await p.click('.q button:text-is("Discuss")');
+  await p.click('.ck-step:has-text("Challenge it")');
+  await p.click('.ck-card button:text-is("Discuss")');
   await p.fill('#tkTalkQ', 'Where do I look?');
   await p.click('#tkTalkSend');
   await p.waitForFunction(() => Object.values(__store.comments).filter((x) => x.talk).length === 2);
@@ -229,7 +230,8 @@ const fs = require('fs');
   await settle(p);
   await p.keyboard.press('Escape');
   await open(p, 'review');
-  await p.click('.q button:text-is("Discuss")');
+  await p.click('.ck-step:has-text("Challenge it")');
+  await p.click('.ck-card button:text-is("Discuss")');
   console.log('goes on', await text(p, '#tkTalkLog .bub'));
   await p.click('.tk-talkpick:text-is("Does not hold")');
   await p.waitForFunction(() =>
