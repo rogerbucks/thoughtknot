@@ -1,0 +1,8 @@
+- likely matches come first with the reason, then everything else; the step's own part is not offered
+- a press adds a thing and the list stays open; typing finds a finding by its answer; no match says so
+- taking one off has Undo, which puts it back in the same place
+- Claude needs evidence for a done step, and can name a source by its address; an unknown name is refused
+- a renamed item shows its new name, and a deleted one says so
+- on the canvas, a confirmed step, a done step and an open step each show as they should, and the method counts its steps
+- on a page where the method does not apply there are no marks
+- no page errors.

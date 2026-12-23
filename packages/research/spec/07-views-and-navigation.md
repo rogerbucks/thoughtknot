@@ -82,7 +82,10 @@ reader is told each row's place and the full count.
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
-- Navigation tree: WAI-ARIA Authoring Practices, Tree View pattern. The side bar follows its keys. Up and Down go from row to row, and Home and End to the first and the last. Right opens a row or goes into it. Left folds it or goes to the row it is in. Typing a name goes to the next row that starts with it. Down from the search field goes into the list, and Up from the first row goes back. The Pages and notes panel has the same keys. Exceptions: both are nested lists and not `role="tree"`, because a row holds buttons of its own, and Tab still stops at each. Typing a name works while the keyboard is in use. After a click, the letter keys belong to the canvas.
+- Navigation tree: WAI-ARIA Authoring Practices, Tree View pattern. The side bar and the Pages and notes panel follow its keys.
+- Tree keys: Up and Down go from row to row, and Home and End to the first and the last. Right opens a row or goes into it. Left folds it or goes to the row it is in. Down from the search field goes into the list, and Up from the first row goes back.
+- Type-ahead: typing a name goes to the next row that starts with it, while the keyboard is in use. After a click, the letter keys belong to the canvas.
+- Tree exception: both are nested lists and not `role="tree"`, because a row holds buttons of its own. Tab still stops at each.
 - View tabs: links with `aria-current="page"`, not the ARIA Tabs pattern, because each view has its own URL.
 - Back and forward: HTML Living Standard session history (URL fragment navigation, `hashchange`, `history.replaceState`). Exceptions: containers are reached through their page, so they have no entry of their own; selecting a link between boxes is not recorded; inside Claude the artifact frame's history is joined with the host page's, so Back may also leave the app at the first entry.
 - Responsive layout: CSS media queries at 700 px and 1100 px. Exceptions: none.
