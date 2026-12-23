@@ -26,7 +26,9 @@ function truncPx(t,maxW,px,bold){t=String(t||'');if(textW(t,px,bold)<=maxW)retur
 function cutLines(L,max){if(L.length<=max)return L;L=L.slice(0,max);L[max-1]=L[max-1]+' \u2026';return L}
 /* ---------- box geometry ---------- */
 function noteW(n){return Math.max(MINW.note,n.w||(shapeOf(n)?SHAPES[n.shape][1]:TW))}
-function noteContentH(n){return 26+Math.max(1,wrapPx(n.text,noteW(n)-20,13).length)*17}
+/* a highlight is only colour: it takes no room and never moves the words */
+function noMarks(t){return String(t||'').replace(/==(\S|\S[^\n]*?\S)==/g,'$1')}
+function noteContentH(n){return 26+Math.max(1,wrapPx(noMarks(n.text),noteW(n)-20,13).length)*17}
 function noteBoxH(n){return shapeOf(n)?shapeH(n):n.h?Math.max(MINH.note,n.h):Math.min(noteContentH(n),26+10*17)}
 function itemCode(it){return (it.code||it.kind)+(it.version?'  '+ver(it.version):'')}
 function itemSize(l){l=l||{};return {w:Math.max(MINW.item,l.w||NW),h:Math.max(MINH.item,l.h||NH)}}

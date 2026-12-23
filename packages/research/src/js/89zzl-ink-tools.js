@@ -317,10 +317,11 @@ runOps = function (ops, label) {
   return inkRunOps.call(this, more.length ? ops.concat(more) : ops, label);
 };
 
-/* Undo in the drawing bar takes back the last thing done with a tool, so an erase as well as a stroke. */
+/* Undo in the drawing bar takes back the last thing done with a tool, so an erase or a highlight as well as a stroke. */
 (function () {
   var rubs = [],
     rub = inkRubbed,
+    embed = inkEmbed,
     undo = drawUndo;
   inkRubbed = function () {
     return rub.apply(this, arguments).then(function (log) {
@@ -328,7 +329,20 @@ runOps = function (ops, label) {
       return log;
     });
   };
+  /* a highlight that stayed ink has no steps of its own */
+  inkEmbed = function (o) {
+    return embed.apply(this, arguments).then(function (log) {
+      if (!recNow('boardels', o.id) && Array.isArray(log) && log.length) rubs.push({ at: o.createdAt, log: log });
+      return log;
+    });
+  };
   drawUndo = function (c) {
+    var me = this,
+      a = arguments;
+    if (INKE.left)
+      return INKE.run.then(function () {
+        return drawUndo.apply(me, a);
+      });
     var last = rubs[rubs.length - 1],
       newer = drawMine(c).some(function (e) {
         return last && (e.createdAt || 0) > last.at;

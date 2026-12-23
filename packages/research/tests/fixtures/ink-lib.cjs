@@ -45,7 +45,13 @@ async function start(b, viewport, touch) {
       b: { topic: 't1', action: 'Visit the depot', stage: 'Doing' },
     };
     S.pages = { p1: { topic: 't1', name: 'Plan', containers: ['c0'], at: 1 } };
-    ['items', 'layout', 'containers', 'boardels', 'plans', 'pages'].forEach(__emit);
+    /* every note has its place in the reading order, as in a real workspace */
+    S.placements = {};
+    ['n0', 'n1', 'n2', 'n3', 'n4', 'im'].forEach((id, at) => {
+      const el = { c: 'boardels', id };
+      S.placements['pl-p1-' + id] = { topic: 't1', page: 'p1', el, section: '', at, home: true };
+    });
+    ['items', 'layout', 'containers', 'boardels', 'plans', 'pages', 'placements'].forEach(__emit);
   }, PIC);
   const to = (await p.evaluate(() => location.hash)).replace('overview', 'pages') + '-pp1';
   await p.waitForFunction(

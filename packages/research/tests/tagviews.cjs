@@ -61,7 +61,14 @@ const fs = require('fs');
     await p.click(`#tkTagPick [data-tag="${tag}"]`);
     await settle(p);
   };
-  const bar = (p) => p.$eval('#tkTagBar', (e) => e.innerText.replace(/\s+/g, ' ').trim());
+  // innerText falls back to bare text (no spaces) while the bar is not laid out, mid-redraw: wait until it is drawn
+  const bar = async (p) =>
+    (
+      await p.waitForFunction(() => {
+        const e = document.querySelector('#tkTagBar');
+        return !!e && e.checkVisibility() && e.innerText.replace(/\s+/g, ' ').trim();
+      })
+    ).jsonValue();
   const chips = (p) => p.$$eval('#tkTagPick .tk-tagchip', (x) => x.map((e) => e.getAttribute('aria-label')).join('; '));
   const has = (p) =>
     p.$eval('#view', (e) =>
