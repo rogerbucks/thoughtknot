@@ -154,13 +154,12 @@ function rejectFix(id,t){t=t||T;var v=vhOf(t);v.fixes=v.fixes.filter(function(x)
 function dismissFinding(key,t){t=t||T;var v=vhOf(t);if(v.dismissed.indexOf(key)<0)v.dismissed.push(key);return vhSave(t,v)}
 function undismissAll(t){t=t||T;var v=vhOf(t);v.dismissed=[];return vhSave(t,v)}
 /* a Claude tool may only add its own not-checked proposals: never apply, remove or dismiss */
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){
- if(c==='topics'&&o&&o.vhealth&&writeSrc()!=='you'){var old=vhOf((S.topics||[]).filter(function(x){return x.id===id})[0]),nw=vhOf({vhealth:o.vhealth});
+gw.guard(function(w){var o=w.data;if(w.c!=='topics'||!o||!o.vhealth||byPerson())return;
+  var old=vhOf((S.topics||[]).filter(function(x){return x.id===w.id})[0]),nw=vhOf({vhealth:o.vhealth});
   var ids=function(l){return l.map(function(x){return x.id})},same=function(a,b){return JSON.stringify(a)===JSON.stringify(b)};
   var kept=ids(old.fixes).every(function(x){return ids(nw.fixes).indexOf(x)>=0}),fresh=nw.fixes.filter(function(x){return ids(old.fixes).indexOf(x.id)<0});
   if(!kept||!same(old.dismissed,nw.dismissed)||!same(old.applied,nw.applied)||fresh.some(function(x){return x.by!=='claude'||x.status!=='not checked'}))
-   return Promise.reject(IntegrityError('Claude can only propose vocabulary fixes. A person confirms, rejects or dismisses them.','trust'))}
- return gw(c,id,o,partial)}})();
+   throw IntegrityError('Claude can only propose vocabulary fixes. A person confirms, rejects or dismisses them.','trust')});
 /* ---- Claude ---- */
 function vhBrief(t){var r=vocabHealth(t);return {score:r.score,vocabularies:r.vocabs.map(function(v){return {name:v.name,score:v.score,concepts:v.concepts,counts:v.counts}}),
  findings:r.findings.filter(function(f){return f.sig!=='nofind'}).slice(0,60).map(function(f){var o={signal:f.sig,text:f.text};if(f.kind){o.kind=f.kind;o.field=f.field;o.value=f.value;o.items=f.ids.map(function(id){var i=(S.items||[]).filter(function(x){return x.id===id})[0];return i?i.ref+' '+i.name:''}).filter(Boolean)}

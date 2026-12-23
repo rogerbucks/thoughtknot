@@ -37,6 +37,7 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 ### Write path, loading and backups
 
 7. **Must: one write path.** Every save, delete and many-record change passes one gateway. It runs the record checks and every guard a feature adds, such as a sharing grant. A many-record change is checked whole first, so one bad step writes nothing. A delete also removes what depends on it, as one change with one Undo. Each collection is content or presentation. A Claude tool marked for layout can change presentation records only, never content.
+   - **One save or many, the same rules.** A rule about who may change what also holds for each step of a many-record change.
 8. **Must: derived data is recomputed, never stored as truth.** Counts, as-of lines, navigation and stale flags are computed from records.
 9. **Must: the embedded standard and docs match the repo.** A build check fails if the shipped app differs from what its sources, the standard and the docs build.
 10. **Must: complete data before saving.** The store allows a fixed number of live listeners per page. Past that number, a collection is read once instead, so it still loads in full. The page names any collection that is not updating live. A save to a collection the page has not read yet is refused. It could otherwise overwrite a record the page never saw. Changes sent from a share wait until every collection has loaded.
