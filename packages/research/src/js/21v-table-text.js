@@ -171,7 +171,7 @@ function tblPaste(id, text) {
       var base = /^(\D*)(\d+)$/.exec(elmRef(el.topic, el.kind));
       p.rec.ref = base ? base[1] + (+base[2] + i - 1) : p.rec.ref;
     }
-    ops.push(opNew(p.c, p.rec.topic, p.id, p.rec));
+    ops = ops.concat(elmPartOps(p));
   }
   var label = 'Paste ' + nOf(g.length - 1, 'row', 'rows');
   return gw.run(ops, label, TBL_HOW).then(function (log) {

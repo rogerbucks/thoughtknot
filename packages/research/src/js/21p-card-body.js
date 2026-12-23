@@ -200,7 +200,7 @@ function cardPromote(id, bid) {
   if (!p) return Promise.reject(new Error('That card is gone.'));
   body[i] = Object.assign({ id: bid, t: 'el', e: p.id }, b.cue ? { cue: b.cue } : {});
   var label = 'Make it a note',
-    ops = [opNew(gwKey(p.c), p.rec.topic, p.id, p.rec), opUpd(gwKey(c), r, { body: body })];
+    ops = elmPartOps(p).concat([opUpd(gwKey(c), r, { body: body })]);
   return gw.run(ops, label, CARD_HOW).then(function (log) {
     WS.last = { label: label, log: log };
     return log;

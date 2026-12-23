@@ -64,7 +64,8 @@ function tblCheck(w) {
   if (!('cells' in d) || d.cells == null) return;
   if (typeof d.cells !== 'object' || Array.isArray(d.cells)) throw IntegrityError('Cells must be a set of values.');
   var me = Object.assign({}, recNow(w.c, w.id) || {}, d),
-    t = tblOf(me.parent);
+    links = ctnOn(me.topic),
+    t = tblOf(links ? elmParent(w.id) : me.parent);
   if (!t) throw IntegrityError('Only a row of a table has cells.');
   var cols = {};
   t.table.cols.forEach(function (c) {
@@ -74,7 +75,8 @@ function tblCheck(w) {
     if (!cols[k]) throw IntegrityError('That table has no column ' + k + '.');
     tblCheckCell(cols[k], d.cells[k]);
   });
-  if (!recNow(w.c, w.id) && elmKids(me.parent).length >= TBL.maxRows)
+  /* with contains links, the link's own check counts the rows (21zc) */
+  if (!links && !recNow(w.c, w.id) && elmKids(me.parent).length >= TBL.maxRows)
     throw IntegrityError('A table holds up to ' + TBL.maxRows + ' rows. Use a Live list for more.');
 }
 gw.guard(tblCheck);

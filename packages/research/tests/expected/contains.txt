@@ -1,0 +1,24 @@
+parent field ignored none
+inside two mins,venue | venue
+home first meet,event · meet > venue
+no parent written false
+own order venue,mins | venue
+itself refused: A note cannot be inside itself.
+loop refused: A note cannot be inside its own part.
+other workspace refused: A note can only go inside a note in the same workspace.
+not switched refused: This workspace keeps one parent for each part.
+levels 4 up, 3 below
+four levels below saved
+too deep refused: Parts go at most 4 levels deep.
+new part false true
+row in a second table refused: A table row lives in one table. Link it from the other table instead.
+row in a note saved
+taken out mins | venue,budget,row | still here true
+undone venue,mins
+deleted mins:gone venue:kept d1:kept d2:kept · venue,budget,row · links 0
+undone venue,mins | venue,budget,row
+split moves pt-meet-mins · drops pt-meet-venue
+placed elsewhere kept
+deleted from the panel venue:kept budget:gone row:kept · links 0
+given a kind venue,mins · items
+errors none
