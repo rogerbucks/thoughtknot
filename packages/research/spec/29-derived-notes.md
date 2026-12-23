@@ -1,5 +1,5 @@
 ---
-covers: "Derived notes: a recipe makes a new note from notes, items, sections or a page, such as a C-level summary for a slide. It follows its sources. Only a person's Confirm marks it checked."
+covers: "Derived notes: a recipe makes a new note from notes, items, sections or a page, such as a C-level summary for a slide. It follows its sources. Claude can make one in the chat, and slides can show one. Only a person's Confirm marks it checked."
 ---
 
 # Derived notes
@@ -42,6 +42,26 @@ Research often needs the same content at another altitude: a C-level summary of 
 - **Rebuild all.** The Outputs view lists every derived note in the workspace with its recipe, sources and state, and rebuilds every out-of-date note in one go. Notes edited by hand are left alone and counted.
 - **Detach.** Keeps the text as an ordinary note that no longer follows its sources.
 - A derived note is never a source of truth. What it says is checked against its sources. The facts stay in the sources and master data.
+
+## In the chat
+
+- **Ask Claude for one.** In the chat, Claude can make a derived note from notes, items, sections or a page, by a recipe's name.
+- The note is the same as one made by hand: beside its source, following it, not checked, with one Undo.
+- Asked again, Claude gives back the note that is already there, unless a source has changed since.
+- A name that fits two things is refused, with the choices. Nothing is guessed.
+- Claude refuses a source that holds content from Obsidian which the owner has not cleared. A person can still derive from it.
+
+## On the slides
+
+- **Show another version.** Press something on a slide, then this button. It lists the element's own words and every note derived from it alone.
+- **Make a new version.** The same list has the recipes. One press makes the note and shows it on the slides.
+- The page keeps its own words. Only Slides, the PowerPoint file and Claude's suggestion for slides use the version.
+- The version takes its element's place. It is not shown a second time as a note of its own.
+- When another version is chosen, the one before is left off the slides. It stays in the list of what is left off.
+- **Edit** changes the version that is on the slide. An item still says whether it was checked.
+- Under the slides, a list names each version in use with its state, and counts the ones out of date.
+- When the derived note is deleted or detached, the element's own words are back.
+- The choice is the field `ver` on the element's layout for Slides ([36](36-page-model.md)).
 
 ## Trust and integrity
 

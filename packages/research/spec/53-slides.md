@@ -38,6 +38,7 @@ A press on something on the slide picks it. The bar under the slide then offers:
 - **Leave off the slides.** It stays on the page. A list below the slides names each one, with Put back.
 - **Edit**, which changes the words in every view.
 - **Rename slide** gives this slide its own title.
+- **Show another version** shows a version derived from it, such as its C-level summary ([29](29-derived-notes.md)).
 
 Each is one change with Undo. It is kept as a layout of the Slides view ([36](36-page-model.md)), so no other view
 changes. New content on the page flows in at its place, and the cuts stay.
@@ -152,7 +153,6 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 - Your own colours and letters as a theme.
 - Moving something to a slide out of the reading order.
-- A shorter version of a long text, as a derived note.
 
 ## Standards that apply
 
