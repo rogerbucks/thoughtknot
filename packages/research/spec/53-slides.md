@@ -53,6 +53,11 @@ changes. New content on the page flows in at its place, and the cuts stay.
 A page saved as Slides (.pptx) has a title slide and then these same slides, always in the wide shape. The citations
 and the references follow as before ([33](33-citations-and-documents.md)). What may not leave the app is taken out first.
 
+- Each picture, sketch and drawing is a picture of its own in the file, so it can be moved or resized there.
+- Pictures stand in a column beside the words. A slide with only pictures shows them in rows.
+- A picture carries its description for a screen reader.
+- A picture that cannot be read stays as its name. One linked from a website is not read until you allow that site.
+
 ## Claude's suggestion
 
 - **Suggest with Claude** runs only when pressed. Claude reads the page's words and proposes the cuts, a title that

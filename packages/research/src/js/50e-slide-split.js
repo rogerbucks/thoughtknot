@@ -24,7 +24,7 @@ function sldLay(pid, id) {
 function sldText(el, nodes) {
   return nodes.map(function (n, i) {
     /* a picture or a sketch inside the element (50i) */
-    if (n.nodeName === 'FIGURE') return sldPic(el, n.firstChild, n.textContent);
+    if (n.nodeName === 'FIGURE') return sldPic(el, n.firstChild, n.lastChild.textContent);
     return { id: el.id, of: el.id + ':' + i, node: n };
   });
 }

@@ -79,14 +79,24 @@ function prtOne(r, o, depth) {
 var PRT_DRAW = {};
 /* a picture or a sketch inside an element, with its words under it */
 function prtPic(b, said) {
-  return h('figure', { class: 'tk-partpic' }, PRT_DRAW[b.t](b), h('figcaption', { class: 'small mute', text: said }));
+  return h(
+    'figure',
+    { class: 'tk-partpic' },
+    slpMark(PRT_DRAW[b.t](b), b.t === 'image' && b),
+    h('figcaption', { class: 'small mute', text: said }),
+  );
 }
 function prtImage(e) {
   var w = Math.max(200, imgW(e) * 2),
     hh = Math.round(w / imgAspect(e)),
     name = e.alt || imgLabel(e),
     pic = s('svg', { viewBox: '0 0 ' + w + ' ' + hh, role: 'img', 'aria-label': name }, imgPic(e, w, hh));
-  return h('figure', { class: 'tk-partpic' }, pic, h('figcaption', { class: 'small mute', text: 'Picture: ' + name }));
+  return h(
+    'figure',
+    { class: 'tk-partpic' },
+    slpMark(pic, e),
+    h('figcaption', { class: 'small mute', text: 'Picture: ' + name }),
+  );
 }
 /* the blocks of a card in its own order; `used` collects the parts they name */
 function prtBody(r, o, depth, used) {

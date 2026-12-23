@@ -9,12 +9,12 @@ function vpHeldIds(){var o={};(S.items||[]).forEach(function(i){if(vpHeld(i))o[i
 /* a record is held when it is a held item, or a link, note or comment that points at one */
 function vpHeldRec(c,o,ids){if(c==='items')return !!ids[o.id];
  return !!(ids[o.from]||ids[o.to]||ids[o.itemId]||ids[o.target]||(o.itemIds||[]).some(function(x){return ids[x]}))}
-/* runs fn with the held items, their links and the sources their notes named out of view, so whatever it builds cannot carry them */
-function vpWithout(fn,self,args){var ids=vpHeldIds(),n=Object.keys(ids).length;if(!n)return fn.apply(self,args);
+/* runs fn with the held items and notes, their links and the sources their notes named out of view, so whatever it builds cannot carry them */
+function vpWithout(fn,self,args){var ids=vpHeldIds(),E2=EL.filter(function(e){return !vpHeldRec('boardels',e,ids)});if(!Object.keys(ids).length&&E2.length===EL.length)return fn.apply(self,args);
  var urls={};I.forEach(function(i){if(ids[i.id]&&i.url)urls[i.url]=1});
- var keepI=I,keepR=R,keepS=SR;I=I.filter(function(i){return !ids[i.id]});R=R.filter(function(r){return !ids[r.from]&&!ids[r.to]});SR=SR.filter(function(x){return !urls[x.url]});
- try{return fn.apply(self,args)}finally{I=keepI;R=keepR;SR=keepS}}
-function vpLeft(){var n=I.filter(vpHeld).length;return n?n+' item'+(n===1?'':'s')+' from Obsidian left out: not cleared for sharing.':''}
+ var keepI=I,keepR=R,keepS=SR,keepE=EL;EL=E2;I=I.filter(function(i){return !ids[i.id]});R=R.filter(function(r){return !ids[r.from]&&!ids[r.to]});SR=SR.filter(function(x){return !urls[x.url]});
+ try{return fn.apply(self,args)}finally{I=keepI;R=keepR;SR=keepS;EL=keepE}}
+function vpLeft(){var ids=vpHeldIds(),n=I.filter(vpHeld).length,m=EL.filter(function(e){return vpHeldRec('boardels',e,ids)}).length,say=[n?n+' item'+(n===1?'':'s'):'',m?m+' note'+(m===1?'':'s'):''].filter(Boolean).join(' and ');return say?say+' from Obsidian left out: not cleared for sharing.':''}
 /* Export, Send to an app, the share sheet and Copy report all build from these */
 var vpBlocks=xBlocks;
 xBlocks=function(){var B=vpWithout(vpBlocks,this,arguments),m=vpLeft();if(m&&Array.isArray(B))B=B.concat([{p:m}]);return B};

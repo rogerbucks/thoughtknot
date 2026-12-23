@@ -61,12 +61,14 @@ function sldMarks(scope, B) {
 function sldLines(deck, marks) {
   return deck.slides.map(function (sl) {
     var lines = [],
+      pics = [],
       group = '',
       done = {};
     sl.pieces.forEach(function (p, i) {
       if (p.g && p.g !== group) lines.push(p.g + ':');
       group = p.g;
-      var n = p.node,
+      var held = sldHeld(p),
+        n = held.node,
         text = function (e) {
           return e.textContent.replace(/\s+/g, ' ').trim();
         },
@@ -76,6 +78,12 @@ function sldLines(deck, marks) {
       if (p.pic) add = [p.say];
       else if (n.nodeName === 'UL' || n.nodeName === 'OL') add = [].slice.call(n.children).map(text);
       else if (!add.length) add = [text(n)];
+      pics = pics.concat(held.pics);
+      /* a picture inside a list or a paragraph: its name after the words, until the picture itself is read (50k) */
+      if (!p.pic)
+        held.pics.forEach(function (x) {
+          add.push(x.say);
+        });
       var before = sl.pieces[i - 1];
       /* the sentences of one paragraph read on as one line */
       if (n.nodeName === 'P' && before && before.of === p.of) lines.push(lines.pop() + ' ' + add[0]);
@@ -83,7 +91,7 @@ function sldLines(deck, marks) {
       if (marks[p.id] && !done[p.id]) lines.push(lines.pop() + marks[p.id]);
       done[p.id] = 1;
     });
-    return { title: sl.title + (sl.cont ? ' (cont.)' : ''), lines: lines.filter(Boolean) };
+    return { title: sl.title + (sl.cont ? ' (cont.)' : ''), lines: lines.filter(Boolean), pics: pics };
   });
 }
 var sldOcSlides = ocSlides;
@@ -102,7 +110,7 @@ ocSlides = function (B, title) {
     back = (refs > 0 ? B.slice(refs - 1, refs + 1) : []).concat(B.slice(at + 1)),
     deck = B[at].slides.map(function (s0) {
       return Object.assign({}, s0, {
-        lines: s0.lines.map(ocFnPlain),
+        lines: sldLinesLeft(s0).map(ocFnPlain),
       });
     });
   if (back.length && refs < 0) back = [{ h: 2, text: 'About this file' }].concat(back);
