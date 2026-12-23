@@ -1,6 +1,6 @@
-// WCAG 2.2, 1.4.11 Non-text Contrast (spec/30): what a person has to see to use or understand something has 3 to 1
-// against what is beside it. axe-core does not test this. Here every view is measured in light and dark: the edge of
-// each field, each icon that stands alone, the keyboard's outline, and the lines and shapes of the drawings.
+// WCAG 2.2, 1.4.11 Non-text Contrast (spec/30). What a person must see to use something has 3 to 1 against what is
+// beside it. axe-core does not test this. Here every view is measured, in light and dark. It covers field edges, icons
+// that stand alone, the keyboard's outline, and the lines and shapes of the drawings.
 const { chromium, out: OUT, settle, closeDialogs } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');

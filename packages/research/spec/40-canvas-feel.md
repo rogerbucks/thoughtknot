@@ -90,8 +90,8 @@ on a computer. With only pictures or frames picked, Remove reads Delete.
 
 - **Tab goes to one box,** the one the keyboard was on last, or else the first. A canvas with many boxes is one stop.
   Lines and the cards of sections and sub-pages are stops of their own.
-- **The arrow keys go to the closest box in that direction.** Page Down and Page Up go to the next and the one before, in
-  reading order, and Home and End to the first and the last. The canvas scrolls to keep the box in view.
+- **The arrow keys go to the closest box in that direction.** Page Down and Page Up go to the next and the one
+  before, in reading order. Home and End go to the first and the last. The canvas scrolls to keep the box in view.
 - **Space picks the box,** and Shift+Space adds it to what is picked. The arrow keys then move what is picked. Escape
   lets it go. Space held after a click still moves the canvas.
 - **Enter opens or edits,** as a double-click does.

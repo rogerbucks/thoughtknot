@@ -14,7 +14,7 @@ back the classic layout.
 ## Standards that apply
 
 - WCAG 2.2, 1.4.3 Contrast (Minimum): text contrast of at least 4.5 to 1.
-- WCAG 2.2, 1.4.11 Non-text Contrast: at least 3 to 1 for the edge of each field, an icon that stands alone, the keyboard's outline, and the lines and shapes of a drawing. This is measured on every view, light and dark. Exception: a note's own edge stays pale, because its words show where it is. It gets a full edge when the device asks for more contrast.
+- WCAG 2.2, 1.4.11 Non-text Contrast: at least 3 to 1 for what a person must see to use the app. That is field edges, icons that stand alone, the keyboard's outline, and the lines and shapes of a drawing. It is measured on every view, light and dark. Exception: a note's own edge stays pale, because its words show where it is. It gets a full edge when the device asks for more contrast.
 - WCAG 2.2, 1.4.1 Use of Color: status always has a word as well as a colour.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): touch targets of at least 44 by 44 pixels here, above the 24 pixel minimum.
 - WCAG 2.2, 2.5.1 Pointer Gestures: every gesture has a single-pointer, visible equivalent.

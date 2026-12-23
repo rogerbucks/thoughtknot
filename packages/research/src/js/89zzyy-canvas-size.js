@@ -1,6 +1,6 @@
 /* Canvas, the size and the place of a box without dragging (spec/05, WCAG 2.5.7). Size and place, under More actions,
-   opens number fields and Fit to content. A size is saved the way an edge that was dragged saves it, and a place the way
-   a drop does, so the same rules and the same Undo apply. */
+   opens number fields and Fit to content. A size is saved as a dragged edge saves it, and a place
+   as a drop does. So the same rules and the same Undo apply. */
 Object.assign(ICONS, { size: 'M4 14v6h6M20 10V4h-6M4 20L20 4' });
 
 /* moves a box so that its top left corner is at x, y; a group takes everything in it along */

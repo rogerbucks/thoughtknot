@@ -1,4 +1,4 @@
-// The size and the place of a box as numbers: for a note, a group frame and a section's card, with no dragging and with Undo.
+// The size and the place of a box as numbers, with no dragging: a note, a group frame and a section's card.
 const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

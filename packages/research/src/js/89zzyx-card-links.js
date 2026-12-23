@@ -2,7 +2,8 @@
    not of its card. So it is still right when the section shows on another page, or in another way. */
 
 /* ---------- which section or page a card stands for ---------- */
-/* what a link stores for a box: a card's section or page, and any other box as it is */
+
+/* What a link stores for a box. For a card, its section or page. For any other box, the box. */
 function cdlEnd(id) {
   var q = pcParse(id);
   return q ? q.id : id;
