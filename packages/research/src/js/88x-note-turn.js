@@ -1,6 +1,7 @@
 /* Changes to a note's words or pieces take turns (spec/56). Each is worked out from the whole note. So one that starts
    from a copy without the change before it would take that change back. The next one waits until the store has sent the
-   last one back. When that takes too long, it is refused and nothing is written, so nothing is lost. */
+   last one back. When that takes too long, it is refused and nothing is written, so nothing is lost.
+   Undo saves a newer version as well, so it is never taken for the copy from before. */
 var NKT = { sent: {} };
 
 /* the notes whose last change has not come back yet: {path: {id, rev, at}}, with the copy that change started from */
@@ -51,8 +52,7 @@ function nkTurnOver(paths) {
   });
 }
 (function () {
-  var run = elRun,
-    undo = undoOps;
+  var run = elRun;
   elRun = function (build, label, msg) {
     var me = this,
       go = function () {
@@ -81,15 +81,6 @@ function nkTurnOver(paths) {
           );
       };
     return nkPending().length ? nkCaughtUp().then(go) : go();
-  };
-  /* Undo puts the copy from before back, so there is nothing left to wait for */
-  undoOps = function (log) {
-    nkTurnOver(
-      (log || []).map(function (o) {
-        return o.upd || '';
-      }),
-    );
-    return undo.apply(this, arguments);
   };
 })();
 /* the mock runtime's scenarios hold drawing back, as a stroke under way does */

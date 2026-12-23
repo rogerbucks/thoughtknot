@@ -31,13 +31,15 @@ regView('kanban', {
   group: 'Plan',
   about: 'Cards in columns by stage',
   words: 'board stages backlog columns cards',
-  lack: 'This page has no Kanban section yet.',
+  lack: 'Drag notes into columns',
   fits: function (pid) {
     var pg = pageById(pid);
     return { ok: !!pg && kbcSections(pg).length > 0, missing: ['a Kanban section'] };
   },
-  /* every section of the page, each as it is set to show; Kanban sections as columns */
+  /* every section of the page, each as it is set to show; Kanban sections as columns. A page with none shows its own
+     notes in the columns (58d). */
   render: function (sc, pg) {
+    if (!kbcSections(pg).length) return kbnView(pg);
     return h(
       'div',
       { class: 'stack' },

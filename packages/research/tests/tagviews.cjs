@@ -114,8 +114,11 @@ const fs = require('fs');
     console.log(v, '|', await bar(p), '|', await has(p));
   }
   await p.evaluate(() => __tv.set('#draft'));
-  await settle(p);
-  console.log('too little', await p.textContent('#view .empty'));
+  await p.waitForFunction(() => {
+    const chips = [...document.querySelectorAll('.pl-chip')];
+    return chips.length === 1 && /#draft/.test(chips[0].textContent);
+  });
+  console.log('no dates left', await p.$$eval('.tl-mark, .pl-chip', (x) => x.map((e) => e.textContent).join()));
   console.log('outside drawing', await p.evaluate(() => [__tv.outside('c0'), __tv.outside('c1')].join()));
   await p.click('#tkTagClear');
   await settle(p);
