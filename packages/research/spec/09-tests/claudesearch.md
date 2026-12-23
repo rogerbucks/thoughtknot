@@ -1,0 +1,3 @@
+- Claude's search finds records with every word first, then those with some of the words, and says which it did.
+- It can be narrowed by type or kind, gives the true total under a limit, and refuses an empty search.
+- It changes nothing and leaves other workspaces out.

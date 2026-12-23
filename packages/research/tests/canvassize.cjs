@@ -44,7 +44,10 @@ const fs = require('fs');
   );
   await settle(p);
   const size = (id) =>
-    p.$eval(`#view .drag[data-id="${id}"] rect`, (r) => r.getAttribute('width') + ' by ' + r.getAttribute('height'));
+    p.evaluate((id) => {
+      const r = document.querySelector(`#view .drag[data-id="${id}"] rect`);
+      return r.getAttribute('width') + ' by ' + r.getAttribute('height');
+    }, id);
   const press = async (...list) => {
     for (const k of list) {
       await p.keyboard.press(k);
@@ -106,7 +109,8 @@ const fs = require('fs');
   console.log('never below the smallest', await size('a'));
 
   // the place, in the same form: a box alone, and a group with what is in it
-  const place = (id) => p.$eval(`#view .drag[data-id="${id}"]`, (g) => g.getAttribute('transform'));
+  const place = (id) =>
+    p.evaluate((id) => document.querySelector(`#view .drag[data-id="${id}"]`).getAttribute('transform'), id);
   const move = async (id, x, y) => {
     await open(id);
     await p.fill('#f_x', x);

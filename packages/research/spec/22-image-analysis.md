@@ -35,6 +35,16 @@ checked, with where it came from. Only the person's Confirm makes a finding offi
   under way finish, and what was read stays.
 - **At the end** one line says how many were read, and why any failed. One Undo takes back every finding it saved.
 
+## Using what was found
+
+- **Use as description**, beside the words found, makes them the picture's description (its alt text). When there is a description already, the button says Add to description, and the words go after it. They never replace what the person wrote, saved or not. A description that has the words already stays as it is.
+- **Make notes**, beside the data found, makes one note for each line. "Revenue 2025: 4.2" becomes a note named "Revenue 2025" with the property `value: 4.2`. A line with no such split is a name alone. A second line with the same label keeps its whole line as its name.
+- The notes stand in a column under the picture, on the same canvas, or in the next free column beside it.
+- Each is not checked, by Claude unless the person wrote the finding, and its note says which picture it was read from. `fromImage` holds the picture's id.
+- A line whose name a note here already has makes no copy. The message names those.
+- A picture held back from Obsidian passes that on to its notes (spec/19).
+- Both happen at once, as one change with one Undo.
+
 ## Findings as properties
 
 - Findings are saved on the image record as `props`: sentiment, layout, relations, text, objects, data and palette.
@@ -63,6 +73,6 @@ checked, with where it came from. Only the person's Confirm makes a finding offi
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
 - Trust labels and confirmation: spec/03. Exceptions: none.
-- Text alternatives: WCAG 2.2 1.1.1. The words found in a picture help write its description, but never replace the
-  person's own alt text.
+- Text alternatives: WCAG 2.2 1.1.1. The words found in a picture can become its description, on the person's press,
+  but never replace the person's own alt text.
 - Colours: CSS Color 4 hex notation (`#rrggbb`) in sRGB. Exception: shares are of opaque pixels only.

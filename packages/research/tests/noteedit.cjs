@@ -76,10 +76,13 @@ const fs = require('fs');
     await settle(p);
   };
   const details = async (p, id) => {
-    const r = await p
-      .locator('#view .drag[data-id="' + id + '"] rect')
-      .first()
-      .boundingBox();
+    // read in one step, because a redraw can replace the box between finding it and measuring it
+    const r = await (
+      await p.waitForFunction((i) => {
+        const e = document.querySelector('#view .drag[data-id="' + i + '"] rect');
+        return e && e.getBoundingClientRect().toJSON();
+      }, id)
+    ).jsonValue();
     await p.mouse.click(r.x + 30, r.y + 10);
     await p.waitForSelector('#tkElMenu');
     if (await p.$('#tkElMenu [aria-label="Details"]')) await p.click('#tkElMenu [aria-label="Details"]');
@@ -299,6 +302,9 @@ const fs = require('fs');
   ];
   await press(p, 'page.p1');
   console.log('off their only page', JSON.stringify(await homes()));
+  // Claude reads the canvas 4 s after a change. This time it asks for an item that is there, so its read fails.
+  await settle(p, 5000);
+  console.log('Undo outlasts a failed read by Claude', await p.locator('#tkNoteUndo').count());
   await undo(p);
   console.log('undone', JSON.stringify(await homes()));
   await close(p);

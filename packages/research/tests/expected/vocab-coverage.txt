@@ -4,7 +4,7 @@ cat 14 concepts sit directly under Control in Team glossary. Group them under a 
 vague "references" is 8 of 10 links (80%) in this workspace. A more exact link says how two things connect. [Dismiss,Discuss]
 cover 2 of 6 concepts (33%) in NIST glossary are linked to Team glossary. Not linked yet (4): [Crosswalk,Dismiss,Discuss]
 score Workspace score 75 / 100
-clear Nothing found for: Missing terms, One word, two meanings, Hidden synonyms, Growing "Other" buckets, Searches that find nothing.
+clear Nothing found for: Missing terms, One word, two meanings, Hidden synonyms, Growing "Other" buckets, Searches that find nothing, Superseded sources.
 crosswalk [ 'Team glossary', 'NIST glossary' ]
 at half 0
 searched once 0

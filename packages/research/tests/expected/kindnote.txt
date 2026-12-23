@@ -11,7 +11,7 @@ taken out and back ["Print it","Read chapter two"]
 tags and pages On pages / Ideas / Later
 taken off [["kitchen","law"],"official"] | Taken off Later.
 used details asOf
-all details code definition aka owner version asOf url start due impact status key own props
+all details code definition aka owner version asOf url start due validFrom validTo impact status key own props
 a date in words is kept ["Fire service","Spring 2024"]
 a link has to be safe: Not saved: The source link must start with https://. | [""]
 saved ["https://new.example","High",true,{"floors":2},"not checked"]
