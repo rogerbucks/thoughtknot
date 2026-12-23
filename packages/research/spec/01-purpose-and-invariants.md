@@ -46,4 +46,4 @@ A fact lives in exactly one owning container or master list. Every other place i
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.
 
 - Plain language: ISO 24495-1:2023. Exceptions: none.
-- Accessibility: WCAG 2.2 level AA. Exceptions (gaps to close): 2.5.7 Dragging Movements, because the board has no single-pointer or keyboard alternative for moving boxes yet; 1.4.11 Non-text Contrast is not yet checked for the trust-status colours.
+- Accessibility: WCAG 2.2 level AA. 2.5.7 Dragging Movements: Size and place moves and resizes a box on a canvas without a drag ([05](05-board.md)). 1.4.11 Non-text Contrast is measured on every view, trust-status colours included ([30](30-interface.md)). Exceptions: none known.

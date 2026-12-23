@@ -1,7 +1,7 @@
 .top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:14px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
 .brand{font:700 20px var(--display);color:var(--accent);margin-right:8px}
 .top .sp{flex:1}
-select,input,textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 10px;max-width:100%}
+select,input,textarea{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:7px 10px;max-width:100%}
 textarea{width:100%;resize:vertical}
 .btn{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer;font-weight:500}
 .btn:hover{border-color:var(--accent)}

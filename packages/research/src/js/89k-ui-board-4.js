@@ -134,6 +134,8 @@ function uiGuide() {
     ['Lasso, in Tools or the ring', 'Draw around notes to pick them'],
     ['Long-press', 'The tool ring, or a note\u2019s ring'],
     ['Swipe down from the top of the canvas', 'Search'],
+    ['Tab, then the arrow keys', 'Go to a box, then from box to box'],
+    ['Space or Enter on a box', 'Pick it, or open it'],
   ];
   modal(
     'Gestures',

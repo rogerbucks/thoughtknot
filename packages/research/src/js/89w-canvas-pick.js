@@ -277,7 +277,8 @@ function cvKeyDown(e, c) {
     dx = { arrowleft: -st, arrowright: st }[k] || 0,
     dy = { arrowup: -st, arrowdown: st }[k] || 0;
   if (mod && k === 'a' && !e.shiftKey) cvAll(c);
-  else if (!ids.length) return false;
+  /* while two boxes are being linked, the arrow keys go to the other one (89zzyw) */
+  else if (!ids.length || S.connect) return false;
   else if (mod && k === 'd' && !e.shiftKey) cvCopy(ids, c, 24, 24).catch(handleErr);
   else if (mod) return false;
   else if (dx || dy) cvNudge(ids, c, dx, dy);
