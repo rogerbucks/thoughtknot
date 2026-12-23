@@ -1,0 +1,44 @@
+/* Outline: lines, branches, levels and moves (21u, 21zq, 21zr, 21zs) */
+.olLevels{display:flex;flex-wrap:wrap;gap:4px;margin:12px 0}
+.olView .pagetree,.olView .pagetree ul{list-style:none;padding:0;margin:0}
+.olView .pagetree ul{padding-left:24px}
+.olView .pagetree li{margin:0;padding:0;border:0}
+.olRow{display:flex;align-items:center;min-height:32px;border-radius:6px;position:relative}
+.olWords{flex:0 1 auto;min-width:0;overflow-wrap:anywhere;padding:2px 0}
+.olRow:has(textarea.edBox) .olWords,.olRow:has(input.edBox) .olWords{flex:1 1 auto}
+.olRow:hover{background:var(--hover,rgba(0,0,0,.04))}
+.olGrip{flex:none;width:20px;display:inline-flex;align-items:center;justify-content:center;align-self:stretch;color:var(--mute);cursor:grab;touch-action:none;opacity:0}
+.olRow:hover>.olGrip,.olRow:focus-within>.olGrip{opacity:1}
+.olNoGrip{visibility:hidden}
+.olFold,.olDot{flex:none;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;margin-right:4px}
+.olFold{border:0;background:none;color:inherit;font:inherit;padding:0;border-radius:6px;cursor:pointer}
+.olFold::before{content:'\25b8'}
+.olFold[aria-expanded='true']::before{content:'\25be'}
+.olView .olItem{color:var(--ink)}
+.olFold:hover{background:var(--tk-sel,rgba(0,0,0,.08))}
+.olDot::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.45}
+.olCount{margin-left:8px;padding:1px 8px;border-radius:999px;background:var(--tk-sunken,#efefec);color:var(--mute);font-size:12px;white-space:nowrap}
+.olActs .btn{min-height:28px}
+.olActs{flex:none;display:inline-flex;align-items:center;margin-left:4px}
+.olMv{opacity:0}
+.olRow:hover .olMv,.olRow:focus-within .olMv{opacity:1}
+.olRow .olMv[disabled]{opacity:0}
+.olRow:hover .olMv[disabled],.olRow:focus-within .olMv[disabled]{opacity:.3}
+.olNone{padding:4px 0 4px 48px}
+.olDrag{opacity:.4}
+.olInto{outline:2px solid var(--tk-accent,#4338ca);outline-offset:-2px;background:var(--tk-sel,#eae9fb)}
+.olLine{position:fixed;z-index:90;height:3px;border-radius:2px;background:var(--tk-accent,#4338ca);pointer-events:none}
+.olLine[hidden]{display:none}
+body.tk-phone .olView .pagetree ul{padding-left:14px}
+/* a finger has no hover: a tap on a line shows its buttons under it */
+@media (hover:none){
+.olRow{flex-wrap:wrap;min-height:44px}
+.olWords{flex:1 1 calc(100% - 48px)}
+.olFold,.olDot{width:40px;height:44px;margin-right:0}
+.olGrip{display:none;order:2;width:44px;height:44px}
+.olActs{display:none;order:3;margin:0}
+.olRow:focus-within>.olGrip:not(.olNoGrip),.olRow:focus-within>.olActs{display:inline-flex}
+.olActs .btn{min-width:44px;min-height:44px}
+.olLevels .btn{min-height:44px}
+}
+@media print{.olLevels,.olGrip,.olActs,.olFold{display:none}}
