@@ -6,3 +6,4 @@
 - a setting changed on another device stays when one is changed here
 - an Undo is refused when the stored copy has an edit the page has not seen yet
 - the Undo of a move keeps the words saved just before it
+- notes kept with the items (one store) are checked too, a few or many at a time.

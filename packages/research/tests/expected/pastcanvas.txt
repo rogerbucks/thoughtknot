@@ -1,0 +1,11 @@
+newest day: a translate(700 300) | b not there | c translate(60 300) | links 0 | rewritten true
+a week ago: a translate(60 60) | b translate(400 60) | c not there | links 1 | rewritten false
+says: 2026-12-01 09:00 | 3 notes and 1 link. Since then: 1 added, 1 taken off, 1 moved.
+read only: true | earliest day reached true
+records as before true | live canvas as before true
+one store, drawn: a,c,i1
+a canvas made later: null
+kept after 500 days: 2026-01-31, 2026-02-28, 2026-03-31, 2026-04-30, 2026-05-31, 2026-06-30, 2026-07-31, 2026-08-31, 2026-09-30, 2026-10-31, 2026-11-22, 2026-11-29, 2026-11-30, 2026-12-06, 2026-12-13, 2026-12-14, 2026-12-15, 2026-12-16, 2026-12-17, 2026-12-18, 2026-12-19, 2026-12-20
+kept when each is 4 MB: 9
+list not readable: refused, list as before true
+errors none

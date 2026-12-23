@@ -92,7 +92,13 @@ function mergeStale(c,base,cur,mine,partial,own){
 /* ---------- change journal ---------- */
 /* journal lives in the person's private store as an extra collection (a collection path has an odd number of parts) */
 function jPath(id){return pPath('journal')+'/'+(id||'')}
-var JCHUNK=60;
+/* one stored part holds at most 60 steps and about 200 KB, since the store takes at most 256 KiB in one document */
+var JCHUNK=60,JBYTES=200*1024;
+function jSize(text){return new TextEncoder().encode(text).length}
+function jParts(ops){var parts=[],size=0;
+ (ops||[]).forEach(function(op){var n=jSize(JSON.stringify(op)),last=parts[parts.length-1];
+  if(!last||last.length>=JCHUNK||size+n>JBYTES){parts.push(last=[]);size=0}last.push(op);size+=n});
+ return parts}
 /* Whose change is it? A second tab or device must not undo a change that is still running here. So the page making a
  change holds a browser lock named after its journal, and writes the time to the journal every few seconds (beat).
  Another page undoes the change only when the page that made it is gone. In the same browser the lock tells at once.
@@ -111,8 +117,7 @@ function journaled(label,ops,run){
  /* ops: runOps-style list; run(ops) performs them and resolves to a log. When it fails it has stopped writing, and
   rejects with e.log (steps saved) and e.unsure (steps that failed). Every step that was saved is undone here. */
  if(!SH.raw||!S.me)return run(ops);
- var jid='j'+now().toString(36)+Math.random().toString(36).slice(2,6),parts=[],head=jHead(jid),free=null;
- for(var i=0;i<ops.length;i+=JCHUNK)parts.push(ops.slice(i,i+JCHUNK));
+ var jid='j'+now().toString(36)+Math.random().toString(36).slice(2,6),parts=jParts(ops),head=jHead(jid),free=null;
  function end(){clearInterval(JR.live[jid]);delete JR.live[jid];if(free)free()}
  function clear(){clearInterval(JR.live[jid]);return clearJournal(jid,parts.length)}
  return jLock(jid).then(function(f){free=f;return Promise.all(parts.map(function(p,n){return SH.raw.doc(jPath(jid+'_'+n)).set({job:jid,n:n,ops:p})}))})
@@ -215,4 +220,4 @@ function aiSample(sm){
  return f;
 }
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
-if(window.__calls&&window.__store)window.__rb={put:put,patch:patch,asSrc:asSrc,recover:recoverJournals,journal:JR};
+if(window.__calls&&window.__store)window.__rb={put:put,patch:patch,asSrc:asSrc,recover:recoverJournals,journal:JR,parts:jParts};

@@ -1,0 +1,7 @@
+- The newest snapshot shows the canvas as it is, and an earlier one shows the notes, places, words and links of that day
+- it says how many notes and links there were, and what was added, taken off or moved since
+- the picture cannot be edited, no record changes, and the live canvas stays as it was
+- a canvas made later is not there on an earlier day
+- after 500 days it holds 7 daily, 4 weekly and 12 monthly snapshots, and fewer when they are big
+- when the list of snapshots cannot be read, a new snapshot is refused and the list stays
+- notes kept with the items (one store) are drawn too.
