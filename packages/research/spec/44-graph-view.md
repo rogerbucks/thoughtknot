@@ -121,6 +121,7 @@ canvas. Kanban cards are not linked here.
 - The direction is one way, the other way, both ways or none. Pressing the chosen one again takes it back to not stated.
 - **Show flow** moves dots along the link's line, to its arrow. It is off until a person asks, and a link with no arrow
   does not offer it. It is only a look (spec/40), so an official link stays official. The canvas shows it too.
+- It is offered only where Graph draws the line: not in Blocks, and not for an element on another page.
 - Lines between elements flow. A highway never does, as its links can point different ways.
 - A verb that sets an order is refused, as everywhere else. A source must start with `https://`. The reason shows in
   the panel, and the saved link stays as it was.
