@@ -1,0 +1,25 @@
+/* Table headers stay in sight while the rows scroll, and wrap to their column (spec/30, "Tables").
+   A table that fits scrolls with the page, so its header stops under the top bar. A table wider than its place is a box
+   of its own (.wide, set by scrolls() in 10-view-helpers): the box is never taller than the screen, and the header stops at its top.
+   --tk-headtop is how far down the header stops. --tk-zoom is the text size: a box measured by the screen divides by it. */
+body{--tk-zoom:1}
+body.ts-large{--tk-zoom:1.12}
+body.ts-larger{--tk-zoom:1.25}
+body.ts-zoom{--tk-zoom:var(--tz)}
+@supports not (zoom:1){body{--tk-zoom:1!important}}
+body.ui2>main{--tk-headtop:56px}
+body.ui2.tk-phone>main{--tk-headtop:52px}
+/* inside anything that scrolls or clips by itself, the header stops at that box's own top */
+:is(.scroll.wide,.tview,.tkTableScroll,.fulllist,.pcbody,.inl,.rdside,.gr,.slide,.kanban,.boardwrap,svg){--tk-headtop:0px}
+/* a window scrolls inside its own 16px of padding, which rows would show through above the header */
+.dbox{--tk-headtop:-16px}
+th{overflow-wrap:break-word}
+thead th{position:sticky;top:var(--tk-headtop,0px);z-index:2;background:var(--panel);box-shadow:inset 0 -1px var(--line)}
+.slide thead th{background:#fff}
+.scroll{overflow:visible;min-width:0}
+.scroll.wide{overflow:auto}
+:is(.scroll.wide,.tview){max-height:max(240px,calc(100svh/var(--tk-zoom) - 160px))}
+.tkTableScroll{overflow:auto;max-height:max(200px,calc(88svh/var(--tk-zoom) - 190px))}
+/* a control reached with the keyboard is never hidden under the header */
+tbody :is(a,button,input,select,textarea,summary,[tabindex]){scroll-margin-top:calc(var(--tk-headtop,0px) + 56px)}
+@media print{thead th{position:static}:is(.scroll.wide,.tview,.tkTableScroll){overflow:visible;max-height:none}}

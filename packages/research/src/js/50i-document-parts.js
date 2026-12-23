@@ -47,7 +47,8 @@ function prtTable(id, o) {
     );
   });
   if (foot) body = body.concat([].slice.call(foot.querySelectorAll('tr')));
-  return h('table', { class: 'tk-parttable' }, h('thead', null, h('tr', null, head)), h('tbody', null, body));
+  var t = h('table', { class: 'tk-parttable' }, h('thead', null, h('tr', null, head)), h('tbody', null, body));
+  return o.live ? scrolls(h('div', { class: 'scroll' }, t), 'Table') : t;
 }
 function prtSteps(id, o) {
   if (o.live && canChange(T)) return clList(id);
