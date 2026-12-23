@@ -50,7 +50,8 @@ function placeItems(c){
    The saves land in one burst, and the board is not drawn again for them. */
 var PLQ={list:[],t:0,echo:{}};
 function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
-function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
+function placeFlush(){var l=PLQ.list;PLQ.list=[];PLQ.t=0;return placesFree(l).then(function(free){return placeSave(free)})}
+function placeSave(l){var bad=0;
  return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A canvas position',e,bad>1);delete PLQ.echo[x[0]]})}))}
 /* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
    and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
