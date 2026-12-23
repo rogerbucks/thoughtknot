@@ -204,7 +204,14 @@ function uiKeepable(f, submit) {
   };
   var show = modal;
   modal = function () {
-    if (dlg.open) uiKeepForms();
+    /* a form made for this dialog is not in it yet, so it stays on the list */
+    var next = UIF.open.filter(function (st) {
+      return !dlg.contains(st.form);
+    });
+    if (dlg.open) {
+      uiKeepForms();
+      UIF.open = UIF.open.concat(next);
+    }
     return show.apply(this, arguments);
   };
   dlg.addEventListener('close', function () {

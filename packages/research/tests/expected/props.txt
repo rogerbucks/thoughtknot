@@ -1,8 +1,8 @@
-bad line Properties line 1 is not "key: value".
-own box "owner" has its own box in this form.
-twice "pages" is there twice.
-typed checked Risk must be one of: Low, High.
-ok saved
+bad line Not saved: Properties line 1 is not "key: value".
+own box Not saved: "owner" has its own box in this form.
+twice Not saved: "pages" is there twice.
+typed checked Not saved: Risk must be one of: Low, High.
+ok Saved.
 stored [{"risk":"High"},{"pages":55,"reviewed":true,"sectors":["energy","health, care"],"auditors":["Alex","Sam"],"note on":"a: b"}]
 row line Risk: High · pages: 55 · reviewed: true · sectors: energy, health, care · auditors: Alex, Sam · note on: a: b
 round trip "pages: 55\nreviewed: true\nsectors: [energy, \"health, care\"]\nauditors: [Alex, Sam]\nnote on: \"a: b\""

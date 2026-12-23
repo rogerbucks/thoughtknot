@@ -37,7 +37,7 @@ function brDragOn(side) {
       }
       /* a picked row takes the other picked ones with it (89zya) */
       var ids = brPickDrag(BR.from.id),
-        name = ids.length > 1 ? ids.length + ' elements' : trunc(it.name || brLine(it.text), 60);
+        name = ids.length > 1 ? ids.length + ' notes' : trunc(it.name || brLine(it.text), 60);
       BR.drag = { ids: ids, ghost: h('div', { id: 'tkBrGhost', text: name }) };
       document.body.append(BR.drag.ghost);
       document.body.classList.add('tk-brdrag');
@@ -87,7 +87,7 @@ function brDragOn(side) {
     rail.children[0].after(
       ibtn({
         icon: 'browse',
-        label: 'Pages and elements',
+        label: 'Pages and notes',
         key: 'B',
         cls: 'tk-railbtn',
         expanded: brIsOpen(),
@@ -128,7 +128,7 @@ function brDragOn(side) {
             },
           },
           icon('browse', 20),
-          h('span', { text: 'Pages and elements' }),
+          h('span', { text: 'Pages and notes' }),
         ),
       );
     return r;
@@ -138,7 +138,7 @@ function brDragOn(side) {
     var out = cmds0.apply(this, arguments);
     if (T)
       out.unshift({
-        label: 'Pages and elements',
+        label: 'Pages and notes',
         hint: 'Panel',
         icon: 'browse',
         run: function () {

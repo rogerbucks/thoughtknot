@@ -44,10 +44,10 @@ group.
 - A part on the same canvas as its parent shows once, inside the parent. Outline lists it there too.
 - A step can be ticked in Document. **Edit table**, **Edit steps** and **Edit card** open the matching editor.
 
-## Pages and elements panel
+## Pages and notes panel
 
 A panel lists every page and element of the workspace. It is off until someone opens it, because the content comes
-first. It is called Pages and elements everywhere.
+first. It is called Pages and notes everywhere.
 
 **Opening it.** The second button of the rail, the B key, Add existing in Tools, the phone's menu, or the command
 palette. The same ways close it, and so do its Close button and Escape. A computer remembers the choice for that
@@ -65,7 +65,7 @@ the lower part of the screen, so the canvas stays in view above it.
   element is: on this canvas, on a named page, or not on a page yet. An element with sub-elements opens to show them.
 - A group shows every element it has, with the count in its heading. A long one draws the rest as the panel scrolls.
   A press on the heading closes it.
-- **Find a page or element** filters both as the person types. Every word must match. Escape empties it first.
+- **Find a page or note** filters both as the person types. Every word must match. Escape empties it first.
 - Picking a name goes there. An element is selected and brought to the middle of the view. An element on no page opens
   in its own window.
 

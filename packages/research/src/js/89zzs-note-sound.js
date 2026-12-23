@@ -319,7 +319,7 @@ function sndTidyOne(x, held) {
   var ix = sndIndex(x.sid);
   if (held) return x.lost ? ix.update({ lost: 0 }) : null;
   if (x.open && now() - (x.seen || 0) < SND.stale) return null;
-  if (x.open && x.parts && recNow('boardels', x.note))
+  if (x.open && x.parts && partRec(x.note))
     return sndTie(x.note, x.bid, x, x.sid).then(function () {
       return ix.update({ open: false });
     });

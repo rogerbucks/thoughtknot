@@ -1,4 +1,4 @@
-// The Pages and elements panel, several at once: pick rows, then drag, add or take them off together.
+// The Pages and notes panel, several at once: pick rows, then drag, add or take them off together.
 const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

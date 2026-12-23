@@ -134,6 +134,11 @@ const LINKS = [
   await save(far, { from: 'a3', to: 'b1' });
   await settle(p);
   console.log('its own line', one ? 'flows' : 'still', '| turned the other way', one !== (await flows()));
+  // not offered where Graph draws no line for it
+  await press('[data-k="look:Blocks"]');
+  await press('[data-k="n:a1"]');
+  await press('[data-k="e:' + near + '"]');
+  console.log('offered in Blocks', await p.isVisible('.gr-flow'));
   console.log('errors', errs.length ? errs : 'none');
   await b.close();
 })();

@@ -62,7 +62,7 @@ function wtAskName(t) {
       h('p', {
         class: 'small',
         text:
-          'Keeps the pages, sections, notes, elements, links and lists, with the workspace\u2019s own rules and kinds. ' +
+          'Keeps the pages, sections, notes, links and lists, with the workspace\u2019s own rules and kinds. ' +
           'Leaves out to-dos, decisions, questions, sources and comments.',
       }),
       formEl([{ id: 'name', label: 'Template name', value: t.name.slice(0, 80) }], 'Save', function (v) {
@@ -194,7 +194,7 @@ function wtAbout(id) {
     (n === 1 ? ' page' : ' pages') +
     ' and what is on ' +
     (n === 1 ? 'it' : 'them') +
-    '. Every element starts not checked.' +
+    '. Every note starts not checked.' +
     (cl ? ' It stays work for the same client.' : '')
   );
 }

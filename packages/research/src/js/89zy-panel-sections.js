@@ -172,8 +172,8 @@ function brKept(cids) {
   var n = Object.keys(seen).length;
   if (!n) return '';
   return n === 1
-    ? ' The note or item on it stays in Pages and elements.'
-    : ' The ' + n + ' notes and items on it stay in Pages and elements.';
+    ? ' The note on it stays in Pages and notes.'
+    : ' The ' + n + ' notes on it stay in Pages and notes.';
 }
 function brGone(ops, label, msg) {
   return elRun(

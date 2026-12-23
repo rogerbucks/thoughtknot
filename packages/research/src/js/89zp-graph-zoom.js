@@ -295,7 +295,7 @@ function grCardFar(v) {
     h('p', {
       text: out
         ? 'This page in its groups, with the pages nearest to it: the page above, its sub-pages, and pages that link here.'
-        : 'Every page as one group, and what is on no page. An element on several pages shows on the first one.',
+        : 'Every page as one group, and what is on no page. A note on several pages shows on the first one.',
     }),
     grLookBtn(v),
     pages.length ? h('h4', { text: 'Pages' }) : null,
@@ -314,7 +314,7 @@ function grCardFar(v) {
                   grPick(v, 'group', g.id);
                 },
               }),
-              h('span', { class: 'small mute', text: g.sub + ', ' + nOf(g.ids.length, 'element', 'elements') }),
+              h('span', { class: 'small mute', text: g.sub + ', ' + nOf(g.ids.length, 'note', 'notes') }),
             );
           }),
         )
@@ -330,7 +330,7 @@ function grCardOther(v, g) {
     });
   return [
     h('h3', { text: g.name }),
-    h('p', { class: 'small mute', text: g.sub + ', ' + nOf(g.ids.length, 'element', 'elements') }),
+    h('p', { class: 'small mute', text: g.sub + ', ' + nOf(g.ids.length, 'note', 'notes') }),
     g.page.id === M.pg.id
       ? btn('Show this page only', function () {
           grZoomTo(v, 'page');

@@ -48,8 +48,8 @@ function runOps(ops,label){
 function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse. */
  /* A failed step may still have been saved. Those are kept apart, in e.unsure, for the journal to look up. */
- var log=[],unsure=[];
- return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)},function(e){unsure.push(op);throw e})})
+ var log=[],unsure=[],jid=JR.cur;
+ return inChunks(ops,function(op){var p=op.set?SH.raw.doc(op.set).set(op.data).then(function(){if(!op.check)return;return SH.raw.doc(op.set).get().then(function(sn){if(!sn||!sn.exists)throw new Error('A copy could not be read back, so nothing was deleted.')})}):(op.upd?SH.raw.doc(op.upd).update(op.data):SH.raw.doc(op.del).delete());return p.then(function(){log.push(op);provSafe(op)},function(e){unsure.push(op);throw e})},jid?function(){return jOurs(jid)}:null)
   .then(function(){return log},function(e){if(!e||typeof e!=='object')e=new Error(String(e));e.log=log;e.unsure=unsure;throw e});
 }
 /* provenance never blocks or breaks a change */
@@ -88,11 +88,11 @@ function splitDialog(){
  var ticks={pages:[],containers:[],items:[],notes:[]},box=h('div',{class:'stack'}),cross={};
  var name=h('input',{id:'f_wsname',type:'text',placeholder:'New workspace name'});
  box.append(h('div',{class:'fld'},h('label',{for:'f_wsname',text:'Name of the new workspace'}),name));
- var groups=[['Pages','pages',PG,function(o){return o.name}],['Sections','containers',CN,function(o){return o.name}],['Elements','items',I,nameCode],['Notes','notes',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}]];
+ var groups=[['Pages','pages',PG,function(o){return o.name}],['Sections','containers',CN,function(o){return o.name}],['Notes with a kind','items',I,nameCode],['Notes','notes',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}]];
  var prev=h('div',{class:'small',role:'status'});
  function current(){var s={};Object.keys(ticks).forEach(function(k){s[k]=ticks[k].filter(function(t){return t.cb.checked}).map(function(t){return t.id})});return s}
  function preview(){var pl=splitPlan(current(),cross),n={};pl.moves.forEach(function(m){n[m.k]=(n[m.k]||0)+1});
-  var parts=[['pgs','pages'],['cns','containers'],['items','elements'],['els','notes and canvas links'],['rels','relationships'],['lay','positions'],['cms','comments']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]});
+  var parts=[['pgs','pages'],['cns','containers'],['items','notes with a kind'],['els','notes and canvas links'],['rels','relationships'],['lay','positions'],['cms','comments']].filter(function(x){return n[x[0]]}).map(function(x){return n[x[0]]+' '+x[1]});
   prev.replaceChildren.apply(prev,[h('p',{text:pl.moves.length?'Moves '+parts.join(', ')+'.':'Tick what to move.'}),
    pl.drop.length?h('p',{class:'mute',text:pl.drop.length+' link'+(pl.drop.length>1?'s':'')+' or position'+(pl.drop.length>1?'s':'')+' that would cross workspaces will be removed (Undo brings them back).'}):null,
    pl.crossing.length?h('div',null,h('h4',{text:'Relationships that cross workspaces'}),pl.crossing.map(function(r){var a=itemById(r.from),b=itemById(r.to),sl=h('select',{'aria-label':'Decision'},h('option',{value:'bring',text:'Bring the other item along'}),h('option',{value:'drop',text:'Drop this relationship'}));sl.value=cross[r.id]||'bring';sl.addEventListener('change',function(){cross[r.id]=sl.value;preview()});var say=(a?a.name:'?')+' '+(r.label||'relates to')+' '+(b?b.name:'?');talkSelect(sl,function(){return {key:'cross'+r.id,title:say,about:'This relationship would cross two workspaces',items:[a,b].filter(Boolean),details:['Why it was made: '+(r.why||'not given')].concat(ctxAllFacts([a,b]))}});return h('div',null,h('div',{class:'frow'},h('span',{text:say}),sl),ctxRow([a,b]))})):null].filter(Boolean))}

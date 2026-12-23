@@ -88,7 +88,7 @@ function grLink(v, a, b) {
       toastUndo(
         v.M.C.by[b.id]
           ? 'Linked. Saved as your own link.'
-          : 'Linked. The other element is on another page, so it is listed on this card.',
+          : 'Linked. The other note is on another page, so it is listed on this card.',
         job.undo,
       );
       st.made = job.made || '';
@@ -98,7 +98,9 @@ function grLink(v, a, b) {
 }
 
 /* ---------- dragging one dot onto another ---------- */
-/* A mouse or a pen drags at once. A finger scrolls the page as usual: on a phone, Link to does the same job. */
+/* A mouse or a pen drags at once. A finger scrolls the page as usual: on a phone, Link to does the same job.
+   The page is not drawn again between the press and the release. Otherwise a change from elsewhere, such as Claude's
+   check, would take the dot out of the person's hand. A draw that was held back happens on release. */
 function grDrag(v, L, svg) {
   var from = null,
     line = null;
@@ -116,11 +118,14 @@ function grDrag(v, L, svg) {
   };
   svg.addEventListener('pointerdown', function (e) {
     var g = e.target.closest('.gr-n');
-    if (!g || e.pointerType === 'touch' || e.button) return;
-    from = { id: g.getAttribute('data-k').slice(2), x: e.clientX, y: e.clientY };
+    if (!g || e.pointerType === 'touch' || e.button || S.dragging) return;
+    from = { id: g.getAttribute('data-k').slice(2), x: e.clientX, y: e.clientY, at: e.pointerId };
+    S.dragging = true;
+    S.missed = false;
+    hold(true);
   });
   svg.addEventListener('pointermove', function (e) {
-    if (!from) return;
+    if (!from || e.pointerId !== from.at) return;
     if (!line) {
       if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) return;
       line = s('path', { class: 'gr-l on gr-drag' });
@@ -141,7 +146,11 @@ function grDrag(v, L, svg) {
       drawn = line,
       over = drop && drawn ? dotAt(e) : null;
     from = null;
+    S.dragging = false;
+    hold(false);
     clear();
+    /* after the click that follows this release, which needs the dot it was pressed on */
+    if (S.missed) setTimeout(render, 0);
     if (!drawn) return;
     /* the press that ends a drag is not a click on the dot */
     var stop = function (c) {
@@ -156,12 +165,16 @@ function grDrag(v, L, svg) {
     if (id && id !== was.id) grLink(v, v.M.C.by[was.id], v.M.C.by[id]);
     else if (drop && !id) grDropOn(v, was.id, e);
   };
-  svg.addEventListener('pointerup', function (e) {
-    end(e, true);
-  });
-  svg.addEventListener('pointercancel', function (e) {
-    end(e, false);
-  });
+  /* the release is heard wherever it happens, so the page is never left held */
+  var ended = function (e) {
+    if (from && (e.pointerId == null || e.pointerId === from.at || e.type === 'contextmenu'))
+      end(e, e.type === 'pointerup');
+  };
+  var hold = function (on) {
+    ['pointerup', 'pointercancel', 'contextmenu', 'blur'].forEach(function (t) {
+      window[on ? 'addEventListener' : 'removeEventListener'](t, ended, true);
+    });
+  };
 }
 
 /* ---------- an element nothing links to ---------- */

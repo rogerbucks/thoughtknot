@@ -300,9 +300,9 @@ function grLookPrompt(list) {
     sayBrief() +
     '\n' +
     LINK_RULE +
-    '\nSuggest up to 10 pairs that a careful researcher would link. Begin with elements that have no link. Suggest none ' +
+    '\nSuggest up to 10 pairs that a careful researcher would link. Begin with notes that have no link. Suggest none ' +
     'that only share a word. Each reason is one plain sentence on what the two have to do with each other, from what ' +
-    'the elements say.\nReturn ONLY JSON: {"links":[{"a":0,"b":1,"why":""}]}'
+    'the notes say.\nReturn ONLY JSON: {"links":[{"a":0,"b":1,"why":""}]}'
   );
 }
 function grLookRead(got, list) {

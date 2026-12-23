@@ -154,7 +154,7 @@ function inkDetails() {
         ],
         'Save',
         function (v) {
-          return inkDrawingSave(list, id, v, 'Saved. This drawing is now an element of its own, not checked.').then(
+          return inkDrawingSave(list, id, v, 'Saved. This drawing is now a note of its own, not checked.').then(
             function () {
               INKD.want = null;
               if (INKP.c === c) inkTake(ids, c);

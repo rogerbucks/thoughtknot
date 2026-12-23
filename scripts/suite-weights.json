@@ -1943,6 +1943,30 @@
     "s": 1.4,
     "mb": 568
   },
+  "packages/research/test/scenarios-a-c.test.js": {
+    "s": 74.1,
+    "mb": 2888
+  },
+  "packages/research/test/scenarios-d-i.test.js": {
+    "s": 91.2,
+    "mb": 2066
+  },
+  "packages/research/test/scenarios-j-m.test.js": {
+    "s": 51.8,
+    "mb": 1584
+  },
+  "packages/research/test/scenarios-n-n.test.js": {
+    "s": 84.5,
+    "mb": 1851
+  },
+  "packages/research/test/scenarios-o-s.test.js": {
+    "s": 82.9,
+    "mb": 1864
+  },
+  "packages/research/test/scenarios-t-z.test.js": {
+    "s": 72.7,
+    "mb": 1921
+  },
   "packages/sync/test/connector-sync.test.js": {
     "s": 1.4,
     "mb": 235
