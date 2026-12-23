@@ -36,12 +36,13 @@ function grState(pid) {
 function grAlone(pid) {
   return viewRecipe('page:' + pid, 'graph').alone || [];
 }
-function graphView(pg) {
+/* look: the one look a view of its own draws in (89zpe); Graph itself has none */
+function graphView(pg, look) {
   var pic = h('div', { class: 'gr-pic' }),
     card = h('div', { class: 'gr-card' }),
     bar = h('div', { class: 'gr-bar' }),
     root = h('section', { class: 'card gr', 'data-page': pg.id }, bar, h('div', { class: 'gr-work' }, pic, card)),
-    v = { pg: pg, root: root, pic: pic, card: card, bar: bar, raf: 0, w: 0 },
+    v = { pg: pg, root: root, pic: pic, card: card, bar: bar, raf: 0, w: 0, look: look || '' },
     /* a redraw makes a new view: the press or the key that caused it keeps its place */
     act = document.activeElement,
     old = GR_LIVE && GR_LIVE.pg.id === pg.id && GR_LIVE.root.contains(act) ? act.getAttribute('data-k') : '';
@@ -71,7 +72,9 @@ function grShow(v) {
 }
 function grShow2(v) {
   var M = (v.M = grModel(v.pg)),
-    st = M.st;
+    st = M.st,
+    other = glLook(v);
+  if (other) M.blocks = false;
   v.w = v.pic.clientWidth || GR_W || 900;
   if (v.pic.clientWidth) GR_W = v.w;
   var act = document.activeElement,
@@ -91,12 +94,12 @@ function grShow2(v) {
           nOf(M.C.els.length, 'note', 'notes') +
           ', ' +
           nOf(M.C.links.length, 'link', 'links') +
-          (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
+          (M.roads.length && !other ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
       }),
       h('span', { class: 'sp' }),
       M.sug.length || st.quiet ? grSugBtn(v) : null,
       M.C.els.length ? grLooks(v) : null,
-      all > 1
+      all > 1 && !other
         ? h('button', {
             type: 'button',
             class: 'btn small',
@@ -189,7 +192,7 @@ function grPick(v, what, id) {
 }
 /* Escape lets go of what is picked */
 UI_ESC.push(function () {
-  if (S.view !== 'pages' || pmodeOf(S.page) !== 'graph') return false;
+  if (S.view !== 'pages' || !grIs(pmodeOf(S.page))) return false;
   var st = GRS[S.page];
   var idea = st && st.zoom === 'idea';
   if (!st || !(st.sel || st.road || st.group || idea)) return false;
