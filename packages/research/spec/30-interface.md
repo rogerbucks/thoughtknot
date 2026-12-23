@@ -286,7 +286,7 @@ desktop the dock's Draw button starts it.
 ## Colour
 
 **Tool icons.** Each tool's icon has its own tint, so it is quick to find. The shape and the name still say what it is.
-Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey.
+Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey. Settings is a cog.
 
 **Chosen colours.** Pen, Highlighter and Text each keep a colour of their own, per device. Changing one leaves the others
 alone. A bar under the icon shows the colour that tool will use, and the tooltip names it. The highlighter and Note
