@@ -239,7 +239,9 @@ function inkOnPic(g, b) {
     map = inkByFrame(f),
     clip = s('svg', { class: 'inkpic', x: 0, y: 0, width: b.w, height: b.h, 'pointer-events': 'none' });
   list.forEach(function (e) {
-    var p = inkPath(inkPts(e).map(map.to), inkCol(e), Math.max(1.2, (inkWide(e) * f.w) / (e.at.w || f.w)), e.id);
+    var ps = inkPts(e).map(map.to),
+      p = inkPath(ps, inkCol(e), Math.max(1.2, (inkWide(e) * f.w) / (e.at.w || f.w)), e.id);
+    inkStyled(p, e.hl ? '' : e.tip, clip, ps);
     clip.append(e.hl ? s('g', { class: 'inklayer inkhl' }, p) : p);
   });
   g.insertBefore(clip, g.querySelector('.imgerr'));

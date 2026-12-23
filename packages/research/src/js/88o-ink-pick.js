@@ -57,7 +57,7 @@ function cvNearInk(p, reach, c, list) {
   var best = null;
   (list || inksIn(c || (inkBoard() || {}).c || MAIN)).forEach(function (r) {
     var g = inkGeo(r),
-      half = inkWide(r) / 2;
+      half = inkFat(r) / 2;
     if (!g.ps.length || !inkNear(g.b, p, reach + half)) return;
     var d = Math.max(0, inkApart([p], g.ps, 0) - half);
     if (d <= reach && (!best || d < best.d)) best = { id: r.id, d: d };
@@ -252,7 +252,7 @@ function inkMark() {
       'g',
       { class: 'inkpicked', 'aria-hidden': 'true' },
       inkPicked().map(function (e) {
-        return s('path', { class: 'inkglow', d: inkD(inkPts(e)), 'stroke-width': inkWide(e) + 9 });
+        return s('path', { class: 'inkglow', d: inkD(inkPts(e)), 'stroke-width': inkFat(e) + 9 });
       }),
       s('rect', { class: 'inkframe', x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad, rx: 10 }),
     );
