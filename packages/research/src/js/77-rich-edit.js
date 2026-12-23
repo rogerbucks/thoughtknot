@@ -16,8 +16,10 @@ var RICH_CSS='.rich-wrap{display:flex;flex-direction:column;height:100%;box-sizi
 (function(){var st=document.createElement('style');st.textContent=RICH_CSS;document.head.appendChild(st)})();
 /* board notes draw their Markdown as plain lines: no ** or # marks, bullets and table rows kept readable */
 var _richNoteG=noteG;
-noteG=function(b,cls){if(!b||!b.o||typeof b.o.text!=='string'||!/[*_`#>|[\]~\-+]|==|^\s*\d+[.)] /m.test(b.o.text))return _richNoteG.apply(this,arguments);
- var a=[].slice.call(arguments);a[0]=Object.assign({},b,{o:Object.assign({},b.o,{text:mdPlain(b.o.text)})});return _richNoteG.apply(this,a)};
+noteG=function(b,cls){if(!b||!b.o||typeof b.o.text!=='string')return _richNoteG.apply(this,arguments);
+ var bare_=noMarks(b.o.text),md=/[*_`#>|[\]~\-+]|==|^\s*\d+[.)] /m.test(bare_);
+ if(!md&&bare_===b.o.text)return _richNoteG.apply(this,arguments);
+ var a=[].slice.call(arguments);a[0]=Object.assign({},b,{o:Object.assign({},b.o,{text:md?mdPlain(b.o.text):bare_})});return _richNoteG.apply(this,a)};
 /* ---------- editing helpers ---------- */
 function richCell(ed){var sel=window.getSelection(),n=sel&&sel.anchorNode;if(!n)return null;var el=n.nodeType===1?n:n.parentNode,c=el&&el.closest&&el.closest('td,th');return c&&ed.contains(c)?c:null}
 function richCaret(el,end){var r=document.createRange(),sel=window.getSelection();r.selectNodeContents(el);r.collapse(!end);sel.removeAllRanges();sel.addRange(r)}

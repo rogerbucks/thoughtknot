@@ -49,7 +49,7 @@ Convert turns the picked ink into what it most likely is. It works at once, asks
 | Writing beside a line                  | The words on the link                                    |
 | A scribble over other ink              | Both are removed                                         |
 | A doodle                               | It stays as ink, and gets a name that search finds       |
-| Highlighter over a note                | A highlight on the words it covers                       |
+| Older highlighter ink over a note      | A highlight on the words it covers                       |
 
 - **Rough shapes.** A loop may be left open, or go round twice. A line may stop short of its box. An arrow may be one stroke.
 - **Shapes.** A note keeps its shape as `shape`: `diamond`, `triangle` or `ellipse`. A shape that is not clear is a plain note.
@@ -57,7 +57,13 @@ Convert turns the picked ink into what it most likely is. It works at once, asks
 - **Words that cannot be read** are never guessed. Loose writing stays as ink and a message says so. A box still becomes a note, with no words.
 - **Ink that changed** while Claude was reading it is not converted.
 
-**Highlighted words.** The mark is part of the note's words, `==like this==`, so it moves with them and Obsidian shows it too. `mkc` keeps its colour. Only whole words are marked, those at least half covered. The rest of the note keeps its look. Colour the whole note is the other way to convert it.
+**Highlighted words.** The mark is part of the note's words, `==like this==`, so it moves with them and Obsidian shows it too. `mkc` keeps its colour. When marks differ in colour, `mkl` lists the words and colour of each. Only whole words are marked, those at least half covered. The rest of the note keeps its look. Colour the whole note is the other way to convert it.
+
+A highlighter stroke over words becomes such a mark as soon as it is drawn, in every view:
+
+- **It joins the words at once.** Nothing asks first. The words do not move, and Undo in the draw bar or on the canvas takes it back.
+- **Ink stays ink** when it covers no whole word, when the note shows a translation, or when the mark can't be saved. Strokes from before stay as they are until Convert.
+- **The eraser** takes the mark off the words it goes over. One rub over ink and marks is one Undo.
 
 ## The whole drawing at once
 
