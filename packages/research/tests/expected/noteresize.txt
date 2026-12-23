@@ -1,0 +1,6 @@
+outlined while dragging 1 to join
+grown: holds venue · far stays out
+outlined while dragging 1 to leave
+shrunk: holds none · venue still on the page true
+after Undo: holds venue · wider again true
+errors none
