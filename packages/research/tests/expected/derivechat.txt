@@ -1,0 +1,18 @@
+recipes offered C-level summary, Slide, Headline, Plain English, First sentence.
+note Made from n1 | Made by Claude. Not checked. | auto | by claude | n1 | new
+asked again Made from n1 | Made by Claude. Not checked. | auto | by claude | n1 | there 1
+undo C-level summary added beside the note. Not checked.Undo
+template Cost falls by 30%. | Filled from a template. Not checked. | auto | by template | n1 | new
+several Made from n1 + n2 + item:i2 | Made by Claude. Not checked. | auto | by claude | n1+n2+item:i2 | new
+by code Made from item:i2 | Made by Claude. Not checked. | auto | by claude | item:i2 | new
+page Made from page:p1 | Made by Claude. Not checked. | auto | by claude | page:p1 | new
+two things refused: "Costs" fits more than one thing. Name one of these: page:p2, item:i4.
+one of them Made from item:i4 | Made by Claude. Not checked. | auto | by claude | item:i4 | new
+unknown refused: Nothing here is called "Nothing like it". Use get_board for note ids and item names.
+no recipe refused: No recipe called "Poem". The recipes are: C-level summary, Slide, Headline, Plain English, First sentence.
+nothing named refused: Choose what to make it from.
+vault item refused: The source item holds content from Obsidian or another source that Claude may not read. The person can clear it first.
+page with it refused: The source page holds content from Obsidian or another source that Claude may not read. The person can clear it first.
+nothing sent true true
+source changed Cost falls by 40%. | Filled from a template. Not checked. | auto | by template | n1 | new
+errors 0
