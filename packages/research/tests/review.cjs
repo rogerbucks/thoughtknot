@@ -86,7 +86,8 @@ const fs = require('fs'),
   const review = async () => {
     await p.evaluate(() => (window.__reviewPrompt = ''));
     await p.goto('file://' + OUT + '/index.html#review');
-    await p.click('button:text-matches("^Run (a new )?review$")');
+    await p.click('.ck-step:has-text("Challenge it")');
+    await p.click('button:text-matches("^Challenge it( again)?( anyway)?$")');
     await p.waitForFunction(() => window.__reviewPrompt);
     await settle(p);
     return p.evaluate(() => {
@@ -135,8 +136,11 @@ const fs = require('fs'),
     console.log(
       v,
       await p.evaluate(() => {
-        const text = document.querySelector('#view').textContent;
-        return JSON.stringify([text.includes('Ready to share?'), /\bgates?\b/i.test(text)]);
+        const view = document.querySelector('#view'),
+          text = view.textContent;
+        /* the Check page gives the answer as its title, and the name to screen readers */
+        const named = text.includes('Ready to share?') || !!view.querySelector('[aria-label="Ready to share?"]');
+        return JSON.stringify([named, /\bgates?\b/i.test(text)]);
       }),
     );
   }

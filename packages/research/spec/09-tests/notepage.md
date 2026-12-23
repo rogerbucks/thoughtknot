@@ -1,4 +1,4 @@
-- a note opens as a page: its first line stays, and each paragraph and piece becomes a note on the new canvas
+- a note is spread out on its page: its first line stays, and each paragraph and piece becomes a note on the new canvas
 - a recording keeps the pieces that hold a moment in it
 - the note keeps its place, links and addresses, and reads as one with what is on its page
 - its card shows a small picture of the page once, and a double press or its sign goes in without making anything

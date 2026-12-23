@@ -282,6 +282,12 @@ const fs = require('fs');
   await undo(p);
   console.log('undo', await links());
   console.log('no parent written', await p.evaluate(() => __store.boardels.z.parent || 'none'));
+  // and the levels go by depth
+  console.log('level names', (await p.$$eval('.olLevels button', (x) => x.map((e) => e.textContent))).join(', '));
+  console.log('1 level', await level('1 level'));
+  console.log('2 levels', await level('2 levels'));
+  console.log('3 levels', await level('3 levels'));
+  console.log('all levels', await level('All levels'));
   await ctx.close();
 
   // 6. a phone: a tap types and shows the buttons under the line, big enough; the words are saved before the move

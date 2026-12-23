@@ -1,0 +1,6 @@
+/* A note's drawings in Document (spec/56) */
+.tk-docel>.tk-doctext:has(>.tk-docink){position:relative}
+.tk-docel .tk-docink:not(.tk-docfree){position:absolute;margin:0;pointer-events:none}
+.tk-docel .tk-docdrawn>svg.tk-sk{border:0;background:none;margin:0}
+.tk-docel .tk-docink>svg.tk-sk{width:100%;max-width:none!important}
+.tk-docdrawn figcaption{display:none}

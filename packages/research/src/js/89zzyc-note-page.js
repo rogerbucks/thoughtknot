@@ -24,7 +24,7 @@ function ntCanvas(p) {
     return c && c.kind === 'board';
   })[0];
 }
-/* what is on a page's canvases, in reading order */
+/* What is on a page's canvases, in reading order. The page's own note is not one of them. */
 function ntOn(p) {
   return (p.containers || [])
     .map(cById)
@@ -33,13 +33,17 @@ function ntOn(p) {
     })
     .reduce(function (out, c) {
       return ordCanvas(p, c).blocks.reduce(function (o, b) {
-        return o.concat(b.els);
+        return o.concat(
+          b.els.filter(function (e) {
+            return e.id !== p.note;
+          }),
+        );
       }, out);
     }, []);
 }
 /* The first line as plain words. A page made on an internal page stays internal, whatever the note says. */
 function ntName(rec, dot) {
-  var line = trunc(mdPlain(String(rec.name || rec.text || '').split('\n')[0]).trim(), 120) || noWords(rec);
+  var line = trunc(mdPlain(String(rec.name || rec.text || '').split('\n')[0]).trim(), 120) || nwBare(rec);
   return dot && !/^\./.test(line) ? '.' + line : line;
 }
 
@@ -165,41 +169,54 @@ function ntUp(rec) {
     null
   );
 }
-function ntOps(id) {
+/* spread: its parts become notes on the page, instead of the note itself */
+function ntOps(id, spread) {
   if (!plcLoaded()) throw plcNotLoaded();
   var rec = ntRec(id);
   if (!rec || (cvRec(id) && rec.type !== 'note')) throw new Error('That note is not here any more.');
+  if (nwCan(rec) && !spread) return nwOps(rec);
   /* highlights still loose over its words become part of them first */
   var ink = cvRec(id) ? niMarks(rec) : { f: {}, ops: [] },
     pl = ntPlan(Object.assign({}, rec, ink.f)),
-    pid = uid(),
-    cid = uid(),
+    old = nwOn(id) && ntPage(id),
+    pid = old ? old.id : uid(),
+    cid = old ? ntCanvas(old).id : uid(),
     up = ntUp(rec),
     name = ntName(rec, up && /^\./.test(up.name)),
     t = now();
   ntPlace(pl.parts, cid);
-  var ops = [
-    opNew('containers', rec.topic, cid, {
-      topic: rec.topic,
-      name: name + ' canvas',
-      kind: 'board',
-      filter: {},
-      createdAt: t,
-    }),
-    opNew('pages', rec.topic, pid, {
-      topic: rec.topic,
-      name: name,
-      note: id,
-      parent: up ? up.id : '',
-      at: t,
-      containers: [cid],
-      createdAt: t,
-    }),
-  ].concat(
-    pl.parts.map(function (p) {
-      return elAdd(p.id, p);
-    }),
-  );
+  var lay = old && recNow('layout', lkey(id, { cid: cid })),
+    ops = (
+      old
+        ? [
+            {
+              del: opPath('layout', lay._home, lay.id),
+              undo: { set: opPath('layout', lay._home, lay.id), data: bare(lay) },
+            },
+          ]
+        : [
+            opNew('containers', rec.topic, cid, {
+              topic: rec.topic,
+              name: name + ' canvas',
+              kind: 'board',
+              filter: {},
+              createdAt: t,
+            }),
+            opNew('pages', rec.topic, pid, {
+              topic: rec.topic,
+              name: name,
+              note: id,
+              parent: up ? up.id : '',
+              at: t,
+              containers: [cid],
+              createdAt: t,
+            }),
+          ]
+    ).concat(
+      pl.parts.map(function (p) {
+        return elAdd(p.id, p);
+      }),
+    );
   if (pl.note)
     ops = ops.concat(
       ink.ops,
@@ -224,16 +241,22 @@ function ntOps(id) {
 }
 /* Opens the note's page, and makes it the first time. `from` is where on the screen its parts come from. */
 function ntOpen(id, from) {
-  var p = ntPage(id),
-    made;
+  var p = ntPage(id);
   if (p) return Promise.resolve(ntShow(p.id, from));
+  return ntMake(id, from, false);
+}
+function ntSpreadOut(id, from) {
+  return ntMake(id, from, true);
+}
+function ntMake(id, from, spread) {
+  var made;
   if (!canChange(T)) return Promise.resolve(false);
   /* ink on it that is still being saved is saved first */
   return inkSaved(Object.keys(INK_WAIT))
     .then(function () {
       return elRun(
         function () {
-          made = ntOps(id);
+          made = ntOps(id, spread);
           return made.ops;
         },
         'Open as page',
@@ -289,8 +312,6 @@ function ntCard(id, c) {
 function ntCan(id) {
   var r = ntRec(id);
   if (!r || (cvRec(id) && r.type !== 'note') || nnNew(id)) return false;
-  /* a drawing alone has nothing to lay out */
-  if (!ntPage(id) && (nkRoom(r) || {}).bare) return false;
   return !!ntPage(id) || (canChange(T) && !(UI.scratch && UI.scratch.is(T.id)));
 }
 function ntLabel(id) {
