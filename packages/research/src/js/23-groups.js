@@ -6,12 +6,12 @@ function groupBox(g,c,d,ex,nomin){d=d||0;if(d>6)return null;var bs=(g.members||[
  var w=x1-x0+32,hh=y1-y0+50;if(!nomin){w=Math.max(w,g.minW||0);hh=Math.max(hh,g.minH||0)}
  return {x:x0-16,y:y0-34,w:w,h:hh,kind:'group',o:g}}
 function groupSel(c){openForm('Group '+S.multi.length+' boxes',[{id:'label',label:'Group name',placeholder:'What do these have in common?'}],'Group',function(v){
- if(!v.label)throw new Error('Name the group.');var m=S.multi.slice();S.multi=[];var gid=uid();
+ if(!v.label&&!ctnOn(T.id))throw new Error('Name the group.');var m=S.multi.slice();S.multi=[];var gid=uid();
  var pars={};m.forEach(function(id){var pg=parentGroup(id);pars[pg?pg.id:'']=pg||null});var keys=Object.keys(pars),common=keys.length===1&&keys[0]?pars[keys[0]]:null;
  var jobs=keys.filter(Boolean).map(function(k){var pg=pars[k],rest=(pg.members||[]).filter(function(x){return m.indexOf(x)<0});if(common&&pg.id===common.id)rest.push(gid);return rest.length?patch('boardels',pg.id,{members:rest}):del('boardels',pg.id)});
  return Promise.all(jobs).then(function(){return put('boardels',gid,{topic:T.id,type:'group',container:c.cid,label:v.label,members:m,uid:S.me||'',createdAt:now()})}).then(function(){clearSoon(gid,c);bev('You grouped '+m.length+' boxes as "'+v.label+'"'+(common?' inside "'+common.label+'"':''))})})}
 function groupForm(g){
- var f=formEl([{id:'label',label:'Group name',value:g.label}],'Save',function(v){if(!v.label)throw new Error('Name the group.');if(v.label!==g.label)return patch('boardels',g.id,{label:v.label}).then(function(){bev('You renamed a group to "'+v.label+'"')})});
+ var f=formEl([{id:'label',label:'Group name',value:g.label}],'Save',function(v){if(!v.label&&!ctnOn(g.topic))throw new Error('Name the group.');if(v.label!==g.label)return patch('boardels',g.id,{label:v.label}).then(function(){bev('You renamed a group to "'+v.label+'"')})});
  modal('Group',h('div',null,f,commentsUI(g.id,'group "'+g.label+'"'),h('div',{class:'frow',style:'margin-top:8px'},h('button',{class:'btn small',type:'button',onclick:function(){dlg.close();var pg=parentGroup(g.id);(pg?patch('boardels',pg.id,{members:(pg.members||[]).filter(function(x){return x!==g.id}).concat(g.members||[])}):Promise.resolve()).then(function(){return del('boardels',g.id)}).then(function(){bev('You ungrouped "'+g.label+'"')}).catch(handleErr)},text:'Ungroup (keeps the boxes)'}))));
 }
 function leaves(g,d){d=d||0;if(d>6)return [];var out=[];(g.members||[]).forEach(function(m){var sg=grpById(m);if(sg)out=out.concat(leaves(sg,d+1));else out.push(m)});return out}

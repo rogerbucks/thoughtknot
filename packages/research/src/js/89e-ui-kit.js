@@ -158,7 +158,7 @@ function tbtn(label, kind, fn, id) {
 /* dark values of the same tokens; text keeps at least 4.5 to 1 against its ground */
 var UI_DARK =
   '--tk-ground:#121214;--tk-dot:#2A2A2E;--tk-surface:#1C1C1F;--tk-border:#2E2E33;--tk-ink:#F2F2F4;--tk-mute:#A1A1A8;' +
-  '--tk-accent:#4F46E5;--tk-sel:#2B2A4A;--tk-seltext:#C7D2FE;--tk-official:#4ADE80;--tk-mylink:#60A5FA;' +
+  '--tk-accent:#6A62EE;--tk-sel:#2B2A4A;--tk-seltext:#C7D2FE;--tk-official:#4ADE80;--tk-mylink:#60A5FA;' +
   '--tk-unchecked:#FBBF24;--tk-danger:#F87171;--tk-danger-dark:#FCA5A5;--tk-hl:#713F12;--tk-hlpen:#EAB308;' +
   '--tk-dark:#2C2C30;--tk-sunken:#26262A;--tk-field:#232327;--tk-warnbg:#3A2A12;--tk-warnline:#6B4A1A;--tk-onunchecked:#1C1C1E;color-scheme:dark';
 /* the tokens and the kit's styles, scoped to body.ui2 so the classic layout is untouched */

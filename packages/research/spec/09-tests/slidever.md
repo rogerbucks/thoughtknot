@@ -1,0 +1,8 @@
+- the list shows an element's own words and the recipes, and one press makes a version and shows it
+- the version takes the element's place, is not repeated as a note, and is in the PowerPoint file
+- the page keeps its own words, and Edit opens the version
+- when the source changes, the version stays and the list under the slides counts it as out of date
+- back to its own words: the version is left off the slides, and one Undo brings it back
+- an item shows a template's version, made without Claude, and still says it is not checked
+- when the version is deleted, the element's own words are back
+- no page errors.

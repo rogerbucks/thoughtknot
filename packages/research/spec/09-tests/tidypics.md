@@ -1,0 +1,2 @@
+- Tidy lays out pictures with notes and items, and nothing covers anything else
+- A picture linked to a note stays just under that note, and one Undo puts everything back

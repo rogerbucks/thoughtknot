@@ -1,0 +1,4 @@
+- Size and place, opened with the keyboard, sets a note's width or height alone, and never below the smallest
+- It moves a note, and a group with what is in it
+- A group frame and a section's card take a size, and Fit to content gives the usual one back
+- Undo gives each earlier size and place back

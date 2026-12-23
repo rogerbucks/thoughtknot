@@ -1,0 +1,5 @@
+- a workflow step that is newly done lights up, a dot runs along its arrow, and the next step lights up
+- a step with another new status lights up and says it, with no dot
+- a new name lights nothing
+- with reduced motion nothing moves or lights, and the words still show
+- no page errors.

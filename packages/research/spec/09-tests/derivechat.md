@@ -1,0 +1,7 @@
+- the chat tool offers every recipe by name
+- from a note, an item by name or code, several sources, and a whole page, one new note each, not checked
+- asked twice, even at once, the note already there is given back; after its source changes, a new one is made
+- Undo takes the note back
+- a name that fits two things, an unknown name, an unknown recipe and no source are each refused in plain words
+- an Obsidian item its owner has not cleared, and a page that holds one, are refused, and nothing is sent to Claude
+- no page errors.

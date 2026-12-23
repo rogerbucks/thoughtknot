@@ -86,13 +86,15 @@ function derMake(r,ids){
 function derStamp(r,ids,m){return {from:ids.slice(),recipe:r.id,rsig:derSig(r),src:m.src,out:trHash(m.text),by:m.by,state:'auto',at:now()}}
 function derAsSrc(by,fn){return by==='claude'?asSrc('ai',fn):fn()}
 /* a new note beside the first source on that canvas, linked to each source there, in one change with one Undo */
-function derCreate(ids,rid,cid){
+function derCreate(ids,rid,cid){return derCreateNote(ids,rid,cid).then(function(n){return n.id})}
+/* the same, giving the note itself: a save shows in the workspace's lists a moment later */
+function derCreateNote(ids,rid,cid){
  var r=derRecipe(rid);if(!r)return Promise.reject(new Error('Choose a recipe.'));
  return derMake(r,ids).then(function(m){
   var pl=derPlace(ids,cid),c=pl.c,p=freeSlot(allBoxes(null,c),pl.near),id=uid();reserve(c,p,TW,120);
   var o={topic:T.id,type:'note',container:c.cid,uid:S.me||'',text:m.text,x:p.x,y:p.y,by:m.by==='claude'?'claude':'you',der:derStamp(r,ids,m),fromItems:m.items,fromHeld:m.held,createdAt:now()};
   var where=pl.near?'beside '+(derRef(ids[0]).k==='item'?'the item':'the note'):'to "'+cName(c.cid)+'"';
-  return derAsSrc(m.by,function(){return elRun(function(){return [elAdd(id,o)].concat(pl.links.map(function(s){return elAdd(uid(),{topic:T.id,type:'link',container:c.cid,from:id,to:s,label:'derived from',by:o.by,createdAt:now()})}))},'Derive a note',r.name+' added '+where+'. Not checked.')}).then(function(){return id});
+  return derAsSrc(m.by,function(){return elRun(function(){return [elAdd(id,o)].concat(pl.links.map(function(s){return elAdd(uid(),{topic:T.id,type:'link',container:c.cid,from:id,to:s,label:'derived from',by:o.by,createdAt:now()})}))},'Derive a note',r.name+' added '+where+'. Not checked.')}).then(function(){return Object.assign({id:id},o)});
  });
 }
 /* make the text again from the sources as they are now */

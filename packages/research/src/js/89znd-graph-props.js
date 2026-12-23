@@ -19,7 +19,7 @@ function grBusy(v) {
 /* the app asks this before it redraws the page: true means the graph has already dealt with it */
 function grKeep() {
   var v = GR_LIVE;
-  if (!v || !v.root.isConnected || S.view !== 'pages' || S.page !== v.pg.id || pmodeOf(S.page) !== 'graph')
+  if (!v || !v.root.isConnected || S.view !== 'pages' || S.page !== v.pg.id || !grIs(pmodeOf(S.page)))
     return false;
   if (!grBusy(v)) return false;
   var pg = pageById(v.pg.id);

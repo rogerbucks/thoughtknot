@@ -23,9 +23,9 @@ to where it goes. A short note says the change in words.
 | .Plan row | `stage` (Backlog to Done) | Kanban columns | Moved to Doing |
 | Item | `status` (trust label) | Spatial view bands, board colour | Now official |
 | Capture | `state` | Inbox cards | Now Broken down: review |
+| Workflow step | the step's status | Workflow picture | Now Done |
 
-Only things drawn with a `data-id` can glide or carry a note. .Plan list rows and questions do not yet. The
-process views (state machine, workflow, pipeline) add their steps here when they are built.
+Only things drawn with a `data-id` can glide or carry a note. .Plan list rows and questions do not yet.
 
 ## Rules
 
@@ -62,6 +62,16 @@ The Kanban column that a card moved into lights up once, for about a second. Wit
 - **Where it comes from.** The steps are read from the change log ([15](15-provenance.md)). Nothing is stored and
   nothing is changed. Steps folded into a sign-off are not kept one by one, and the replay says so.
 
-## Planned
+## The arrow a step just took
 
-- In state machine, workflow and pipeline views, a dot runs once along the transition taken.
+- **What lights up.** In the Workflow picture, a step whose status changed lights up once and says its new status.
+- **The dot.** When the step is newly done, a dot runs once along each arrow that leaves it. The step at the other end
+  then lights up. That shows what comes next.
+- **Reduced motion.** No dot and no light. The words still show.
+- **Any picture of steps can join in.** A step carries `data-id` and `data-status`, and an arrow carries `data-from` and
+  `data-to`. Nothing else is needed.
+
+## Filing a note
+
+A note filed from the Inbox glides to its new home ([35](35-scratch-notes.md)). That is the page's row beside the
+canvas, or else the message that says where it went.

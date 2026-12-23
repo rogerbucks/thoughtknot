@@ -1,11 +1,11 @@
 /* ---------- parts: an element inside another element (spec/36) ----------
  An element can hold other elements as its parts, such as a table and its rows. A part names its parent and its
  place among the parent's parts. Notes and items can both be parents and parts. A part stays in its parent's
- workspace, a parent is never inside its own part, and parts go at most four levels deep.
+ workspace and is never its own parent. Parts go as deep as you like; a stop at 50 catches runaway data.
  Deleting a parent takes its parts, as one change with one Undo. Moving a parent to another workspace takes its
  parts too; a part moved on its own leaves its parent and stands alone. Confirming a parent never confirms its parts:
  each part keeps its own trust label. A parent link is structure, not a research claim, so it is not a relation. */
-var PARTS = { max: 4, batch: null, links: null };
+var PARTS = { max: 50, batch: null, links: null };
 
 /* the parts of an element, in order */
 function elmKids(id) {
@@ -80,7 +80,8 @@ function partCheck(w) {
     if (up > PARTS.max + 1) break;
     p = (partRec(p) || {}).parent;
   }
-  if (up + partHeight(w.id) > PARTS.max) throw IntegrityError('Parts go at most ' + PARTS.max + ' levels deep.');
+  if (up + partHeight(w.id) > PARTS.max)
+    throw IntegrityError('Notes go at most ' + PARTS.max + ' levels deep, to stop runaway data.');
 }
 gw.guard(partCheck);
 /* A many-record change is checked step by step, so each step sees the others. A parent made or moved in the same

@@ -37,6 +37,7 @@ Grouping follows modularity (Newman, 2004). It is a method from network research
 - **Graph**, the first one, draws each element as a dot with its links.
 - **Blocks** lists each group's elements by name, one line each, best-linked first. It suits reading and research. Links
   inside a group are not drawn. Pressing an element lights up the lines and the highways it touches.
+- **More looks** draws the same notes in seven other ways, such as a tree or rings (spec/60).
 - Both looks share the groups, the highways, the card and linking by hand. The choice is part of the page's recipe.
 
 Groups, highways and places are worked out from the page each time. They are never saved.

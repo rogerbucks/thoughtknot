@@ -1,0 +1,20 @@
+down from the search field: Plan
+down, down: Contracts
+left goes to the page it is in: Plan
+left again folds it, and down is the next page: Notes from Friday
+right opens it, and right again goes in: Costs
+typing b finds a page, and the panel stays: Backlog true
+typing con: Contracts
+typing a name with a space, far down a long list: Note 80
+left goes to its heading true
+End: NIST CSF (CSF)
+Home, then Up goes back to the search field: List of pages · Find a page or note
+Enter opens the page: Costs
+after a click, b still closes the panel true
+Navigator, down from its filter: Notes
+typing pl: Plan
+down: Costs
+left goes to the page it is in: Plan
+left again folds it true · still on Plan
+right opens it true · still on Plan
+errors 0
