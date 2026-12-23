@@ -1,0 +1,31 @@
+computer, rules: header in sight, rows scrolled
+computer, master data: header in sight, rows scrolled
+computer, live list: header in sight, rows scrolled, in a box of its own
+computer, list over a table: header in sight, rows scrolled
+computer, summary: header in sight, rows scrolled
+computer, table section: header in sight, rows scrolled
+computer, comparison grid: header in sight, rows scrolled
+computer, decision table: header in sight, rows scrolled
+computer, a table in the words of a note: header in sight, rows scrolled
+computer, typing in that note: header in sight, rows scrolled
+computer, typing: the table fits the page true
+computer, document: header in sight, rows scrolled
+computer, table editor: header in sight, rows scrolled
+computer, a long header name: wraps true | cut off false
+computer, a plain table in a window: gap above the header 0
+phone, rules: header in sight, rows scrolled, in a box of its own
+phone, master data: header in sight, rows scrolled, in a box of its own
+phone, live list: header in sight, rows scrolled, in a box of its own
+phone, list over a table: header in sight, rows scrolled
+phone, summary: header in sight, rows scrolled
+phone, table section: header in sight, rows scrolled
+phone, comparison grid: header in sight, rows scrolled, in a box of its own
+phone, decision table: header in sight, rows scrolled
+phone, a table in the words of a note: header in sight, rows scrolled
+phone, typing in that note: header in sight, rows scrolled
+phone, typing: the table fits the page true
+phone, document: header in sight, rows scrolled
+phone, table editor: header in sight, rows scrolled
+phone, a long header name: wraps true | cut off false
+phone, a plain table in a window: gap above the header 0
+errors none

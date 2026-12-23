@@ -1,0 +1,27 @@
+computer highlighted: Tea shop plan / Open ==near the== station. / Sell loose leaf tea. | 1 colours | 0 strokes
+computer Undo in the draw bar: Tea shop plan / Open near the station. / Sell loose leaf tea. | 0 colours | 0 strokes
+computer not saved yet, in sight: 2
+computer two quick ones, each its own colour: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 0 strokes
+computer one word rubbed out: Tea shop plan / Open ==near the== station. / Sell ==loose== leaf tea. | 2 colours | 0 strokes
+computer Undo: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 0 strokes
+computer less than half a word stays ink: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 1 strokes
+computer a highlight that can not be written stays ink: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 1 strokes
+computer opened as a page: Tea shop plan / Open ==near the== station. / ==Sell== ==loose leaf== tea.
+computer the ring is still round its word: true | ink left behind 0 | mark colours 2
+computer one Undo: true
+computer errors none
+phone highlighted: Tea shop plan / Open ==near the== station. / Sell loose leaf tea. | 1 colours | 0 strokes
+phone Undo in the draw bar: Tea shop plan / Open near the station. / Sell loose leaf tea. | 0 colours | 0 strokes
+phone not saved yet, in sight: 2
+phone two quick ones, each its own colour: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 0 strokes
+phone one word rubbed out: Tea shop plan / Open ==near the== station. / Sell ==loose== leaf tea. | 2 colours | 0 strokes
+phone Undo: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 0 strokes
+phone less than half a word stays ink: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 1 strokes
+phone a highlight that can not be written stays ink: Tea shop plan / Open ==near the== station. / Sell ==loose leaf== tea. | 2 colours | 1 strokes
+phone opened as a page: Tea shop plan / Open ==near the== station. / ==Sell== ==loose leaf== tea.
+phone the ring is still round its word: true | ink left behind 0 | mark colours 2
+phone one Undo: true
+phone errors none
+Document: Tea shop plan / Open ==near the== station. / Sell loose leaf tea. | 0 colours | 0 strokes
+one word rubbed out: Tea shop plan / Open near ==the== station. / Sell loose leaf tea. | 0 colours | 0 strokes
+errors none

@@ -213,7 +213,8 @@ function inkCopy() {
     'Ink copied.',
   )
     .then(function () {
-      return cvArrived(ids);
+      ids = nkNames(l, ids);
+      return cvArrived(ids.filter(inkBareId));
     })
     .then(function () {
       inkTake(ids, INKP.c);

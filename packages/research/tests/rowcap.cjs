@@ -38,8 +38,11 @@ const fs = require('fs');
     '| rows a screen reader is told of',
     await table.getAttribute('aria-rowcount'),
   );
+  // The end row is replaced as soon as it nears the screen, so the scroll is one step: Playwright's own scroll waits for
+  // the row to hold still first, and can find it gone.
+  const toView = (el) => el.scrollIntoView({ block: 'center' });
   const toEnd = async (sel, many) => {
-    await p.locator(sel + ' .growend').scrollIntoViewIfNeeded();
+    await p.locator(sel + ' .growend').evaluate(toView);
     await p.waitForFunction(
       ([s, n]) => document.querySelectorAll(s + ' .growend ~ *, ' + s + ' [aria-rowindex]').length > n,
       [sel, many],
@@ -60,7 +63,7 @@ const fs = require('fs');
   await settle(p);
   const els = p.locator('#view section', { hasText: 'Notes (' }).last();
   console.log('navigator', await els.locator('h2').textContent(), '|', await els.locator('li:not(.growend)').count());
-  await els.locator('.growend').scrollIntoViewIfNeeded();
+  await els.locator('.growend').evaluate(toView);
   await p.waitForFunction(() => document.querySelectorAll('#view li[aria-posinset]').length > 200);
   await p.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
   console.log('navigator, printed', await els.locator('li').count());
@@ -121,7 +124,7 @@ const fs = require('fs');
   const cols = () =>
     p.$$eval('table.cmp tr', (x) => [...new Set(x.map((r) => r.querySelectorAll('[data-id]').length))]);
   const before = await cols();
-  await p.locator('table.cmp .growend').scrollIntoViewIfNeeded();
+  await p.locator('table.cmp .growend').evaluate(toView);
   await p.waitForFunction((n) => document.querySelectorAll('table.cmp thead [data-id]').length > n, before[0]);
   await settle(p);
   const after = await cols();

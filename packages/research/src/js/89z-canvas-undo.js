@@ -1,6 +1,6 @@
 /* Canvas, Undo and Redo, part 2 of 2 (spec/40). Every change the person makes on a canvas can be taken back, step by
    step, and made again. One press or key is one step. A step never writes over what someone else changed since. */
-var CVU = { by: {}, press: 0, seen: 0, off: 0, busy: [], toast: null, max: 50, wait: 1500 };
+var CVU = { by: {}, press: 0, seen: 0, off: 0, busy: [], at: null, toast: null, max: 50, wait: 1500 };
 
 /* ---------- what a step holds ---------- */
 /* the steps of the canvas in view: {undo: [], redo: []}. A step is {label, press, parts: [{ops, log}]}. */
@@ -13,7 +13,7 @@ function cvOpPath(op) {
 }
 /* true for a change the person makes to what a canvas shows. Claude's own writes and the sync are not theirs to undo. */
 function cvIsStep(ops) {
-  if (CVU.off || !uiNew() || !T || !uiBoard() || writeSrc() !== 'you') return false;
+  if (CVU.off || !uiNew() || !T || !(CVU.at || uiBoard()) || writeSrc() !== 'you') return false;
   return (ops || []).some(function (op) {
     var p = binPathParts(cvOpPath(op));
     return p && (p.c === 'boardels' || p.c === 'layout' || p.c === 'layouts');
@@ -30,8 +30,8 @@ function cvLabel(op) {
 }
 /* keeps a write as a step once it has landed. What one press did is one step, however many writes it took. */
 function cvKeep(ops, label, job) {
-  var s = cvSteps(),
-    press = CVU.press,
+  var s = CVU.at ? CVU.at.steps : cvSteps(),
+    press = CVU.at ? CVU.at.press : CVU.press,
     wait = job.then(
       function (log) {
         /* the board draws the buttons again with the next drawing; a step may be the first */
@@ -205,6 +205,21 @@ function cvUndoBar() {
   );
 }
 (function () {
+  /* A move can wait for the one before it to be saved, and the person may open another page meanwhile. Its step belongs
+     to the page and the press it was made with. */
+  var write = cvWrite;
+  cvWrite = function (list, c, save) {
+    var at = uiBoard() ? { steps: cvSteps(), press: CVU.press } : null;
+    return write.call(this, list, c, function () {
+      var was = CVU.at;
+      CVU.at = at;
+      try {
+        return save();
+      } finally {
+        CVU.at = was;
+      }
+    });
+  };
   /* the other half of the Undo icon */
   ICONS.redo = 'M15 14l5-5l-5-5M20 9H9a5 5 0 0 0 0 10h3';
   var run = runOps;

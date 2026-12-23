@@ -24,11 +24,7 @@ var UI = {
   lastPage: '',
 };
 function uiFixes() {
-  return T
-    ? checks().filter(function (c) {
-        return c.block && !c.ok;
-      }).length
-    : 0;
+  return gateCount();
 }
 function uiUnfiled() {
   var n = T && typeof capsWaiting === 'function' ? capsWaiting().length : 0;
@@ -45,6 +41,8 @@ function uiJobOf(v) {
 }
 function uiOpenJob(j) {
   if (j.id === 'boards') {
+    /* a second press, with a page already open, shows every page */
+    if (uiPage()) return openAll();
     var pg = (S.page && pageById(S.page)) || pageById(UI.lastPage) || kidsOf('')[0];
     if (pg) {
       openPage(pg.id);
@@ -140,6 +138,20 @@ function uiRail() {
 function uiCrumbMenu() {
   var m = uiEl('tkCrumbMenu', 'div', { class: 'tk-pop', popover: 'auto', role: 'menu', 'aria-label': 'Switch canvas' });
   var rows = [h('div', { class: 'tk-pophead', text: 'Canvases in ' + (T ? T.name : 'this workspace') })];
+  if (PG.length)
+    rows.push(
+      h('button', {
+        type: 'button',
+        role: 'menuitem',
+        class: 'tk-popitem',
+        'aria-current': allOn() ? 'true' : null,
+        text: 'All pages',
+        onclick: function () {
+          m.hidePopover();
+          openAll();
+        },
+      }),
+    );
   PG.forEach(function (p) {
     rows.push(
       h('button', {
@@ -215,6 +227,7 @@ function uiTop() {
   var top = uiEl('tkTop', 'header', { 'aria-label': 'Page' });
   var pg = uiPage(),
     fixes = uiFixes(),
+    wait = gateWait(),
     kids = [];
   if (uiPhone()) {
     kids.push(
@@ -263,7 +276,7 @@ function uiTop() {
     );
     if (pg) kids.push(uiViewBtns(pg));
     kids.push(h('span', { class: 'tk-grow' }));
-    if (fixes && uiShares())
+    if ((fixes || (wait && wait.lasting)) && uiShares())
       kids.push(
         h(
           'button',
@@ -275,7 +288,7 @@ function uiTop() {
               go('review');
             },
           },
-          'Not ready to share \u00b7 ' + fixes + ' to fix',
+          wait ? 'Ready to share? ' + wait.label : 'Not ready to share \u00b7 ' + fixes + ' to fix',
         ),
       );
     if (uiShares()) kids.push(uiShareBtn());

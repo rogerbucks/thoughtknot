@@ -1,0 +1,24 @@
+never reviewed: Not ready to share | No review yet. (rule 18)
+reviewed: Ready to share | Reviewed DATE (rule 18)
+a note is moved: Ready to share | Reviewed DATE (rule 18)
+a note is reworded: Not ready to share | Since the last review: 1 changed. (rule 18)
+the words are put back: Ready to share | Reviewed DATE (rule 18)
+a note and its link are deleted: Not ready to share | Since the last review: 2 deleted. (rule 18)
+they are put back: Ready to share | Reviewed DATE (rule 18)
+a relationship is deleted: Not ready to share | Since the last review: 1 deleted. (rule 18)
+reviewed again: Ready to share | Reviewed DATE (rule 18)
+an action is planned: Ready to share | Reviewed DATE (rule 18)
+a decision is made: Not ready to share | Since the last review: 1 added. (rule 18)
+a note changed during the review: Not ready to share | Since the last review: 1 changed. (rule 18)
+reviewed once more: Ready to share | Reviewed DATE (rule 18)
+relations not loaded: Checking… | Still loading your relationships. The checks run when they are here.
+top bar: none
+review: Still loading your relationships. The checks run when they are here.
+plan: Still loading your relationships. The checks run when they are here.
+all loaded: Ready to share | Reviewed DATE (rule 18)
+an older review: Ready to share | Reviewed DATE (rule 18)
+an older review, then a note is reworded: Not ready to share | Something changed after the last review. (rule 18)
+as-of date 29 days old: Ready to share
+two days later, same tab: Not ready to share
+not updating live: Cannot check now | Your questions, notes, decisions, reviews stopped updating on this page. Reload to check the latest.
+errors []

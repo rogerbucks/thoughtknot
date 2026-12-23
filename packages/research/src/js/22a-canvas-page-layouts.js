@@ -133,6 +133,7 @@ function cplSizeOps(pid, b, c, r, edge) {
     f = {};
   if (/[lr]/.test(edge)) f.w = Math.round(r.w);
   if (/[tb]/.test(edge)) f.h = Math.round(r.h);
+  if (b.kind === 'note' && nkRoom(b.o)) f = nkSize(b, r, edge);
   var ops = [cplOp(pid, id, r)],
     rec = b.kind === 'note' ? recNow('boardels', id) : layOf(id, c);
   if (!Object.keys(f).length) return ops;

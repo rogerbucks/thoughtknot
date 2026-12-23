@@ -35,6 +35,7 @@ function inkCut(ps, a, b, r) {
 function inkRub(svg, c) {
   var left = {},
     was = null,
+    trail = [],
     size = inkSize('eraser') / 2,
     ring = s('circle', { class: 'inkrub', r: size });
   svg.append(ring);
@@ -42,9 +43,10 @@ function inkRub(svg, c) {
     at: function (q) {
       var a = was || q;
       was = q;
+      trail.push(q);
       ring.setAttribute('cx', q.x);
       ring.setAttribute('cy', q.y);
-      inksIn(c).forEach(function (e) {
+      inksAll(c).forEach(function (e) {
         var r = size + inkWide(e) / 2,
           now_ = left[e.id] || [inkPts(e)],
           hit = now_.some(function (l) {
@@ -66,12 +68,12 @@ function inkRub(svg, c) {
     done: function () {
       ring.remove();
       var ids = Object.keys(left);
-      if (!ids.length) {
+      if (!ids.length && !inkUnmarkOps(c, trail, size).length) {
         render();
         return Promise.resolve();
       }
       /* the saved change draws the canvas again; only a save that failed has to put the lines back */
-      return inkRubbed(ids, left, c).catch(function (er) {
+      return inkRubbed(ids, left, c, trail, size).catch(function (er) {
         render();
         throw er;
       });
@@ -91,7 +93,7 @@ function inkSaved(ids) {
     return wait.length ? cvArrived(wait) : null;
   });
 }
-function inkRubbed(ids, left, c) {
+function inkRubbed(ids, left, c, trail, size) {
   return inkSaved(ids).then(function () {
     var gone = ids.filter(function (id) {
       return !left[id].length;
@@ -99,7 +101,7 @@ function inkRubbed(ids, left, c) {
     return elRun(
       function () {
         var ops = [];
-        inksIn(c).forEach(function (e) {
+        inksAll(c).forEach(function (e) {
           if (!left[e.id]) return;
           var parts = left[e.id].map(function (l) {
             return [].concat.apply(
@@ -118,10 +120,10 @@ function inkRubbed(ids, left, c) {
             ops.push(elAdd(uid(), Object.assign(copyBare(e), { pts: pts })));
           });
         });
-        return ops;
+        return ops.concat(inkUnmarkOps(c, trail, size));
       },
       'Erase ink',
-      gone === ids.length ? gone + ' stroke' + (gone > 1 ? 's' : '') + ' erased.' : 'Erased.',
+      ids.length && gone === ids.length ? gone + ' stroke' + (gone > 1 ? 's' : '') + ' erased.' : 'Erased.',
     );
   });
 }

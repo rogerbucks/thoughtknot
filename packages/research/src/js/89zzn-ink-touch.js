@@ -239,36 +239,40 @@ function inkWordWay(marks) {
       });
       return Object.keys(by).map(function (id) {
         var n = recNow('boardels', id),
-          text = inkMarkedText(n.text, by[id]);
-        if (!text) throw new Error('Those words have changed, so they were left as they are.');
-        return opUpd('boardels', n, { text: text, mkc: uiHex(inkCol(by[id][0])) || UI_COLS.hl.quick[0] });
+          f = inkMarkedText(n, by[id]);
+        if (!f) throw new Error('Those words have changed, so they were left as they are.');
+        return opUpd('boardels', n, f);
       });
     },
     'Words highlighted. The highlight moves with them.',
   );
 }
-function inkMarkedText(md, marks) {
-  var map = markMap(md, []),
+function inkMarkedText(rec, marks) {
+  var map = markMap(rec.text, []),
     got = {},
     ok = !!map;
-  if (!ok) return '';
-  var all = map.at
-    .map(function (a) {
-      return a.ch;
-    })
-    .join('');
   marks.forEach(function (e) {
-    var q = markBare(e.at.q),
-      at = -1;
-    for (var i = 0; i <= e.at.n; i++) {
-      var next = all.indexOf(q, at + 1);
-      if (next < 0) break;
-      at = next;
-    }
-    if (at < 0) ok = false;
-    else for (var k = at; k < at + q.length; k++) got[k] = 1;
+    if (ok) ok = markQuoted(map, e.at, markInk(e), got);
   });
-  return ok ? markText(md, map, got) : '';
+  return ok ? markFields(rec, map, got) : null;
+}
+/* gives the letters of quoted words a colour. False when the note does not have those words. */
+function markQuoted(map, at_, hex, got) {
+  var q = markBare(at_.q),
+    all = map.at
+      .map(function (a) {
+        return a.ch;
+      })
+      .join(''),
+    at = -1;
+  for (var i = 0; i <= at_.n; i++) {
+    var next = all.indexOf(q, at + 1);
+    if (next < 0) break;
+    at = next;
+  }
+  if (at < 0) return false;
+  for (var k = at; k < at + q.length; k++) got[k] = hex;
+  return true;
 }
 
 /* ---------- handwriting beside something becomes a comment on it ---------- */

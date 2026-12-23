@@ -1,0 +1,46 @@
+---
+covers: "Words and drawings in one note, a drawing as a note by itself, ink that keeps to its word, and what stays loose."
+---
+
+# 56. A note is one surface
+
+Words and drawings sit together in one note, each in its place. Nobody has to make that note first.
+
+## By itself
+
+```mermaid
+flowchart LR
+  A[Draw on a canvas] --> B{Where?}
+  B -->|On a note, or right beside it| C[Part of that note]
+  B -->|Nothing beside it| D[A note of its own]
+  B -->|A line between notes, a ring round notes| E[Stays loose ink]
+```
+
+- **When.** Once the pen is put away with Done, or the person goes to another canvas. No button, and nothing to answer. While they draw, nothing moves.
+- **One drawing** is every stroke near the next one, or inside it, whatever pen drew it.
+- **On a note**, or up to 28 px beside it, a drawing joins the note. It joins the drawing it is next to there.
+- **Alone**, it is a note with no words. It shows only the ink, at the same place and size.
+- **Loose ink stays** for a line that starts or ends at a note, and for a ring round notes. So does ink on a picture, a shape or an item. Convert still turns those into links and groups. A ring round one drawing is part of it.
+- **Ink from before** stays as it was.
+- **One Undo** makes it loose ink again. It then stays loose.
+
+## Its place
+
+- **On a word**, a drawing keeps to that word. When the words change, it goes where the word goes. A comma or a capital changes nothing.
+- **Below the words**, it stays below them. More words push it down, and never cover it.
+- **The box grows** to hold both. Words added to a drawing alone go above it.
+- **A resize** of a drawing alone makes the drawing larger or smaller. With words, it gives the words more or less room.
+
+## Working on it
+
+- **A press is on the note**, so it moves, links and copies as one.
+- **The eraser** works on it as on loose ink. A drawing alone goes with its last stroke, with its links, in one change.
+- **Convert** is on the menu of a drawing alone. It stays the same note, with its links and comments, and has words now. On a note with words it is under More.
+- **Pick the ink**, under More, picks the strokes. They can then be moved, coloured, copied or deleted.
+- **Open as page** takes each drawing along with the word it is on.
+
+## How it is kept
+
+A drawing is a `sketch` block of the note's body ([spec 47](47-note-pieces.md)) with a place, `on`. `x`, `y` and `w` are in the note's own units, from where its words begin. `q`, `n`, `dx` and `dy` tie it to the nth word `q`. `b` says that `y` counts from the end of the words.
+
+So it is copied, shared, backed up and deleted with the note, and shows in every view that shows a sketch. A new stroke is saved loose first, marked `fresh`, so none is lost on the way.
