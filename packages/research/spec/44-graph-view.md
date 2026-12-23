@@ -101,6 +101,7 @@ A suggestion is a pair of elements that nothing links yet. Nothing is linked unt
 ## Linking two elements
 
 1. **Drag one dot onto another**, or press **Link to** on an element's card. On a phone, use Link to.
+   A change from elsewhere waits until the dot is let go, so it never ends a drag.
 2. **Link to is a search.** It finds any element in the workspace, whichever page it is on. Every word typed must be in
    the name, the text or the place.
 3. **Before a person types**, it lists every element, with the likely matches first. They share words that few other elements use, and
