@@ -55,8 +55,7 @@ pick=function(){var want=S.wantTopic||S.topicId,vt=vocabById(want);
  S.topics=(S.topics||[]).filter(function(t){return !isVocab(t)});
  if(vt&&(S.topicId===vt.id||S.wantTopic===vt.id)){S.topics=S.topics.filter(function(t){return !t.scratch});
   S.topicId=vt.id;S.wantTopic='';T=vt;applyTopicModel(T);
-  var mine=function(a){return (a||[]).filter(function(o){return o.topic===vt.id})};
-  I=mine(S.items);R=mine(S.rels);Q=mine(S.qs);P=mine(S.plans);SR=mine(S.srcs);RV=mine(S.revs);EL=mine(S.els);LY=mine(S.lay);PG=mine(S.pgs);CN=mine(S.cns);CM=mine(S.cms);
+  wsLists(vt.id);
   applyWsSettings();return}
  return pickBeforeShelves.apply(this,arguments)};
 /* clients: a name in the person's settings; a workspace picks one, and its shelf opens to it */
