@@ -7,4 +7,5 @@
 - the page and container row menus list their actions
 - Move to another workspace previews then moves
 - a container row dropped on a page moves there
+- a row keeps the keyboard when the list is drawn again, so its keys go on working
 - no page errors.

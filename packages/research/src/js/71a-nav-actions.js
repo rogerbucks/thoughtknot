@@ -161,7 +161,11 @@ function navKeys(e){
 }
 function navRename(k){if(k.t==='p'){var p=navPg(k.id);if(p)pageForm(p)}else if(k.t==='pc'){var c=cById(k.cid);if(c&&!c.builtin)cForm(c)}}
 var navDSorig=drawSide;
-drawSide=function(){var r=navDSorig.apply(this,arguments);try{navDecorate()}catch(e){}return r};
+/* The row in use keeps the keyboard each time the list is drawn again, so its keys go on working. It does so without a
+   scroll, as a scroll closes an open menu (71). */
+function navRowLink(key){return document.querySelector('#sidebody .trow[data-key="'+key+'"] a')}
+drawSide=function(){var a=document.activeElement,row=!S.navFocus&&a&&a.matches('#sidebody .trow[data-key] a')&&a.closest('.trow'),key=row&&row.getAttribute('data-key');
+ var r=navDSorig.apply(this,arguments);try{navDecorate();var l=key&&navRowLink(key);if(l&&l!==document.activeElement)l.focus({preventScroll:true})}catch(e){}return r};
 /* ---------- context menu entries for tree rows ---------- */
 function navK(t){return t.kind==='navcont'?{t:'pc',id:t.page,cid:t.id}:t.kind==='navpage'?{t:'p',id:t.id}:{t:'w',id:t.id}}
 function navRowKey(t){var k=navK(t);return k.t==='pc'?'pc:'+k.id+':'+k.cid:k.t+':'+k.id}
