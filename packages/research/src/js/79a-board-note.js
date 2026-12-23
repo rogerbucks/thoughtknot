@@ -32,7 +32,8 @@ function bnBoards(scope,opts){opts=opts||{};var left=0;
    if((e.itemIds||[]).concat(e.itemId?[e.itemId]:[]).some(function(x){return bnHeld(itemById(x),opts.keepHeld)})){left++;return}
    add(e,'Sticky',{x:at.x||0,y:at.y||0,w:noteW(e),h:noteBoxH(e)},trunc(str(e.text),600),e.by==='claude'?'cyan':undefined,e.by==='claude'?{by:'claude'}:{})});
   groupsIn(c).forEach(function(g){var gb=groupBox(g,c);if(gb)add(g,'Frame',gb,g.name||g.label||'Group')});
-  var link=function(f,t,label){if(ids[f]&&ids[t])out.connectors.push({from:ids[f],to:ids[t],label:label||''})};
+  /* an arrow shows wherever both ends show, so two copies of one arrow (a copied board) are written once */
+  var said={},link=function(f,t,label){var k=f+'|'+t+'|'+(label||'');if(ids[f]&&ids[t]&&!said[k]){said[k]=1;out.connectors.push({from:ids[f],to:ids[t],label:label||''})}};
   R.forEach(function(r){link(r.from,r.to,relLabel(r)+(r.status==='official'?'':' (not checked)'))});
   EL.forEach(function(e){if(e.type==='link')link(e.from,e.to,e.label)});
   return out});
