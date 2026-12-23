@@ -137,8 +137,13 @@ async function start(b, viewport, touch) {
     await settle(p);
     await p.over('loose leaf');
     console.log(name, 'not saved yet, in sight:', await p.locator('#view path.ink').count());
-    await p.evaluate(() => window.__open());
+    /* and nothing is drawn while they are saved, as when a third stroke is under way */
+    await p.evaluate(() => {
+      window.__draw(false);
+      window.__open();
+    });
     await p.text('==loose leaf==');
+    await p.evaluate(() => window.__draw(true));
     await say('two quick ones, each its own colour');
 
     // ---------- the eraser ----------
@@ -210,7 +215,8 @@ async function start(b, viewport, touch) {
         Object.values(__store.boardels)
           .filter((e) => e.type === 'note')
           .map((e) => e.text)
-          .join(' / '),
+          .join(' / ')
+          .replace(/\n+/g, ' / '),
       ),
     );
     /* the parts glide to their places, so this looks again until they are there */

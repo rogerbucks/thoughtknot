@@ -1,0 +1,65 @@
+/* Interface zoom (89zzys): --uz is the person's choice, --ts the text size, and --z both together.
+   1. What styles put in place is zoomed whole. 2. What code puts in place, in screen pixels, keeps its own box at true
+   size and zooms what is in it. 3. The canvas and the other drawn views stay at true size: they have their own zoom. */
+body.tk-uz{--ts:1;--z:calc(var(--ts)*var(--uz));--tk-zoom:var(--z)}
+body.tk-uz.ts-large{--ts:1.12}
+body.tk-uz.ts-larger{--ts:1.25}
+body.tk-uz.ts-zoom{--ts:var(--tz)}
+/* 1 */
+body.tk-uz>:is(main,header,nav,#side,dialog):is(*,#tk){zoom:var(--z)}
+body.tk-uz>:is(#tkBottom,#tkDock,#tkZoom,#tkSign,#tkSide,#tkStrip,#tkHint,#toast,#sqmBar,.tk-pop,.cfmenu){zoom:var(--uz)}
+/* 2 */
+body.tk-uz>:is(#tkElMenu,#tkMany,#tkRing,#tkColours,#tkViews,#tkTagPick,#tkSizes,#tkBrMenu,#cmpop,.ctxmenu,#rdbar)>:not(#tkTip),body.tk-uz>#tkPic>.tk-pichead{zoom:var(--uz)}
+body.tk-uz #tkTip{font-size:calc(12px*var(--uz));max-width:calc(280px*var(--uz));padding:calc(6px*var(--uz)) calc(10px*var(--uz))}
+body.tk-uz dialog #tkTip{zoom:calc(1/var(--z))}
+body.tk-uz .tk-pop #tkTip{zoom:calc(1/var(--uz))}
+body.tk-uz #draghint{font-size:calc(12px*var(--uz))}
+body.tk-uz>#cmpop{max-width:calc(300px*var(--uz))}
+body.tk-uz>.ctxmenu{min-width:calc(12rem*var(--uz));max-width:calc(20rem*var(--uz))}
+body.tk-uz>#tkBrMenu{width:calc(260px*var(--uz))}
+body.tk-uz:not(.tk-phone)>:is(#tkColours,#tkTagPick){width:calc(348px*var(--uz))}
+body.tk-uz>#tkViews[popover]{width:calc(560px*var(--uz));top:calc(60px*var(--uz));max-height:calc(100dvh - 76px*var(--uz))}
+/* 3 */
+body.tk-uz #view :is(.boardwrap,.gr-pic,.tl-wrap){zoom:calc(1/var(--uz))}
+body.tk-uz #view :is(.inkover,.slides.show){zoom:calc(1/var(--z))}
+/* The screen's height and width are true sizes, so inside a zoomed part they are divided by its zoom. */
+body.tk-uz.ui2 #view .boardwrap{height:calc((100dvh - 84px*var(--z))/var(--ts))}
+body.tk-uz.ui2.tk-phone #view .boardwrap{height:calc((100dvh - 136px*var(--z))/var(--ts))}
+body.tk-uz.ui2.tk-board #view .boardwrap{height:calc((100dvh - 56px*var(--z))/var(--ts))}
+body.tk-uz.ui2.tk-board.tk-phone #view .boardwrap{height:calc((100dvh - 52px*var(--z) - 68px*var(--uz))/var(--ts))}
+body.tk-uz>dialog{max-width:calc(94vw/var(--z));max-height:calc(90dvh/var(--z))}
+body.tk-uz>dialog .dbox{max-height:calc(88dvh/var(--z))}
+body.tk-uz>:is(.tk-sheet,#tkTalk){max-height:calc(85dvh/var(--z))}
+body.tk-uz>.tk-pal{margin-top:calc(12dvh/var(--z))}
+body.tk-uz .tk-palist{max-height:calc(60dvh/var(--z))}
+body.tk-uz.tk-phone>dialog.tk-sheet,body.tk-uz.nav-port>dialog#dlg{max-width:calc(100vw/var(--z))}
+body.tk-uz.nav-port>dialog#dlg{width:calc(100vw/var(--z));max-height:calc(85dvh/var(--z))}
+body.tk-uz.nav-port>dialog#dlg .dbox{max-height:calc(85dvh/var(--z))}
+body.tk-uz.nav-port>#dlg:has(#tkNote){height:calc(85dvh/var(--z))}
+body.tk-uz.nav-port>dialog#dlg:has(#tkNote.tk-npfresh),body.tk-uz.nav-port>dialog#dlg:has(#tkNote.tk-npfresh) .dbox{height:calc(100dvh/var(--z));max-height:calc(100dvh/var(--z))}
+body.tk-uz.nav-land:not(.nav-narrow)>dialog#dlg:not(.wide){width:min(480px,calc(92vw/var(--z)));height:calc(100dvh/var(--z));max-height:calc(100dvh/var(--z))}
+body.tk-uz.nav-land:not(.nav-narrow)>dialog#dlg:not(.wide) .dbox{max-height:calc(100dvh/var(--z))}
+body.tk-uz>#tkSheet.tk-findtop{max-height:calc(var(--tk-seen)/var(--z))}
+body.tk-uz.tk-phone>#tkSide{height:calc(55dvh/var(--uz))}
+body.tk-uz>#toast{max-width:calc(90vw/var(--uz))}
+body.tk-uz>#tkSign{max-width:calc(100vw/var(--uz) - 16px)}
+body.tk-uz:not(.tk-phone)>#tkStrip{max-width:calc(100vw/var(--uz) - 120px)}
+body.tk-uz.ui2.tk-tight.tk-browse:not(.tk-phone)>#tkSign{max-width:calc(100vw/var(--uz) - 372px)}
+body.tk-uz.ui2.tk-tight.tk-browse.tk-labels:not(.tk-phone)>#tkSign{max-width:calc(100vw/var(--uz) - 536px)}
+body.tk-uz.ui2 #tkTagBar.tk-over-canvas{max-width:min(560px,calc(100vw/var(--z) - 16px))}
+body.tk-uz .gr-card{max-height:calc(80vh/var(--z))}
+body.tk-uz .gr-found{max-height:calc(52vh/var(--z))}
+body.tk-uz .rdside{max-height:calc(100vh/var(--z) - 32px)}
+body.tk-uz .sld-frame.big{width:min(100%,calc((100dvh/var(--z) - 350px)*var(--r)))}
+body.tk-uz .slides.show .big{width:100vw}
+/* the control */
+.tk-uzbox{display:inline-flex;align-items:center;flex:none;border:1px solid var(--tk-border);border-radius:var(--tk-r-ctl);background:var(--tk-surface)}
+.tk-uzbox [aria-disabled=true]{opacity:.45}
+.tk-uzrow{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-top:12px;padding:8px 8px 0;border-top:1px solid var(--tk-border);font:var(--tk-t3) var(--tk-font)}
+body.tk-phone .tk-uzbox .tk-btn{min-width:44px;min-height:44px}
+body.ui2.tk-uzslim:not(.tk-labels) #tkTop .tk-recent .tk-segbtn:not([aria-pressed='true']) span{display:none}
+body.tk-uzthin.tk-browse #tkDock .tk-dockask span{display:none}
+body.tk-uz #tkTop :is(.tk-pill,.tk-crumb){white-space:nowrap}
+body.tk-uz #tkTop .tk-pill{min-width:0;overflow:hidden;text-overflow:ellipsis}
+body.tk-uz.tk-phone>#tkSign{flex-wrap:wrap}
+body.tk-phone .setrow:has(.tk-uzbox){flex-wrap:wrap}

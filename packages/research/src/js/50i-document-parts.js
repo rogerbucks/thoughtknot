@@ -136,7 +136,7 @@ function sldDrawn(i) {
 /* the blocks of a card in its own order; `used` collects the parts they name */
 function prtBody(r, o, depth, used) {
   var out = [];
-  cardBody(r.id).forEach(function (b) {
+  nkOrder(r, cardBody(r.id)).forEach(function (b) {
     if (b.t === 'heading') return out.push(h(b.level === 1 ? 'h4' : 'h5', { text: b.text }));
     /* text, and any other kind of piece as its words, with what is known about them */
     if (b.t === 'text' || CARD_KINDS[b.t]) {

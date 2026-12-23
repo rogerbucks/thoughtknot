@@ -234,6 +234,9 @@ Every branch has an arrow that hides or shows what is inside it. Four buttons se
 the whole list opens: Sections, Groups, Notes, and Inside notes, which shows everything and is the start. A closed branch
 says how many things it holds, so nothing is hidden in silence.
 
+In a workspace where notes sit inside many notes, a group is one more note that holds notes. So there the buttons go by
+depth: 1 level, 2 levels, 3 levels, and All levels. Each sub-page counts its own levels from one.
+
 What a person closes is kept in their own settings for that
 page, and changes no data. While a search marks its words, every branch is open, so a match is never out of sight.
 

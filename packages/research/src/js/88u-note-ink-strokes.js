@@ -176,13 +176,14 @@ function nkFits(strokes) {
   }, 0);
   return strokes.length <= SK.strokes && pts <= SK.points;
 }
-/* The steps that give a note this body, and keep its words, or a drawing alone, where they are on the canvas. */
-function nkBodyOps(n, body, c, more) {
+/* The steps that give a note this body, and keep its words, or a drawing alone, where they are on the canvas.
+   by: {x, y}, how far the words are to move. */
+function nkBodyOps(n, body, c, more, by) {
   var was = nkRoom(n),
     b = boxOf(n.id, c),
     next = nkRoom(Object.assign({}, n, more, { body: body })),
-    dx = (was ? was.l : 0) - (next ? next.l : 0),
-    dy = (was ? was.t : 0) - (next ? next.t : 0),
+    dx = (was ? was.l : 0) - (next ? next.l : 0) + (by ? by.x : 0),
+    dy = (was ? was.t : 0) - (next ? next.t : 0) + (by ? by.y : 0),
     put_ = opUpd('boardels', n, Object.assign({ body: body }, more));
   if ((!dx && !dy) || !b) return [put_];
   var move = cvMoveOps([{ id: n.id, kind: 'note', x: b.x + dx, y: b.y + dy }], c);

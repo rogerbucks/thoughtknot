@@ -1,5 +1,5 @@
-- growing a note outlines what will join while dragging, then takes in the notes whose middle it surrounds
-- a note far outside stays out
-- shrinking outlines what will leave, then lets it go; it stays on the page
-- one Undo puts back both the size and the note let go
-- no page errors.
+- A note made taller or wider takes in the picture and the drawing it goes round, on a computer and a phone
+- The pointer says how many pieces join, nothing moves on the canvas, and one Undo takes it back
+- A note made smaller lets them go where they are, but a line under a word stays with its word
+- A picture with a link stays by itself, and the note never hides it
+- Document shows the pieces from the top down, as the note does
