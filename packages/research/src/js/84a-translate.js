@@ -33,7 +33,7 @@ function trCheck(o){
   if(!TR_STATES[t.state])throw IntegrityError('Unknown translation state: '+t.state);
   if(same(t,old[c]))return;
   if(src==='ai'&&(t.state!=='auto'||t.by!=='claude'))throw IntegrityError('Claude\'s translations are saved as auto, not checked.','trust');
-  if(t.state==='verified'&&!(src==='you'&&S.trOk)&&!(src==='sync'&&t.vAt))throw IntegrityError('Only a person\'s Confirm marks a translation verified.','trust');
+  if(t.state==='verified'&&!(src==='you'&&S.trOk)&&!((src==='sync'||src==='restore')&&t.vAt))throw IntegrityError('Only a person\'s Confirm marks a translation verified.','trust');
  });
 }
 var _trValidate=validateRec;

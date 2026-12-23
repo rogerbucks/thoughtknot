@@ -1,0 +1,16 @@
+Claude settles a thesis: both refused, Only a person can settle a thesis or assumption
+Claude confirms a step: both refused, Only a person can confirm a step
+Claude accepts a proposal: both refused, Only a person can accept or dismiss a proposal
+Claude dismisses a vocabulary finding: both refused, Claude can only propose vocabulary fixes
+Claude releases a vocabulary: both refused, Only a person can release Obsidian content
+Claude clears vault content: both refused, Only the app owner can clear content from Obsidian for sharing
+a reader edits a concept: both refused, You can read this vocabulary but not change it
+a reader adds a crosswalk link: both refused, You can read this vocabulary but not change its crosswalk
+Confirm with a broken link: both refused, A link to this item breaks a link rule: This makes a loop: something would end up a kind of itself
+an official item moved: saved, official
+writing from vault content marked publishable: both saved
+stored as publishable: false
+a person settles a thesis: both saved
+a person confirms a step: both saved
+a person clears vault content: both saved
+errors none
