@@ -117,6 +117,8 @@ function uiFill() {
   inkNew = function (o) {
     if (DRAW.tool === 'hl') o.hl = true;
     else if (uiNew() && inkTipNow() !== 'pen') o.tip = inkTipNow();
+    /* new ink on a canvas becomes part of a note when the pen is put away (88v) */
+    if (uiNew() && String(o.container || 'main')[0] !== '~') o.fresh = true;
     return o;
   };
   var col = inkCol;

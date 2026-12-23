@@ -43,19 +43,19 @@ function inkApart(a, b, near) {
    over: on a note only the stroke itself counts, or the note could not be pressed beside it. */
 function inkHit(svg, c, e, over) {
   var far = (over ? 3 : e.pointerType === 'touch' ? 16 : 8) * svgScale(svg),
-    near = cvNearInk(svgPt(svg, e), far, c);
+    near = cvNearInk(svgPt(svg, e), far, c, inksIn(c).concat(nkOpen(c)));
   return near && inkOne(near.id, c);
 }
 function inkOne(id, c) {
-  return inksIn(c).find(function (r) {
+  return inksAll(c).find(function (r) {
     return r.id === id;
   });
 }
 /* For a press that is beside several things: the nearest stroke within reach of a point, as {id, d}, or null. Both
-   are in canvas units, and d is 0 on the stroke itself. */
-function cvNearInk(p, reach, c) {
+   are in canvas units, and d is 0 on the stroke itself. list: the strokes to look at, or the loose ones. */
+function cvNearInk(p, reach, c, list) {
   var best = null;
-  inksIn(c || (inkBoard() || {}).c || MAIN).forEach(function (r) {
+  (list || inksIn(c || (inkBoard() || {}).c || MAIN)).forEach(function (r) {
     var g = inkGeo(r),
       half = inkWide(r) / 2;
     if (!g.ps.length || !inkNear(g.b, p, reach + half)) return;
@@ -98,7 +98,7 @@ function inkSpread(r, list, joins) {
 }
 /* the whole phrase or sketch around a stroke */
 function inkSketch(r, c) {
-  return inkSpread(r, inksIn(c), function (a, b) {
+  return inkSpread(r, inksWith(r, c), function (a, b) {
     return inkHolds(a, b) || inkHolds(b, a) || inkClose(a, b, INKP.gap);
   });
 }
@@ -134,7 +134,7 @@ function inkIds(list) {
 function inkUnit(r, c) {
   return inkIds(
     r.ig
-      ? inksIn(c).filter(function (e) {
+      ? inksWith(r, c).filter(function (e) {
           return e.ig === r.ig;
         })
       : inkWord(r, c),
@@ -152,7 +152,7 @@ function inkSame(a, b) {
 /* ---------- what is picked ---------- */
 function inkPicked() {
   if (!INKP.c) return [];
-  return inksIn(INKP.c).filter(function (e) {
+  return inksAll(INKP.c).filter(function (e) {
     return INKP.ids.indexOf(e.id) >= 0;
   });
 }
@@ -256,7 +256,7 @@ function inkMark() {
       }),
       s('rect', { class: 'inkframe', x: b.x - pad, y: b.y - pad, width: b.w + 2 * pad, height: b.h + 2 * pad, rx: 10 }),
     );
-  var layer = bd.svg.querySelector('g.inklayer');
+  var layer = bd.svg.querySelector(':scope>g.inklayer');
   if (layer) bd.svg.insertBefore(g, layer);
   else bd.svg.append(g);
   INKP.mark = g;

@@ -26,11 +26,13 @@ cardKind('sketch', {
         !Array.isArray(x.p) ||
         x.p.length % 2 ||
         !x.p.every(num) ||
-        (x.at != null && !num(x.at))
+        (x.at != null && !num(x.at)) ||
+        (x.ig != null && typeof x.ig !== 'string')
       )
         throw IntegrityError('A stroke has an id, a colour, a width, points and a time.');
       cardCheckCue(x.cue);
     });
+    nkCheckOn(b.on);
     if (skPoints(b) > SK.points) throw IntegrityError('That sketch is full. Start another one under it.');
   },
   text: function () {
@@ -343,6 +345,9 @@ function skNew(id, high) {
   };
   /* Document and Slides show the drawing itself */
   PRT_DRAW.sketch = function (b) {
-    return skPic(b);
+    var pic = skPic(b);
+    /* a drawing with a place on the note is no larger in Document than there */
+    if (b.on) pic.style.maxWidth = b.on.w + 'px';
+    return pic;
   };
 })();

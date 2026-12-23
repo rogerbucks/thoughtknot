@@ -58,7 +58,7 @@ function shapeLines(n, w) {
 function shapeH(n) {
   var t = SHAPES[shapeOf(n)],
     most = 12;
-  return Math.max(MINH.note, n.h || t[2], Math.ceil((Math.min(most, shapeLines(n, noteW(n)).length) * 17 + 8) / t[4]));
+  return Math.max(MINH.note, n.h || t[2], Math.ceil((Math.min(most, shapeLines(n, noteWordsW(n)).length) * 17 + 8) / t[4]));
 }
 /* what a shape says about where it came from: only what a reader must know */
 function shapeMark(n) {

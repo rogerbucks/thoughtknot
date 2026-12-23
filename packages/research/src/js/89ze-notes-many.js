@@ -21,7 +21,7 @@ function noteAway(id, c) {
 function noteAwaySize(id, c, f) {
   return runOps(
     [
-      opUpd('boardels', recNow('boardels', id), { w: f.w, h: f.h }),
+      opUpd('boardels', recNow('boardels', id), f.body ? { body: f.body } : { w: f.w, h: f.h }),
       opUpd('layout', layOf(id, c), { x: f.x, y: f.y, by: 'you' }),
     ],
     'Resize note',

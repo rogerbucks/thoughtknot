@@ -1,0 +1,7 @@
+- the Tables switch shows each table as a group and each row as a dot, folded as a map with highways that count links
+- the card says what one row of each table is
+- a table opens to its rows, and a pressed row lists what it links to
+- a table that joins two others can be drawn as lines that carry its numbers
+- a zoom step goes back to the page
+- on a phone nothing scrolls sideways
+- no page errors.

@@ -54,7 +54,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   keeps its own trust label, so confirming a parent never confirms its parts.
 - **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
   value per column. The header row names the columns; an optional header column names each row. Both are real
-  table headers. Merged cells and formulas are left out on purpose.
+  table headers. Merged cells and formulas are left out on purpose. A column can also link to the rows of another table,
+  and lists and summaries follow those links (spec/55).
 - **Roll-ups.** A parent shows how many parts it has, how many are ticked and how many are not yet official. A
   table adds a totals row as its footer: number columns add up and percent columns average.
 - **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.
@@ -78,6 +79,11 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
   held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
   table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
+- **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup
+  comes first, and a count after: if any part lacks its link, the switch undoes itself. The old parent fields stay for
+  30 days. Going back keeps each note only in its home, the first note it was put in.
+- **Trying it first.** Until the owner has tried it, a workspace's menu offers the switch only on a private copy. The
+  copy is made like a workspace template, so it leaves out to-dos, decisions, questions, sources and comments.
 
 ### Cards, editing in place and tables as text
 

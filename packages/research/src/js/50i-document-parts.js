@@ -113,6 +113,7 @@ function sldShape(pic) {
     hh = +box[3] || +pic.getAttribute('height') || 2;
   pic.classList.remove('inksheet', 'inksmall');
   pic.style.setProperty('--ar', w / hh);
+  pic.style.maxWidth = '';
 }
 /* what a drawing (89zzo) is for and why it was made, as paragraphs */
 function drawnSaid(i) {
