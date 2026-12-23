@@ -1,7 +1,7 @@
 on the page a d g i1
 the bar Edit, Note colour, Text colour, Link, Comment, Tags, Ask Claude, Details, Remove from this page, Open as page, More actions
 more offers to hide or delete no
-its only page: Taken off this page. It stays in Pages and elements.
+its only page: Taken off this page. It stays in Pages and notes.
 the note is kept Only here its link too true
 the group keeps d
 left on the page d g i1
@@ -23,7 +23,7 @@ Deleted "Only here". It was on Ideas. The recycle bin keeps it for 30 days.
 its link goes true
 undone a d h i1
 phone: the bar has it, big enough true
-off Taken off this page. It stays in Pages and elements.
+off Taken off this page. It stays in Pages and notes.
 menu Not on a page | Open | Delete
 Deleted "Only here". It was not on a page. The recycle bin keeps it for 30 days.
 errors none

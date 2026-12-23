@@ -75,7 +75,7 @@ function cardEditOf(id, r, b) {
   }
   if (b.t === 'el') {
     var e = elmOf(b.e);
-    return h('p', { class: 'tkCardEl', text: e ? e.text.split('\n')[0] : 'An element that is gone' });
+    return h('p', { class: 'tkCardEl', text: e ? e.text.split('\n')[0] : 'A note that is gone' });
   }
   if (CARD_KINDS[b.t]) return CARD_KINDS[b.t].edit(b);
   var f = cardField(r, b.f);
@@ -112,7 +112,7 @@ function cardTools(id, b, i, n) {
       }, handleErr);
     }),
     b.t === 'heading' || b.t === 'text'
-      ? cardTool('Make it an element', function () {
+      ? cardTool('Make it a note', function () {
           cardSaved(cardPromote(id, b.id));
         })
       : null,

@@ -183,7 +183,7 @@ function canEditView(c){return c&&!c.builtin&&CN.some(function(x){return x.id===
 function orderRows(c,rows){var ord=c.order||[],hid=c.hidden||[];return rows.filter(function(r){return hid.indexOf(r.id)<0}).map(function(r,k){return [r,k]}).sort(function(a,b){var ia=ord.indexOf(a[0].id),ib=ord.indexOf(b[0].id);return (ia<0?1e6+a[1]:ia)-(ib<0?1e6+b[1]:ib)}).map(function(x){return x[0]})}
 function setOrder(c,ids){return patch('containers',c.id,{order:ids})}
 function moveRow(c,vis,id,to){var ids=vis.map(function(r){return r.id}),i=ids.indexOf(id);if(i<0)return;to=Math.max(0,Math.min(ids.length-1,to));if(to===i)return;ids.splice(i,1);ids.splice(to,0,id);setOrder(c,ids).catch(handleErr)}
-function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Taken off "'+c.name+'": '+trunc(label,50)+'. It stays in Pages and elements.',function(){return patch('containers',c.id,{hidden:was})})})}
+function hideRow(c,id,label){var was=(c.hidden||[]).slice();return patch('containers',c.id,{hidden:was.concat([id])}).then(function(){toastUndo('Taken off "'+c.name+'": '+trunc(label,50)+'. It stays in Pages and notes.',function(){return patch('containers',c.id,{hidden:was})})})}
 function rowOut(c,r,mode){
  if(r.type==='note'){return hideRow(c,r.id,r.text)}
  if(mode==='copy')return copyItem(r,MAIN,freeSlot(allBoxes(null,MAIN),null)).then(function(x){toastUndo('Copied to the canvas as a new item, not checked. It can drift from the original (standard section 19).',x.undo)});

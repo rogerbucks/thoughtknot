@@ -164,7 +164,7 @@ function pzName(id, b) {
     });
     return (b.line ? 'Timeline ' : 'Recording ') + (cardAt(like, b.id) + 1);
   }
-  return { text: 'Text', heading: 'Heading', el: 'Linked element', field: 'Field' }[b.t] || 'Piece';
+  return { text: 'Text', heading: 'Heading', el: 'Linked note', field: 'Field' }[b.t] || 'Piece';
 }
 /* when a piece was added, as words, while its recording is still in the note */
 function pzWhen(id, b) {

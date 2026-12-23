@@ -128,7 +128,7 @@ function tblPaste(id, text) {
     return String(x).trim().slice(0, 80) || 'Column ' + (i + 1);
   });
   var el = partRec(id);
-  if (!el) return Promise.reject(new Error('That element is gone.'));
+  if (!el) return Promise.reject(new Error('That note is gone.'));
   var t = tblOf(id),
     cols = t ? t.table.cols.slice() : [];
   var map = head.map(function (l) {

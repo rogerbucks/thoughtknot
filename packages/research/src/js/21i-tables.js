@@ -106,7 +106,7 @@ function tblMake(id, labels, hcol) {
 }
 function tblSetTable(id, f) {
   var t = tblOf(id);
-  if (!t) return Promise.reject(new Error('That element is not a table.'));
+  if (!t) return Promise.reject(new Error('That note is not a table.'));
   return gw.patch(tblColl(id), id, { table: Object.assign({}, t.table, f) }, TBL_HOW);
 }
 function tblAddCol(id, label, type, options) {
@@ -123,7 +123,7 @@ function tblRenameCol(id, colId, label) {
 /* removing a column clears its cells in every row, in the same change */
 function tblDropCol(id, colId) {
   var t = tblOf(id);
-  if (!t) return Promise.reject(new Error('That element is not a table.'));
+  if (!t) return Promise.reject(new Error('That note is not a table.'));
   var ops = [
     opUpd(tblColl(id), t, {
       table: Object.assign({}, t.table, {

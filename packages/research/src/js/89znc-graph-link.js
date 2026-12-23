@@ -88,7 +88,7 @@ function grLink(v, a, b) {
       toastUndo(
         v.M.C.by[b.id]
           ? 'Linked. Saved as your own link.'
-          : 'Linked. The other element is on another page, so it is listed on this card.',
+          : 'Linked. The other note is on another page, so it is listed on this card.',
         job.undo,
       );
       st.made = job.made || '';

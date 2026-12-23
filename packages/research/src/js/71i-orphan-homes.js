@@ -50,7 +50,7 @@ function homeByLinks(x, places) {
         .map(function (x) {
           return trunc(x, 60);
         })
-        .join(', ') || 'an element') +
+        .join(', ') || 'a note') +
       (linked.length > 1 ? ', which are on that page' : ', which is on that page'),
   };
 }
@@ -237,7 +237,7 @@ function homeLine(x) {
           var held = x.k === 'items' && shareBlocked(x.o);
           return {
             title: 'Does ' + x.label + ' belong on ' + s.place.label + '?',
-            keepAs: held ? 'Does this element belong on ' + s.place.label + '?' : '',
+            keepAs: held ? 'Does this note belong on ' + s.place.label + '?' : '',
             about: 'It is on no page today',
             why: s.why,
             items: x.k === 'items' ? [x.o] : [],

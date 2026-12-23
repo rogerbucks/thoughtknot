@@ -37,7 +37,7 @@ flowchart LR
 - **The page is not shown a second time** as a sub-page card where the note's own card is.
 - **In its details** a list says what is on its page, in place of the pieces that moved there.
 - **Search, Document, exports and Claude** read what is on the page as the note's own words. They read it from the page, so it is always current.
-- **Pages and elements** lists the page inside the page it was opened from.
+- **Pages and notes** lists the page inside the page it was opened from.
 
 ## One name
 

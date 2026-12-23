@@ -57,7 +57,7 @@ function elmKindOps(noteId, kind) {
   var n = recNow('boardels', noteId);
   if (!n || n.type !== 'note') throw new Error('Only a note can be given a kind.');
   if (kindIds().indexOf(kind) < 0) throw new Error('That kind is not in this workspace.');
-  if (recNow('items', noteId)) throw new Error('That element already has a kind.');
+  if (recNow('items', noteId)) throw new Error('That note already has a kind.');
   var cid = n.container || 'main',
     s = elmSplit(n.text),
     item = {

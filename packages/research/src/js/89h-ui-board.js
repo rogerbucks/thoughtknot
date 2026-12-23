@@ -92,7 +92,7 @@ function uiDelete(id) {
   var links = EL.filter(function (e) {
     return e.type === 'link' && (e.from === id || e.to === id);
   });
-  var what = r.type === 'note' ? 'Note' : r.type === 'group' ? 'Group' : r.type === 'image' ? 'Picture' : 'Element';
+  var what = r.type === 'note' ? 'Note' : r.type === 'group' ? 'Group' : r.type === 'image' ? 'Picture' : r.type === 'link' ? 'Link' : 'Drawing';
   uiMenuClose();
   return elRun(
     function () {
