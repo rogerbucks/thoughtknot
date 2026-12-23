@@ -235,7 +235,11 @@ const fs = require('fs'),
 
   // ---------- a change afterwards ----------
   await p.evaluate(() => {
-    Object.assign(__store.items.i1, { definition: 'Changed elsewhere', updatedAt: Date.now() });
+    Object.assign(__store.items.i1, {
+      definition: 'Changed elsewhere',
+      rev: __store.items.i1.rev + 1,
+      updatedAt: Date.now(),
+    });
     __emit('items');
   });
   await settle(p);

@@ -30,8 +30,9 @@ function binLayoutOk(l,gone){return !!(l&&(gone[l.item]||gone[l.container]))}
  if(c==='layout'&&!(BIN.open&&now()<BIN.open.until))return orig.apply(self,a);
  // A delete that takes linked records runs as one journaled change, which keeps its own copies (below).
  if(typeof gwDependents==='function'&&gwDependents(c,id).length)return orig.apply(self,a);
- var label=binLabel(),d=binDoc(binBatchFor(label),label,c,id,ex._home==='s'?'s':'p',bare(ex)),ref=SH.raw.doc(binPath(d.doc.home,d.id));
- return ref.set(d.doc).then(function(){return ref.get()}).then(function(sn){if(!sn||!sn.exists)throw new Error('no copy')},function(){throw IntegrityError('A copy could not be kept in the recycle bin, so nothing was deleted.')})
+ /* the stored copy is kept, since another window can have changed it since this page read it */
+ var label=binLabel(),batch=binBatchFor(label),home=ex._home==='s'?'s':'p',ref,src=binDoc(batch,label,c,id,home,{}).doc;
+ return delCopy(c,id,home,bare(ex)).then(function(data){var d=binDoc(batch,label,c,id,home,data);d.doc.by=src.by;d.doc.src=src.src;ref=SH.raw.doc(binPath(home,d.id));return ref.set(d.doc)}).then(function(){return ref.get()}).then(function(sn){if(!sn||!sn.exists)throw new Error('no copy')},function(){throw IntegrityError('A copy could not be kept in the recycle bin, so nothing was deleted.')})
   .then(function(){BIN.rows=null;return orig.apply(self,a)})}})();
 /* ---------- deletes inside runOps: the copies join the same journaled change ---------- */
 function binPathParts(path){var seg=String(path||'').split('/'),id=seg.pop(),cs=seg.pop()||'';

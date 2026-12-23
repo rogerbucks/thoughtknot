@@ -1,0 +1,6 @@
+- the move keeps every note's record as it was, now in the items store, and the screen shows the same boxes and counts
+- after the move a note's save, a new note and a drag go to the items store; a link stays among board records
+- giving a moved note a kind keeps one record, and its Undo makes it a note again
+- the way back returns every note to the board records with the same counts
+- the move runs again after the way back, and once more changes nothing
+- no page errors.

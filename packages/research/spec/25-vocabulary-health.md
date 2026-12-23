@@ -1,5 +1,5 @@
 ---
-covers: "Missing terms, one word with two meanings, hidden synonyms and Other buckets. Crowded or empty categories, vague links, thin crosswalks and searches that find nothing. A score per vocabulary; fixes proposed, applied only by Confirm."
+covers: "Missing terms, one word with two meanings, hidden synonyms and Other buckets. Crowded or empty categories, vague links, thin crosswalks, searches that find nothing and superseded sources. A score per vocabulary; fixes proposed, applied only by Confirm."
 ---
 
 # Vocabulary health check
@@ -26,6 +26,8 @@ The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and appro
 | Vague links | "References", "related to" or a similar link that is at least 8 links and at least 40% of those in the workspace or vocabulary. | Use a more exact link. |
 | Low crosswalk coverage | A reference vocabulary with five or more concepts, fewer than half of them linked to the home vocabulary. A match and a false friend both count as linked. | Map them in the Crosswalk. |
 | Searches that find nothing | Words searched for twice or more, in this workspace or the whole app, that no record and no vocabulary has. | Add them as another name of a concept. |
+| Superseded sources | A vocabulary this workspace reads has a newer version waiting (spec/17, Upgrade on review). The concepts used here that changed are named. | Review the upgrade. |
+| Superseded sources | A document was replaced or withdrawn, and other records still have its source link. It is replaced when another item supersedes it, or when its publisher's record says so (spec/26). | Check those records against the new source. |
 
 ## Scores
 
@@ -34,10 +36,12 @@ The owner asked on 20 Dec 2026 how vocabularies limit an organisation, and appro
   - one word with two meanings in one vocabulary 8, an unreviewed shared word 4 to each side;
   - a hidden synonym 5, an Other bucket 10;
   - a crowded category 6, an empty one 2, a vague link 5;
-  - low crosswalk coverage 6, a search that finds nothing 3.
+  - low crosswalk coverage 6, a search that finds nothing 3;
+  - a superseded source 5, for each source, against the vocabulary it belongs to.
 - A vocabulary's score is 100 less the cost of its findings, never below 0. Missing terms and Other buckets count against the home vocabulary.
 - The workspace's score is 100 less the cost of every finding.
 - 90 and over is healthy, 70 to 89 is watch, under 70 needs work.
+- Approving an upgrade clears its finding. A dismissed upgrade comes back when a still newer version arrives.
 - A dismissed finding is hidden and does not count. Show dismissed brings them all back.
 
 ## Fixes are proposals

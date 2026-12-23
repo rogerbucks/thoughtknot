@@ -28,9 +28,19 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
    - **Taking over is claimed first.** The window that undoes a change writes its claim to the journal. A page that wakes and finds a claim stops, undoes its part and says so.
    - **Later edits stay.** Only records still as the change left them are put back.
 2. **Must: move before delete.** When data moves (old shared store to private storage, share and unshare, split, merge), every copy is written and read back before any source is removed. A failure rolls the whole move back.
-### Saves and checks
+### Saves from two places
 
-3. **Must: no lost updates.** Every record carries a version number, `rev`, raised by one on each save. Changes that move or restore many records at once, such as split, merge and their Undo, raise it too. When the stored `rev` is newer than the copy the page holds (another tab, person, Claude or a sync saved first), the save is merged field by field (three-way: the held copy, the stored copy and the edit): fields only this edit changed are applied on top of the newer copy, and the person is told it was merged. It is refused, naming the fields, only when both sides changed the same field to different values; the page then shows the newer copy. Two quick changes from the same page are never told as someone else's: the last one counts. Current build: the check reads the stored record just before writing; a runtime with conditional writes (`ifVersion`) should use them to close the remaining race.
+3. **Must: no lost updates.** Every record carries a version number, `rev`, raised by one on each save. Changes that move or restore many records at once, such as split, merge and their Undo, raise it too. When the stored `rev` is newer than the copy the page holds (another tab, person, Claude or a sync saved first), the save is merged field by field (three-way: the held copy, the stored copy and the edit): fields only this edit changed are applied on top of the newer copy, and the person is told it was merged. It is refused, naming the fields, only when both sides changed the same field to different values; the page then shows the newer copy. Two quick changes from the same page are never told as someone else's: the last one counts. The check reads the stored record just before writing.
+   - **Many records at once.** A drag of several notes, or any other many-record change, reads the stored copies before its first write. A newer copy is merged or refuses the whole change, and Undo goes back to the stored copy. Past 20 records in one collection, the collection is read once.
+   - **One save at a time.** A page starts its next save of a record only when the one before it has ended.
+   - **Two windows in the same moment.** The store has no conditional write, so both can pass the check, and the last one wins. For a minute after a save, the page compares what the store shows with what it saved. A field that only this page changed is saved again. One that both changed keeps the other copy, and the person is told which. A runtime with conditional writes should use them instead.
+   - **A Confirm covers only what was seen.** It is refused on a newer copy with other content. When an edit lands in the same moment, the record goes back to `not checked`, and the person is asked to look again.
+   - **Undo and delete.** Both wait for the saves before them and read the stored copies. An Undo never writes over an edit the page has not seen, and the recycle bin keeps the newest copy.
+   - **First places.** A place the app itself gives an item never replaces one that is stored already.
+   - **Settings.** A changed setting is put on top of the stored settings, so changes from another device stay.
+
+### Checks on a save
+
 4. **Must: validate on write.** Every record is checked before it is saved, whoever writes it (a person, Claude's tools, or a sync into a shared copy): it must be a plain object under 900 KB; no functions or non-finite numbers; text fields up to 20,000 characters (200,000 for long text such as notes and bodies); fields named `url`, `…Url` or `href` hold `https://` links (or an in-app `#` route); every record except a workspace names its workspace; trust labels are one of the three. A sync batch drops records that fail and reports how many it rejected. Typed fields and properties are checked by type.
 5. **Must: trust labels are protected.** Only a person's Confirm sets `official`. Writes made by Claude's tools are marked as AI writes and cannot set `official`; a sync may carry `official` only with the `verifiedAt` stamp of the person's Confirm at the source. Editing an official item drops it to `not checked`. Imported data always starts `not checked`.
 6. **Must: provenance.** Every item, claim, relationship and output records who or what made it (`by`), when (`createdAt`, `updatedAt`) and from what (`sourceUrl`, `builtFrom`).  Every change is kept in a per-record log until a person signs it off; see [13](15-provenance.md).
@@ -72,8 +82,8 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
 
 | Gap | Rule | Backlog |
 | --- | --- | --- |
-| Board layout writes and a few direct store writes (settings, comments' read marks) bypass the version check | Integrity 3 | Integrity follow-up |
-| The version check is read-then-write, so two saves within milliseconds can still race | Integrity 3 | Needs conditional writes in the runtime |
+| A save that another window wrote over in the same moment is put back only while the page that made it stays open, and only if the other window did not save the record again first | Integrity 3 | Needs conditional writes in the runtime |
+| The list of allowed outside services is saved whole, so two devices changing it in the same moment keep one change | Integrity 3 | Needs conditional writes in the runtime |
 | Sharing inside one copy of the app is by role, not by named person | Security 1 | Stream P (shared copies cover named people) |
 | The page cannot set its own Content-Security-Policy header in the current host | CSP | Host limit |
 

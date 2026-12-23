@@ -24,7 +24,10 @@ function startSettings(){
  }catch(e){}
 }
 function saveUser(f){var u=Object.assign({pinNav:userSet('pinNav')},SET.user||USER_DEF,f,{updatedAt:now()});SET.user=u;try{localStorage.setItem('rb.user',JSON.stringify(u))}catch(e){}settingsApplied();
- return S.me&&SH&&SH.raw?SH.raw.doc(setPath()).set(u):Promise.resolve()}
+ return S.me&&SH&&SH.raw?saveUserDoc(u,f):Promise.resolve()}
+/* Only the settings changed here go on top of the stored ones, so a change made on another device stays. */
+function saveUserDoc(u,f){var ref=SH.raw.doc(setPath()),go=function(){return ref.get().then(function(sn){return sn&&sn.exists?Object.assign({},sn.data()||{},f,{updatedAt:u.updatedAt}):u},function(){return u}).then(function(d){return ref.set(d)})};
+ var before=SET.turn?Promise.race([SET.turn.catch(function(){}),turnLimit()]):Promise.resolve();return SET.turn=before.then(go)}
 function saveApp(f){if(!SH||!SH.owner)return Promise.reject(new Error('Only the app owner can change app settings.'));var a=Object.assign({},SET.app||{},f,{updatedAt:now()});SET.app=a;return SH.raw.doc('app/settings').set(a)}
 function saveWs(f){if(!T)return Promise.resolve();return patch('topics',T.id,{settings:Object.assign({},T.settings||{},f)})}
 /* apply what the settings change: navigator pin, question cap, freshness, Claude follows the board */
@@ -134,3 +137,4 @@ VIEWS.settings=function(){
 };
 loadLocalSettings();
 if(document.body)settingsApplied();else document.addEventListener('DOMContentLoaded',settingsApplied);
+if(window.__calls&&window.__store)window.__set={saveUser:saveUser};
