@@ -51,6 +51,8 @@ function graphView(pg) {
   /* the width is only known once the view is on the page */
   if (typeof ResizeObserver === 'function')
     new ResizeObserver(function () {
+      /* a drag keeps its map; the draw after it looks at the width again */
+      if (S.dragging) return void (S.missed = true);
       var w = pic.clientWidth;
       if (w && w !== v.w) grShow(v);
       if (old) grFocus(v, old);
@@ -86,7 +88,7 @@ function grShow2(v) {
         class: 'small mute',
         role: 'status',
         text:
-          nOf(M.C.els.length, 'element', 'elements') +
+          nOf(M.C.els.length, 'note', 'notes') +
           ', ' +
           nOf(M.C.links.length, 'link', 'links') +
           (M.roads.length ? ', ' + nOf(M.roads.length, 'highway', 'highways') : ''),
@@ -292,7 +294,7 @@ function grBox(v, L, g, n) {
     e = grBtn(
       'gr-g' + (g.lone ? ' lone' : ' c' + (n % 6)) + (g.page ? ' page' : '') + (off ? ' dim' : ''),
       'g:' + g.id,
-      g.name + ', ' + nOf(g.ids.length, 'element', 'elements'),
+      g.name + ', ' + nOf(g.ids.length, 'note', 'notes'),
       function () {
         grPick(v, 'group', g.id);
       },
@@ -327,7 +329,7 @@ function grName(v, L, g, svg) {
         b.cx,
         b.y + 44,
         (g.page ? g.sub + ', ' : '') +
-          nOf(g.ids.length, 'element', 'elements') +
+          nOf(g.ids.length, 'note', 'notes') +
           (g.lone ? ', ' + (g.sub ? 'on no page' : 'nothing links here') : '') +
           (g.sug ? ', +' + g.sug + ' suggested' : ''),
       ),

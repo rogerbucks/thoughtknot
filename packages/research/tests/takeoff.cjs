@@ -1,4 +1,4 @@
-// Delete on a page only takes a note or an item off that page. Deleting for good is in the Pages and elements panel.
+// Delete on a page only takes a note or an item off that page. Deleting for good is in the Pages and notes panel.
 const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

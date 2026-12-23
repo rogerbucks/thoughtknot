@@ -12,7 +12,7 @@ gw.schema('templates', function (o, partial) {
   if (has('name') && (typeof o.name !== 'string' || !o.name.trim() || o.name.length > 80))
     throw IntegrityError('A template needs a name of up to 80 characters.');
   if (has('what') && ['element', 'page', 'arrangement', 'workspace'].indexOf(o.what) < 0)
-    throw IntegrityError('A template is an element, a page, an arrangement or a workspace.');
+    throw IntegrityError('A template is a note, a page, an arrangement or a workspace.');
   if (!has('recs')) return;
   if (!Array.isArray(o.recs) || !o.recs.length || o.recs.length > TPL.max)
     throw IntegrityError('A template holds 1 to ' + TPL.max + ' records.');

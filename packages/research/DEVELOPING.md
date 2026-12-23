@@ -16,7 +16,7 @@ The app ships as one file, `app/index.html`, because a Claude artifact is one pa
 
 ## Module map and number registry
 
-Every module has a claim file in `numbers/`, named by its number or range (`84a.md`, `73-75.md`). Its frontmatter gives the spec file and `status: claimed` or `open PR`, and its text says what the module does. The build turns these files into the table below, so no one edits a shared table and parallel PRs do not clash here.
+Every module has a claim file in `numbers/`, named by its number or range (`84a.md`, `73-75.md`). Its frontmatter gives the spec file, `status: claimed` or `open PR`, and its area. Its text says what the module does. The `area:` line puts the module in an area of `requirements/architecture.gql`, so a new module edits no shared list. The build turns these files into the table below, so no one edits a shared table and parallel PRs do not clash here.
 
 A claim whose modules are all in `src/js` shows as merged. Takes over lists the names a module replaces from an earlier module. Change one of those names, and the table shows who depends on it. Before work starts, add your claim file with the next free number. `test/app.test.js` fails if a module has no claim, or if this file has hand-written rows.
 

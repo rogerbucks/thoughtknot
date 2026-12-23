@@ -69,13 +69,13 @@ function partCheck(w) {
     me = Object.assign({}, ex || {}, d);
   if (w.c === 'boardels' && me.type !== 'note') throw IntegrityError('Only a note or an item can be a part.');
   var par = partRec(d.parent);
-  if (d.parent === w.id) throw IntegrityError('An element cannot be a part of itself.');
+  if (d.parent === w.id) throw IntegrityError('A note cannot be a part of itself.');
   if (!par) throw IntegrityError('A part needs a parent note or item that exists.');
   if (par.topic !== me.topic) throw IntegrityError('A part must be in the same workspace as its parent.');
   var up = 1,
     p = par.parent;
   while (p) {
-    if (p === w.id) throw IntegrityError('An element cannot be inside its own part.');
+    if (p === w.id) throw IntegrityError('A note cannot be inside its own part.');
     up++;
     if (up > PARTS.max + 1) break;
     p = (partRec(p) || {}).parent;
@@ -207,7 +207,7 @@ function elmPartOps(p) {
 function elmAddPart(parentId, text, more) {
   var p = elmPartRec(parentId, text, more),
     how = { by: 'you', why: 'Add a part' };
-  if (!p) return Promise.reject(new Error('That element is gone.'));
+  if (!p) return Promise.reject(new Error('That note is gone.'));
   var done = function () {
     return p.id;
   };

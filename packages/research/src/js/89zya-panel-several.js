@@ -60,7 +60,7 @@ function brPickDrag(id) {
 }
 function brPickHint(ctx) {
   if (BR.pick.ids.length) return '';
-  return ctx.c ? 'Press each element you want. Then add them together.' : 'Open a page to add elements to it.';
+  return ctx.c ? 'Press each note you want. Then add them together.' : 'Open a page to add notes to it.';
 }
 function brPickBtn() {
   return h(
@@ -171,10 +171,10 @@ function brAddMany(ids, c, at) {
       return brPutOps(B.list, c);
     },
     'Add ' + ids.length + ' to canvas',
-    'Added ' + ids.length + ' elements. They are the same ones, not copies.',
+    'Added ' + ids.length + ' notes. They are the same ones, not copies.',
   )
     .then(function () {
-      bev('You brought ' + ids.length + ' elements onto canvas "' + cName(c.cid) + '"');
+      bev('You brought ' + ids.length + ' notes onto canvas "' + cName(c.cid) + '"');
       S.sel = '';
       S.multi = ids.slice();
       brPickEnd();

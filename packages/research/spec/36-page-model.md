@@ -21,7 +21,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | --- | --- |
 | Workspace | One research subject. The only word the interface uses for it. |
 | Map | The Graph view at its Whole workspace step: each page as a group, with its elements and the links between pages (spec/44). |
-| Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. |
+| Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. The interface always says note, or a note with a kind. |
 | Inbox | A built-in private workspace per person for captures and notes not filed yet. |
 | Representation | Another form of an element, such as the words in an image, alt text, recognised ink text or layout boxes. |
 | Relation | A research claim between two elements, with source, trust status and meaning. |
@@ -130,7 +130,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Placements.** Placing an element on a page adds a placement and leaves the element unchanged. The same element on
   two pages has two placements and one record.
 - **Remove and delete.** Remove from this page takes away the placement and keeps the element. Deleting it for good is
-  in the Pages and elements panel ([41](41-finding-things.md)). It removes the element, every placement, and its
+  in the Pages and notes panel ([41](41-finding-things.md)). It removes the element, every placement, and its
   layouts, decorations and connectors, as one journaled change with Undo (spec/12).
 - **Home page.** A note written on a page has that page as its home. Moving or deleting the page takes its homed notes
   with it, so nothing is left on no page.
@@ -247,6 +247,8 @@ changes nothing.
    - Current build: notes and items read as one element. Give it a kind turns a note into an item in place, with
      Undo. It keeps the id, spot, links, comments and placements, and starts not checked. Notes are still stored
      apart from items.
+   - One store, stage 1: one function makes the open workspace's lists, whichever way it was opened. Stage 2 will
+     store notes with the items there, behind a switch, and keep the lists the views read as they are.
    - Merge into an element: a note's menu offers it. The note's words join the element's notes. Its links,
      relations, comments and parts move to the element, and the note goes. It is one change with one Undo.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words

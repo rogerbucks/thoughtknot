@@ -14,7 +14,7 @@ back under ["Threats"]
 modes ["Canvas","Document","Outline*","Slides","Graph"]
 outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
 container sections gone true
-graph says 1 element, 0 links
+graph says 1 note, 0 links
 graph elements ["Access control"]
 sub-pages ["Threats"]
 links out ["C1 Access control → is required by → D1 Vendor contract (on Suppliers)"]

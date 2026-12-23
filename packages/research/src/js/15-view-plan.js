@@ -34,7 +34,7 @@ VIEWS.plan=function(){
   f.place?h('p',{class:'row small'},'Showing actions that cover: ',h('b',{text:placeTitle(f.place)}),' ',btn('Show all places',function(){setPlanF({place:null})})):null,
   h('p',{class:'small mute',text:'Open actions by place: '+AK.map(function(k){return k[1]+' '+(counts[k[0]]||0)}).join(' \u00b7 ')})));
  root.append(sec('Work queue ('+rows.length+(rows.length!==all.length?' of '+all.length:'')+')',rows.length?tbl(['Priority','Action','Why it matters','Where','Owner','When','Status',''],rows.map(function(r){return h('tr',null,td(h('span',{class:'pill '+priCls(r.pri),text:r.pri})),td(r.action,r.note?h('div',{class:'small mute',text:'Automation: '+r.note}):null),td(r.why||''),td(whereCell(r)),td(r.owner||''),td(planWhen(r)),td((r.status||'Open')+(r.stage&&r.stage!=='Backlog'?' \u00b7 '+r.stage:'')),td(h('div',{class:'acts'},btn('Edit',function(){planForm(r)}),btn('Done',guard(function(){return del('plans',r.id)}))))) })):h('p',{class:'empty',text:all.length?'No actions match these filters.':'Nothing queued. Add the first action: confirm scope and sources.'}),
-  h('p',{class:'small mute',text:'High means it affects accuracy or legal use. Done rows are removed, not kept. Attach an action to a page, element, row, range of pages or saved filter and that place shows a badge with its open actions.'})));
+  h('p',{class:'small mute',text:'High means it affects accuracy or legal use. Done rows are removed, not kept. Attach an action to a page, note, row, range of pages or saved filter and that place shows a badge with its open actions.'})));
  return root;
 };
 /* the When cell: the words, then the dates, and Overdue or Due soon in words, never colour alone */

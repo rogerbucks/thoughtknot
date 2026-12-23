@@ -5,7 +5,7 @@
 var SLD_PRE =
   'You help a person turn a page of notes into slides. Keep the order. Group what makes one point on one slide. Give ' +
   'each slide a short title that states its point, using only what the page says. Suggest leaving off only what the ' +
-  'audience does not need on a slide. Reply with JSON only: {"slides":[{"first":"<id of the first element on this ' +
+  'audience does not need on a slide. Reply with JSON only: {"slides":[{"first":"<id of the first note on this ' +
   'slide>","title":"..."}],"leaveOff":["<id>"]}. Use only ids from the page.';
 /* the page's elements in reading order, each with its words; what Claude may not see is left out */
 function sldMayTell(r) {

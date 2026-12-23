@@ -160,7 +160,7 @@ function grProps(v, l, title) {
   return grHold(v, box);
 }
 function grNameOf(M, id) {
-  return M.C.by[id] ? M.C.by[id].name : grShort((itemById(id) || {}).name || 'an element');
+  return M.C.by[id] ? M.C.by[id].name : grShort((itemById(id) || {}).name || 'a note');
 }
 /* the direction as the panel offers it: from the first name to the second, the other way, both or none */
 function grPoints(M, ends) {

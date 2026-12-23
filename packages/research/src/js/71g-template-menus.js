@@ -13,7 +13,7 @@ function tplAskName(what, id, guess) {
 }
 function tplPick(what, target) {
   var list = tplList(what);
-  if (!list.length) return toast('No ' + what + ' templates yet. Save one from an element or page menu.');
+  if (!list.length) return toast('No ' + (what === 'element' ? 'note' : what) + ' templates yet. Save one from a note or page menu.');
   modal(
     what === 'page' ? 'New page from a template' : 'Add from a template',
     h(

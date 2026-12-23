@@ -1,4 +1,4 @@
-shows ["Tags","On pages","More"]
+shows ["Kind","Tags","On pages","More"]
 formatting waits for the cursor true
 Escape: Reviews happen. Nobody owns the exceptions. | The old words are back. | open true
 click outside: Saved.
@@ -18,8 +18,8 @@ version First sentence Not checked Closing saves too Open Check and confirm Make
 updated The words are new.
 due "2099-03-07"
 no second to-do list in the comments true
-used parts show ["Tags","On pages","To-dos","Versions of this note","Discussion","Dates"]
-first Languages | Also in German | auto [de] Leavers keep their rights #urgent | off []
+used parts show ["Kind","Tags","On pages","To-dos","Versions of this note","Discussion","Dates"]
+first Kind | Also in German | auto [de] Leavers keep their rights #urgent | off []
 by hand edited Von Hand | off []
 kept when the note changes edited Von Hand | off [] | calls 0
 turned off none | off ["de"] | No translation on this note

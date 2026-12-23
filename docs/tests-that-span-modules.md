@@ -568,7 +568,8 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/layers.test.js` — each layer imports only the layers below it, as `requirements/architecture.gql` says. It
   reads every import of the shipped code (editor spec §43, layers_checked; `node scripts/layers.mjs`).
 - `test/code-structure.test.js` — each shipped file of a part with areas sits in one area of `requirements/architecture.gql`.
-  No area is over its ceiling, and the Architecture page draws the areas (editor spec §43, structure_checked).
+  No area is over its ceiling, and the Architecture page draws the areas (editor spec §43, structure_checked). The
+  research app's modules take their area from the `area:` line of their claim files in `packages/research/numbers/`.
 
 ## Test tooling and the build status's parts
 
