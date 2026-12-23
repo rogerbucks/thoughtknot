@@ -126,22 +126,38 @@ function brDeleteOps(id) {
   EL.forEach(function (g) {
     if (g.type === 'group') on[g.container || 'main'] = 1;
   });
-  return dropOps(
-    pick('els', links).concat(
-      pick('rels', R.filter(mine)),
-      pick('lay', noteLays(id)),
-      pick('lyt', layoutsOf(id)),
-      pick(
-        'cms',
-        CM.filter(function (c) {
-          return c.target === id;
-        }),
+  return brOnce(
+    dropOps(
+      pick('els', links).concat(
+        pick('rels', R.filter(mine)),
+        pick('lay', noteLays(id)),
+        pick('lyt', layoutsOf(id)),
+        pick(
+          'cms',
+          CM.filter(function (c) {
+            return c.target === id;
+          }),
+        ),
       ),
+    ).concat(
+      groupLeaveOps([id], Object.keys(on)),
+      brCascadeOps(id),
+      dropOps([cvRec(id) ? { k: 'els', o: cvRec(id) } : { k: 'items', o: itemById(id) }]),
     ),
-  ).concat(
-    groupLeaveOps([id], Object.keys(on)),
-    dropOps([cvRec(id) ? { k: 'els', o: cvRec(id) } : { k: 'items', o: itemById(id) }]),
   );
+}
+/* what a delete through the gateway would also take (02a cascades): placements, contains links and parts held
+   nowhere else. brOnce keeps one of each step. */
+function brCascadeOps(id) {
+  return dropOps(gwDependents(cvRec(id) ? 'boardels' : 'items', id));
+}
+function brOnce(ops) {
+  var seen = {};
+  return ops.filter(function (op) {
+    if (!op.del) return true;
+    if (seen[op.del]) return false;
+    return (seen[op.del] = 1);
+  });
 }
 function brDelete(e) {
   var was = e.where.page.length ? 'It was on ' + brPlaces(e.where).slice(3) + '.' : 'It was not on a page.';

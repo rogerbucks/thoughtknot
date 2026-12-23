@@ -1,0 +1,9 @@
+- a line becomes a relation only with a label, two elements as its ends, no order word, and no twin relation yet
+- the context menu offers Make a relation only on a line that can become one
+- the line's bar offers it before Delete
+- the relation takes the line's ends, label, direction and note, as "my link" by you
+- the line's comment moves to the relation, the line goes, and the canvas draws the relation once
+- nothing becomes official
+- one Undo puts the line and its comment back and takes the relation away
+- a verb outside the model still makes the relation, with a warning
+- no page errors.

@@ -198,9 +198,9 @@ function grLinkTo(v, e) {
             ? nOf(rows.length, 'match', 'matches')
             : 'Nothing matches. Try fewer letters or another word.'
           : st.only
-            ? nOf(rows.length, 'element', 'elements') + ' not connected yet'
+            ? nOf(rows.length, 'note', 'notes') + ' not connected yet'
             : (near.length ? nOf(near.length, 'likely match', 'likely matches') + ' first, of ' : '') +
-              nOf(rows.length, 'element', 'elements');
+              nOf(rows.length, 'note', 'notes');
       said.textContent = say;
       list.replaceChildren(grLazy(h('ul', { class: 'gr-list' }), rows, row));
       list.scrollTop = 0;
@@ -208,7 +208,7 @@ function grLinkTo(v, e) {
     input = h('input', {
       type: 'search',
       autocomplete: 'off',
-      placeholder: 'Type to find any element',
+      placeholder: 'Type to find any note',
       oninput: function () {
         st.q = input.value;
         show();
@@ -218,7 +218,7 @@ function grLinkTo(v, e) {
       type: 'button',
       class: 'btn small',
       'aria-pressed': st.only ? 'true' : 'false',
-      text: 'Only elements not connected yet',
+      text: 'Only notes not connected yet',
       onclick: function () {
         st.only = !st.only;
         only.setAttribute('aria-pressed', st.only ? 'true' : 'false');
@@ -228,7 +228,7 @@ function grLinkTo(v, e) {
     box = h('div', { class: 'gr-to' }, h('label', null, h('b', { text: 'Link to' }), input), only, said, list);
   input.value = st.q;
   show();
-  box.append(h('p', { class: 'small mute', text: 'Or press an element on the map.' }));
+  box.append(h('p', { class: 'small mute', text: 'Or press a note on the map.' }));
   grFindKeys(box, input, list);
   return grHold(v, box);
 }

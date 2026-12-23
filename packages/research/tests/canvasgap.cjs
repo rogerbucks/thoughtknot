@@ -52,7 +52,8 @@ const fs = require('fs');
       const r = g.getBoundingClientRect();
       return { x: r.left + 60, y: r.top + 12 };
     });
-  const place = (id) => p.evaluate((i) => [__store.boardels[i].x, __store.boardels[i].y], id);
+  // the place the page holds: its own layout, or the board's place (spec/36)
+  const place = (id) => p.evaluate((i) => __cpl.place(i), id);
   const zoom = await p.$eval('#view svg.board', (s) => s.getScreenCTM().a);
   // drags the parent so it would land at x, y, and tells which lines show just before the drop
   const to = async (x, y, key) => {
@@ -68,7 +69,7 @@ const fs = require('fs');
     );
     await p.mouse.up();
     if (key) await p.keyboard.up(key);
-    await p.waitForFunction(([a, b]) => [__store.boardels.p.x, __store.boardels.p.y].join() !== a + ',' + b, [x0, y0]);
+    await p.waitForFunction(([a, b]) => __cpl.place('p').join() !== a + ',' + b, [x0, y0]);
     await settle(p);
     return lines;
   };

@@ -1,6 +1,7 @@
 dock tools each have their own tint true 8
 light: every icon at least 3 to 1 true
 dark: every icon at least 3 to 1 true
+Settings is a cog, with no loose rays true
 a colour that is not a colour is not used true
 highlighter starts #EAB308 pen stays #4338CA
 highlighter now #22C55E pen stays #4338CA

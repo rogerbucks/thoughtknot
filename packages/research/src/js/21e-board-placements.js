@@ -327,7 +327,7 @@ function plfRemove(id, c) {
     .then(function (log) {
       S.sel = '';
       bev('You removed ' + nameCode(itemById(id)) + ' from canvas "' + cName(c.cid) + '"');
-      return plfDone(offLabel(), 'Taken off this ' + where + '. It stays in Pages and elements.', log);
+      return plfDone(offLabel(), 'Taken off this ' + where + '. It stays in Pages and notes.', log);
     })
     .catch(handleErr);
 }

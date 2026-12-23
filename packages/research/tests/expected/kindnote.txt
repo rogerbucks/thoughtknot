@@ -1,0 +1,23 @@
+words "Food hygiene code\n\nCovers the kitchen."
+parts kind details tags pages | details owner version asOf url
+kind Kind / Document / Official
+pieces ["Read chapter two","Print it"]
+new note ["Food hygiene code","Covers the kitchen and the shop.","official","2026-11-02"] | Saved.
+new version ["4","not checked","",""] | Saved. It was official, so it needs your Confirm again.
+Undo ["3","official","2026-11-02","me"]
+nothing else changed [["kitchen"],"Town hall","2026-01-05","https://example.org/code"] ["Read chapter two","Print it"]
+moved ["Print it","Read chapter two"]
+taken out and back ["Print it","Read chapter two"]
+tags and pages On pages / Ideas / Later
+taken off [["kitchen","law"],"official"] | Taken off Later.
+used details asOf
+all details code definition aka owner version asOf url start due impact status key own props
+a date in words is kept ["Fire service","Spring 2024"]
+a link has to be safe: Not saved: The source link must start with https://. | [""]
+saved ["https://new.example","High",true,{"floors":2},"not checked"]
+a name that is taken: Not saved: "Food hygiene code" already uses that name. Edit it instead, or pick another name. | ["Fire code"]
+saved on Escape ["Fire brigade"]
+given a kind ["term","Rent","Ask for a year.","not checked"] | Now a term, not checked. | kind details tags pages
+plain again, and still open kind tags pages [ false, 'Rent\n\nAsk for a year.' ]
+phone: details fit true | no sideways scroll true
+errors []

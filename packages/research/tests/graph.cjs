@@ -119,9 +119,9 @@ const LINKS = [
   await press('.gr-card button:text-is("Link to…")');
   console.log('focus in the search', await p.evaluate(() => document.activeElement.type));
   console.log('likely', JSON.stringify((await all('.gr-to li')).slice(0, 2)), await text('.gr-to [role=status]'));
-  await press('.gr-to button:text-is("Only elements not connected yet")');
+  await press('.gr-to button:text-is("Only notes not connected yet")');
   console.log('not connected', JSON.stringify(await all('.gr-to li b')));
-  await press('.gr-to button:text-is("Only elements not connected yet")');
+  await press('.gr-to button:text-is("Only notes not connected yet")');
   await p.fill('.gr-to input', 'access');
   console.log('found', JSON.stringify(await all('.gr-to li b')));
   await p.fill('.gr-to input', 'no such thing');

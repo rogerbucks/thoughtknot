@@ -28,7 +28,7 @@ function keepExtract(){var s=XT.src,ops=[],taken={},n=0,m=0;
    if(add.length){m++;ops.push(opUpd('items',it,{aka:akaList(akaList(it.aka).concat(add))}))}return}
   n++;ops.push(opNew('items',T.id,uid(),{topic:T.id,kind:e.kind,ref:nextRef(e.kind,taken),name:e.name,code:e.code,owner:e.owner,version:'',asOf:'',url:s.url,impact:'Medium',status:'not checked',key:false,own:false,note:e.quote?'From the source: \u201c'+e.quote+'\u201d':'From '+s.url,definition:e.definition,aka:e.aka,by:'claude',fromSource:s.id,createdAt:now()}))});
  if(!ops.length){XT.rows=[];render();return Promise.resolve()}
- return asSrc('ai',function(){return opsRun(ops,'Claude: '+n+' new elements, '+m+' with new names. Not checked')}).then(function(){XT.rows=[];XT.src=null;render()})}
+ return asSrc('ai',function(){return opsRun(ops,'Claude: '+n+' new notes, '+m+' with new names. Not checked')}).then(function(){XT.rows=[];XT.src=null;render()})}
 /* elements that look like the same thing: a shared name, code or other name */
 var DUP_SEP='\u0001';
 function dupPairs(){var out=[],seen={};I.forEach(function(a){I.forEach(function(b){if(a.id>=b.id||a.kind!==b.kind)return;
@@ -38,7 +38,7 @@ function dupPairs(){var out=[],seen={};I.forEach(function(a){I.forEach(function(
 function notDup(p){return opsRun([opUpd('items',p.a,{notDup:(p.a.notDup||[]).concat([p.b.id])})],'Marked as different')}
 function dupPlan(p){return opsRun([opNew('plans',T.id,uid(),{topic:T.id,pri:'Medium',action:'Merge or tell apart: '+nameCode(p.a)+' and '+nameCode(p.b),why:'Both are called "'+p.why+'"',where:p.a.name,when:'',status:'Open',note:'',at:{k:'el',id:p.a.id},createdAt:now()})],'Added to .Plan')}
 function extractSec(){if(XT.busy)return sec('Extracting',h('p',{class:'mute',text:'Claude is reading '+(XT.src&&(XT.src.title||XT.src.url))+'.'}));if(!XT.rows.length)return null;
- return sec('Found in '+trunc(XT.src.title||XT.src.url,80),h('p',{class:'sowhat',text:'Tick what to keep. A match adds the name to the element you have; it never makes a copy.'}),
+ return sec('Found in '+trunc(XT.src.title||XT.src.url,80),h('p',{class:'sowhat',text:'Tick what to keep. A match adds the name to the note you have; it never makes a copy.'}),
   h('ul',{class:'extract'},XT.rows.map(function(e){var c=h('input',{type:'checkbox','aria-label':'Keep '+e.name});c.checked=e.pick;c.onchange=function(){e.pick=c.checked};var it=e.match&&itemById(e.match);
    return h('li',{'data-match':it?'1':'0'},h('label',{class:'chk'},c,h('b',{text:e.name})),h('span',{class:'small mute',text:' '+e.kind+(e.code?' \u00b7 '+e.code:'')+(it?' \u00b7 already here as '+nameCode(it):' \u00b7 new')}),e.definition?h('div',{class:'small',text:e.definition}):null,e.quote?h('div',{class:'small',text:'\u201c'+e.quote+'\u201d'}):null,it?ctxRow([it]):null)})),
   h('div',{class:'row'},talkActs([{label:'Keep ticked',run:guard(keepExtract),cls:'primary'},{label:'Discard',run:function(){XT.rows=[];XT.src=null;render()}}],extractTalk)))}

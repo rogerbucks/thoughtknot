@@ -128,7 +128,7 @@ function tblPaste(id, text) {
     return String(x).trim().slice(0, 80) || 'Column ' + (i + 1);
   });
   var el = partRec(id);
-  if (!el) return Promise.reject(new Error('That element is gone.'));
+  if (!el) return Promise.reject(new Error('That note is gone.'));
   var t = tblOf(id),
     cols = t ? t.table.cols.slice() : [];
   var map = head.map(function (l) {
@@ -177,7 +177,7 @@ function tblPaste(id, text) {
       var base = /^(\D*)(\d+)$/.exec(elmRef(el.topic, el.kind));
       p.rec.ref = base ? base[1] + (+base[2] + i - 1) : p.rec.ref;
     }
-    ops.push(opNew(p.c, p.rec.topic, p.id, p.rec));
+    ops = ops.concat(elmPartOps(p));
   }
   ops = ops.concat(links.ops);
   var label = 'Paste ' + nOf(g.length - 1, 'row', 'rows');

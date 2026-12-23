@@ -13,12 +13,12 @@ function planMatches(r,f){
 regView('plan',{label:'.Plan',rank:65});
 VIEWS.plan=function(){
  if(!T)return noTopic();
- var cs=checks(),pass=cs.filter(function(c){return c.ok}).length,root=h('div',{class:'stack'}),f=planFilt();
+ var cs=checks(),pass=cs.filter(function(c){return c.ok}).length,root=h('div',{class:'stack'}),f=planFilt(),wait=gateWait();
  var all=P.slice().sort(function(a,b){return (PRI[a.pri]-PRI[b.pri])||((a.createdAt||0)-(b.createdAt||0))});
  var rows=all.filter(function(r){return planMatches(r,f)});
  var cnt={High:0,Medium:0,Low:0};all.filter(planOpen).forEach(function(r){cnt[r.pri]=(cnt[r.pri]||0)+1});
  root.append(sec('.Plan',h('div',{class:'row'},['High','Medium','Low'].map(function(k){return h('span',{class:'pill '+priCls(k),text:k+' '+(cnt[k]||0)})}),h('span',{class:'sp'}),h('button',{class:'btn primary',type:'button',onclick:function(){planForm(null,f.place?anchorFor(f.place):null)},text:'Add action'})),
-  h('p',{class:'sowhat',text:'Conformance: '+pass+' of '+cs.length+' observable checks pass. Rules 9 and 13 have no observable test, so they are guidance.'})));
+  h('p',{class:'sowhat',text:wait?wait.text:'Conformance: '+pass+' of '+cs.length+' observable checks pass. Rules 9 and 13 have no observable test, so they are guidance.'})));
  /* filters */
  var owners={};all.forEach(function(r){if(r.owner)owners[r.owner]=1});
  var sel=function(id,label,opts,val,key){var e=h('select',{id:id,'aria-label':label},opts.map(function(o){return h('option',{value:o[0],text:o[1]})}));e.value=val||'';e.addEventListener('change',function(){var o={};o[key]=e.value;setPlanF(o)});return h('label',{class:'small'},label+' ',e)};
@@ -34,7 +34,7 @@ VIEWS.plan=function(){
   f.place?h('p',{class:'row small'},'Showing actions that cover: ',h('b',{text:placeTitle(f.place)}),' ',btn('Show all places',function(){setPlanF({place:null})})):null,
   h('p',{class:'small mute',text:'Open actions by place: '+AK.map(function(k){return k[1]+' '+(counts[k[0]]||0)}).join(' \u00b7 ')})));
  root.append(sec('Work queue ('+rows.length+(rows.length!==all.length?' of '+all.length:'')+')',rows.length?tbl(['Priority','Action','Why it matters','Where','Owner','When','Status',''],rows.map(function(r){return h('tr',null,td(h('span',{class:'pill '+priCls(r.pri),text:r.pri})),td(r.action,r.note?h('div',{class:'small mute',text:'Automation: '+r.note}):null),td(r.why||''),td(whereCell(r)),td(r.owner||''),td(planWhen(r)),td((r.status||'Open')+(r.stage&&r.stage!=='Backlog'?' \u00b7 '+r.stage:'')),td(h('div',{class:'acts'},btn('Edit',function(){planForm(r)}),btn('Done',guard(function(){return del('plans',r.id)}))))) })):h('p',{class:'empty',text:all.length?'No actions match these filters.':'Nothing queued. Add the first action: confirm scope and sources.'}),
-  h('p',{class:'small mute',text:'High means it affects accuracy or legal use. Done rows are removed, not kept. Attach an action to a page, element, row, range of pages or saved filter and that place shows a badge with its open actions.'})));
+  h('p',{class:'small mute',text:'High means it affects accuracy or legal use. Done rows are removed, not kept. Attach an action to a page, note, row, range of pages or saved filter and that place shows a badge with its open actions.'})));
  return root;
 };
 /* the When cell: the words, then the dates, and Overdue or Due soon in words, never colour alone */

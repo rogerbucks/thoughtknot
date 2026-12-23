@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, settle } = require('./pw.cjs');
+const { chromium, settle, setDetails, setWords } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -49,11 +49,8 @@ const fs = require('fs'),
   await settle(p);
   // a person's edit
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await settle(p);
-  await p.fill('#f_owner', 'NIST');
-  await p.fill('#f_version', '2.0');
-  await p.click('dialog button[type=submit]');
-  await settle(p);
+  await setDetails(p, { owner: 'NIST', version: '2.0' });
+  await p.keyboard.press('Escape');
   console.log('edit', JSON.stringify(await log('items~i1')));
   await p.click('tr:has-text("NIST CSF") button:has-text("History")');
   await settle(p);
@@ -100,10 +97,8 @@ const fs = require('fs'),
   );
   // a later edit starts a new log; Sign off in History condenses again and keeps the earlier summary's agents
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await settle(p);
-  await p.fill('#f_note', 'Checked again.');
-  await p.click('dialog button[type=submit]');
-  await settle(p);
+  await setWords(p, ['NIST CSF', 'Checked again.']);
+  await p.keyboard.press('Escape');
   console.log('after edit', JSON.stringify(await log('items~i1')));
   await p.click('tr:has-text("NIST CSF") button:has-text("History")');
   await settle(p);

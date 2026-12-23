@@ -238,7 +238,7 @@ function grCardGroup(v, g) {
       h('h3', { text: g.name }),
       h('p', {
         text: g.sub
-          ? 'No page holds these. Link one to an element, or place it on a page.'
+          ? 'No page holds these. Link one to a note, or place it on a page.'
           : 'Nothing on this page links to these yet. Each one is either a gap in your research, or fine on its own.',
       }),
     ].concat(
@@ -254,7 +254,7 @@ function grCardGroup(v, g) {
     h('h3', { text: g.name }),
     h('p', {
       class: 'small mute',
-      text: nOf(g.ids.length, 'element', 'elements') + ', ' + nOf(inside.length, 'link', 'links') + ' between them',
+      text: nOf(g.ids.length, 'note', 'notes') + ', ' + nOf(inside.length, 'link', 'links') + ' between them',
     }),
     grNameField(v, g),
     grList(
@@ -271,17 +271,17 @@ function grCardPage(v) {
     out = pageSphere(M.pg),
     subs = kidsOf(M.pg.id),
     how = {
-      links: 'Elements that link to each other sit in one group, named after the best-linked one.',
-      section: 'Few of these elements are linked, so they are grouped by section.',
+      links: 'Notes that link to each other sit in one group, named after the best-linked one.',
+      section: 'Few of these notes are linked, so they are grouped by section.',
       stage: 'Few of these cards are linked, so they are grouped by column.',
-      kind: 'Few of these elements are linked, so they are grouped by kind.',
+      kind: 'Few of these notes are linked, so they are grouped by kind.',
     }[M.G.how];
   return [
     h('h3', { text: M.pg.name }),
     h('p', { text: how }),
     h('p', {
       class: 'small mute',
-      text: 'Press an element to see what it touches. Press a highway to list its links.',
+      text: 'Press a note to see what it touches. Press a highway to list its links.',
     }),
     grLookBtn(v),
     grSugSec(v, M.sug),

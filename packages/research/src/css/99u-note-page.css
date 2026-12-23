@@ -1,0 +1,21 @@
+/* A note that opens as a page: its sign and small picture on the card, and what is inside in its details (spec/54) */
+.tk-ntsign{cursor:pointer}
+.drag .tk-ntsign rect,.drag .tk-ntthumb rect{stroke:none;stroke-dasharray:none;stroke-width:1;filter:none}
+.drag .tk-ntsign rect{fill:var(--tk-sel)}
+.tk-ntsign text{fill:var(--tk-seltext);font-weight:600}
+.tk-ntsign .tk-ic{color:var(--tk-seltext)}
+.drag .tk-ntsign:hover rect{stroke:var(--tk-accent)}
+.drag .tk-ntthumb .tk-ntback{fill:var(--tk-ground);stroke:var(--tk-border)}
+.drag .tk-ntthumb rect:not(.tk-ntback){fill:var(--tk-mute);opacity:.45}
+.tk-ntthumb{pointer-events:none}
+.tk-ntinside h3{font:600 13px/1.4 var(--tk-font);margin:12px 0 4px}
+.tk-ntlist{margin:0;padding-left:18px}
+.tk-ntlist li{padding:3px 0}
+.tk-pzs[hidden]{display:none}
+/* the details of a note with a kind: a name beside a short one, above a long one */
+.tk-kd{flex-wrap:wrap;gap:var(--tk-s1) var(--tk-s3)}
+.tk-kd>span:first-child{flex:0 0 112px;color:var(--tk-mute)}
+.tk-kd small{flex:1 0 100%}
+.tk-kd input[type="checkbox"]{flex:none;width:20px;height:20px;min-height:0}
+.tk-kdlong>span:first-child{flex:1 0 100%}
+.tk-kd textarea{flex:1 0 100%;box-sizing:border-box;font:var(--tk-t2)/1.45 var(--tk-font)}

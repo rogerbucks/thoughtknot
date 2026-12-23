@@ -173,7 +173,7 @@ function shareDialog(){
  }else{
   box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','The app\'s Editors in Claude will see and can edit "'+T.name+'": its items, canvas, pages, sections, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
   box.append(h('h3',{text:'Or share parts'}));
-  var groups=[['Pages','page',PG,function(o){return o.name}],['Sections','container',CN,function(o){return o.name}],['Elements','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
+  var groups=[['Pages','page',PG,function(o){return o.name}],['Sections','container',CN,function(o){return o.name}],['Notes with a kind','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
   var ticks=[];
   groups.forEach(function(g){if(!g[2].length)return;box.append(h('h4',{text:g[0]}));g[2].forEach(function(o){var id='sh_'+g[1]+'_'+o.id,cb=h('input',{type:'checkbox',id:id});cb.checked=o._home==='s';ticks.push({kind:g[1],o:o,cb:cb});box.append(h('label',{class:'chk',for:id},cb,g[3](o)||'(untitled)',o._home==='s'&&o.sharedBy&&o.sharedBy!==S.me?' (shared by someone else)':''))})});
   if(ticks.length)box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:guard(function(){

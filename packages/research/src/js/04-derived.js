@@ -7,8 +7,10 @@ var IDX=new WeakMap();
 function idxOf(list,key){var m=IDX.get(list);if(!m){m=new Map();list.forEach(function(o){var k=key?key(o):o.id;if(!m.has(k))m.set(k,o)});IDX.set(list,m)}return m}
 function itemById(id){return idxOf(I).get(id)}
 function openQs(){return Q.filter(function(q){return q.state!=='answered'})}
-function lastChange(){var m=0;I.concat(R,Q).forEach(function(o){if((o.updatedAt||0)>m)m=o.updatedAt});return m}
-function lastReview(){var m=0;RV.forEach(function(r){if((r.ts||0)>m)m=r.ts});return m}
+/* for a review saved before it noted what it read (04a). The time of a note's last save also moves when the note does */
+function lastChange(){var m=0;I.concat(R,Q,EL).forEach(function(o){if((o.updatedAt||0)>m)m=o.updatedAt});return m}
+function newestReview(){return RV.reduce(function(a,r){return !a||(r.ts||0)>(a.ts||0)?r:a},null)}
+function lastReview(){return (newestReview()||{}).ts||0}
 function nameCode(i){return i.name+(i.code?' ('+i.code+')':'')}
 function checks(){
  var out=[],st=stats();
@@ -24,14 +26,15 @@ function checks(){
  out.push({id:'ord',block:true,rule:'8',view:'map',ok:!ord.length,title:'No relationship label implies an order',detail:ord.length?ord.map(function(r){return '"'+r.label+'"'}).join(', '):'None found.'});
  var orph=R.filter(function(r){return !itemById(r.from)||!itemById(r.to)});
  out.push({id:'orph',block:true,rule:'9',view:'map',ok:!orph.length,title:'Every relationship connects two existing items',detail:orph.length?orph.length+' broken.':'None broken.'});
- var lr=lastReview(),lc=lastChange();
- out.push({id:'rev',block:true,rule:'18',view:'review',ok:lr>0&&lr>=lc,title:'A review is newer than the last change',detail:lr?(lr>=lc?'Reviewed '+new Date(lr).toLocaleDateString():'Items changed after the last review.'):'No review yet.'});
+ var lr=newestReview(),since=lr?sinceReview(lr):'No review yet.';
+ out.push({id:'rev',block:true,rule:'18',view:'review',ok:!since,title:'A review is newer than the last change',detail:since||'Reviewed '+new Date(lr.ts).toLocaleDateString()});
  var codey=I.filter(function(i){return /^[A-Z]{2,}[.\-:][A-Z0-9.\-:]+$/.test(i.name||'')});
  out.push({id:'code',block:false,rule:'6',view:'data',ok:!codey.length,title:'Names come first, codes in brackets after',detail:codey.length?codey.map(function(i){return i.name}).slice(0,5).join(', ')+' look like codes.':'None look like codes.'});
  var seen={},dup=[];I.forEach(function(i){var k=i.kind+'|'+(i.name||'').toLowerCase();if(seen[k])dup.push(i.name);seen[k]=1});
  out.push({id:'dup',block:false,rule:'4',view:'data',ok:!dup.length,title:'One fact lives in one place: no duplicate names',detail:dup.length?dup.slice(0,5).join(', '):'No duplicates.'});
  return out;
 }
-function gate(){var c=checks().filter(function(x){return x.block&&!x.ok});return {ready:!c.length,fails:c}}
+/* wait (04a) says why there is no answer yet. Then it is neither ready nor a list of things to fix */
+function gate(){var w=gateWait();if(w)return {ready:false,fails:[],wait:w};var c=checks().filter(function(x){return x.block&&!x.ok});return {ready:!c.length,fails:c,wait:null}}
 /* version label: never doubles a leading v ("v4" stays "v4") */
 function ver(v){v=String(v==null?'':v).trim();return v?(/^v/i.test(v)?v:'v'+v):''}

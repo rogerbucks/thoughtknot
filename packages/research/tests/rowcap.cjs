@@ -61,7 +61,7 @@ const fs = require('fs');
   await p.goto('file://' + OUT + '/index.html#nav');
   await p.waitForSelector('#view .growend');
   await settle(p);
-  const els = p.locator('#view section', { hasText: 'Elements (' }).last();
+  const els = p.locator('#view section', { hasText: 'Notes (' }).last();
   console.log('navigator', await els.locator('h2').textContent(), '|', await els.locator('li:not(.growend)').count());
   await els.locator('.growend').evaluate(toView);
   await p.waitForFunction(() => document.querySelectorAll('#view li[aria-posinset]').length > 200);

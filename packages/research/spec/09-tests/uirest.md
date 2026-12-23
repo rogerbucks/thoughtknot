@@ -1,4 +1,4 @@
-- An item's form closed with changes in it keeps them for that item, and Save, Cancel and Discard keep nothing
+- A to-do's form closed with changes in it keeps them for that to-do, and Save, Cancel and Discard keep nothing
 - One Back leaves a board, however many notes were chosen on it
 - The phone menu shows results while typing, at the top of the screen
 - Home's picture shows the words of the board's notes and cards

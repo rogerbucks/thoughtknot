@@ -12,7 +12,8 @@ var PLC = { kinds: { boardels: 1, items: 1 }, placed: { note: 1, image: 1, ink: 
 
 /* record checks: every placement names a page and an element; every section a page and a name */
 function plcCheck(o, partial) {
-  if (!partial || 'page' in o) {
+  /* a placement inside a note names that note (in) instead of a page: a contains link (21zc) */
+  if ((!partial && !o.in) || 'page' in o) {
     if (typeof o.page !== 'string' || !o.page) throw IntegrityError('A placement must name its page.');
   }
   if (!partial || 'el' in o) {
@@ -46,10 +47,10 @@ function secById(id) {
     return s.id === id;
   });
 }
-/* where an element sits: every placement of it, on any page */
+/* where an element sits: every placement of it, on any page (a note it is inside is not a page: 21zc) */
 function placementsOf(id) {
   return (S.plc || []).filter(function (p) {
-    return p.el && p.el.id === id;
+    return p.el && p.el.id === id && !p.in;
   });
 }
 function placementsOn(pageId) {
