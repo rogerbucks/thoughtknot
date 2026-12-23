@@ -11,6 +11,7 @@
 - an official link that is changed becomes the person's own link
 - a link can be edited later, and removed with Undo
 - dragging one dot onto another links them
+- a redraw between the press and the release waits, so the drag goes on; a plain press still picks, and nothing stays held
 - an element marked as fine on its own is set aside
 - the Blocks look lists the same elements, lights up what a picked one touches, and is kept with the page
 - a Kanban page groups its cards by column
