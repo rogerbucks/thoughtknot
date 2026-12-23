@@ -1,4 +1,4 @@
-// A note opens as a page: its parts spread out on a canvas of its own, and it stays the same note everywhere else.
+// The parts of a note spread out on a page of its own, and it stays the same note everywhere else.
 const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
@@ -76,9 +76,19 @@ const fs = require('fs');
   };
   const select = (p, id) => press(p, '#view .drag[data-id="' + id + '"] rect', AT);
   const MENU = '#tkElMenu [aria-label="Open as page"]';
+  /* the parts of a note as notes of their own; a plain Open as page is in notewhole.cjs */
+  const spread = async (p) => {
+    await press(p, '#tkElMenu [aria-label="More actions"]');
+    await press(p, 'button:has-text("Spread out on its page"):visible');
+  };
+  /* what Claude's helper adds by itself, once it has watched for a while, is not counted */
   const counts = (p) =>
     p.evaluate(
-      () => Object.keys(__store.boardels).length + ' on canvases, ' + Object.keys(__store.pages).length + ' pages',
+      () =>
+        Object.values(__store.boardels).filter((e) => e.by !== 'claude').length +
+        ' on canvases, ' +
+        Object.keys(__store.pages).length +
+        ' pages',
     );
   const onPage = (p, name) =>
     p.waitForFunction((n) => (document.querySelector('#tkTop b') || {}).textContent === n, name).then(() => settle(p));
@@ -87,7 +97,7 @@ const fs = require('fs');
   let { ctx, p } = await start({ width: 1280, height: 800 }, false);
   const before = await p.evaluate(() => JSON.stringify([__store.boardels.a, __store.boardels.z, __store.boardels.l]));
   await select(p, 'a');
-  await press(p, MENU);
+  await spread(p);
   await onPage(p, 'Tea shop plan');
   console.log('its parts', JSON.stringify(await cards(p)));
   console.log(
@@ -159,7 +169,7 @@ const fs = require('fs');
   await p.waitForSelector('#view svg.board .drag[data-id="a"]');
   await settle(p);
   await select(p, 'a');
-  await press(p, MENU);
+  await spread(p);
   await onPage(p, 'Tea shop plan');
   await press(p, '#toast button:has-text("Undo")');
   await p.waitForFunction(() => Object.keys(__store.pages).length === 1);
@@ -177,7 +187,7 @@ const fs = require('fs');
   await p.waitForSelector('#view svg.board .drag[data-id="a"]');
   await settle(p);
   await select(p, 'a');
-  await press(p, MENU);
+  await spread(p);
   await onPage(p, 'Tea shop plan');
   await p.evaluate(() => {
     const [k, e] = Object.entries(__store.boardels).find(([, x]) => x.text === 'Sell loose leaf tea.');
@@ -212,7 +222,7 @@ const fs = require('fs');
   await p.waitForSelector('#view svg.board .drag[data-id="a"]');
   await settle(p);
   await press(p, '#view .drag[data-id="a"] rect', AT);
-  await press(p, MENU);
+  await spread(p);
   await onPage(p, 'Tea shop plan');
   await press(p, '#tkUp');
   await onPage(p, 'Ideas');
@@ -283,8 +293,14 @@ const fs = require('fs');
   await press(p, '#tkUp');
   await onPage(p, 'Ideas');
   const sid = await p.evaluate(() =>
-    Object.keys(__store.boardels).find((k) => __store.boardels[k].text === 'Suppliers'),
+    Object.keys(__store.boardels).find((k) => /^Suppliers/.test(__store.boardels[k].text)),
   );
+  await select(p, sid);
+  await spread(p);
+  await onPage(p, 'Suppliers');
+  console.log('spread out later, on the same page', JSON.stringify(await cards(p)), await counts(p));
+  await press(p, '#tkUp');
+  await onPage(p, 'Ideas');
   await select(p, sid);
   await press(p, '#tkElMenu [aria-label="Edit"]');
   console.log(
@@ -311,7 +327,7 @@ const fs = require('fs');
   await select(p, 'z');
   await press(p, MENU);
   await onPage(p, '.Rent');
-  console.log('inside an internal page', await title(p), '| empty', JSON.stringify(await cards(p)));
+  console.log('inside an internal page', await title(p), '| holds', JSON.stringify(await cards(p)));
 
   // deleting the note for good takes its page and keeps the notes on it
   await p.evaluate(() => (location.hash = '#pages-tt1-pp1'));
@@ -343,7 +359,7 @@ const fs = require('fs');
     m.getBoundingClientRect().left >= 0,
     m.getBoundingClientRect().right <= innerWidth,
   ]);
-  await p.tap(MENU);
+  await spread(p);
   await onPage(p, 'Tea shop plan');
   console.log('phone: the menu fits', box.join(' '), '| cards', (await cards(p)).length);
   console.log(

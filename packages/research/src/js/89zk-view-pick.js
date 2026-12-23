@@ -301,7 +301,7 @@ function vpOpen(pg) {
   if (phone) box.showModal();
   else {
     var b = document.getElementById('tkView').getBoundingClientRect();
-    box.style.left = Math.round(Math.max(8, Math.min(b.left, window.innerWidth - 576))) + 'px';
+    box.style.left = Math.round(Math.max(8, Math.min(b.left, window.innerWidth - 16 - 560 * uiScale()))) + 'px';
     vpPeeks(box, pg);
     box.showPopover();
     uiTop();

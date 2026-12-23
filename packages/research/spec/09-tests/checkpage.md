@@ -1,0 +1,8 @@
+- The page opens on the first open question. An answer moves to the next open card, and the arrow keys go back to it.
+- A search runs while the person carries on. What it finds is saved as not checked and joins the facts.
+- Undo opens a question again, takes back a Confirm with its as-of date, and takes an action off the Plan.
+- Linked items sit on the side their link says, open in the card, and lead back.
+- An edit is saved in place with Undo. Typing outlives a redraw, and a name in use is refused.
+- The workspace is not ready to share until every finding is answered. A later change asks for a new challenge.
+- Each failing check of the whole workspace has a card that fixes it or leads to it.
+- On a phone nothing scrolls sideways, targets are at least 44 pixels, and a swipe moves between cards.

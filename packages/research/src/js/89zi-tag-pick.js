@@ -187,7 +187,7 @@ function tvOpen(e) {
   box.style.cssText = '';
   if (from && !uiPhone()) {
     var r = from.getBoundingClientRect();
-    box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 356)) + 'px';
+    box.style.left = Math.max(8, Math.min(r.left, window.innerWidth - 8 - 348 * uiScale())) + 'px';
     box.style.top = r.bottom + 6 + 'px';
   }
   box.showPopover();

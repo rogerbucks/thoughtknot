@@ -1,5 +1,5 @@
 - A highlighter stroke over a note's words becomes a mark in those words at once, in its own colour, in every view
-- Two quick strokes over one note are both kept
+- Two quick strokes over one note are both kept, also when nothing is drawn while they are saved
 - The eraser takes the mark off one word and leaves its neighbours, and Undo brings it back
 - A stroke that covers no word stays ink
 - Ink that lies on a note goes along when the note opens as a page

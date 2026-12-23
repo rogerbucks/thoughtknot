@@ -139,6 +139,7 @@ function skShown(w) {
   return w.show || w.b.s;
 }
 function skDraw(w) {
+  if (w.face) return fcDraw(w);
   if (w.cur) return;
   var can = npCanEdit(),
     on = can && SK.open === w.b.id,
@@ -152,6 +153,7 @@ function skDraw(w) {
 /* Shows a new list of strokes at once, and saves it. Only the strokes that differ are changed in the newest copy, so
    one drawn elsewhere meanwhile stays. */
 function skPut(w, list) {
+  if (w.face) return fcPut(w, list);
   var had = skShown(w),
     gone = {},
     more = list.filter(function (x) {
@@ -320,7 +322,9 @@ function skNew(id, high) {
 }
 
 (function () {
-  pieceKind('sketch', skPiece);
+  pieceKind('sketch', function (id, b) {
+    return b.on && fcCan(id) ? fcRow(b) : skPiece(id, b);
+  });
   var name = pzName;
   pzName = function (id, b) {
     if (b.t !== 'sketch') return name.apply(this, arguments);
@@ -336,9 +340,10 @@ function skNew(id, high) {
       {
         id: 'tkPzSketch',
         icon: 'draw',
-        label: 'Sketch',
+        label: fcCan(id) ? 'Draw' : 'Sketch',
         run: function () {
-          skNew(id);
+          if (fcCan(id) && FC && FC.id === id) fcStart(true);
+          else skNew(id);
         },
       },
     ]);
