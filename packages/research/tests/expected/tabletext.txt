@@ -6,6 +6,6 @@ undo Role:text Owner:text | Sponsor|Dana / Reviewer|Lee
 markdown "| Role | Owner |\n| --- | --- |\n| Sponsor | Dana |\n| Reviewer | =HYPERLINK(\"x\") |"
 csv "Role,Owner\r\nSponsor,Dana\r\nReviewer,\"'=HYPERLINK(\"\"x\"\")\""
 refused Paste a header line and at least one row.
-buttons Add row, Add column, Copy as Markdown, Copy as CSV, Paste rows…
+buttons Add row, Add column, Copy as Markdown, Copy as CSV, Paste rows…, Make a live list
 pasted in the box Sponsor|Dana / Reviewer|=HYPERLINK("x") / Editor|Sam
 errors none

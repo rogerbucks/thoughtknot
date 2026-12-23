@@ -27,12 +27,16 @@ const fs = require('fs'),
   await p.fill('#f_tags', 'standard, term');
   await p.click('dialog button[type=submit]');
   await settle(p);
+  const last = () => p.evaluate(() => (Object.values(__store.feeds || {})[0] || {}).lastRun || 0);
   const run = async () => {
+    const was = await last();
     const [fc] = await Promise.all([
       p.waitForEvent('filechooser'),
       p.click('tr:has-text("Vault") button:text-is("Choose folder and import")'),
     ]);
     await fc.setFiles(path.join(__dirname, 'fixtures', 'MyVault'));
+    // reading the files is no timer, so settle alone can come back before the import has saved
+    await p.waitForFunction((t) => (Object.values(__store.feeds)[0].lastRun || 0) > t, was);
     await settle(p);
   };
   await run();

@@ -1,0 +1,88 @@
+1 Suppliers.
+  Acme|Norland|Steel+Copper|40|3|Fair trade code
+  Birch|Sudland|Steel+Copper|45|2|
+  Cole|Sudland|||0|
+  Dorn||||0|
+  totals -, -, -, min 40, count 5, -
+2 both Suppliers with a quote where Product is steel and Price is under 50.
+  Acme
+  totals -
+2 none Suppliers with no quote.
+  Cole
+  Dorn
+  totals -
+2 none for steel Suppliers with no quote where Product is steel.
+  Cole
+  Dorn
+  totals -
+3 Suppliers, one line per quote.
+  Acme|100|70
+  Birch|80|55
+  Birch|80|45
+  Acme|100|41
+  Acme|100|40
+  Cole|60|
+  Dorn||
+  totals -, sum 240, sum 251
+4 Every standard.
+  Fair trade code|Acme
+  totals -, -
+5 supplier by product
+  Acme: Copper 70, Steel 81, all 151
+  Birch: Copper 45, Steel 55, all 100
+  None: Copper 30, Steel -, all 30
+  All 281
+5 country
+  Norland: all 151
+  Sudland: all 100
+  None: all 30
+  All 281
+5 quarter
+  2027 Q1: all 110
+  2027 Q2: all 126
+  Not filled in: all 45
+  All 281
+5 from suppliers
+  Acme: Copper 70, Steel 40, all 40
+  Birch: Copper 45, Steel 55, all 45
+  Cole: Copper -, Steel -, all -
+  Dorn: Copper -, Steel -, all -
+  All 40
+5 levels Country | Month, Quarter, Year | Supplier
+6 made Quotes.
+  Acme | Steel | 40 | 2027-01-10
+  Acme | Copper | 70 | 2027-02-11
+  Birch | Steel | 55 | 2027-04-02
+  Birch | Copper | 45 |
+  Acme | Steel | 41 | 2027-05-20
+  None | Copper | 30 | 2027-05-21
+   |  | Total 281 |
+  6 lines. 6 of the 10 rows behind this are not checked. Totals count each row once.
+6 filtered Quotes where Supplier › Country › Name contains norland.
+  Acme | Steel | 40 | 2027-01-10
+  Acme | Copper | 70 | 2027-02-11
+  Acme | Steel | 41 | 2027-05-20
+   |  | Total 151 |
+  3 lines. 2 of the 6 rows behind this are not checked. Totals count each row once.
+6 edited 41, Total 152
+7 sum Price (total) for each Supplier
+  Acme | 152
+  All | 152
+  3 lines. 2 of the 6 rows behind this are not checked.
+7 rolled up Price (total) for each Supplier › Country
+  Norland | 152
+  All | 152
+  3 lines. 2 of the 6 rows behind this are not checked. | Acme, SteelPrice: 41, Given: 2027-01-10My link / Acme, CopperPrice: 70, Given: 2027-02-11My link / Acme, SteelPrice: 41, Given: 2027-05-20My link
+7 undone summary is back
+8 refused: A list follows at most 4 links in a row. | refused: Unknown filter: zap | refused: Unknown way to add up: zap
+9 tool {"list":"Suppliers with no quote where Product is Steel.","lines":2,"trust":"2 of the 2 rows behind this are not checked.","columns":["Name","Quotes › Price (lowest)"],"rows":[["Cole",""],["Dorn",""]]}
+9 tables {"table":"Suppliers","rows":4,"columns":[{"name":"Name","holds":"text"},{"name":"Fee","holds":"number"}],"links":[{"name":"Country","to":"Countries"},{"name":"Quotes","to":"Quotes"},{"name":"supports","to":"any note"}]}
+9 refused Nothing here is called "Weight".
+10 asked Suppliers with no quote where Product is Steel.
+  Cole | Sudland
+  Dorn | None
+  2 lines. 3 of the 3 rows behind this are not checked. Totals count each row once.
+10 rows sent false | columns sent true
+10 cannot No list was made. No table has a weight.
+11 the list says its table was deleted
+errors none
