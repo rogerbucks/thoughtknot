@@ -104,7 +104,9 @@ const fs = require('fs');
   await open('s1');
   await p.fill('#siText', 'Only peas now.');
   await p.click('#siSave');
-  await p.waitForFunction(() => /now looks inside/.test(document.querySelector('#toast').textContent));
+  // the message must name this source: the one about the save before may still be on the screen
+  await p.waitForFunction(() => /now looks inside "Garden plan"/.test(document.querySelector('#toast').textContent));
+  await settle(p);
   const kept = () =>
     p.evaluate(() =>
       Object.values(__store.doctexts)
