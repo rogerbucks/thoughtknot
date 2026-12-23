@@ -68,14 +68,15 @@ function bldCard(row, path) {
     h('p', { class: 'small' }, docInline(row.status || '', path)),
     h(
       'details',
-      {
-        open: BLD_SEEN[title] ? '' : null,
-        /* a redraw keeps an open card open */
-        ontoggle: function (e) {
-          if (e.target.isConnected) BLD_SEEN[title] = e.target.open;
+      { open: BLD_SEEN[title] ? '' : null },
+      h('summary', {
+        class: 'small',
+        text: 'More',
+        /* a redraw keeps an open card open. Noted on the press, since the toggle event comes too late for a redraw */
+        onclick: function (e) {
+          BLD_SEEN[title] = !e.target.parentNode.open;
         },
-      },
-      h('summary', { class: 'small', text: 'More' }),
+      }),
       rest ? h('p', { class: 'small' }, docInline(rest, path)) : null,
       row['why it matters']
         ? h('p', { class: 'small' }, h('b', { text: 'Why: ' }), docInline(row['why it matters'], path))
