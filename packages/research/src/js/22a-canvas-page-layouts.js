@@ -57,8 +57,9 @@ function cplMine(kind) {
 var cplBoxOf = boxOf;
 boxOf = function (id, c) {
   var b = cplBoxOf.apply(this, arguments);
-  /* most draws are on a page with no layouts of its own, so they stop at the index */
-  if (!b || !cplMine(b.kind) || !cplIndex().size) return b;
+  /* Most draws are on a page with no layouts of its own, so they stop here. This runs for every box on every draw,
+     so it calls nothing while the index is current (perf counts calls). */
+  if (!b || (b.kind !== 'item' && b.kind !== 'note') || !(CPL.list === S.lyt ? CPL.idx : cplIndex()).size) return b;
   var l = cplRec(cplPage(c || MAIN), id);
   if (l) {
     b.x = l.x;
