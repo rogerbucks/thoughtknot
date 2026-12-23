@@ -15,15 +15,27 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 - **Which record.** A link that matches a source record cites that record, with its authors, date, publisher and DOI.
   A link with no source record still cites its address, named by its site.
 - **Styles.** The person picks one in the Export dialog, and it is kept with their settings:
-  - Numbered: `[1]` after the row, and a numbered reference list in order of first use. References follow IEEE.
-  - Author-date: `(Smith & Jones, 2024)` after the row, and a reference list in alphabetical order. References
-    follow APA 7. Two sources with the same author and year get `2024a` and `2024b`.
-  - Footnotes: a footnote for each citation, and an alphabetical reference list. Word files get real footnotes.
-    Markdown gets footnotes in the GitHub Flavored Markdown form. A web page links each mark to its note. Plain text,
-    CSV, PDF and slides show `[1]` and list the notes.
+  - Numbered: IEEE, with `[1]` after the row, and Vancouver, with `(1)`. The reference list is in order of first use.
+  - By author: APA 7 with `(Smith & Jones, 2024)`, Harvard with `(Smith and Jones, 2024)`, Chicago with
+    `(Smith and Jones 2024)` and MLA 9 with `(Smith and Jones)`. The reference list is in alphabetical order. Two
+    sources with the same author and year get `2024a` and `2024b`, in the mark and in the list. MLA has no year in its
+    mark, so it adds the titles.
+  - Footnotes: IEEE or Chicago. Each citation is a footnote, and the reference list is alphabetical. Word files get
+    real footnotes. Markdown gets footnotes in the GitHub Flavored Markdown form. A web page links each mark to its
+    note. Plain text, CSV, PDF and slides show `[1]` and list the notes.
   - None: no marks, and the plain list of sources as before.
 - **Trust travels.** A retracted source says `[Retracted]`. A source nobody has checked says `[source not checked]`.
 - **The reference list** replaces the plain list of sources, so a source appears once.
+
+## Exporting and citing what is picked
+
+- **Any selection.** With two or more things picked on a canvas, **Export or cite** opens the Export dialog for just
+  those. A picked group stands for what is in it. Every format works, each with its citations and references.
+- **What it holds.** The picked items, the relationships between them, the picked notes and, in Word and PDF, their
+  pictures. The file is named after the first thing picked.
+- **Its references alone.** **Copy references** shows the reference list in the chosen style, ready to paste. A person
+  who shows no citations gets the IEEE form. The reference files hold only the sources that the selection cites.
+- A section's export holds its notes too, as a page's does.
 
 ## Reference files
 
@@ -91,12 +103,19 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
   validator runs in CI.
 - Fonts: Noto Sans at a pinned Google Fonts commit, each file checked by its SHA-256 (`pdf-fonts.json`). Licensed
   under the SIL Open Font License 1.1, listed in THIRD_PARTY_NOTICES.md and `pdf/NOTICES.md`.
-- References: IEEE Reference Guide (numbered and footnotes), APA 7th edition (author-date). Exception: the URL stands
-  in for a retrieval date. BibTeX as used by BibLaTeX (`url`, `urldate`, `doi`), RIS as published by Clarivate,
+- References follow these guides, each for its own style:
+  - IEEE Reference Guide, for numbered and footnotes.
+  - Citing Medicine, by the US National Library of Medicine, for Vancouver.
+  - APA 7th edition, and Cite Them Right for Harvard.
+  - The Chicago Manual of Style, 18th edition, and the MLA Handbook, 9th edition.
+- Exceptions: titles are not in italics, because the same words go to plain text. Chicago footnotes give the full form
+  each time. A place of publication is left out, because sources do not record one. In APA the URL stands in for a
+  retrieval date.
+- Reference files: BibTeX as used by BibLaTeX (`url`, `urldate`, `doi`), RIS as published by Clarivate,
   CSL-JSON as in the Citation Style Language 1.0.2 schema.
 
 ## Not yet
 
 - Slides made from derived notes (the slide recipe) in place of the full text.
 - A bold face for Chinese, Korean, symbols and maths (shown as drawn bold).
-- Citations for a selection, and a style list beyond these three.
+- Italic titles in references, and page numbers in a citation.

@@ -62,10 +62,9 @@ function ocPicsOf(e) {
 }
 /* A section's pictures: by the element that holds them, and the pictures that stand on their own. A part that has a
    line of its own in the section shows its pictures there, and not under its parent as well. */
-function ocSectionPics(c, pid) {
-  var E = elemsOf(c),
-    at = pid ? ordAts(pid) : {},
-    own = c.kind === 'board' ? ordSort(imgsIn(E.ctx), at) : [],
+function ocSectionPics(c, pick, pid) {
+  var E = pick ? xPicked(pick) : elemsOf(c),
+    own = pick ? E.pics : c.kind === 'board' ? ordSort(imgsIn(E.ctx), pid ? ordAts(pid) : {}) : [],
     all = E.items.concat(E.notes).filter(sldMayLeave),
     line = {},
     by = {};
@@ -119,8 +118,8 @@ function ocWithPics(B, pid) {
     };
   B.forEach(function (b) {
     if (b.h && b.h <= level) end();
-    if (b.cid) {
-      cur = ocSectionPics(cById(b.cid), pid);
+    if (b.cid || b.pick) {
+      cur = ocSectionPics(cById(b.cid), b.pick, pid);
       level = b.h;
     }
     var pics = function (tag) {
@@ -154,10 +153,8 @@ xBlocks = function (scope) {
   var B = ocfBlocks.apply(this, arguments);
   if (!OCP.want || !Array.isArray(B)) return B;
   B = B.map(ocItemLinks);
-  if (scope.kind !== 'page') return B;
-  SLD.root = scope.id;
   try {
-    return ocWithPics(B, scope.id);
+    return ocWithPics(B, scope.kind === 'page' ? scope.id : '');
   } finally {
     SLD.may = null;
   }

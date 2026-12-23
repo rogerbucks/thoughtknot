@@ -139,7 +139,7 @@ var OC_FMT={docx:'Word',pdf:'PDF',pptx:'PowerPoint'};
 function officeFile(scope,fmt){return officeOf(xBlocks(scope),xName(scope),fmt)}
 /* the file made from blocks that are ready: their pictures are read (34f) */
 function officeOf(B,name,fmt){var c=citeInfo(B);
- var data=fmt==='docx'?toDocx(B,name,c&&c.style==='footnotes'?c.refs:null):fmt==='pptx'?toPptx(B,name):toPdf(B,name);var m=data.missing||0;return {name:name+'.'+fmt,data:data,missing:m,note:m?m+' character'+(m===1?'':'s')+' outside Western European letters show as "?" in the PDF.':''}}
+ var data=fmt==='docx'?toDocx(B,name,c&&c.fn?c.refs:null):fmt==='pptx'?toPptx(B,name):toPdf(B,name);var m=data.missing||0;return {name:name+'.'+fmt,data:data,missing:m,note:m?m+' character'+(m===1?'':'s')+' outside Western European letters show as "?" in the PDF.':''}}
 function officeSave(scope,fmt){var f,C=window.claude;
  return Promise.resolve(officeFile(scope,fmt)).then(function(x){f=x;return C&&C.use?C.use('downloads'):null}).then(function(D){if(!D||!D.save){toast('Saving files is not available here. Open the app in a browser to save a '+OC_FMT[fmt]+' file.');return}
   return D.save({filename:f.name,data:f.data}).then(function(r){toast((r&&r.status==='delivered'?'Sent.':'Saved '+f.name+'.')+(f.note?' '+f.note:''))},

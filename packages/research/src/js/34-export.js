@@ -6,15 +6,17 @@ function xBlocks(scope){
  var itemsTable=function(its){its=its.filter(open);return its.length?{table:{head:['Name','Kind','Status','Owner, version, date'],rows:itemRows(its)},ids:its.map(function(i){return 'i:'+i.id})}:{p:'No items.'}};
  var relList=function(its){its=its.filter(open);var ids={};its.forEach(function(i){ids[i.id]=1});var rs=R.filter(function(r){return ids[r.from]&&ids[r.to]});
   return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' '+linkSign(r)+' '+itemById(r.to).name+' ('+(r.status||'my link')+')'}),ids:rs.map(function(r){return 'r:'+r.id})}:null};
+ var part=function(E,lv){if(E.items.length||!E.pics)B.push(itemsTable(E.items));var rl=relList(E.items);if(rl)B.push({h:lv,text:'Relationships'},rl);
+  if(E.notes.length)B.push({h:lv,text:'Notes'},{ul:E.notes.map(function(n){return noteWhole(n)+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})};
+ if(scope.kind==='selection'){B.push({h:1,text:xName(scope),pick:scope.ids},{p:T.name+' \u00b7 '+stamp});part(xPicked(scope.ids),2);return B}
  if(scope.kind==='page'){var pg=PG.find(function(p){return p.id===scope.id});if(!pg)return B;
   B.push({h:1,text:pg.name},{p:T.name+' \u00b7 '+stamp});
   if(/^\./.test(pg.name))B.push({p:'Internal page: not part of the publishable set.'});
   (pg.containers||[]).forEach(function(cid){var c=cById(cid);if(!c)return;var E=elemsOf(c);B.push({h:2,text:c.name,cid:c.id});
    if(c.kind==='kanban'){B.push({table:{head:['Stage','Priority','Action'],rows:P.map(function(p){return [p.stage||'Backlog',p.pri||'',p.action]})}});return}
-   B.push(itemsTable(E.items));var rl=relList(E.items);if(rl)B.push({h:3,text:'Relationships'},rl);
-   if(E.notes.length)B.push({h:3,text:'Notes'},{ul:E.notes.map(function(n){return noteWhole(n)+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})});
+   part(E,3)});
   return B}
- if(scope.kind==='container'){var c=cById(scope.id);if(!c)return B;var E=elemsOf(c);B.push({h:1,text:c.name,cid:c.id},{p:T.name+' \u00b7 '+stamp},itemsTable(E.items));var rl2=relList(E.items);if(rl2)B.push({h:2,text:'Relationships'},rl2);return B}
+ if(scope.kind==='container'){var c=cById(scope.id);if(!c)return B;var E=elemsOf(c);B.push({h:1,text:c.name,cid:c.id},{p:T.name+' \u00b7 '+stamp});part(E,2);return B}
  /* workspace: the public snapshot. Leaves out .Plan, .Rules, Review and internal pages. */
  var ck=I2.filter(function(i){return i.status==='official'}).length;
  B.push({h:1,text:T.name},{p:stamp},{p:'Checked '+ck+' of '+I2.length+' items, '+(I2.length-ck)+' not checked.'});
@@ -41,7 +43,7 @@ function toText(B){return B.map(function(b){if(b.h)return b.text.toUpperCase();i
 /* RFC 4180 */
 function toCsv(B){var t=B.filter(function(b){return b.table})[0];if(!t)return '';var q=function(v){v=String(v==null?'':v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  var rows=[t.table.head].concat(t.table.rows);B.filter(function(b){return b.table}).slice(1).forEach(function(b){rows=rows.concat(b.table.rows)});return rows.map(function(r){return r.map(q).join(',')}).join('\r\n')+'\r\n'}
-function xName(scope){var n=scope.kind==='page'?(PG.find(function(p){return p.id===scope.id})||{}).name:scope.kind==='container'?(cById(scope.id)||{}).name:T.name;return String(n||'export').replace(/[^\w .-]+/g,' ').trim().slice(0,80)||'export'}
+function xName(scope){var n=scope.kind==='selection'?xPickedName(scope.ids):scope.kind==='page'?(PG.find(function(p){return p.id===scope.id})||{}).name:scope.kind==='container'?(cById(scope.id)||{}).name:T.name;return String(n||'export').replace(/[^\w .-]+/g,' ').trim().slice(0,80)||'export'}
 function xSave(scope,fmt){var B=xBlocks(scope),name=xName(scope),data=fmt==='md'?toMd(B):fmt==='html'?toHtml(B,name):toCsv(B);
  if(!data)return Promise.reject(new Error('Nothing to export as a table here.'));
  var C=window.claude;return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){
@@ -55,7 +57,7 @@ function xCopyBox(text,msg){var ta=h('textarea',{rows:14,readonly:true,'aria-lab
   (navigator.clipboard&&navigator.clipboard.writeText?navigator.clipboard.writeText(text).then(function(){return true},function(){return ok}):Promise.resolve(ok)).then(function(done){toast(done?'Copied.':'Select the text and copy it.')})},text:'Copy'}))));setTimeout(function(){ta.focus();ta.select()},50)}
 function exportDialog(scope){
  scope=scope||{kind:'workspace'};
- var what=scope.kind==='workspace'?'the public snapshot of "'+T.name+'" (leaves out .Plan, .Rules, Review and internal pages)':scope.kind==='page'?'the page "'+xName(scope)+'"':'the section "'+xName(scope)+'"';
+ var what=scope.kind==='workspace'?'the public snapshot of "'+T.name+'" (leaves out .Plan, .Rules, Review and internal pages)':scope.kind==='page'?'the page "'+xName(scope)+'"':scope.kind==='selection'?'what you picked: "'+xName(scope)+'"':'the section "'+xName(scope)+'"';
  var b=function(label,fn,primary){return h('button',{class:'btn'+(primary?' primary':''),type:'button',onclick:function(){Promise.resolve().then(fn).catch(handleErr)},text:label})};
  modal('Export',h('div',null,h('p',{text:'Export '+what+'.'}),
   (function(){var pf=typeof userSet==='function'?userSet('exportFmt'):'md';return h('div',{class:'row'},b('Markdown (.md)',function(){return xSave(scope,'md')},pf==='md'),b('Web page (.html)',function(){return xSave(scope,'html')},pf==='html'),b('Table (.csv)',function(){return xSave(scope,'csv')},pf==='csv'))})(),
