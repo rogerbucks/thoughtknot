@@ -24,22 +24,9 @@ function sldLay(pid, id) {
 function sldText(el, nodes) {
   return nodes.map(function (n, i) {
     /* a picture or a sketch inside the element (50i) */
-    if (n.nodeName === 'FIGURE') return sldPic(el, n.firstChild, n.textContent);
+    if (n.nodeName === 'FIGURE') return sldPic(el, n.firstChild, n.lastChild.textContent);
     return { id: el.id, of: el.id + ':' + i, node: n };
   });
-}
-/* a picture as a piece; `say` is what it is called where only words can go, in a file or for Claude */
-function sldPic(el, pic, say) {
-  sldShape(pic);
-  return { id: el.id, of: el.id, pic: true, say: say, node: h('figure', null, pic) };
-}
-/* The styles size a picture by its shape. A slide is white in dark mode too, so its ink keeps its own colours. */
-function sldShape(pic) {
-  var box = (pic.getAttribute('viewBox') || '').split(' '),
-    w = +box[2] || +pic.getAttribute('width') || 3,
-    hh = +box[3] || +pic.getAttribute('height') || 2;
-  pic.classList.remove('inksheet', 'inksmall');
-  pic.style.setProperty('--ar', w / hh);
 }
 function sldEl(e) {
   if (isImg(e)) return sldText(e, [prtImage(e)]);
@@ -60,7 +47,7 @@ function sldEl(e) {
     [h('p', null, h('b', { text: nameCode(e) }), ' ', pill(e.status || 'not checked'))]
       .concat(e.definition ? h('p', { text: e.definition }) : [], more)
       .filter(Boolean),
-  );
+  ).concat(sldDrawn(e));
 }
 /* a table section, one piece for each row */
 function sldRow(cid, e) {

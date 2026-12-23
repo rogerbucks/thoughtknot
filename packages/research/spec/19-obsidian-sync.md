@@ -84,7 +84,8 @@ information added in the app has no such limit.
   link), or a vault read changed it. A read records `obsidian` {at, fields (each field taken from the vault),
   shareOk}. This is the item's provenance, and it stays.
 - **Held back.** An item from Obsidian with no `shareOk` is held. So are its links, notes and comments that point at
-  it, and the sources its note named. They are left out of every route out:
+  it, and the sources its note named. A note with the mark of its own, such as a copy, is held too. They are left out of
+  every route out:
   - moving records to the shared store (Share, in 08): they stay private, and a toast counts them;
   - the shared copy for named people;
   - Export, Send to an app, the share sheet and Copy as text: the export ends with a line that counts them;

@@ -46,11 +46,10 @@ function docMove(id, name, at) {
       return ordMoveOps(at.pg, at.c, id, to.g, to.before);
     });
   };
-  return [
-    h('span', { class: 'tk-docgrip', title: 'Drag to move', 'aria-hidden': 'true' }, icon('grip', 16)),
-    step(-1),
-    step(1),
-  ];
+  return [step(-1), step(1)];
+}
+function docGrip() {
+  return h('span', { class: 'tk-docgrip', title: 'Drag to move', 'aria-hidden': 'true' }, icon('grip', 16));
 }
 function docGroupMove(pg, c, gid, i, n) {
   if (!canChange(T) || n < 3) return null;

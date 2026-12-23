@@ -5,3 +5,4 @@
 - Document and Slides both say how many pen strokes are on the canvas only
 - Claude is told a picture's name, but nothing about one in an Obsidian vault part
 - in dark mode a slide stays white, so its ink stays dark
+- the words of a part, and of what is on a note's own page, are typed in Document where they are read
