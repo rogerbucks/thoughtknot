@@ -5,6 +5,10 @@ The owner's to-do list. Done rows are removed. Last updated 23 December 2026, st
 | Priority | Action | Why it matters | Status |
 | --- | --- | --- | --- |
 | High | Live test topic: fix the review findings (unconfirmed versions stated as fact, no sources, no as-of dates, empty scope) | First full adversarial review found them; the gate is failing | Open (test data only) |
+| High | Fix: pictures and sketches inside a note show in Slides and in Document, wherever they sit in the note (spec/53) | They show only as words there today | Under way (wave 2) |
+| High | Fix: a highlight stays with the text it marks, also when the note opens as a page (spec/14) | The mark loses its meaning without its words | Under way (wave 2) |
+| High | Every view opens, also when data is missing: Timeline, Project plan, Matrix, Decision table, Workflow and Kanban. It draws what it can and lists the rest beside it, to fill in there. Each change saves to the note, with Undo. This replaces the rule that a view shows only when the data fits (spec/38, spec/43) | A view that refuses to open gives no way to add what is missing | The owner approved the plan on 23 December 2026. Under way (wave 2) |
+| High | One note holds text, sketch, highlight and photos together, each in its place. The app makes the container by itself, and opening it as a page shows it bigger and never splits it (spec/47, spec/54) | The owner asked on 23 December 2026 | A mock-up comes first (wave 2) |
 | Medium | Obsidian plugin: a phone layout and bigger text first, then drawings sized to the theme's own font | The owner picked this order on 22 December 2026 | Built and merged. It reaches the owner with the next plugin release (stream S) |
 | Medium | Type a short graph-style syntax to create notes, links and check items. A person uses the syntax they like, for example `a -> b` or `a prefers`. Start from the plain notation that ThoughtKnot already reads (docs/design/semantic-layers.md, wiki/Notation-starter.md). Missing there: `a prefers b` without an arrow, and check items. Deep research first, with new ideas (spec/11) | The owner asked on 23 December 2026 | A future item, after wave 5. Not started |
 | High | One note can sit inside many notes. A tick belongs to the note, deleting a note that holds others removes only the ones held nowhere else, and a table row lives in one table (spec/36) | The owner asked on 23 December 2026 and agreed the three rules | Built, not merged. The owner tries it on a copy before a real workspace is switched (wave 4) |
@@ -26,7 +30,7 @@ The owner asked on 22 December 2026 for the remaining features to be put in sequ
 | Wave | What it holds | Why here |
 | --- | --- | --- |
 | 1. Land what is built | Built | Later waves rest on it |
-| 2. Cards and editing | The next Obsidian plugin release, with the phone layout and drawing sizes. The rest is built | The shared editor and Outline both build on cards |
+| 2. Cards and editing | Pictures in Slides and Document, highlights that stay with their text, views that always open, one container for all the pieces of a note, and the next Obsidian plugin release, with the phone layout and drawing sizes. The rest is built | The shared editor and Outline both build on cards |
 | 3. Finish and quality | A check of methods in the live app, and the filing glide for scratch notes. The rest is built | It barely touches cards, so it runs alongside wave 2 |
 | 4. Connect | One note inside many notes, tables that link to each other, and the rest of the page model. Built: confirmed changes sent to GitHub, a suggested Kanban order, capture from Claude chat, Obsidian sync in place, templates that know what they mean, and copies between workspaces | It needs the finished model |
 | 5. Extras | The owner's choice of which views stay, the live test topic, and the backlog read from each build. The rest is built | Useful, and nothing waits on it |
