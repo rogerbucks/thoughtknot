@@ -1,5 +1,5 @@
 /* ---------- many-record changes check the stored copies (spec/12, integrity rule 3) ----------
- A drag of five notes is one change, built from the copies this page holds. Before its first
+ A drag of five notes is one change, built from this page's copies. Before its first
  write, the stored copies are read. Where one is newer, the step is merged with it field by field, as a single save
  is. When both changed the same field, the whole change is refused, and nothing is written. The undo of each step goes
  back to the stored copy, not to an older one this page held. */
