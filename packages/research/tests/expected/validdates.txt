@@ -1,0 +1,19 @@
+Old price | Not checked, Ended Dec 31, 2020
+Future rule | Not checked, Starts Jan 1, 2999
+Rule in force | Official, Valid Jan 1, 2020 to Dec 31, 2999
+No dates | Not checked
+Claude Old price undefined 2020-12-31 ended
+Claude Future rule 2999-01-01 undefined not yet valid
+Claude Rule in force 2020-01-01 2999-12-31 valid now
+Claude No dates undefined undefined undefined
+link Old price implements No dates: ended
+add REFUSED True from is after true until.
+add REFUSED Write a date as 2026-12-31.
+add added as not checked
+saved 2026-01-01 not checked false
+one date against the other as stored refused: True from is after true until.
+not a date refused: Write a date as 2026-12-31.
+form True from is after true until.
+form saved 2026-03-01 to 2999-02-01
+official after a new date not checked
+errors none

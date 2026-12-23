@@ -22,6 +22,8 @@ var TLP_KEYS = [
   ['asOf', 'As of', 'date'],
   ['start', 'Start', 'date'],
   ['due', 'Due', 'date'],
+  ['validFrom', 'True from', 'date'],
+  ['validTo', 'True until', 'date'],
 ];
 /* the research links of the open workspace: note -> [{rel, way, id, status}] */
 var TLP_REL = { list: null, by: {} };

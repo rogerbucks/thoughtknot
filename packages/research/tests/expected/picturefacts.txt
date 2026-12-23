@@ -1,0 +1,13 @@
+described Sales by region | shown Sales by region
+undo "" ""
+after my words My own words. It says: Sales by region
+twice My own words. It says: Sales by region | The description has these words already.
+note {"name":"Revenue 2025","kind":"term","status":"not checked","by":"claude","props":{"value":4.2},"note":"Read from the picture “Sales chart”: Revenue 2025: 4.2","placed":1}
+note {"name":"Revenue 2025: 5.1","kind":"term","status":"not checked","by":"claude","props":{},"note":"Read from the picture “Sales chart”: Revenue 2025: 5.1","placed":1}
+note {"name":"Ratio 3:1","kind":"term","status":"not checked","by":"claude","props":{},"note":"Read from the picture “Sales chart”: Ratio 3:1","placed":1}
+note {"name":"North","kind":"term","status":"not checked","by":"claude","props":{"value":"strong growth"},"note":"Read from the picture “Sales chart”: North = strong growth","placed":1}
+said 4 notes made from a picture, not checked. Already here: NIST CSF. Undo
+again 4 Every line is a note already.
+undo leaves 0 places left 0
+the finding is still not checked not checked
+errors none
