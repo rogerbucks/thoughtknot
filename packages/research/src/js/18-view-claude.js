@@ -1,38 +1,5 @@
-/* ---------- Ask Claude: autopilot and chat ---------- */
-S.chat=[];S.draft='';S.log=[];S.auto=false;S.stop=false;S.busy=false;
-function logLine(t){S.log.push(t);if(S.logEl){S.logEl.append(h('li',{text:t}));}}
-function freshQs(){return S.db.collection('questions').where('topic','==',T.id).get().then(function(sn){return sn.docs.map(function(d){return Object.assign({},d.data(),{id:d.id})})})}
-function completePass(){
- if(S.auto||!S.sample)return;
- S.auto=true;S.stop=false;S.log=[];if(S.logEl)S.logEl.replaceChildren();render();
- var tot={ans:0,items:0,raised:0};
- function round(n){
-  if(S.stop||n>2)return Promise.resolve();
-  return freshQs().then(function(qs){
-   var open=qs.filter(function(q){return q.state!=='answered'});
-   if(!open.length){logLine('Queue is empty.');return}
-   var todo=open.filter(function(q){return !q.result});
-   logLine('Round '+n+': searching '+todo.length+' question'+(todo.length===1?'':'s')+' (4 at a time).');
-   return pool(todo,4,function(q){if(S.stop)return Promise.resolve();return runQuestion(q).then(function(){logLine('Searched: '+trunc(q.text,70))})}).then(freshQs).then(function(qs2){
-    var jobs=[],openN=qs2.filter(function(q){return q.state!=='answered'}).length;
-    qs2.filter(function(q){return q.state!=='answered'&&q.result}).forEach(function(q){
-     var r=q.result;
-     if(r.items&&r.items.length&&!r.itemsSaved){jobs.push(function(){return saveItems(q).then(function(){tot.items+=r.items.length})})}
-     jobs.push(function(){
-      var nr=Object.assign({},r),adds=[];
-      arr(r.raised).forEach(function(x,i){if(!x.added&&openN<CAP){openN++;adds.push(i)}});
-      var chain=Promise.resolve();
-      adds.forEach(function(i){chain=chain.then(function(){return put('questions',uid(),{topic:T.id,text:r.raised[i].text,why:r.raised[i].why,state:'open',createdAt:now()+i}).then(function(){tot.raised++})})});
-      return chain.then(function(){nr.raised=arr(r.raised).map(function(x,i){return adds.indexOf(i)>=0?Object.assign({},x,{added:true}):x});if(r.itemsSaved)nr.itemsSaved=true;return patch('questions',q.id,{result:nr,state:'answered',fstatus:'not checked'})}).then(function(){tot.ans++;logLine('Answered: '+trunc(q.text,70))});
-     });
-    });
-    return jobs.reduce(function(a,f){return a.then(f)},Promise.resolve());
-   }).then(function(){return round(n+1)});
-  });
- }
- return round(1).then(function(){logLine('Done. '+tot.ans+' answered, '+tot.items+' items saved, '+tot.raised+' new questions added. Everything is "not checked": confirm at the owner\'s source in Master data and Findings.')})
-  .catch(function(e){logLine('Stopped: '+((e&&e.message)||'error'));handleErr(e)}).then(function(){S.auto=false;render()});
-}
+/* ---------- Ask Claude: the chat ---------- */
+S.chat=[];S.draft='';S.busy=false;
 var CHAT_PRE='You are the research assistant inside a research app that follows a strict trust standard. You work on one workspace. Use the tools to read the canvas and to change it: add_question, add_item, add_relationship, add_plan, add_note (a note on the canvas), and research (a live web search that records sources). get_board includes the person\'s own canvas notes and links: treat them as their working thoughts. Rules: never claim anything is official; everything you add is "not checked" or "my link" and the person confirms it at the owner\'s source. Keep the queue at or under '+CAP+' open questions. Name relationships with neutral verbs, never order words. Be brief, plain English, executive level. Use add_decision to propose a choice for the person to make, with options and arguments for and against. Use get_model to read the kinds, verbs and mapping strengths before adding items or links. Use get_standard to check what the research board standard says before advising on structure, labels, review or publishing. When you finish, say in two sentences what you changed and what is still unverified.';
 // Base tools here; other modules add theirs with regTool or change one with editTool (10a).
 function chatTools(){
@@ -65,16 +32,7 @@ function sendChat(text,listEl){
 regView('claude',{label:'Ask Claude',rank:45});
 VIEWS.claude=function(){
  if(!T)return noTopic();
- var root=h('div',{class:'stack'}),open=openQs().length;
- S.logEl=h('ul',{class:'small'});S.log.forEach(function(t){S.logEl.append(h('li',{text:t}))});
- root.append(sec('Complete research with Claude',
-  h('div',{class:'slots',role:'img','aria-label':open+' of '+CAP+' open'},(function(){var a=[];for(var n=0;n<CAP;n++)a.push(h('span',{class:'slot'+(n<open?' f':'')}));return a})()),
-  h('p',{class:'sowhat',text:'One click runs the loop: search every open question, save the items it finds, accept the answers, add the questions they raise. Two rounds at most, within the '+CAP+'-question cap.'}),
-  !S.sample?h('p',{class:'banner',text:'Claude is not available in this view.'}):null,
-  h('div',{class:'row'},h('button',{class:'btn primary',type:'button',disabled:!S.sample||S.auto||!open,onclick:completePass,text:S.auto?'Working\u2026':'Complete a research pass'}),
-   S.auto?h('button',{class:'btn',type:'button',onclick:function(){S.stop=true;logLine('Stopping after the current search.')},text:'Stop'}):null),
-  S.logEl,
-  h('p',{class:'small mute',text:'Nothing becomes official. Every result lands as not checked, with its sources recorded, until you confirm it.'})));
+ var root=h('div',{class:'stack'});
  var list=h('div',{class:'chatlist'});
  S.chat.forEach(function(m){list.append(h('div',{class:'bub '+(m.role==='user'?'u':'a'),text:m.content}))});
  var ta=h('textarea',{id:'chatIn',rows:2,placeholder:'Ask Claude to research, add items, connect them, or plan. For example: "Find the current version and add it to the canvas."'});ta.value=S.draft;
