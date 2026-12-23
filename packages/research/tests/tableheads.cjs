@@ -139,7 +139,8 @@ const fs = require('fs');
     await open('pages-tt1-pp5');
     await say('a table in the words of a note', '.tk-docel .md table, .tk-docel table');
     await p.evaluate(() => scrollTo(0, 0));
-    await p.$eval('.tk-docel[data-id="words"] .tk-docedit', (e) => e.click());
+    // found and pressed in one step: a redraw in between leaves a button that is no longer on the page
+    await p.evaluate(() => document.querySelector('.tk-docel[data-id="words"] .tk-docedit').click());
     await say('typing in that note', '.tk-docel .inl.rich table');
     console.log(
       name + ', typing: the table fits the page',
