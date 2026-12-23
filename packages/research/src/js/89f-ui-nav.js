@@ -24,11 +24,7 @@ var UI = {
   lastPage: '',
 };
 function uiFixes() {
-  return T
-    ? checks().filter(function (c) {
-        return c.block && !c.ok;
-      }).length
-    : 0;
+  return gateCount();
 }
 function uiUnfiled() {
   var n = T && typeof capsWaiting === 'function' ? capsWaiting().length : 0;
@@ -215,6 +211,7 @@ function uiTop() {
   var top = uiEl('tkTop', 'header', { 'aria-label': 'Page' });
   var pg = uiPage(),
     fixes = uiFixes(),
+    wait = gateWait(),
     kids = [];
   if (uiPhone()) {
     kids.push(
@@ -263,7 +260,7 @@ function uiTop() {
     );
     if (pg) kids.push(uiViewBtns(pg));
     kids.push(h('span', { class: 'tk-grow' }));
-    if (fixes && uiShares())
+    if ((fixes || (wait && wait.lasting)) && uiShares())
       kids.push(
         h(
           'button',
@@ -275,7 +272,7 @@ function uiTop() {
               go('review');
             },
           },
-          'Not ready to share \u00b7 ' + fixes + ' to fix',
+          wait ? 'Ready to share? ' + wait.label : 'Not ready to share \u00b7 ' + fixes + ' to fix',
         ),
       );
     if (uiShares()) kids.push(uiShareBtn());
