@@ -26,11 +26,13 @@ cardKind('sketch', {
         !Array.isArray(x.p) ||
         x.p.length % 2 ||
         !x.p.every(num) ||
-        (x.at != null && !num(x.at))
+        (x.at != null && !num(x.at)) ||
+        (x.ig != null && typeof x.ig !== 'string')
       )
         throw IntegrityError('A stroke has an id, a colour, a width, points and a time.');
       cardCheckCue(x.cue);
     });
+    nkCheckOn(b.on);
     if (skPoints(b) > SK.points) throw IntegrityError('That sketch is full. Start another one under it.');
   },
   text: function () {
@@ -347,7 +349,11 @@ function skNew(id, high) {
     var el = note.apply(this, arguments),
       words = el.querySelector('.tk-doctext');
     (Array.isArray(n.body) ? n.body : []).forEach(function (b) {
-      if (b.t === 'sketch' && words) words.append(skPic(b));
+      if (b.t !== 'sketch' || !words) return;
+      var pic = skPic(b);
+      /* a drawing with a place on the note is no larger here than there */
+      if (b.on) pic.style.maxWidth = b.on.w + 'px';
+      words.append(pic);
     });
     return el;
   };

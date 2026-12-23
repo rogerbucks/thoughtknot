@@ -199,7 +199,7 @@ function nnTools(id, R) {
 
 /* ---------- a note without words goes by its first piece ---------- */
 function nnLead(n) {
-  var b = n && !shapeOf(n) && Array.isArray(n.body) ? n.body[0] : null;
+  var b = n && !shapeOf(n) && Array.isArray(n.body) ? n.body.filter(nkLoose)[0] : null;
   if (!b) return '';
   var said = b.t === 'voice' && b.p.length ? b.p[0].x : '',
     name = b.t === 'image' ? b.alt || b.name : b.t === 'file' ? b.name : b.t === 'text' ? mdPlain(b.text) : said;
