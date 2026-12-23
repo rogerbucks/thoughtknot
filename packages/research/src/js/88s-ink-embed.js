@@ -11,26 +11,16 @@ function inkEmbeds(o) {
     f = n && n.type === 'note' && inkMarkedText(n, [o]);
   return f ? { id: n.id, f: f } : null;
 }
-/* waits for the store to send the note back, so the next stroke starts from what this one wrote */
-function inkEmbedSeen(id, text) {
-  var t0 = now();
-  return new Promise(function (ok) {
-    (function look() {
-      var n = recNow('boardels', id);
-      if (!n || n.text === text || now() - t0 > CVM.wait) ok();
-      else setTimeout(look, 30);
-    })();
-  });
-}
 /* Writes the mark. The stroke stays in sight until then. When it can't be written, the stroke is saved as ink. */
 function inkEmbed(o, loose) {
-  var job = INKE.run.then(function () {
-    var m = inkEmbeds(o);
+  /* the mark is worked out from the words as the stroke before left them, or not at all (88x) */
+  var job = INKE.run.then(nkCaughtUp).then(function () {
+    var m = nkPending().length ? null : inkEmbeds(o);
     if (!m) return loose();
     return elRun(function () {
       return [opUpd('boardels', recNow('boardels', m.id), m.f)];
     }, 'Highlight').then(function (log) {
-      return inkEmbedSeen(m.id, m.f.text).then(function () {
+      return nkCaughtUp().then(function () {
         delete INK_WAIT[o.id];
         render();
         return log;

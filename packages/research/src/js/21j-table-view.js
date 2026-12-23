@@ -4,6 +4,7 @@
  row. Up and down arrows move between rows in the same column, and Enter saves and moves down.
  A change saves on leaving the cell, as one step with Undo. */
 function tblInput(tableId, row, col) {
+  if (col.to) return tlCell(tableId, row, col);
   var v = row.cells[col.id],
     label = col.label + ', ' + tblRowName(tableId, row),
     a = { 'aria-label': label, 'data-row': row.id, 'data-col': col.id };
@@ -112,7 +113,7 @@ function tblOpen(id) {
     h(
       'div',
       { class: 'tkTableBox' },
-      h('div', { class: 'tkTableScroll' }, tblGrid(id)),
+      h('div', { class: 'tkTableHost' }, h('div', { class: 'tkTableScroll' }, tblGrid(id))),
       h(
         'div',
         { class: 'frow' },
@@ -138,7 +139,7 @@ function tblOpen(id) {
     ),
   );
 }
-/* The open table follows the store, but never while a cell has the focus, so typing is not lost. */
+/* The open table follows the store, but never while a person is typing in a cell, so no words are lost. */
 function tblSig(id) {
   var t = tblOf(id);
   return JSON.stringify([t && t.table, tblRows(id)]);
@@ -146,10 +147,23 @@ function tblSig(id) {
 var tblRender = render;
 render = function () {
   var r = tblRender.apply(this, arguments),
-    g = dlg.open && dlg.querySelector('table.tktable');
-  if (g && !g.contains(document.activeElement) && g.getAttribute('data-sig') !== tblSig(g.dataset.table)) {
+    g = dlg.open && dlg.querySelector('table.tktable'),
+    at = document.activeElement,
+    typing = g && g.contains(at) && /^(INPUT|SELECT|TEXTAREA)$/.test(at.tagName);
+  if (g && !typing && g.getAttribute('data-sig') !== tblSig(g.dataset.table)) {
     var id = g.dataset.table;
-    if (tblOf(id)) g.replaceWith(tblGrid(id));
+    if (tblOf(id)) {
+      var cell = g.contains(at) && at.closest('.tlCell[data-row]'),
+        next = tblGrid(id);
+      g.replaceWith(next);
+      /* a pressed button was in the old table: the focus goes to the same cell of the new one */
+      if (cell) {
+        var again = next.querySelector(
+          '.tlCell[data-row="' + cell.dataset.row + '"][data-col="' + cell.dataset.col + '"] .tlAdd',
+        );
+        if (again) again.focus();
+      }
+    }
   }
   return r;
 };

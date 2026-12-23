@@ -103,6 +103,7 @@ async function start(b, viewport, touch) {
         by = {
           a: () => document.querySelector('.drag[data-id="a"]>rect').getBoundingClientRect(),
           ink: () => document.querySelector('.drag[data-id="a"] path.ink').getBoundingClientRect(),
+          below: () => document.querySelectorAll('.drag[data-id="a"] path.ink')[1].getBoundingClientRect(),
           alone: () => [...document.querySelectorAll('.note path.ink')].pop().getBoundingClientRect(),
           box: () =>
             [...document.querySelectorAll('.note path.ink')]
@@ -216,6 +217,31 @@ const near = (a, b, n) => Math.abs(a - b) <= n;
     console.log(name, 'rubbed through the middle of the line:', await p.holds());
     await p.undo();
     console.log(name, 'one Undo:', await p.holds());
+    /* two rubs while the network is slow: the second does not bring back what the first took */
+    const pieces = () =>
+      p.evaluate(() => __store.boardels.a.body.filter((x) => x.on).reduce((k, x) => k + x.s.length, 0));
+    const whole = await pieces(),
+      v = await p.frame('below');
+    await p.evaluate(() => {
+      window.__gate = new Promise((ok) => {
+        window.__open = () => {
+          window.__gate = null;
+          ok();
+        };
+      });
+    });
+    for (const k of [0.25, 0.75]) await p.line([v.x + v.w * k, v.y], [v.x + v.w * k, v.y + v.h]);
+    await p.evaluate(() => window.__open());
+    await p
+      .waitForFunction(
+        (n) => __store.boardels.a.body.filter((x) => x.on).reduce((k, x) => k + x.s.length, 0) === n,
+        whole + 2,
+        { timeout: 4000 },
+      )
+      .catch(() => {});
+    await settle(p);
+    console.log(name, 'two quick rubs, pieces more:', (await pieces()) - whole);
+    await p.undo();
     await p.click('#tkPen');
     await p.done();
 
