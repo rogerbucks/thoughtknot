@@ -1,0 +1,5 @@
+- the word Pages in the panel, a second press on the rail, the page list, the phone menu and a link all open every page
+- it opens in the view that was on screen
+- Canvas, Document, Outline, Slides, Graph, Kanban and Timeline each show what every page holds, sub-pages included
+- an edit and a removal in Document change the page they were made on, and Undo puts them back
+- nothing is stored on the stand-in, and a save that names it is refused.

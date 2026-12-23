@@ -1,0 +1,25 @@
+rail again: title All pages | view kept 4
+Open page Shop
+the arrow folds false 0
+the word opens all Pages 4 page
+no add to this page 0
+Canvas Tea | 2 notes | Leaves | In Tea · 1 note | Shop | 1 note | Lost | 1 note
+its pictures Tea is brewed | Water first | Green leaves | Open at nine | Parent is gone
+Document Tea | Leaves | Shop | Lost
+its notes Tea is brewed | Water first | Green leaves | Open at nine | Parent is gone
+no list of sub-pages 0
+Outline Tea | Leaves | Shop | Lost 5
+Slides Tea | Leaves | Shop | Tasks | Lost
+Graph Whole workspace | Tea, Shop, Leaves, Lost | zoom 0
+Kanban 1 Paint the sign
+Timeline true
+moved on its own page Water first | Tea is brewed
+taken off its own page a2 a d e | note kept true
+Undo puts it back
+stored on the stand-in false
+a save on it This shows every page. Open one page to change it.
+a link opens it All pages
+no default to set 0
+phone All pages 4 fits true
+a card opens its page Leaves
+errors []
