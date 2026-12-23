@@ -197,14 +197,14 @@ const LINKS = [
   // drag one dot onto another
   await p.keyboard.press('Escape');
   await settle(p);
-  const mid = async (id) => {
-    await p.locator('[data-k="n:' + id + '"]').scrollIntoViewIfNeeded();
-    const x = await p
-      .locator('[data-k="n:' + id + '"] circle:not(.gr-hit)')
-      .first()
-      .boundingBox();
-    return [x.x + x.width / 2, x.y + x.height / 2];
-  };
+  // in one step on the page: Claude's background check may draw the map again at any moment, with new dots in place
+  const mid = (id) =>
+    p.evaluate((k) => {
+      const dot = document.querySelector('[data-k="n:' + k + '"] circle:not(.gr-hit)');
+      dot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const x = dot.getBoundingClientRect();
+      return [x.x + x.width / 2, x.y + x.height / 2];
+    }, id);
   await p.setViewportSize({ width: 1366, height: 1600 });
   await settle(p);
   const from = await mid('a2'),
