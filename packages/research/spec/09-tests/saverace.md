@@ -1,0 +1,8 @@
+- Two windows that save different fields of a record in the same moment both keep their change
+- when both changed the same field, the other copy stays and the person is told which field
+- a late update from the store causes no new save
+- an edit in the same moment as a Confirm takes the Confirm back, and a Confirm on an older copy is refused
+- two quick saves from one page both stay
+- a record that Undo brings back stays as Undo says
+- a save or a Confirm on a copy that another window replaced in the same moment is checked against that copy
+- a delete waits for the saves before it, so none brings the record back

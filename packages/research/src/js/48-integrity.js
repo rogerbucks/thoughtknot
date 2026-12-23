@@ -50,19 +50,24 @@ function recNow(c,id){var k=KEYOF[c];return k?(S[k]||[]).find(function(x){return
 var OWNW={};
 function ownWrite(c,id,o,from){OWNW[c+'/'+id]={rev:o.rev,at:o.updatedAt,from:from};return o}
 function ownCopy(c,id,cur,held){var w=OWNW[c+'/'+id];return !!w&&w.at!==undefined&&w.rev===cur.rev&&w.at===cur.updatedAt&&w.from<=held}
+/* The stored copy is not the one held: it has a higher rev, or the same rev from another save in the same moment. */
+function copyNewer(cur,base,held){return (cur.rev||0)>held||!!base&&(cur.rev||0)===held&&cur.updatedAt!==undefined&&base.updatedAt!==undefined&&cur.updatedAt!==base.updatedAt}
 /* version check: compare the copy this page holds with the stored one */
 function guardWrite(c,id,o,partial){
  try{validateRec(c,Object.assign({id:id},o),partial)}catch(e){return Promise.reject(e)}
  delete o.id;
  if(!KEYOF[c])return Promise.resolve(o);
  var ex=recNow(c,id),held=ex?(ex.rev||0):0;
- var ref=S.db&&S.db.doc(c+'/'+id);
- if(!ex||!ref||!ref.get){o.rev=held+1;return Promise.resolve(o)}
- return ref.get().then(function(sn){
-  var cur=sn&&sn.exists?(sn.data()||{}):null;
+ /* An earlier save of this record from this page ends first (saveTurn, 48a). A record the page does not hold is new,
+  so nothing is read. A position is the exception: another window can make one with the same id. */
+ var ref=S.db&&S.db.doc(c+'/'+id),wait=TURN.on&&TURN.on.after;
+ if(!ref||!ref.get||(!ex&&!wait&&!OWNW[c+'/'+id]&&!(FIXED_ID[c]&&o.by!=='auto'))){o.rev=held+1;return Promise.resolve(ownWrite(c,id,o,held))}
+ return Promise.resolve(wait).then(function(){return ref.get()}).then(function(sn){
+  var cur=sn&&sn.exists?(sn.data()||{}):null,out=o,from=held;
   if(partial&&!cur)throw IntegrityError('That record was deleted elsewhere.','stale');
-  if(cur&&(cur.rev||0)>held){var own=ownCopy(c,id,cur,held),done=mergeStale(c,ex,cur,o,partial,own);return own?ownWrite(c,id,done,OWNW[c+'/'+id].from):done}
-  o.rev=held+1;return ownWrite(c,id,o,held);
+  if(cur&&copyNewer(cur,ex,held)){var own=ownCopy(c,id,cur,held);out=mergeStale(c,ex||(own?cur:{}),cur,o,partial,own);if(own)from=OWNW[c+'/'+id].from;else from=cur.rev}
+  else o.rev=held+1;
+  RACE.prep[c+'/'+id]=raceNote(c,id,cur||raceNone(c,out),out,partial);return ownWrite(c,id,out,from);
  },function(e){if(e&&e.integrity)throw e;o.rev=held+1;return o});
 }
 /* a save made from an older copy: merge field by field when the two sets of edits don't touch
@@ -74,6 +79,8 @@ function mergeStale(c,base,cur,mine,partial,own){
  var keys={};Object.keys(mine).forEach(function(k){keys[k]=1});if(!partial)Object.keys(base).forEach(function(k){keys[k]=1});
  var changed=Object.keys(keys).filter(function(k){return !META[k]&&((own&&partial)||!same(mine[k],base[k]))});
  var clash=own?[]:changed.filter(function(k){return !same(cur[k],base[k])&&!same(cur[k],mine[k])});
+ /* a Confirm is for the copy the person saw, so it never lands on a newer one with other content */
+ if(!own&&changed.some(function(k){return raceTrust(k,mine[k])})&&raceDiff(base,cur).length){render();throw IntegrityError('It changed since you opened it. You are now seeing the newer copy: check it, then confirm again.','stale')}
  if(clash.length){render();throw IntegrityError('Someone else changed '+clash.join(', ')+' at the same time. You are now seeing their copy: make your change again.','stale')}
  var out;
  if(partial){out={};changed.forEach(function(k){out[k]=mine[k]})}
@@ -136,7 +143,7 @@ function revOps(ops){(ops||[]).forEach(function(op){if(op.set)op.data=revUp(op.s
 function revUndo(op,top){var u=op&&op.undo;if(!u||!u.set)return u;var id=String(u.set).split('/').pop();
  return {set:u.set,data:revUp(u.set,u.data,Math.max((op.data&&op.data.rev)||0,(u.data&&u.data.rev)||0,(top&&top[id])||0))}}
 /* undos of a whole log, in reverse. A restored record also gets past the rev of any step that moved it elsewhere. */
-function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
+function revUndos(log,got){var top={};Object.keys(got||{}).forEach(function(p){if(got[p])top[p.split('/').pop()]=got[p].rev||0});(log||[]).forEach(function(op){var p=op.set||op.upd;if(p&&op.data&&op.data.rev){var id=String(p).split('/').pop();top[id]=Math.max(top[id]||0,op.data.rev)}});
  return (log||[]).slice().reverse().map(function(op){return revUndo(op,top)})}
 /* ---------- Undo never writes over a later change. ---------- */
 /* Each record a change touched must still be as the change left it, or the Undo is refused before anything is written.
@@ -145,16 +152,16 @@ function revUndos(log){var top={};(log||[]).forEach(function(op){var p=op.set||o
 var UNDO_META={rev:1,updatedAt:1,_home:1,id:1};
 function undoSame(a,b){var ks=Object.keys(Object.assign({},a,b));return ks.every(function(k){return UNDO_META[k]||JSON.stringify(a[k])===JSON.stringify(b[k])})}
 function undoCopy(p){var k=KEYOF[p.c];return k?(S[k]||[]).find(function(x){return x.id===p.id&&(x._home||'p')===p.home}):null}
-function undoClash(log){
+function undoClash(log,got){
  var by={},order=[];
  (log||[]).forEach(function(op){var path=op.set||op.upd||op.del,p=binPathParts(path);if(!p||p.c==='bin'||!KEYOF[p.c])return;
   var x=by[path];if(!x){x=by[path]={p:p,before:op.undo&&op.undo.set?op.undo.data:null};x.after=x.before;order.push(path)}
   x.after=op.del?null:op.upd?Object.assign({},x.after,op.data):op.data;x.undo=op.undo});
- var bad=order.map(function(path){var x=by[path],cur=undoCopy(x.p),fwd=x.after,r=(cur&&cur.rev)||0;
+ var bad=order.map(function(path){var x=by[path],cur=got&&path in got?got[path]:undoCopy(x.p),fwd=x.after,r=(cur&&cur.rev)||0;
   if(x.undo&&x.undo.data&&cur&&(x.undo.data.rev||0)>=r)return null;
   if(!fwd)return cur&&r>((x.before&&x.before.rev)||0)?cur:null;
   if(!cur)return x.before?Object.assign({gone:1},x.before):null;
-  return r>(fwd.rev||0)&&!undoSame(bare(cur),fwd)?cur:null}).filter(Boolean)[0];
+  return copyNewer(cur,fwd,fwd.rev||0)&&!undoSame(bare(cur),fwd)?cur:null}).filter(Boolean)[0];
  if(!bad)return null;
  var what=String(bad.name||bad.label||bad.text||'').split('\n')[0].slice(0,60),e=new Error((what?'"'+what+'"':'Something it changed')+(bad.gone?' was deleted since, and Undo would bring it back.':' has changed since, for example by an edit or a Confirm, and Undo would lose that.')+' Nothing was undone.');
  e.clash=true;return e;
@@ -162,7 +169,7 @@ function undoClash(log){
 /* undo of every op, in reverse. Each undo is safe to repeat and safe for steps that never ran.
    Every step is tried even when one fails. The result is how many failed, so a half-undone change keeps its journal. */
 function rollbackOps(ops){var back=revUndos(ops).filter(Boolean),bad=0;
- return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(e){bad++;writeFailed('Undo of a cut-off change',e,true)})}).then(function(){return bad})}
+ return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(){ownUndo(u)}).catch(function(e){bad++;writeFailed('Undo of a cut-off change',e,true)})}).then(function(){return bad})}
 /* Has the page that was making this change gone? False when it may still be at work. In the same browser, this page
  then waits for the lock too, so it looks again the moment the other page closes. */
 function jGone(jid,x){

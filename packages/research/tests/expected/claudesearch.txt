@@ -1,0 +1,10 @@
+every word {"found":2,"shown":2,"match":"every word","results":[{"type":"Item","name":"Cloud logging guide","ref":"D7","kind":"document","status":"official","definition":"How to keep logs.","owner":"Acme","version":"3"},{"type":"Note","name":"Ask about cloud logging costs","id":"n1"}]}
+some words {"found":3,"shown":3,"match":"some of the words, best first","results":[{"type":"Item","name":"Log store","ref":"T7","kind":"term","status":"not checked","note":"A place for cloud records."},{"type":"Note","name":"Ask about cloud logging costs","id":"n1"},{"type":"Item","name":"Cloud logging guide","ref":"D7","kind":"document","status":"official","definition":"How to keep logs.","owner":"Acme","version":"3"}]}
+one type {"found":1,"shown":1,"match":"every word","results":[{"type":"Item","name":"Log store","ref":"T7","kind":"term","status":"not checked","note":"A place for cloud records."}]}
+notes only {"found":1,"shown":1,"match":"every word","results":[{"type":"Note","name":"Ask about cloud logging costs","id":"n1"}]}
+limit {"found":3,"shown":1,"match":"every word","results":[{"type":"Item","name":"Cloud logging guide","ref":"D7","kind":"document","status":"official","definition":"How to keep logs.","owner":"Acme","version":"3"}]}
+nothing {"found":0,"shown":0,"match":"every word","results":[]}
+no words REFUSED Give the words to search for.
+changed nothing true
+the chat is told true
+errors none

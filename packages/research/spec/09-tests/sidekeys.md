@@ -1,0 +1,4 @@
+- Up, Down, Home and End go through Pages and notes, and Left and Right fold, open, go in and go out
+- Typing a name finds it, also with a space in it and far down a long list
+- After a click in the list, the letter keys belong to the canvas again
+- The Navigator has the same keys

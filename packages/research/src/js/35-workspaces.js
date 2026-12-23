@@ -29,6 +29,9 @@ function splitPlan(sel,cross){
  /* main board positions of moved items go too; positions in containers that stay are dropped */
  inTopic('lay',tid).forEach(function(l){if(!moved(l.item)||has('lay',l.id))return;if(!l.container||l.container==='main')add('lay',l);else drop.push({k:'lay',o:l})});
  inTopic('els',tid).forEach(function(e){if(e.type==='link'&&!has('els',e.id)&&(moved(e.from)||moved(e.to))){if(moved(e.from)&&moved(e.to))add('els',e);else drop.push({k:'els',o:e})}});
+ /* a link to a section or a page goes only where that goes */
+ var place=function(id){return byId('cns',id)||byId('pgs',id)},goes=function(id){return moved(id)||has('cns',id)||has('pgs',id)};
+ inTopic('els',tid).forEach(function(e){if(e.type!=='link'||!(place(e.from)||place(e.to)))return;var here=has('els',e.id);if(goes(e.from)&&goes(e.to)){if(!here){add('els',e);drop=drop.filter(function(d){return d.o!==e})}}else if(here||goes(e.from)||goes(e.to)){delete move['els|'+e.id];if(!drop.some(function(d){return d.o===e}))drop.push({k:'els',o:e})}});
  inTopic('cms',tid).forEach(function(cm){if(moved(cm.target)||has('pgs',cm.target)||has('cns',cm.target))add('cms',cm)});
  /* pages that stay stop showing containers that leave */
  inTopic('pgs',tid).forEach(function(p){if(has('pgs',p.id))return;var cs=(p.containers||[]).filter(function(c){return !has('cns',c)});if(cs.length!==(p.containers||[]).length)patches.push({k:'pgs',o:p,f:{containers:cs}})});
@@ -43,7 +46,7 @@ function mergePlan(bid){
 /* ---------- carrying out a plan, with a log for Undo ---------- */
 function runOps(ops,label){
  var was=S.opsLabel;S.opsLabel=label||'workspace change';
- return journaled(label||'workspace change',revOps(ops),runOpsNow).then(function(x){S.opsLabel=was;return x},function(e){S.opsLabel=was;throw e});
+ return opsFresh(revOps(ops)).then(function(){return journaled(label||'workspace change',ops,runOpsNow)}).then(function(log){opsSaved(ops);return log}).then(function(x){S.opsLabel=was;opsEnd(ops);return x},function(e){S.opsLabel=was;opsEnd(ops);throw e});
 }
 function runOpsNow(ops){
  /* ops: {set:path,data,undo:{del:path}|{set:path,data}} and {del:path,undo:{set:path,data}}; written in order, undone in reverse. */
@@ -55,9 +58,12 @@ function runOpsNow(ops){
 /* provenance never blocks or breaks a change */
 function provSafe(op,undo){try{if(typeof provOp==='function')provOp(op,undo)}catch(e){if(window.console)console.warn('provenance',e&&e.message)}}
 function undoOps(log){
+ /* the page's copies first, so a refusal comes at once; then the stored ones, which can be newer */
  var clash=undoClash(log);if(clash)return Promise.reject(clash);
- var back=revUndos(log);
- return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(r){provSafe(u,true);return r})});
+ return undoFresh(log,function(got){
+ clash=undoClash(log,got);if(clash)throw clash;
+ var back=revUndos(log,got);
+ return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).then(function(r){ownUndo(u);provSafe(u,true);return r})})});
 }
 function moveOps(list,fromT,toT,toHome,extra){
  var ops=[],dels=[];

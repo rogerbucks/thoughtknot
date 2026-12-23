@@ -1,0 +1,4 @@
+- The words in a picture become its description, or go after the person's own words, saved or not.
+- The data becomes notes that are not checked, each placed on the canvas and naming its picture.
+- A second value for one label keeps its whole line, and a line that is a note already makes no copy.
+- Undo takes back the description, or the notes with their places.

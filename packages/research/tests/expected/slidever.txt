@@ -1,0 +1,18 @@
+before a: Costs fall by thirty percent. We need the decision by June, and the rest can wait. | b: Staff need training. | i2: Harbour plan Not checkedThe whole plan.
+bar Leave off the slides, Edit, Rename slide, Show another version
+choices Its own words
+to make C-level summary,Slide,Headline,Plain English,First sentence
+after a: Costs fall 30%Decide by June | b: Staff need training. | i2: Harbour plan Not checkedThe whole plan.
+bar Leave off the slides, Edit, Rename slide, Version: C-level summary, Not checked
+used Shown in another version: 1
+page words kept Costs fall by thirty percent.
+file Costs fall 30% / Decide by June / Staff need training. / Harbour plan Not checked / The whole plan.
+edit opens true
+source changed Shown in another version: 1, 1 out of date
+own words a: Costs fall by thirty percent. We need the decision by June, and the rest can wait. More. | b: Staff need training. | i2: Harbour plan Not checkedThe whole plan.
+the version Left off the slides: 1
+undone true
+item a: Costs fall 30%Decide by June | b: Staff need training. | i2: Harbour planThe whole plan.Not checked
+on this page c0
+deleted a: Costs fall by thirty percent. We need the decision by June, and the rest can wait. More. | b: Staff need training. | i2: Harbour planThe whole plan.Not checked
+errors 0

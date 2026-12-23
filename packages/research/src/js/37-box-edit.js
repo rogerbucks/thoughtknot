@@ -116,6 +116,8 @@ function dragHint(e,mode,extra){var el=document.getElementById('draghint');if(!e
 function toastUndo(msg,fn){var t=$('#toast');clearTimeout(toastT);
  t.replaceChildren(h('span',{text:msg}),h('button',{class:'btn small',type:'button',style:'margin-left:10px',onclick:function(){t.textContent='';clearTimeout(toastT);Promise.resolve().then(fn).then(function(){toast('Undone.');render()}).catch(handleErr)},text:'Undo'}));
  toastT=setTimeout(function(){t.textContent=''},9000)}
+/* true while an Undo is on offer. A problem in Claude's own background read must not take its place. */
+function undoOffered(){return !!document.querySelector('#toast button,#tkNoteUndo')}
 /* a copy starts fresh: no id, store, save time or version of the original (named apart from 33's bare,
  which this used to replace for the whole app because both live in one closure) */
 function copyBare(o){var c=Object.assign({},o);delete c.id;delete c.updatedAt;delete c._home;delete c.rev;return c}

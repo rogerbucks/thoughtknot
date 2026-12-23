@@ -1,0 +1,5 @@
+- A note links to a section's card and to a sub-page's card, in both directions, and the link keeps the section or page
+- The line follows the card while it is dragged
+- No such link counts as broken, and Claude reads both names
+- A copy of the page links to its own section and sub-page
+- Deleting the section or the sub-page takes its links, and Undo brings them back

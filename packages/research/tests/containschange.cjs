@@ -1,6 +1,7 @@
 // spec/36 contains change-over. Switching a workspace turns parent fields into contains links with the same places,
 // counts them, and keeps the old fields. Going back keeps each note in its home only. Trying it on a copy switches
-// only the copy. The workspace menu offers the copy, and going back once switched.
+// only the copy, and also keeps the copy's notes with the items. The workspace menu offers the copy, and going back
+// once switched.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded } = require('./pw.cjs');
 const fs = require('fs');
@@ -60,22 +61,31 @@ const fs = require('fs');
     '· flag',
     await p.evaluate(() => __store.topics.t1.ctnLinks),
   );
-  // 5. a trial copy is switched; the workspace is not
+  // 5. a trial copy gets both changes, notes inside many notes and notes kept with items; the workspace gets neither
   const cid = await p.evaluate(() => __chg.copy('t1'));
   const copy = await p.evaluate((cid) => {
     const S = __store,
       t = S.topics[cid],
-      byText = (x) => Object.keys(S.boardels).find((k) => S.boardels[k].topic === cid && S.boardels[k].text === x),
-      text = (ids) => ids.map((k) => S.boardels[k].text).join(',');
+      all = Object.assign({}, S.boardels, S.items),
+      byText = (x) => Object.keys(all).find((k) => all[k].topic === cid && all[k].text === x),
+      text = (ids) => ids.map((k) => all[k].text).join(',');
     return [
       t.name,
       t.ctnLinks,
+      'notes with items ' + t.oneStore,
+      Object.keys(S.boardels).filter((k) => S.boardels[k].topic === cid && S.boardels[k].type === 'note').length +
+        ' notes left among board records',
       text(__parts.kids(byText('Meeting notes'))),
       text(__parts.kids(byText('Book venue'))),
     ].join(' · ');
   }, cid);
   console.log('copy', copy, '· copy links', await links(cid));
-  console.log('workspace untouched', await p.evaluate(() => __store.topics.t1.ctnLinks), '·', await links('t1'));
+  console.log(
+    'workspace untouched',
+    await p.evaluate(() => __store.topics.t1.ctnLinks + ' ' + !!__store.topics.t1.oneStore),
+    '·',
+    await links('t1'),
+  );
   console.log('errors', errs.join(' | ') || 'none');
   await b.close();
 })();

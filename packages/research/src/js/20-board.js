@@ -50,7 +50,8 @@ function placeItems(c){
    The saves land in one burst, and the board is not drawn again for them. */
 var PLQ={list:[],t:0,echo:{}};
 function placeLater(k,rec){if(!S.db)return;PLQ.list.push([k,rec]);PLQ.echo[k]=rec;if(!PLQ.t)PLQ.t=setTimeout(placeFlush)}
-function placeFlush(){var l=PLQ.list,bad=0;PLQ.list=[];PLQ.t=0;
+function placeFlush(){var l=PLQ.list;PLQ.list=[];PLQ.t=0;return placesFree(l).then(function(free){return placeSave(free)})}
+function placeSave(l){var bad=0;
  return Promise.all(l.map(function(x){return put('layout',x[0],x[1]).catch(function(e){bad++;writeFailed('A canvas position',e,bad>1);delete PLQ.echo[x[0]]})}))}
 /* true when a layout update changes nothing on screen: each record is as before, or is a first place this browser saved
    and already shows. Plain loops keep this cheap, since every saved place brings its own update. */
@@ -89,7 +90,7 @@ function boardSvg(c){
  svg.append(s('defs',null,s('marker',{id:'ahb',viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},s('path',{class:'ah',d:'M0 0 L10 5 L0 10 z'}))));
  svg.setAttribute('data-cid',(c&&c.cid)||'main');
  var gl=s('g',null);svg.append(gl);
- groupsIn(c).map(function(gr){return {gr:gr,gb:groupBox(gr,c)}}).filter(function(x){return x.gb}).sort(function(a,b){return b.gb.w*b.gb.h-a.gb.w*a.gb.h}).forEach(function(x){var gr=x.gr,gb=x.gb;if(!gb)return;gl.append(s('g',{class:'grp drag'+(S.sel===gr.id?' sel':''),'data-id':gr.id,transform:'translate('+gb.x+' '+gb.y+')'},s('rect',{x:0,y:0,width:gb.w,height:gb.h,rx:12}),s('text',{x:12,y:20,'font-size':12.5,'font-weight':600},truncPx(gr.label,gb.w-40,12.5,true)),cmBadge(gr.id,gb.w),edgeHandles(gb.w,gb.h,'group')))});
+ groupsIn(c).map(function(gr){return {gr:gr,gb:groupBox(gr,c)}}).filter(function(x){return x.gb}).sort(function(a,b){return b.gb.w*b.gb.h-a.gb.w*a.gb.h}).forEach(function(x){var gr=x.gr,gb=x.gb;if(!gb)return;gl.append(s('g',{class:'grp drag'+(S.sel===gr.id?' sel':''),'data-id':gr.id,transform:'translate('+gb.x+' '+gb.y+')'},s('rect',{x:0,y:0,width:gb.w,height:gb.h,rx:12}),s('text',{x:12,y:20,'font-size':12.5,'font-weight':600},truncPx(grpName(gr),gb.w-40,12.5,true)),cmBadge(gr.id,gb.w),edgeHandles(gb.w,gb.h,'group')))});
  var eg=s('g',null),shown=cullIds(cullBoxes(boxes,c));svg.append(eg);svg.setAttribute('data-shown',shown.boxes.length+'/'+boxes.length);
  R.forEach(function(r){if(!inb[r.from]||!inb[r.to]||!cullEdge(shown,r.from,r.to))return;var a=boxOf(r.from,c),b=boxOf(r.to,c);if(a&&b&&a.kind==='item'&&b.kind==='item')eg.append(edgeEl(a,b,relLabel(r),(r.status==='official'?'':'dash')+cvHeads(r),'r:'+r.id))});
  EL.forEach(function(e){if(e.type!=='link'||!inb[e.from]||!inb[e.to]||!cullEdge(shown,e.from,e.to))return;var a=boxOf(e.from,c),b=boxOf(e.to,c);if(a&&b){var g=edgeEl(a,b,e.label,'dot'+(S.sel==='l:'+e.id?' sel':'')+cvHeads(e),'l:'+e.id);g.addEventListener('click',function(ev){ev.stopPropagation();S.sel='l:'+e.id;render()});g.addEventListener('dblclick',function(ev){ev.stopPropagation();edgeEdit(e.id,c)});g.setAttribute('tabindex','0');g.setAttribute('role','button');g.setAttribute('aria-label','Link'+(e.label?' '+e.label:'')+': press Enter to edit or split');g.addEventListener('keydown',function(ev){if(ev.key==='Enter'){ev.preventDefault();edgeEdit(e.id,c)}});eg.append(g)}});
@@ -182,7 +183,7 @@ function connectForm(a,b,c){
  });
 }
 function boardState(){return {notes:EL.filter(function(e){return e.type==='note'}).map(function(n){return {id:n.id,board:cName(n.container||'main'),by:n.by,text:n.text,becameItems:(n.itemIds||(n.itemId?[n.itemId]:[])).map(function(x){return (itemById(x)||{}).name}).filter(Boolean)}}),
- links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||'',reads:linkWords(l)}})}}
+ links:EL.filter(function(e){return e.type==='link'}).map(function(l){var f=function(id){var it=itemById(id)||cById(id)||pageById(id);if(it)return it.name;var b=boxOf(id,{cid:(EL.find(function(e){return e.id===id})||{}).container||'main',filter:{}});return b?(b.kind==='item'?b.o.name:'note '+id):'?'};return {from:f(l.from),to:f(l.to),label:l.label||'',reads:linkWords(l)}})}}
 var WATCH_PRE='You are watching a research workspace while the person works on it. You see the canvas and what they just changed. Your job: keep up with them. If a note names a document, framework, standard or term, turn it into a master data item with derive_item (it lands as not checked and stays next to their note). Fill version, code and owner only with what the note itself says; leave them blank rather than guess, because a guessed version reads as fact. If a note asks or implies a question worth researching, add it with add_question. If two items they linked should be a relationship, add_relationship. Use add_note only for a short, useful remark placed beside the note it is about. Never move, edit or delete what the person made, and never claim anything is official. Do nothing if nothing useful follows. Reply in one or two plain sentences saying what you did, or "Nothing to add."';
 function watchTools(){
  var base=chatTools().filter(function(t){return ['get_board','add_question','add_relationship'].indexOf(t.name)>=0});
@@ -211,11 +212,11 @@ function watchRun(){
  if(!S.watch||!S.sample||!T)return;
  if(S.wbusy||S.busy||S.auto){queueWatch();return}
  var ev=S.bev.filter(function(e){return e.t>S.wseen});if(!ev.length)return;
- S.wseen=ev[ev.length-1].t;S.wbusy=true;render();
+ S.wseen=ev[ev.length-1].t;ev=heldSteps(ev);if(!ev.length)return;S.wbusy=true;render();
  var prompt=WATCH_PRE+'\nTopic: '+T.name+'.\nBoard: '+boardJson()+'\nWhat the person just did:\n- '+ev.map(function(e){return e.text}).join('\n- ');
  S.sample([{role:'user',content:prompt}],{tools:watchTools(),modelTier:'complex',cache:false}).then(function(res){
   var t=((res&&res.text)||'').trim();S.feed.unshift({t:now(),text:t||'Nothing to add.'});
- }).catch(function(e){S.feed.unshift({t:now(),text:(e&&e.message)||'Claude could not respond.'});handleErr(e)}).then(function(){S.feed=S.feed.slice(0,20);S.wbusy=false;render();if(S.bev.some(function(e){return e.t>S.wseen}))queueWatch()});
+ }).catch(function(e){S.feed.unshift({t:now(),text:(e&&e.message)||'Claude could not respond.'});if(!undoOffered()||(e&&e.code==='not_granted'))handleErr(e)}).then(function(){S.feed=S.feed.slice(0,20);S.wbusy=false;render();if(S.bev.some(function(e){return e.t>S.wseen}))queueWatch()});
 }
 function trackChanges(){
  if(!T)return;
@@ -243,7 +244,7 @@ VIEWS.map=function(){
   !S.sample?h('p',{class:'banner',text:'Claude is not available in this view.'}):!S.watch?h('p',{class:'mute',text:'Paused. Turn on "Claude follows the canvas" to have Claude react to each change.'}):h('p',{class:'small mute',text:S.wbusy?'Reading your latest change\u2026':'Waiting for your next change. Claude reacts about 4 seconds after you stop editing.'}),
   S.feed.length?h('ul',{class:'small'},S.feed.map(function(f){return h('li',null,h('span',{class:'mute',text:new Date(f.t).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' '}),f.text)})):null,
   h('p',{class:'small mute',text:'Claude can add items, questions, relationships and notes. It never moves, edits or deletes what you made, and nothing it adds is official until you confirm it.'})));
- root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link')),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the canvas.'}),
+ root.append(sec('Relationships and mappings',R.length?tbl(['From','Relationship','To','Label','Note',''],R.map(function(r){var a=itemById(r.from),b=itemById(r.to);return h('tr',null,td(a?nameCode(a):'(missing)'),td(relLabel(r),r.why?h('div',{class:'small mute',text:'Why: '+r.why}):null),td(b?nameCode(b):'(missing)'),td(pill(r.status==='official'?'official':'my link'),validPill(r)),td(r.note||''),td(h('div',{class:'acts'},btn('Edit',function(){relForm(r)}),btn('Delete',function(){askConfirm('Delete relationship','Remove this relationship?','Delete',function(){return del('relations',r.id)})},'danger'))))})):h('p',{class:'empty',text:'None yet. Use "Connect two boxes" on the canvas.'}),
   h('p',{class:'small mute',text:'Name each relationship. Do not use words that imply an order unless the source defines one. Your own mappings are "my link" until you confirm them at the owner\'s source.'})));
  return root;
 };

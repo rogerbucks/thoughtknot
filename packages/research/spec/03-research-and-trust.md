@@ -12,6 +12,14 @@ covers: "Trust labels in practice, the research loop and the Ready to share? che
 - **Review**: a hostile reader on the strongest tier reads the whole workspace. It gets the items, relationships, questions, comments, decisions, theses and assumptions, and the backlog. It also gets the links between notes, each end named by the note's own words. It looks in all of these before it calls something missing. A list too long to send is cut, with open and high-priority actions kept first. The review is told how many records were left out.
 - Sources record how they were found (search, confirmed, manual, linked).
 
+### When a fact is true
+
+- An item or a relationship may have a first day, `validFrom`, and a last day, `validTo`. Both are optional ISO 8601 dates, and both days count. They say when the fact itself holds, such as a rule in force. Start and due say when work is planned (spec/38).
+- The forms call them "True from" and "True until". A first day after the last day is refused, whoever saves it.
+- A fact out of its time stays where it is. Master data and the list of relationships mark it "Ended" or "Starts", with the date. Export and Copy report give the dates.
+- Changing either date on an official item makes it not checked again, like its version or source.
+- Tables and lists can read both dates (spec/55).
+
 ## 9. Ready to share?
 
 The checks a workspace passes before it is shared. The Check page gives the answer and what is left to do (spec/58). Overview lists every check under this name.

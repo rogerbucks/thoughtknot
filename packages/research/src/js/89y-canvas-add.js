@@ -54,7 +54,7 @@ uiNewNote = function (c, x, y, from, shape) {
       x: Math.round(x - (shape ? SHAPES[shape][1] : TW) / 2),
       y: Math.round(y - 20),
     }),
-    link = from ? Object.assign({}, base, { type: 'link', from: from, to: id, label: '' }) : null,
+    link = from ? Object.assign({}, base, { type: 'link', from: cdlEnd(from), to: id, label: '' }) : null,
     home = homeOf('boardels', id, rec);
   if (shape) rec.shape = shape;
   CVA.own[id] = {

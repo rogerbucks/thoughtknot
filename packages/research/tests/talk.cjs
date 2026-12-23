@@ -65,7 +65,9 @@ const fs = require('fs');
       return JSON.stringify(rest);
     });
   const states = () => p.evaluate(() => __store.reviews.r1.findings.map((f) => f.state).join());
-  const last = () => p.evaluate(() => __calls[__calls.length - 1]);
+  // the newest call that is not the canvas watch, which comes by itself 4 s after a change
+  const last = () =>
+    p.evaluate(() => __calls.filter((c) => !/You are watching/.test(JSON.stringify(c.msgs))).slice(-1)[0]);
   const say = async (t) => {
     await p.fill('#tkTalkQ', t);
     await p.click('#tkTalkSend');
