@@ -1,0 +1,9 @@
+/* The keyboard's box on a canvas (89zzyw) */
+body.ui2 svg.board .drag:focus {
+  outline: none;
+}
+body.ui2 svg.board .drag:focus-visible {
+  outline: 3px solid var(--tk-accent);
+  outline-offset: 4px;
+  border-radius: 8px;
+}

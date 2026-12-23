@@ -1,0 +1,26 @@
+the canvas has one stop for its boxes a
+Tab reaches the line of a picture: l:l1 = Link shows: press Enter to edit or split
+Tab reaches a box: a = Note: First
+right: b = Note: Right of first
+right again: i1 = Framework: NIST CSF
+Home: a = Note: First
+down: c = Note: Below first
+right: pic = Picture: Chart
+End, which was off the screen: far = Note: Far down
+it is in view true
+next to last, by PageUp: pic = Picture: Chart
+Space picks: a = Note: First, picked
+the arrow keys move it now: a = Note: First, picked · 40,88
+Tab goes to its actions: Edit
+the next one: Note colour
+Escape goes back to the note: a = Note: First, picked
+Escape lets it go: a = Note: First
+Shift+Space adds one by one: c = Note: Below first, picked
+picked a,c
+Tab goes to the bar for several: New page with these
+Enter opens the note to edit Right of first
+then the keyboard is back on it: b = Note: Right of first
+L, then Enter on the first: b = Note: Right of first, linking from here
+the link made b to pic
+after a click, Space picks nothing 0
+errors 0

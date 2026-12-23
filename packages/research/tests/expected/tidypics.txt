@@ -4,4 +4,4 @@ after: boxes that cover others none
 both pictures moved true
 the linked picture is just under its note true
 Undo puts everything back true
-errors 0 
+errors 0

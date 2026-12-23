@@ -1,0 +1,5 @@
+- Tab reaches one box, and the arrow keys, Home, End, Page Down and Page Up go from box to box and bring it into view
+- Space picks, the arrow keys then move it, Tab goes to its actions, and Escape goes back and lets it go
+- Shift+Space picks several, Enter edits, and L links two boxes
+- After each redraw, menu and form the keyboard is back on its box
+- After a click, Space picks nothing

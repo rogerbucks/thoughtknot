@@ -201,8 +201,9 @@ function cvBars(d, svg, c) {
   });
   d.ids = ids;
   /* an end moves with the drag when it is one of the boxes, or a group that holds one */
-  var end = function (id) {
-    var g = !ids[id] && grpById(id);
+  var end = function (at) {
+    var id = cdlDrawn(at, c),
+      g = !ids[id] && grpById(id);
     return {
       id: id,
       box: boxOf(id, c),

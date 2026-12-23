@@ -10,7 +10,8 @@ what the right button does, and what a held main button does.
 
 ## Standards that apply
 
-- WCAG 2.2, 2.1.1 Keyboard, and 2.5.7 Dragging Movements: arrow keys move what is picked.
+- WCAG 2.2, 2.1.1 Keyboard: every box and line can be reached, picked, moved, linked and opened with keys.
+- WCAG 2.2, 2.5.7 Dragging Movements: Size and place ([05](05-board.md)) moves and resizes with no drag.
 - WCAG 2.2, 2.5.8 Target Size (Minimum): the sign's buttons are at least 44 by 44 pixels.
 - Platform shortcuts (Apple Human Interface Guidelines, Windows): Select all, Delete, Escape, Undo and Redo. Exceptions:
   none.
@@ -84,6 +85,27 @@ on a computer. With only pictures or frames picked, Remove reads Delete.
 - **Summarise** makes one note beside them. It is by Claude, linked to each source, and not checked. The rules for
   derived notes and for held content apply (spec 29).
 - **Group** makes the group first and opens its name for typing.
+
+## By keyboard
+
+- **Tab goes to one box,** the one the keyboard was on last, or else the first. A canvas with many boxes is one stop.
+  Lines and the cards of sections and sub-pages are stops of their own.
+- **The arrow keys go to the closest box in that direction.** Page Down and Page Up go to the next and the one before, in
+  reading order, and Home and End to the first and the last. The canvas scrolls to keep the box in view.
+- **Space picks the box,** and Shift+Space adds it to what is picked. The arrow keys then move what is picked. Escape
+  lets it go. Space held after a click still moves the canvas.
+- **Enter opens or edits,** as a double-click does.
+- **Tab from a picked box goes to its actions.** The arrow keys go from one to the next, and Escape goes back to the box.
+- **Linking:** press L, then Enter on each of the two, or use Link in the actions. The arrow keys go to the second one.
+- After a redraw, a form or a menu, the keyboard is back on the box it was on.
+
+## Links to sections and sub-pages
+
+- **A card can be linked** to a note, an item, a picture or another card, in every way a note can. The line follows the
+  card.
+- **The link keeps the section or the page itself,** not its card. It shows on every canvas where both ends show.
+- Deleting the section or the page takes its links along, and Undo brings them back. A copy of a page links to the
+  copies of its sections and sub-pages. Moving to another workspace takes a link along only when both ends go.
 
 ## Getting around
 
