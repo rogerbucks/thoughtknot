@@ -132,6 +132,29 @@ function sptGuides(face, gx, gy) {
   if (gy) face.append(h('div', { class: 'sld-gl', style: 'top:' + gy.at + 'px' }));
 }
 
+/* ---------- a press is never lost ----------
+   A save or a synced change draws the slide again. In the middle of a press that would replace the button, and the
+   press would do nothing. So the drawing waits until the press ends. */
+function sptHold(e) {
+  if (S.dragging || !e.target.closest || !e.target.closest('.slides :is(button,.slide)')) return;
+  S.dragging = true;
+  S.missed = false;
+  var ends = ['pointerup', 'pointercancel', 'contextmenu', 'blur'],
+    end = function (ev) {
+      /* a button that loses the focus says so too; only leaving the window counts */
+      if (ev.type === 'blur' && ev.target !== window) return;
+      ends.forEach(function (t) {
+        window.removeEventListener(t, end, true);
+      });
+      S.dragging = false;
+      if (S.missed) render();
+    };
+  ends.forEach(function (t) {
+    window.addEventListener(t, end, true);
+  });
+}
+document.addEventListener('pointerdown', sptHold, true);
+
 /* ---------- the drag ---------- */
 function sptHit(face, target) {
   var box = face.sptBoxes.find(function (b) {

@@ -1,5 +1,5 @@
 // The PowerPoint file has the slides as they are on the screen: places, layouts, theme and motion.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 /* the parts of a file packed without compression */
 const unzip = (buf) => {
@@ -200,7 +200,7 @@ const unzip = (buf) => {
     await p.click('.sld-strip .sld-thumb:nth-child(' + n + ') .sld-open');
     await p.waitForSelector('.sld-strip .sld-thumb.on:nth-child(' + n + ')');
     await settle(p);
-    const seen = await p.$eval('.slides .big .slide', (face) => {
+    const seen = await read(p, '.slides .big .slide', (face) => {
       const f = face.getBoundingClientRect(),
         k = f.width / 1280;
       return [...face.querySelectorAll('h3,.sld-cell,.sld-text>.sld-el>p')]

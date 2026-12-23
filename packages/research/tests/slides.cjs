@@ -1,5 +1,5 @@
 // Slides: a page cut into slides that fit the screen, and the cuts a person moves.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -177,7 +177,7 @@ const fs = require('fs');
   await settle(p);
   console.log(
     'full screen covers the app',
-    await p.$eval('.slides.show', (e) => e.getBoundingClientRect().width === innerWidth),
+    await read(p, '.slides.show', (e) => e.getBoundingClientRect().width === innerWidth),
   );
   await p.keyboard.press('Escape');
   await p.waitForSelector('.slides:not(.show)');
