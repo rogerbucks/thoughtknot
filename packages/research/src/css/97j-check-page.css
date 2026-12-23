@@ -1,0 +1,75 @@
+/* The Check page: the answer at the top, then one card at a time with what is linked to it (spec/58) */
+.ck-top{display:flex;flex-direction:column;gap:16px;padding:20px 24px}
+.ck-verdict{display:flex;align-items:center;gap:12px}
+.ck-verdict h2{font-size:24px;line-height:1.3;margin:0}
+.ck-verdict p{margin:0;overflow-wrap:anywhere}
+.ck-badge{flex:none;width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--neu);color:var(--mute)}
+.ck-badge.todo{background:var(--todobg);color:var(--todo)}
+.ck-badge.ok{background:var(--okbg);color:var(--ok)}
+.ck-badge .tk-ic,.ck-dot .tk-ic,.ck-arrow .tk-ic{color:inherit;stroke:currentColor}
+.ck-steps{display:flex;align-items:flex-start}
+.ck-step{position:relative;flex:1 1 0;min-width:0;min-height:44px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;background:none;border:0;border-radius:8px;color:var(--ink);font:inherit;text-align:center;line-height:1.3;cursor:pointer}
+.ck-step[disabled]{cursor:default}
+/* the line from one step to the next */
+.ck-step+.ck-step::before{content:"";position:absolute;top:19px;left:-15%;width:30%;height:2px;background:var(--line)}
+.ck-dot{box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:2px solid var(--mute);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--mute);background:var(--panel)}
+.ck-step.here .ck-dot{background:var(--accent);border-color:var(--accent);color:var(--bg);box-shadow:0 0 0 3px var(--linkbg)}
+.ck-step.done .ck-dot{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.ck-deck{display:flex;align-items:center;gap:16px}
+.ck-card{flex:1 1 0;min-width:0;min-height:400px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px;padding:24px 32px 32px;border-radius:16px;box-shadow:0 2px 10px rgba(20,20,40,.07);touch-action:pan-y;overflow-wrap:anywhere}
+.ck-card:focus{outline:none}
+.ck-card:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.ck-card p,.ck-card h4{margin:0}
+.ck-card h4{font-size:14px;margin-bottom:4px}
+.ck-head{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:-12px;font-size:14px;font-weight:600}
+.ck-head>b{color:var(--link)}
+.ck-edit{display:flex;align-items:center;gap:6px;min-height:44px;color:var(--link)}
+.ck-bar{height:6px;border-radius:3px;background:var(--neu);overflow:hidden}
+.ck-bar>div{height:6px;border-radius:3px;background:var(--accent)}
+.ck-card .ck-title{margin:0;font-size:24px;line-height:1.3;text-wrap:balance}
+.ck-title button{font:inherit;color:inherit;text-align:left;background:none;border:0;padding:0;cursor:text;overflow-wrap:anywhere}
+.ck-says{font-size:16px;line-height:1.5}
+.ck-facts{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;font-size:16px;line-height:1.5}
+.ck-facts dt{color:var(--mute)}
+.ck-facts dd{margin:0}
+.ck-note{padding:10px 14px;border-radius:10px;background:var(--todobg);color:var(--ink);font-size:15px;line-height:1.5}
+.ck-acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ck-acts .btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 16px;font-size:14px;font-weight:600;text-decoration:none;color:var(--ink)}
+.ck-acts .btn.primary{color:var(--bg)}
+.ck-acts .btn.ghost{color:var(--link);padding:8px 10px}
+.ck-acts .ctx-say summary{min-height:44px;display:flex;align-items:center}
+.ck-form{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.ck-field{grid-column:1/-1;display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:600}
+.ck-field.half{grid-column:auto}
+.ck-field :is(textarea,input){box-sizing:border-box;width:100%;min-height:44px;font:400 16px/1.4 var(--body);color:var(--ink);border-color:var(--mute)}
+.ck-also{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 20px}
+.ck-also li{display:flex;align-items:flex-start;gap:8px}
+.ck-also .tk-ic{flex:none;margin-top:2px;color:var(--ok);stroke:currentColor}
+.ck-arrow{flex:none;width:52px;height:52px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.ck-arrow[disabled]{opacity:.35;cursor:default}
+/* what is linked to the card */
+.ck-rel{display:flex;flex-direction:column;gap:14px;flex:none;width:204px;max-height:480px;overflow:auto;padding:4px;box-sizing:border-box}
+.ck-rel.left{margin-right:-16px;padding-right:0}
+.ck-rel.right{margin-left:-16px;padding-left:0}
+.ck-rel.row{flex-direction:row;flex-wrap:nowrap;width:auto;gap:8px;touch-action:pan-x pan-y}
+.ck-chip{position:relative;flex:none;box-sizing:border-box;min-height:44px;display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px;text-align:left;font:inherit;font-size:14px;line-height:1.3;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:12px;cursor:pointer;overflow-wrap:anywhere}
+.ck-chip[aria-pressed=true]{border-color:var(--link);box-shadow:inset 0 0 0 1px var(--link)}
+.ck-verb{font-size:13px;color:var(--mute)}
+.ck-rel.left .ck-chip{margin-right:24px}
+.ck-rel.right .ck-chip{margin-left:24px}
+.ck-rel.left .ck-chip::after,.ck-rel.right .ck-chip::after{content:"";position:absolute;top:50%;width:24px;height:2px;background:var(--mute)}
+.ck-rel.left .ck-chip::after{left:100%}
+.ck-rel.right .ck-chip::after{right:100%}
+.ck-rel.row .ck-chip{width:156px}
+body.tk-phone .ck-top{padding:12px 14px;gap:10px}
+body.tk-phone .ck-verdict h2{font-size:19px}
+body.tk-phone .ck-deck{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+body.tk-phone .ck-card{grid-column:1/-1;grid-row:1;min-height:340px;padding:12px 16px 16px;gap:14px}
+body.tk-phone .ck-card .ck-title{font-size:21px}
+/* the arrows stay in reach above the bar at the bottom, however long the card is */
+body.tk-phone .ck-arrow{grid-row:2;position:sticky;bottom:80px;z-index:1;box-shadow:0 2px 10px rgba(20,20,40,.12)}
+body.tk-phone .ck-arrow[disabled]{visibility:hidden}
+body.tk-phone .ck-field.half{grid-column:1/-1}
+body.tk-phone .ck-arrow:last-child{justify-self:end}
+body.tk-phone .ck-acts .btn:not(.ghost){flex:1 1 auto}
+body.tk-phone .ck-acts .btn.ghost{margin:0 auto}

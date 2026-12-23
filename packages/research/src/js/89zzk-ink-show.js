@@ -80,7 +80,7 @@ function inkShow() {
     sh.host.append(old);
   }
   var o = INKV.origin || sh.host.getBoundingClientRect(),
-    high = Math.max(sh.host.offsetHeight, INKV.pic ? 0 : window.innerHeight - Math.max(0, o.top) - 80),
+    high = Math.max(sh.host.getBoundingClientRect().height, INKV.pic ? 0 : window.innerHeight - Math.max(0, o.top) - 80),
     svg = s('svg', {
       class: 'inksheet',
       width: Math.round(o.width),

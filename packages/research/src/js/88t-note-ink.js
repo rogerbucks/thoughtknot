@@ -51,16 +51,30 @@ function nkWord(words, on) {
 
 /* ---------- the room a note takes ---------- */
 /* {bare, l, t, w, h, end, words, list}, or null for a note with no drawing in its place. The words begin at l, t in the
-   box. end: where they end. list: each drawing with its frame. bare: it has no words. */
+   box. end: where they end. list: each drawing with its frame, and pics: each picture. bare: it has no words. */
 function nkRoom(n) {
   if (!n || !Array.isArray(n.body) || !n.body.length) return null;
   var m = NK.seen.get(n);
   if (m === undefined) NK.seen.set(n, (m = nkMeasure(n)));
   return m;
 }
+/* where each drawing is, among these words that end at `end` */
+function nkFrames(placed, words, end) {
+  return placed.map(function (b) {
+    var on = b.on,
+      k = on.q != null && nkWord(words, on);
+    return {
+      b: b,
+      x: k ? k.x + on.dx : on.x,
+      y: k ? k.y + on.dy : on.b ? end + on.y : on.y,
+      w: on.w,
+      h: on.w * nkTall(b),
+    };
+  });
+}
 function nkMeasure(n) {
   var placed = n.body.filter(function (b) {
-    return b.t === 'sketch' && b.on;
+    return (b.t === 'sketch' || b.t === 'image') && b.on;
   });
   if (!placed.length || shapeOf(n)) return null;
   var bare = !nkSays(n),
@@ -72,16 +86,14 @@ function nkMeasure(n) {
     y0 = x0,
     x1 = W,
     y1 = H,
-    list = placed.map(function (b) {
-      var on = b.on,
-        k = on.q != null && nkWord(words, on),
-        f = { b: b, x: k ? k.x + on.dx : on.x, y: k ? k.y + on.dy : on.b ? end + on.y : on.y, w: on.w, h: on.w * b.h };
-      x0 = Math.min(x0, f.x);
-      y0 = Math.min(y0, f.y);
-      x1 = Math.max(x1, f.x + f.w);
-      y1 = Math.max(y1, f.y + f.h);
-      return f;
-    });
+    list = nkFrames(placed, words, end);
+  list.forEach(function (f) {
+    x0 = Math.min(x0, f.x);
+    y0 = Math.min(y0, f.y);
+    x1 = Math.max(x1, f.x + f.w);
+    /* a picture under words keeps clear of the edge */
+    y1 = Math.max(y1, f.y + f.h + (bare || f.b.t !== 'image' ? 0 : 8));
+  });
   return {
     bare: bare,
     l: Math.round(-x0),
@@ -92,7 +104,12 @@ function nkMeasure(n) {
     H: H,
     end: end,
     words: words,
-    list: list,
+    list: list.filter(function (f) {
+      return f.b.t === 'sketch';
+    }),
+    pics: list.filter(function (f) {
+      return f.b.t === 'image';
+    }),
   };
 }
 /* What a resize changes in a note with ink. A drawing alone grows and shrinks; words get more or less room. */

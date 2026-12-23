@@ -36,31 +36,32 @@ function skTools(w) {
         },
       });
     };
-  return [
-    pick('pen', 'Pen', 'pen'),
-    pick('highlighter', 'Highlighter', 'hl'),
-    pick('eraser', 'Eraser', 'eraser'),
-  ].concat(SK.tool === 'eraser' ? [] : UI_COLS[kind].quick.map(dot), [
-    ibtn({
-      icon: 'undo',
-      label: 'Undo in this sketch',
-      onclick: function () {
-        skUndo(w);
-      },
-    }),
-    tbtn('Taller', 'secondary', function () {
-      var high = Math.min(10, Math.round((w.b.h + 0.25) * 100) / 100);
-      if (PZ.draft && PZ.draft.id === w.b.id) PZ.draft.h = high;
-      else pzSet(w.id, w.b.id, { h: high }).catch(handleErr);
-      w.b = Object.assign({}, w.b, { h: high });
-      skDraw(w);
-    }),
-    tbtn('Done', 'primary', function () {
-      SK.open = '';
-      skDraw(w);
-      w.bar.querySelector('button').focus();
-    }),
-  ]);
+  return [pick('pen', 'Pen', 'pen'), pick('highlighter', 'Highlighter', 'hl'), pick('eraser', 'Eraser', 'eraser')]
+    .concat(SK.tool === 'eraser' ? [] : UI_COLS[kind].quick.map(dot), [
+      ibtn({
+        icon: 'undo',
+        label: w.face ? 'Undo the last stroke' : 'Undo in this sketch',
+        onclick: function () {
+          skUndo(w);
+        },
+      }),
+      w.face
+        ? null
+        : tbtn('Taller', 'secondary', function () {
+            var high = Math.min(10, Math.round((w.b.h + 0.25) * 100) / 100);
+            if (PZ.draft && PZ.draft.id === w.b.id) PZ.draft.h = high;
+            else pzSet(w.id, w.b.id, { h: high }).catch(handleErr);
+            w.b = Object.assign({}, w.b, { h: high });
+            skDraw(w);
+          }),
+      tbtn('Done', 'primary', function () {
+        SK.open = '';
+        skDraw(w);
+        if (w.face) NP.words.R.ed.focus();
+        else w.bar.querySelector('button').focus();
+      }),
+    ])
+    .filter(Boolean);
 }
 /* the sketch as a picture on white paper, for Claude to look at */
 function skCanvas(b, wide) {
