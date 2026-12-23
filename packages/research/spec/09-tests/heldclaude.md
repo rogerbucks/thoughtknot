@@ -1,0 +1,5 @@
+- No reading tool returns an item held back from Obsidian, nor its links, notes, comments or source.
+- Its name is masked where another note says it.
+- A new item still gets a reference number of its own.
+- The review and Ask Claude in Search send none of it, while a person's exact search still finds it.
+- Once the owner clears it, Claude finds it.

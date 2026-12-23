@@ -24,7 +24,7 @@ var SCHEMA='{"finding":"plain English, at most 60 words","owner":"who publishes 
 function runQuestion(q){
  if(!S.sample)return Promise.resolve();
  S.running[q.id]=1;render();
- var names=I.map(function(i){return i.name}).slice(0,60).join('; ');
+ var names=I.filter(function(i){return !shareBlocked(i)}).map(function(i){return i.name}).slice(0,60).join('; ');
  var p='You research for a trusted workspace. Workspace: '+T.name+'. Scope: '+((T.w5&&T.w5.what)||'')+'. Audience: '+((T.w5&&T.w5.who)||'')+'.\nQuestion: '+q.text+'\nWhy it matters: '+(q.why||'')+'\nPrefer the owner\'s own source (standards body, regulator, vendor) over secondary articles. State only what search results support. Name versions and dates. Say what you could not confirm. Never call anything official: a person will verify it. Already on the canvas: '+names+'.\nReturn ONLY JSON in this shape: '+SCHEMA+'. Give at most 4 items and 3 newQuestions.';
  return ask(p,{webSearch:true,modelTier:'default',cache:false}).then(function(r){
   var res=normResult(r.data,r.res);

@@ -43,6 +43,16 @@ const fs = require('fs');
       const a = el.getAnimations ? el.getAnimations().length : 0;
       return a > 0 || el.classList.contains('gliding');
     }, sel);
+  // A glide lasts 0.4 s, which a busy machine can spend before the test looks. So the page keeps each start it sees.
+  await p.evaluate(() => {
+    window.__glides = [];
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function () {
+      __glides.push(this.getAttribute('data-id'));
+      return animate.apply(this, arguments);
+    };
+  });
+  const glided = (id) => p.evaluate((i) => __glides.splice(0).includes(i), id);
   const note = (sel) =>
     p.evaluate((s) => {
       const n = document.querySelector(s + ' .stagenote');
@@ -54,7 +64,7 @@ const fs = require('fs');
   await p.click('.kcard[data-id="pl1"] button:text-is("\u2192")');
   await p.waitForFunction(() => __store.plans.pl1.stage === 'Next');
   await p.waitForSelector('.kcol[data-stage="Next"] .kcard[data-id="pl1"]');
-  console.log('button: glides', await moving('.kcard[data-id="pl1"]'), 'note', await note('.kcard[data-id="pl1"]'));
+  console.log('button: glides', await glided('pl1'), 'note', await note('.kcard[data-id="pl1"]'));
   console.log('said', await said());
   // the card that did not change stage does not move
   console.log('other card glides', await moving('.kcard[data-id="pl2"]'));
@@ -67,7 +77,7 @@ const fs = require('fs');
     __emit('plans');
   });
   await p.waitForSelector('.kcol[data-stage="Done"] .kcard[data-id="pl1"]');
-  console.log('remote: glides', await moving('.kcard[data-id="pl1"]'), 'note', await note('.kcard[data-id="pl1"]'));
+  console.log('remote: glides', await glided('pl1'), 'note', await note('.kcard[data-id="pl1"]'));
   await settle(p);
 
   // 3. A redraw with no change of stage moves nothing.

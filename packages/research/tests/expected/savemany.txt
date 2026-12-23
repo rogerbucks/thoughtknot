@@ -1,0 +1,10 @@
+other field changed elsewhere: saved | n1 Edited there 50 rev 9, n2 Note n2 60 rev 4, n3 Note n3 1 rev 3
+its Undo keeps that edit: n1 Edited there 1 rev 10, n2 Note n2 1 rev 5, n3 Note n3 1 rev 3
+same field changed elsewhere: refused: Someone else changed x at the same time. You are now seeing their copy: make your change again. | n1 Note n1 900 rev 8, n2 Note n2 1 rev 3, n3 Note n3 1 rev 3
+deleted after an edit elsewhere: saved | in the bin: Edited there
+two quick drags: saved saved | n1 Note n1 70 rev 5, n2 Note n2 70 rev 5, n3 Note n3 1 rev 3
+Undo over an edit not seen yet: "Edited there" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone. | Edited there
+words, then a move, then Undo: New words 1
+a place moved by hand elsewhere stays: 777
+settings: dark wide underline
+errors none
