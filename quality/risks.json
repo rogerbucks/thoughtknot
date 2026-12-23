@@ -5904,6 +5904,43 @@
       "prevented_by": [
         "test/author-ban-one-check.test.js"
       ]
+    },
+    {
+      "id": "SEC-39",
+      "role": "Security alert",
+      "area": "security",
+      "title": "An override pinned minimatch to a version that a security advisory names",
+      "risk": "The package.json override held every minimatch 11 copy at exactly 11.0.9. Advisory GHSA-3924-r96c-gp9w names 11.0.6 to 11.0.9, so the override itself kept the flaw in the lock file. A proto key could skip the weighting of the shared matcher cache.",
+      "evidence": [
+        "package.json",
+        "package-lock.json"
+      ],
+      "likelihood": "low",
+      "impact": "low",
+      "decision": "fix-now",
+      "fix": "Take minimatch 11.0.22 or later through a range override, and refuse any override pinned to one version, bar the listed ones.",
+      "check": "test/override-pins.test.js reads package.json for an exact override and for the fixed minimatch range.",
+      "paths": [
+        "package.json",
+        "package-lock.json",
+        "scripts/override-pins.mjs"
+      ],
+      "effort": "hours",
+      "raised": "2026-12-23",
+      "reviewed": {
+        "date": "2026-12-23",
+        "commit": "fe76ab1ab"
+      },
+      "status": "done",
+      "done_in": "pending",
+      "alerts": [
+        "dependabot/17",
+        "npm/GHSA-3924-r96c-gp9w"
+      ],
+      "prevented_by": [
+        "test/override-pins.test.js",
+        "scripts/override-pins.mjs"
+      ]
     }
   ]
 }
