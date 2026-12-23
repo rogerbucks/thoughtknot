@@ -1,5 +1,6 @@
 // spec/36 an arrow shows wherever both of its notes show. Drawn on one board, it shows on another board that holds
-// both notes, and in that board's export. It hides on a board that holds only one of them.
+// both notes, and in that board's export. A copied board's second record of it is written once. It hides on a board
+// that holds only one of them.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
@@ -61,6 +62,14 @@ const fs = require('fs');
   console.log('on Later, which holds one', await on('p3', 'bc3'));
   console.log('end on Plan', await p.evaluate(() => [__arr.on('food', 'bc2'), __arr.on('food', 'bc3')].join(' ')));
   console.log('in the exports', await p.evaluate(() => ['bc1', 'bc2', 'bc3'].map(__arr.out).join(' ')));
+  // a copied board holds a second record of the same arrow; each export still writes it once
+  await p.evaluate(() => {
+    __store.boardels.lk2 = { ...__store.boardels.lk, container: 'bc2' };
+    __emit('boardels');
+  });
+  await p.waitForFunction(() => __store.boardels.lk2);
+  await settle(p);
+  console.log('with a copy of the arrow', await p.evaluate(() => ['bc1', 'bc2', 'bc3'].map(__arr.out).join(' ')));
   console.log('errors', errs.join(' | ') || 'none');
   await b.close();
 })();
