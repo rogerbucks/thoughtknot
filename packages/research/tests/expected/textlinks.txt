@@ -1,0 +1,31 @@
+nothing typed, nothing to add true
+preview: Makes 7 notes, 5 links and 2 check items.
+  Alice → prefers tea
+  tea → replaces Coffee
+  Alice ↔ Bob
+  Bob → works on Plan
+  Bob → works on Budget
+  Shopping: Milk to do
+  Shopping: Eggs done
+  A thought, on its own
+nothing is saved yet  |  | 2 notes
+added: Alice both - Bob; Alice to prefers Tea; Bob to works on Budget; Bob to works on Plan; Tea to replaces Coffee | Shopping ([ ] Milk, [x] Eggs) | 11 notes
+said: Added 7 notes, 5 links and 2 check items.Undo
+notes on top of each other, notes out of view: 0, 0
+one Undo:  |  | 2 notes
+again: All of that is here already. true
+closed and opened again: Half a tho
+an example is picked: Tea -> Coffee : replaces
+a kind: document, not checked
+a failed save keeps the words: Do not -> lose me
+pasted arrows: Added 3 notes, 1 link and 1 check item.Undo
+pasted sentences stay notes: 2 notes added from what you pasted.Undo
+offered on a note with a link in it true
+from a note: Rain to causes floods |  | 4 notes
+not offered on a plain note true
+a note there already becomes the checklist:  | Tea ([ ] Boil water, [ ] Pour) | 4 notes
+its steps are held by links 2
+one Undo:  |  | 2 notes
+phone: nothing is wider than the screen true
+phone: Sun to follows Moon |  | 4 notes
+errors none

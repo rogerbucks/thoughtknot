@@ -1,0 +1,118 @@
+/* links typed as text (spec/59): the ways to write, and what the text will make */
+body.ui2 .tk-i-typetext {
+  color: var(--tk-c-indigo);
+}
+.lx-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lx-way {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: start;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--tk-border);
+  border-radius: 10px;
+  background: var(--tk-surface);
+  color: var(--tk-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.lx-way:hover,
+.lx-way:focus-visible {
+  border-color: var(--tk-accent);
+}
+.lx-way code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+/* the button stays in sight under a long preview */
+.lx-go {
+  position: sticky;
+  bottom: -20px;
+  padding: 10px 0 20px;
+  margin-bottom: -20px;
+  background: var(--panel);
+}
+/* what it makes sits beside the text when there is room, and under it when there is not */
+.lx-two {
+  display: grid;
+  gap: 16px;
+  align-items: start;
+}
+@media (min-width: 860px) {
+  .lx-two {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+@media (pointer: coarse) {
+  .lx-hint {
+    display: none;
+  }
+}
+#lxText {
+  box-sizing: border-box;
+  field-sizing: content;
+  min-height: 7lh;
+  max-height: 40vh;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 16px;
+}
+.lx-said {
+  margin: 0;
+  font-weight: 600;
+}
+.lx-pic {
+  display: block;
+  width: 100%;
+  margin: 8px 0;
+}
+.lx-pic path {
+  fill: none;
+  stroke: var(--tk-ink);
+  stroke-width: 2;
+  opacity: 0.5;
+}
+.lx-pic rect {
+  fill: var(--tk-surface);
+  stroke: var(--tk-accent);
+  stroke-width: 2;
+}
+.lx-pic .lx-was {
+  stroke-dasharray: 5 4;
+  stroke: var(--tk-ink);
+}
+.lx-pic text {
+  fill: var(--tk-ink);
+  font-size: 13px;
+}
+.lx-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lx-rows li {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.lx-rows svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+.lx-tag {
+  padding: 1px 8px;
+  border: 1px solid var(--tk-border);
+  border-radius: 999px;
+  font-size: 12px;
+}
