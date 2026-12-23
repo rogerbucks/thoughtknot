@@ -5,6 +5,7 @@ highlighter: 4 strokes: pen, pen, pen, highlighter
 rubbed in the middle: 5 strokes: pen, pen, highlighter, pen, pen
 undone: 4 strokes: pen, pen, highlighter, pen
 chalk, rubbed at its edge: 5 strokes: pen, highlighter, pen, pen, pen
+all of the chalk is inside its drawing: true 2
 with one from someone else: 6 strokes: pen, pen, highlighter, pen, pen, pen
 Undo keeps theirs: 5 strokes: pen, pen, highlighter, pen, pen true
 timed: 6 strokes: pen, pen, highlighter, pen, pen, pen at 7s

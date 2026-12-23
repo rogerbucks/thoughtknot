@@ -78,7 +78,7 @@
     const n = __store.boardels.a,
       old = n.body;
     n.body = old.map((x) =>
-      x.t === 'sketch' ? { ...x, s: x.s.map((k, i) => (i ? k : { ...k, tip: 'chalk', w: 40 })) } : x,
+      x.t === 'sketch' ? { ...x, s: x.s.map((k, i) => (i ? k : { ...k, tip: 'chalk', w: 90 })) } : x,
     );
     n.rev = (n.rev || 0) + 1;
     __emit('boardels');
@@ -103,6 +103,20 @@
   await p.mouse.up();
   await settle(p);
   console.log('chalk, rubbed at its edge:', await sketch(p));
+  /* the rub put the drawing together again: half the width of chalk is 1.2 times the width that is kept */
+  console.log(
+    'all of the chalk is inside its drawing:',
+    await p.evaluate(() =>
+      __store.boardels.a.body
+        .filter((x) => x.t === 'sketch' && x.on)
+        .every((b) =>
+          b.s
+            .filter((k) => k.tip === 'chalk')
+            .every((k) => k.p.every((v, i) => v >= 1.2 * k.w - 1 && v <= (i % 2 ? 1000 * b.h : 1000) - 1.2 * k.w + 1)),
+        ),
+    ),
+    await p.evaluate(() => JSON.stringify(__store.boardels.a.body).split('"chalk"').length - 1),
+  );
   await p.evaluate((old) => {
     const n = __store.boardels.a;
     n.body = old;
