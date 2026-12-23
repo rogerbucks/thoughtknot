@@ -25,28 +25,30 @@ function sltTheme(pid) {
 function sltThemePage(root, sl) {
   return sl.pg.id === root.id || root.all || sltOwnTheme(sl.pg.id) ? sl.pg : root;
 }
-function sltSetTheme(pg, k) {
+/* a setting of the whole deck, as one change with Undo */
+function sldSetDeck(pg, data, msg) {
   return elRun(
     function () {
       var id = rcpId(pg.id, 'slides'),
         old = rcpOf(pg.id, 'slides'),
-        set = Object.assign({}, viewRecipe('page:' + pg.id, 'slides'), { theme: k });
+        set = Object.assign({}, viewRecipe('page:' + pg.id, 'slides'), data);
       if (old) return [opUpd('recipes', old, { settings: set })];
       return [opNew('recipes', pg.topic, id, { topic: pg.topic, page: pg.id, view: 'slides', settings: set, by: 'you' })];
     },
     'New look for the slides',
-    'The slides now look like \u201c' + SLT.themes[k] + '\u201d.',
+    msg,
   )
     .then(render)
     .catch(handleErr);
 }
 
-/* ---------- the two trays under the slide ---------- */
+/* ---------- the trays under the slide ---------- */
 function sltButtons(deck, sl) {
   if (!sptCan(deck) || !sl.pieces.length) return [];
   return [
     ['layout', 'Layout'],
     ['theme', 'Theme'],
+    ['motion', 'Motion'],
   ].map(function (x) {
     return slideBtn(
       x[1],
@@ -80,6 +82,7 @@ function sltThumb(deck, sl, name, key, on, fn) {
 }
 function sltTray(root, deck, sl) {
   if (!SLT.open || !sptCan(deck) || !sl.pieces.length) return null;
+  if (SLT.open === 'motion') return motTray(root, deck, sl);
   var layout = SLT.open === 'layout',
     tray = h('div', {
       class: 'sld-tray',
@@ -115,7 +118,7 @@ function sltTray(root, deck, sl) {
   Object.keys(SLT.themes).forEach(function (k) {
     tray.append(
       sltThumb(deck, Object.assign({}, sl, { theme: k }), SLT.themes[k], 'theme:' + k, k === sl.theme, function () {
-        sltSetTheme(sltThemePage(root, sl), k);
+        sldSetDeck(sltThemePage(root, sl), { theme: k }, 'The slides now look like \u201c' + SLT.themes[k] + '\u201d.');
       }),
     );
   });

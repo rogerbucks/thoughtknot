@@ -1,0 +1,9 @@
+- each point of a list gets its turn, one part can start with the one before, and its turn can change, with Undo
+- a point added later comes in too
+- while presenting, each press brings in the next thing and then the next slide, and back takes one step back
+- a redraw while presenting keeps the step
+- a link in a map shows once both its ends do
+- things come in by themselves without a press, and a deck runs by itself until Pause
+- with Glide, what is on both slides moves from one to the other
+- a motion the app does not know is refused
+- with less motion each thing is there at once, on a phone too

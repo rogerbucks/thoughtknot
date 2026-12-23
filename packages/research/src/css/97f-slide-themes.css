@@ -15,8 +15,7 @@
 .slide.slide li::marker{color:var(--sa)}
 /* one quiet shape for a theme, behind everything */
 .slide.slide::after{position:absolute;z-index:-3;pointer-events:none}
-.slide.slide.th-night::after{content:"";right:-.12em;bottom:-.12em;font-size:1280px;width:.3em;height:.3em;border-radius:50%;background:#1d2140}
-.slide.slide.th-night.sld-phone::after{font-size:700px}
+.slide.slide.th-night::after{content:"";inset:0;background:radial-gradient(circle at 96% 96%,#1d2140 min(230px,40%),transparent calc(min(230px,40%) + 1px))}
 .slide.slide.th-poster::after{content:"";left:0;right:0;bottom:0;height:18px;background:var(--sa)}
 .slide.slide.th-journal::after{content:"";left:64px;right:64px;top:30px;height:3px;background:var(--sa)}
 .slide.slide.th-journal.sld-phone::after{left:22px;right:22px;top:12px}

@@ -89,30 +89,47 @@ function sllChoices(deck, sl) {
     });
   return [null].concat(sl.fits);
 }
-/* A new layout is one change with Undo. What was placed by hand on this slide goes into the new layout too. */
-function sllSave(deck, sl, k) {
+/* One choice for a slide, kept on its first element. What was set for single things on the slide, in the list `clear`,
+   goes along with it. All of it is one change with Undo. */
+function sldChoose(deck, sl, field, k, clear, label, msg) {
   var first = sl.pieces[0],
     screen = deck.set.screen,
-    lays = sllKept(sl).filter(function (q) {
+    kept = (layoutOf(first.page, 'slides', first.id) || {})[field] || [],
+    own = {};
+  own[field] = kept
+    .filter(function (q) {
       return !sllOn(q, sl, screen);
-    }),
-    placed = sptPlaced(sl, screen),
-    own = { lays: lays.concat(k ? [{ s: screen, n: sl.nth[first.id], k: k }] : []) };
+    })
+    .concat(k ? [{ s: screen, n: sl.nth[first.id], k: k }] : []);
   sptFlush();
   return elRun(
     function () {
       var ops = [];
-      placed.forEach(function (x) {
-        if (x.id === first.id) own.spots = x.left;
-        else ops = ops.concat(slidePutOps(x.page, x.id, { spots: x.left }));
-        delete SPT.live[x.page + '/' + x.id];
+      sptPlaced(sl, screen, clear === 'moves' ? motMoves : sptSpots).forEach(function (x) {
+        var data = {};
+        data[clear] = x.left;
+        if (x.id === first.id) Object.assign(own, data);
+        else ops = ops.concat(slidePutOps(x.page, x.id, data));
+        if (clear === 'spots') delete SPT.live[x.page + '/' + x.id];
       });
       return ops.concat(slidePutOps(first.page, first.id, own));
     },
-    'New layout for a slide',
-    (k ? 'Layout: ' + SLL.names[k] : 'The usual layout') +
-      (placed.length ? '. What you had placed by hand moved into it.' : '.'),
+    label,
+    msg,
   )
     .then(render)
     .catch(handleErr);
+}
+/* A new layout. What was placed by hand on this slide goes into it too. */
+function sllSave(deck, sl, k) {
+  return sldChoose(
+    deck,
+    sl,
+    'lays',
+    k,
+    'spots',
+    'New layout for a slide',
+    (k ? 'Layout: ' + SLL.names[k] : 'The usual layout') +
+      (sptPlaced(sl, deck.set.screen, sptSpots).length ? '. What you had placed by hand moved into it.' : '.'),
+  );
 }

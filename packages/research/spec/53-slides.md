@@ -1,5 +1,5 @@
 ---
-covers: "Slides: cutting a page to fit the screen, placing things by hand, layouts, themes, full screen, PowerPoint, and Claude's suggestion."
+covers: "Slides: cutting a page to fit the screen, placing things by hand, layouts, themes, motion, presenting, PowerPoint, and Claude's suggestion."
 ---
 
 # Slides
@@ -92,11 +92,31 @@ the letters are wider.
 The layout is kept in the layout of the slide's first element ([36](36-page-model.md)). The theme is kept in the page's
 recipe for Slides.
 
-## Showing them
+## Motion
+
+**Motion** opens the choices for how things come in.
+
+- **This slide** shows all at once, or one by one, on a press or by itself. Each point of a list is one thing. A point
+  added later comes in too. The title and the pictures are there from the start.
+- **What is picked** can have its own motion: Fade, Rise, Wipe, Grow, or none. It starts on a press, with the one before,
+  or by itself after it. **Earlier** and **Later** change its turn. This works for a whole thing and for one part.
+- Numbers on the slide show which press brings each thing in. A small arrow marks what comes before any press.
+- **Between slides** is None, Fade or Glide, for the whole deck. With Glide, what is on both slides moves from its old
+  place to its new one. The app knows it is the same by the note it comes from, so there is nothing to set up.
+- In a map or a circle a link draws itself once both its ends are there.
+- Each choice is one change with Undo. Wide and phone slides keep their motion apart.
+
+A person who asked for less motion sees the same steps, but each thing is there at once. A browser that cannot glide shows
+the next slide at once.
+
+## Presenting
 
 - Previous and Next, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. The small slides below
   open the one pressed. Focus stays on the slide, and a polite live region says "Slide 2 of 5".
-- **Full screen** shows the slide alone. A press on its left third goes back, and anywhere else goes on. Escape ends it.
+- **Present** shows the slide alone, on the whole screen. A press brings in the next thing, and then the next slide. A
+  press on the left third goes one step back. The keys do the same. Escape ends it.
+- **Run by itself** plays the deck. It waits as long as it takes to read what has just come in. **Pause** stops it.
+- What comes in is read out by a screen reader.
 
 ## PowerPoint
 
@@ -118,9 +138,8 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 ## Not built yet
 
-- The places, layouts and themes in the PowerPoint file. It has the same slides, in the usual layout.
+- The places, layouts, themes and motion in the PowerPoint file. It has the same slides, in the usual layout.
 - Your own colours and letters as a theme.
-- Motion: how things come in, and how one slide turns into the next.
 - Moving something to a slide out of the reading order.
 - A shorter version of a long text, as a derived note.
 
@@ -130,5 +149,7 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
   person placed there.
 - WCAG 2.2, 1.4.10 Reflow: a phone gets phone-shaped slides. Exceptions: the small slides are pictures of the large one.
 - WCAG 2.2, 2.1.1 Keyboard: each thing on a slide can be reached with Tab and picked with Enter. Exceptions: none.
+- WCAG 2.2, 2.2.2 Pause, Stop, Hide: a deck that runs by itself has Pause. Exceptions: none.
+- WCAG 2.2, 2.3.3 Animation from Interactions: with less motion, nothing moves. Exceptions: none.
 - WCAG 2.2, 2.5.7 Dragging Movements: each drag has buttons that do the same. Exceptions: none.
 - WCAG 2.2, 2.5.8 Target Size: buttons are at least 44 px on a phone. Exceptions: none.

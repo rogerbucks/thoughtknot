@@ -229,7 +229,7 @@ function sptSave(pid, id, spots, msg) {
 /* everything on one slide goes back to where the flow puts it, in one change */
 function sptClear(sl, screen) {
   var ops = [];
-  sptPlaced(sl, screen).forEach(function (x) {
+  sptPlaced(sl, screen, sptSpots).forEach(function (x) {
     ops = ops.concat(slidePutOps(x.page, x.id, { spots: x.left }));
     delete SPT.live[x.page + '/' + x.id];
   });
@@ -243,14 +243,14 @@ function sptClear(sl, screen) {
     .then(render)
     .catch(handleErr);
 }
-/* the elements of a slide with something placed on it, and what stays when that is cleared */
-function sptPlaced(sl, screen) {
+/* the elements of a slide with something set on it, such as a place, and what stays when that is cleared */
+function sptPlaced(sl, screen, read) {
   var seen = {},
     out = [];
   sl.pieces.forEach(function (p) {
     if (seen[p.id]) return;
     seen[p.id] = 1;
-    var all = sptSpots(p.page, p.id),
+    var all = read(p.page, p.id),
       left = all.filter(function (q) {
         return q.s !== screen || q.n !== sl.nth[p.id];
       });

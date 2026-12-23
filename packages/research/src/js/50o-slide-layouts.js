@@ -212,9 +212,37 @@ function sllLines(face, links) {
       at[e.getAttribute('data-id')] = sptRect(face, e);
     });
     links.forEach(function (l) {
-      if (at[l.from] && at[l.to]) svg.append(sllLine(at[l.from], at[l.to], relLabel(l), linkHeads(l)));
+      if (!at[l.from] || !at[l.to]) return;
+      var g = sllLine(at[l.from], at[l.to], relLabel(l), linkHeads(l));
+      g.sllEnds = [l.from, l.to];
+      svg.append(g);
     });
+    sllShown(face);
   };
+}
+/* A link shows once both its ends do. With a delay it draws itself from one to the other. */
+function sllShown(face, delay) {
+  face.querySelectorAll('.sld-links>g').forEach(function (g) {
+    var on = g.sllEnds.every(function (id) {
+        return !face.querySelector('.sld-cell.sld-wait[data-id="' + CSS.escape(id) + '"]');
+      }),
+      came = on && g.classList.contains('sld-wait');
+    g.classList.toggle('sld-wait', !on);
+    if (!came || delay === undefined || motionStill()) return;
+    [].forEach.call(g.children, function (e) {
+      var line = e.matches('.ln');
+      if (line) e.setAttribute('pathLength', '1');
+      e.animate(
+        line
+          ? [
+              { strokeDasharray: '1 1', strokeDashoffset: 1 },
+              { strokeDasharray: '1 1', strokeDashoffset: 0 },
+            ]
+          : MOT_KEYS.fade,
+        { duration: line ? 500 : 250, delay: delay + (line ? 0 : 400), fill: 'backwards' },
+      );
+    });
+  });
 }
 function sllLine(a, b, label, on) {
   var x1 = a.x + a.w / 2,
