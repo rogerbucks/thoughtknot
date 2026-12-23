@@ -32,17 +32,9 @@ const fs = require('fs');
   console.log(
     'side bar views',
     await p.$$eval('#sidebody a', (x) =>
-      [
-        'Overview',
-        'Master data',
-        'Research',
-        'Review',
-        '.Plan',
-        '.Rules',
-        'App docs',
-        'How it works',
-        'Settings',
-      ].every((t) => x.some((a) => a.textContent === t)),
+      ['Overview', 'Master data', 'Research', 'Check', '.Plan', '.Rules', 'App docs', 'How it works', 'Settings'].every(
+        (t) => x.some((a) => a.textContent === t),
+      ),
     ),
   );
   await p.click('#sidebody a:text-is("Master data")');

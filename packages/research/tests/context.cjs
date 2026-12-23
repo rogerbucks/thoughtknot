@@ -121,10 +121,12 @@ const fs = require('fs');
 
   // a finding shows the item it names, and Discuss picks keep the reason too
   await view('review');
-  console.log('finding shows', await p.locator('.q .ctx-item strong').allTextContents());
-  await p.click('.q .ctx-say summary');
-  await p.fill('.q [data-say]', 'It has a date');
-  await p.click('.q button:text-is("Discuss")');
+  await p.click('.ck-step:has-text("Challenge it")');
+  await settle(p);
+  console.log('finding shows', await p.locator('.ck-chip b').allTextContents());
+  await p.click('.ck-card .ctx-say summary');
+  await p.fill('.ck-card [data-say]', 'It has a date');
+  await p.click('.ck-card button:text-is("Discuss")');
   await p.click('.tk-talkpick:text-is("Does not hold")');
   await settle(p);
   console.log('kept', await count());
@@ -145,7 +147,8 @@ const fs = require('fs');
     await p.evaluate(() => Object.values(__store.questions).some((q) => q.text === 'Different laws, checked')),
   );
   await view('review');
-  await p.click('button:text-is("Run a new review")');
+  await p.click('.ck-step:has-text("Challenge it")');
+  await p.click('button:text-is("Challenge it again")');
   await settle(p);
   const read = [].concat(JSON.parse(await last())).map((m) => m.content || m)[0];
   const own = JSON.parse(read.split('Board JSON:\n')[1].split('\n')[0]).decisions;

@@ -1,0 +1,18 @@
+computer: the same note: 2 strokes, 1 picture, 2 things, 2 pages
+computer: larger: true | all of it in sight: true
+computer: loose ink on it went in: true
+computer: no way into itself: 0
+computer: back, as large as before: true | its sign: Page
+computer: Document has its words, its picture and the note once: 1 1 1 | 1 1 1
+computer: in Document the line is under its word, while typing, and after: true true true
+computer: a drawing alone is only its ink there: ""
+computer: a drawing alone opens too: 1 stroke, named Drawing
+computer: one Undo: 2 things, 2 pages | Ideas
+phone: the same note: 2 strokes, 1 picture, 2 things, 2 pages
+phone: larger: true | all of it in sight: true
+phone: loose ink on it went in: true
+phone: no way into itself: 0
+phone: back, as large as before: true | its sign: Page
+phone: a drawing alone opens too: 1 stroke, named Drawing
+phone: one Undo: 2 things, 2 pages | Ideas
+errors none

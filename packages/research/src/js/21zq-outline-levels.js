@@ -3,18 +3,34 @@
  list opens. A closed branch says how many things it holds, so nothing is hidden in silence.
  This is one person's view of one page. It is kept in their settings, like a section folded on the page (49), and it
  changes no data. */
-var OL = { root: '', busy: null },
+var OL = { root: '', busy: null, deep: 1 },
   OL_LEVELS = [
     [1, 'Sections'],
     [2, 'Groups'],
     [3, 'Notes'],
     [4, 'Inside notes'],
   ],
+  /* Where notes hold notes through links (21zc), a section or a group is one more note, so the levels go by depth. */
+  OL_DEPTHS = [
+    [1, '1 level'],
+    [2, '2 levels'],
+    [3, '3 levels'],
+    [4, 'All levels'],
+  ],
   /* the first level at which a branch of each sort is open */
   OL_OPEN = { page: 1, sec: 2, group: 3, loose: 3, el: 4 };
 
 function olLevel(root) {
   return pview(root || OL.root).olv || 4;
+}
+function olByDepth() {
+  return ctnOn(T.id);
+}
+/* Does the level alone open this branch? By depth, each sub-page counts its own levels from one. */
+function olOpens(n) {
+  var level = olLevel(n.root);
+  if (level === 4 || n.k === 'page') return true;
+  return olByDepth() ? level > n.deep : level >= OL_OPEN[n.k];
 }
 /* branches opened or closed by hand, against what the level says */
 function olFlips(root) {
@@ -28,7 +44,7 @@ function olSought() {
   return SQM.terms.length > 0 || !!SQM.id;
 }
 function olIsOpen(n) {
-  return !!n.top || olSought() || olLevel(n.root) >= OL_OPEN[n.k] !== olFlips(n.root).indexOf(olKey(n)) >= 0;
+  return !!n.top || olSought() || olOpens(n) !== olFlips(n.root).indexOf(olKey(n)) >= 0;
 }
 function olToggle(n) {
   if (olSought()) sqmClear();
@@ -39,7 +55,7 @@ function olLevels(root) {
   return h(
     'div',
     { class: 'seg olLevels', role: 'group', 'aria-label': 'How much to show' },
-    OL_LEVELS.map(function (l) {
+    (olByDepth() ? OL_DEPTHS : OL_LEVELS).map(function (l) {
       return h('button', {
         type: 'button',
         class: 'btn small' + (l[0] === on ? ' primary' : ''),
@@ -58,6 +74,7 @@ function olLevels(root) {
    o: {words, more, after, cls, count, kids(), none} */
 function olBranch(n, o) {
   n.root = OL.root;
+  n.deep = OL.deep;
   var open = olIsOpen(n),
     key = 'ol:' + olKey(n) + ':fold',
     row = h(
@@ -92,8 +109,11 @@ function olBranch(n, o) {
     var line = row.querySelector('.edLine');
     if (line && (e.target === row || e.target.classList.contains('olWords'))) line.click();
   });
-  if (open && o.count) li.append(h('ul', null, o.kids()));
-  else if (open && o.none) li.append(h('ul', null, h('li', { class: 'mute olNone', text: o.none })));
+  if (open && o.count) {
+    OL.deep = n.k === 'page' ? 1 : n.deep + 1;
+    li.append(h('ul', null, o.kids()));
+    OL.deep = n.deep;
+  } else if (open && o.none) li.append(h('ul', null, h('li', { class: 'mute olNone', text: o.none })));
   return li;
 }
 outlineView = function (pg) {
