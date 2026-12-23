@@ -201,33 +201,46 @@ async function start(b, viewport, touch) {
       }),
     );
 
-    // ---------- pen styles: the same points, drawn another way ----------
+    // ---------- brushes: the same points, drawn another way ----------
     const styles = [];
-    for (const [i, style] of ['Marker', 'Pencil', 'Dashed', 'Fine pen'].entries()) {
+    for (const [i, style] of [
+      'Felt tip',
+      'Marker',
+      'Brush',
+      'Pencil',
+      'Chalk',
+      'Dashed',
+      'Dotted',
+      'Fine pen',
+    ].entries()) {
       if ((await p.getAttribute('#tkPen', 'aria-pressed')) !== 'true') await p.click('#tkPen');
       await p.click('#tkInkSize');
       await p.click('#tkSizes button:has-text("' + style + '")');
       await p.click('#tkSizes button:has-text("Medium")');
       await settle(p);
-      await line([120, 480 + i * 25], [180, 490 + i * 25], [260, 480 + i * 25]);
+      await line([120, 470 + i * 14], [180, 480 + i * 14], [260, 470 + i * 14]);
       styles.push(
         await p.evaluate(() => {
           const e = Object.values(__store.boardels)
               .filter((x) => x.type === 'ink')
               .sort((a, b) => b.createdAt - a.createdAt)[0],
             d = [...document.querySelectorAll('#view path.ink')].at(-1),
-            on = d.matches('.marker')
-              ? 'slanted'
-              : /url/.test(d.getAttribute('stroke'))
-                ? 'grainy'
-                : d.getAttribute('stroke-dasharray')
-                  ? 'dashes'
-                  : 'plain';
-          return (e.tip || 'no tip') + ' of ' + e.pts.length / 2 + ' points is ' + on;
+            broad = Math.round((d.getAttribute('stroke-width') / e.w) * 10) / 10,
+            on =
+              [
+                d.getAttribute('fill') !== 'none' && 'an outline',
+                /url/.test(d.getAttribute('stroke')) && 'grainy',
+                +getComputedStyle(d).opacity < 1 && 'see-through',
+                d.getAttribute('stroke-dasharray') && 'broken',
+                broad > 1 && 'broad',
+              ]
+                .filter(Boolean)
+                .join(' and ') || 'plain';
+          return (e.tip || 'no tip') + ' of ' + e.pts.length / 2 + ' points: ' + on;
         }),
       );
     }
-    console.log(name, 'styles:', styles.join(', '));
+    console.log(name, 'brushes:', styles.join(', '));
     console.log(name, 'errors', p.errs.length ? p.errs.join(' | ') : 'none');
   }
   await b.close();

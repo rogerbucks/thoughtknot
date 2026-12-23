@@ -35,7 +35,7 @@ function inkSizeBtn() {
     b = ibtn({
       label:
         t === 'pen'
-          ? 'Pen style and size: ' + inkTipName(inkTipNow()).toLowerCase() + ', ' + inkSizeName(t).toLowerCase()
+          ? 'Brush and size: ' + inkTipName(inkTipNow()).toLowerCase() + ', ' + inkSizeName(t).toLowerCase()
           : INK_SIZES[t].name + ': ' + inkSizeName(t).toLowerCase(),
       id: 'tkInkSize',
       cls: 'tk-sizebtn',
@@ -59,7 +59,7 @@ function inkSizes(btn) {
       id: 'tkSizes',
       popover: 'auto',
       role: 'group',
-      'aria-label': t === 'pen' ? 'Pen style and size' : INK_SIZES[t].name,
+      'aria-label': t === 'pen' ? 'Brush and size' : INK_SIZES[t].name,
     },
     t === 'pen' ? inkTips() : null,
     INK_SIZES[t].all.map(function (v, i) {
