@@ -87,7 +87,7 @@ function nkPack(m, id, strokes, to) {
   var all = [],
     wide = 0;
   strokes.forEach(function (q) {
-    wide = Math.max(wide, q.w);
+    wide = Math.max(wide, q.w * (q.x.h ? 1 : inkBroad(q.x.tip)));
     for (var i = 0; i + 1 < q.p.length; i += 2) all.push({ x: q.p[i], y: q.p[i + 1] });
   });
   var f = inkBox(all),
