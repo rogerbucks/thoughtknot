@@ -234,6 +234,8 @@ changes nothing.
      view and element, and the size stays the element's. An element nobody moved on that page sits where the
      board keeps it, so nothing moved when this started. The same board on another page, or on the Main canvas,
      keeps its own places. Reading the board's places again is the way back, with no change to the data.
+### Representations, merging and the Inbox
+
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
