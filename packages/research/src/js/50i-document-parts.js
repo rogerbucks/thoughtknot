@@ -14,7 +14,9 @@ function prtTop(list) {
     here[e.id] = 1;
   });
   return list.filter(function (e) {
-    return !(e.parent && here[e.parent]);
+    return !elmParents(e.id).some(function (p) {
+      return here[p];
+    });
   });
 }
 function prtValue(col, v) {

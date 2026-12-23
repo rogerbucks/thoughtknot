@@ -1,0 +1,11 @@
+- in a switched workspace a parent field is not read, and a note goes inside two notes
+- the first container is the note's home, for its path; no parent field is written
+- each container keeps its own order
+- a note cannot be inside itself or its own part, or inside a note in another workspace
+- a workspace not switched refuses contains links
+- parts go at most four levels deep, counted along the longest way up
+- a new part saves a contains link; a table row lives in one table, and may also sit in a note
+- taking a note out of one container leaves it in the others, and Undo puts it back
+- deleting a container bins only the parts held nowhere else, with their links, and Undo puts them back
+- splitting notes off takes the links whose two ends move and drops the rest
+- no page errors.
