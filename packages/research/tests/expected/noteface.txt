@@ -1,0 +1,13 @@
+computer a pen under a word: 1 on "station"
+computer a press under the words types: true | 1 on "station"
+computer a drag there draws: 1 on "station", 1 below the words
+computer while typing, it stays with its word: true
+computer the canvas shows it under the same word: true
+computer one box, no sketch apart: 0 1 on "station", 1 below the words
+phone a pen under a word: 1 on "station"
+phone a press under the words types: true | 1 on "station"
+phone a drag there draws: 1 on "station", 1 below the words
+phone while typing, it stays with its word: true
+phone the canvas shows it under the same word: true
+phone one box, no sketch apart: 0 1 on "station", 1 below the words
+errors none

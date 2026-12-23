@@ -9,7 +9,7 @@ or a file.
 
 ## The list
 
-- **Adding.** Buttons under the pieces add them: Type, Talk, Photo or file, Timeline and Sketch. A piece goes in at once. Nothing asks for
+- **Adding.** Buttons under the pieces add them: Type, Talk, Photo or file, Timeline and Draw. A piece goes in at once. Nothing asks for
   details first.
 - **Editing.** Every piece is edited where it is. A click outside saves it. Escape puts the old words back.
 - **Order.** Each piece has Move up, Move down and Take out. A piece taken out comes back where it was with Undo.
@@ -20,11 +20,11 @@ or a file.
 
 ## From the first moment
 
-- **A new note opens in the editor.** The cursor is in the words, and an empty sketch under them is ready. Typing and
-  drawing both start at once, with no button first. Talk, Photo or file, Timeline, Sketch and Format are above the words.
+- **A new note opens in the editor.** The cursor is in the words, and the room under them is ready to draw in. Typing and
+  drawing both start at once, with no button first. Talk, Photo or file, Timeline, Draw and Format are above the words.
 - **The editor leaves the canvas in view** beside it on a computer. On a phone it fills the screen, and the
-  words and the sketch are above the keyboard.
-- **A finger on the sketch draws**, as a pen and a mouse do. Outside it, a finger scrolls the note. Nothing on the screen moves
+  words and the room under them are above the keyboard.
+- **A finger in that room draws**, as a pen and a mouse do. Outside it, a finger scrolls the note. Nothing on the screen moves
   while someone draws: pen tools, messages and arriving words come in below.
 - **Several in a row.** Next note, or Ctrl or Cmd+Shift+Enter, saves this one and opens another just under it. Escape,
   Ctrl or Cmd+Enter, and a click on the canvas keep the words and close.
@@ -86,10 +86,11 @@ or a file.
 
 ## Sketching
 
-- **Sketch** opens a place to draw, right there in the note. It is kept once it has a stroke.
+- **Draw** makes the whole note a place to draw, words and all ([spec 56](56-one-surface-note.md)). A sketch from before
+  still opens where it is.
 - **Its tools** are a pen, a highlighter, an eraser, five colours and Undo. Colour, size and pen style are the ones the
   canvas uses. The eraser takes away only what it touches.
-- **Taller** gives more room. **Done** puts the tools away, so a finger scrolls the note again. Draw brings them back.
+- **Taller** gives a sketch from before more room. **Done** puts the tools away, so a finger scrolls the note again. Draw brings them back.
 - **Any size.** Points are kept as parts of the width, so a sketch looks the same on a phone and in the Document view.
 - **Its moment.** A sketch that was ready from the start counts from its first stroke.
 - **Replay.** Each stroke keeps when it was drawn, and its second in a timeline that is running. A replay draws the

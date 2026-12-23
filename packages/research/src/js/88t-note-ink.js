@@ -58,6 +58,14 @@ function nkRoom(n) {
   if (m === undefined) NK.seen.set(n, (m = nkMeasure(n)));
   return m;
 }
+/* where each drawing is, among these words that end at `end` */
+function nkFrames(placed, words, end) {
+  return placed.map(function (b) {
+    var on = b.on,
+      k = on.q != null && nkWord(words, on);
+    return { b: b, x: k ? k.x + on.dx : on.x, y: k ? k.y + on.dy : on.b ? end + on.y : on.y, w: on.w, h: on.w * b.h };
+  });
+}
 function nkMeasure(n) {
   var placed = n.body.filter(function (b) {
     return b.t === 'sketch' && b.on;
@@ -72,16 +80,13 @@ function nkMeasure(n) {
     y0 = x0,
     x1 = W,
     y1 = H,
-    list = placed.map(function (b) {
-      var on = b.on,
-        k = on.q != null && nkWord(words, on),
-        f = { b: b, x: k ? k.x + on.dx : on.x, y: k ? k.y + on.dy : on.b ? end + on.y : on.y, w: on.w, h: on.w * b.h };
-      x0 = Math.min(x0, f.x);
-      y0 = Math.min(y0, f.y);
-      x1 = Math.max(x1, f.x + f.w);
-      y1 = Math.max(y1, f.y + f.h);
-      return f;
-    });
+    list = nkFrames(placed, words, end);
+  list.forEach(function (f) {
+    x0 = Math.min(x0, f.x);
+    y0 = Math.min(y0, f.y);
+    x1 = Math.max(x1, f.x + f.w);
+    y1 = Math.max(y1, f.y + f.h);
+  });
   return {
     bare: bare,
     l: Math.round(-x0),

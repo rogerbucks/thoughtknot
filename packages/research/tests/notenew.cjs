@@ -60,7 +60,16 @@ const fs = require('fs');
       .then(() => settle(p));
   const drawn = (p) =>
     p.$$eval('#view .drag', (gs) =>
-      gs.filter((g) => g.dataset.id !== 'a').map((g) => [...g.querySelectorAll('text')].pop().textContent),
+      gs
+        .filter((g) => g.dataset.id !== 'a')
+        .map(
+          (g) =>
+            (
+              [...g.querySelectorAll('text')].pop() || {
+                textContent: g.querySelectorAll('path.ink').length + ' strokes',
+              }
+            ).textContent,
+        ),
     );
   const tool = (k) => '#view .tk-nnbar [data-tool="' + k + '"]';
   const add = async (p) => {
@@ -74,7 +83,7 @@ const fs = require('fs');
     await p.keyboard.press('Control+A');
   };
   const draw = async (p, pts) => {
-    const r = await p.evaluate(() => document.querySelector('#tkNote svg.tk-sk').getBoundingClientRect().toJSON());
+    const r = await p.evaluate(() => document.querySelector('#tkNote .tk-facepad').getBoundingClientRect().toJSON());
     const at = pts.map(([x, y]) => [r.x + x * r.width, r.y + y * r.height]);
     await p.mouse.move(...at[0]);
     await p.mouse.down();
@@ -115,7 +124,7 @@ const fs = require('fs');
     'ready to type',
     await p.evaluate(() => !!document.activeElement.closest('.tk-npwords')),
     '| and to draw',
-    await p.isVisible('#tkNote svg.tk-sk.inking'),
+    await p.isVisible('#tkNote .tk-facepad'),
     '| pen tools wait',
     await p.isHidden('#tkNote .tk-skbar'),
   );
@@ -286,12 +295,12 @@ const fs = require('fs');
     'phone: words and pad are above the keyboard',
     await p.evaluate(() => {
       const w = document.querySelector('#tkNote .tk-npwords').getBoundingClientRect(),
-        k = document.querySelector('#tkNote svg.tk-sk').getBoundingClientRect();
+        k = document.querySelector('#tkNote .tk-facepad').getBoundingClientRect();
       return w.top > 0 && w.bottom < 300 && k.top + 200 < innerHeight - 336;
     }),
   );
   await p.keyboard.type('On the phone');
-  const pad = () => p.evaluate(() => document.querySelector('#tkNote svg.tk-sk').getBoundingClientRect().top);
+  const pad = () => p.evaluate(() => document.querySelector('#tkNote .tk-facepad').getBoundingClientRect().top);
   const top = await pad();
   await draw(p, SQUARE);
   await draw(p, SQUARE.slice(0, 3));

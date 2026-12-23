@@ -1,5 +1,5 @@
 ready to type true | and to draw true | pen tools wait true
-tools: Talk, Photo or file, Timeline, Sketch, Format
+tools: Talk, Photo or file, Timeline, Draw, Format
 formatting waits true
 until Format true
 Escape keeps the words [["Quick idea stays",""]]
@@ -7,7 +7,7 @@ three in a row [["One",""],["Two",""],["Three",""]]
 under each other One,Two,Three true
 nothing saved yet [] | tags wait true
 a drawing alone [["","sketch"]] [ '5 points, 2 points' ] | pen tools true
-on the canvas it says [ 'Sketch' ]
+on the canvas it says [ '2 strokes' ]
 and opens where its drawing is 2
 talk and draw [["","voice+sketch"]] | tied true
 a photo from the canvas true
@@ -17,7 +17,7 @@ an empty timeline [] []
 not saved, and still there: Do not lose me
 left, and given back: Do not lose me
 saved again [["Do not lose me",""]]
-on the canvas: Talk, Photo, Timeline, Sketch, Format, More
+on the canvas: Talk, Photo, Timeline, Draw, Format, More
 its words go along First, changed | Talk is on true
 phone: every tool fits and is 44 high 5 true
 phone: words and pad are above the keyboard true

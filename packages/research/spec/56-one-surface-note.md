@@ -39,6 +39,15 @@ flowchart LR
 - **Pick the ink**, under More, picks the strokes. They can then be moved, coloured, copied or deleted.
 - **Open as page** takes each drawing along with the word it is on.
 
+## In the editor
+
+The editor shows the same note, with each drawing where it is on the canvas.
+
+- **A pen** draws at once, also over the words.
+- **A mouse** draws in the room under the words. A click there types. On a phone, a finger does the same in a new note.
+- **Draw** lets a mouse or a finger draw anywhere. **Done** goes back to typing.
+- **While typing**, a drawing follows its word at once.
+
 ## How it is kept
 
 A drawing is a `sketch` block of the note's body ([spec 47](47-note-pieces.md)) with a place, `on`. `x`, `y` and `w` are in the note's own units, from where its words begin. `q`, `n`, `dx` and `dy` tie it to the nth word `q`. `b` says that `y` counts from the end of the words.
