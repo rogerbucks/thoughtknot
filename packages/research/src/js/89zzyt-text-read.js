@@ -154,19 +154,9 @@ function lxLines(text) {
     });
   return roots;
 }
-/* Reads a text into things, links and lists. A thing is {key, name, kind, more}. A link is {from, to, label, arrow}.
-   A list is {key, steps}, and a step is {text, done}.
-   opt.verbs holds the words that link. opt.names holds the names that exist. opt.kinds gives a kind's id by its word.
-   opt.arrows reads arrows and check items only. It is for text that was not typed to be read. */
-function lxRead(text, opt) {
-  opt = Object.assign({ verbs: {}, names: {}, kinds: {}, arrows: false }, opt);
-  var out = { things: [], links: [], lists: [] },
-    byKey = {},
-    loose = null;
-  opt.verbs = Object.assign({}, opt.verbs);
-  LX.verbs.forEach(function (v) {
-    opt.verbs[v] = 1;
-  });
+/* The ways to add to what was read. Each thing, link and list is kept once. */
+function lxBook(out) {
+  var byKey = {};
   var thing = function (name, kind, more) {
     var k = lxKey(name);
     if (!k) return '';
@@ -191,36 +181,54 @@ function lxRead(text, opt) {
     if (!l) out.lists.push((l = { key: key, steps: [] }));
     return l;
   };
-  /* a line with arrows: every link in it. The keys of the first name come back. */
-  var chain = function (s, back) {
-    var first = null;
-    lxCommas(s).forEach(function (part) {
-      var c = lxCut(part);
-      if (!c) {
-        var alone = thing(back(part));
-        first = first || [alone];
-        return;
-      }
-      var last = c.names[c.names.length - 1],
-        m = /^(.*?)\s*:\s+(.+)$/.exec(last),
-        label = m ? back(m[2]) : '';
-      if (m) c.names[c.names.length - 1] = m[1];
-      var ends = c.names.map(function (n) {
-        return lxNames(n).map(function (x) {
-          return thing(back(x));
-        });
+  return { thing: thing, link: link, list: list };
+}
+/* a line with arrows: every link in it. The keys of the first name come back. */
+function lxChain(add, s, back) {
+  var first = null;
+  lxCommas(s).forEach(function (part) {
+    var c = lxCut(part);
+    if (!c) {
+      var alone = add.thing(back(part));
+      first = first || [alone];
+      return;
+    }
+    var last = c.names[c.names.length - 1],
+      m = /^(.*?)\s*:\s+(.+)$/.exec(last),
+      label = m ? back(m[2]) : '';
+    if (m) c.names[c.names.length - 1] = m[1];
+    var ends = c.names.map(function (n) {
+      return lxNames(n).map(function (x) {
+        return add.thing(back(x));
       });
-      c.arrows.forEach(function (a, i) {
-        ends[i].forEach(function (x) {
-          ends[i + 1].forEach(function (y) {
-            link(x, y, back(a.label) || label, a.way);
-          });
-        });
-      });
-      first = first || ends[0];
     });
-    return first || [];
-  };
+    c.arrows.forEach(function (a, i) {
+      ends[i].forEach(function (x) {
+        ends[i + 1].forEach(function (y) {
+          add.link(x, y, back(a.label) || label, a.way);
+        });
+      });
+    });
+    first = first || ends[0];
+  });
+  return first || [];
+}
+/* Reads a text into things, links and lists. A thing is {key, name, kind, more}. A link is {from, to, label, arrow}.
+   A list is {key, steps}, and a step is {text, done}.
+   opt.verbs holds the words that link. opt.names holds the names that exist. opt.kinds gives a kind's id by its word.
+   opt.arrows reads arrows and check items only. It is for text that was not typed to be read. */
+function lxRead(text, opt) {
+  opt = Object.assign({ verbs: {}, names: {}, kinds: {}, arrows: false }, opt);
+  var out = { things: [], links: [], lists: [] },
+    loose = null;
+  opt.verbs = Object.assign({}, opt.verbs);
+  LX.verbs.forEach(function (v) {
+    opt.verbs[v] = 1;
+  });
+  var add = lxBook(out),
+    thing = add.thing,
+    link = add.link,
+    list = add.list;
   /* one line: the keys its parent links to, and what its own lines below hang from */
   var one = function (line) {
     var M = lxMask(line.body),
@@ -229,7 +237,7 @@ function lxRead(text, opt) {
       head,
       m;
     if (lxCut(s)) {
-      head = chain(s, M.back);
+      head = lxChain(add, s, M.back);
       return { heads: head, under: head[0], label: '' };
     }
     m = /^(.+?)\s*:(?:\s+(.+))?$/.exec(s);

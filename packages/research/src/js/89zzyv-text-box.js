@@ -42,8 +42,7 @@ function lxPicture(r) {
     var dx = Math.max(40, Math.abs(b.x - a.x) / 2);
     svg.append(
       s('path', {
-        d:
-          'M' + a.x + ' ' + a.y + 'C' + (a.x + dx) + ' ' + a.y + ' ' + (b.x - dx) + ' ' + b.y + ' ' + b.x + ' ' + b.y,
+        d: 'M' + a.x + ' ' + a.y + 'C' + (a.x + dx) + ' ' + a.y + ' ' + (b.x - dx) + ' ' + b.y + ' ' + b.x + ' ' + b.y,
       }),
     );
   });
@@ -189,7 +188,10 @@ function lxOpen(c, at) {
       h(
         'div',
         { class: 'frow lx-go' },
-        h('span', { class: 'small mute lx-hint', text: NAVKEY + 'Enter adds. A name already on this canvas is linked, not copied.' }),
+        h('span', {
+          class: 'small mute lx-hint',
+          text: NAVKEY + 'Enter adds. A name already on this canvas is linked, not copied.',
+        }),
         h('span', { class: 'sp' }),
         go,
       ),
@@ -225,9 +227,11 @@ function lxFromNote(id, c) {
 }
 /* pasted text is read this way only when at least half of its lines are arrows or check items */
 function lxPasted(text, c) {
-  var lines = String(text).split('\n').filter(function (l) {
-      return l.trim();
-    }),
+  var lines = String(text)
+      .split('\n')
+      .filter(function (l) {
+        return l.trim();
+      }),
     marked = lines.filter(function (l) {
       return /^\s*(?:[-*+]\s+)?\[[ xX]?\]\s/.test(l) || /\S\s*(?:[-=]+>|<[-=]+|[\u2192\u2190\u2194])\s*\S/.test(l);
     });
