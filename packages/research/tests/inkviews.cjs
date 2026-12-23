@@ -25,15 +25,16 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
     [r.x + r.width - 2, r.y + r.height / 2],
   ];
   await p.draw(over);
-  console.log('words:', await p.ink());
+  const marked = () => p.evaluate(() => __store.boardels.n2.text.split('\n')[1].slice(27, 57));
+  console.log('words:', await p.ink(), '|', await marked());
   await p.tool('tkEraser');
   await p.draw([
     [r.x + 20, r.y - 14],
     [r.x + 20, r.y + r.height / 2],
   ]);
-  console.log('one word rubbed out:', (await p.ink()).split('; ').pop());
+  console.log('one word rubbed out:', await marked());
   await p.tool('tkUndoStroke');
-  console.log('undone:', (await p.ink()).split('; ').pop());
+  console.log('undone:', await marked());
   await p.done();
   await p.setViewportSize({ width: 1000, height: 900 });
   await settle(p);
