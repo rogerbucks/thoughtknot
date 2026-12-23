@@ -16,7 +16,8 @@ function uiStripOpen(chips, from, key, reorder) {
   strip.append(rows);
   document.body.append(strip);
   /* the room the strip may fill: the screen's width on a phone, a centred band on a desktop */
-  var W = (desk ? Math.min(window.innerWidth - 120, 960) : window.innerWidth) - 16,
+  var z = uiScale(),
+    W = (desk ? Math.min(window.innerWidth / z - 120, 960) : window.innerWidth / z) - 16,
     gap = 6;
   /* measure each chip, then fill the bottom row first, then the row above */
   var els = chips.map(function (a, i) {
@@ -28,7 +29,7 @@ function uiStripOpen(chips, from, key, reorder) {
     meas.append(e);
   });
   var widths = els.map(function (e) {
-    return e.getBoundingClientRect().width;
+    return e.getBoundingClientRect().width / z;
   });
   meas.remove();
   var lines = [],

@@ -61,7 +61,8 @@ const seed = () => {
   const review = async () => {
     const had = await p.evaluate(() => Object.keys(__store.reviews || {}).length);
     await p.goto(url.replace('#overview', '#review'));
-    await p.click('button:text-matches("^Run (a new )?review$")');
+    await p.click('.ck-step:has-text("Challenge it")');
+    await p.click('button:text-matches("^Challenge it( again)?( anyway)?$")');
     await p.waitForFunction((n) => Object.keys(__store.reviews || {}).length > n, had);
     await p.goto(url);
     await settle(p);

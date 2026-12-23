@@ -301,7 +301,8 @@ const LINKS = [
   await press('[data-k="n:a1"]');
   await press('.gr-card button:text-is("Link to…")');
   await p.fill('.gr-to input', 'extra');
-  const rows = p.locator('.gr-to li');
+  // not the mark at the end of a growing list, which goes away while the last rows are drawn
+  const rows = p.locator('.gr-to li:not(.growend)');
   console.log('long list', await text('.gr-to [role=status]'), '| at first under 120', (await rows.count()) < 120);
   for (let n = 0; n < 120;) {
     n = await rows.count();
