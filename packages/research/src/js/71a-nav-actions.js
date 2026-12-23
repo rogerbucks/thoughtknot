@@ -59,7 +59,9 @@ function navCopyOps(pid,d){
   return nc;
  }
  function page(p,parent,at,root,dep){if(dep>8)return;var np=uid();
-  ops.push(navNew('pgs',p,np,{parent:parent,at:at,name:root?p.name+' (copy)':p.name,containers:(p.containers||[]).map(cont).filter(Boolean)}));
+  var pf={parent:parent,at:at,name:root?p.name+' (copy)':p.name,containers:(p.containers||[]).map(cont).filter(Boolean)};
+  if(p.note)pf.note=map[p.note]||''; /* a note's page follows the copy of its note, or stands alone */
+  ops.push(navNew('pgs',p,np,pf));
   kidsOf(p.id).forEach(function(k){page(k,np,k.at||0,false,dep+1)});return np}
  var src=PG.find(function(p){return p.id===pid});if(!src)return null;
  var nid=page(src,d.parent,navAt(navSibs(T.id,d.parent),d.i),true,0);
