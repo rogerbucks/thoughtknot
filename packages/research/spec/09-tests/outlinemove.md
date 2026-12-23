@@ -1,0 +1,11 @@
+- the Outline opens to a level: Sections, Groups, Notes or Inside notes, and a closed branch says how many things it holds
+- one branch closes by its arrow, which keeps the focus, and the choice is kept for that person after another view
+- a click puts the caret where it was made, and a group's name edits in place
+- Move up, inside and out work by button and by Alt with an arrow key, with Undo, and the focus stays
+- a group, a section and a sub-page move too
+- a drag shows a line or a box where it lands, and Escape cancels it
+- a drop into a group joins it, and the canvas keeps its places
+- a drop on another canvas takes the note, its parts and its link along, gives it a new home page, and Undo brings all back
+- a whole group and an item go to another canvas, a page goes inside a page, and a list keeps its own order
+- a drop into a closed branch opens it
+- on a phone a tap types and shows big enough buttons, and the typed words are saved before the move.
