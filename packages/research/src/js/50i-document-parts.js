@@ -98,6 +98,37 @@ function prtImage(e) {
     h('figcaption', { class: 'small mute', text: 'Picture: ' + name }),
   );
 }
+/* a picture as a piece; `say` is what it is called where only words can go, in a file or for Claude */
+function sldPic(el, pic, say) {
+  sldShape(pic);
+  return { id: el.id, of: el.id, pic: true, say: say, node: h('figure', null, pic) };
+}
+/* The styles size a picture by its shape. A slide is white in dark mode too, so its ink keeps its own colours. */
+function sldShape(pic) {
+  var box = (pic.getAttribute('viewBox') || '').split(' '),
+    w = +box[2] || +pic.getAttribute('width') || 3,
+    hh = +box[3] || +pic.getAttribute('height') || 2;
+  pic.classList.remove('inksheet', 'inksmall');
+  pic.style.setProperty('--ar', w / hh);
+}
+/* what a drawing (89zzo) is for and why it was made, as paragraphs */
+function drawnSaid(i) {
+  var f = i.f || {},
+    say = function (name, words) {
+      return words ? [h('p', null, h('b', { text: name + ': ' }), words)] : [];
+    };
+  return say('For', f.intent).concat(say('Why', f.why));
+}
+/* a slide shows a drawing beside its name, its intent and its reason */
+function sldDrawn(i) {
+  var list = inkIsDrawing(i) ? inkStrokesOf(i.id) : [];
+  if (!list.length) return [];
+  return drawnSaid(i)
+    .map(function (n, k) {
+      return { id: i.id, of: i.id + ':said' + k, node: n };
+    })
+    .concat(sldPic(i, inkThumb(inkFramed(list), 480, 240), 'Drawing: ' + i.name));
+}
 /* the blocks of a card in its own order; `used` collects the parts they name */
 function prtBody(r, o, depth, used) {
   var out = [];
