@@ -1,0 +1,12 @@
+- The file holds the recycle bin and the earlier versions beside the records
+- on an empty store, the plan counts both and the restore puts both back
+- a restored record is newer than every version that came with it, and a restored deletion can be put back from the bin
+- running the same restore again adds nothing, and never replaces a copy the store holds
+- Undo takes the added copies away, but not a version saved in the same place since
+- a run cut off midway is finished by running it again, also for the versions of a deleted record
+- a deletion older than 30 days or with a made-up date is left out
+- so is a copy at the wrong address, in the wrong store or of a made-up kind
+- a field that such a copy never has is dropped
+- a file without the two lists restores as before
+- when the bin cannot be read, the file is saved without it and the message says so
+- a change of many big records keeps each part of its journal under the store's limit.

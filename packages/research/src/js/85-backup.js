@@ -1,10 +1,10 @@
 /* ---------- backup and restore (spec/18). ----------
  A backup is one JSON file with every record the person can read: their private store and the shared store.
- The app also keeps a daily snapshot of the private store in data/users/<id>/rb/backup, the newest seven.
+ The app also keeps a daily snapshot of the private store in data/users/<id>/rb/backup (bkKeep, 85d).
  Restore compares the backup with what is stored now and shows the plan first. It runs as one change through the
  write gateway, so it completes or is rolled back, and it can be undone. Every record is checked before it is written.
  Nothing is backed up or restored until every collection has loaded: a record not seen yet would look deleted. */
-var BK={format:'thoughtknot-backup',version:1,keep:7,part:350000,max:60*1024*1024,busy:false};
+var BK={format:'thoughtknot-backup',version:1,keep:7,part:200000,max:60*1024*1024,busy:false};
 function bkPath(id){return 'data/users/'+S.me+'/rb/backup/'+id}
 function bkId(id){return typeof id==='string'&&/^[\w~.-]{1,160}$/.test(id)}
 /* what still has to load: the person's own records, and the shared ones when the backup b holds any */
@@ -25,10 +25,12 @@ function copyKeepRev(o){var c=Object.assign({},o);delete c.id;delete c._home;ret
 function bkFileName(){return 'thoughtknot-backup-'+today()+'.json'}
 function bkDownload(){
  if(!SH.ready)return Promise.reject(bkWaitErr('backed up'));
- var data=JSON.stringify(bkCollect(false));
+ return bkhCollect().then(function(x){var t=bkhText(bkCollect(false),x);return bkSaveFile(t.text,t.note)});
+}
+function bkSaveFile(data,note){
  var C=window.claude;return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){
   if(!D||!D.save){xCopyBox(data,'Saving files is not available here. Copy this text into a file named '+bkFileName()+'.');return}
-  return D.save({filename:bkFileName(),data:data}).then(function(){toast('Backup saved.')},function(e){if(e&&e.code==='declined')return;throw e});
+  return D.save({filename:bkFileName(),data:data}).then(function(){toast('Backup saved.'+note)},function(e){if(e&&e.code==='declined')return;throw e});
  });
 }
 /* a backup from outside is data: check its shape before anything else reads it */
@@ -42,7 +44,7 @@ function bkParse(text){
   if(!KEYOF[c]||!Array.isArray(b.collections[c])){bad+=Array.isArray(b.collections[c])?b.collections[c].length:1;return}
   out.collections[c]=b.collections[c].filter(function(r){var ok=r&&bkId(r.id)&&(r.home==='p'||r.home==='s')&&r.data&&typeof r.data==='object'&&!Array.isArray(r.data);if(!ok)bad++;return ok});
  });
- out.bad=bad;return out;
+ out.bad=bad;return bkhParse(b,out);
 }
 /* trust labels: a restored record is official only if the person's Confirm stamp came with it */
 function bkTrust(d){if(d.status==='official'&&!d.verifiedAt)d.status='not checked';if(d.fstatus==='official'&&!d.verifiedAt)d.fstatus='not checked';return d}
@@ -61,7 +63,7 @@ function bkPlan(b,removeNew){
    if(cur&&bkSame(cur,r.data)){same++;return}
    var data=bkTrust(Object.assign({},r.data));
    try{bkAs(function(){validateRec(c,Object.assign({id:r.id},data),c==='provenance')})}catch(e){bad++;return}
-   data.rev=(cur&&cur.rev||0)+1;data.updatedAt=now();data.restoredAt=now();
+   data.rev=Math.max(cur&&cur.rev||0,+r.data.rev||0)+1;data.updatedAt=now();data.restoredAt=now();
    ops.push({set:path,data:data,check:true,undo:cur?{set:path,data:copyKeepRev(cur)}:{del:path}});
    if(cur)chg++;else add++;
   });
@@ -72,7 +74,8 @@ function bkPlan(b,removeNew){
    var path=storePath(c,h[0])+'/'+o.id;if(seen[path])return;
    ops.push({del:path,undo:{set:path,data:copyKeepRev(o)}});rem++;
   })})});
- return {ops:ops,add:add,chg:chg,same:same,rem:rem,bad:bad};
+ var hist=bkhPlan(b,ops,b.have);
+ return {ops:ops,add:add,chg:chg,same:same,rem:rem,bad:bad+hist.bad,hist:hist};
 }
 /* the check alone, with the source a restore writes with */
 function bkAs(fn){var me={src:'restore'};S.srcRuns.push(me);try{return fn()}finally{S.srcRuns.splice(S.srcRuns.indexOf(me),1)}}
@@ -86,17 +89,19 @@ function bkRun(plan,label){
  if(writeSrc()!=='you')return Promise.reject(IntegrityError('Only a person can restore a backup.','trust'));
  if(!SH.ready)return Promise.reject(bkWaitErr('restored'));
  if(BK.busy)return Promise.reject(IntegrityError('A restore is already running.'));
- if(!plan.ops.length){toast('Nothing to restore: everything already matches.');return Promise.resolve()}
+ var rows=plan.hist?plan.hist.rows:[],added=[];
+ if(!plan.ops.length&&!rows.length){toast('Nothing to restore: everything already matches.');return Promise.resolve()}
  BK.busy=true;
- return asSrc('restore',function(){return bkWrite(plan.ops,label,0)}).then(function(r){var log=r.log;
-  BK.busy=false;toastUndo(r.left?'Restored, but '+r.left+' record'+(r.left===1?'':'s')+' broke a rule of the app and stayed as '+(r.left===1?'it was.':'they were.'):'Restored '+(plan.add+plan.chg)+' records'+(plan.rem?', removed '+plan.rem:'')+'.',function(){return asSrc('restore',function(){return undoOps(log)})});
+ return asSrc('restore',function(){return (plan.ops.length?bkWrite(plan.ops,label,0):Promise.resolve({log:[],left:0})).then(function(r){return bkhWrite(rows).then(function(h){added=h.done;r.late=h.bad;return r})})}).then(function(r){var log=r.log;
+  BK.busy=false;toastUndo(r.left?'Restored, but '+r.left+' record'+(r.left===1?'':'s')+' broke a rule of the app and stayed as '+(r.left===1?'it was.':'they were.'):'Restored '+(plan.add+plan.chg)+' records'+(plan.rem?', removed '+plan.rem:'')+'.'+(added.length?' Added '+added.length+(added.length===1?' copy':' copies')+' to the recycle bin and version history.':'')+(r.late?' '+r.late+' could not be saved: restore again to add them.':''),function(){return asSrc('restore',function(){return (log.length?undoOps(log):Promise.resolve()).then(function(){return bkhBack(added)})})});
  },function(e){BK.busy=false;throw e});
 }
-function bkSummary(p){return [p.add+' to add',p.chg+' to put back as they were',p.same+' already the same',p.rem?p.rem+' made since the backup to remove':'',p.bad?p.bad+' that fail the checks (skipped)':''].filter(Boolean).join(', ')+'.'}
+function bkSummary(p){return [p.add+' to add',p.chg+' to put back as they were',p.same+' already the same',p.rem?p.rem+' made since the backup to remove':'',p.bad?p.bad+' that fail the checks (skipped)':'',p.hist&&p.hist.bin?p.hist.bin+' to add to the recycle bin':'',p.hist&&p.hist.versions?p.hist.versions+' earlier versions to add':'',p.hist&&p.hist.left.length?bkhNames(p.hist.left)+' could not be read, so nothing is added there':''].filter(Boolean).join(', ')+'.'}
 function bkConfirm(b,from){
  var rm=h('input',{type:'checkbox',id:'bkRemove'}),sum=h('p',{role:'status'}),go;
  var plan=function(){return bkPlan(b,rm.checked)};
- var show=function(){try{sum.textContent=bkSummary(plan());go.disabled=false}catch(e){sum.textContent=e.message;go.disabled=e.integrity!=='stale'}};
+ var show=function(){if(b.wait){sum.textContent='Reading the recycle bin and earlier versions\u2026';go.disabled=true;return}
+  try{sum.textContent=bkSummary(plan());go.disabled=false}catch(e){sum.textContent=e.message;go.disabled=e.integrity!=='stale'}};
  go=h('button',{class:'btn primary',type:'button',text:'Restore',onclick:function(){var p;try{p=plan()}catch(e){return handleErr(e)}
   closeModal();bkRun(p,'restore from '+from).catch(handleErr)}});
  rm.addEventListener('change',show);
@@ -104,6 +109,8 @@ function bkConfirm(b,from){
   h('label',{class:'small'},rm,' Also remove records made since this backup (only yours)'),
   h('p',{class:'small mute',text:'Restore runs as one change: it finishes or nothing changes, and you can undo it. Items keep "official" only if your Confirm came with them.'}),
   h('div',{class:'frow'},go)));
+ /* what the bin and the history hold now, so the plan can say what a restore adds to them */
+ if(b.bin.length||b.versions.length){b.wait=true;bkhHave().then(function(x){b.have=x;b.wait=false;show()})}
  show();if(!SH.ready)whenReady(show);
 }
 function closeModal(){if(dlg.open)dlg.close()}
@@ -113,7 +120,9 @@ function bkFromFile(file){
  return file.text().then(function(t){bkConfirm(bkParse(t),file.name)});
 }
 /* ---------- daily snapshots inside the person's own store ---------- */
-function bkIndex(){return SH.raw.doc(bkPath('index')).get().then(function(sn){var x=sn&&sn.exists?sn.data()||{}:{};return Array.isArray(x.snaps)?x.snaps:[]},function(){return []})}
+/* the list of snapshots. It fails when it cannot be read: a new snapshot writes the list again, and would lose the rest */
+function bkSnaps(){return SH.raw.doc(bkPath('index')).get().then(function(sn){var x=sn&&sn.exists?sn.data()||{}:{};return Array.isArray(x.snaps)?x.snaps:[]})}
+function bkIndex(){return bkSnaps().catch(function(){return []})}
 /* a cheap signature of the private store: a snapshot is skipped when nothing changed since the last one */
 function bkSig(b){var n=0,t=0;Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){n++;var u=r.data.updatedAt||0;if(u>t)t=u})});return n+':'+t}
 function bkSnapshot(ifChanged){
@@ -121,11 +130,11 @@ function bkSnapshot(ifChanged){
  if(!SH.ready)return Promise.reject(bkWaitErr('backed up'));
  var b=bkCollect(true),sig=bkSig(b),recs=[],id='s'+today().replace(/-/g,''),parts,z;
  Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){recs.push({c:c,id:r.id,home:r.home,data:r.data})})});
- return bkIndex().then(function(snaps){
+ return bkSnaps().then(function(snaps){
   var last=snaps[snaps.length-1];if(ifChanged&&last&&last.sig===sig)return snaps;
   return bkPack(recs).then(function(pk){parts=pk.parts;z=pk.z;
    return Promise.all(parts.map(function(p,n){return SH.raw.doc(bkPath(id+'_'+n)).set(z?{snap:id,n:n,z:z,b64:p}:{snap:id,n:n,recs:p})})).then(function(){return pk})}).then(function(pk){
-   var keep=snaps.filter(function(s){return s.id!==id}).concat([{id:id,at:b.createdAt,parts:parts.length,count:b.count,sig:sig,z:z||'',bytes:pk.bytes}]).slice(-BK.keep);
+   var keep=bkKeep(snaps.filter(function(s){return s.id!==id}).concat([{id:id,at:b.createdAt,parts:parts.length,count:b.count,sig:sig,z:z||'',bytes:pk.bytes}]));
    var drop=snaps.filter(function(s){return !keep.some(function(k){return k.id===s.id})});
    return SH.raw.doc(bkPath('index')).set({snaps:keep,updatedAt:now()}).then(function(){
     var jobs=[];drop.forEach(function(s){for(var i=0;i<(s.parts||0);i++)jobs.push(SH.raw.doc(bkPath(s.id+'_'+i)).delete().catch(function(e){writeFailed('Removing an old backup',e,true)}))});
@@ -153,10 +162,10 @@ function backupDialog(){
  file.addEventListener('change',function(){closeModal();bkFromFile(file.files&&file.files[0]).catch(handleErr)});
  var b=function(label,fn,primary){return h('button',{class:'btn'+(primary?' primary':''),type:'button',text:label,onclick:function(){Promise.resolve().then(fn).catch(handleErr)}})};
  modal('Backup and restore',h('div',null,
-  h('p',{text:'A backup holds everything you can read in this app, as one JSON file you keep.'}),
+  h('p',{text:'A backup holds everything you can read in this app, with the recycle bin and earlier versions, as one JSON file you keep.'}),
   h('div',{class:'row'},b('Download a backup',bkDownload,true),b('Take a snapshot now',function(){return bkSnapshot().then(function(){toast('Snapshot saved.');closeModal()})})),
   h('h3',{text:'Restore from a file'}),file,
-  h('h3',{text:'Daily snapshots (your private data, newest '+BK.keep+')'}),list));
+  h('h3',{text:'Daily snapshots (your private data: the newest '+BK.keep+' days, then one a week and one a month)'}),list));
  if(!SH.raw){list.replaceChildren(h('li',{class:'mute',text:'Snapshots need the app database.'}));return}
  bkIndex().then(function(snaps){list.replaceChildren();if(!snaps.length)list.append(h('li',{class:'mute',text:'No snapshots yet.'}));
   snaps.slice().reverse().forEach(function(s){list.append(h('li',null,String(s.at||s.id).slice(0,16).replace('T',' ')+' \u00b7 '+(s.count||0)+' records ',
@@ -164,4 +173,4 @@ function backupDialog(){
  });
 }
 (function(){var b=h('button',{class:'btn',id:'backupBtn',type:'button',onclick:function(){backupDialog()},text:'Backup'});var at=$('#shareBtn')||$('#newTopic');if(at)at.after(document.createTextNode(' '),b);bkDaily()})();
-if(window.__calls&&window.__store)window.__bk={collect:bkCollect,parse:bkParse,plan:bkPlan,run:bkRun,snapshot:bkSnapshot,index:bkIndex,load:bkLoadSnap};
+if(window.__calls&&window.__store)window.__bk={collect:bkCollect,parse:bkParse,plan:bkPlan,run:bkRun,snapshot:bkSnapshot,index:bkIndex,load:bkLoadSnap,have:bkhHave,raw:function(){return SH.raw}};

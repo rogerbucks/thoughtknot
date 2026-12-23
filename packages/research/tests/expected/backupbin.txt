@@ -1,0 +1,21 @@
+file version 1, bin [["p","i3","Old term"]] versions of i2 [[1,"Risk"],[2,"Risk, in short"],[3,"Risk, defined"]]
+on the same store: records 0, bin 0, versions 0, skipped 0
+emptied: items 0, bin 0, versions 0
+plan: records 2, bin 1, versions 4, skipped 0
+dialog: 2 to add, 0 to put back as they were, 3 already the same, 1 to add to the recycle bin, 4 earlier versions to add.
+says: Restored 2 records. Added 5 copies to the recycle bin and version history.
+restored: items 2, bin 1, versions 6 | newer than its versions true
+undone, copies from the file left: {"bin":0,"versions":0}
+second run: records 3, bin 0, versions 0, skipped 0
+a copy in the store stays: Kept as the store had it
+put back from the bin: Old term,not checked
+cut off midway: versions of i3 0 then 1
+saved meanwhile, stays: 51 then 101
+odd rows: records 4, bin 1, versions 0, skipped 5
+fields a copy never has: 0
+older file: records 4, bin 0, versions 0, skipped 0
+older file restored: i1,i2
+bin not read: 0 in the file | Backup saved. It does not hold the recycle bin.
+plan then: bin 0, not read: bin
+journal parts: 2,true | 2,true | 2,true | 2,true
+errors none
