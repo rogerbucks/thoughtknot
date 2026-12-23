@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { importGraph } from './import-graph.mjs';
+import { claimNumbers } from '../packages/research/build.mjs';
 
 const require = createRequire(import.meta.url);
 const gs = require('../packages/graph-spec/src/graph-spec-check.js');
@@ -51,7 +52,14 @@ export function readStructure(architecture, recorded = '') {
   const parts = g
     .labelled('Part')
     .filter((p) => g.p(p).path)
-    .map((p) => ({ id: p, name: text(p, 'name'), path: text(p, 'path'), areas: [] }))
+    .map((p) => ({
+      id: p,
+      name: text(p, 'name'),
+      path: text(p, 'path'),
+      claims: text(p, 'claims'),
+      modules: text(p, 'modules'),
+      areas: [],
+    }))
     .sort((a, b) => b.path.length - a.path.length);
   const byId = new Map(parts.map((p) => [p.id, p]));
   const areas = g.labelled('Area').map((a) => ({
@@ -67,7 +75,33 @@ export function readStructure(architecture, recorded = '') {
   for (const a of areas) if (byId.has(a.part)) byId.get(a.part).areas.push(a);
   const cycles = new Set();
   for (const a of areas) for (const [, , b] of g.out(a.id, 'CYCLES_WITH')) cycles.add([a.id, b].sort().join(' '));
-  return { parts, areas, cycles };
+  return { parts, areas, cycles, faults: [] };
+}
+
+/**
+ * `structure`, with modules added to the areas of each part that keeps claim files in its `claims` folder. Each claim
+ * file names its area on an `area:` line. Its number, or each number of its range, is the module
+ * `<modules>/<number>-*.js`. So a new module names its area in its own claim file, and no shared list changes. A claim
+ * that names no area, or an area of another part, is a fault. `files` are the tracked paths; `read(path)` reads one.
+ */
+export function withClaims(structure, files, read) {
+  const faults = [...structure.faults];
+  const areas = structure.areas.map((a) => ({ ...a, globs: [...a.globs] }));
+  for (const part of structure.parts.filter((p) => p.claims && p.modules)) {
+    const mine = new Map(areas.filter((a) => a.part === part.id).map((a) => [a.id, a]));
+    for (const file of files.filter((f) => f.startsWith(`${part.claims}/`) && f.endsWith('.md'))) {
+      const id = file.slice(part.claims.length + 1, -3);
+      const area = /^area: (\S+)$/m.exec(read(file))?.[1];
+      if (!mine.has(area)) {
+        faults.push(`${file}: names ${area ? `area ${area}, not one of ${part.id}` : 'no area'}`);
+        continue;
+      }
+      for (const n of claimNumbers(id)) mine.get(area).globs.push(`${part.modules}/${n}-*.js`);
+    }
+  }
+  const byId = new Map(areas.map((a) => [a.id, a]));
+  const parts = structure.parts.map((p) => ({ ...p, areas: p.areas.map((a) => byId.get(a.id)) }));
+  return { ...structure, parts, areas, faults };
 }
 
 /** The part a file belongs to: the one whose folder holds it most closely; undefined for none. */
@@ -91,7 +125,7 @@ export const shippedCode = (files) => files.filter((f) => CODE.test(f) && !LEFT_
  */
 export function structureProblems(structure, files) {
   const { parts, areas } = structure;
-  const problems = [];
+  const problems = [...(structure.faults ?? [])];
   const counts = new Map(areas.map((a) => [a.id, 0]));
   for (const a of areas) {
     if (!parts.some((p) => p.id === a.part))
@@ -219,8 +253,12 @@ export const repoFiles = () =>
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8');
-  const structure = readStructure(read('requirements/architecture.gql'), read('requirements/architecture-cycles.gql'));
   const files = repoFiles();
+  const structure = withClaims(
+    readStructure(read('requirements/architecture.gql'), read('requirements/architecture-cycles.gql')),
+    files,
+    read,
+  );
   const problems = structureProblems(structure, files);
   if (!problems.length) problems.push(...cycleProblems(structure, structureFacts(structure, files, read)));
   for (const p of problems) console.log(p);

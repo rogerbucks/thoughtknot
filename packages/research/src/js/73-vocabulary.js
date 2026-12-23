@@ -95,20 +95,20 @@ CHAT_PRE+=' Before research, call get_vocabulary and use its terms; when a word 
 /* exports say what they held back, so nothing private leaves silently */
 (function(){var xb=xBlocks;xBlocks=function(scope){var B=xb(scope),n=I.filter(vocabHeld).length;if(n)B.push({p:'Held back '+n+' private record'+(n===1?'':'s')+' from Obsidian. The owner can release them in Vocabularies.'});return B}})();
 /* roles per vocabulary: owners approve (version, release, roles), editors draft concepts, viewers read and comment.
- Checked on every save through guardWrite, so a Claude or sync write cannot step round them.
+ A guard on every save and every step of a many-record change, so a Claude or sync write cannot step round them.
  Named people are a recorded intention: the store still shares by role (spec/17). */
 function vRoles(vt){var r=(vt&&vt.vocab&&vt.vocab.roles)||{};return {owners:r.owners||[],editors:r.editors||[],viewers:r.viewers||[]}}
 function vRole(vt,who){var r=vRoles(vt);who=who||S.me;if(!r.owners.length)return 'owner';if(r.owners.indexOf(who)>=0)return 'owner';if(r.editors.indexOf(who)>=0)return 'editor';return 'viewer'}
 var VOWNER_KEYS=['version','released','roles','sourceKind'];
-function vocabWriteCheck(c,id,o,partial){
+function vocabWriteCheck(c,id,o,batch){
  if(c==='topics'){var vt=vocabById(id);if(!vt||!o.vocab)return;var old=vt.vocab,role=vRole(vt);
   var touched=VOWNER_KEYS.filter(function(k){return JSON.stringify(old[k]===undefined?null:old[k])!==JSON.stringify(o.vocab[k]===undefined?null:o.vocab[k])});
   if(touched.length&&role!=='owner')throw IntegrityError('Only an owner of this vocabulary can change its '+touched.join(', ')+'.','role');
-  if(o.vocab.released&&!old.released&&writeSrc()!=='you')throw IntegrityError('Only a person can release Obsidian content.','trust');return}
+  if(o.vocab.released&&!old.released&&!byPerson())throw IntegrityError('Only a person can release Obsidian content.','trust');return}
  if(c==='items'){var tid=o.topic||((S.items||[]).find(function(i){return i.id===id})||{}).topic,v2=vocabById(tid);if(!v2)return;
   if(vRole(v2)==='viewer')throw IntegrityError('You can read this vocabulary but not change it. Ask an owner to make you an editor.','role');
-  if(o.status==='official'&&vRole(v2)!=='owner')throw IntegrityError('Only an owner of this vocabulary can confirm its concepts.','role')}}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{vocabWriteCheck(c,id,o,partial)}catch(e){return Promise.reject(e)}return gw(c,id,o,partial)}})();
+  if(o.status==='official'&&vRole(v2)!=='owner'&&!(batch&&(recNow('items',id)||{}).status==='official'))throw IntegrityError('Only an owner of this vocabulary can confirm its concepts.','role')}}
+gw.guard(function(w){if(w.kind!=='del'&&w.data)vocabWriteCheck(w.c,w.id,w.data,!!w.path)});
 function rolesForm(vt){var r=vRoles(vt),names=function(a){return a.map(function(u){return whoName(u)}).join(', ')};
  modal('Roles: '+vt.name,h('div',{class:'stack'},h('p',{class:'small mute',text:'Owners approve versions, releases and roles. Editors draft concepts. Viewers read and comment. Today anyone who can open a shared vocabulary can read it: roles decide who may change it.'}),
   tbl(['Role','People'],[['Owners',names(r.owners)],['Editors',names(r.editors)],['Viewers',names(r.viewers)]].map(function(x){return h('tr',null,td(x[0]),td(x[1]||'\u2013'))})),

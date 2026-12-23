@@ -1,0 +1,6 @@
+- Each change is tried twice, as one save and as a step of a many-record change, and gets the same answer
+- A Claude tool cannot settle a thesis, confirm a step, accept a proposal, dismiss a finding, release a vocabulary or clear vault content
+- A reader of a vocabulary cannot change its concepts or its crosswalk
+- Confirm is refused while a link rule is broken, and moving an item that is already official is not
+- Writing built from vault content is stored as internal
+- A person can do what is theirs to decide

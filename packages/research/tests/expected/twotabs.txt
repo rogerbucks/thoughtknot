@@ -1,0 +1,10 @@
+second tab undid 0 | there 9 records, 2 journal parts
+other device undid 0 | there 9 records, 2 journal parts
+still at work, undid 0 | there 9 records, 2 journal parts
+first tab saved | there 25 records, 0 journal parts
+silent since, undid 1 | there 0 records, 0 journal parts
+before it closes 9 records, 2 journal parts
+closed midway 0 records, 0 journal parts
+taken over: refused: This page was silent for so long that another window undid the change. Try again. | there 0 records, 0 journal parts
+edited since: Old k1, Edited since, gone
+errors none

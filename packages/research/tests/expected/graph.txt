@@ -35,7 +35,11 @@ later Link: Password length depends on Access rules | Rules need strong password
 removed 7 Link removed.
 undone 8
 trust my link | Saved. It is your own link now, no longer official.
+a redraw while pressed: map kept
+a redraw while dragging: map kept | line 1
 dragged a2 relates to b2
+pressed and drawn New name: came in meanwhile
+after leaving the window Access rules
 other page ["Lost passwordThreats page"]
 listed under ["In the same group","On other pages"] Linked. The other note is on another page, so it is listed on this card.
 set aside ["Around Access rules","Around Backup plan"] | 8 notes, 9 links, 1 highway

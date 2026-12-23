@@ -111,8 +111,9 @@ function shareBanner(ban){
   SH.moving?null:h('button',{class:'btn small primary',type:'button',onclick:guard(moveLegacy),text:'Move them to my private storage'})));
 }
 /* twenty at a time. When one fails, the rest of its twenty finish before the failure is passed on. So nothing is
- still being written while the caller puts things back. The first failure is the one reported. */
-function inChunks(list,fn){var i=0;function next(){if(i>=list.length)return Promise.resolve();var part=list.slice(i,i+20),bad=[];i+=20;
+ still being written while the caller puts things back. The first failure is the one reported. Between twenties, `go` can stop the rest by failing. */
+function inChunks(list,fn,go){var i=0;function next(){if(i>=list.length)return Promise.resolve();return i&&go?go().then(some):some()}
+ function some(){var part=list.slice(i,i+20),bad=[];i+=20;
  return Promise.all(part.map(function(x){return new Promise(function(ok){ok(fn(x))}).catch(function(e){bad.push(e)})})).then(function(){if(bad.length)throw bad[0];return next()})}return next()}
 function moveLegacy(){
  var jobs=[];Object.keys(SH.legacy).forEach(function(k){SH.legacy[k].forEach(function(d){jobs.push({c:COLL[k],id:d.id,o:d.data()||{}})})});

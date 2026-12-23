@@ -1,0 +1,6 @@
+{
+  "file": "test/repository-scans.test.js",
+  "test": "a lock between the browser’s own tabs is not a request, but a call beside or inside it still is",
+  "seen_failing_first": false,
+  "evidence": "The scan it tests lives in test/repository/repo.js, which the replay takes from the new commit, so the old scan never runs against it. With the old scan, test/policy.test.js was seen failing on the same lock."
+}

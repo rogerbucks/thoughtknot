@@ -31,9 +31,9 @@ function saveProbes(list){var t=T,clean=list.map(cleanProbe);clean=clean.filter(
  return patch('topics',t.id,{probes:clean}).then(function(r){t.probes=clean;return r})}
 /* ---------- integrity: Claude may only add new proposals ---------- */
 function probesCheck(c,id,o){if(c!=='topics'||!o||!('probes' in o))return;if(!Array.isArray(o.probes))throw IntegrityError('Proposals must be a list.');if(o.probes.length>PROBE_MAX)throw IntegrityError('At most '+PROBE_MAX+' proposals.');
- if(writeSrc()==='you')return;var old={};probesOf(recNow('topics',id)||(T&&T.id===id?T:null)).forEach(function(p){old[p.id]=p.state});
+ if(byPerson())return;var old={};probesOf(recNow('topics',id)||(T&&T.id===id?T:null)).forEach(function(p){old[p.id]=p.state});
  o.probes.forEach(function(p){if(old[p.id]?p.state!==old[p.id]:p.state!=='new')throw IntegrityError('Only a person can accept or dismiss a proposal.','trust')})}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{probesCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw.apply(this,arguments)}})();
+gw.guard(function(w){probesCheck(w.c,w.id,w.data)});
 /* ---------- the five kinds of knowing, computed ---------- */
 function linkedIds(){var m={};R.forEach(function(r){m[r.from]=1;m[r.to]=1});EL.forEach(function(e){if(e.type==='note'){if(e.itemId)m[e.itemId]=1;arr(e.itemIds).forEach(function(x){m[x]=1})}});return m}
 function knowing(){var memo={},ln=linkedIds(),sh=shaken(),oc=overconfident(),ub=unbacked(),pr=probesOf(T).filter(function(p){return p.state==='new'});
