@@ -1,9 +1,19 @@
 // Made-up tables that link to each other: suppliers in countries, products, and the quotes between them.
 exports.trade = () => {
   const S = __store.items,
-    t = (id, name, cols) => (S[id] = { topic: 't1', kind: 'term', ref: 'T9', name, status: 'not checked', table: { hcol: true, cols } }),
+    t = (id, name, cols) =>
+      (S[id] = { topic: 't1', kind: 'term', ref: 'T9', name, status: 'not checked', table: { hcol: true, cols } }),
     r = (id, parent, at, cells, status) =>
-      (S[id] = { topic: 't1', kind: 'term', ref: 'T8', name: String(cells.c1), status: status || 'not checked', parent, at, cells });
+      (S[id] = {
+        topic: 't1',
+        kind: 'term',
+        ref: 'T8',
+        name: String(cells.c1),
+        status: status || 'not checked',
+        parent,
+        at,
+        cells,
+      });
   t('cou', 'Countries', [
     { id: 'c1', label: 'Name', type: 'text' },
     { id: 'c2', label: 'Region', type: 'text' },

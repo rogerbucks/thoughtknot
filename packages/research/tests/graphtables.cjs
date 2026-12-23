@@ -41,7 +41,13 @@ const fs = require('fs');
       '| dots',
       (await p.$$eval('.gr-map .gr-n', (x) => x.map((e) => e.getAttribute('aria-label')))).join('; '),
     );
-  const card = () => p.$eval('.gr-card', (c) => [...c.querySelectorAll('h3,h4,p,li,button')].filter((x) => !x.closest('li') || x.tagName === 'LI').map((x) => x.textContent).join(' / '));
+  const card = () =>
+    p.$eval('.gr-card', (c) =>
+      [...c.querySelectorAll('h3,h4,p,li,button')]
+        .filter((x) => !x.closest('li') || x.tagName === 'LI')
+        .map((x) => x.textContent)
+        .join(' / '),
+    );
   // 1. the switch opens the table map, and its card says what one row of each table is
   await press('.gr-tables');
   await say('map');
@@ -64,7 +70,14 @@ const fs = require('fs');
   await p.setViewportSize({ width: 390, height: 844 });
   await settle(p);
   await press('.gr-tables');
-  console.log('phone fits', await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.querySelector('.gr-map').getBoundingClientRect().right <= innerWidth));
+  console.log(
+    'phone fits',
+    await p.evaluate(
+      () =>
+        document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('.gr-map').getBoundingClientRect().right <= innerWidth,
+    ),
+  );
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
 })();

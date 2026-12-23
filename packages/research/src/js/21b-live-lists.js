@@ -357,8 +357,7 @@ VIEWS.lists = function () {
         class: 'sowhat',
         text: 'A Live list is a saved query. Its rows are worked out each time, so they stay current. Each cell edits the thing itself, with Undo. Pick rows to change many at once. Only Confirm makes something official.',
       }),
-      [tlAskBox(), tlStart()],
-      mine.length
+      [tlAskBox(), tlStart()], mine.length
         ? h(
             'ul',
             { class: 'navl', id: 'lllist' },

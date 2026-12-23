@@ -18,9 +18,19 @@ const fs = require('fs');
   await loaded(p);
   await p.evaluate(() => {
     const S = __store.items,
-      t = (id, name, cols) => (S[id] = { topic: 't1', kind: 'term', ref: 'T9', name, status: 'not checked', table: { hcol: true, cols } }),
+      t = (id, name, cols) =>
+        (S[id] = { topic: 't1', kind: 'term', ref: 'T9', name, status: 'not checked', table: { hcol: true, cols } }),
       r = (id, parent, at, cells) =>
-        (S[id] = { topic: 't1', kind: 'term', ref: 'T8', name: String(cells.c1), status: 'not checked', parent, at, cells });
+        (S[id] = {
+          topic: 't1',
+          kind: 'term',
+          ref: 'T8',
+          name: String(cells.c1),
+          status: 'not checked',
+          parent,
+          at,
+          cells,
+        });
     t('sup', 'Suppliers', [
       { id: 'c1', label: 'Name', type: 'text' },
       { id: 'c2', label: 'Fee', type: 'number' },
@@ -42,10 +52,20 @@ const fs = require('fs');
     p.evaluate(() =>
       __tbl
         .rows('quo')
-        .map((r) => ['c1', 'c2'].map((k) => (Array.isArray(r.cells[k]) ? '[' + __tl.names(r.cells[k]).join(', ') + ']' : r.cells[k] || '-')).join(' '))
+        .map((r) =>
+          ['c1', 'c2']
+            .map((k) => (Array.isArray(r.cells[k]) ? '[' + __tl.names(r.cells[k]).join(', ') + ']' : r.cells[k] || '-'))
+            .join(' '),
+        )
         .join(' / '),
     );
-  const suppliers = () => p.evaluate(() => __tbl.rows('sup').map((r) => __tl.name(r.id)).join(', '));
+  const suppliers = () =>
+    p.evaluate(() =>
+      __tbl
+        .rows('sup')
+        .map((r) => __tl.name(r.id))
+        .join(', '),
+    );
   const tryIt = (fn) =>
     p.evaluate(fn).then(
       () => 'saved',
@@ -71,7 +91,14 @@ const fs = require('fs');
     '|',
     await p.evaluate(() => {
       const t = __tbl.cols('quo')[1].to;
-      return __store.items[t].name + ': ' + __tbl.rows(t).map((r) => __tl.name(r.id)).join(', ');
+      return (
+        __store.items[t].name +
+        ': ' +
+        __tbl
+          .rows(t)
+          .map((r) => __tl.name(r.id))
+          .join(', ')
+      );
     }),
   );
   // 3. the other side shows the links, and each table says what a row is
@@ -104,7 +131,14 @@ const fs = require('fs');
   console.log('twice', await tryIt(() => __tl.link('q1', 'c1', ['s1', 's1'])));
   console.log('text in a number', await tryIt(() => __tl.type('sup', 'c1', { type: 'number' })));
   // 6. a deleted row leaves a broken link; Undo mends it
-  await p.evaluate(() => __gw.gw.run([{ del: 'data/users/u1/rb/items/s2', undo: { set: 'data/users/u1/rb/items/s2', data: __store.items.s2 } }], 'Delete').then((log) => (window.__log = log)));
+  await p.evaluate(() =>
+    __gw.gw
+      .run(
+        [{ del: 'data/users/u1/rb/items/s2', undo: { set: 'data/users/u1/rb/items/s2', data: __store.items.s2 } }],
+        'Delete',
+      )
+      .then((log) => (window.__log = log)),
+  );
   await p.waitForFunction(() => !__store.items.s2);
   await p.waitForSelector('#dlg .tlChip.gone');
   console.log('deleted', await quotes());
@@ -142,7 +176,9 @@ const fs = require('fs');
         const all = Object.values(__store.items),
           col = __store.items[id].table.cols[0];
         return (
-          col.type + (col.to ? ' to ' + col.to : '') + ': ' +
+          col.type +
+          (col.to ? ' to ' + col.to : '') +
+          ': ' +
           all
             .filter((r) => r.parent === id)
             .sort((a, b) => a.at - b.at)
