@@ -79,13 +79,14 @@ const fs = require('fs');
     await p.keyboard.press('Tab');
     await settle(p);
   };
+  // found and measured in one step: a redraw between the two would measure a box that is gone, at 0, 0
   const mid = (p, sel) =>
-    p.$eval(sel, (e) => {
-      const r = e.getBoundingClientRect();
+    p.evaluate((q) => {
+      const r = document.querySelector(q).getBoundingClientRect();
       return [r.x + r.width / 2, r.y + r.height / 2];
-    });
+    }, sel);
   const drag = async (p, from, to) => {
-    await p.$eval(from, (e) => e.scrollIntoView({ block: 'center' }));
+    await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'center' }), from);
     await settle(p);
     const a = await mid(p, from),
       z = await mid(p, to);
