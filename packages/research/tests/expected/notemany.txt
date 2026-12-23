@@ -14,7 +14,7 @@ the row menu On Details, Ideas | Open | Delete from all pages
 deleted: gone | also nowhere | placed nowhere
 undone pl-p1-b, pl-p2-b
 orphans none
-a shared page takes the note along boardels/b, layout/t1_c0_b, placements/pl-p1-b, provenance/boardels~b
+a shared page takes the note along boardels/b, layout/t1_c0_b, layouts/lo-p1-canvas-b, placements/pl-p1-b, provenance/boardels~b
 splitting off the other page moves nothing, drops lay t1_c0_b
 splitting off its home page moves els b, drops lay t1_c0_b
 deleting its home canvas set boardels/b, del layout/t1_c0_b, del containers/c1
