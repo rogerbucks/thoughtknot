@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 8 rules and 7 tests, with 16 links. A test shared by two sections is listed
+This section holds 9 rules and 8 tests, with 18 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -49,9 +49,14 @@ research app obsidian plugin is a Requirement with section: "81", slice: 10, lev
 research app obsidian plugin -> section 81 : part of
 research app obsidian plugin -> test research app obsidian plugin : proved by
 
+research app text links is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must turn lines a person types, with arrows, with a verb between two names, or as check items, into notes, links and checklists. It must show what they make before anything is saved, add them as one change with one Undo, and read arrows, labels and groups as the plain notation does (packages/research/spec/59-type-as-text.md)."
+research app text links -> section 81 : part of
+research app text links -> test research app text links : proved by
+
 // the tests that prove them
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app spec standalone is a Test with proves: "no file of the research app spec names a work stream, a source module, a repository path or a pull request", file: packages/research/test/app.test.js, where: repo, status: written
+test research app text links is a Test with proves: "typed arrows, labels, chains and groups read as in the plain notation, a verb between two names makes a link, ordinary lines stay one note, and check items go in a checklist", file: packages/research/test/text-links.test.js, where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: "packages/research/test/scenarios-a-c.test.js, packages/research/test/scenarios-d-i.test.js, packages/research/test/scenarios-j-m.test.js, packages/research/test/scenarios-n-n.test.js, packages/research/test/scenarios-o-s.test.js, packages/research/test/scenarios-t-z.test.js", where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written

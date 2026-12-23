@@ -327,6 +327,25 @@ Colours need no adding to a page: using one is enough for everyone to see it the
 - Every icon button is at least 44 by 44 px on a touch screen and 36 by 36 px with a mouse.
 - A button that turns something on shows it as pressed. A button that opens a menu or strip shows it as expanded.
 
+## Interface zoom
+
+A person can make the interface bigger or smaller, apart from the canvas.
+
+- **What changes size:** the bars, the rail, panels, menus, windows, messages, and the text of every page and view.
+- **What does not:** the canvas, the graph, the timeline and the Gantt chart. Each has its own zoom, which works as before.
+- **Steps:** 80, 90, 100, 110, 125, 150, 175 and 200%.
+- **Keys:** Alt with + or −, and Alt with 0 for 100%. On a Mac it is Option. There it does nothing while typing, because
+  Option types a sign. Ctrl and Cmd stay with the browser, whose own zoom changes everything.
+- **On screen:** −, the size and + sit in Settings under "Interface on this device", and near the foot of the phone menu.
+  The command list has the same three actions. Pressing the size goes back to 100%.
+- **It never breaks the layout.** The largest step is the one that leaves a computer 768 px of its own, and a phone
+  312 px. In a smaller window the zoom steps down by itself, and goes back when there is room.
+- A key says the new size in a message. It does not replace an Undo on offer.
+- The view is not redrawn, so the place on the canvas stays and a note being typed in stays open.
+- It is kept per device. It adds to the text size choice in Settings.
+- A menu or bar beside a note still opens beside it, whole and on the screen.
+- WCAG 2.2, 1.4.4 Resize Text: the browser's own zoom still reaches 200% and is never blocked.
+
 ## Messages
 
 Messages appear at the top, just under the title bar. They never cover the bottom bar, the context strip or the element

@@ -1,0 +1,17 @@
+what was placed by hand is there true | larger 2925
+its link works true
+each point is its own box buAutoNum type="arabicPeriod"/ | buAutoNum type="arabicPeriod" startAt="2"/ | a point inside it true
+slide 1 is as on the screen 2 true
+slide 2 is as on the screen 4 true
+slide 3 is as on the screen 4 true
+slide 4 is as on the screen 6 true
+a full picture fills the slide 0,0,1280,720 <a:srcRect t="3125" b="3125"/>
+the theme is on every slide true
+the links of a map 4 leads to, leads to, needs, eases
+slide 1 comes in: all at once
+slide 2 comes in: click rise Parents, click rise Shift, click rise First, click rise SecondInside, click wipe 412
+slide 3 comes in: after rise Open, after rise Two, after rise Look
+slide 4 comes in: click grow Sunday, click grow More, with wipe cxnSp, with fade leads, click grow Children, with wipe cxnSp, with fade leads, click grow Two, with wipe cxnSp, with fade needs, click grow Volunteer, with wipe cxnSp, with fade eases
+Glide is Morph, with a fade where there is none true | the same names on both slides 5 true
+the file holds together true true
+errors []

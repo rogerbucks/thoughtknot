@@ -74,8 +74,9 @@ const fs = require('fs');
 
   // a review finding: talk, close, come back, and pick
   await view('review');
+  await p.click('.ck-step:has-text("Challenge it")');
   const before = await store();
-  await p.click(`.q:has-text("The version is old") ${other}`);
+  await p.click(`.ck-card:has-text("The version is old") ${other}`);
   console.log('about', await texts('#tkTalk h2'), '/ choices', await texts('.tk-talkpick'));
   console.log('starts in the message field', await p.evaluate(() => document.activeElement.id));
   await p.click('#tkTalk button:has-text("pros and cons")');
@@ -92,7 +93,7 @@ const fs = require('fs');
   await p.keyboard.press('Escape');
   await settle(p);
   console.log('talking changed nothing else', (await store()) === before);
-  await p.click(`.q:has-text("The version is old") ${other}`);
+  await p.click(`.ck-card:has-text("The version is old") ${other}`);
   console.log('kept', await texts('#tkTalkLog .bub'));
   await p.evaluate(() => {
     __store.reviews.r1.findings[1].state = 'planned';
@@ -161,6 +162,8 @@ const fs = require('fs');
     __emit('reviews');
   });
   await settle(p);
+  await p.click('.ck-step:has-text("Challenge it")');
+  await settle(p);
   await p.click(other);
   await settle(p);
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT });
@@ -182,6 +185,7 @@ const fs = require('fs');
     __emit('reviews');
   });
   await q.goto('file://' + OUT + '/index.html#review');
+  await q.click('.ck-step:has-text("Challenge it")');
   await q.waitForSelector('button:text-is("Does not hold")');
   console.log('without Claude', await q.locator(other).count());
   console.log('errors', errs.join(' | ') || 'none');

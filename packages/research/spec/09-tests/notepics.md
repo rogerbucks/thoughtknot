@@ -1,0 +1,4 @@
+- A picture dropped on a note's words, or right below it, is part of the note, clear of the words, with one Undo
+- A picture with a link stays by itself
+- More words push the picture down, and the editor shows it in the same place
+- A picture added in the editor shows on the canvas too, and More takes the pictures out again

@@ -119,39 +119,6 @@ function ocPicked(s0) {
 function ocPicFile(i, k, p) {
   return 'image' + (i + 1) + '_' + (k + 1) + '.' + p.file.ext;
 }
-/* Where each picture goes: a column beside the words, or rows when the slide has no words. A small one stays small. */
-function ocPicSpots(pics, beside) {
-  var cols = beside ? 1 : Math.ceil(Math.sqrt(pics.length)),
-    rows = Math.ceil(pics.length / cols),
-    gap = 182880,
-    left = beside ? 6705600 : 838200,
-    w = ((beside ? 4648200 : 10515600) - gap * (cols - 1)) / cols,
-    hh = (4572000 - gap * (rows - 1)) / rows;
-  return pics.map(function (p, i) {
-    var k = Math.min(w / p.file.w, hh / p.file.h, 19050),
-      cx = Math.round(p.file.w * k),
-      cy = Math.round(p.file.h * k);
-    return {
-      x: Math.round(left + (i % cols) * (w + gap) + (w - cx) / 2),
-      y: Math.round(1600200 + Math.floor(i / cols) * (hh + gap) + (beside ? 0 : (hh - cy) / 2)),
-      cx: cx,
-      cy: cy,
-    };
-  });
-}
-function ocPicXml(pics, beside) {
-  return ocPicSpots(pics, beside)
-    .map(function (b, i) {
-      return (
-        `<p:pic><p:nvPicPr><p:cNvPr id="${10 + i}" name="Picture ${i + 1}" descr="${ocX(pics[i].say.replace(/^Picture: /, ''))}"/>` +
-        '<p:cNvPicPr><a:picLocks noChangeAspect="1"/></p:cNvPicPr><p:nvPr/></p:nvPicPr>' +
-        `<p:blipFill><a:blip r:embed="rId${2 + i}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill>` +
-        `<p:spPr><a:xfrm><a:off x="${b.x}" y="${b.y}"/><a:ext cx="${b.cx}" cy="${b.cy}"/></a:xfrm>` +
-        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
-      );
-    })
-    .join('');
-}
 
 /* ---------- the file is packed, its pictures are read, and it is packed again ---------- */
 var slpPack = toPptx;

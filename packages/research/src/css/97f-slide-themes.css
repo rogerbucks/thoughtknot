@@ -1,0 +1,31 @@
+/* Slides (50n): the themes. A slide takes all its colours and letters from these. */
+.slide.slide{--sb:#fff;--si:#1c1c1e;--sm:#575758;--sl:#cdcdce;--sa:#0b6e5f;--sc:#eef4f2;--sd:var(--display);--st:inherit;--sw:700;background:var(--sb);color:var(--si);font-family:var(--st);isolation:isolate}
+.slide.slide.th-night{--sb:#14162b;--si:#f3f1ff;--sm:#b9b8c8;--sl:#45465a;--sa:#8ee3c8;--sc:#262a4a}
+.slide.slide.th-poster{--sb:#ffd23f;--si:#1b1b1b;--sm:#564b24;--sl:#cdaa37;--sa:#a50f26;--sc:#fff0b8;--sd:"Arial Black","Archivo Black",Impact,var(--display);--sw:900}
+.slide.slide.th-journal{--sb:#e6eff4;--si:#12303d;--sm:#49626d;--sl:#b7c5cc;--sa:#0b5c7a;--sc:#fff;--sd:Georgia,"Noto Serif",serif;--st:Georgia,"Noto Serif",serif}
+.slide.slide.th-forest{--sb:#123a2e;--si:#f2f7ee;--sm:#b8c6bc;--sl:#436458;--sa:#f4b860;--sc:#1f5343}
+.slide.slide.th-clear{--si:#000;--sm:#424242;--sl:#c7c7c7;--sa:#03c;--sc:#e8edff;--sd:"Atkinson Hyperlegible",Verdana,sans-serif;--st:"Atkinson Hyperlegible",Verdana,sans-serif}
+.slide.slide h3{font-family:var(--sd);font-weight:var(--sw)}
+.slide.slide .sld-el :is(h1,h2,h3,h4,h5,h6){font-family:var(--sd);font-weight:var(--sw)}
+.slide.slide .sld-trail{color:var(--sm)}
+.slide.slide .sld-text h4,.slide.slide a{color:var(--sa)}
+.slide.slide .sld-el :is(h4,h5){color:inherit}
+.slide.slide .mute{color:var(--sm)}
+.slide.slide :is(th,td){border-bottom-color:var(--sl)}
+.slide.slide li::marker{color:var(--sa)}
+/* one quiet shape for a theme, behind everything */
+.slide.slide::after{position:absolute;z-index:-3;pointer-events:none}
+.slide.slide.th-night::after{content:"";inset:0;background:radial-gradient(circle at 96% 96%,#1d2140 min(230px,40%),transparent calc(min(230px,40%) + 1px))}
+.slide.slide.th-poster::after{content:"";left:0;right:0;bottom:0;height:18px;background:var(--sa)}
+.slide.slide.th-journal::after{content:"";left:64px;right:64px;top:30px;height:3px;background:var(--sa)}
+.slide.slide.th-journal.sld-phone::after{left:22px;right:22px;top:12px}
+.slide.slide.th-forest::after{content:"";left:0;top:0;bottom:0;width:18px;background:var(--sa)}
+.slide.slide.th-forest.sld-phone::after{width:8px}
+/* the trays with the choices */
+.sld-tray{display:flex;gap:12px;overflow-x:auto;padding:4px 2px 10px;margin:0 0 12px;border-top:1px solid var(--line)}
+.sld-tray>p{flex:0 0 180px;margin:12px 0}
+.sld-tray>.sld-thumb{flex:0 0 176px;padding-bottom:30px;content-visibility:visible}
+.sld-tray:has(.sld-phone)>.sld-thumb{flex-basis:108px}
+.sld-tray .sld-open{font-weight:600}
+.sld-why{flex:1 1 280px}
+.sld-why p{margin:0}

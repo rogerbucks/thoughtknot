@@ -1,0 +1,7 @@
+- what was placed by hand is at its place and size in the PowerPoint file, and its links work
+- in every layout the title, the words and the cards are where they are on the screen
+- a picture that fills the slide is cut as on the screen, and the theme is on every slide
+- a map keeps its links with their words
+- things come in with the same motion, in the same order, and a link after both its ends
+- Glide is Morph, with a fade for older versions, and the same thing has the same name on both slides
+- every shape has its own number, and motion names only shapes that are there

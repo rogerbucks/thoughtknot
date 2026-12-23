@@ -31,14 +31,14 @@ phone shape 7 phone
 PowerPoint has a title slide, then the same slides 8
   Provider review
   One decision covers three contracts
-  Review canvas (cont.)
-  Review canvas (cont.)
-  Review canvas (cont.)
+  Review canvas (continued)
+  Review canvas (continued)
+  Review canvas (continued)
   Scores
-  Scores (cont.)
-  Scores (cont.)
+  Scores (continued)
+  Scores (continued)
   Next steps
-  slide 2: Three contracts end next year, so one decision covers all of them. / What we need / Data stays in the country / A yearly audit / One bill for all teams / Nice to have: / Local support desk / Exit terms agreed
+  slide 2: Provider review / Three contracts end next year, so one decision covers all of them. / What we need / Data stays in the country / A yearly audit / One bill for all teams / Nice to have / Local support desk / Exit terms agreed
 Claude suggests
   1: One decision, three contracts [a m]
   2: Four needs decide it [b to k4]

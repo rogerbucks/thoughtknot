@@ -1,0 +1,16 @@
+/* Slides (50q-50s): how things come in, and presenting */
+.sld-wait{visibility:hidden}
+.sld-motion{display:grid;gap:10px;margin:0 0 12px;border-top:1px solid var(--line);padding-top:12px}
+.sld-motion .sld-motion{border:0;padding:0;margin:0}
+.sld-motion p{margin:0}
+.sld-motion .sld-seg{flex-wrap:wrap}
+.sld-motion .sld-seg>span{flex:0 0 120px}
+body.tk-phone .sld-motion .sld-seg>span{flex-basis:100%}
+.sld-badge{position:absolute;z-index:4;pointer-events:none;transform:translate(-150%,.25em);min-width:calc(24px/var(--s,1));font:700 calc(13px/var(--s,1))/calc(24px/var(--s,1)) var(--body);text-align:center;border-radius:99px;background:var(--tk-accent,var(--accent));color:#fff}
+.slides.show .sld-end{gap:8px}
+.slides.show .big>.slide:focus-visible{outline:none}
+/* a press still counts while one slide turns into the next */
+html::view-transition{pointer-events:none}
+html:has(.slides.show)::view-transition-group(*){animation-duration:.6s;animation-timing-function:cubic-bezier(.4,0,.2,1)}
+html:has(.slides.show)::view-transition-old(root),html:has(.slides.show)::view-transition-new(root){animation-duration:.45s}
+body:has(.slides.show) #toast{z-index:210}

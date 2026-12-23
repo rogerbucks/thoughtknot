@@ -1,0 +1,18 @@
+each point has a number 1 2 3
+one part comes with the one before 1 1 2
+it can come earlier ▸ 1 2 | wipe with 1 1.5
+Undo puts its turn back true
+a new point comes in too 1 1 2 3
+each press brings in the next ["","Open Two","Open Two Look","Open Two Look Ask"]
+it is read out Ask again in August
+back takes the last one out Open Two Look
+a redraw keeps the step Open Two Look
+then the next slide 4 of 4: How it fits
+and back, with all of it there 3 of 4: What we ask for | Open Two Look Ask
+a link shows once both its ends do ["","Sunday","leads Sunday More","leads leads Sunday More Children","leads leads needs Sunday More Children Two","leads leads needs eases Sunday More Children Two Volunteer"]
+by itself, no press leads leads needs eases Sunday More Children Two Volunteer
+next slide 5 of 5: Next page | glides [["Sunday openi","More familie","Children rea","Two more sta","Volunteer ho"]]
+it runs by itself, and Pause stops it 2 of 5: What we heard Run by itself
+an unknown motion is refused: The motion on a slide must be one the app knows.
+with less motion it is simply there Open | moving 0 | no sideways scroll true
+errors []
