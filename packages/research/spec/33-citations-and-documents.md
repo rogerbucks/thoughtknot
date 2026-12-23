@@ -1,5 +1,5 @@
 ---
-covers: "Citations in every export (numbered, author-date or footnotes) with a reference list; reference files; Word, PDF and PowerPoint files."
+covers: "Citations in every export (numbered, author-date or footnotes) with a reference list; reference files; Word, PDF and PowerPoint files; diagrams as Mermaid text; links and provenance as linked data."
 ---
 
 # 33. Citations and document export
@@ -88,6 +88,34 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 - **Fallback.** If the fonts cannot load, the app saves the basic PDF and the save message says so. The basic PDF uses
   the fonts every reader has built in, shows characters outside Western European letters as "?", and is not tagged.
 
+## Diagrams as Mermaid text
+
+- **Diagram (Mermaid)** in the Export dialog turns a page, section, selection or workspace into Mermaid text. GitHub,
+  Obsidian and many other tools draw that text as a diagram. It can be copied, or saved as a Markdown file.
+- **The diagrams.** Only those with something to show are offered:
+  - Flowchart: each thing is a box, and each link an arrow with its label. Sections and groups are frames.
+  - Mind map: the sections, what is in each, and the parts of each thing. A workspace goes by kind.
+  - Timeline: things with a start, an end, a due date or a date of their own.
+  - Tables: each table with its columns, and the link columns between them.
+  - Two pies: how many of each kind, and how much is checked.
+- **Trust shows.** An item and a relationship carry their trust label in the flowchart, so nothing looks checked that
+  is not. An item carries it in the mind map too.
+- **Any text is safe.** Quotation marks, brackets and other marks that Mermaid reads as code are written as character
+  codes. They show as typed. A long text is cut, with an ellipsis.
+
+## Links and provenance as linked data
+
+- **Linked data (JSON-LD)** saves one `.json` file that other tools can read without knowing this app. It holds the
+  things, their links, the sources, and the history of each.
+- **History.** Each change is an activity with its time and who did it. It names the fields that changed, and the
+  sources and things it used. A sign-off is an activity too. The file never holds what a field said before.
+- **People have no names in it.** They are "Person 1" and "Person 2", with no account id. Claude is named as software.
+- **Checked and unchecked stay apart.** Each link is a statement with its trust label. Only an official link is also
+  a plain fact, so a tool that reads plain facts gets nothing unchecked.
+- **Known words first.** "Maps to" uses the SKOS match for its strength. "Is part of", "references" and other common
+  verbs use Dublin Core or SKOS. A verb with no known term keeps its own.
+- A vocabulary's concepts have the same address here and in the SKOS file ([17](17-vocabularies.md)), so the two join.
+
 ## Privacy
 
 - Every file and reference list is built from the export blocks, so it holds only what the viewer may export.
@@ -108,6 +136,10 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
   - Citing Medicine, by the US National Library of Medicine, for Vancouver.
   - APA 7th edition, and Cite Them Right for Harvard.
   - The Chicago Manual of Style, 18th edition, and the MLA Handbook, 9th edition.
+- Diagrams: Mermaid 11 text, in the fenced block of GitHub Flavored Markdown.
+- Linked data: W3C JSON-LD 1.1, with W3C PROV-O for history, W3C SKOS for matches and DCMI Metadata Terms for titles
+  and dates. Exceptions: trust labels, changed fields and unknown verbs are this app's own terms. The file ends in
+  `.json`, because the platform's downloads refuse `.jsonld`.
 - Exceptions: titles are not in italics, because the same words go to plain text. Chicago footnotes give the full form
   each time. A place of publication is left out, because sources do not record one. In APA the URL stands in for a
   retrieval date.
@@ -116,6 +148,7 @@ be saved as a Word document, a PDF or a slide deck, as well as Markdown, a web p
 
 ## Not yet
 
+- Mermaid Gantt, Kanban, state, quadrant and requirement diagrams. Each would show only part of what a page holds.
 - Slides made from derived notes (the slide recipe) in place of the full text.
 - A bold face for Chinese, Korean, symbols and maths (shown as drawn bold).
 - Italic titles in references, and page numbers in a citation.

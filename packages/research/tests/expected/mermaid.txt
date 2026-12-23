@@ -1,0 +1,125 @@
+==== the page: flow, mind, time, er, kinds, trust
+flowchart LR
+  subgraph n1["Plan"]
+    subgraph n2["Group one"]
+      n3["First<br/>second line with #35;1 #38; #60;b#62;#96;code#96;#60;/b#62; #37;#37; end"]
+      n4["Second"]
+    end
+    n5["A part of the second"]
+    n6["#40;empty note#41;"]
+    n7["Suppliers"]
+    n8["Quotes"]
+  end
+  subgraph n9["Papers#58; #34;all#34;"]
+    n10["Tide tables #40;TT#41;<br/>official"]
+    n11["Harbour #91;draft#93; #124; #34;new#34;#59; end<br/>not checked"]
+  end
+  n10 -->|"references #40;official#41;"| n11
+  n11 <-->|"maps to #40;my link#41;"| n10
+  n3 -->|"leads #34;to#34;"| n4
+  n4 --- n8
+
+mindmap
+  root(("Shore #40;north#41;"))
+    n1["Plan"]
+      n2["First<br/>second line with #35;1 #38; #60;b#62;#96;code#96;#60;/b#62; #37;#37; end"]
+      n3["Second"]
+        n4["A part of the second"]
+      n5["#40;empty note#41;"]
+      n6["Suppliers"]
+      n7["Quotes"]
+    n8["Papers#58; #34;all#34;"]
+      n9["Tide tables #40;TT#41;<br/>official"]
+      n10["Harbour #91;draft#93; #124; #34;new#34;#59; end<br/>not checked"]
+
+timeline
+  title Shore #40;north#41;
+  2026-02-01 : Tide tables starts : Harbour #91;draft#93; #124; #34;new#34;#59; end is due : Second
+  2026-03-01 : Tide tables ends
+
+erDiagram
+  n1["Suppliers"] {
+    text Name "Name"
+    text column_2 "国"
+  }
+  n2["Quotes"] {
+    number Price_AUD "Price (AUD)"
+    link Supplier "Supplier"
+  }
+  n2 }o--o{ n1 : "Supplier"
+
+pie showData
+  title Shore #40;north#41;
+  "note" : 6
+  "document" : 2
+
+pie showData
+  title Shore #40;north#41;
+  "not checked" : 1
+  "official" : 1
+
+==== the workspace: flow, mind, time, kinds, trust
+flowchart LR
+  n1["Tide tables #40;TT#41;<br/>official"]
+  n2["Harbour #91;draft#93; #124; #34;new#34;#59; end<br/>not checked"]
+  n1 -->|"references #40;official#41;"| n2
+  n2 <-->|"maps to #40;my link#41;"| n1
+
+mindmap
+  root(("Test topic"))
+    n1["Documents and standards"]
+      n2["Tide tables #40;TT#41;<br/>official"]
+      n3["Harbour #91;draft#93; #124; #34;new#34;#59; end<br/>not checked"]
+
+timeline
+  title Test topic
+  2026-02-01 : Tide tables starts : Harbour #91;draft#93; #124; #34;new#34;#59; end is due
+  2026-03-01 : Tide tables ends
+
+pie showData
+  title Test topic
+  "document" : 2
+
+pie showData
+  title Test topic
+  "not checked" : 1
+  "official" : 1
+
+==== a selection: flow, mind, time, kinds
+flowchart LR
+  subgraph n1["Group one"]
+    n2["First<br/>second line with #35;1 #38; #60;b#62;#96;code#96;#60;/b#62; #37;#37; end"]
+    n3["Second"]
+  end
+  n2 -->|"leads #34;to#34;"| n3
+
+mindmap
+  root(("First and 1 more"))
+    n1["First<br/>second line with #35;1 #38; #60;b#62;#96;code#96;#60;/b#62; #37;#37; end"]
+    n2["Second"]
+
+timeline
+  title First and 1 more
+  2026-02-01 : Second
+
+pie showData
+  title First and 1 more
+  "note" : 2
+
+==== only a vault note: nothing to draw
+nothing from a vault true
+shown "pie showData\n  title Test topic\n  \"not checked\" : 1\n  \"official\" : 1\n"
+saved Test topic diagram.md
+# Test topic
+
+```mermaid
+pie showData
+  title Test topic
+  "not checked" : 1
+  "official" : 1
+```
+
+1 item and 1 note from Obsidian left out: not cleared for sharing.
+
+back at Export
+errors none

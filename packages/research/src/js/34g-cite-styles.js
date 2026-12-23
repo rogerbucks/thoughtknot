@@ -119,7 +119,16 @@ function ctWho(s, most, and, comma) {
 /* ---------- Vancouver: Citing Medicine, the style guide of the US National Library of Medicine ---------- */
 function ctVancouver(s) {
   var au = ctAuthors(s).map(function (a) {
-      return a.literal || (a.family + ' ' + ctInitials(a.given).replace(/[^\p{L}]/gu, '').slice(0, 2)).trim();
+      return (
+        a.literal ||
+        (
+          a.family +
+          ' ' +
+          ctInitials(a.given)
+            .replace(/[^\p{L}]/gu, '')
+            .slice(0, 2)
+        ).trim()
+      );
     }),
     seen = ctDayText(s.seenAt, 'nlm'),
     c = ctPublisher(s),

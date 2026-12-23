@@ -8,6 +8,8 @@ function xBlocks(scope){
   return rs.length?{ul:rs.map(function(r){return itemById(r.from).name+' \u2014 '+r.label+' '+linkSign(r)+' '+itemById(r.to).name+' ('+(r.status||'my link')+')'}),ids:rs.map(function(r){return 'r:'+r.id})}:null};
  var part=function(E,lv){if(E.items.length||!E.pics)B.push(itemsTable(E.items));var rl=relList(E.items);if(rl)B.push({h:lv,text:'Relationships'},rl);
   if(E.notes.length)B.push({h:lv,text:'Notes'},{ul:E.notes.map(function(n){return noteWhole(n)+(n.url?' ('+n.url+')':'')}),ids:E.notes.map(function(n){return 'n:'+n.id})})};
+ /* records for a diagram or linked data are read here too, so what may not leave the app is already out of view (34h) */
+ if(scope.kind==='records'){scope.got=scope.read();return B}
  if(scope.kind==='selection'){B.push({h:1,text:xName(scope),pick:scope.ids},{p:T.name+' \u00b7 '+stamp});part(xPicked(scope.ids),2);return B}
  if(scope.kind==='page'){var pg=PG.find(function(p){return p.id===scope.id});if(!pg)return B;
   B.push({h:1,text:pg.name},{p:T.name+' \u00b7 '+stamp});
@@ -43,7 +45,9 @@ function toText(B){return B.map(function(b){if(b.h)return b.text.toUpperCase();i
 /* RFC 4180 */
 function toCsv(B){var t=B.filter(function(b){return b.table})[0];if(!t)return '';var q=function(v){v=String(v==null?'':v);return /[",\r\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
  var rows=[t.table.head].concat(t.table.rows);B.filter(function(b){return b.table}).slice(1).forEach(function(b){rows=rows.concat(b.table.rows)});return rows.map(function(r){return r.map(q).join(',')}).join('\r\n')+'\r\n'}
-function xName(scope){var n=scope.kind==='selection'?xPickedName(scope.ids):scope.kind==='page'?(PG.find(function(p){return p.id===scope.id})||{}).name:scope.kind==='container'?(cById(scope.id)||{}).name:T.name;return String(n||'export').replace(/[^\w .-]+/g,' ').trim().slice(0,80)||'export'}
+/* the real name of what is exported; xName is the same as a file name */
+function xTitle(scope){return String((scope.kind==='selection'?xPickedName(scope.ids):scope.kind==='page'?(PG.find(function(p){return p.id===scope.id})||{}).name:scope.kind==='container'?(cById(scope.id)||{}).name:T.name)||'export')}
+function xName(scope){return xTitle(scope).replace(/[^\w .-]+/g,' ').trim().slice(0,80)||'export'}
 function xSave(scope,fmt){var B=xBlocks(scope),name=xName(scope),data=fmt==='md'?toMd(B):fmt==='html'?toHtml(B,name):toCsv(B);
  if(!data)return Promise.reject(new Error('Nothing to export as a table here.'));
  var C=window.claude;return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){
@@ -64,6 +68,7 @@ function exportDialog(scope){
   h('div',{class:'row',style:'margin-top:8px'},b('Share\u2026 (Notes, Mail, Messages)',function(){return xShare(scope)}),b('Copy as text',function(){xCopyBox(toText(xBlocks(scope)),'Paste into Notes, a doc or a message.')})),
   typeof officeRow==='function'?officeRow(scope):null,
   typeof citeRow==='function'?citeRow(scope):null,
+  typeof xdRow==='function'?xdRow(scope):null,
   typeof sendRow==='function'?sendRow(scope):null,
   typeof ghRow==='function'?ghRow(scope):null,
   h('p',{class:'small mute',text:'To add to a shared Apple Note: Share, choose Notes, then pick the shared note. On the iPhone app, saving a file also opens the share sheet. Trust labels travel with every row, so nothing reads as official unless it is.'})));

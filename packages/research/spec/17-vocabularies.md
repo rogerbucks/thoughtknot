@@ -128,7 +128,7 @@ Only a person may move a vocabulary or a workspace between shelves, because a mo
 
 ## SKOS export
 
-- SKOS export, in the Library, saves one vocabulary as W3C SKOS in Turtle.
+- SKOS export, in the Library, saves one vocabulary as W3C SKOS in Turtle. The `.ttl` file comes in a zip, because the platform's downloads refuse `.ttl`.
 - The vocabulary is a `skos:ConceptScheme` with title, creator, version and source. Its top concepts are those with no parent.
 - Each concept is a `skos:Concept` with preferred and other labels, definition, notation (code) and source.
 - Qualifier, clause and trust status use this app's own properties, as SKOS has none.
