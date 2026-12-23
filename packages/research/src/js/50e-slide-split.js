@@ -23,29 +23,31 @@ function sldLay(pid, id) {
 /* A piece has a node to draw. `of` names what it came from, so two pieces of one list or table join up again. */
 function sldText(el, nodes) {
   return nodes.map(function (n, i) {
+    /* a picture or a sketch inside the element (50i) */
+    if (n.nodeName === 'FIGURE') return sldPic(el, n.firstChild, n.lastChild.textContent);
     return { id: el.id, of: el.id + ':' + i, node: n };
   });
 }
 function sldEl(e) {
-  if (isImg(e)) {
-    var w = Math.max(200, imgW(e) * 2),
-      hh = Math.round(w / imgAspect(e)),
-      name = e.alt || imgLabel(e);
-    var pic = s('svg', { viewBox: '0 0 ' + w + ' ' + hh, role: 'img', 'aria-label': name }, imgPic(e, w, hh));
-    pic.style.setProperty('--ar', w / hh);
-    return [{ id: e.id, of: e.id, pic: true, node: h('figure', null, pic) }];
-  }
+  if (isImg(e)) return sldText(e, [prtImage(e)]);
   var more = prtOf(e, { may: SLD.may });
+  /* a picture of a part, inside a list of parts */
+  more.forEach(function (n) {
+    if (n.nodeName === 'FIGURE') return;
+    n.querySelectorAll('.tk-partpic').forEach(function (f) {
+      sldShape(f.firstChild);
+    });
+  });
   if (!e.kind) {
     var kids = [].slice.call(mdDom(String(e.text || '')).childNodes);
-    return sldText(e, (kids.length ? kids : [h('p', { class: 'mute', text: noWords(e) })]).concat(more));
+    return sldText(e, (kids.length || more.length ? kids : [h('p', { class: 'mute', text: noWords(e) })]).concat(more));
   }
   return sldText(
     e,
     [h('p', null, h('b', { text: nameCode(e) }), ' ', pill(e.status || 'not checked'))]
       .concat(e.definition ? h('p', { text: e.definition }) : [], more)
       .filter(Boolean),
-  );
+  ).concat(sldDrawn(e));
 }
 /* a table section, one piece for each row */
 function sldRow(cid, e) {
@@ -72,7 +74,8 @@ function sldRow(cid, e) {
 }
 /* a page and its sub-pages as sections, each with its units: a group, or one element. A unit stays whole if it fits. */
 function sldSections(root) {
-  var out = [];
+  var out = [],
+    seen = {};
   slidePages(root).forEach(function (x) {
     var pg = x.pg,
       secs = ordSections(pg),
@@ -81,6 +84,7 @@ function sldSections(root) {
       var own = secs.length === 1 && c.kind === 'board',
         S0 = { pg: pg, trail: own ? x.trail : x.trail.concat(pg.name), title: own ? pg.name : c.name, units: [] },
         one = function (e, g) {
+          seen[e.id] = 1;
           return { id: e.id, g: g, pieces: sldEl(e) };
         };
       if (c.kind === 'board')
@@ -106,7 +110,10 @@ function sldSections(root) {
     });
     if (out.length === base) out.push({ pg: pg, trail: x.trail, title: pg.name, units: [], bare: true });
   });
-  return out;
+  /* the page of a note (spec/54) is read inside that note, so it has no slides of its own beside it */
+  return out.filter(function (x) {
+    return x.pg.id === root.id || !seen[x.pg.note];
+  });
 }
 /* A piece too tall for a whole slide, in smaller ones. A list goes by its points, a table by its rows, a paragraph by
    its sentences. Null when it cannot be split. */
@@ -300,6 +307,8 @@ function sldFlow(secs, set) {
       var goes = n ? from.pieces.splice(n) : [];
       fresh(x, 'full');
       cur.pieces = goes;
+      /* two tall ones that do not fit together stay apart */
+      if (goes.length && !fits([p]) && fits([p], true)) from.pieces = from.pieces.concat(goes.splice(0));
     },
     /* a piece at a time: what does not fit goes on the next slide, in smaller pieces when it fills more than one */
     flow = function (x, pieces) {

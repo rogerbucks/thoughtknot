@@ -1,0 +1,8 @@
+- a picture and a sketch inside a note are drawn in Document and on the slides, at a size a person can see
+- so are those of a part, of an item, and of a note opened as a page, and each shows once
+- a piece added to a note after it was opened as a page shows too
+- no slide runs over its edge, and no words stand in for a picture
+- Document and Slides both say how many pen strokes are on the canvas only
+- Claude is told a picture's name, but nothing about one in an Obsidian vault part
+- in dark mode a slide stays white, so its ink stays dark
+- the words of a part, and of what is on a note's own page, are typed in Document where they are read

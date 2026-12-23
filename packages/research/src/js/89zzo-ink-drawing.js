@@ -210,16 +210,10 @@ function inkDetails() {
   docItem = function (i) {
     var out = doc.apply(this, arguments),
       list = inkIsDrawing(i) ? inkStrokesOf(i.id) : [],
-      words = out.querySelector('.tk-doctext'),
-      f = i.f || {};
+      words = out.querySelector('.tk-doctext');
     if (!list.length || !words) return out;
     words.prepend(inkThumb(inkFramed(list), 480, 240));
-    [
-      ['For', f.intent],
-      ['Why', f.why],
-    ].forEach(function (x) {
-      if (x[1]) words.append(h('p', null, h('b', { text: x[0] + ': ' }), x[1]));
-    });
+    words.append.apply(words, drawnSaid(i));
     return out;
   };
   var label = cmLabel;

@@ -169,7 +169,8 @@ function inkPicFrame(m, r) {
 /* a picture in view, large enough to draw on: its whole frame on the sheet, and the part that shows */
 function inkPicAt(spot) {
   var m = imgById(spot.id),
-    svg = m && (spot.el.matches('svg') ? spot.el : spot.el.querySelector('svg'));
+    svg =
+      m && (spot.el.matches('svg') ? spot.el : spot.el.querySelector(':scope > svg') || spot.el.querySelector('svg'));
   if (!svg) return null;
   var r = inkRect(svg);
   return r.w < 80 ? null : { r: r, f: inkPicFrame(m, r) };

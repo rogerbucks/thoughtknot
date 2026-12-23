@@ -346,5 +346,11 @@ function slidesView(pg) {
   if (uiPhone()) root.append(bar);
   var off = slideOff(deck);
   if (off) root.append(off);
+  var ink = slidePages(pg).reduce(function (n, x) {
+    return ordSections(x.pg).reduce(function (m, c) {
+      return m + (c.kind === 'board' ? docInkLeft({ cid: c.id }) : 0);
+    }, n);
+  }, 0);
+  if (ink) root.append(docInkLine(ink));
   return root;
 }

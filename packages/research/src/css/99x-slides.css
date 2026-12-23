@@ -22,9 +22,15 @@
 .sld-body:not(.two)>.sld-pics{flex-direction:row;flex-wrap:wrap}
 .sld-pics figure{margin:0}
 .sld-pics .sld-el{width:100%}
-.sld-pics svg{display:block;height:auto;margin:0 auto;width:min(100%,calc(var(--ar)*(500px - 20px*(var(--n) - 1))/var(--n)))}
+.sld-pics figure>*{display:block;height:auto;max-height:none;border-radius:0;object-fit:contain;margin:0 auto;width:min(100%,calc(var(--ar)*(500px - 20px*(var(--n) - 1))/var(--n)))}
 .sld-body:not(.two)>.sld-pics:has(.sld-el+.sld-el) .sld-el{width:calc(50% - 10px)}
-.sld-phone .sld-pics svg{width:min(100%,calc(var(--ar)*280px/var(--n)))}
+.sld-phone .sld-pics figure>*{width:min(100%,calc(var(--ar)*280px/var(--n)))}
+.sld-text .tk-partpic{margin:.3em 0}
+.sld-text .tk-partpic>:first-child{display:block;height:auto;max-height:none;width:min(100%,calc(var(--ar)*220px))}
+.sld-text .tk-partpic figcaption{display:none}
+/* a slide is white in dark mode too */
+:root .slide.slide svg.tk-sk{background:#fff;border-color:#d9dce3}
+:root .slide.slide svg .inkhl{opacity:.6;mix-blend-mode:multiply}
 .sld-frame{position:relative;overflow:hidden;aspect-ratio:var(--r);background:#fff}
 .sld-frame>.slide{position:absolute;left:50%;top:0;margin-left:calc(var(--s,.1)*-.5*1280px);transform:scale(var(--s,.1));transform-origin:0 0}
 .sld-frame>.slide.sld-phone{margin-left:calc(var(--s,.1)*-.5*390px)}

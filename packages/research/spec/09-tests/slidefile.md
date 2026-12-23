@@ -1,0 +1,5 @@
+- the pictures of notes, parts and the page itself are in the PowerPoint file, each one a picture of its own
+- each picture is on its slide, keeps its shape and does not cover another
+- each picture file holds the picture and is not blank, and a photo is kept as a JPEG
+- a picture from a website not allowed yet stays as its name
+- a note from an Obsidian vault, and its picture, are in no Word, PDF or PowerPoint file
