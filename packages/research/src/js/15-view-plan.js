@@ -13,12 +13,12 @@ function planMatches(r,f){
 regView('plan',{label:'.Plan',rank:65});
 VIEWS.plan=function(){
  if(!T)return noTopic();
- var cs=checks(),pass=cs.filter(function(c){return c.ok}).length,root=h('div',{class:'stack'}),f=planFilt();
+ var cs=checks(),pass=cs.filter(function(c){return c.ok}).length,root=h('div',{class:'stack'}),f=planFilt(),wait=gateWait();
  var all=P.slice().sort(function(a,b){return (PRI[a.pri]-PRI[b.pri])||((a.createdAt||0)-(b.createdAt||0))});
  var rows=all.filter(function(r){return planMatches(r,f)});
  var cnt={High:0,Medium:0,Low:0};all.filter(planOpen).forEach(function(r){cnt[r.pri]=(cnt[r.pri]||0)+1});
  root.append(sec('.Plan',h('div',{class:'row'},['High','Medium','Low'].map(function(k){return h('span',{class:'pill '+priCls(k),text:k+' '+(cnt[k]||0)})}),h('span',{class:'sp'}),h('button',{class:'btn primary',type:'button',onclick:function(){planForm(null,f.place?anchorFor(f.place):null)},text:'Add action'})),
-  h('p',{class:'sowhat',text:'Conformance: '+pass+' of '+cs.length+' observable checks pass. Rules 9 and 13 have no observable test, so they are guidance.'})));
+  h('p',{class:'sowhat',text:wait?wait.text:'Conformance: '+pass+' of '+cs.length+' observable checks pass. Rules 9 and 13 have no observable test, so they are guidance.'})));
  /* filters */
  var owners={};all.forEach(function(r){if(r.owner)owners[r.owner]=1});
  var sel=function(id,label,opts,val,key){var e=h('select',{id:id,'aria-label':label},opts.map(function(o){return h('option',{value:o[0],text:o[1]})}));e.value=val||'';e.addEventListener('change',function(){var o={};o[key]=e.value;setPlanF(o)});return h('label',{class:'small'},label+' ',e)};

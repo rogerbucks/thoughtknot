@@ -70,6 +70,15 @@ the interface. Stored field names may keep their old spelling behind the new wor
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
 
+### A note inside many notes
+
+- **Contains links.** In a workspace switched to contains links, "inside" is a link, so one note can sit inside many
+  notes. A contains link is a placement that names its container note instead of a page. It holds the note's place
+  in that container, so each container keeps its own order. Until the switch, parts keep one parent field.
+- **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
+  held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
+  table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
+
 ### Cards, editing in place and tables as text
 
 - **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
@@ -230,6 +239,10 @@ changes nothing.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
+   - Current build: a page's Canvas is its first board. A move or resize there writes a layout for that page,
+     view and note, and the size stays the note's. A note nobody moved on that page sits where the board keeps it,
+     so nothing moved when this started. The same board on another page, or on the Main canvas, keeps its own
+     places. Reading the board's places again is the way back, with no change to the data.
    - Current build: a labelled line between two elements offers Make a relation, on its bar and its menu. The
      relation takes the line's place, label, direction and comments, in one change with one Undo. A line to a note,
      with no label, or with an order word does not offer it. Nor does one whose two ends already have a relation with that label.
