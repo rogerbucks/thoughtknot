@@ -11,7 +11,7 @@ on the canvas it says [ '2 strokes' ]
 and opens where its drawing is 2
 talk and draw [["","voice+sketch"]] | tied true
 a photo from the canvas true
-a photo alone [["","image"]] [ 'plan' ]
+a photo alone [["","image"]] [ 'a picture' ]
 nothing said [] []
 an empty timeline [] []
 not saved, and still there: Do not lose me

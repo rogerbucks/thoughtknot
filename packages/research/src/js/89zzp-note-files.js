@@ -9,6 +9,7 @@ cardKind('image', {
     if (!has || (b.src && !imgSafeUrl(b.src))) throw IntegrityError('A picture has its own stored file.');
     if (typeof (b.name || '') !== 'string' || typeof (b.alt || '') !== 'string')
       throw IntegrityError('A picture has a name in words.');
+    nkCheckOn(b.on);
   },
   text: function (b) {
     return 'Picture: ' + [b.name || 'no name', b.alt].filter(Boolean).join('. ');
@@ -106,7 +107,9 @@ function pzAddFiles(id, files) {
           made.forEach(function (b) {
             var nid = cardNewId(body);
             ids.push(nid);
-            body.push(Object.assign({ id: nid }, b));
+            /* on a canvas note, a picture shows on the note itself */
+            var on = b.t === 'image' && fcCan(id) ? { on: nkPicEnd(trNote(id), body) } : {};
+            body.push(Object.assign({ id: nid }, b, on));
           });
           return body;
         },
@@ -167,7 +170,7 @@ function pzImage(id, b) {
     pzSet(id, b.id, { alt: trunc(alt.value.trim(), 1000) }, 'Saved.').catch(handleErr);
   });
   var v = {
-    el: h('div', { class: 'tk-pzimg' }, pzPicture(b), alt),
+    el: h('div', { class: 'tk-pzimg' + (b.on && fcCan(id) ? ' tk-pzplaced' : '') }, pzPicture(b), alt),
     side: h('span', { class: 'tk-mute tk-pzfname', text: b.name || '' }),
   };
   v.set = function (nb) {

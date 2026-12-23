@@ -61,6 +61,31 @@ function fcRoom() {
   }
   return { bare: !words.length, words: words, end: low + 8, ox: ox, oy: oy, k: k, wide: R.width, list: [] };
 }
+/* the pictures with a place, under the ink */
+function fcPics(w) {
+  var all = nkFrames(
+      pzBody(w.id).filter(function (b) {
+        return b.t === 'image' && b.on;
+      }),
+      w.m.words,
+      w.m.end,
+    ),
+    had = w.pics;
+  w.pics = {};
+  all.forEach(function (f) {
+    var el = had[f.b.id] || h('div', { class: 'tk-facepic' }, imgPic(f.b, f.w, f.h));
+    w.pics[f.b.id] = el;
+    el.style.left = f.x * w.m.k + w.m.ox + 'px';
+    el.style.top = f.y * w.m.k + w.m.oy + 'px';
+    el.style.width = f.w * w.m.k + 'px';
+    el.style.height = f.h * w.m.k + 'px';
+    if (!el.isConnected) w.el.append(el);
+  });
+  Object.keys(had).forEach(function (id) {
+    if (!w.pics[id]) had[id].remove();
+  });
+  return all;
+}
 function fcPlaced(body) {
   return body.filter(function (b) {
     return b.t === 'sketch' && b.on;
@@ -116,7 +141,7 @@ function fcDraw(w) {
   var low = Math.max.apply(
     null,
     [0].concat(
-      m.list.map(function (f) {
+      m.list.concat(fcPics(w)).map(function (f) {
         return (f.y + f.h) * m.k + m.oy + (on ? 90 : 16);
       }),
     ),
@@ -155,7 +180,19 @@ function fcSoon() {
 function fcOpen(id) {
   FC = null;
   if (!NP.words || !fcCan(id)) return;
-  var w = { face: true, id: id, b: null, show: null, busy: 0, cur: null, svg: null, left: 0, high: 0, fade: {} };
+  var w = {
+    face: true,
+    id: id,
+    b: null,
+    show: null,
+    busy: 0,
+    cur: null,
+    svg: null,
+    left: 0,
+    high: 0,
+    fade: {},
+    pics: {},
+  };
   w.bar = h('div', { class: 'tk-skbar', role: 'group', 'aria-label': 'Drawing', hidden: true });
   w.pad = h('div', { class: 'tk-facepad' });
   w.el = h('div', { class: 'tk-face', id: 'tkFace' });

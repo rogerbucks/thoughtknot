@@ -13,3 +13,7 @@ svg.tk-sk.tk-faceink.inking{pointer-events:auto}
 .tk-pz:has(>.tk-pzon){display:none}
 /* the buttons for the words stay while a pen takes over, so the words do not move under it */
 .tk-facehold .tk-npwords .rich-bar{display:flex}
+.tk-facepic{position:absolute;pointer-events:none;overflow:hidden}
+.tk-facepic svg{display:block;width:100%;height:100%}
+.tk-faceink{z-index:1}
+.tk-pzimg.tk-pzplaced img{display:none}

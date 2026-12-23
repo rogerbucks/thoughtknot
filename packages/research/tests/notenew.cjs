@@ -66,7 +66,9 @@ const fs = require('fs');
           (g) =>
             (
               [...g.querySelectorAll('text')].pop() || {
-                textContent: g.querySelectorAll('path.ink').length + ' strokes',
+                textContent: g.querySelector('.imgpic')
+                  ? 'a picture'
+                  : g.querySelectorAll('path.ink').length + ' strokes',
               }
             ).textContent,
         ),
