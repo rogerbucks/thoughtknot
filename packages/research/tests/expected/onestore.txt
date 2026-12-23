@@ -8,6 +8,7 @@ a link stays boardels
 a drag saves the note in items boardels - items a+b flag true
 given a kind boardels - items b flag true | item First idea
 its Undo boardels - items a+b flag true
+many notes at once, one changed elsewhere refused: Someone else changed color at the same time. You are now seeing their copy: make your change again. · that one is red | boardels - items a+b flag true
 back 2
 after the way back boardels a+b items - flag false | counts kept true
 again 2 boardels - items a+b flag true

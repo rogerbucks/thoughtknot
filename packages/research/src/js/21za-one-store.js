@@ -3,7 +3,7 @@
  still read it in S.els and EL, and items without a kind never reach S.items or I. Every save ends in the store's
  doc(path), so one wrap there decides where a note's record lives. Logs, Undo, provenance and checks keep the path
  the app wrote. The move runs only when the person asks, after a backup, and has a way back (21zb). */
-var ONE = { notes: [], ex: {}, flag: {} };
+var ONE = { notes: [], ex: {}, flag: {}, real: {} };
 function oneIsNote(o) {
   return !!o && o.type === 'note' && !o.kind;
 }
@@ -134,19 +134,89 @@ function oneRef(doc0, path) {
       return go('delete').delete();
     },
     get: function (o) {
-      return go('get').get(o);
+      var r = go('get').get(o);
+      /* a note kept with the items is a board record to the app, so its items copy reads as missing. The move
+         itself reads its copies back as they are (ONE.real). */
+      if (p.k !== 'items' || ONE.real[path]) return r;
+      return r.then(function (sn) {
+        return sn && sn.exists && oneIsNote(sn.data()) && !oneHas(p.home, 'els', p.id) ? oneNone() : sn;
+      });
     },
   };
+}
+function oneNone() {
+  return {
+    exists: false,
+    data: function () {
+      return undefined;
+    },
+  };
+}
+/* A whole-list read, not a listener, sees the lists as the app does. Notes kept with the items read as board records,
+   and the items list leaves them out. */
+function oneList(db, path) {
+  var p = oneParts(path + '/x'),
+    real = db.collection(path);
+  if (!p || p.k === 'topics') return real;
+  var other = db.collection(storePath(p.k === 'els' ? 'items' : 'boardels', p.home)),
+    read = function (a, b) {
+      return Promise.all([a.get(), b.get()]).then(function (r) {
+        var mine = (r[0] && r[0].docs) || [],
+          theirs = (r[1] && r[1].docs) || [],
+          ids = {};
+        mine.forEach(function (d) {
+          ids[d.id] = 1;
+        });
+        var docs =
+          p.k === 'els'
+            ? mine.concat(
+                theirs.filter(function (d) {
+                  return oneIsNote(d.data()) && !ids[d.id];
+                }),
+              )
+            : mine.filter(function (d) {
+                return !oneIsNote(d.data());
+              });
+        return { docs: docs, size: docs.length, empty: !docs.length };
+      });
+    };
+  return oneOver(real, {
+    get: function () {
+      return read(real, other);
+    },
+    where: function () {
+      var a = real.where.apply(real, arguments),
+        b = other.where.apply(other, arguments);
+      return oneOver(a, {
+        get: function () {
+          return read(a, b);
+        },
+      });
+    },
+  });
+}
+/* the store's own object with a few calls replaced; every other call reaches the object itself, listeners included */
+function oneOver(real, mine) {
+  return new Proxy(real, {
+    get: function (t, k) {
+      if (Object.prototype.hasOwnProperty.call(mine, k)) return mine[k];
+      var v = Reflect.get(t, k);
+      return typeof v === 'function' ? v.bind(t) : v;
+    },
+  });
 }
 /* the store the app writes through: every write and read of one record passes oneRef */
 function oneDb(db) {
   if (!db || db.__one) return db;
-  var out = Object.create(db);
-  out.doc = function (path) {
-    return oneRef(db.doc.bind(db), path);
-  };
-  out.__one = true;
-  return out;
+  return oneOver(db, {
+    __one: true,
+    doc: function (path) {
+      return oneRef(db.doc.bind(db), path);
+    },
+    collection: function (path) {
+      return oneList(db, path);
+    },
+  });
 }
 var oneStart0 = startStores;
 startStores = function (db) {
