@@ -3,7 +3,7 @@
 - each container keeps its own order
 - a note cannot be inside itself or its own part, or inside a note in another workspace
 - a workspace not switched refuses contains links
-- parts go at most four levels deep, counted along the longest way up
+- parts go as deep as you like; a loop is refused at any depth
 - a new part saves a contains link; a table row lives in one table, and may also sit in a note
 - taking a note out of one container leaves it in the others, and Undo puts it back
 - deleting a container bins only the parts held nowhere else, with their links, and Undo puts them back

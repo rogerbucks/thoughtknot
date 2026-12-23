@@ -9,7 +9,7 @@ other workspace refused: A note can only go inside a note in the same workspace.
 not switched refused: This workspace keeps one parent for each part.
 levels 4 up, 3 below
 four levels below saved
-too deep refused: Parts go at most 4 levels deep.
+deeper than four saved
 new part false true
 row in a second table refused: A table row lives in one table. Link it from the other table instead.
 row in a note saved

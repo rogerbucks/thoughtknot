@@ -1,0 +1,13 @@
+the form Size and place of First · its button to fit Fit to content
+a wider note 300 by 43 · its height still follows its words true
+the focus is back on it a
+and higher 300 by 150 · Now 300 wide and 150 high.
+two Undos give the old size back true
+never below the smallest 90 by 43
+moved translate(60 300) · the same size 90 by 43
+a group moved translate(500 200) · with its note true
+Undo true
+a group frame 420 by 260
+a section card 400 by 220
+Fit to content 520 by 360
+errors 0

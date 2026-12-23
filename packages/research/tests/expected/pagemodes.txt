@@ -1,4 +1,4 @@
-modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Timeline","Project plan","Matrix","Decision table","Workflow"]
+modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
 whiteboard shows the container true
 sub-page cards ["Threats"] 1 container, 1 item
 added ["Threats","Suppliers"] "Suppliers" is now a sub-page of "Security".
@@ -11,7 +11,7 @@ card again subpg
 sub-page says Part of Security | its cards No sub-pages yet.
 moved up "Threats" moved up a level.
 back under ["Threats"]
-modes ["Canvas","Kanban","Document","Outline*","Slides","Graph","Table","Timeline","Project plan","Matrix","Decision table","Workflow"]
+modes ["Canvas","Kanban","Document","Outline*","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
 outline ["Security","Controls (Table)","C1 Access control Not checked","Threats","Risks (Table)","R1 Data breach Not checked"]
 container sections gone true
 graph says 1 note, 0 links
@@ -24,6 +24,6 @@ slide 2 of 2: Risks trail Security › Threats
 focus stays on the slide true
 next off at the end true
 home 1 of 2: Controls
-kept on return ["Canvas","Kanban","Document","Outline","Slides*","Graph","Table","Timeline","Project plan","Matrix","Decision table","Workflow"]
-back to whiteboard ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Timeline","Project plan","Matrix","Decision table","Workflow"]
+kept on return ["Canvas","Kanban","Document","Outline","Slides*","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
+back to whiteboard ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
 errors none

@@ -49,7 +49,7 @@ function navMoveAcross(pg,d){
 /* a copy in the open workspace: the page, its subpages, and copies of their containers, notes, links and positions.
  Elements in Master data are shared, not copied, and so is the Main board. */
 function navCopyOps(pid,d){
- var map={},ops=[];
+ var map={},sub={},ops=[];
  function cont(cid){
   if(cid==='main'||map[cid])return map[cid]||cid;var c=CN.find(function(x){return x.id===cid});if(!c)return null;
   var nc=uid();map[cid]=nc;ops.push(navNew('cns',c,nc,{}));
@@ -58,13 +58,16 @@ function navCopyOps(pid,d){
   LY.filter(function(l){return l.container===cid}).forEach(function(l){ops.push(navNew('lay',l,T.id+'_'+nc+'_'+l.item,{container:nc}))});
   return nc;
  }
- function page(p,parent,at,root,dep){if(dep>8)return;var np=uid();
+ function page(p,parent,at,root,dep){if(dep>8)return;var np=uid(),old=p.id;sub[old]=np;
   var pf={parent:parent,at:at,name:root?p.name+' (copy)':p.name,containers:(p.containers||[]).map(cont).filter(Boolean)};
   if(p.note)pf.note=map[p.note]||''; /* a note's page follows the copy of its note, or stands alone */
   ops.push(navNew('pgs',p,np,pf));
   kidsOf(p.id).forEach(function(k){page(k,np,k.at||0,false,dep+1)});return np}
  var src=PG.find(function(p){return p.id===pid});if(!src)return null;
  var nid=page(src,d.parent,navAt(navSibs(T.id,d.parent),d.i),true,0);
+ /* links and cards that name a section or a sub-page name its copy, whichever of them was copied first */
+ var to=function(id){return map[id]||sub[id]||id};
+ ops.forEach(function(op){var d=op.data;if(d.type==='link'){d.from=to(d.from);d.to=to(d.to)}else if(d.type==='card'){d.page=to(d.page);d.refId=to(d.refId)}});
  return {ops:ops,id:nid,name:src.name};
 }
 function navCopyPage(pid,d){

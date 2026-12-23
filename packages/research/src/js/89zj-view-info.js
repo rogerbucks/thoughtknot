@@ -3,6 +3,12 @@
    a small picture of this page in it. A new view gives these to regView itself. One that gives none still shows,
    under More, with its icon as its picture. */
 var VP_GROUPS = ['Read and write', 'See connections', 'Plan', 'Compare and decide', 'More'];
+/* a way to draw that is part of another view, such as Tree in Graph. The gallery's box finds it by name.
+   o: {id: the view it is in, label, icon, about, words, sketch, use(page)} */
+var VP_ALSO;
+function vpAlso(o) {
+  (VP_ALSO = VP_ALSO || []).push(o);
+}
 /* the page in brief: enough to draw every small picture, read once each time the gallery opens. The pictures follow
    the page's tag filter, as the views do. */
 function vpData(pg) {

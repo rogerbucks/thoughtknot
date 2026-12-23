@@ -35,7 +35,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | Recipe | A page's instructions for one view. |
 | Layout | Where each placement sits in one view. |
 | Decoration | A graphic that belongs to one view only. |
-| Connector | A decoration with two ends: an arrow drawn in one view. |
+| Connector | An arrow between two notes. It shows wherever both notes show. |
 
 The words topic, board (for the subject), whiteboard mode, board container, group and view container are retired from
 the interface. Stored field names may keep their old spelling behind the new words.
@@ -50,7 +50,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
 ### Parts, tables, templates and more
 
 - **Parts.** An element can hold other elements as its parts, in order, such as a table and its rows. A part stays
-  in its parent's workspace and goes at most four levels deep. Deleting or moving a parent takes its parts. Each part
+  in its parent's workspace and can go as many levels deep as you like. Deleting or moving a parent takes its parts. Each part
   keeps its own trust label, so confirming a parent never confirms its parts.
 - **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
   value per column. The header row names the columns; an optional header column names each row. Both are real
@@ -77,13 +77,28 @@ the interface. Stored field names may keep their old spelling behind the new wor
   notes. A contains link is a placement that names its container note instead of a page. It holds the note's place
   in that container, so each container keeps its own order. Until the switch, parts keep one parent field.
 - **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
-  held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
+  held nowhere else, in one change with one Undo. Loops and another workspace are refused; depth has no limit. A
   table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
 - **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup
   comes first, and a count after: if any part lacks its link, the switch undoes itself. The old parent fields stay for
   30 days. Going back keeps each note only in its home, the first note it was put in.
 - **Trying it first.** Until the owner has tried it, a workspace's menu offers the switch only on a private copy. The
   copy is made like a workspace template, so it leaves out to-dos, decisions, questions, sources and comments.
+
+### Frames, sections and resizing
+
+- **Frames hold notes.** In a switched workspace a frame is a note that holds what it surrounds. Its members are read
+  as its contents, so every view draws it as before. When everything it surrounds already
+  sits in one note, the frame is part of that note and makes no note of its own. Drawing a frame asks for no name;
+  until it has one it shows as Untitled with its first note's words. Owner's decision, 23 Dec 2026.
+- **Sections hold notes.** In a switched workspace a section of a page is a note too. It holds what is on it and not
+  inside one of its frames. It stays a heading in Document and a slide in Slides.
+- **Resizing a note.** In a switched workspace a note holds what its edges surround. Making it larger takes in the
+  notes and items whose middle it now covers. Making it smaller lets go of those it held inside its old edges and no
+  longer covers. They stay on the page and in their other notes. The size and the links are one Undo, and what will
+  join or leave is outlined while dragging. Owner's request, 23 Dec 2026.
+- **Frames, safely.** Deleting a frame bins none of its notes. A hand-drawn ink ring stays ink. Search finds a frame
+  as a note and says how many it holds.
 
 ### Cards, editing in place and tables as text
 
@@ -183,8 +198,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
   strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
 - **Make this a note** turns a decoration into an element when it starts to carry meaning.
-- **Connectors** are arrows drawn in one view. **Make a relation** turns a labelled one between two elements into a
-  relation. Like every link a person draws, it is "my link". Its own form takes a source.
+- **Connectors** are arrows between two notes. Wherever it was drawn, an arrow shows on every board and page
+  that shows both notes, and in their exports. Owner's decision, 23 Dec 2026. **Make a relation** turns a labelled
+  one between two elements into a relation. Like every link a person draws, it is "my link". Its own form takes a source.
 - **Light history.** Changes to recipes, layouts and decorations keep a short history with Undo. They do not join the
   sign-off list.
 

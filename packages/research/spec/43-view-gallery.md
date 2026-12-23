@@ -17,7 +17,7 @@ A page can be shown in many ways, and the list keeps growing. The views used las
 
 - **All views** opens it. Each card is a small picture of this page in that view. It is drawn from the page's own content, and a line says what the view is for.
 - **Groups.** Good for this page comes first, worked out from what the page holds. Then come Read and write, See connections, Plan, and Compare and decide.
-- **The box** finds a view from a question or a name, such as "when is it due". Enter picks the first match.
+- **The box** finds a view from a question or a name, such as "when is it due". Enter picks the first match. It finds the looks inside Graph too (spec/60).
 - **Peek.** Resting the pointer on a card, or moving to it with the arrow keys, shows the page in that view. Leaving it, or Escape, puts the page back. A peek is saved nowhere.
 - **Every view opens.** One the page has no data for yet says how to start it, such as "Drag notes onto dates" (spec/38).
 

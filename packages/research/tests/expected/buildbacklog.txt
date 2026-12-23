@@ -1,0 +1,7 @@
+cards Open (1): A new view | Under way (2): Fix: the zoom stays put [linked], Read old files | Waits for a choice (1): Pick a colour set? | Built (1): Export to Markdown
+more More It jumps today Why: People lose their place
+rest of the file true
+search Open (0): none | Under way (0): none | Waits for a choice (1): Pick a colour set? | Built (0): none
+link opens Fix: the zoom stays put
+plan cards still 2
+no page errors.
