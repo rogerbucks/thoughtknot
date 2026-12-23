@@ -1,0 +1,8 @@
+- "Ready to share?" turns off when a note or a decision changes after the review, or something is deleted. It says how many.
+- Moving or resizing a note does not turn it off, and nor does planning an action.
+- Putting back the old words or the deleted records makes the review current again.
+- A change made while the reviewer is still reading counts as a change since the review.
+- While a collection has not loaded, Overview, Review, .Plan and the top bar say so, and give no result and no count.
+- A review saved before it noted what it read is judged by its date.
+- In a tab left open, the as-of date goes stale with no change and no reload.
+- When a collection stops updating live, the page says to reload in place of a result.
