@@ -9,7 +9,7 @@ function vpHeldIds(){var o={};(S.items||[]).forEach(function(i){if(vpHeld(i))o[i
 /* a record is held when it is a held item, or a link, note or comment that points at one */
 function vpHeldRec(c,o,ids){if(c==='items')return !!ids[o.id];
  return !!(ids[o.from]||ids[o.to]||ids[o.itemId]||ids[o.target]||(o.itemIds||[]).some(function(x){return ids[x]}))}
-/* runs fn with the held items and notes, their links and the sources their notes named out of view, so whatever it builds cannot carry them */
+/* runs fn with what is held out of view: items, notes, their links, and the sources their notes named. So whatever fn builds cannot carry them */
 function vpWithout(fn,self,args){var ids=vpHeldIds(),E2=EL.filter(function(e){return !vpHeldRec('boardels',e,ids)});if(!Object.keys(ids).length&&E2.length===EL.length)return fn.apply(self,args);
  var urls={};I.forEach(function(i){if(ids[i.id]&&i.url)urls[i.url]=1});
  var keepI=I,keepR=R,keepS=SR,keepE=EL;EL=E2;I=I.filter(function(i){return !ids[i.id]});R=R.filter(function(r){return !ids[r.from]&&!ids[r.to]});SR=SR.filter(function(x){return !urls[x.url]});

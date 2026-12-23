@@ -1,4 +1,4 @@
-/* ---------- the pictures of a slide, in the PowerPoint file (spec/53) ----------
+/* ---------- the pictures of a slide, in the PowerPoint file (spec/53). ----------
    Each picture, sketch and drawing is a picture of its own in the file, so it can be moved there. The deck is made
    first (50g). Its pictures are then read into image files, and the file is packed again with them. A picture that
    cannot be read, such as one on a website not allowed yet, stays as its name in words. */
