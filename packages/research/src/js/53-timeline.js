@@ -1,6 +1,5 @@
 /* ---------- Timeline view (spec/38) ----------
-   Things with a date along one axis, in lanes by kind, owner or status. Drag a mark, or use the arrow keys, to
-   move its dates, with Undo. A list under the picture says the same in words. */
+   Things with a date along one axis, in lanes. Drag a mark, or use the arrow keys, to move it, with Undo. */
 var TL_ZOOM = [
   ['fit', 'Fit'],
   ['week', 'Weeks'],
