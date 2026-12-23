@@ -143,10 +143,12 @@ function bkhPlan(b, ops, have) {
   ops.forEach(function (op) {
     var p = binPathParts(op.set);
     if (!p) return;
-    there[p.c + '/' + p.id] = 1;
+    /* the history and the bin know a note kept with the items as a note (21za) */
+    var c = p.c === 'items' && oneIsNote(op.data) ? 'boardels' : p.c;
+    there[c + '/' + p.id] = 1;
     /* a save keeps the copy before it too, when that is not yet a version */
     [op, op.undo].forEach(function (o) {
-      if (o && o.data) taken[verPath(p.home, p.c, p.id, o.data.rev)] = 1;
+      if (o && o.data) taken[verPath(p.home, c, p.id, o.data.rev)] = 1;
     });
   });
   BKH.sets.forEach(function (set) {

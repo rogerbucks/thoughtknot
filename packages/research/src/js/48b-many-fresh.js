@@ -13,11 +13,21 @@ function stepPath(op) {
 function freshRead(paths, topics) {
   var by = {},
     got = {},
+    real = {},
     jobs = [];
+  /* a note kept with the items is read there (21za) */
   paths.forEach(function (p) {
-    var c = p.slice(0, p.lastIndexOf('/'));
+    var o = oneParts(p),
+      at = o && o.k === 'els' && oneTo(o, 'get') === 'items' ? storePath('items', o.home) + '/' + o.id : p,
+      c = at.slice(0, at.lastIndexOf('/'));
+    real[p] = at;
     (by[c] = by[c] || []).push(p);
   });
+  /* and to a change of the item with its id, such as giving it a kind, that note is not an item yet */
+  function take(p, d) {
+    var o = oneParts(p);
+    got[p] = o && o.k === 'items' && oneIsNote(d) ? null : d;
+  }
   Object.keys(by).forEach(function (c) {
     var tids = {};
     by[c].forEach(function (p) {
@@ -36,16 +46,17 @@ function freshRead(paths, topics) {
     return read.then(
       function (r) {
         if (j.one) {
-          got[j.one] = r && r.exists ? r.data() || {} : null;
+          take(j.one, r && r.exists ? r.data() || {} : null);
           return;
         }
         var want = {};
         by[j.all].forEach(function (p) {
-          want[p] = 1;
+          (want[real[p]] = want[real[p]] || []).push(p);
         });
         (r.docs || []).forEach(function (d) {
-          var p = j.all + '/' + d.id;
-          if (want[p]) got[p] = d.data() || {};
+          (want[j.all + '/' + d.id] || []).forEach(function (p) {
+            take(p, d.data() || {});
+          });
         });
       },
       function () {},

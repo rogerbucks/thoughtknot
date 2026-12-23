@@ -266,6 +266,29 @@ const fs = require('fs');
     window.__failRead = [];
   });
 
+  // notes kept with the items (one store): their versions come back with them
+  await wipe();
+  await settle(p);
+  await p.evaluate(() => __rb.put('boardels', 'n1', { topic: 't1', type: 'note', text: 'First words', x: 1, y: 1 }));
+  await settle(p);
+  await p.evaluate(() => __rb.patch('boardels', 'n1', { text: 'Later words' }));
+  await settle(p);
+  await p.evaluate(() => __onem.run('t1'));
+  await settle(p);
+  const moved = await download();
+  await wipe();
+  await settle(p);
+  await run(moved);
+  await settle(p);
+  console.log(
+    'one store: note back',
+    await p.evaluate(() => __store.items.n1.text),
+    '| its first words are in the history',
+    await p.evaluate(() =>
+      Object.values(__store.versions).some((v) => v.key === 'boardels~n1' && v.data.text === 'First words'),
+    ),
+  );
+
   // big records: no part of the journal is over what the store takes in one document
   const parts = await p.evaluate(async () => {
     const ops = [];

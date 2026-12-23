@@ -101,6 +101,17 @@ const fs = require('fs');
   await settle(p);
   console.log('records as before', (await store()) === had, '| live canvas as before', (await board()) === drawn);
 
+  // notes kept with the items (one store) are drawn from a snapshot too
+  const one = await p.evaluate(async () => {
+    await __onem.run('t1');
+    await __bk.snapshot();
+    const s = await __bk.load(__store.backup.index.snaps.slice(-1)[0]);
+    return Object.keys(__cvp.draw(s.collections, 't1', { cid: 'main' }).boxes)
+      .sort()
+      .join();
+  });
+  console.log('one store, drawn:', one);
+
   // a canvas that was made later says so
   const later = await p.evaluate(async () => {
     const c = { cid: 'new' };

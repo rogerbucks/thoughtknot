@@ -17,6 +17,11 @@ function cvpDraw(cols, tid, c) {
       return Object.assign({}, r.data, { id: r.id, _home: r.home });
     });
   });
+  /* notes kept with the items show among the notes (21za) */
+  S.els = S.els.concat(S.items.filter(oneIsNote));
+  S.items = S.items.filter(function (o) {
+    return !oneIsNote(o);
+  });
   try {
     placeLater = function () {};
     Object.assign(S, { sel: '', multi: [], from: '', fit: true, tmpPos: {}, connect: false });

@@ -9,4 +9,5 @@
 - a field that such a copy never has is dropped
 - a file without the two lists restores as before
 - when the bin cannot be read, the file is saved without it and the message says so
-- a change of many big records keeps each part of its journal under the store's limit.
+- a change of many big records keeps each part of its journal under the store's limit
+- the versions of a note kept with the items (one store) come back with it.
