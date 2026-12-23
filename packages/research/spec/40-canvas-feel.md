@@ -202,6 +202,7 @@ both ends. For a link that stands, that is top and bottom. The choice is saved a
 - **One press or key is one step,** however many records it changed. A new change ends what could be made again.
 - **It never writes over someone else.** When they changed the same thing since, the step is left out, and a message
   says so. Their changes to other things stay.
+- **A step belongs to the page it was made on,** also when its save lands after another page was opened.
 - **Undo of an add deletes only what is unchanged.** When the note or item was changed since, for example confirmed, it
   stays.
 - The Undo in a message works as before, so it does not look for later changes. It counts as a step back. When the

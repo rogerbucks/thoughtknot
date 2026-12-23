@@ -131,6 +131,16 @@ const fs = require('fs');
   );
   await open('p1');
   await settle(p);
+  // both moves are steps of the page they were made on
+  const key = async (k, y) => {
+    await p.keyboard.press(k);
+    await p.waitForFunction((n) => __cpl.place('a')[1] === n, y);
+    await settle(p);
+    return drawn('a');
+  };
+  await p.keyboard.press('Escape');
+  console.log('back there, Undo takes each one', await key('Control+z', 140), '|', await key('Control+z', 120));
+  console.log('and Redo makes them again', await key('Control+Shift+z', 140), '|', await key('Control+Shift+z', 160));
 
   // off the board: its page places go in the same change, and Undo brings them back
   await p.mouse.click((await at('i1', 50, 12)).x, (await at('i1', 50, 12)).y);
