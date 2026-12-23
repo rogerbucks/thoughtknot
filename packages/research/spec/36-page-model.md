@@ -198,12 +198,18 @@ Outline and Slides read the same order. It is each placement's `at`, a number, s
 is room. What sits in no group is read first, then each group. Slides keeps a layout for each cut, slide title and thing
 left off ([53](53-slides.md)).
 
-**Outline opens and closes.** Every branch has an arrow that hides or shows what is inside it. Four buttons set how deep
+#### Outline opens and closes
+
+Every branch has an arrow that hides or shows what is inside it. Four buttons set how deep
 the whole list opens: Sections, Groups, Notes, and Inside notes, which shows everything and is the start. A closed branch
-says how many things it holds, so nothing is hidden in silence. What a person closes is kept in their own settings for that
+says how many things it holds, so nothing is hidden in silence.
+
+What a person closes is kept in their own settings for that
 page, and changes no data. While a search marks its words, every branch is open, so a match is never out of sight.
 
-**Outline moves lines.** Each move is one change with Undo, and never makes anything official.
+#### Outline moves lines
+
+Each move is one change with Undo, and never makes anything official.
 
 - **Three ways.** Drag a line by its grip, press its buttons, or press Alt with an arrow key. Up and Down move it one
   place. Right puts it inside the line above, and Left takes it out one level. On a phone a tap on a line shows its grip and buttons under it.
