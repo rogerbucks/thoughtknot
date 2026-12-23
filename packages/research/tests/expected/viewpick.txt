@@ -8,7 +8,7 @@ Plan: Timeline, Project plan, Workflow
 Compare and decide: Matrix, Decision table
 one with no data yet says Drag notes into place
 typing in the box keeps Canvas, Document*, Timeline, Project plan
-question Graph, Project plan, Workflow
+question Graph, Workflow, Actor model, Force
 peek shows another view; saved is still document
 Escape puts it back Canvas, Document*, Timeline, Project plan
 after Enter Canvas, Document, Timeline, Graph* | saved graph

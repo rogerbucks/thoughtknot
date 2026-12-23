@@ -61,7 +61,7 @@ function chgBackOps(tid) {
   chgLinks(tid).forEach(function (l) {
     var id = ctnPart(l),
       r = partRec(id),
-      home = ctnOf(id)[0];
+      home = ctnStored(ctnOf(id))[0];
     if (!r || seen[id] || !home) return;
     seen[id] = 1;
     if (r.parent !== home.in || (r.at || 0) !== (home.at || 0))

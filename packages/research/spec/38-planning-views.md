@@ -100,6 +100,7 @@ The matrix has two forms, and a switch between them. It opens in the one that ha
 - **Summary.** The view names the starts and the ends. It warns when there is more than one start.
 - **Changing who does a step.** Drag a step to another lane, or focus it and press the up or down arrow. The actor changes, with Undo.
 - **In words.** A table lists each step with its actor, its next steps (saying which loop back) and its status.
+- Five more pictures of the same steps are in spec/61.
 
 ## Kanban of a page's notes
 

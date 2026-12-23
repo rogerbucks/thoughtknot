@@ -1,0 +1,8 @@
+- each slide is offered only layouts that fit it, and each one keeps every word, inside the slide, with nothing overlapping
+- layouts change no cut and nothing on the page
+- a map lies as the canvas does and shows the links with their words
+- a new layout takes in what was placed by hand, and one Undo brings back both
+- a layout that no longer fits gives way to the usual one, says so, and comes back when it fits
+- a theme covers the whole deck, with one Undo, and its letters have enough contrast
+- a layout the app does not know is refused
+- a phone keeps its own layouts, with no sideways scroll

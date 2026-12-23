@@ -1,0 +1,7 @@
+- seven looks inside Graph and six views each show every note once
+- pressing a note lights its links, opens its card and moves nothing
+- a note can go in the middle, a tree follows one kind of link and turns over, and a loop is dashed
+- a note goes inside another with Undo, and a dragged link is saved
+- a treemap is sized by a number, a crowded square lists its notes, and a line between groups lists its links
+- the gallery finds a look by its name and opens Graph with it
+- all pages, an empty page and a phone work.

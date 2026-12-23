@@ -87,7 +87,8 @@ function sldSections(root) {
           seen[e.id] = 1;
           return { id: e.id, g: g, pieces: sldEl(e) };
         };
-      if (c.kind === 'board')
+      if (c.kind === 'board') S0.cid = c.id;
+      if (S0.cid)
         ordCanvas(pg, c).blocks.forEach(function (b) {
           var els = b.els.map(function (e) {
             return one(e, b.g ? b.g.label || 'Group' : '');
@@ -227,6 +228,7 @@ function sldFits(sl, screen) {
   if (pics > (pics === sl.pieces.length ? 4 : 2)) return false;
   var P0 = SLD.probe;
   P0.replaceChildren.apply(P0, sldFace(sl, screen));
+  P0.className = sllClass(sl, screen);
   var b = P0.querySelector('.sld-body');
   return b.scrollHeight <= b.clientHeight + 1 && b.scrollWidth <= b.clientWidth + 1;
 }
@@ -252,23 +254,16 @@ function sldDeck(root) {
     key = sldKey(root, secs, set),
     old = SLD.cache[root.id];
   if (old && old.key === key) return old.deck;
-  var deck = sptNumber(sldCut(secs, set));
+  var deck = sldCut(secs, set);
   deck.root = root.id;
   SLD.cache[root.id] = { key: key, deck: deck };
-  return deck;
-}
-function sldCut(secs, set) {
-  var deck = sldMeasure(set.screen, function () {
-    return sldFlow(secs, set);
-  });
-  deck.set = set;
   return deck;
 }
 /* everything the split depends on, so an unchanged page is not measured again */
 function sldKey(root, secs, set) {
   var out = [set.screen, set.split, SLD.tries[root.id] ? 'try' : '', document.fonts ? document.fonts.status : ''];
   secs.forEach(function (x) {
-    out.push(x.pg.id, x.title, x.trail.join('/'));
+    out.push(x.pg.id, x.title, x.trail.join('/'), sltTheme(x.pg.id), sllKey(x));
     var add = function (u) {
       if (u.group) return u.group.forEach(add);
       var l = sldLay(x.pg.id, u.id);
@@ -289,6 +284,7 @@ function sldFlow(secs, set) {
   /* why says what started it: a section, a cut of the person's own, a group kept whole, or a full slide */
   var fresh = function (x, why) {
       cur = { pg: x.pg, trail: x.trail, title: x.title, why: why, cont: why !== 'section', pieces: [] };
+      Object.assign(cur, { cid: x.cid, theme: sltTheme(x.pg.id) });
       slides.push(cur);
     },
     fits = function (pieces, alone) {

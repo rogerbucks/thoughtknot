@@ -206,15 +206,16 @@ function wfLanes(steps, rc) {
     out.push(WF_NO);
   return out;
 }
-function wfAddLane(key, rc) {
-  return btn('Add a lane', function () {
+function wfAddLane(key, rc, word) {
+  var say = 'Add ' + (word || 'a lane');
+  return btn(say, function () {
     openForm(
-      'Add a lane',
-      [{ id: 'who', label: 'Who does the steps in it', placeholder: 'Reviewer' }],
+      say,
+      [{ id: 'who', label: word ? 'Who it is' : 'Who does the steps in it', placeholder: 'Reviewer' }],
       'Add',
       function (v) {
         var who = String(v.who || '').trim();
-        if (!who) throw new Error('Say who the lane is for.');
+        if (!who) throw new Error(word ? 'Say who it is.' : 'Say who the lane is for.');
         if ((rc.lanes || []).indexOf(who) < 0) setViewRecipe(key, 'workflow', { lanes: (rc.lanes || []).concat(who) });
       },
     );

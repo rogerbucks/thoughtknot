@@ -104,13 +104,15 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   await p.undo();
 
   // ---------- pictures ----------
+  await p.evaluate(() => localStorage.setItem('rb.tip', 'chalk'));
   await p.pen();
   const im = await p.item('im');
   await p.ring({ x: im.x + 90, y: im.y + 70, width: 80, height: 40 }, 0);
   console.log('picture:', (await p.ink()).split('; ').pop());
   await p.done();
   await p.mode('canvas');
-  console.log('on the canvas too:', (await p.locator('svg.inkpic path').count()) > 0);
+  console.log('on the canvas too, in chalk:', (await p.locator('svg.inkpic path.ink.chalk').count()) > 0);
+  await p.evaluate(() => localStorage.removeItem('rb.tip'));
 
   // ---------- what ink is on leaves the page, or is deleted ----------
   const left = async () => (await p.ink()).split('; ').filter((x) => /contract/.test(x)).length;

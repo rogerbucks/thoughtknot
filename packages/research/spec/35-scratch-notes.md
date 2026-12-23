@@ -21,6 +21,7 @@ Thinking often comes before structure. The Inbox gives each person a safe place 
 - **One change.** Everything moves in one journaled batch (`runOps`, spec/12), schema-checked before any write, with provenance for each record (spec/15) and one Undo. Nothing changes trust: notes stay not checked, items keep their status.
 
 - **Drag onto a page.** On the Inbox canvas, dragging a note onto a page in the side bar files it into that page. The row is outlined while the note is over it. It is the same change as File into, with Undo. Any page list may offer it by marking a row with `data-drop-page`.
+- **It glides home.** Each filed note that was on screen travels to its new home, so the person sees where it went. The home is the page's or workspace's row beside the canvas. With no such row on screen, it is the message that says where the note went. A press ends the glide. With reduced motion, or more than 40 notes, nothing glides. The note is filed before the glide starts, and the glide writes nothing.
 
 ## Claude's suggestion
 
@@ -41,7 +42,3 @@ Search over all workspaces also reads the Inbox, and names it as Inbox. Only its
 ## For the redesigned interface
 
 The Capture job (spec/30) opens the Inbox workspace. Its badge adds the notes not filed yet (`UI.unfiled`) to the thoughts waiting. The element menu offers File into… through `UI.scratch` when the Inbox is open.
-
-## Not yet
-
-- Filing glides the note to its new home (stage motion, spec/20).

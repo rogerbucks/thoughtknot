@@ -61,7 +61,7 @@ function sptBar(deck, sl, face) {
       );
     };
   if (!o) {
-    if (!sptPlaced(sl, screen).length) return null;
+    if (!sptPlaced(sl, screen, sptSpots).length) return null;
     row.append(
       slideBtn('Back to the layout', 'clear', function () {
         sptFlush();

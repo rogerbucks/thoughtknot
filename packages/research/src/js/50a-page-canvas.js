@@ -72,12 +72,12 @@ function pcDraw(svg, v, c) { var bs = pcLayout(v, c); svg.setAttribute('role', '
  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H); }
 /* ---------- hooks into the board ---------- */
 var _pcBoxOf = boxOf;
-boxOf = function (id, c) { return pcParse(id) ? pcBox(id, c) : _pcBoxOf(id, c); };
+boxOf = function (id, c) { return pcParse(id) ? pcBox(id, c) : _pcBoxOf(id, c) || cdlBox(id, c); };
 allBoxes = function (except, c) { var out = _pcAllBoxes(except, c), v = pcOn(c); if (v) pcLayout(v, c).forEach(function (b) { if (b.o.id !== except) out.push(b); }); return out; };
 var _pcBoardSvg = boardSvg;
 boardSvg = function (c) { c = c || MAIN; var st = _pcBoardSvg(c), v = pcOn(c), svg = v && st.querySelector('svg.board'); if (svg) pcDraw(svg, v, c); return st; };
 var _pcClick = clickBox;
-clickBox = function (id, c) { if (!pcParse(id)) return _pcClick(id, c); if (S.connect) { toast('Cards cannot be linked yet. Link the notes inside them instead.'); return; } S.sel = id;
+clickBox = function (id, c) { if (!pcParse(id)) return _pcClick(id, c); if (S.connect) return _pcClick(id, c); S.sel = id;
  render(); if (!S.pcTip) { S.pcTip = 1; toast('Double-click a card\u2019s title, or press Enter, to open it.'); } };
 var _pcInline = inlineEdit;
 inlineEdit = function (svg, id, c) { if (pcParse(id)) return pcOpen(id); return _pcInline(svg, id, c); };

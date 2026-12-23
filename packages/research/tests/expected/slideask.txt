@@ -1,0 +1,11 @@
+the deck usual plain, usual plain, usual plain, usual plain
+Claude suggests cover forest, number forest, usual forest, map forest
+why Claude’s look, not saved yet. Your words and cuts stay as they are. Theme: Forest. Calm colours for a town plan. This slide: Cover. It opens the talk.
+told the layouts that fit true | told of the vault false | told of the slide placed by hand false
+nothing saved yet true
+Discard brings the deck back true
+used cover forest, number forest, usual forest, map forest
+saved [["cover","none"],["number","press"],["map","auto"],{"theme":"forest","go":"glide"}]
+one Undo takes all of it back true
+an answer the app does not know changes nothing true
+errors []

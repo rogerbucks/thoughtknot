@@ -10,9 +10,9 @@ function orOnPage(){var on={};PG.forEach(function(p){(p.containers||[]).forEach(
 /* what the view lists, worked out fresh from the loaded records */
 function orFind(){
  var item={},el={},on=orOnPage(),all=orIds();I.forEach(function(i){item[i.id]=1});EL.forEach(function(e){el[e.id]=1});
- var cn={};CN.forEach(function(c){cn[c.id]=1});
+ var cn={},place={};CN.forEach(function(c){cn[c.id]=place[c.id]=1});PG.forEach(function(p){place[p.id]=1}); /* a link can end at a section or a page (89zzyx) */
  var broken=[];
- EL.filter(function(e){return e.type==='link'&&(!(item[e.from]||el[e.from])||!(item[e.to]||el[e.to]))}).forEach(function(e){broken.push({k:'els',o:e,label:'Canvas link "'+(e.label||'link')+'"',why:'one end is gone'})});
+ EL.filter(function(e){return e.type==='link'&&(!(item[e.from]||el[e.from]||place[e.from])||!(item[e.to]||el[e.to]||place[e.to]))}).forEach(function(e){broken.push({k:'els',o:e,label:'Canvas link "'+(e.label||'link')+'"',why:'one end is gone'})});
  R.filter(function(r){return !item[r.from]||!item[r.to]}).forEach(function(r){broken.push({k:'rels',o:r,label:'Relationship "'+(r.label||'relates to')+'"',why:'one end is gone'})});
  LY.filter(function(l){return !(item[l.item]||el[l.item])||(l.container&&l.container!=='main'&&!cn[l.container])}).forEach(function(l){broken.push({k:'lay',o:l,label:'Position of '+(item[l.item]?nameCode(itemById(l.item)):el[l.item]?'a note':'a deleted note'),why:item[l.item]||el[l.item]?'its section is gone':'its note is gone'})});
  CM.filter(function(c){return c.target&&!all[c.target]&&!c.pin}).forEach(function(c){broken.push({k:'cms',o:c,label:'Comment "'+trunc(c.text||'',50)+'"',why:'what it was on is gone'})});
@@ -33,6 +33,7 @@ function orDelOps(list){
  list.forEach(function(x){
   if(x.k==='items'){R.forEach(function(r){if(r.from===x.o.id||r.to===x.o.id)add('rels',r)});LY.forEach(function(l){if(l.item===x.o.id)add('lay',l)});EL.forEach(function(e){if(e.type==='link'&&(e.from===x.o.id||e.to===x.o.id))add('els',e)});CM.forEach(function(c){if(c.target===x.o.id)add('cms',c)})}
   if(x.k==='cns'){noteKeepOps(x.o.id).forEach(function(op){var r=gwPathRec(op.upd||op.del);seen[(op.upd?'els':'lay')+'|'+r.id]=1;ops.push(op)});EL.forEach(function(e){if(e.container===x.o.id)add('els',e)});LY.forEach(function(l){if(l.container===x.o.id)add('lay',l)});CM.forEach(function(c){if(c.target===x.o.id)add('cms',c)})}
+  if(x.k==='cns'||x.k==='pgs')cdlLinks(x.o.id).forEach(function(e){add('els',e)});
   add(x.k,x.o);
  });
  return ops;

@@ -1,0 +1,5 @@
+- the to-do list in App docs shows its first table as cards in the columns Open, Under way, Waits for a choice and Built
+- the search box narrows the cards, and the rest of the list stays as text
+- a card links to the workspace's own action only when the titles are the same
+- nothing is saved
+- no page errors.

@@ -1,0 +1,68 @@
+/* Slides (50o): the layouts. Each puts the same title, words and pictures in other places. */
+.slide.slide[class*=" lay-"] .sld-body{font-size:calc(1em*var(--z,1))}
+.slide.strict{overflow-wrap:normal}
+.slide.slide[class*=" lay-"] .sld-body>.sld-text{margin-block:auto}
+.slide.slide[class*=" lay-"] .sld-pics{font-size:1rem}
+/* pictures that fill a side, the whole slide or its lower half */
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-body{display:flex;pointer-events:none}
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-body>*{pointer-events:auto}
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-pics{position:absolute;inset:0;z-index:-2;gap:0;flex-flow:column}
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-pics .sld-el{width:100%;flex:1;min-height:0;border-radius:0}
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-pics :is(figure,figure>*){width:100%;height:100%;margin:0}
+.slide.slide:is(.lay-flip,.lay-full,.lay-cover) .sld-pics .sld-free :is(figure,figure>*){height:auto}
+.slide.slide.lay-flip.sld-wide{padding-left:592px}
+.slide.slide.lay-flip.sld-wide .sld-pics{right:auto;width:528px}
+.slide.slide.lay-flip.sld-phone{padding-top:272px}
+.slide.slide.lay-flip.sld-phone .sld-pics{bottom:auto;height:252px}
+.slide.slide.lay-full.sld-wide{padding:76px 730px 76px 80px}
+.slide.slide.lay-full.sld-phone{padding:356px 34px 34px}
+.slide.slide:is(.lay-flip,.lay-full,.lay-words) .sld-body>.sld-text{margin-top:0}
+.slide.slide.lay-full::before{content:"";position:absolute;z-index:-1;left:44px;top:44px;bottom:44px;width:542px;border-radius:18px;background:var(--sb)}
+.slide.slide.lay-full.sld-phone::before{left:14px;right:14px;top:336px;bottom:14px;width:auto}
+.slide.slide.lay-cover{text-align:center}
+.slide.slide.lay-cover h3{font-size:2.5em;margin-top:.1em}
+.slide.slide.lay-cover.sld-phone h3{font-size:1.9em}
+.slide.slide.lay-cover .sld-body>.sld-text{margin-top:0;width:100%}
+.slide.slide.lay-cover :is(ul,ol){list-style:none;padding:0}
+.slide.slide.lay-cover ol{list-style:inside decimal}
+.slide.slide.lay-cover:not(:has(.sld-pics)) h3{margin-top:auto}
+.slide.slide.lay-cover:not(:has(.sld-pics)) .sld-body{flex:0 1 auto;margin-bottom:auto}
+.slide.slide.lay-cover:has(.sld-pics).sld-wide{padding-bottom:396px}
+.slide.slide.lay-cover:has(.sld-pics).sld-phone{padding-bottom:330px}
+.slide.slide.lay-cover.sld-wide .sld-pics{top:auto;height:376px}
+.slide.slide.lay-cover.sld-phone .sld-pics{top:auto;height:310px}
+/* things spread out as cards */
+.slide.slide .sld-cells{display:grid;width:100%;gap:24px;grid-template-columns:repeat(var(--c),minmax(0,1fr));margin:0}
+.slide.slide ul.sld-cells{list-style:none;padding:0}
+.slide.slide ol.sld-cells{list-style-position:inside;padding:0}
+.slide.slide .sld-cells>h4{grid-column:1/-1;margin:0}
+.slide.slide:is(.lay-cards,.lay-steps,.lay-ring,.lay-map) .sld-cell{background:var(--sc);border-radius:14px;padding:.75em .85em;margin:0;box-sizing:border-box}
+.slide.slide.lay-cards .sld-body{display:flex}
+.slide.slide.lay-cards .sld-text :is(table){grid-column:1/-1}
+.slide.slide.lay-cards.sld-phone .sld-cells{grid-template-columns:minmax(0,1fr);gap:12px}
+.slide.slide.lay-cards.sld-wide .sld-pics figure>*{width:min(100%,calc(var(--ar)*220px))}
+.slide.slide.lay-cards.sld-phone .sld-pics figure>*{width:min(100%,calc(var(--ar)*150px))}
+.slide.slide.lay-steps .sld-cells{grid-template-columns:minmax(0,1fr);gap:20px}
+.slide.slide.lay-steps .sld-cell:not(.sld-free){width:46%;margin-left:calc(54%*var(--in,0))}
+.slide.slide.lay-steps.sld-phone .sld-cells{gap:12px}
+.slide.slide.lay-steps.sld-phone .sld-cell:not(.sld-free){width:76%;margin-left:calc(24%*var(--in,0))}
+.slide.slide:is(.lay-ring,.lay-map) .sld-cells{gap:52px 110px;align-items:center}
+.slide.slide:is(.lay-ring,.lay-map) .sld-cell{text-align:center}
+/* the number, and what is said beside it */
+.slide .sld-num{display:block;font:var(--sw) 5em/1.05 var(--sd);color:var(--sa);white-space:nowrap}
+.slide.sld-phone .sld-num{font-size:3.6em}
+.slide.slide.lay-number .sld-body{display:flex;flex-flow:column}
+.slide.slide.lay-number.sld-wide .sld-body.two{flex-flow:row;align-items:center}
+.slide.slide.lay-number.sld-wide .sld-body.two>*{flex:1 1 0}
+.slide.slide.lay-number .sld-cells{grid-template-columns:1fr 1.1fr;gap:.6em 56px;align-items:center}
+.slide.slide.lay-number .sld-hero:not(.sld-free){grid-column:1;grid-row:1/span 5}
+.slide.slide.lay-number.sld-wide .sld-cells:not(.one)>:not(.sld-hero){grid-column:2}
+.slide.slide.lay-number.sld-phone .sld-cells,.slide.slide.lay-number .sld-cells.one,.slide.slide.lay-number .two .sld-cells{grid-template-columns:minmax(0,1fr)}
+.slide.slide.lay-number.sld-phone .sld-hero:not(.sld-free),.slide.slide.lay-number .two .sld-hero:not(.sld-free){grid-row:1}
+.slide.slide.lay-number.sld-wide .two .sld-cells>:not(.sld-hero){grid-column:1}
+.slide.slide.lay-words .sld-text{gap:.7em}
+/* the links between things */
+.slide>.sld-links{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;overflow:visible}
+.sld-links path{fill:var(--sa)}
+.sld-links .ln{fill:none;stroke:var(--sa);stroke-width:4}
+.sld-links text{font-size:20px;fill:var(--si);paint-order:stroke;stroke:var(--sb);stroke-width:6px}
