@@ -66,7 +66,11 @@ const fs = require('fs');
     S.pages = { p1: { topic: 't1', name: 'Shore (north)', containers: ['c0', 'c1'], at: 1 } };
     ['items', 'relations', 'containers', 'boardels', 'pages'].forEach(__emit);
   });
-  await p.waitForFunction(() => __cite.md({ kind: 'page', id: 'p1' }).includes('Quotes'));
+  // every kind of record arrives on its own, so wait for one of each before reading
+  await p.waitForFunction(() => {
+    const got = JSON.stringify(__mermaid({ kind: 'page', id: 'p1' }));
+    return ['Quotes', 'Tide tables', 'maps to', 'Shore', 'Papers', 'Group one'].every((t) => got.includes(t));
+  });
   const all = [];
   for (const [name, scope] of [
     ['the page', { kind: 'page', id: 'p1' }],

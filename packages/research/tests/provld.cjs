@@ -96,7 +96,13 @@ const fs = require('fs');
     log('relations', 'r1', { entries: [{ at, rev: 1, by: 'user-9f3', act: 'create', f: { label: [null, 'x'] } }] });
     ['sources', 'items', 'relations', 'questions', 'provenance'].forEach(__emit);
   });
-  await p.waitForFunction(() => JSON.stringify(__linked({ kind: 'workspace' })).includes('change-1'));
+  // every kind of record arrives on its own, so wait for one of each before reading
+  await p.waitForFunction(() => {
+    const got = JSON.stringify(__linked({ kind: 'workspace' }));
+    return ['Harbour rules', 'tide.1', 'is governed by', 'At noon', '#i1/change-1', '#r1/change-1'].every((t) =>
+      got.includes(t),
+    );
+  });
   const data = await p.evaluate(() => __linked({ kind: 'workspace' }));
   const text = JSON.stringify(data);
   fs.writeFileSync(OUT + '/linked.json', JSON.stringify(data, null, 1));

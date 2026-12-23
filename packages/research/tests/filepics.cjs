@@ -116,7 +116,11 @@ const readPdf = (buf) => {
     S.pages = { p1: { topic: 't1', name: 'Pictures', containers: ['c0', 'c1'], at: 1 } };
     ['items', 'containers', 'boardels', 'layout', 'placements', 'pages'].forEach(__emit);
   });
-  await p.waitForFunction(() => __cite.md({ kind: 'page', id: 'p1' }).includes('tides_'));
+  // every kind of record arrives on its own, so wait for one of each before reading
+  await p.waitForFunction(() => {
+    const got = __cite.md({ kind: 'page', id: 'p1' });
+    return ['Pictures', 'Plan', 'Later', 'tides_', 'Tide tables', 'No link'].every((t) => got.includes(t));
+  });
   const save = async (fmt, style, name) => {
     const f = await p.evaluate(
       ([k, s]) => {

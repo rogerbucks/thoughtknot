@@ -66,7 +66,15 @@ const fs = require('fs');
     );
     ['sources', 'items', 'relations', 'containers', 'boardels', 'pages', 'placements'].forEach(__emit);
   });
-  await p.waitForFunction(() => __cite.md({ kind: 'workspace' }).includes('Twin two'));
+  // every kind of record arrives on its own, so wait for one of each before reading
+  await p.waitForFunction(() => {
+    const all = __cite.md({ kind: 'workspace' }),
+      page = __cite.md({ kind: 'page', id: 'p1' });
+    return (
+      ['Twin two', 'Waves, part one', 'Two authors \u2014 references'].every((t) => all.includes(t)) &&
+      ['Shore', 'Plan', 'A second note'].every((t) => page.includes(t))
+    );
+  });
 
   await p.click('button:text-is("Export")');
   const ids = await p.$$eval('dialog select[aria-label="Citation style"] option', (l) =>
