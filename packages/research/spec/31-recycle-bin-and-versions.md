@@ -35,9 +35,18 @@ The owner asked for a recycle bin and for version history with comparison. Nothi
 - Only a person can restore. A restored version is official only with its Confirm stamp, and the message asks for Confirm again.
 - Restores and Undo are recorded in provenance ([15](15-provenance.md)) like any other change.
 
+## A canvas on a past date
+
+- A whole canvas can be seen as it looked on a past day. The search box (Ctrl or Cmd with K) offers "See this canvas on a past date" on every canvas.
+- The picture comes from the daily snapshots ([18](18-backup-and-restore.md)), which hold every position. Versions leave moves out.
+- A slider and two buttons go through the days kept. For each day it says how many notes and links there were, and how many were added, taken off or moved since.
+- It is only for looking at. Nothing is written, and the live canvas stays as it is.
+- A canvas made after that day says that it did not exist yet.
+- Snapshots hold private records only. A shared workspace is told so, and a private one with shared notes says that they are missing.
+
 ## Standards that apply
 
 - W3C PROV-O: each version is a `prov:Entity`, and `prov:wasRevisionOf` links it to the one before. A restore is a `prov:Activity` by a person.
 - ISO/IEC 27001:2022 Annex A 8.13 (information backup) and GDPR Article 5(1)(f) (integrity): deletes and overwrites can be recovered.
 - WAI-ARIA and WCAG 2.2 success criterion 1.4.1 (use of colour): changed words are marked by strike-through and underline as well as colour.
-- Exceptions: the bin and versions are not in the backup file. Versions are kept per record, so a whole board at a past time is not yet shown as one picture. History never blocks a save: if a version cannot be written, the save still stands.
+- Exceptions: a daily snapshot leaves out the bin and the versions, since the store holds them already. The backup file has both. History never blocks a save: if a version cannot be written, the save still stands.

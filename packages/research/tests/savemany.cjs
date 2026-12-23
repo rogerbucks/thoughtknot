@@ -146,6 +146,30 @@ const fs = require('fs');
       return [s.theme, s.spacing, s.links].join(' ');
     }),
   );
+  // notes kept with the items (one store): a change of many still finds a newer copy, few or many at a time
+  await p.evaluate(() => {
+    __store.boardels = {};
+    for (let i = 0; i < 25; i++) __store.boardels['m' + i] = note('m' + i);
+    __emit('boardels');
+  });
+  await settle(p);
+  await p.evaluate(() => __onem.run('t1'));
+  await settle(p);
+  const kept = (from, to) =>
+    p.evaluate(
+      async ([from, to]) => {
+        const id = 'm' + (to - 1);
+        Object.assign(__store.items[id], { text: 'Edited there', rev: __store.items[id].rev + 5 });
+        const ops = [];
+        for (let i = from; i < to; i++) ops.push(move('m' + i, 53));
+        const r = await run(ops);
+        return [r, __store.items[id].text, __store.items[id].x, Object.keys(__store.boardels).length].join(' ');
+      },
+      [from, to],
+    );
+  console.log('one store, 3 notes:', await kept(0, 3));
+  await settle(p);
+  console.log('one store, 22 notes:', await kept(3, 25));
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
 })();

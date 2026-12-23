@@ -7,7 +7,7 @@ function bkB64(bytes){var s='',i;for(i=0;i<bytes.length;i+=32768)s+=String.fromC
 function bkBytes(b64){var s=atob(b64),u=new Uint8Array(s.length),i;for(i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
 function bkPipe(bytes,stream){return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function(a){return new Uint8Array(a)})}
 function bkPlainParts(recs){var parts=[],cur=[],size=0;
- recs.forEach(function(r){var n=JSON.stringify(r).length;if(size+n>BK.part&&cur.length){parts.push(cur);cur=[];size=0}cur.push(r);size+=n});
+ recs.forEach(function(r){var n=jSize(JSON.stringify(r));if(size+n>BK.part&&cur.length){parts.push(cur);cur=[];size=0}cur.push(r);size+=n});
  if(cur.length)parts.push(cur);return {parts:parts,z:'',bytes:size}}
 function bkPack(recs){
  if(typeof CompressionStream!=='function')return Promise.resolve(bkPlainParts(recs));

@@ -1,0 +1,32 @@
+/* a canvas on a past date (85d): the picture scrolls inside its own box */
+.cvp-bar {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cvp-bar input[type='range'] {
+  flex: 1 1 140px;
+  min-width: 0;
+  min-height: 24px;
+}
+.cvp-pic {
+  height: min(62vh, 640px);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overscroll-behavior: contain;
+}
+.cvp-in {
+  width: 100%;
+  height: 100%;
+}
+.cvp-pic svg.board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: default;
+}
+.cvp-pic.cvp-real svg.board {
+  width: auto;
+  height: auto;
+}

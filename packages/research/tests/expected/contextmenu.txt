@@ -4,7 +4,7 @@ arrow moves to Connect to…
 escape closes true
 note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Copy text | Tags… | Delete note | Save as template… | Use it somewhere else… | Version history
 link Edit label or split… | Show flow | Delete link | Version history
-empty board Add note here | Pick everything | Add from a template… | Type notes and links… | Fit to screen
+empty board Add note here | Pick everything | Add from a template… | Type notes and links… | Fit to screen | See it on a past date…
 picked i1,n1
 a picked note offers to hide nothing
 text field menu left alone true

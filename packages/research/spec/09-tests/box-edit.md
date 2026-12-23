@@ -6,3 +6,5 @@
 - item size survives a move
 - table headers with no rows, Add row, reorder, Remove and Undo, Option-drag a row out to the Board
 - Kanban drag between columns.
+
+Two arrow keys pressed before the first is saved both move the box.

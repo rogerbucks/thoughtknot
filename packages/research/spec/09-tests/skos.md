@@ -1,4 +1,4 @@
-- SKOS export saves a Turtle file for a vocabulary: the scheme with title, creator, version and source
+- SKOS export saves a zip with a Turtle file for a vocabulary: the scheme with title, creator, version and source
 - concepts with labels, definition, notation, qualifier, clause and status
 - generic and partitive links with plain broader and narrower
 - a close match and a false friend to another vocabulary

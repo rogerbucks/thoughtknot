@@ -301,6 +301,9 @@ changes nothing.
 
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
+   - Current build: one list shows every other form of a note, read from where each is kept, so nothing moves. It
+     holds a picture's alt text and findings, a drawing's name and translations. Each says its status, who made it,
+     and whether its original changed. Search reads a picture's name, alt text and words.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
    keeping its id, trust status, fields and provenance. A note that pointed to an item merges into it only when the
    person chooses; otherwise both stay and a relation joins them.
