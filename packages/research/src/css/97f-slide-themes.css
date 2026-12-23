@@ -1,17 +1,17 @@
 /* Slides (50n): the themes. A slide takes all its colours and letters from these. */
-.slide.slide{--sb:#fff;--si:#1c1c1e;--sa:#0b6e5f;--sc:#eef4f2;--sd:var(--display);--st:inherit;--sw:700;background:var(--sb);color:var(--si);font-family:var(--st);isolation:isolate}
-.slide.slide.th-night{--sb:#14162b;--si:#f3f1ff;--sa:#8ee3c8;--sc:#262a4a}
-.slide.slide.th-poster{--sb:#ffd23f;--si:#1b1b1b;--sa:#a50f26;--sc:#fff0b8;--sd:"Arial Black","Archivo Black",Impact,var(--display);--sw:900}
-.slide.slide.th-journal{--sb:#e6eff4;--si:#12303d;--sa:#0b5c7a;--sc:#fff;--sd:Georgia,"Noto Serif",serif;--st:Georgia,"Noto Serif",serif}
-.slide.slide.th-forest{--sb:#123a2e;--si:#f2f7ee;--sa:#f4b860;--sc:#1f5343}
-.slide.slide.th-clear{--si:#000;--sa:#03c;--sc:#e8edff;--sd:"Atkinson Hyperlegible",Verdana,sans-serif;--st:"Atkinson Hyperlegible",Verdana,sans-serif}
+.slide.slide{--sb:#fff;--si:#1c1c1e;--sm:#575758;--sl:#cdcdce;--sa:#0b6e5f;--sc:#eef4f2;--sd:var(--display);--st:inherit;--sw:700;background:var(--sb);color:var(--si);font-family:var(--st);isolation:isolate}
+.slide.slide.th-night{--sb:#14162b;--si:#f3f1ff;--sm:#b9b8c8;--sl:#45465a;--sa:#8ee3c8;--sc:#262a4a}
+.slide.slide.th-poster{--sb:#ffd23f;--si:#1b1b1b;--sm:#564b24;--sl:#cdaa37;--sa:#a50f26;--sc:#fff0b8;--sd:"Arial Black","Archivo Black",Impact,var(--display);--sw:900}
+.slide.slide.th-journal{--sb:#e6eff4;--si:#12303d;--sm:#49626d;--sl:#b7c5cc;--sa:#0b5c7a;--sc:#fff;--sd:Georgia,"Noto Serif",serif;--st:Georgia,"Noto Serif",serif}
+.slide.slide.th-forest{--sb:#123a2e;--si:#f2f7ee;--sm:#b8c6bc;--sl:#436458;--sa:#f4b860;--sc:#1f5343}
+.slide.slide.th-clear{--si:#000;--sm:#424242;--sl:#c7c7c7;--sa:#03c;--sc:#e8edff;--sd:"Atkinson Hyperlegible",Verdana,sans-serif;--st:"Atkinson Hyperlegible",Verdana,sans-serif}
 .slide.slide h3{font-family:var(--sd);font-weight:var(--sw)}
 .slide.slide .sld-el :is(h1,h2,h3,h4,h5,h6){font-family:var(--sd);font-weight:var(--sw)}
-.slide.slide .sld-trail{color:color-mix(in srgb,var(--si) 74%,var(--sb))}
+.slide.slide .sld-trail{color:var(--sm)}
 .slide.slide .sld-text h4,.slide.slide a{color:var(--sa)}
 .slide.slide .sld-el :is(h4,h5){color:inherit}
-.slide.slide .mute{color:color-mix(in srgb,var(--si) 74%,var(--sb))}
-.slide.slide :is(th,td){border-bottom-color:color-mix(in srgb,var(--si) 22%,var(--sb))}
+.slide.slide .mute{color:var(--sm)}
+.slide.slide :is(th,td){border-bottom-color:var(--sl)}
 .slide.slide li::marker{color:var(--sa)}
 /* one quiet shape for a theme, behind everything */
 .slide.slide::after{position:absolute;z-index:-3;pointer-events:none}
