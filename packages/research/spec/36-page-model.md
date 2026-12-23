@@ -233,6 +233,8 @@ changes nothing.
    - Current build: a labelled line between two elements offers Make a relation, on its bar and its menu. The
      relation takes the line's place, label, direction and comments, in one change with one Undo. A line to a note,
      with no label, or with an order word does not offer it. Nor does one whose two ends already have a relation with that label.
+### Representations, merging and the Inbox
+
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
