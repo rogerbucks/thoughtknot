@@ -21,7 +21,11 @@ the words are the page's own. A change on the page shows on the slides at once.
 - A heading stays with what follows it.
 - **What an element holds** is on the slide too: its table, steps, card fields and parts, to read only. A table's rows
   and a card's blocks are places a cut can go.
-- **A picture sits beside the words** on a wide slide, and below them on a phone slide.
+- **A picture sits beside the words** on a wide slide, and below them on a phone slide. That holds for a picture on the
+  canvas, a picture or sketch inside a note, and a named drawing. A picture inside a list of parts stays under its part.
+- **A note opened as a page** ([54](54-note-as-page.md)) shows what is on its page. That page has no slides of its own
+  beside it.
+- A line under the slides says how many pen strokes are on the canvas only.
 - **One per section** is the other choice. Each section is one slide, which scrolls when it is long.
 - The fit is measured on a real slide out of sight, so what is measured is what is shown.
 

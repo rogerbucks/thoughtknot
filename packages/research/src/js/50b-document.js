@@ -100,10 +100,19 @@ function docEl(e, at) {
   if (e.kind) return docItem(e, at);
   return isImg(e) ? docImage(e, at) : docNote(e, at);
 }
+/* the pen strokes of a canvas that only the canvas shows: the strokes of a named drawing show with it (89zzo) */
+function docInkLeft(ctx) {
+  return inksIn(ctx).filter(function (e) {
+    return !(e.ig && itemById(e.ig));
+  }).length;
+}
+function docInkLine(n) {
+  return h('p', { class: 'small mute', text: nOf(n, 'pen stroke is', 'pen strokes are') + ' on the canvas only.' });
+}
 /* a canvas as prose: what sits in no group first, then each group under its own heading */
 function docCanvas(pg, c) {
   var D = ordCanvas(pg, c),
-    ink = inksIn(D.ctx).length,
+    ink = docInkLeft(D.ctx),
     box = h('div', { class: 'tk-docsec', 'data-cid': c.id });
   D.blocks.forEach(function (b, i) {
     var gid = b.g ? b.g.id : '';
@@ -117,10 +126,7 @@ function docCanvas(pg, c) {
     });
   });
   if (!D.size) box.append(h('p', { class: 'empty', text: 'Nothing here yet.' }));
-  if (ink)
-    box.append(
-      h('p', { class: 'small mute', text: nOf(ink, 'pen stroke is', 'pen strokes are') + ' on the canvas only.' }),
-    );
+  if (ink) box.append(docInkLine(ink));
   return box;
 }
 function docView(pg) {

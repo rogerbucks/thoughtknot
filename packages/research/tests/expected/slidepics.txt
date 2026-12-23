@@ -1,0 +1,15 @@
+Document own: Harbour | Sketch, 1 stroke
+Document only: Sketch, 1 stroke
+Document up: Lighthouse | Secret chart
+Document k1: Trend
+Document rec: Sketch, 1 stroke | Sketch, 1 stroke | The sea
+under it 1 pen stroke is on the canvas only.
+Slide 1 Pictures: Harbour | Sketch, 1 stroke
+Slide 2 Pictures (continued): Lighthouse | Sketch, 1 stroke
+Slide 3 Pictures (continued): Secret chart | Trend
+Slide 4 Pictures (continued): Sketch, 1 stroke | Sketch, 1 stroke | The sea
+no words in place of a picture true
+under them 1 pen stroke is on the canvas only.
+Claude reads the names [ 'Harbour true', 'Lighthouse true', 'Secret chart false' ]
+in dark mode the ink is rgb(28, 28, 30) / none
+errors none

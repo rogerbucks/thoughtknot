@@ -36,6 +36,9 @@ body .tk-parttable tbody th{font-family:inherit;vertical-align:inherit;text-tran
 .tk-doctext :is(h4,h5){font-size:15px;margin:12px 0 4px}
 body .tk-partsteps,.slide .tk-partsteps{list-style:none;padding-left:0}
 .tk-parts li>p{margin:0}
+.tk-partpic{margin:var(--tk-s2) 0}
+.tk-partpic figcaption{margin-top:4px}
+.tk-doctext .tk-partpic>svg{display:block;width:100%;max-width:480px;height:auto}
 .tk-doctext .tk-docpart{margin:4px 0 0 -8px}
 @media print{.tk-docpart{display:none}}
 .tk-docpic{padding-right:0}

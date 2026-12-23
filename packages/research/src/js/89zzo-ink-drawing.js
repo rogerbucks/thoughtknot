@@ -222,6 +222,21 @@ function inkDetails() {
     });
     return out;
   };
+  /* a slide shows the drawing beside its name, its intent and its reason */
+  var slide = sldEl;
+  sldEl = function (i) {
+    var out = slide.apply(this, arguments),
+      list = inkIsDrawing(i) ? inkStrokesOf(i.id) : [],
+      f = i.f || {};
+    if (!list.length) return out;
+    [
+      ['For', f.intent],
+      ['Why', f.why],
+    ].forEach(function (x) {
+      if (x[1]) out.push({ id: i.id, of: i.id + ':' + x[0], node: h('p', null, h('b', { text: x[0] + ': ' }), x[1]) });
+    });
+    return out.concat(sldPic(i, inkThumb(inkFramed(list), 480, 240), 'Drawing: ' + i.name));
+  };
   var label = cmLabel;
   cmLabel = function (target) {
     var i = itemById(target);

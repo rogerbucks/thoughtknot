@@ -2,9 +2,10 @@
    That is a table, a checklist, card fields, text, or parts (spec/36). Document and Slides show them in full under
    the element, in its own order. A part on the same canvas as its parent is shown once, inside the parent.
    In Document a step can be ticked. A slide shows the same things to read only.
-   o.live means Document; o.may says which records may be shown, for a file or for Claude. */
+   o.live means Document. o.may says which records may be shown, for a file or for Claude. o.skip names those that are
+   shown another way. */
 function prtRec(id, o) {
-  var r = partRec(id);
+  var r = o.skip && o.skip[id] ? null : partRec(id);
   return r && (!o.may || o.may(r)) ? r : null;
 }
 /* the elements of a list whose parent is not in it, or is hidden */
@@ -71,6 +72,19 @@ function prtOne(r, o, depth) {
   if (r.kind && r.definition) words.push(h('p', { text: r.definition }));
   return words.concat(prtOf(r, o, depth + 1));
 }
+/* How a kind of piece is drawn, for the pieces that are pictures: 89zzp and 89zzw add theirs. */
+var PRT_DRAW = {};
+/* a picture or a sketch inside an element, with its words under it */
+function prtPic(b, said) {
+  return h('figure', { class: 'tk-partpic' }, PRT_DRAW[b.t](b), h('figcaption', { class: 'small mute', text: said }));
+}
+function prtImage(e) {
+  var w = Math.max(200, imgW(e) * 2),
+    hh = Math.round(w / imgAspect(e)),
+    name = e.alt || imgLabel(e),
+    pic = s('svg', { viewBox: '0 0 ' + w + ' ' + hh, role: 'img', 'aria-label': name }, imgPic(e, w, hh));
+  return h('figure', { class: 'tk-partpic' }, pic, h('figcaption', { class: 'small mute', text: 'Picture: ' + name }));
+}
 /* the blocks of a card in its own order; `used` collects the parts they name */
 function prtBody(r, o, depth, used) {
   var out = [];
@@ -79,6 +93,7 @@ function prtBody(r, o, depth, used) {
     /* text, and any other kind of piece as its words, with what is known about them */
     if (b.t === 'text' || CARD_KINDS[b.t]) {
       var said = cardWords(b, b.t === 'text' ? b.text : CARD_KINDS[b.t].text(b));
+      if (PRT_DRAW[b.t]) return out.push(prtPic(b, said));
       return (out = out.concat([].slice.call(mdDom(said).childNodes)));
     }
     if (b.t === 'el') {

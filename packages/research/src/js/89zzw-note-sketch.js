@@ -341,14 +341,8 @@ function skNew(id, high) {
       },
     ]);
   };
-  /* the Document view shows the drawing itself */
-  var note = docNote;
-  docNote = function (n) {
-    var el = note.apply(this, arguments),
-      words = el.querySelector('.tk-doctext');
-    (Array.isArray(n.body) ? n.body : []).forEach(function (b) {
-      if (b.t === 'sketch' && words) words.append(skPic(b));
-    });
-    return el;
+  /* Document and Slides show the drawing itself */
+  PRT_DRAW.sketch = function (b) {
+    return skPic(b);
   };
 })();

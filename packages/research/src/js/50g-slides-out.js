@@ -73,7 +73,7 @@ function sldLines(deck, marks) {
         add = [].slice.call(n.querySelectorAll('tbody tr')).map(function (r) {
           return [].slice.call(r.children).map(text).filter(Boolean).join(' \u2014 ');
         });
-      if (p.pic) add = ['Picture: ' + n.querySelector('svg').getAttribute('aria-label')];
+      if (p.pic) add = [p.say];
       else if (n.nodeName === 'UL' || n.nodeName === 'OL') add = [].slice.call(n.children).map(text);
       else if (!add.length) add = [text(n)];
       var before = sl.pieces[i - 1];
