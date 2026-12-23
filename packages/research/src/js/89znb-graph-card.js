@@ -206,7 +206,7 @@ function grCardEl(v, e) {
     grGroupField(v, e),
     near.length ? h('h4', { text: 'In the same group' }) : null,
     near.length ? grList(near) : null,
-    far.length ? h('h4', { text: 'By highway' }) : null,
+    far.length ? h('h4', { text: glLook(v) ? 'In other groups' : 'By highway' }) : null,
     far.length ? grList(far) : null,
     grSugSec(v, grSugOf(M, e.id)),
     away.length ? h('h4', { text: 'On other pages' }) : null,
@@ -281,7 +281,9 @@ function grCardPage(v) {
     h('p', { text: how }),
     h('p', {
       class: 'small mute',
-      text: 'Press a note to see what it touches. Press a highway to list its links.',
+      text: glLook(v)
+        ? 'Press a note to see what it touches. Drag one onto another to link them.'
+        : 'Press a note to see what it touches. Press a highway to list its links.',
     }),
     grLookBtn(v),
     grSugSec(v, M.sug),

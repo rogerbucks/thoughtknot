@@ -1,0 +1,50 @@
+states | 5 states and 5 changes. Starts in Draft. Ends in Out. | Plants
+pipeline | 5 notes in 4 steps, 0 done. | Plants
+events | 2 events and 3 steps. Starts with Draft. | Plants
+petri | 3 steps and 2 events. A step runs when every place before it has a token. For a choice, put an event before the two steps. | Plants
+actors | 3 actors, 5 steps and 4 messages between them. | Plants
+event Says no |  | my link | "Review" to "Rewrite" saved.
+official link  | All linked | my link
+undone  |  | official
+clash "Review" has two ways out for the same event. Say when each one is taken, under Only if.
+settled 0
+on the arrows Says no, Says no [No open points]
+starts and ends 1 i4
+saying "Plants" leads to… Press the next note.
+linked "Plants" leads to "Draft". | 6 states
+let go 0
+on the note {"b":{"event":"Ready"}}
+columns 1:i0 2:i1 3:i2 4:i3+i4 5:
+loops Rewrite leads to Check
+dragged 1:i0 2:i1+i4 3:i2 4:i3 5: | "Out" is in step 2.
+new step 1:i0 2:i1 3:i2 4:i3+i4 5:i5 6:
+moved back 1:i0 2:i1 3:i2 4:i3+i4+i5 5:
+taken off 1:i0 2:i1 3:i2 4:i3+i4 5: | "Plants" has no step number.
+an event "Check" is an event. | "Draft" and "Check" are both events. What is done between them?
+shapes 3 events
+dragged "Out" leads to "Plants".
+at first 1 step can run. | tokens 1
+1 Did "Check". 1 step can run.
+2 Did "Review". 1 step can run.
+3 Did "Rewrite". 1 step can run.
+4 Did "Check". 1 step can run. | tokens 2
+nothing saved {"actor":"Author","flow type":"event"}
+again 1 step can run.
+three 3 | "Draft" starts with 3 tokens.
+actors Author:i0+i3 Checker:i1 Editor:i2+i4
+messages 2 messages, to Review, Says no
+given Author:i0+i3 Checker:i1+i4 Editor:i2 | "Out" now done by Checker.
+pressed Author:i0+i3 Checker:i1 Editor:i2+i4+i5
+added Printer: Author:i0+i3 Checker:i1 Editor:i2+i4+i5
+all pages states | 7 states and 6 changes. Starts in Draft, First. Ends in Out, Second. | empty | No steps yet. Draw an arrow from one note to the next.
+all pages pipeline | 7 notes in 4 steps, 0 done. | empty | No steps yet. Drag a note into step 1.
+all pages events | 2 events and 5 steps. Starts with Draft, First. | empty | No steps yet. Draw an arrow from one note to the next.
+all pages petri | 5 steps and 2 events. A step runs when every place before it has a token. For a choice, put an event before the two steps. | empty | No steps yet. Draw an arrow from one note to the next.
+all pages actors | 3 actors, 8 steps and 4 messages between them. | empty | No steps yet. Drag a note onto an actor.
+phone states 5 notes | fits true
+phone pipeline 5 notes | fits true
+phone events 5 notes | fits true
+phone petri 5 notes | fits true
+phone actors 5 notes | fits true
+tapped "Plants" leads to "Draft".
+errors []

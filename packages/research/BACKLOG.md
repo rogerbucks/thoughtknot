@@ -210,10 +210,10 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 
 | View | What it is | First call on fit | Fields it needs |
 | --- | --- | --- | --- |
-| Network | Things and links laid out freely | Have (graph) | None |
-| Tree | A hierarchy along one relationship; offered only when each thing has one parent | Strong: page tree, taxonomies | Parent relationship |
-| Flow | Links run one way, left to right, as steps | Strong: processes, rationale chains | Link direction, step order |
-| Radial | Rings around one chosen centre, by link distance | Medium: "what touches this standard" | A centre item |
+| Network | Things and links laid out freely | Built: a look in Graph (spec/60) | None |
+| Tree | A hierarchy along one relationship; offered only when each thing has one parent | Built: a look in Graph (spec/60) | Parent relationship |
+| Flow | Links run one way, left to right, as steps | Built: a look in Graph (spec/60) | Link direction, step order |
+| Radial | Rings around one chosen centre, by link distance | Built: a look in Graph (spec/60) | A centre item |
 | Lanes | Things in lanes by kind | Medium: overlaps Kanban | A lane field (kind or status) |
 | Timeline | Things in order of a date, a number, writing order or links | Built (`53-timeline`): standard versions, review history | Date, or an order number |
 | Table | The graph as rows, sortable and resizable | Have (table) | Columns chosen per view |
@@ -225,16 +225,16 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 | Project plan | A row per item: a bar from start to end, a diamond for a one-date milestone, links from bar end to next start | Built (`54-gantt`): research plans, the .Plan page | Start, end or duration, milestone flag, depends-on, status, owner, percent done |
 | Grid | Cards in columns by a property (a Kanban) and rows by kind | Have (Kanban); add rows by kind | A column field with 2 to 12 values |
 | Matrix | A row and a column per thing, a filled cell where a link runs | Built (`55-matrix`): standard-to-standard mappings | Relationship type, mapping strength (stream O) |
-| Containment | A thing that holds others is a box with them inside | Strong: pages and containers | Part-of relationship |
-| Treemap | Nested rectangles, sized by link count | Weak: size by links means little here | A size measure, a group |
-| Chord | Things round a circle, links as curves across | Weak | A group field |
-| Ego | One thing in the middle, rings at one and two links | Medium: same need as radial; keep one of the two | A centre item |
-| Force | Linked things pulled together, the rest pushed apart | Have (graph) | None |
-| Density | Shaded squares where a big graph is crowded | Weak until boards are large | None |
-| Block | Blocks in columns, each one right of what links to it | Medium: overlaps flow | Link direction |
-| Centroid | Each cluster as one circle, members round it | Weak until boards are large | A cluster or group |
-| Arc | Things on one line, links as arcs above and below | Weak | A group, an order |
-| Hive | Two to five axes by kind, further out for more links | Weak | Kind |
+| Containment | A thing that holds others is a box with them inside | Built: a look in Graph (spec/60) | Part-of relationship |
+| Treemap | Nested rectangles, sized by link count | Built: its own view (spec/60) | A size measure, a group |
+| Chord | Things round a circle, links as curves across | Built: its own view (spec/60) | A group field |
+| Ego | One thing in the middle, rings at one and two links | Built: a look in Graph (spec/60) | A centre item |
+| Force | Linked things pulled together, the rest pushed apart | Built: a look in Graph (spec/60) | None |
+| Density | Shaded squares where a big graph is crowded | Built: its own view (spec/60) | None |
+| Block | Blocks in columns, each one right of what links to it | Built: Graph's Blocks look (spec/44) | Link direction |
+| Centroid | Each cluster as one circle, members round it | Built: its own view (spec/60) | A cluster or group |
+| Arc | Things on one line, links as arcs above and below | Built: its own view (spec/60) | A group, an order |
+| Hive | Two to five axes by kind, further out for more links | Built: its own view (spec/60) | Kind |
 | Map | Things with a latitude and longitude placed on a plain map | Medium: jurisdictions, regulators | Latitude and longitude, or a region |
 | Pole | Intents as fixed poles; a thing sits near what it supports | Medium: options against goals | Intents, supports and contradicts links |
 
@@ -245,17 +245,18 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | View | Cannot show | First call on fit | Fields it needs |
 | --- | --- | --- | --- |
 | Workflow | Nothing | Built (`57-workflow`): research and review flows | Step, actor, next step |
-| State machine | Timing | Medium: item status (not checked, confirmed, official) | States, transitions with event and guard |
-| Pipeline | Loops | Medium | Step order |
-| Event flow | Timing | Weak | Events |
+| State machine | Timing | Built: its own view (spec/61) | States, transitions with event and guard |
+| Pipeline | Loops | Built: its own view (spec/61) | Step order |
+| Event flow | Timing | Built: its own view (spec/61) | Events |
 | Decision table | Loops, parallel steps, timing | Built (`56-decision-table`): rules and their conditions | Conditions, outcomes |
-| Petri net | Timing | Weak | Places, transitions |
-| Actor model | Loops, timing | Weak | Actors, messages |
+| Petri net | Timing | Built: its own view (spec/61) | Places, transitions |
+| Actor model | Loops, timing | Built: its own view (spec/61) | Actors, messages |
 | Schedule | Loops | Strong, with the project plan | Start, end, duration |
 
 ### Which views to keep (review, 23 December 2026)
 
-A recommendation for the owner to accept or turn down. Nothing was removed, because pages may already use a view.
+The owner chose to build them all (23 December 2026), so the rows below that say "Do not build", "Drop" or "Wait" no longer
+hold. The table stays as a record of the review.
 
 | Views | Recommendation | Why |
 | --- | --- | --- |

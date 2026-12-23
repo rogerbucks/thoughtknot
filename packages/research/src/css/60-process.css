@@ -1,0 +1,77 @@
+/* the process views (59 to 64) */
+.pr-plate {
+  fill: var(--panel);
+  opacity: 0.94;
+}
+.pr-said {
+  fill: var(--ink);
+}
+.pr-start,
+.pr-token {
+  fill: var(--ink);
+}
+.pr-ring {
+  fill: none;
+  stroke: var(--link);
+  stroke-width: 1.5;
+}
+.pr-event {
+  stroke-dasharray: none;
+  fill: var(--bg);
+}
+.pr-bar {
+  fill: var(--mute);
+  stroke: var(--mute);
+}
+.pr-bar.on {
+  fill: var(--link);
+  stroke: var(--link);
+}
+.pr-count {
+  font-weight: 700;
+}
+.pr-say {
+  outline: none;
+}
+.pr-frame {
+  fill: var(--bg);
+  stroke: var(--line);
+}
+.pr-actor.none .pr-frame {
+  stroke-dasharray: 5 4;
+}
+.pr-hit {
+  fill: transparent;
+}
+.pr-who {
+  font-weight: 700;
+}
+.pr-head {
+  cursor: pointer;
+  outline: none;
+}
+.pr-head:hover .pr-hit,
+.pr-head:focus-visible .pr-hit {
+  stroke: var(--link);
+  stroke-width: 2;
+}
+.pr-actor.pl-over .pr-frame {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.kbn.pp {
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(150px, 1fr);
+}
+.pp .kcard.done {
+  opacity: 0.7;
+}
+.pp-new {
+  border: 1px dashed var(--mute);
+}
+@media (max-width: 900px) {
+  .kbn.pp {
+    grid-auto-columns: 160px;
+  }
+}
