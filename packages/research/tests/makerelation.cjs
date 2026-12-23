@@ -82,7 +82,10 @@ const fs = require('fs');
     const r = Object.entries(__store.relations).find(([id]) => id !== 'r1');
     return r && Object.assign({ id: r[0] }, r[1]);
   });
-  console.log('relation', [made.from, made.label, made.to, made.arrow, made.flow, made.status, made.by, made.note].join(' | '));
+  console.log(
+    'relation',
+    [made.from, made.label, made.to, made.arrow, made.flow, made.status, made.by, made.note].join(' | '),
+  );
   console.log('comment', (await p.evaluate(() => __store.comments.m1.target)) === made.id ? 'moved' : 'lost');
   console.log('line gone', await p.evaluate(() => !__store.boardels.k1));
   console.log(
