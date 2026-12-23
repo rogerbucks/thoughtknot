@@ -1,0 +1,7 @@
+- automatic refresh is off until the person turns it on for a source, and that choice is theirs only
+- when on, it adds what is new, as not checked, and leaves confirmed, edited and deleted records alone
+- a refresh before its time, or with no news, writes nothing
+- what a person undid stays away
+- Refresh by hand takes new words, which are not checked again
+- a vault with no access offers the folder picker
+- no page errors.

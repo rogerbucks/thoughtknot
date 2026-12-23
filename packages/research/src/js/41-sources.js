@@ -27,7 +27,7 @@ function feedForm(fd){
   if(v.type==='web'){if(!urls.length)throw new Error('Give at least one page address.');if(urls.some(function(u){return !/^https:\/\//.test(u)}))throw new Error('Page addresses must start with https://');}
   var args={};if(v.type==='connector'){if(!v.server||!v.tool)throw new Error('Give the connector and tool names.');if(v.args){try{args=JSON.parse(v.args)}catch(e){throw new Error('The tool input must be JSON.')}}}
   var o={topic:T.id,name:v.name,type:v.type,kind:v.kind,refresh:v.refresh,filters:{folders:csv(v.folders),exclude:csv(v.exclude),tags:csv(v.tags).map(function(t){return t.replace(/^#/,'').toLowerCase()}),words:csv(v.words).map(function(w){return w.toLowerCase()})},
-   config:{urls:urls,ask:v.ask,server:v.server,tool:v.tool,args:args,vault:c.vault||''},lastRun:fd?fd.lastRun||0:0,lastCount:fd?fd.lastCount||0:0,createdAt:fd?fd.createdAt:now()};
+   config:{urls:urls,ask:v.ask,server:v.server,tool:v.tool,args:args,vault:c.vault||''},lastRun:fd?fd.lastRun||0:0,got:(fd&&fd.got)||[],lastResult:(fd&&fd.lastResult)||'',lastCount:fd?fd.lastCount||0:0,createdAt:fd?fd.createdAt:now()};
   return put('feeds',fd?fd.id:uid(),o);
  });
 }
@@ -60,22 +60,26 @@ function importNotes(fd,files){
 }
 // --- shared: write imported records, update changed ones, link wikilinks ---
 function upsertRecords(fd,recs,extra){
+ if(!T||fd.topic!==T.id)return Promise.reject(new Error('Another workspace was opened, so "'+fd.name+'" was not refreshed.'));
  var byRef={};I.forEach(function(i){if(i.ext&&i.ext.feed===fd.id)byRef[i.ext.ref]=i});
- var cnt={},added=0,changed=0,same=0,jobs=[],idOf={},srcNew={};
+ var cnt={},added=0,changed=0,same=0,waits=0,auto=fd.auto,jobs=[],idOf={},srcNew={};
  KINDS.forEach(function(k){cnt[k[0]]=I.filter(function(i){return i.kind===k[0]}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).replace(/^[A-Z]+/,''),10)||0)},0)});
  recs.forEach(function(r){var old=byRef[r.ref]||null;
   if(!old){var dup=findItem(r.name);if(dup){idOf[r.file||r.name]=dup.id;same++;return}}
+  if(auto&&!old&&feedaGone(fd,r.ref))return;
   if(old&&old.ext.hash===r.hash){idOf[r.file||r.name]=old.id;same++;return}
+  if(auto&&old&&!feedaMayChange(fd,old)){idOf[r.file||r.name]=old.id;waits++;return}
   var sp=null;if(r.props){try{sp=splitProps(r.kind,r.props)}catch(e){sp={f:{},props:r.props}}}
   var pre=(KINDS.filter(function(k){return k[0]===r.kind})[0]||KINDS[0])[2],id=old?old.id:uid();idOf[r.file||r.name]=id;
-  var o={topic:T.id,kind:r.kind,ref:old?old.ref:pre+(++cnt[r.kind]),name:r.name,code:r.code||'',owner:r.owner||'',version:r.version||'',asOf:r.asOf||'',url:r.url||'',impact:old?old.impact:'Medium',status:'not checked',key:old?!!old.key:false,own:false,note:r.note,definition:r.definition||'',aka:r.aka||[],f:Object.assign({},old?old.f||{}:{},sp?sp.f:{}),props:sp?sp.props:(old&&old.props)||{},ext:{feed:fd.id,ref:r.ref,hash:r.hash,at:today()},fromFeed:fd.id,createdAt:old?old.createdAt:now()};
+  var o={topic:T.id,kind:r.kind,ref:old?old.ref:pre+(++cnt[r.kind]),name:r.name,code:r.code||'',owner:r.owner||'',version:r.version||'',asOf:r.asOf||'',url:r.url||'',impact:old?old.impact:'Medium',status:'not checked',key:old?!!old.key:false,own:false,note:r.note,definition:r.definition||'',aka:r.aka||[],f:Object.assign({},old?old.f||{}:{},sp?sp.f:{}),props:sp?sp.props:(old&&old.props)||{},ext:{feed:fd.id,ref:r.ref,hash:r.hash,at:today(),rev:(old?old.rev||0:0)+1},fromFeed:fd.id,createdAt:old?old.createdAt:now()};
   if(r.tags&&r.tags.length||old&&old.tags)o.tags=typeof tagList==='function'?tagList([].concat(old&&old.tags||[],r.tags||[])):[].concat(old&&old.tags||[],r.tags||[]);
   if(old)changed++;else added++;jobs.push(old?opReplace('items',old,o):opNew('items',T.id,id,o));
   if(/^https:\/\//.test(o.url)&&!SR.some(function(x){return x.url===o.url})&&!srcNew[o.url]){var sid=uid();srcNew[o.url]=1;jobs.push(opNew('sources',T.id,sid,{topic:T.id,url:o.url,title:o.name||o.url,owner:o.owner||'',how:'linked',createdAt:now()}))}
  });
  var links=0;recs.forEach(function(r){var a=idOf[r.file||r.name];(r.links||[]).forEach(function(t){var b=idOf[t]||(findItem(t)||{}).id;if(!a||!b||a===b)return;if(R.some(function(x){return x.from===a&&x.to===b}))return;links++;jobs.push(opNew('relations',T.id,uid(),{topic:T.id,from:a,to:b,label:'references',status:'my link',note:'linked in the source',why:'The source note links to it.',by:'import',createdAt:now()}))})});
+ if(auto){auto.say=added+' new, '+changed+' changed'+(waits?'. '+waits+(waits===1?' differs':' differ')+' at the source. Press Refresh to take the new words':'')+'.';auto.got=feedaGot(fd,recs);if(!jobs.length)return Promise.resolve([])}
  var cfg=Object.assign({},fd.config||{},extra||{}),cur=(S.feeds||[]).find(function(x){return x.id===fd.id})||fd;
- jobs.push(opUpd('feeds',cur,{lastRun:now(),lastCount:added+changed,config:cfg,lastResult:added+' new, '+changed+' changed, '+same+' unchanged or already here, '+links+' links'}));
+ jobs.push(opUpd('feeds',cur,{lastRun:now(),lastCount:added+changed,config:cfg,got:feedaGot(cur,recs),lastResult:added+' new, '+changed+' changed, '+same+' unchanged or already here, '+links+' links'}));
  return withAct('Import: '+fd.name,{ids:[fd.id]},function(){return opsRun(jobs,fd.name+': '+added+' new, '+changed+' changed, '+links+' links. All not checked')})
 }
 // --- web and app: Claude picks out records from what the source returns ---
@@ -92,7 +96,10 @@ function runFeed(fd){
   return new Promise(function(ok,no){inp.onchange=function(){var fs=[].slice.call(inp.files||[]);inp.remove();if(!fs.length)return ok();importNotes(fd,fs).then(ok,no)};inp.click()})}
  if(!S.sample)return Promise.reject(new Error('Claude is not available here, so web and app sources cannot run.'));
  if(fd.type==='web')return fd.config.urls.reduce(function(p,u){return p.then(function(all){return extractRecords(fd,u,true).then(function(r){return all.concat(r)})})},Promise.resolve([])).then(function(recs){recs.forEach(function(r){if(/^https:\/\//.test(r.url))addSource(r.url,r.name,r.owner,'search')});return upsertRecords(fd,recs)});
- return connCall(fd.config.server,fd.config.tool,fd.config.args||{}).then(function(c){return extractRecords(fd,typeof c==='string'?c:JSON.stringify(c),false)}).then(function(recs){return upsertRecords(fd,recs)});
+ return connCall(fd.config.server,fd.config.tool,fd.config.args||{}).then(function(c){var raw=typeof c==='string'?c:JSON.stringify(c),seen=hashOf(raw);
+  /* the same answer as last time holds nothing new, so an automatic refresh does not ask Claude */
+  if(fd.auto&&fd.config.seen===seen)return upsertRecords(fd,[]);
+  return extractRecords(fd,raw,false).then(function(recs){return upsertRecords(fd,recs,{seen:seen})})});
 }
 function feedDue(fd){var d={daily:864e5,weekly:6048e5}[fd.refresh];return !!d&&(!fd.lastRun||now()-fd.lastRun>d)}
 regView('feeds',{label:'Data sources',rank:35});
@@ -100,11 +107,11 @@ VIEWS.feeds=function(){
  if(!T)return noTopic();
  var fs=feedsHere(),root=h('div',{class:'stack'}),n=I.filter(function(i){return i.fromFeed}).length;
  root.append(sec('Data sources',h('p',{class:'sowhat',text:'Start this workspace from what you already have. Everything imported lands in Master data as not checked, with a link back to where it came from. Only your Confirm makes anything official.'+(n?' '+n+' items came from sources so far.':'')}),
-  h('div',{class:'row'},btn('Add a data source',function(){feedForm()})),
+  h('div',{class:'row'},btn('Add a data source',function(){feedForm()}),feedaAllBtn(fs)),
   fs.length?tbl(['Source','Filters','Last run',''],fs.map(function(fd){var fl=fd.filters||{};return h('tr',{'data-id':fd.id},td(h('b',{text:fd.name}),h('div',{class:'small mute',text:(FEED_TYPES.filter(function(t){return t[0]===fd.type})[0]||['',''])[1]+' \u2192 '+fd.kind}),feedDue(fd)?h('span',{class:'pill todo',text:'Refresh due'}):null),
    td([fl.folders&&fl.folders.length?'Folders: '+fl.folders.join(', '):'',fl.exclude&&fl.exclude.length?'Not: '+fl.exclude.join(', '):'',fl.tags&&fl.tags.length?'Tags: '+fl.tags.join(', '):'',fl.words&&fl.words.length?'Words: '+fl.words.join(', '):'',fd.type==='web'?(fd.config.urls||[]).length+' page(s)':'',fd.type==='connector'?fd.config.server+' / '+fd.config.tool:''].filter(Boolean).join('; ')||'Everything'),
-   td(fd.lastRun?new Date(fd.lastRun).toLocaleString():'Never',fd.lastResult?h('div',{class:'small mute',text:fd.lastResult}):null),
-   td(h('div',{class:'acts'},btn(fd.type==='obsidian'?'Choose folder and import':'Run',guard(function(){return runFeed(fd)}),'primary'),btn('Edit',function(){feedForm(fd)}),btn('Delete',function(){askConfirm('Delete data source','Delete "'+fd.name+'"? Items it imported stay in Master data.','Delete',function(){return del('feeds',fd.id)})},'danger'))))})):h('p',{class:'empty',text:'No data sources yet.'})));
+   td(fd.lastRun?new Date(fd.lastRun).toLocaleString():'Never',fd.lastResult?h('div',{class:'small mute',text:fd.lastResult}):null,feedaPick(fd)),
+   td(h('div',{class:'acts'},feedaBtn(fd),btn('Edit',function(){feedForm(fd)}),btn('Delete',function(){askConfirm('Delete data source','Delete "'+fd.name+'"? Items it imported stay in Master data.','Delete',function(){return del('feeds',fd.id)})},'danger'))))})):h('p',{class:'empty',text:'No data sources yet.'})));
  root.append(sec('How each kind of source works',h('ul',{class:'small'},
   h('li',null,h('b',{text:'Obsidian: '}),'choose the vault folder on this device. Sub-folders, tags and words pick which notes come in. A note\'s title, aliases, first paragraph and properties (code, owner, version, source) fill the record; [[links]] between notes become "references" links. Nothing is uploaded anywhere: the notes are read in this page.'),
   h('li',null,h('b',{text:'Web pages: '}),'Claude reads each page and picks out what you asked for, with the page as the source.'),
