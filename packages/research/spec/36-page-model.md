@@ -79,6 +79,12 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
   held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
   table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
+- **Frames hold notes.** In a switched workspace a frame is a note that holds what it surrounds. Its members are read
+  as its contents, so every view draws it as before. When everything it surrounds already
+  sits in one note, the frame is part of that note and makes no note of its own. Drawing a frame asks for no name;
+  until it has one it shows as Untitled with its first note's words. Owner's decision, 23 Dec 2026.
+- **Frames, safely.** Deleting a frame bins none of its notes. A hand-drawn ink ring stays ink. Search finds a frame
+  as a note and says how many it holds.
 - **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup
   comes first, and a count after: if any part lacks its link, the switch undoes itself. The old parent fields stay for
   30 days. Going back keeps each note only in its home, the first note it was put in.

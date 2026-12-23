@@ -1,0 +1,8 @@
+- a frame round notes that all sit in one note is part of that note, and holds nothing itself
+- otherwise the frame holds what it surrounds, and a note can be in its note and a frame at once
+- a frame with no name shows as Untitled with its first note's words
+- search finds a frame as a note and says how many it holds
+- a workspace not switched keeps frames as frames
+- drawing a frame in a switched workspace asks for no name
+- deleting a frame bins none of its notes
+- no page errors.

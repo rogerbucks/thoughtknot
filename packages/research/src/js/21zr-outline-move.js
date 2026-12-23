@@ -172,7 +172,7 @@ function olLinkOps(n, par, kids) {
           )
         : [],
     held = {};
-  ctnIn(par).forEach(function (l) {
+  ctnStored(ctnIn(par)).forEach(function (l) {
     held[ctnPart(l)] = l;
   });
   kids.forEach(function (k, at) {

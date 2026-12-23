@@ -11,6 +11,12 @@ var CTN = { list: null, batch: null, idx: null };
 function ctnId(inId, part) {
   return 'pt-' + inId + '-' + part;
 }
+/* the links that are records of their own, leaving out those a frame implies (21zu) */
+function ctnStored(ls) {
+  return ls.filter(function (l) {
+    return !l.virtual;
+  });
+}
 /* the note a link holds */
 function ctnPart(l) {
   return (l && l.el && l.el.id) || '';
