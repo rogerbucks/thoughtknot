@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, settle } = require('./pw.cjs');
+const { chromium, settle, setDetails } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -42,24 +42,14 @@ const fs = require('fs'),
   const edit = async (t) => {
     await closed();
     await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-    await open('#f_props');
-    await p.fill('#f_props', t);
-    await p.click('dialog button[type=submit]');
-    // either the form shows why it refused, or it closes once saved
-    await until(() => {
-      const d = document.querySelector('dialog[open]');
-      return !d || !!d.querySelector('.ferr')?.offsetParent;
-    });
-    return (await p.isVisible('dialog .ferr')) ? await p.textContent('dialog .ferr') : 'saved';
+    const said = await setDetails(p, { props: t });
+    await p.keyboard.press('Escape');
+    return said;
   };
   console.log('bad line', await edit('just words'));
-  await p.keyboard.press('Escape');
   console.log('own box', await edit('owner: Someone'));
-  await p.keyboard.press('Escape');
   console.log('twice', await edit('pages: 1\npages: 2'));
-  await p.keyboard.press('Escape');
   console.log('typed checked', await edit('risk: Medium'));
-  await p.keyboard.press('Escape');
   console.log(
     'ok',
     await edit(
@@ -70,8 +60,8 @@ const fs = require('fs'),
   console.log('stored', JSON.stringify(await p.evaluate(() => [__store.items.i1.f, __store.items.i1.props])));
   console.log('row line', await p.textContent('tr:has-text("NIST CSF") .small.mono'));
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await open('#f_props');
-  console.log('round trip', JSON.stringify(await p.inputValue('#f_props')));
+  await open('[data-k="kd.props"]');
+  console.log('round trip', JSON.stringify(await p.inputValue('[data-k="kd.props"]')));
   await settle(p);
   await p.keyboard.press('Escape');
   await closed();

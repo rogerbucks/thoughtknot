@@ -9,7 +9,7 @@ Research has a schedule as well as a structure. Dates say when something starts 
 ## Dates
 
 - **Start and due.** Items, notes and to-dos may carry `start` and `due`, each a calendar date written as year-month-day (ISO 8601). Both are optional. A start after the due date is refused, in the form and in every view.
-- **Where they are set.** The item form and the to-do form have Start and Due boxes. Every planning view has a Dates action on each row. To-dos keep their free-text When as well, for words such as "before the review".
+- **Where they are set.** The details of a note with a kind and the to-do form have Start and Due boxes. Every planning view has a Dates action on each row. To-dos keep their free-text When as well, for words such as "before the review".
 - **Overdue in words.** A thing whose due date has passed and that is not done shows **Overdue**. One due within 7 days shows **Due soon**. Colour is never the only sign. Done means a status or stage of done, complete or closed, or 100 percent done.
 
 ## Values by role

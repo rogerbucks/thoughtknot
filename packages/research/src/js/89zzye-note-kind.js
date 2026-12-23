@@ -1,5 +1,5 @@
 /* The kind of a note, in its details (spec/54). A plain note is a note with no kind. Picking one keeps the same note: its
-   place, links, tags, pieces and page. It is never official by this. */
+   place, links, tags, pieces and page. It is never official by this, and it opens again with its details (89zzyf). */
 function ntKindGive(id, kind) {
   if (voOn(id)) return npSay('Stop the recording first.');
   NP.words.save();
@@ -9,9 +9,39 @@ function ntKindGive(id, kind) {
       return nnStored(id);
     })
     .then(function () {
-      if (cvRec(id)) return elmGiveKind(id, kind);
+      if (!cvRec(id)) return;
+      return elmGiveKind(id, kind)
+        .then(function () {
+          return ntKindHere(id);
+        })
+        .then(function (here) {
+          if (!here) return;
+          openNoteAt(id);
+          npSay('Now a ' + kind + ', not checked.', function () {
+            return undoLast().then(function (r) {
+              return r === false ? r : ntKindOver(id);
+            });
+          });
+        });
     })
     .catch(handleErr);
+}
+/* after Undo it is a plain note again, and its details stay open */
+function ntKindOver(id) {
+  return ntKindHere(id, cvRec).then(function (here) {
+    if (here) openNoteAt(id);
+  });
+}
+/* true once this page has the note with its kind, or without one */
+function ntKindHere(id, find) {
+  find = find || itemById;
+  var t0 = now();
+  return new Promise(function (ok) {
+    (function look() {
+      if (find(id) || now() - t0 > PZ.wait) ok(!!find(id));
+      else setTimeout(look, 30);
+    })();
+  });
 }
 function ntKindPart(n) {
   var one = function (label, k) {

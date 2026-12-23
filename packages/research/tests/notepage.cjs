@@ -243,8 +243,10 @@ const fs = require('fs');
     '| its page',
     await p.textContent('#view .drag[data-id="a"] .tk-ntsign text'),
   );
-  await press(p, '#toast button:has-text("Undo")');
-  await p.waitForFunction(() => __store.boardels.a && !__store.items.a);
+  await press(p, '#tkNoteUndo');
+  await p.waitForSelector('#dlg[open] #tkNoteParts [data-k="kind."]');
+  await settle(p);
+  await press(p, '#dlg .dhead button:has-text("Close")');
   console.log('and back', await p.evaluate(() => __store.boardels.a.text));
   await p.evaluate(SEED);
   await p.waitForFunction(() => Object.keys(__store.pages).length === 1);

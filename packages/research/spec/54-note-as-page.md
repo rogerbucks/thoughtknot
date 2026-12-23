@@ -1,5 +1,5 @@
 ---
-covers: "A note that grows: its kind, and opening it as a page. What moves to its canvas, how it shows elsewhere, its name, Undo and deleting."
+covers: "A note that grows: its kind, its details, and opening it as a page. What moves to its canvas, how it shows elsewhere, its name, Undo and deleting."
 ---
 
 # 54. A note that grows
@@ -9,6 +9,19 @@ covers: "A note that grows: its kind, and opening it as a page. What moves to it
 - **Kind** is the first part of a note's details, with one button for each kind of the workspace. None is pressed on a plain note.
 - **It stays the same note.** Its place, links, comments, tags, pieces and page go along. Its first line becomes its name, and the kind's fields come before its pieces.
 - It starts as not checked. Only a person's Confirm makes it official. One Undo makes it a plain note again.
+
+## The same editor
+
+A note with a kind opens in the same details as any other note, wherever it is opened from.
+
+- **Its words** are its name, on the first line, and its note under it. Its pieces come next, then its kind.
+- **Details** lists what its kind adds, such as owner, version, source link and dates. A detail shows once it says something. The fields of its own kind always show.
+- **More details** shows all the others, so everything can still be changed. **Confirm** is beside the kind.
+- **Tags, pages, to-dos and discussion** work as for a plain note. Versions and translations are for plain notes only.
+- **Each change is saved by itself**, with one Undo. Only what a person changed is checked and saved.
+- **The rules stay.** The name is needed, and no other note with a kind may have it. A source link starts with https. The start is not after the due date.
+- **Official stays careful.** A new name, owner, version, version date or source link makes it not checked, and the message says so. Undo brings Official back.
+- Adding a new one from Master data still uses a form.
 
 ## A page
 
@@ -36,7 +49,7 @@ flowchart LR
 
 - **Open as page** is on the menu of a selected note, under More, and in the note's details. There the words are saved first. A recording has to be stopped first.
 - After that, the same places say **Open page**. A double press on the card, or its **Page** sign, goes in as well. Edit still opens the note's details.
-- **Motion.** The notes glide from the card to their places. With reduced motion they are simply there.
+- **Motion.** The notes glide from the card to their places. With reduced motion they are there at once.
 - **Back** is at the start of the top bar, and names the page it goes to.
 
 ## Where the note shows
@@ -61,5 +74,5 @@ The page is named after the note's first line, wherever either is changed. A pag
 ## How it is stored
 
 A page made this way is an ordinary page record with one more field, `note`, the id of its note. The new notes are
-ordinary notes on its canvas. In the note's body, each piece that moved leaves a block that points at the note it became,
-under the same id, so an address to that piece still works.
+ordinary notes on its canvas. Each piece that moved leaves a block in
+the note's body, with the same id. It points at the note the piece became, so an address to that piece still works.

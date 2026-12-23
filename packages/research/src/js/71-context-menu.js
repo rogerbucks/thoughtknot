@@ -57,7 +57,7 @@ document.addEventListener('keydown',function(e){if(!(e.key==='ContextMenu'||(e.k
 /* ---------- built-in actions ---------- */
 function ctxBoardC(t){var b=t.svg&&t.svg.closest('[data-cid]');var cid=b?b.getAttribute('data-cid'):'main';return cid==='main'?MAIN:{cid:cid}}
 function isBox(t){return t.kind==='item'||t.kind==='note'}
-ctxAction({id:'box.edit',group:'a',label:function(t){return t.kind==='item'?'Edit item':'Edit note'},when:isBox,run:function(t){if(t.kind==='note'){var n=EL.find(function(e){return e.id===t.id});if(n)noteForm(n,n.x,n.y,ctxBoardC(t))}else{var it=itemById(t.id);if(it)itemForm(it.kind,it)}}});
+ctxAction({id:'box.edit',group:'a',label:'Edit note',when:isBox,run:function(t){if(t.kind==='note'){var n=EL.find(function(e){return e.id===t.id});if(n)noteForm(n,n.x,n.y,ctxBoardC(t))}else{var it=itemById(t.id);if(it)itemForm(it.kind,it)}}});
 ctxAction({id:'box.connect',group:'a',label:'Connect to\u2026',when:isBox,run:function(t){S.connect=true;S.from=t.id;render();toast('Now click the box to connect to.')}});
 ctxAction({id:'box.pick',group:'a',label:function(t){return S.multi.indexOf(t.id)>=0?'Unpick':'Pick (add to selection)'},when:isBox,run:function(t){var i=S.multi.indexOf(t.id);if(i>=0)S.multi.splice(i,1);else S.multi.push(t.id);render()}});
 ctxAction({id:'box.comment',group:'b',label:'Comments',when:function(t){return isBox(t)||t.kind==='group'},run:function(t){var n=t.kind==='item'?nameCode(itemById(t.id)):'note';modal('Comments',commentsUI(t.id,n))}});

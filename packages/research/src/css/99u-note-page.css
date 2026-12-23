@@ -12,3 +12,10 @@
 .tk-ntlist{margin:0;padding-left:18px}
 .tk-ntlist li{padding:3px 0}
 .tk-pzs[hidden]{display:none}
+/* the details of a note with a kind: a name beside a short one, above a long one */
+.tk-kd{flex-wrap:wrap;gap:var(--tk-s1) var(--tk-s3)}
+.tk-kd>span:first-child{flex:0 0 112px;color:var(--tk-mute)}
+.tk-kd small{flex:1 0 100%}
+.tk-kd input[type="checkbox"]{flex:none;width:20px;height:20px;min-height:0}
+.tk-kdlong>span:first-child{flex:1 0 100%}
+.tk-kd textarea{flex:1 0 100%;box-sizing:border-box;font:var(--tk-t2)/1.45 var(--tk-font)}

@@ -14,9 +14,8 @@ VIEWS.data=function(){
  });
  return root;
 };
-function itemForm(kind,it){
- var kd=KINDS.filter(function(k){return k[0]===kind})[0];
- openForm(it?'Edit item':'Add '+kd[1].toLowerCase(),[
+/* the fields of an item, for its form and for the note editor (89zzyf) */
+function itemFields(kind,it){return [
   {id:'name',label:'Name',value:it?it.name:'',hint:'Name first. The code goes in its own field.'},{id:'code',label:'Code',value:it?it.code:''},
   {id:'definition',label:'Definition',type:'textarea',value:it?(it.definition||(kind==='term'?it.note:'')||''):'',hint:'What it means, in plain English. Say whose definition it is in the note or source link.'},
   {id:'aka',label:'Also known as',value:it?akaList(it.aka).join(', '):'',hint:'Other names and acronyms, separated by commas. Search and duplicate checks use them.'},
@@ -28,13 +27,21 @@ function itemForm(kind,it){
   {id:'status',label:'Label',type:'select',options:[['not checked','Not checked'],['my link','My link (unofficial)']],value:it&&it.status==='my link'?'my link':'not checked',hint:'To mark official, use Confirm on the table. Changing details of an official item drops it back to not checked.'},
   {id:'key',type:'check',label:'Key item for the main use case (shows a star)',value:it&&it.key},
   {id:'own',type:'check',label:'My suggestion, not a standard',value:it&&it.own},
-  {id:'note',label:'Note',type:'textarea',value:it?(kind==='term'&&!it.definition?'':it.note):''}].concat(extraInputs(kind,it),vocabInputs(kind,it),[{id:'props',label:'Properties (YAML: one "key: value" per line, lists as [a, b])',type:'textarea',rows:3,value:propsText(it)}]),'Save',function(v){var sp=splitProps(kind,parseProps(v.props));
-  if(!v.name)throw new Error('Name is required.');var dup=findItem(v.name)||akaList(v.aka).map(findItem).filter(Boolean)[0];if(dup&&(!it||dup.id!==it.id))throw new Error('"'+dup.name+'" already uses that name. Edit it instead, or pick another name.');
-  if(v.url&&!/^https:\/\//.test(v.url))throw new Error('The source link must start with https://');
-  if(v.start&&v.due&&v.start>v.due)throw new Error('Start is after the due date.');
+  {id:'note',label:'Note',type:'textarea',value:it?(kind==='term'&&!it.definition?'':it.note):''}].concat(extraInputs(kind,it),vocabInputs(kind,it),[{id:'props',label:'Properties (YAML: one "key: value" per line, lists as [a, b])',type:'textarea',rows:3,value:propsText(it)}])}
+/* what an item may not say. only(id) limits the checks to the fields that changed. */
+function itemCheck(it,v,only){only=only||function(){return true};
+  if(only('name')&&!v.name)throw new Error('Name is required.');var dup=(only('name')||only('aka'))&&(findItem(v.name)||akaList(v.aka).map(findItem).filter(Boolean)[0]);if(dup&&(!it||dup.id!==it.id))throw new Error('"'+dup.name+'" already uses that name. Edit it instead, or pick another name.');
+  if(only('url')&&v.url&&!/^https:\/\//.test(v.url))throw new Error('The source link must start with https://');
+  if((only('start')||only('due'))&&v.start&&v.due&&v.start>v.due)throw new Error('Start is after the due date.')}
+/* the record those values make. A changed detail of an official item drops it back to not checked: only Confirm makes one official. */
+function itemRead(kind,it,v){var sp=splitProps(kind,parseProps(v.props));
   var o={topic:T.id,kind:kind,name:v.name,code:v.code,owner:v.owner,version:v.version,asOf:v.asOf,url:v.url,impact:v.impact,key:v.key,own:v.own,note:v.note,definition:v.definition,aka:akaList(v.aka),start:v.start,due:v.due,f:Object.assign(readExtra(kind,v),sp.f),props:sp.props};Object.assign(o,readVocab(v));
   if(it){var changed=['name','owner','version','asOf','url'].some(function(f){return String(it[f]||'')!==String(o[f]||'')});
-   o.ref=it.ref;o.createdAt=it.createdAt;o.status=(it.status==='official'&&!changed)?'official':v.status;o.verifiedAt=o.status==='official'?it.verifiedAt:'';o.verifiedBy=o.status==='official'?(it.verifiedBy||''):'';return put('items',it.id,o)}
+   o.ref=it.ref;o.createdAt=it.createdAt;o.status=(it.status==='official'&&!changed)?'official':v.status;o.verifiedAt=o.status==='official'?it.verifiedAt:'';o.verifiedBy=o.status==='official'?(it.verifiedBy||''):''}
+  return o}
+function itemForm(kind,it){
+ var kd=KINDS.filter(function(k){return k[0]===kind})[0];
+ openForm(it?'Edit item':'Add '+kd[1].toLowerCase(),itemFields(kind,it),'Save',function(v){itemCheck(it,v);var o=itemRead(kind,it,v);if(it)return put('items',it.id,o);
   var n=I.filter(function(i){return i.kind===kind}).reduce(function(m,i){return Math.max(m,parseInt(String(i.ref).slice(1),10)||0)},0)+1;
   o.ref=kd[2]+n;o.status=v.status;o.createdAt=now();return put('items',uid(),o);
  });

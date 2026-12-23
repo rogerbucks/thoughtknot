@@ -106,8 +106,8 @@ function nnLeave() {
   /* a note that holds pieces opens in the editor too, where they are */
   var edit = inlineEdit;
   inlineEdit = function (svg, id) {
-    var n = uiNew() && trNote(id);
-    if (!n || shapeOf(n) || !(n.body || []).length) return edit.apply(this, arguments);
+    var n = uiNew() && (trNote(id) || itemById(id));
+    if (!n || shapeOf(n) || !(n.body || []).some(pzShown)) return edit.apply(this, arguments);
     if (S.endEdit) S.endEdit();
     openNoteAt(id, 'words');
   };

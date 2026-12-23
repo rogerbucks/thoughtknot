@@ -145,8 +145,8 @@ const fs = require('fs');
   // an item held back from Obsidian: its name and details stay out
   await view('data');
   await p.click('tr:has-text("Secret vault word") button:text-is("Edit")');
-  await p.fill('#f_name', 'Renamed');
-  await p.selectOption('#f_impact', { label: 'Other: discuss\u2026' });
+  await p.click('[data-k="details.more"]');
+  await p.selectOption('[data-k="kd.impact"]', { label: 'Other: discuss\u2026' });
   await say('How much does it matter?');
   const sent = JSON.stringify((await last()).msgs);
   console.log('held', /Secret vault|Only for the vault/.test(sent), '/', await texts('#tkTalkHeld'));

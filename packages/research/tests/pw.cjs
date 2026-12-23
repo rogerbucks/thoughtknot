@@ -124,4 +124,31 @@ const chromium = {
     return b;
   },
 };
-module.exports = { chromium, out, loaded, settle, closeDialogs };
+/** Changes details of the note with a kind whose details are open (89zzyf), one after the other. A true value ticks a
+ * box. Each saves when the next one is reached. Returns what the panel says after the last. */
+async function setDetails(page, values) {
+  await page.waitForSelector('#dlg[open] #tkNoteParts [data-part="details"]');
+  await settle(page);
+  if (await page.isVisible('[data-k="details.more"]:has-text("More")')) await page.click('[data-k="details.more"]');
+  for (const [k, v] of Object.entries(values)) {
+    const el = page.locator('[data-k="kd.' + k + '"]');
+    if (v === true) await el.check();
+    else if ((await el.evaluate((e) => e.tagName)) === 'SELECT') await el.selectOption(v);
+    else await el.fill(v);
+    await page.focus('#tkNoteTitle');
+    await settle(page);
+  }
+  return page.textContent('#tkNoteSay span').catch(() => '');
+}
+/** Types a note's words over the old ones, in its open details. */
+async function setWords(page, lines) {
+  await page.click('#tkNote .tk-npwords:not(.tk-pztext) .inl.rich');
+  await page.keyboard.press('ControlOrMeta+A');
+  for (const [i, l] of lines.entries()) {
+    if (i) await page.keyboard.press('Enter');
+    await page.keyboard.type(l);
+  }
+  await page.focus('#tkNoteTitle');
+  await settle(page);
+}
+module.exports = { chromium, out, loaded, settle, closeDialogs, setDetails, setWords };

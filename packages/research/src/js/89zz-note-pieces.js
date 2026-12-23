@@ -9,7 +9,7 @@ function pieceKind(t, make) {
   PZ.kinds[t] = make;
 }
 function pzBody(id) {
-  return cvRec(id) ? cardBody(id) : [];
+  return ntRec(id) ? cardBody(id).filter(pzShown) : [];
 }
 function pzBlock(id, bid) {
   var b = pzBody(id);
@@ -27,7 +27,7 @@ function pzArrived(id, rev) {
   var t0 = now();
   return new Promise(function (ok) {
     (function look() {
-      var r = recNow('boardels', id);
+      var r = recNow(tblColl(id), id);
       if (!r || (r.rev || 0) >= rev || now() - t0 > PZ.wait) ok();
       else setTimeout(look, 30);
     })();
@@ -59,14 +59,14 @@ function pzChange(id, change, msg, back, by) {
       return true;
     });
   }
-  var r = recNow('boardels', id);
+  var r = recNow(tblColl(id), id);
   if (!r) throw new Error('That note is not here any more.');
   var body = change(cardBody(id).slice());
   if (!body) return false;
   if (!body.every(pzIsLine)) delete NN.thin[id];
   var rev = (r.rev || 0) + 1;
   var save = function () {
-    return patch('boardels', id, { body: body });
+    return patch(tblColl(id), id, { body: body });
   };
   return (by === 'claude' ? asSrc('ai', save) : save())
     .then(function () {
@@ -124,7 +124,7 @@ function pzSet(id, bid, f, msg) {
   return pzEdit(id, to(f), msg, to(was));
 }
 function pzDrop(id, bid, msg) {
-  var body = pzBody(id),
+  var body = cardBody(id),
     i = cardAt(body, bid),
     b = body[i];
   if (!b) return Promise.resolve(false);
@@ -138,6 +138,7 @@ function pzMove(id, bid, by) {
     return function (body) {
       var i = cardAt(body, bid),
         to = i + d;
+      while (body[to] && !pzShown(body[to])) to += d;
       if (i < 0 || to < 0 || to >= body.length) return null;
       body.splice(to, 0, body.splice(i, 1)[0]);
       return body;
@@ -254,10 +255,10 @@ function pzRow(id, b) {
     v = make
       ? make(id, b)
       : {
-          el: cardEditOf(id, cvRec(id), b),
+          el: cardEditOf(id, ntRec(id), b),
           set: function (nb) {
             if (JSON.stringify(nb) === JSON.stringify(b) || v.el.contains(document.activeElement)) return;
-            var el = cardEditOf(id, cvRec(id), nb);
+            var el = cardEditOf(id, ntRec(id), nb);
             v.el.replaceWith(el);
             v.el = el;
             b = nb;

@@ -106,7 +106,7 @@ function ntFromPanel() {
       return nnStored(id);
     })
     .then(function () {
-      if (cvRec(id)) return ntOpen(id, box);
+      if (ntRec(id)) return ntOpen(id, box);
     })
     .catch(handleErr);
 }
@@ -147,7 +147,7 @@ function ntFromPanel() {
       ntOpen(id, from);
     });
     A.extra = [A.page].concat(A.extra || []);
-    if (ntPage(id) && cvRec(id))
+    if (ntPage(id))
       A.edit = uiAct('edit', 'Edit', function () {
         uiMenuClose();
         openNoteAt(id, 'words');

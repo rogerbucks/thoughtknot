@@ -1,7 +1,7 @@
 // Two-way sync with an Obsidian vault (spec/19). It writes the workspace as a zip of notes and edits them as Obsidian
 // would. Then it reads them back and settles a clash. Run by tests/run-scenarios.mjs; prints what tests/expected/vaultsync.txt holds.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded, settle } = require('./pw.cjs');
+const { chromium, loaded, settle, setDetails } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 
@@ -118,8 +118,8 @@ function unzip(buf) {
   await p.goto('file://' + OUT + '/index.html#data');
   await settle(p);
   await p.click('tr:has-text("Access control") button:text-is("Edit")');
-  await p.fill('#f_definition', 'Limiting who can use which systems.');
-  await p.click('dialog button[type=submit]');
+  await setDetails(p, { definition: 'Limiting who can use which systems.' });
+  await p.keyboard.press('Escape');
   await settle(p);
 
   // Read: the vault-only edits come in, the official standard needs Confirm again, the definition is a clash.
