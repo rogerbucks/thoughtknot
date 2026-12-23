@@ -31,7 +31,7 @@ function plkOnEl(a) {
 function planAbout(r) {
   if (!plkOnEl(r.at)) return [];
   return [r.at.id].concat(plkIndex().down[r.at.id] || []).filter(function (id, i, all) {
-    return all.indexOf(id) === i && elLabel(id) !== '(removed element)';
+    return all.indexOf(id) === i && elLabel(id) !== '(removed note)';
   });
 }
 /* a shared card covers each element that shares it, so every badge, count and panel includes it */
@@ -141,7 +141,7 @@ function planFrom(r) {
   var ids = planAbout(r);
   if (!ids.length) return null;
   var one = ids.length === 1,
-    say = one ? elLabel(ids[0]) : ids.length + ' elements';
+    say = one ? elLabel(ids[0]) : ids.length + ' notes';
   return h(
     'div',
     { class: 'small plfrom' },
@@ -165,7 +165,7 @@ function planAboutDialog(r) {
     h(
       'div',
       { class: 'stack' },
-      h('p', null, h('b', { text: r.action }), ' is about these ' + ids.length + ' elements.'),
+      h('p', null, h('b', { text: r.action }), ' is about these ' + ids.length + ' notes.'),
       h(
         'ul',
         { class: 'navl plabout' },

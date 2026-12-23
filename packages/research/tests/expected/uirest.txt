@@ -5,7 +5,7 @@ one Back leaves the board Home
 Forward returns Plan
 Close says Not saved yet. Open it again to carry on: your changes are kept.
 nothing saved yet Backup
-another item has its own words Logging 0
+another to-do has its own words Logging 0
 opened again Backup with more | Your unsaved changes are back. Discard them
 Save saves it Backup with more
 and keeps nothing 0

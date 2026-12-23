@@ -1,5 +1,5 @@
-item Edit item | Connect to… | Pick (add to selection) | Use as a method in this research | Derive a note… | Add an assumption this rests on | Comments | Copy text | Tags… | Save as template… | Use it somewhere else… | Version history
-focus on first Edit item
+item Edit note | Connect to… | Pick (add to selection) | Use as a method in this research | Derive a note… | Add an assumption this rests on | Comments | Copy text | Tags… | Save as template… | Use it somewhere else… | Version history
+focus on first Edit note
 arrow moves to Connect to…
 escape closes true
 note Edit note | Connect to… | Pick (add to selection) | Languages and translation… | Derive a note… | Comments | Copy text | Tags… | Delete note | Save as template… | Use it somewhere else… | Version history

@@ -1,4 +1,4 @@
-// The Pages and elements panel: finding what exists, and putting it on this canvas.
+// The Pages and notes panel: finding what exists, and putting it on this canvas.
 const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

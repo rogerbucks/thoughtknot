@@ -1,6 +1,6 @@
 saved Any garden, 8 things, cns els items lay pgs rels
 offers Nothing: an empty workspace | Compare options and decide | Research a question | Plan a project | Yours: Any garden | Other: discuss…
-about Copies 2 pages and what is on them. Every element starts not checked.
+about Copies 2 pages and what is on them. Every note starts not checked.
 Roof garden: pages 2, containers 1, boardels 1, items 2, layout 1, relations 1, plans 0, sources 0 | elements T1 Soil not checked, T2 Compost not checked | link Compost improves Soil, my link | rules Cite it | who none
 opened Layout
 its own ids true

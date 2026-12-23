@@ -18,7 +18,7 @@ find "term 1": Terms 5 | Term 10 (T10 · Not on a page) [+] | Term 11 (T11 · No
 Nothing here matches "zzz".
 Escape empties the search true open true
 Escape again closes it true
-focus goes back to Pages and elements
+focus goes back to Pages and notes
 closed page 1 page listed
 new page inside Ideas Costs
 page menu has Open, Rename, New subpage, Copy to, Move to, Move up

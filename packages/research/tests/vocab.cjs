@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded, settle } = require('./pw.cjs');
+const { chromium, loaded, settle, setDetails, setWords } = require('./pw.cjs');
 const fs = require('fs'),
   path = require('path');
 (async () => {
@@ -117,9 +117,13 @@ const fs = require('fs'),
   await p.keyboard.press('Escape');
   await p.click('tr:has-text("T9") button:text-is("Edit")');
   await settle(p);
-  console.log('means options', JSON.stringify(await p.$$eval('#f_term option', (o) => o.map((x) => x.textContent))));
-  await p.selectOption('#f_term', 'c1');
-  await p.click('dialog button[type=submit]');
+  await p.click('[data-k="details.more"]');
+  console.log(
+    'means options',
+    JSON.stringify(await p.$$eval('[data-k="kd.term"] option', (o) => o.map((x) => x.textContent))),
+  );
+  await setDetails(p, { term: 'c1' });
+  await p.keyboard.press('Escape');
   await settle(p);
   console.log(
     'linked',
@@ -216,10 +220,8 @@ const fs = require('fs'),
   await settle(p);
   await p.click('tr:has-text("Private idea") button:text-is("Edit")');
   await settle(p);
-  await p.fill('#f_name', 'Changed');
-  await p.click('dialog button[type=submit]');
-  await settle(p);
-  console.log('viewer edit', await p.textContent('dialog .ferr'));
+  await setWords(p, ['Changed']);
+  console.log('viewer edit', await p.textContent('#tkNoteSay span'));
   // a new vocabulary starts private with its maker as owner
   await lib();
   await p.click('dialog button:text-is("New vocabulary")');

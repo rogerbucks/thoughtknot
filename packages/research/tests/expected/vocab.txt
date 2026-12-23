@@ -11,6 +11,6 @@ badge true
 export has secret false held line true
 long quote Quote at most 400 characters of someone else's definition, and give the clause.
 concept [["v1","ISO 27000","3.21"]]
-viewer edit You can read this vocabulary but not change it. Ask an owner to make you an editor.
+viewer edit Not saved: You can read this vocabulary but not change it. Ask an owner to make you an editor.
 new [["own",["u1"]]]
 errors []

@@ -175,7 +175,7 @@ function noteOff(id, c) {
       return noteOffOps(id, cids);
     },
     offLabel(),
-    'Taken off this ' + (page ? 'page' : 'canvas') + '. It stays in Pages and elements.',
+    'Taken off this ' + (page ? 'page' : 'canvas') + '. It stays in Pages and notes.',
   )
     .then(function () {
       S.sel = '';
@@ -203,7 +203,7 @@ function noteOff(id, c) {
       n = cvRec(id),
       cids = offCids(id, bd && bd.c);
     if (!itemById(id) && !(n && n.type === 'note')) return del0.apply(this, arguments);
-    if (!cids.length) toast('It is not on this page. To delete it, open Pages and elements.');
+    if (!cids.length) toast('It is not on this page. To delete it, open Pages and notes.');
     else if (itemById(id)) return offItem(id, { cid: cids[0], filter: (cById(cids[0]) || {}).filter || {} });
     else if (noteCanLeave(id, { cid: cids[0] })) return noteOff(id, { cid: cids[0] });
     else return del0.apply(this, arguments);
@@ -236,7 +236,7 @@ function offItem(id, c) {
   uiMenuClose();
   if (plfOwnBoard(id, c)) return plfRemove(id, c);
   if (!itemCanLeave(id, c)) {
-    toast('Every item is on this canvas, so it stays. To delete it, open Pages and elements.');
+    toast('Every item is on this canvas, so it stays. To delete it, open Pages and notes.');
     return Promise.resolve();
   }
   return elRun(
@@ -244,7 +244,7 @@ function offItem(id, c) {
       return itemListOps([id], c.cid);
     },
     offLabel(),
-    'Taken off this ' + (uiPage() ? 'page' : 'canvas') + '. It stays in Pages and elements.',
+    'Taken off this ' + (uiPage() ? 'page' : 'canvas') + '. It stays in Pages and notes.',
   )
     .then(function () {
       S.sel = '';

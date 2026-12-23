@@ -167,7 +167,7 @@ const fs = require('fs');
   await settle(p);
   console.log('nav workspaces', await txt('#view section:has(h2:text-matches("^Workspaces")) ul'));
   console.log('nav pages', await txt('#view section:has(h2:text-matches("^Pages")) ul'));
-  console.log('nav elements', await txt('#view section:has(h2:text-matches("^Elements")) ul'));
+  console.log('nav elements', await txt('#view section:has(h2:text-matches("^Notes")) ul'));
   await p.fill('#navq', 'beta');
   await settle(p);
   await p.click('button:has-text("Add action for these")');
