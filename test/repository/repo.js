@@ -134,9 +134,15 @@ const NETWORK =
   /\bfetch\s*\(|\bXMLHttpRequest\b|\bWebSocket\b|\brequestUrl\b|\brequest\(|\bEventSource\b|\bsendBeacon\b/;
 /**
  * Whether code reaches the network. The worker that runs a plug-in apart names the network's calls in one list,
- * `LOCKED_AWAY`, only to take them away (TRUST-14). That list alone is left out; the rest of the code is scanned.
+ * `LOCKED_AWAY`, only to take them away (TRUST-14). That list is left out. So is `navigator.locks.request(`, the
+ * browser's lock between its own tabs, which sends nothing. The rest of the code is scanned.
  */
-export const findsNetwork = (code) => NETWORK.test(code.replace(/export const LOCKED_AWAY = \[[^\]]*\] as const;/, ''));
+export const findsNetwork = (code) =>
+  NETWORK.test(
+    code
+      .replace(/export const LOCKED_AWAY = \[[^\]]*\] as const;/, '')
+      .replace(/\bnavigator\.locks\.request\(/g, 'navigator.locks('),
+  );
 
 export const findsHotkeys = (code) => /\bhotkeys\s*:/.test(code);
 
