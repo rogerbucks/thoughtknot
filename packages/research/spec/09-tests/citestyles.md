@@ -1,0 +1,7 @@
+- each citation style writes its marks and its references as its style guide does
+- it does so for one, two and many authors, no author, no date and a title that ends in a question mark
+- two sources with one author and year get a letter, in the mark and in the reference list
+- a selection exports only what was picked, with its citations and references, and a group stands for its members
+- the reference list and the reference files of a selection hold only what it cites
+- a source of an Obsidian item is in no mark, reference or file name
+- on the canvas, Export or cite opens the dialog for the picked notes

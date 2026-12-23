@@ -111,6 +111,23 @@ const fs = require('fs');
   await p.waitForFunction(() => /^Moved/.test(document.querySelector('#toast').textContent));
   await settle(p);
   console.log('cut and paste', await order());
+  // a change from elsewhere draws the list again: the row in use keeps the keyboard
+  await p.evaluate(() => {
+    __store.pages.p2.name = 'Beta two';
+    __emit('pages');
+  });
+  await p.waitForSelector('#sidebody .trow[data-key="p:p2"] a:text-is("Beta two")');
+  await settle(p);
+  console.log(
+    'the row in use after the list is drawn again',
+    await p.evaluate(() => document.activeElement.closest('.trow')?.dataset.key || 'lost'),
+  );
+  await p.evaluate(() => {
+    __store.pages.p2.name = 'Beta';
+    __emit('pages');
+  });
+  await p.waitForSelector('#sidebody .trow[data-key="p:p2"] a:text-is("Beta")');
+  await settle(p);
   await p.keyboard.press('Control+z');
   await p.waitForFunction(() => !__store.pages.p3.parent);
   await settle(p);

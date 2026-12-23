@@ -768,8 +768,16 @@ try {
     },
   };
   window.__saved = [];
+  var SAVES =
+    /\.(gif|png|jpe?g|webp|mp4|webm|mov|txt|json|md|docx|pptx|epub|csv|ttf|html|svg|pdf|xlsx|zip|fig|ics|mp3|m4a|tiff?|otf|woff2|psd|ai|sketch|step|stp|stl|3mf)$/i;
   var downloads = {
     save: function (r) {
+      /* the kinds of file the platform saves; it refuses any other */
+      if (!SAVES.test(r.filename)) {
+        var no = new Error('That kind of file cannot be saved.');
+        no.code = 'rejected_extension';
+        return Promise.reject(no);
+      }
       window.__saved.push({ filename: r.filename, data: String(r.data) });
       return Promise.resolve({ status: 'saved' });
     },

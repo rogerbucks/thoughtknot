@@ -118,6 +118,21 @@ const fs = require('fs');
   await p.keyboard.press('Shift+ArrowDown');
   await settle(p);
   console.log('keyboard move', JSON.stringify((await note('n1')).slice(0, 2)));
+  // two presses before the first is saved both count, and the way back leaves the box where it was
+  const press = (keys) =>
+    p.evaluate(
+      (list) =>
+        list.forEach((key) => document.body.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))),
+      keys,
+    );
+  await press(['ArrowRight', 'ArrowDown']);
+  await p.waitForFunction(() => __store.boardels.n1.y === 69);
+  await settle(p);
+  console.log('two quick presses', JSON.stringify((await note('n1')).slice(0, 2)));
+  await press(['ArrowLeft', 'ArrowUp']);
+  await p.waitForFunction(() => __store.boardels.n1.y === 61);
+  await settle(p);
+  console.log('and back', JSON.stringify((await note('n1')).slice(0, 2)));
   // 6. Alt+Shift drag copies
   c = await box('n2');
   await drag(c.x + 40, c.y + 20, 0, 160 * k, ['Alt', 'Shift']);

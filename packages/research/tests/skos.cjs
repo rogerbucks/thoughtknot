@@ -65,7 +65,11 @@ const fs = require('fs'),
   const s = await p.evaluate(() => window.__saved.slice(-1)[0]);
   console.log('file', s.filename);
   console.log('toast', await p.textContent('#toast'));
-  console.log(s.data);
+  /* the file is in a zip with nothing packed: 30 bytes, its name, then its words */
+  const zip = Buffer.from(s.data.split(',').map(Number)),
+    name = zip.readUInt16LE(26);
+  console.log('in it', zip.toString('utf8', 30, 30 + name));
+  console.log(zip.toString('utf8', 30 + name, 30 + name + zip.readUInt32LE(18)));
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();

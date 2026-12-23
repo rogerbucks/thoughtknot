@@ -250,8 +250,8 @@ function kanbanDrag(root){root.querySelectorAll('.kcard[data-id]').forEach(funct
 function moveBlock(pg,cid,dir){var l=(pg.containers||[]).slice(),i=l.indexOf(cid),j=i+dir;if(i<0||j<0||j>=l.length)return;l.splice(i,1);l.splice(j,0,cid);patch('pages',pg.id,{containers:l}).catch(handleErr)}
 function hideBlock(pg,cid){var was=(pg.containers||[]).slice();patch('pages',pg.id,{containers:was.filter(function(x){return x!==cid})}).then(function(){toastUndo('"'+cName(cid)+'" is off this page. It still exists under Sections.',function(){return patch('pages',pg.id,{containers:was})})}).catch(handleErr)}
 /* A nudge starts from the stored record, not the drawn box. A save can land before the board redraws, and a nudge
- from the drawn place would then undo the move before it. */
-function kbFrom(b){var r=null;if(b.kind==='note'&&typeof recNow==='function')r=recNow('boardels',b.o.id);
+ from the drawn place would then undo the move before it. A place still on its way to the store (89v) comes first. */
+function kbFrom(b){var r=null;if(CVM.hold[cvKey(b.o.id,MAIN)])return {x:b.x,y:b.y};if(b.kind==='note'&&typeof recNow==='function')r=recNow('boardels',b.o.id);
  else if(b.kind==='item')r=(S.lay||[]).find(function(l){return l.id===lkey(b.o.id,MAIN)});
  return r&&typeof r.x==='number'&&typeof r.y==='number'?{x:r.x,y:r.y}:{x:b.x,y:b.y}}
 /* keyboard: the single-pointer and no-pointer alternative to dragging (WCAG 2.5.7, 2.1.1) */

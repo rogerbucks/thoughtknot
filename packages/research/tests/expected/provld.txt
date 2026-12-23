@@ -1,0 +1,30 @@
+vocabularies prov skos dct rdf foaf xsd tk
+{"@id":"urn:thoughtknot:export:t1","@type":"prov:Collection","dct:title":"Test topic","dct:created":{"@type":"xsd:dateTime","@value":"NOW"},"dct:description":"1 item from Obsidian left out: not cleared for sharing.","prov:hadMember":[{"@id":"urn:thoughtknot:workspace:t1#i1"},{"@id":"urn:thoughtknot:workspace:t1#i2"},{"@id":"urn:thoughtknot:workspace:t1#r1"},{"@id":"urn:thoughtknot:workspace:t1#r2"},{"@id":"urn:thoughtknot:workspace:t1#r3"},{"@id":"urn:thoughtknot:workspace:t1#q1"}]}
+{"@id":"https://example.org/tides","@type":"prov:Entity","dct:type":"source","dct:title":"Tides","dct:creator":["Alex Smith"],"dct:issued":"2024-02-26","dct:identifier":"doi:10.1000/tide.1","tk:status":"not checked","tk:retracted":true}
+{"@id":"urn:thoughtknot:workspace:t1#i1","@type":"prov:Entity","dct:title":"Tide tables","dct:type":"document","dct:identifier":"TT","dct:publisher":"Harbour","tk:status":"official","prov:wasDerivedFrom":[{"@id":"https://example.org/tides"}]}
+{"@id":"urn:thoughtknot:agent:claude","@type":"prov:SoftwareAgent","foaf:name":"Claude"}
+{"@id":"urn:thoughtknot:workspace:t1#i1/created","@type":"prov:Activity","dct:title":"create","prov:endedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T03:48:20.000Z"},"prov:wasAssociatedWith":[{"@id":"urn:thoughtknot:agent:claude"}]}
+{"@id":"urn:thoughtknot:workspace:t1#i1/created/version","@type":"prov:Entity","prov:specializationOf":{"@id":"urn:thoughtknot:workspace:t1#i1"},"prov:wasGeneratedBy":{"@id":"urn:thoughtknot:workspace:t1#i1/created"},"prov:generatedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T03:48:20.000Z"}}
+{"@id":"urn:thoughtknot:agent:person-1","@type":"prov:Person","foaf:name":"Person 1"}
+{"@id":"urn:thoughtknot:workspace:t1#i1/signed-1","@type":["prov:Activity","tk:SignOff"],"dct:title":"Confirmed","prov:endedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:05:00.000Z"},"prov:wasAssociatedWith":[{"@id":"urn:thoughtknot:agent:person-1"}],"prov:used":[{"@id":"https://example.org/tides"},{"@id":"urn:thoughtknot:workspace:t1#i2"}],"tk:changedField":["name"],"tk:changes":2}
+{"@id":"urn:thoughtknot:workspace:t1#i1/signed-1/version","@type":"prov:Entity","prov:specializationOf":{"@id":"urn:thoughtknot:workspace:t1#i1"},"prov:wasGeneratedBy":{"@id":"urn:thoughtknot:workspace:t1#i1/signed-1"},"prov:generatedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:05:00.000Z"},"tk:revision":3}
+{"@id":"urn:thoughtknot:agent:person-2","@type":"prov:Person","foaf:name":"Person 2"}
+{"@id":"urn:thoughtknot:workspace:t1#i1/change-1","@type":"prov:Activity","dct:title":"edit","prov:endedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:21:40.000Z"},"prov:wasAssociatedWith":[{"@id":"urn:thoughtknot:agent:person-2"}],"tk:changedField":["owner"]}
+{"@id":"urn:thoughtknot:workspace:t1#i1/change-1/version","@type":"prov:Entity","prov:specializationOf":{"@id":"urn:thoughtknot:workspace:t1#i1"},"prov:wasGeneratedBy":{"@id":"urn:thoughtknot:workspace:t1#i1/change-1"},"prov:generatedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:21:40.000Z"},"tk:revision":4}
+{"@id":"https://example.org/a%20page","@type":"prov:Entity","dct:type":"source","tk:status":"not checked"}
+{"@id":"urn:thoughtknot:workspace:t1#i2","@type":"prov:Entity","dct:title":"Harbour rules","dct:type":"document","dct:description":"What boats may do","tk:status":"not checked","prov:wasDerivedFrom":[{"@id":"https://example.org/a%20page"}]}
+{"@id":"urn:thoughtknot:workspace:t1#r1","@type":["prov:Entity","rdf:Statement"],"rdf:subject":{"@id":"urn:thoughtknot:workspace:t1#i1"},"rdf:predicate":{"@id":"dct:references"},"rdf:object":{"@id":"urn:thoughtknot:workspace:t1#i2"},"dct:title":"references","tk:status":"official"}
+{"@id":"urn:thoughtknot:workspace:t1#r1/change-1","@type":"prov:Activity","dct:title":"create","prov:endedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:05:00.000Z"},"prov:wasAssociatedWith":[{"@id":"urn:thoughtknot:agent:person-1"}],"tk:changedField":["label"]}
+{"@id":"urn:thoughtknot:workspace:t1#r1/change-1/version","@type":"prov:Entity","prov:specializationOf":{"@id":"urn:thoughtknot:workspace:t1#r1"},"prov:wasGeneratedBy":{"@id":"urn:thoughtknot:workspace:t1#r1/change-1"},"prov:generatedAtTime":{"@type":"xsd:dateTime","@value":"2026-02-03T04:05:00.000Z"},"tk:revision":1}
+{"@id":"urn:thoughtknot:workspace:t1#i1","dct:references":{"@id":"urn:thoughtknot:workspace:t1#i2"}}
+{"@id":"https://example.net/m","@type":"prov:Entity","dct:type":"source","tk:status":"not checked"}
+{"@id":"urn:thoughtknot:workspace:t1#r2","@type":["prov:Entity","rdf:Statement"],"rdf:subject":{"@id":"urn:thoughtknot:workspace:t1#i2"},"rdf:predicate":{"@id":"skos:exactMatch"},"rdf:object":{"@id":"urn:thoughtknot:workspace:t1#i1"},"dct:title":"maps to","tk:status":"my link","prov:wasDerivedFrom":[{"@id":"https://example.net/m"}]}
+{"@id":"urn:thoughtknot:workspace:t1#r3","@type":["prov:Entity","rdf:Statement"],"rdf:subject":{"@id":"urn:thoughtknot:workspace:t1#i2"},"rdf:predicate":{"@id":"tk:is_governed_by"},"rdf:object":{"@id":"urn:thoughtknot:workspace:t1#i1"},"dct:title":"is governed by","tk:direction":"both","tk:status":"official"}
+{"@id":"urn:thoughtknot:workspace:t1#i2","tk:is_governed_by":{"@id":"urn:thoughtknot:workspace:t1#i1"}}
+{"@id":"urn:thoughtknot:workspace:t1#q1","@type":"prov:Entity","dct:type":"finding","dct:title":"When is high tide?","prov:value":"At noon","tk:status":"not checked","prov:wasDerivedFrom":[{"@id":"https://example.org/tides"}]}
+addresses nothing in the file describes []
+nothing from a vault true
+no account ids and no old values true
+saved Test topic linked data.json true
+Saved 3 things and 3 links with their history. 1 item from Obsidian left out: not cleared for sharing.
+errors none
