@@ -1,0 +1,50 @@
+force 10 of 10 | lit 3 | card Restore test | still true
+network 10 of 10 | lit 3 | card Restore test | still true
+flow 10 of 10 | lit 3 | card Restore test | still true
+tree 10 of 10 | lit 3 | card Restore test | still true
+radial 10 of 10 | lit 3 | card Restore test | still true
+ego 10 of 10 | lit 3 | card Restore test | still true
+contain 10 of 10 | lit 3 | card Restore test | still true
+chord 10 of 10 | in the bar Chord
+arc 10 of 10 | in the bar Arc
+hive 10 of 10 | in the bar Hive
+treemap 10 of 10 | in the bar Treemap
+density 10 of 10 | in the bar Density
+centroid 10 of 10 | in the bar Centroid
+middle Audit log -> Lost laptop | rings 4
+ego 1 link away, 2 links away, More than two links away, or not linked (7)
+tree true 5 other links are not in the tree. Press a note to see its own.
+turned true
+flow 7 lines, 1 loop
+inside i7 | "Desk lamps" is inside "Office plants".
+drawn Office plants, holds 1 note | shown 10 of 10
+undone none
+linked Linked. Saved as your own link.
+sizes Links, Words, cost
+says Spare keys, cost 10
+square lists all it counts true
+line lists 1
+let go 0
+found Radial
+opened Radial
+graph again 0
+all pages chord 10 of 10 | empty Nothing on this page yet. Ad
+all pages arc 10 of 10 | empty Nothing on this page yet. Ad
+all pages hive 10 of 10 | empty Nothing on this page yet. Ad
+all pages treemap 10 of 10 | empty Nothing on this page yet. Ad
+all pages density 10 of 10 | empty Nothing on this page yet. Ad
+all pages centroid 10 of 10 | empty Nothing on this page yet. Ad
+phone chord 10 of 10 | fits true
+phone arc 10 of 10 | fits true
+phone hive 10 of 10 | fits true
+phone treemap 10 of 10 | fits true
+phone density 10 of 10 | fits true
+phone centroid 10 of 10 | fits true
+phone force 10 of 10 | fits true
+phone network 10 of 10 | fits true
+phone flow 10 of 10 | fits true
+phone tree 10 of 10 | fits true
+phone radial 10 of 10 | fits true
+phone ego 10 of 10 | fits true
+phone contain 10 of 10 | fits true
+errors []

@@ -39,7 +39,11 @@ function uiTitleOf(b) {
     ? b.o.name
     : b.kind === 'group'
       ? b.o.label || 'Group'
-      : trunc(String(b.o.text || noWords(b.o)).split('\n')[0], 60);
+      : b.kind === 'card'
+        ? pcName({ k: b.o.k, id: b.o.ref })
+        : b.kind === 'image'
+          ? imgLabel(b.o)
+          : trunc(String(b.o.text || noWords(b.o)).split('\n')[0], 60);
 }
 /* ---------- a new note where the person tapped, ready to type; one Undo takes it back ---------- */
 function uiNewNote(c, x, y) {
@@ -92,7 +96,16 @@ function uiDelete(id) {
   var links = EL.filter(function (e) {
     return e.type === 'link' && (e.from === id || e.to === id);
   });
-  var what = r.type === 'note' ? 'Note' : r.type === 'group' ? 'Group' : r.type === 'image' ? 'Picture' : r.type === 'link' ? 'Link' : 'Drawing';
+  var what =
+    r.type === 'note'
+      ? 'Note'
+      : r.type === 'group'
+        ? 'Group'
+        : r.type === 'image'
+          ? 'Picture'
+          : r.type === 'link'
+            ? 'Link'
+            : 'Drawing';
   uiMenuClose();
   return elRun(
     function () {

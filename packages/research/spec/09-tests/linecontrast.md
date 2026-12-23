@@ -1,0 +1,3 @@
+- Field edges, icons that stand alone and the keyboard's outline have 3 to 1 contrast in every view, light and dark
+- So do links, arrow heads, frames, shapes, trust-status boxes, cards, graphs, timelines, plans, matrices and workflows
+- The check is tried on faults planted in the page, and says when a kind of line was never seen

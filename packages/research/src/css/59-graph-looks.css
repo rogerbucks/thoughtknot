@@ -1,0 +1,157 @@
+/* the ways to draw Graph (89zpe to 89zpi) */
+.gl-looks {
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.gl-ctl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  padding: 8px 12px 0;
+}
+.gl-ctl select {
+  max-width: min(220px, 50vw);
+}
+.gl-scroll {
+  overflow-x: auto;
+}
+.gl-scroll .gr-map {
+  max-width: none;
+}
+.gl-scroll.fit .gr-map {
+  max-width: 100%;
+  height: auto;
+}
+.gl-map .loop {
+  stroke-dasharray: 5 4;
+}
+.gl-tip {
+  fill: var(--mute);
+}
+.gl-tip.on {
+  fill: var(--link);
+}
+.gl-tip.dim {
+  opacity: 0.14;
+}
+.gr-map .gl-say {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gr-map .gl-far {
+  font-size: 12px;
+  font-weight: 400;
+  fill: var(--mute);
+}
+.gl-ring {
+  fill: none;
+  stroke: var(--mute);
+  stroke-dasharray: 3 6;
+}
+.gl-frame {
+  fill: var(--mute);
+  fill-opacity: 0.05;
+  stroke: var(--mute);
+}
+.gr-n .gl-box {
+  fill: var(--panel);
+  stroke: var(--gt);
+  stroke-width: 1.5;
+}
+.gl-treemap .gr-n .gl-box {
+  fill: var(--gt);
+  fill-opacity: 0.12;
+}
+.gl-treemap .gr-n.free .gl-box {
+  fill: none;
+  stroke: var(--mute);
+  stroke-dasharray: 5 4;
+}
+.gl-map .gr-n.far .gl-box {
+  stroke: var(--line);
+}
+.gl-map .gr-n.on .gl-box {
+  stroke: var(--link);
+  stroke-width: 4;
+}
+.gl-band {
+  fill: none;
+  stroke: var(--gt);
+  stroke-width: 6;
+}
+.gl-band.lone {
+  stroke: var(--mute);
+  stroke-dasharray: 5 4;
+}
+.gl-axis {
+  fill: none;
+  stroke: var(--mute);
+  stroke-width: 1.5;
+}
+.gl-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px 12px;
+}
+.gl-key .btn {
+  height: auto;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.gl-spot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--gt);
+}
+.gl-spot.lone {
+  border: 1px solid var(--mute);
+  background: none;
+}
+.gl-cell rect {
+  fill: var(--accent);
+}
+.gl-cell[aria-pressed='true'] rect {
+  stroke: var(--link);
+  stroke-width: 4;
+}
+.gr-map .gl-cell text {
+  font-size: 14px;
+  font-weight: 600;
+}
+.gl-mark {
+  fill: var(--gt);
+  stroke: var(--panel);
+  stroke-width: 1.5;
+  pointer-events: none;
+}
+.gl-mark.on {
+  stroke: var(--link);
+  stroke-width: 3;
+}
+.gl-under {
+  padding: 0 12px 12px;
+}
+.gl-hub circle {
+  fill: var(--panel);
+  stroke: var(--gt);
+  stroke-width: 3;
+}
+.gl-hub.lone circle {
+  stroke: var(--mute);
+  stroke-dasharray: 6 5;
+}
+.gl-hub[aria-pressed='true'] circle {
+  stroke-width: 6;
+}
+.gr-pan.gl-pan {
+  position: static;
+  margin: 0 12px 12px;
+}
+.gl-top {
+  pointer-events: none;
+}

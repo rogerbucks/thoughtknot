@@ -255,7 +255,7 @@ var UI_NAV_CSS = [
   '.tk-sheet{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:85vh;border:0;border-radius:var(--tk-r-sheet) var(--tk-r-sheet) 0 0;padding:8px 16px 24px;background:var(--tk-surface);color:var(--tk-ink);font-family:var(--tk-font);overflow:auto}',
   '.tk-sheet::backdrop{background:rgba(0,0,0,.3)}',
   '.tk-grab{width:40px;height:4px;border-radius:2px;background:var(--tk-border);margin:0 auto 12px}',
-  '.tk-sheetsearch,.tk-palq{display:flex;align-items:center;gap:8px;border:1px solid var(--tk-border);border-radius:var(--tk-r-bar);padding:0 12px;background:var(--tk-field)}',
+  '.tk-sheetsearch,.tk-palq{display:flex;align-items:center;gap:8px;border:1px solid var(--edge);border-radius:var(--tk-r-bar);padding:0 12px;background:var(--tk-field)}',
   '.tk-sheetsearch input,.tk-palq input{flex:1;border:0;background:none;min-height:44px;font:var(--tk-t3) var(--tk-font);outline:none}',
   '.tk-sheethead{font:600 var(--tk-t1) var(--tk-font);color:var(--tk-mute);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 6px}',
   '.tk-sheetitem{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;border:0;background:none;border-radius:var(--tk-r-ctl);padding:0 8px;font:var(--tk-t3) var(--tk-font);color:var(--tk-ink);text-align:left;cursor:pointer}',

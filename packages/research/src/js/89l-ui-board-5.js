@@ -36,9 +36,11 @@ function uiLinkDot(svg, c) {
         S.skipClick = true;
         if (!p.length) return;
         var l = p[p.length - 1],
-          hit = boardBoxes(c).find(function (q) {
-            return q.o.id !== from && l.x >= q.x && l.x <= q.x + q.w && l.y >= q.y && l.y <= q.y + q.h;
-          });
+          hit = boardBoxes(c)
+            .concat(allBoxes(null, c))
+            .find(function (q) {
+              return q.o && q.o.id !== from && l.x >= q.x && l.x <= q.x + q.w && l.y >= q.y && l.y <= q.y + q.h;
+            });
         if (!hit) {
           var far = Math.hypot(l.x - cx, l.y - cy) > 24 * svgScale(svg);
           cvLinkNew(from, c, far ? l : null);
@@ -57,8 +59,8 @@ function uiLinkDot(svg, c) {
                 topic: T.id,
                 type: 'link',
                 container: c.cid,
-                from: from,
-                to: hit.o.id,
+                from: cdlEnd(from),
+                to: cdlEnd(hit.o.id),
                 label: '',
                 by: 'you',
                 createdAt: now(),
