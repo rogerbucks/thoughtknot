@@ -58,7 +58,15 @@ const fs = require('fs');
     await p.goto('file://' + OUT + '/index.html#' + v);
     await settle(p);
   };
-  const last = () => p.evaluate(() => JSON.stringify(__calls[__calls.length - 1].msgs));
+  // the newest call that is not the canvas watch, which comes by itself 4 s after a change
+  const last = () =>
+    p.evaluate(
+      () =>
+        __calls
+          .map((c) => JSON.stringify(c.msgs))
+          .filter((t) => !/You are watching/.test(t))
+          .slice(-1)[0],
+    );
   const kept = () =>
     p.evaluate(() =>
       Object.values(__store.decisions || {})

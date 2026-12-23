@@ -1,0 +1,5 @@
+/* Test questions, under the chat (spec/63) */
+.tk-tqs{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:10px}
+.tk-tq{border:1px solid var(--tk-border);border-radius:var(--tk-r-ctl);padding:10px 12px}
+.tk-tq p{margin:4px 0}.tk-tq .row{align-items:flex-start}.tk-tq b{overflow-wrap:anywhere}
+.tk-tq summary{cursor:pointer;min-height:24px}

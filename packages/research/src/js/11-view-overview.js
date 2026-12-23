@@ -34,11 +34,12 @@ function relForm(r){
   {id:'strength',label:'How close is the match? (for "maps to")',type:'select',options:[['','Not set']].concat(STRENGTHS.map(function(s){return [s[0],s[1]+': '+s[2]]})),value:r?r.strength||'':''},
   {id:'why',label:'Why',type:'textarea',value:r?r.why||'':'',hint:'The reason for this link, in a sentence.'},
   {id:'sourceUrl',label:'Source that backs it',type:'url',value:r?r.sourceUrl||'':'',placeholder:'https://'},
-  {id:'note',label:'Note',value:r?r.note:''}],'Save',function(v){
+  {id:'note',label:'Note',value:r?r.note:''}].concat(validFields(r)),'Save',function(v){
+  validCheck(v);
   if(v.sourceUrl&&!/^https:\/\//.test(v.sourceUrl))throw new Error('The source link must start with https://');
   if(!v.label)throw new Error('Name the relationship.');if(v.from===v.to)throw new Error('Pick two different items.');
   if(ORDER_WORDS.test(v.label))throw new Error('That label implies an order. Use a neutral verb unless the source defines one.');
   var id=r?r.id:uid(),way=linkTurn({from:v.from,to:v.to,arrow:r&&r.arrow,status:r&&r.status==='official'?v.status:''},v.arrow),was=r&&Object.assign({},r);
-  return put('relations',id,Object.assign({topic:T.id,from:v.from,to:v.to,label:v.label,status:v.status,note:v.note,strength:String(v.label).toLowerCase()==='maps to'?v.strength:'',why:v.why,sourceUrl:v.sourceUrl,by:r?(r.by||'you'):'you',createdAt:r?r.createdAt:now()},way)).then(function(){if(was)linkTurned('relations',was,way)});
+  return put('relations',id,Object.assign({topic:T.id,from:v.from,to:v.to,label:v.label,status:v.status,note:v.note,strength:String(v.label).toLowerCase()==='maps to'?v.strength:'',why:v.why,sourceUrl:v.sourceUrl,validFrom:v.validFrom,validTo:v.validTo,by:r?(r.by||'you'):'you',createdAt:r?r.createdAt:now()},way)).then(function(){if(was)linkTurned('relations',was,way)});
  });
 }
