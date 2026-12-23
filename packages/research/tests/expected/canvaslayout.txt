@@ -5,6 +5,8 @@ the board keeps 40,80,340,240,-,640,80
 resized p1,canvas,boardels,b,340,240,you / 40,80,340,240,270,640,80
 undone none / 40,80,340,240,-,640,80
 saved for the first page p1,canvas,boardels,a,140,160,you | second page false
+back there, Undo takes each one 140,140 | 140,120
+and Redo makes them again 140,140 | 140,160
 off the board none | on the board false
 Undo brings it back p1,canvas,items,i1,700,80,you | 700,80
 a note off the board none | kept true

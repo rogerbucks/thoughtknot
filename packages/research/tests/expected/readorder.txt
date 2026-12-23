@@ -21,7 +21,7 @@ bold shows as bold bold
 Undo brings back the words true
 the caret goes where the click was true
 selected words stay to copy true
-Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
+Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF Not  | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF Not  | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
 phone: buttons wait for a tap true
 a tap types true
 big enough true

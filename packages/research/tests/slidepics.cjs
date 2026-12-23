@@ -115,7 +115,12 @@ const fs = require('fs');
       }),
     );
   const ready = () =>
-    p.waitForFunction(() => [...document.querySelectorAll('#view .big img, .tk-doc img')].every((e) => e.complete));
+    p.waitForFunction(() => {
+      const big = document.querySelector('.sld-frame.big');
+      /* a slide takes its size on the frame after it is drawn */
+      if (big && !big.style.getPropertyValue('--s')) return false;
+      return [...document.querySelectorAll('#view .big img, .tk-doc img')].every((e) => e.complete);
+    });
   const DRAWN = ':is(img,svg[role=img])';
 
   // ---------- Document ----------
@@ -148,6 +153,7 @@ const fs = require('fs');
   for (let i = 0; i < n; i++) {
     await p.click('.sld-thumb:nth-child(' + (i + 1) + ') button');
     await p.waitForFunction((k) => document.querySelector('.slnav').textContent.includes('Slide ' + k + ' of'), i + 1);
+    await settle(p);
     await ready();
     const slide = await p.$eval('.sld-frame.big', (f) => {
       const b = f.querySelector('.sld-body');

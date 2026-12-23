@@ -127,7 +127,6 @@ async function start(b, viewport, touch) {
 
     // ---------- the highlighter is see-through, over the notes ----------
     const note = await p.locator('#view .note.drag').boundingBox();
-    await pick('#tkHl', 'Thick');
     const y = note.y + note.height / 2 + 6,
       x = note.x + 6;
     const shot = async () => {
@@ -151,10 +150,38 @@ async function start(b, viewport, touch) {
         };
       }, png);
     };
+    /* a stroke drawn over words becomes part of them (inkembed), so these are strokes from before that */
+    const at = await p.evaluate(
+      ([x, y]) => {
+        const m = document.querySelector('#view svg.board').getScreenCTM().inverse();
+        return [m.a * x + m.e, m.d * y + m.f];
+      },
+      [x, y],
+    );
+    const over = async (id) => {
+      await p.evaluate(
+        ([id, x, y]) => {
+          __store.boardels[id] = {
+            topic: 't1',
+            type: 'ink',
+            container: 'c0',
+            uid: 'u1',
+            hl: true,
+            w: 24,
+            col: '#EAB308',
+            pts: [x, y, x + 100, y],
+            createdAt: 1,
+          };
+          __emit('boardels');
+        },
+        [id, ...at],
+      );
+      await settle(p);
+    };
     const bare = await shot();
-    await line([x, y], [x + 100, y]);
+    await over('h1');
     const once = await shot();
-    await line([x, y], [x + 100, y]);
+    await over('h2');
     const twice = await shot();
     console.log(
       name,

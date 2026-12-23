@@ -99,7 +99,7 @@ function ntPlan(rec) {
     base = { topic: rec.topic, type: 'note', by: rec.by || 'you', uid: rec.uid || S.me || '', createdAt: now() },
     at = {},
     parts = words.rest.map(function (t) {
-      return Object.assign({ id: uid(), text: t }, base);
+      return Object.assign({ id: uid(), text: t }, base, rec.mkc ? { mkc: rec.mkc, mkl: rec.mkl || [] } : {});
     }),
     refs = parts.map(function (p, i) {
       return { id: 'bp' + i + cardNewId(body).slice(1, 8), t: 'el', e: p.id };
@@ -163,7 +163,9 @@ function ntOps(id) {
   if (!plcLoaded()) throw plcNotLoaded();
   var rec = ntRec(id);
   if (!rec || (cvRec(id) && rec.type !== 'note')) throw new Error('That note is not here any more.');
-  var pl = ntPlan(rec),
+  /* highlights still loose over its words become part of them first */
+  var ink = cvRec(id) ? niMarks(rec) : { f: {}, ops: [] },
+    pl = ntPlan(Object.assign({}, rec, ink.f)),
     pid = uid(),
     cid = uid(),
     up = ntUp(rec),
@@ -192,7 +194,20 @@ function ntOps(id) {
       return elAdd(p.id, p);
     }),
   );
-  var f = {};
+  if (pl.note)
+    ops = ops.concat(
+      ink.ops,
+      niMoves(
+        rec,
+        pl.first,
+        pl.parts,
+        cid,
+        ink.ops.map(function (o) {
+          return o.del.split('/').pop();
+        }),
+      ),
+    );
+  var f = ink.f;
   if (pl.parts.length) f.body = pl.body;
   if (pl.note && pl.first !== String(rec.text || '').trim()) f.text = pl.first;
   var high = pl.note && ntRoom(Object.assign({}, rec, f));
@@ -207,14 +222,18 @@ function ntOpen(id, from) {
     made;
   if (p) return Promise.resolve(ntShow(p.id, from));
   if (!canChange(T)) return Promise.resolve(false);
-  return elRun(
-    function () {
-      made = ntOps(id);
-      return made.ops;
-    },
-    'Open as page',
-    'Opened as a page.',
-  )
+  /* ink on it that is still being saved is saved first */
+  return inkSaved(Object.keys(INK_WAIT))
+    .then(function () {
+      return elRun(
+        function () {
+          made = ntOps(id);
+          return made.ops;
+        },
+        'Open as page',
+        'Opened as a page.',
+      );
+    })
     .then(function () {
       bev('You opened a note as a page (note ' + id + ')');
       ntShow(made.page, from, now(), made.parts);
