@@ -77,7 +77,10 @@ const SVG =
     of = (id) => now.find((m) => m.id === id);
   console.log(await p.$eval('#toast', (e) => e.firstChild.textContent));
   console.log('after: boxes that cover others', clash(now).join() || 'none');
-  console.log('both pictures moved', ['pic', 'loose'].every((i) => places(was).indexOf(places([of(i)])) < 0));
+  console.log(
+    'both pictures moved',
+    ['pic', 'loose'].every((i) => places(was).indexOf(places([of(i)])) < 0),
+  );
   const gap = of('pic').y - of('a').y - of('a').h;
   console.log('the linked picture is just under its note', of('pic').x === of('a').x && gap > 0 && gap < 40);
   await p.click('#toast button');

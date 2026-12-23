@@ -7,3 +7,15 @@ body.ui2 svg.board .drag:focus-visible {
   outline-offset: 4px;
   border-radius: 8px;
 }
+/* Lines a person has to see (WCAG 1.4.11): --edge has 3 to 1 against every ground a field or a card stands on.
+   A search field has no edge of its own, so the box around it shows that it has the keyboard. */
+body.ui2 :is(.tk-palq, .tk-sheetsearch):focus-within {
+  outline: 2px solid var(--tk-accent);
+  outline-offset: 1px;
+}
+/* a note's words show where it is; someone who asks for more contrast gets its edge too */
+@media (prefers-contrast: more) {
+  body.ui2 svg.board .note:not(.sel, .msel, .cl) > rect:first-child {
+    stroke: var(--edge);
+  }
+}
