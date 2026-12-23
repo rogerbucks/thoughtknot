@@ -41,6 +41,8 @@ function tblCheckCols(tb) {
     if (!tblType(c.type)) throw IntegrityError('A column type must be one of the field types.');
     if (c.type === 'select' && (!Array.isArray(c.options) || !c.options.length))
       throw IntegrityError('A choice column needs its choices.');
+    if ('to' in c && (c.type !== 'item' || typeof c.to !== 'string' || !c.to))
+      throw IntegrityError('A link column names the table it links to.');
   });
 }
 /* one cell value, by its column's type; empty is always allowed */
@@ -54,6 +56,7 @@ function tblCheckCell(col, v) {
   if (col.type === 'bool' && typeof v !== 'boolean') bad();
   if (col.type === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(String(v))) bad();
   if (col.type === 'select' && (col.options || []).indexOf(v) < 0) bad();
+  if (col.to) return tlCheckCell(col, v);
   if (/^(text|item)$/.test(col.type) && (typeof v !== 'string' || v.length > 2000)) bad();
   if (col.type === 'long' && (typeof v !== 'string' || v.length > 20000)) bad();
 }
@@ -157,17 +160,19 @@ function tblSetCell(rowId, colId, v) {
     c = tblColl(rowId);
   /* an item row's name follows its first cell, so search and lists find it by that */
   if (c === 'items' && tblCols(r.parent)[0] && tblCols(r.parent)[0].id === colId && v !== '' && v != null)
-    f.name = String(v).slice(0, 300);
+    f.name = tblRowName(r.parent, { cells: cells }).slice(0, 300);
   return gw.patch(c, rowId, f, TBL_HOW);
 }
 /* a row's name, for a screen reader and for search: its header cell, or its first non-empty cell */
 function tblRowName(tableId, row) {
   var cols = tblCols(tableId),
-    first = cols[0] && row.cells[cols[0].id];
+    linked = tlRowName(cols, row.cells);
+  if (linked) return linked;
+  var first = cols[0] && row.cells[cols[0].id];
   if (first !== '' && first != null) return String(first);
   var any = cols
     .map(function (c) {
-      return row.cells[c.id];
+      return c.to ? '' : row.cells[c.id];
     })
     .filter(function (v) {
       return v !== '' && v != null;

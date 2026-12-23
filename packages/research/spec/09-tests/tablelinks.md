@@ -1,0 +1,12 @@
+- a text column becomes links in the editor: names match whatever their case, and a new name gets a row
+- one Undo takes the links and the new rows back
+- a column's own values can become a new table, linked in the same change
+- the other table shows the links that come in, and a table says what one row is
+- a search under the table links a row, or adds one and links it, and Done gives the focus back
+- a link can be taken away from its chip
+- a link to a row of another table, the same row twice, and text in a number column are refused
+- a deleted row leaves a broken link, and restoring the row mends it
+- CSV has the linked names, and pasted names become links
+- links turn back into text
+- a copy keeps its links in the same workspace, and shows the names as text in another one
+- no page errors.

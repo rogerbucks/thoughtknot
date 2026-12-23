@@ -1,0 +1,38 @@
+/* connected tables (21zc on): link cells, the panel under a table, live lists over tables, the table map and summaries */
+.tlCell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;min-height:36px;min-width:9em}
+.tlChip{display:inline-flex;align-items:stretch;border:1px solid var(--tk-border);border-radius:14px;background:var(--tk-sunken);max-width:100%}
+.tlChip button{border:0;background:none;color:var(--tk-ink);font:inherit;min-height:26px;padding:2px 8px;cursor:pointer;text-align:start;overflow-wrap:anywhere}
+.tlChip .tlX{min-width:26px;padding:2px 6px;border-inline-start:1px solid var(--tk-border)}
+.tlChip.gone{border-style:dashed}.tlChip.gone .tlGo{text-decoration:line-through;cursor:default}
+.tlHead{border:0;background:none;color:inherit;font:inherit;font-weight:600;min-height:28px;padding:0;cursor:pointer;text-align:start;text-decoration:underline dotted;text-underline-offset:4px}
+.tktable .tlIn{background:var(--tk-sunken)}.tlGrain{font-weight:400}
+.tlSide{border:2px solid var(--tk-accent);border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:8px;justify-items:start}
+.tlSide h3{margin:0}.tlSide>input,.tlForm input,.tlForm select{width:100%;max-width:28em;min-height:40px;font:inherit}
+.tlForm{display:flex;flex-wrap:wrap;gap:12px;align-items:end}.tlForm label{display:grid;gap:4px}
+.tlFound{width:100%;max-height:38vh;overflow:auto}.tlRows{list-style:none;margin:0;padding:0}
+.tlRow{display:block;width:100%;min-height:40px;border:0;border-bottom:1px solid var(--tk-border);background:none;color:var(--tk-ink);font:inherit;text-align:start;padding:6px 8px;cursor:pointer}
+.tlRow[aria-pressed=true]{font-weight:600}
+:is(.tlChip button,.tlHead,.tlRow):focus-visible{outline:2px solid var(--tk-accent);outline-offset:1px}
+.tlBar{display:grid;gap:6px;margin:8px 0}.tlBar>.row{align-items:center;flex-wrap:wrap}
+.tlBar .tlWord{padding:4px 8px}.tlName{font:inherit;font-weight:600;min-width:12em;max-width:28em;flex:1}
+.tlWays,.tlReads,.tlCrumb{flex-wrap:wrap;align-items:center;gap:6px}.tlReads{display:flex}
+.tlHowS{display:inline-flex;flex-wrap:wrap;border:1px solid var(--tk-border);border-radius:10px;padding:2px}
+.tlGap{color:var(--tk-mute);font-style:italic}.tlVal{padding:4px 6px;display:inline-block}
+.tlList thead th{white-space:nowrap}.tlDrop{border:0;background:none;color:var(--tk-mute);font:inherit;min-width:26px;min-height:28px;cursor:pointer}
+.tlList tfoot :is(td,th){font-weight:600;border-top:2px solid var(--tk-border);padding:6px 8px;text-align:start}
+.tlSumV{border:0;background:none;color:var(--tk-ink);font:inherit;min-height:32px;min-width:44px;width:100%;padding:4px 8px;text-align:end;cursor:pointer;font-variant-numeric:tabular-nums}
+.tlSumV.open{text-decoration:underline dotted;text-underline-offset:4px}.tlSumV[aria-expanded=true]{background:var(--tk-sunken);outline:2px solid var(--tk-accent);outline-offset:-2px}
+.tlSum td>.tlGap{display:block;text-align:end;padding:4px 8px}.tlSum tbody th{text-align:start;font-weight:500;padding:4px 8px}
+.tlPicks{flex-wrap:wrap;gap:12px;margin:8px 0}.tlPick{display:grid;gap:4px}.tlPick select{min-height:36px;max-width:22em}
+.tlBack{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--tk-border)}
+.tlMapBox{overflow:auto;width:100%;max-height:44vh}.tlMap{position:relative}.tlMap svg{position:absolute;inset:0}
+.tlTable{position:absolute;border:1px solid var(--tk-border);border-radius:10px;background:var(--tk-surface);color:var(--tk-ink);font:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 10px;cursor:pointer}
+.tlTable.here{border:2px solid var(--tk-accent);font-weight:600}.tlTable[aria-disabled]{border-style:dashed;color:var(--tk-mute);cursor:default}
+.tlLine{fill:none;stroke:var(--tk-mute);stroke-width:1.5}.tlLine.on{stroke:var(--tk-accent);stroke-width:3}
+.tlAskBox{margin:8px 0}.tlAskBox input{flex:1;min-width:12em}.tlSaid{margin:6px 0;padding:8px 12px;border:1px solid var(--tk-warnline);border-radius:8px;background:var(--tk-warnbg)}
+:is(.tlSumV,.tlTable,.tlDrop,.tlBar .tlX):focus-visible{outline:2px solid var(--tk-accent);outline-offset:1px}
+.tlList :is(thead,tbody,tfoot) th,.tlCell :is(.tlGo,.btn){font-family:var(--tk-font);font-size:1em;text-transform:none;letter-spacing:0}
+.tlList :is(td,th){vertical-align:middle}.tlList td>.tlGap{display:inline-block;padding:4px 8px}
+.tlSum tfoot td{padding:0}.tlSum thead th:not(:first-child){text-align:end}
+#tlsum[aria-pressed=true],.gr-tables[aria-pressed=true]{border-color:var(--tk-accent);box-shadow:inset 0 0 0 1px var(--tk-accent);font-weight:600}
+.tlSum td>.tlGap{display:block;text-align:end}

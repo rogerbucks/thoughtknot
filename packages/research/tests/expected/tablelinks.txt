@@ -1,0 +1,19 @@
+linked [Acme] Steel / [Birch, Acme] Copper / [Cole] Steel | suppliers Acme, Birch, Cole
+undone acme Steel / Birch, Acme Copper / Cole Steel | suppliers Acme, Birch
+split [Acme] [Steel] / [Birch, Acme] [Copper] / [Cole] [Steel] | Products: Steel, Copper
+other side Quotes (Supplier) | 2,1,1
+says One row is one quote, for its supplier and product. Linked from Quotes.
+picked [Acme, Birch, Dune] [Steel] / [Birch, Acme] [Copper] / [Cole] [Steel] | suppliers Acme, Birch, Cole, Dune
+focus back Link Supplier of Acme and Birch and Dune, Steel
+unlinked [Birch, Dune] [Steel] / [Birch, Acme] [Copper] / [Cole] [Steel]
+wrong table refused: "Supplier" can only link to rows of Suppliers.
+twice refused: "Supplier" links to each row once.
+text in a number refused: 4 values do not fit that type, so nothing changed: Acme, Birch, Cole, Dune
+deleted [Deleted row, Dune] [Steel] / [Deleted row, Acme] [Copper] / [Cole] [Steel]
+mended [Birch, Dune] [Steel] / [Birch, Acme] [Copper] / [Cole] [Steel]
+csv "Supplier,Product,Price\r\nBirch; Dune,Steel,40\r\nBirch; Acme Ltd,Copper,70\r\nCole,Steel,45"
+pasted [Birch, Dune] [Steel] / [Birch, Acme Ltd] [Copper] / [Cole] [Steel] / [Echo] - | suppliers Acme Ltd, Birch, Cole, Dune, Echo
+text again Birch; Dune [Steel] / Birch; Acme Ltd [Copper] / Cole [Steel] / Echo -
+copy in t1 item to sup: [Birch, Dune] / [Birch, Acme Ltd] / [Cole] / [Echo]
+copy in t2 text: Birch; Dune / Birch; Acme Ltd / Cole / Echo
+errors none

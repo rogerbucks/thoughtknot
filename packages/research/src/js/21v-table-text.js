@@ -79,7 +79,7 @@ function tbtGrid(id) {
   ].concat(
     tblRows(id).map(function (r) {
       return cols.map(function (c) {
-        return shown(r.cells[c.id]);
+        return c.to ? tlNames(r.cells[c.id]).join('; ') : shown(r.cells[c.id]);
       });
     }),
   );
@@ -148,11 +148,17 @@ function tblPaste(id, text) {
   var c = tblColl(id),
     table = { cols: cols, hcol: t ? !!t.table.hcol : true },
     ops = [opUpd(c, el, { table: table })],
+    links = tlMaker(),
     kidC = null;
   for (var i = 1; i < g.length; i++) {
     var cells = {};
     map.forEach(function (col, k) {
       var v = tbtValue(col, g[i][k] == null ? '' : g[i][k]);
+      if (col.to && v !== '') {
+        /* a pasted name links to the row of that name, and gets a new row when there is none */
+        cells[col.id] = links.ids(col, v);
+        return;
+      }
       try {
         tblCheckCell(col, v);
       } catch (e) {
@@ -173,6 +179,7 @@ function tblPaste(id, text) {
     }
     ops.push(opNew(p.c, p.rec.topic, p.id, p.rec));
   }
+  ops = ops.concat(links.ops);
   var label = 'Paste ' + nOf(g.length - 1, 'row', 'rows');
   return gw.run(ops, label, TBL_HOW).then(function (log) {
     WS.last = { label: label, log: log };
