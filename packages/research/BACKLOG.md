@@ -81,7 +81,7 @@ Build order:
 7. Rationale fields, then decision records
 8. Audience profiles and audience-aware summaries
 9. Reviewer panel and feedback (needs P's sharing)
-10. Later: change history, valid dates, JSON-LD export with SKOS and PROV terms
+10. Later: change history, valid dates, JSON-LD export with SKOS and PROV terms (the export is built, spec/33)
 
 Standard: section 4 gains the registry, definitions, mapping strength and claim sources, and a rule check flags a verb used between kinds it does not allow.
 
@@ -271,7 +271,7 @@ hold. The table stays as a record of the review.
 - **2D, 2.5D and 3D, with an outline beside the drawing.** Its research found 3D hurts memory of where things are;
   keep 2D plus outline as the default.
 - **Mermaid export map:** flowchart, mindmap, timeline, ER, requirement and pie map fully; gantt, kanban, state and
-  quadrant partly. Worth reusing for export (stream E).
+  quadrant partly. Built for export: flowchart, mindmap, timeline, ER and pie (spec/33). The rest are not built.
 
 ## Workstreams (can run in parallel)
 

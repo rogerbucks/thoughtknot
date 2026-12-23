@@ -35,13 +35,13 @@ function pdfAdv(pk,F,g){if(F.adv[g]==null)F.adv[g]=pk.hb.x.hb_font_get_glyph_h_a
 /* ---------- text layout: fonts per character, bidi levels, line breaks, runs in visual order. */
 /* spaces, marks, joiners, digits and punctuation stay in the font of the text around them */
 var PDF_KEEP=/[\s\d\p{M}\p{P}\u200c\u200d\ufe00-\ufe0f]/u;
-function pdfChars(pk,segs){var text='',props=[],prev=null,missing=0;segs.forEach(function(sg){var t=String(sg.t==null?'':sg.t).replace(/[\t\n\r]+/g,' ');
+function pdfChars(pk,segs){var text='',props=[],prev=null,missing=0;segs.forEach(function(sg){var t=String(sg.t==null?'':sg.t).replace(/[\t\n\r]+/g,' '),link=sg.u?{url:sg.u}:null;
  Array.from(t).forEach(function(ch){var cp=ch.codePointAt(0),f=pdfFontFor(pk,cp,PDF_KEEP.test(ch)?prev:null),miss=!f;
-  if(miss){missing++;f=pk.man.fonts[0]}prev=f;for(var k=0;k<ch.length;k++)props.push({f:f.id,b:!!sg.b,miss:miss,ch:ch});text+=ch})});return {text:text,props:props,missing:missing}}
+  if(miss){missing++;f=pk.man.fonts[0]}prev=f;for(var k=0;k<ch.length;k++)props.push({f:f.id,b:!!sg.b,miss:miss,ch:ch,u:link});text+=ch})});return {text:text,props:props,missing:missing}}
 function pdfKey(pk,id,b){return id+'|'+(b?'700':'400')}
-/* splits [a, b) of a paragraph into runs of one font, weight and bidi level */
+/* splits [a, b) of a paragraph into runs of one font, weight, bidi level and link */
 function pdfRuns(pk,P,a,b){var out=[],cur=null;for(var i=a;i<b;i++){var pr=P.props[i],lv=P.levels[i],key=pdfKey(pk,pr.f,pr.b);
- if(cur&&cur.key===key&&cur.lv===lv&&cur.miss===pr.miss){cur.b=i+1;continue}cur={key:key,lv:lv,miss:pr.miss,a:i,b:i+1};out.push(cur)}return out}
+ if(cur&&cur.key===key&&cur.lv===lv&&cur.miss===pr.miss&&cur.u===pr.u){cur.b=i+1;continue}cur={key:key,lv:lv,miss:pr.miss,u:pr.u,a:i,b:i+1};out.push(cur)}return out}
 function pdfRunGlyphs(pk,P,r){var F=pk.fonts[r.key],t=P.text.slice(r.a,r.b);
  if(r.miss){var q=pdfShape(pk,F,'?',false)[0];return Array.from(t).map(function(){return {g:q.g,cl:0,ax:q.ax,xo:0,yo:0}})}return pdfShape(pk,F,t,r.lv%2===1)}
 function pdfWidth(pk,P,a,b,size){var w=0;pdfRuns(pk,P,a,b).forEach(function(r){var F=pk.fonts[r.key];pdfRunGlyphs(pk,P,r).forEach(function(g){w+=g.ax*size/F.upem})});return w}
@@ -91,12 +91,17 @@ function toPdfTagged(pk,B,title){B=ocPrep(B,false);var PW=595.28,PH=841.89,M=56,
  var lang=String((document.documentElement&&document.documentElement.lang)||navigator.language||'en');
  var el=function(type,parent,attrs){var e={type:type,parent:parent,kids:[],attrs:attrs||''};els.push(e);if(parent)parent.kids.push(e);return e};
  var doc=el('Document',null);
- var newPage=function(){pg={ops:[],mcid:[]};pages.push(pg);y=PH-M};newPage();
+ var newPage=function(){pg={ops:[],mcid:[],links:[],pics:[]};pages.push(pg);y=PH-M};newPage();
  var res=function(k){if(!fontRes[k])fontRes[k]='F'+(++nRes);return fontRes[k]};
  var openMc=function(e){var id=pg.mcid.length;pg.mcid.push(e);e.kids.push({pg:pages.length-1,mcid:id});pg.ops.push('/'+e.type+' <</MCID '+id+'>> BDC')};
  var art=function(ops){pg.ops.push('/Artifact BMC');pg.ops.push.apply(pg.ops,ops);pg.ops.push('EMC')};
- /* one shaped line at (x, y): runs in visual order, glyph positions from HarfBuzz, ActualText where needed */
- var drawLine=function(line,x,size){line.runs.forEach(function(r){var F=pk.fonts[r.key],sc=size/F.upem,arr=[],ops=[];
+ /* one shaped line at (x, y), inside the marked content of `e`. A link leaves that content for a Link element of its
+  own, which also holds the place to press, and comes back after it. */
+ var drawLine=function(line,x,size,e){line.runs.forEach(function(r){if(!r.u||!e){drawRun(r,x,size);x+=r.w;return}
+  pg.ops.push('EMC');var link=r.u.el||(r.u.el=el('Link',e)),at={url:r.u.url,x0:x,x1:x+r.w,y:y,size:size,el:link,say:r.text};openMc(link);pg.ops.push(PDF_LINK[0]);drawRun(r,x,size);pg.ops.push(PDF_LINK[1],'EMC');
+  art([pdfUnder(at)]);pg.links.push(at);link.kids.push({pg:pages.length-1,link:at});openMc(e);x+=r.w})};
+ /* one run: glyph positions from HarfBuzz, ActualText where needed */
+ var drawRun=function(r,x,size){var F=pk.fonts[r.key],sc=size/F.upem,arr=[],ops=[];
   var cls={};r.gl.forEach(function(g){(cls[g.cl]=cls[g.cl]||[]).push(g)});var starts=Object.keys(cls).map(Number).sort(function(a,b){return a-b}),actual=r.rtl||r.miss;
   starts.forEach(function(c,i){var t=r.text.slice(c,i+1<starts.length?starts[i+1]:r.text.length),gs=cls[c];if(gs.length!==1)actual=true;
    gs.forEach(function(g,k){if(g.g===0)actual=true;var u=k===0&&!r.miss?t:'';if(F.uni[g.g]==null){if(u)F.uni[g.g]=u}else if(F.uni[g.g]!==u&&u)actual=true;F.used[g.g]=1})});
@@ -108,32 +113,36 @@ function toPdfTagged(pk,B,title){B=ocPrep(B,false);var PW=595.28,PH=841.89,M=56,
    if(g.yo){flushArr();ops.push((g.yo*sc).toFixed(2)+' Ts')}
    if(Math.abs(shift)>0.01)arr.push((-shift).toFixed(1));arr.push(hex);pos=d+W;pen+=g.ax*k1;
    if(g.yo){flushArr();ops.push('0 Ts')}});
-  flushArr();ops.push((F.synth?'0 Tr ':'')+'ET');if(actual)ops.push('EMC');pg.ops.push.apply(pg.ops,ops);x+=r.w})};
+  flushArr();ops.push((F.synth?'0 Tr ':'')+'ET');if(actual)ops.push('EMC');pg.ops.push.apply(pg.ops,ops)};
  var keys=function(L){L.lines.forEach(function(l){l.runs.forEach(function(r){res(r.key)})})};
  /* a block of lines tagged as `e`; a page break closes its marked content and opens it again on the next page */
  var flow=function(e,L,size,indent,lead,bullet){var lh=size*1.4,open=false;keys(L);missing+=L.missing;if(L.rtl)anyRtl=true;y-=lead;
   L.lines.forEach(function(l,i){if(y-lh<M+24){if(open)pg.ops.push('EMC');open=false;newPage()}y-=lh;
    if(i===0&&bullet){var lb=el('Lbl',e.parent);e.parent.kids.splice(e.parent.kids.indexOf(lb),1);e.parent.kids.splice(e.parent.kids.indexOf(e),0,lb);openMc(lb);drawLine(bullet.lines[0],L.rtl?M+TW-indent+5:M+indent-11,size);pg.ops.push('EMC')}
-   if(!open){openMc(e);open=true}var x=L.rtl?M+TW-indent-l.w:M+indent;drawLine(l,x,size)});if(open)pg.ops.push('EMC')};
+   if(!open){openMc(e);open=true}var x=L.rtl?M+TW-indent-l.w:M+indent;drawLine(l,x,size,e)});if(open)pg.ops.push('EMC')};
  var lay=function(segs,size,width){return pdfPara(pk,segs,size,width)};
  var bulletL=lay([{t:'\u2022'}],10.5,50);
  var heads=null;
  /* a table with a header row; borders and fills are artifacts, and the header repeats as one after a page break */
  var table=function(b){var t=el('Table',doc),n=b.table.head.length,ws=b.table.head.map(function(_,i){return n<2?TW:i===0?TW*0.4:TW*0.6/(n-1)}),size=9.5,lh=size*1.4,pad=4;
-  var layRow=function(cells,bold){return cells.map(function(c,i){return lay([{t:c,b:bold}],size,ws[i]-2*pad)})};
+  var layRow=function(cells,bold,lead){return cells.map(function(c,i){return lay(bold?[{t:c,b:bold}]:ocSegs(c,i?null:lead),size,ws[i]-2*pad)})};
   var drawRow=function(cells,lays,tr,kind,asArtifact){var hgt=Math.max.apply(null,lays.map(function(L){return L.lines.length}))*lh+2*pad,x=M,top=y;
    art([kind==='TH'?'0.94 g '+M.toFixed(2)+' '+(top-hgt).toFixed(2)+' '+TW.toFixed(2)+' '+hgt.toFixed(2)+' re f 0 g':'','0.75 G 0.5 w'].concat(ws.map(function(w,i){var cx=M+ws.slice(0,i).reduce(function(s,v){return s+v},0);return cx.toFixed(2)+' '+(top-hgt).toFixed(2)+' '+w.toFixed(2)+' '+hgt.toFixed(2)+' re S'})).concat(['0 G']).filter(Boolean));
    lays.forEach(function(L,i){var cell=asArtifact?null:el(kind,tr,kind==='TH'?'/A << /O /Table /Scope /Column >>':'');keys(L);missing+=asArtifact?0:L.missing;var yy=top-pad;
     if(cell&&L.lines.length)openMc(cell);if(asArtifact)pg.ops.push('/Artifact <</Type /Pagination>> BDC');
-    L.lines.forEach(function(l){yy-=lh;var keep=y;y=yy+size*0.3;drawLine(l,x+pad+(L.rtl?ws[i]-2*pad-l.w:0),size);y=keep});
+    L.lines.forEach(function(l){yy-=lh;var keep=y;y=yy+size*0.3;drawLine(l,x+pad+(L.rtl?ws[i]-2*pad-l.w:0),size,cell);y=keep});
     if((cell&&L.lines.length)||asArtifact)pg.ops.push('EMC');x+=ws[i]});y=top-hgt};
   heads=layRow(b.table.head,true);var hh=Math.max.apply(null,heads.map(function(L){return L.lines.length}))*lh+2*pad;
   if(y-hh-30<M+24)newPage();y-=6;var thr=el('TR',t);drawRow(b.table.head,heads,thr,'TH',false);
-  b.table.rows.forEach(function(r){var L=layRow(r,false),rh=Math.max.apply(null,L.map(function(x){return x.lines.length}))*lh+2*pad;
+  b.table.rows.forEach(function(r,i){var L=layRow(r,false,(b.links||[])[i]),rh=Math.max.apply(null,L.map(function(x){return x.lines.length}))*lh+2*pad;
    if(y-rh<M+24){newPage();drawRow(b.table.head,heads,null,'TH',true)}drawRow(r,L,el('TR',t),'TD',false)});y-=4};
+ var figure=function(p){var z=ocPicSize(p.file,TW);if(y-z.h-8<M+24)newPage();y-=z.h+8;pg.pics.push(p.pdf);
+  var f=el('Figure',doc,'/Alt '+pdfHex16(ocPicSay(p))+' /A << /O /Layout /Placement /Block /BBox ['+[M,y,M+z.w,y+z.h].map(function(v){return v.toFixed(2)}).join(' ')+'] >>');
+  openMc(f);pg.ops.push('q '+z.w.toFixed(2)+' 0 0 '+z.h.toFixed(2)+' '+M+' '+y.toFixed(2)+' cm /Im'+pg.pics.length+' Do Q','EMC')};
  B.forEach(function(b){if(b.h){var lv=Math.min(b.h,3),L=lay([{t:b.text,b:true}],b.h===1?20:b.h===2?15:12.5,TW);if(y<M+120&&b.h>1)newPage();flow(el('H'+lv,doc),L,b.h===1?20:b.h===2?15:12.5,0,b.h===1?0:12)}
-  else if(b.p!=null)flow(el('P',doc),lay([{t:b.p}],10.5,TW),10.5,0,4);
-  else if(b.ul){var l=el('L',doc);b.ul.forEach(function(x){var li=el('LI',l),body=el('LBody',li);flow(body,lay([{t:x}],10.5,TW-14),10.5,14,3,bulletL)})}
+  else if(b.p!=null)flow(el('P',doc),lay(ocSegs(b.p),10.5,TW),10.5,0,4);
+  else if(b.pic)figure(b.pic);
+  else if(b.ul){var l=el('L',doc);b.ul.forEach(function(x){var li=el('LI',l),body=el('LBody',li);flow(body,lay(ocSegs(x),10.5,TW-14),10.5,14,3,bulletL)})}
   else if(b.table)table(b)});
  /* footers are artifacts: the title and "Page n of N" */
  var N=pages.length,tl=lay([{t:String(title).slice(0,90)}],8,TW*0.7);keys(tl);pages.forEach(function(p,i){pg=p;var keep=y;y=30;pg.ops.push('/Artifact <</Type /Pagination /Subtype /Footer>> BDC');
@@ -152,12 +161,14 @@ function pdfWrite(pk,D){var objs=[],add=function(v){objs.push(v);return objs.len
   var tu=stream('',pdfAscii(pdfToUnicode(F)));fontN[k]=add('<< /Type /Font /Subtype /Type0 /BaseFont /'+name+' /Encoding /Identity-H /DescendantFonts ['+ref(cid)+'] /ToUnicode '+ref(tu)+' >>')});
  var fontDict='<< '+fonts.map(function(k){return '/'+D.fontRes[k]+' '+ref(fontN[k])}).join(' ')+' >>';
  var pageN=D.pages.map(function(){return add(null)});
- D.pages.forEach(function(p,i){var c=stream('',pdfAscii(p.ops.join('\n')));objs[pageN[i]-1]='<< /Type /Page /Parent '+ref(pagesN)+' /MediaBox [0 0 '+D.PW+' '+D.PH+'] /Resources << /Font '+fontDict+' >> /Contents '+ref(c)+' /StructParents '+i+' /Tabs /S >>'});
+ D.pages.forEach(function(p,i){var c=stream('',pdfAscii(p.ops.join('\n')));objs[pageN[i]-1]='<< /Type /Page /Parent '+ref(pagesN)+' /MediaBox [0 0 '+D.PW+' '+D.PH+'] /Resources << /Font '+fontDict+pdfPicNames(p.pics.map(function(q){return stream(q.dict,q.bytes,true)}))+' >>'+pdfAnnots(p.links.map(function(l){l.n=add(null);return l.n}))+' /Contents '+ref(c)+' /StructParents '+i+' /Tabs /S >>'});
  var elN=D.els.map(function(){return add(null)}),idx=function(e){return elN[D.els.indexOf(e)]};
- D.els.forEach(function(e,i){var k=e.kids.map(function(x){return x.type?ref(idx(x)):'<< /Type /MCR /Pg '+ref(pageN[x.pg])+' /MCID '+x.mcid+' >>'});
+ /* each link's place on the page points back to its Link element, after the numbers the pages use */
+ var ties=[];D.pages.forEach(function(p){p.links.forEach(function(l){var at=D.pages.length+ties.length;ties.push(at+' '+ref(idx(l.el)));objs[l.n-1]=pdfLinkObj(l,' /StructParent '+at+' /Contents '+pdfHex16(l.say))})});
+ D.els.forEach(function(e,i){var k=e.kids.map(function(x){return x.type?ref(idx(x)):x.link?'<< /Type /OBJR /Pg '+ref(pageN[x.pg])+' /Obj '+ref(x.link.n)+' >>':'<< /Type /MCR /Pg '+ref(pageN[x.pg])+' /MCID '+x.mcid+' >>'});
   objs[elN[i]-1]='<< /Type /StructElem /S /'+e.type+' /P '+ref(e.parent?idx(e.parent):root)+(e.attrs?' '+e.attrs:'')+' /K ['+k.join(' ')+'] >>'});
- objs[ptree-1]='<< /Nums ['+D.pages.map(function(p,i){return i+' ['+p.mcid.map(function(e){return ref(idx(e))}).join(' ')+']'}).join(' ')+'] >>';
- objs[root-1]='<< /Type /StructTreeRoot /K '+ref(idx(D.doc))+' /ParentTree '+ref(ptree)+' /ParentTreeNextKey '+D.pages.length+' >>';
+ objs[ptree-1]='<< /Nums ['+D.pages.map(function(p,i){return i+' ['+p.mcid.map(function(e){return ref(idx(e))}).join(' ')+']'}).concat(ties).join(' ')+'] >>';
+ objs[root-1]='<< /Type /StructTreeRoot /K '+ref(idx(D.doc))+' /ParentTree '+ref(ptree)+' /ParentTreeNextKey '+(D.pages.length+ties.length)+' >>';
  objs[pagesN-1]='<< /Type /Pages /Kids ['+pageN.map(ref).join(' ')+'] /Count '+pageN.length+' >>';
  var esc=function(s){return String(s).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})};
  var xmp='<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:pdf="http://ns.adobe.com/pdf/1.3/" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">'+
@@ -166,17 +177,13 @@ function pdfWrite(pk,D){var objs=[],add=function(v){objs.push(v);return objs.len
  objs[info-1]='<< /Title '+pdfHex16(D.title)+' /Producer (ThoughtKnot) >>';
  objs[cat-1]='<< /Type /Catalog /Pages '+ref(pagesN)+' /StructTreeRoot '+ref(root)+' /MarkInfo << /Marked true >> /Lang '+pdfHex16(D.lang)+' /ViewerPreferences << /DisplayDocTitle true >> /Metadata '+ref(meta)+' >>';
  return Promise.all(streams.map(function(s){return (s.raw?Promise.resolve(null):pdfDeflate(s.bytes)).then(function(z){objs[s.n-1]={dict:(s.dict?s.dict+' ':'')+(z?'/Filter /FlateDecode':''),bytes:z||s.bytes}})})).then(function(){
-  var parts=[pdfAscii('%PDF-1.7\n%\u00e2\u00e3\u00cf\u00d3\n')],len=parts[0].length,off=[];
-  objs.forEach(function(o,i){off.push(len);var head,body=null;if(typeof o==='string')head=(i+1)+' 0 obj\n'+o+'\nendobj\n';else{head=(i+1)+' 0 obj\n<< '+o.dict+' /Length '+o.bytes.length+' >>\nstream\n';body=o.bytes}
-   var hb=pdfAscii(head);parts.push(hb);len+=hb.length;if(body){var tail=pdfAscii('\nendstream\nendobj\n');parts.push(body,tail);len+=body.length+tail.length}});
-  var xref='xref\n0 '+(objs.length+1)+'\n0000000000 65535 f \n'+off.map(function(o){return ('000000000'+o).slice(-10)+' 00000 n \n'}).join('')+'trailer\n<< /Size '+(objs.length+1)+' /Root '+ref(cat)+' /Info '+ref(info)+' >>\nstartxref\n'+len+'\n%%EOF\n';
-  parts.push(pdfAscii(xref));var all=new Uint8Array(parts.reduce(function(s,p){return s+p.length},0)),at=0;parts.forEach(function(p){all.set(p,at);at+=p.length});return all})}
+  return pdfBytes('1.7',objs,'/Root '+ref(cat)+' /Info '+ref(info))})}
 /* ---------- the export: the tagged PDF when the files beside the page load, the basic one if not. */
 function pdfFontsFor(pk,B){var keys={};var walk=function(t,b){var P=pdfChars(pk,[{t:t,b:b}]);P.props.forEach(function(p){keys[pdfKey(pk,p.f,p.b)]=1})};
  keys[pdfKey(pk,pk.man.fonts[0].id,false)]=1;keys[pdfKey(pk,pk.man.fonts[0].id,true)]=1;
  B.forEach(function(b){if(b.h)walk(b.text,true);if(b.p!=null)walk(b.p);if(b.ul)b.ul.forEach(function(x){walk(x)});if(b.table){b.table.head.forEach(function(x){walk(x,true)});b.table.rows.forEach(function(r){r.forEach(function(x){walk(x)})})}});return Object.keys(keys)}
-var pdfFileW=officeFile;
-officeFile=function(scope,fmt){if(fmt!=='pdf')return pdfFileW.apply(this,arguments);var self=this,args=arguments,B=xBlocks(scope),name=xName(scope);
+var pdfFileW=officeOf;
+officeOf=function(B,name,fmt){if(fmt!=='pdf')return pdfFileW.apply(this,arguments);var self=this,args=arguments;
  return pdfLoad().then(function(pk){var B2=ocPrep(B,false);return pdfNeed(pk,pdfFontsFor(pk,B2)).then(function(){return toPdfTagged(pk,B,name)})}).then(function(data){var m=data.missing;
   return {name:name+'.pdf',data:data,missing:m,tagged:true,note:m?m+' character'+(m===1?'':'s')+' no font here covers (such as emoji) show as "?"; screen readers still read them.':''}},
   function(){var f=pdfFileW.apply(self,args);f.note='The fonts for the accessible PDF did not load, so this is the basic PDF.'+(f.note?' '+f.note:'');return f})};

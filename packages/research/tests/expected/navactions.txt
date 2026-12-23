@@ -9,6 +9,7 @@ copy has its own board 1 true A note Alpha board
 no drop on itself Gamma, Alpha, Beta [Alpha (copy)]
 Alt+Down Alpha, Gamma, Beta [Alpha (copy)]
 cut and paste Alpha [Gamma], Beta [Alpha (copy)]
+the row in use after the list is drawn again p:p1
 Ctrl+Z Alpha, Gamma, Beta [Alpha (copy)]
 page row menu Open | Rename…  (F2) | New subpage | Derive a note… | Cut  (Ctrl+X) | Copy  (Ctrl+C) | Duplicate  (Ctrl+D) | Methods for this page… | Move to… | Copy to… | Move up  (Alt+↑) | Move down  (Alt+↓) | Save as template…
 cross-workspace preview This moves 2 pages, 1 container, 1 canvas note or link out of "Test topic". Notes shown on these canvases leave this workspace's Master data too. Undo puts everything back.

@@ -1,0 +1,97 @@
+Word, numbered
+  Pictures
+  Test topic
+  Plan
+  No items.
+  Notes
+  •	A note with a picture and a sketch
+  picture Harbour PNG at cx="5727700" cy="2863850"
+  picture A sketch PNG at cx="5727700" cy="2863850"
+  •	Read https://example.org/tides_(2024). Then (see http://example.com/a b).
+    link https://example.org/tides_(2024) to https://example.org/tides_(2024) outside
+    link http://example.com/a to http://example.com/a outside
+  •	A note with parts
+  •	The part
+  picture Lighthouse PNG at cx="5727700" cy="2863850"
+  picture The &quot;sea&quot; &amp; sky PNG at cx="5727700" cy="2863850"
+  Picture: On a website
+  Later
+  Name
+  Kind
+  Status
+  Owner, version, date
+  Tide tables (TT) [1]
+    link Tide tables (TT) to https://example.org/tide%20tables?a=1&amp;b=(2) outside
+  document
+  official
+  No link
+  document
+  not checked
+  References
+  •	[1] “example.org,” [Online]. Available: https://example.org/tide%20tables?a=1&amp;b=(2)
+    link https://example.org/tide%20tables?a=1&amp;b=(2) to https://example.org/tide%20tables?a=1&amp;b=(2) outside
+  1 note from Obsidian left out: not cleared for sharing.
+  parts that are not XML: 0
+Word, footnotes
+  Pictures
+  Test topic
+  Plan
+  No items.
+  Notes
+  •	A note with a picture and a sketch
+  picture Harbour PNG at cx="5727700" cy="2863850"
+  picture A sketch PNG at cx="5727700" cy="2863850"
+  •	Read https://example.org/tides_(2024). Then (see http://example.com/a b).
+    link https://example.org/tides_(2024) to https://example.org/tides_(2024) outside
+    link http://example.com/a to http://example.com/a outside
+  •	A note with parts
+  •	The part
+  picture Lighthouse PNG at cx="5727700" cy="2863850"
+  picture The &quot;sea&quot; &amp; sky PNG at cx="5727700" cy="2863850"
+  Picture: On a website
+  Later
+  Name
+  Kind
+  Status
+  Owner, version, date
+  Tide tables (TT)
+    link Tide tables (TT) to https://example.org/tide%20tables?a=1&amp;b=(2) outside
+  document
+  official
+  No link
+  document
+  not checked
+  References
+  •	“example.org,” [Online]. Available: https://example.org/tide%20tables?a=1&amp;b=(2)
+    link https://example.org/tide%20tables?a=1&amp;b=(2) to https://example.org/tide%20tables?a=1&amp;b=(2) outside
+  1 note from Obsidian left out: not cleared for sharing.
+  parts that are not XML: 0
+links in the footnotes [ 'https://example.org/tide%20tables?a=1&amp;b=(2)' ]
+PDF, basic tagged false
+  picture 1600x800 whole middle [ 0, 128, 128 ]
+  picture 1600x800 whole middle [ 255, 255, 255 ]
+  picture 1600x800 whole middle [ 255, 165, 0 ]
+  picture 1600x800 whole middle [ 0, 0, 128 ]
+  pictures drawn 4
+  link https://example.org/tides_\(2024\) on the page
+  link http://example.com/a on the page
+  link https://example.org/tide%20tables?a=1&b=\(2\) on the page
+  link https://example.org/tide%20tables?a=1&b=\(2\) on the page
+  every link belongs to a page true
+  nothing from a vault true
+PDF, filepics tagged true
+  picture 1600x800 whole middle [ 0, 128, 128 ]
+  picture 1600x800 whole middle [ 255, 255, 255 ]
+  picture 1600x800 whole middle [ 255, 165, 0 ]
+  picture 1600x800 whole middle [ 0, 0, 128 ]
+  pictures drawn 4
+  link https://example.org/tides_\(2024\) on the page
+  link http://example.com/a on the page
+  link https://example.org/tide%20tables?a=1&b=\(2\) on the page
+  link https://example.org/tide%20tables?a=1&b=\(2\) on the page
+  every link belongs to a page true
+  nothing from a vault true
+pictures described [ 'Harbour', 'A sketch', 'Lighthouse', 'The "sea" & sky' ]
+each link is a Link that a screen reader finds, and the way back is there true
+marked content opens and closes in pairs true
+errors none

@@ -1,0 +1,9 @@
+- a page's pictures and sketches are in its Word and PDF files, after the note that holds each one
+- each picture keeps its shape, is not blank and has its description, also for a screen reader
+- a web address in the text, the references and the footnotes is a link
+- the name of an item with a page on the web is a link
+- a bracket or a full stop after an address is not part of the link
+- an address that is not on the web is no link
+- the tagged PDF ties each link to its place on the page, and the basic PDF has the same pictures and links
+- a picture from a website not allowed yet stays as its name
+- a picture from an Obsidian vault is in neither file

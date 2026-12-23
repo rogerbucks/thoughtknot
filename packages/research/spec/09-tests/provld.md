@@ -1,0 +1,5 @@
+- linked data gives each thing, link and source its own address, with titles, dates and trust labels
+- each change and sign-off is an activity with its time, who did it, and what it used
+- only an official link is also a plain fact
+- people have numbers, never names or account ids, and no old value is in the file
+- an Obsidian item that is not cleared stays out, with its link, its source and its address

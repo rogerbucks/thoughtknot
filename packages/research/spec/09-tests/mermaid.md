@@ -1,0 +1,5 @@
+- the Export dialog offers the diagrams that have something to show, for a page, a workspace and a selection
+- quotation marks, brackets, code and new lines in names stay words, never Mermaid code
+- items and relationships carry their trust label, and groups and sections are frames
+- the saved file is Markdown with one Mermaid block
+- an item from Obsidian that is not cleared is in no diagram, and the file says that one was left out

@@ -1,5 +1,6 @@
-file Security words.ttl
-toast Saved Security words.ttl: 3 concepts, 1 private held back.
+file Security words SKOS.zip
+toast Saved Security words SKOS.zip: 3 concepts, 1 private held back.
+in it Security words.ttl
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix owl: <http://www.w3.org/2002/07/owl#> .
