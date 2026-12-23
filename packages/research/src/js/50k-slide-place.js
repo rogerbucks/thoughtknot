@@ -152,7 +152,7 @@ function sptFind(spots, box, screen, part, parts) {
 /* ---------- drawing ---------- */
 /* the size of the letters before a person changed it, as the styles set it */
 function sptEm(node) {
-  if (/^H\d$/.test(node.nodeName) && node.nodeName !== 'H4') return node.parentNode.matches('.slide') ? 1.75 : 1.1;
+  if (/^H\d$/.test(node.nodeName) && node.nodeName !== 'H4') return node.parentNode.matches('.slide') ? +node.parentNode.getAttribute('data-em') || 1.75 : 1.1;
   return SPT.ems[node.nodeName] || 1;
 }
 /* Puts a thing at its place. A hidden copy keeps its gap. (ox, oy) is where the box it sits in was placed. */
@@ -194,7 +194,7 @@ function sptApply(face, sl, screen) {
   face.sptScreen = screen;
   face.sptBoxes.forEach(function (box) {
     box.parts = sptParts(box);
-    var spots = sptSpots(box.page, box.id);
+    var spots = sl.fresh ? [] : sptSpots(box.page, box.id);
     if (spots.length) sptLay(box, spots, screen);
   });
   return face;
@@ -229,7 +229,7 @@ function sptSave(pid, id, spots, msg) {
 /* everything on one slide goes back to where the flow puts it, in one change */
 function sptClear(sl, screen) {
   var ops = [];
-  sptPlaced(sl, screen).forEach(function (x) {
+  sptPlaced(sl, screen, sptSpots).forEach(function (x) {
     ops = ops.concat(slidePutOps(x.page, x.id, { spots: x.left }));
     delete SPT.live[x.page + '/' + x.id];
   });
@@ -243,14 +243,14 @@ function sptClear(sl, screen) {
     .then(render)
     .catch(handleErr);
 }
-/* the elements of a slide with something placed on it, and what stays when that is cleared */
-function sptPlaced(sl, screen) {
+/* the elements of a slide with something set on it, such as a place, and what stays when that is cleared */
+function sptPlaced(sl, screen, read) {
   var seen = {},
     out = [];
   sl.pieces.forEach(function (p) {
     if (seen[p.id]) return;
     seen[p.id] = 1;
-    var all = sptSpots(p.page, p.id),
+    var all = read(p.page, p.id),
       left = all.filter(function (q) {
         return q.s !== screen || q.n !== sl.nth[p.id];
       });

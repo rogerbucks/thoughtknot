@@ -34,7 +34,12 @@ function slideBtn(text, key, fn, more) {
   );
 }
 function slideFace(sl, set, attrs) {
-  var face = h('div', Object.assign({ class: 'slide sld-' + set.screen }, attrs || {}), sldFace(sl, set.screen));
+  var face = h('div', Object.assign({ class: sllClass(sl, set.screen) }, attrs || {}), sldFace(sl, set.screen));
+  if (sl.look) sllDress(face, sl, set.screen, sl.look);
+  if (face.sllDraw)
+    requestAnimationFrame(function () {
+      if (face.isConnected) face.sllDraw();
+    });
   return sptApply(face, sl, set.screen);
 }
 /* the slide keeps its own size and is drawn smaller or larger to fit its frame */
@@ -185,20 +190,31 @@ function slideKeys(pid, at, n) {
       Home: 0,
       End: n - 1,
     }[e.key];
+    if (SLV.show === pid && (to === at + 1 || to === at - 1 || e.key === 'Enter')) {
+      e.preventDefault();
+      return to < at ? shwBack(pid) : shwNext(pid);
+    }
     if (SLV.show !== pid && sptKeys(e.currentTarget, e)) return;
     if (to == null) return;
     e.preventDefault();
-    if (to >= 0 && to < n) slideGo(pid, to, true);
+    if (to < 0 || to >= n) return;
+    if (SLV.show === pid) shwTo(pid, to);
+    else slideGo(pid, to, true);
   };
 }
 /* the whole screen: the browser's own full screen where it is allowed, else the slide covers the app */
 function slideShow(pid) {
   sptFlush();
+  shwStart();
   SLV.show = pid;
   sptPick(null);
   var root = document.documentElement;
   if (pid && root.requestFullscreen) root.requestFullscreen().catch(function () {});
   if (!pid && document.fullscreenElement) document.exitFullscreen().catch(function () {});
+  if (pid) {
+    shwDraw();
+    return shwEnter();
+  }
   render();
   var at = document.querySelector('.slide[tabindex]');
   if (at) at.focus({ preventScroll: true });
@@ -216,7 +232,7 @@ document.addEventListener(
 document.addEventListener('fullscreenchange', function () {
   if (!document.fullscreenElement && SLV.show) slideShow('');
 });
-/* the large slide: a press picks what it holds; while it fills the screen, a press moves on */
+/* the large slide: a press picks what it holds; while presenting, a press moves on */
 function slideBig(pg, deck, at) {
   var sl = deck.slides[at],
     n = deck.slides.length,
@@ -231,15 +247,21 @@ function slideBig(pg, deck, at) {
     onkeydown: slideKeys(pg.id, at, n),
     onclick: function (e) {
       if (show) {
-        var b = face.getBoundingClientRect(),
-          to = e.clientX < b.left + b.width / 3 ? at - 1 : at + 1;
-        if (to >= 0 && to < n) slideGo(pg.id, to, true);
-        return;
+        var b = face.getBoundingClientRect();
+        return e.clientX < b.left + b.width / 3 ? shwBack(pg.id) : shwNext(pg.id);
       }
       sptPress(face, e);
     },
   });
-  if (!show) sptBind(face, deck);
+  if (show) {
+    SHW.end = n;
+    SHW.go = motGoes(pg.all ? sl.pg.id : pg.id);
+    shwHold(face, sl);
+  }
+  else {
+    sptBind(face, deck);
+    motBadges(face, sl);
+  }
   return slideFrame(face, deck.set, 'big');
 }
 /* the deck's shape and split, Claude's suggestion, and full screen */
@@ -280,7 +302,7 @@ function slideBar(pg, set, ask) {
       : null,
     h('span', { class: 'sp' }),
     ask.button,
-    slideBtn('Full screen', 'full', function () {
+    slideBtn('Present', 'full', function () {
       slideShow(pg.id);
     }),
   );
@@ -296,14 +318,8 @@ function slidesView(pg) {
   if (show) {
     root.append(
       stage,
-      h('button', {
-        type: 'button',
-        class: 'btn small sld-end',
-        text: 'End',
-        onclick: function () {
-          slideShow('');
-        },
-      }),
+      shwControls(),
+      h('div', { class: 'sr-only', 'aria-live': 'polite' }),
     );
     return root;
   }
@@ -337,9 +353,11 @@ function slidesView(pg) {
         },
         { disabled: at === n - 1 },
       ),
+      sltButtons(deck, deck.slides[at]),
       slideActs(deck, deck.slides[at], at),
     ),
     phone ? '' : place,
+    sltTray(pg, deck, deck.slides[at]) || '',
     slideStrip(pg, deck, at),
   );
   if (uiPhone()) root.append(bar);
