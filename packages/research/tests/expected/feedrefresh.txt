@@ -1,0 +1,11 @@
+first Alpha (First words for alpha., not checked) | Beta (First words for beta., not checked) | Delta (Said 1 times., not checked) | Gamma (First words for gamma., not checked)
+automatic Off, Off
+off: asked Claude 1 things 4
+on Alpha (First words for alpha., official) | Beta (New words for beta., not checked) | Delta (Said 1 times., not checked) | Epsilon (First words for epsilon., not checked) | Zeta (Said 2 times., not checked)
+says 1 new, 1 changed. 1 differs at the source. Press Refresh to take the new words. | 1 new, 0 changed. 1 differs at the source. Press Refresh to take the new words.
+too soon: asked again 0
+no news: asked 1 data unchanged true
+undone stays away true
+refresh Alpha (New words for alpha., not checked) | Beta (New words for beta., not checked) | Delta (Said 1 times., not checked) | Epsilon (First words for epsilon., not checked) | Eta (First words for eta., not checked) | Gamma (First words for gamma., not checked) | Zeta (Said 2 times., not checked)
+no access Choose folder and import
+no page errors.

@@ -91,6 +91,7 @@ function wfStep(rows, s, x, y, lanes, li) {
       role: 'button',
       'data-id': s.ref.id,
       'data-actor': s.actor || '',
+      'data-status': s.status || '',
       'aria-label':
         s.title +
         ', done by ' +
@@ -221,7 +222,15 @@ function wfPicture(rows, g, rk, lanes) {
         ' ' +
         b.y
       : 'M' + x1 + ' ' + y1 + ' C' + (x1 + 30) + ' ' + y1 + ' ' + (x2 - 30) + ' ' + y2 + ' ' + x2 + ' ' + y2;
-    svg.append(svgEl('path', { d: d, class: 'wf-link' + (loop ? ' loop' : ''), 'marker-end': 'url(#wfArrow)' }));
+    svg.append(
+      svgEl('path', {
+        d: d,
+        class: 'wf-link' + (loop ? ' loop' : ''),
+        'marker-end': 'url(#wfArrow)',
+        'data-from': l.from.ref.id,
+        'data-to': l.to.ref.id,
+      }),
+    );
   });
   g.steps.forEach(function (s) {
     var p = at[s.ref.id];

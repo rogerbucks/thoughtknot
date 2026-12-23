@@ -23,7 +23,7 @@ All records carry `topic` (workspace id), `createdAt` and `updatedAt` (epoch ms)
 | outputs | audience (id), name, text, why, builtFrom {items {id: updatedAt}, rels {id: updatedAt}}, audSig (the audience settings it was written for), builtAt, by, publishable |
 | decisions | topic, question, options [{text, pros, cons}], status (open, decided, superseded), choice, why, decidedBy, decidedAt, by (you or claude), supersededBy |
 | feedback | topic, target {type (item, rel or output), id}, targetVer (the target's updatedAt when given), reviewer (panel id), kind (agree, disagree, unclear, missing, wrong), text, at |
-| feeds | topic, name, type (obsidian, web, connector), kind (default kind for what it brings in), filters {folders, exclude, tags, words}, config {urls, ask, server, tool, args}, refresh (manual, daily, weekly), lastRun, lastResult |
+| feeds | topic, name, type (obsidian, web, connector), kind (default kind for what it brings in), filters {folders, exclude, tags, words}, config {urls, ask, server, tool, args, seen (fingerprint of the connector's last answer)}, got (the addresses it has brought in, so a deleted one stays away), refresh (manual, daily, weekly), lastRun, lastResult |
 | captures | text (the words as captured, never changed), via (voice, typed, chat, claude-app), by, uid, state (new, working, done, failed, undone, reviewed), plan (to-do id), lease {uid, tab, t}, title, summary, other (better-fitting workspace), made [{c (collection), id, at (updatedAt when saved)}], skipped [text], err, doneAt, reviewedAt, undoneAt. Records a breakdown makes carry `cap` (capture id) and `by: claude`; its to-dos carry `capture`, `at` (the capture) and, for Review, `also` [page anchors] |
 | presence | per user: topic, view, at |
 
@@ -49,7 +49,9 @@ Multi-record changes: a data-source run (its items, sources, links and the sourc
 
 Vault sync: an item written to an Obsidian vault has `vault` {path, hash, base (the synced fields), at, readAt, clash {field: the vault's value}}. An item with content from Obsidian has `obsidian` {at, fields, shareOk {by, at} once the owner clears it for sharing} (see 19).
 
-Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
+Imported records: an item or source brought in by a data source has `fromFeed` (feed id) and `ext` {feed, ref (its address in the source app, such as an obsidian:// link), hash, at, rev (the record's `rev` when it came in)}. Running a source again updates a record only when its hash changed and never changes trust status: everything arrives as not checked.
+
+The user setting `feedAuto` {feed id: minutes} says which sources refresh by themselves for that person.
 
 Topic additions: `panel` [{id, name, audience}] is the reviewer panel. Per person, user settings may hold `sendTargets` [{id, name, server, tool, args}], the apps that Export can send to.
 

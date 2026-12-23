@@ -1,0 +1,5 @@
+done lit s1, dot, lit s2 | said Now Done.
+doing lit s2 | said Now Doing.
+new name nothing
+reduced nothing | said Now Done.
+no page errors.
