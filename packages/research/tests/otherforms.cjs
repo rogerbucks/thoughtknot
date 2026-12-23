@@ -1,4 +1,4 @@
-// spec/36 other forms of one note. A picture's alt text, its findings and a note's translation list in one shape.
+// spec/36 other forms of one note. A picture's alt text and findings, a drawing's name and a translation list alike.
 // Each says its trust status, who made it, and whether the original changed since. Search reads a picture's words.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
@@ -37,6 +37,15 @@ const fs = require('fs');
           objects: { status: 'official', by: 'claude', at: 2 },
         },
       },
+      dr: {
+        topic: 't1',
+        type: 'ink',
+        container: 'main',
+        ig: 'dr',
+        nm: 'Floor plan',
+        pts: [10, 300, 80, 360],
+        by: 'you',
+      },
       hi: {
         ...at,
         type: 'note',
@@ -61,6 +70,7 @@ const fs = require('fs');
     );
   console.log('picture\n' + (await show('sign')));
   console.log('note\n' + (await show('hi')));
+  console.log('drawing\n' + (await show('dr')));
   const find = (q) =>
     p.evaluate(
       (q) =>

@@ -1,4 +1,5 @@
 - a picture lists its alt text and each finding, with status, who made it, and out of date when the picture changed
 - a note lists its translation, out of date when its words changed
+- a drawing lists the name Claude gave it, not checked
 - search finds a picture by the words read from it and by its alt text
 - no page errors.

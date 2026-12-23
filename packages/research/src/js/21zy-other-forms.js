@@ -22,8 +22,8 @@ function formsOf(id) {
     });
   };
   if (e.type === 'image') {
-    /* alt text is typed by a person: it is their own link to the picture */
-    add('Alt text', e.alt, 'my link', 'you', e.updatedAt || e.createdAt);
+    /* alt text is typed by a person: their own link to the picture. No field says when it was written, so no time. */
+    add('Alt text', e.alt, 'my link', 'you', 0);
     var print = typeof iaPrint === 'function' ? iaPrint(e) : '';
     (typeof IA === 'object' ? IA.keys : []).forEach(function (k) {
       var v = e.props && e.props[k],
@@ -32,7 +32,7 @@ function formsOf(id) {
       add(IA.names[k], typeof v === 'string' ? v : JSON.stringify(v), i.status, i.by, i.at, i.pic && i.pic !== print);
     });
   }
-  if (e.type === 'ink' && e.nm) add('Drawing name', e.nm, 'not checked', 'claude', e.updatedAt || e.createdAt);
+  if (e.type === 'ink' && e.nm) add('Drawing name', e.nm, 'not checked', 'claude', 0);
   Object.keys(e.tr || {}).forEach(function (code) {
     var t = e.tr[code];
     add(
