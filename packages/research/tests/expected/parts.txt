@@ -10,9 +10,9 @@ itself refused: A note cannot be a part of itself.
 inside its own part refused: A note cannot be inside its own part.
 other workspace refused: A part must be in the same workspace as its parent.
 no parent refused: A part needs a parent note or item that exists.
-too deep refused: Parts go at most 4 levels deep.
-split parent d1<pn1 d2<d1 pn1<pr2 pr2
-split part alone d1 d2<d1
+deeper than four saved
+split parent d1<pn1 d2<d1 d3<d2 pn1<pr2 pr2
+split part alone d1 d2<d1 d3<d2
 confirm pt1:official pr1:not checked pr2:not checked
 deleted all gone
 undone
@@ -21,6 +21,7 @@ pt1
     pn1
       d1
         d2
+          d3
   pr1
   new
 errors none
