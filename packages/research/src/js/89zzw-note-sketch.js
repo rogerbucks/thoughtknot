@@ -277,7 +277,7 @@ function skRubStart(w) {
       ring.setAttribute('cy', z.y);
       list.forEach(function (x) {
         var l = left[x.i] || [inkPts({ pts: x.p })],
-          far = r + x.w / 2,
+          far = r + (x.w * (x.h ? 1 : inkBroad(x.tip))) / 2,
           hit = l.some(function (ps) {
             return ps.some(function (p, i) {
               return inkSegDist(a, z, p, ps[i + 1] || p) <= far;

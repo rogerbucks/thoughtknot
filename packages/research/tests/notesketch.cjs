@@ -73,6 +73,58 @@
   await press(p, 'Undo the last stroke');
   console.log('undone:', await sketch(p));
 
+  // ---------- a broad brush is rubbed at its edge ----------
+  const before = await p.evaluate(() => {
+    const n = __store.boardels.a,
+      old = n.body;
+    n.body = old.map((x) =>
+      x.t === 'sketch' ? { ...x, s: x.s.map((k, i) => (i ? k : { ...k, tip: 'chalk', w: 90 })) } : x,
+    );
+    n.rev = (n.rev || 0) + 1;
+    __emit('boardels');
+    return old;
+  });
+  await settle(p);
+  await press(p, 'Eraser');
+  /* just out of reach of a plain line of that width, and well on the chalk */
+  const spot = await p.evaluate(() => {
+    const r = document.querySelector('#tkFace path.ink.chalk').getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: r.height };
+  });
+  await p.mouse.move(spot.x, spot.y - 60);
+  await p.mouse.down();
+  const reach = await p.evaluate(() => document.querySelector('.inkrub').getBoundingClientRect().width / 2);
+  await p.mouse.up();
+  await settle(p);
+  const y = spot.y - reach - spot.h * 0.35;
+  await p.mouse.move(spot.x - 1, y);
+  await p.mouse.down();
+  await p.mouse.move(spot.x + 1, y);
+  await p.mouse.up();
+  await settle(p);
+  console.log('chalk, rubbed at its edge:', await sketch(p));
+  /* the rub put the drawing together again: half the width of chalk is 1.2 times the width that is kept */
+  console.log(
+    'all of the chalk is inside its drawing:',
+    await p.evaluate(() =>
+      __store.boardels.a.body
+        .filter((x) => x.t === 'sketch' && x.on)
+        .every((b) =>
+          b.s
+            .filter((k) => k.tip === 'chalk')
+            .every((k) => k.p.every((v, i) => v >= 1.2 * k.w - 1 && v <= (i % 2 ? 1000 * b.h : 1000) - 1.2 * k.w + 1)),
+        ),
+    ),
+    await p.evaluate(() => JSON.stringify(__store.boardels.a.body).split('"chalk"').length - 1),
+  );
+  await p.evaluate((old) => {
+    const n = __store.boardels.a;
+    n.body = old;
+    n.rev += 1;
+    __emit('boardels');
+  }, before);
+  await settle(p);
+
   // ---------- someone else draws meanwhile ----------
   await press(p, 'Pen');
   await p.evaluate(() => {

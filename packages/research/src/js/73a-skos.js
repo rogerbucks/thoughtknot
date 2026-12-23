@@ -36,7 +36,8 @@ function skosOf(vid){var vt=vocabById(vid);if(!vt)throw new Error('No such vocab
  return {text:L.join('\n'),count:cs.length,held:held.length,name:String(vt.name).replace(/[^\w .-]+/g,' ').trim().slice(0,80)||'vocabulary'}}
 function skosSave(vid){var x=skosOf(vid),C=window.claude;return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){
  if(!D||!D.save){xCopyBox(x.text,'Saving files is not available here. Copy this instead.');return}
- return D.save({filename:x.name+'.ttl',data:x.text}).then(function(){toast('Saved '+x.name+'.ttl: '+x.count+' concept'+(x.count===1?'':'s')+(x.held?', '+x.held+' private held back':'')+'.')},function(e){if(e&&e.code==='declined')return;xCopyBox(x.text,'Saving did not work. Copy this instead.')})})}
+ /* the platform saves no .ttl file, so it goes in a zip, as the reference files do */
+ return D.save({filename:x.name+' SKOS.zip',data:vtZip([{path:x.name+'.ttl',text:x.text}])}).then(function(){toast('Saved '+x.name+' SKOS.zip: '+x.count+' concept'+(x.count===1?'':'s')+(x.held?', '+x.held+' private held back':'')+'.')},function(e){if(e&&e.code==='declined')return;xCopyBox(x.text,'Saving did not work. Copy this instead.')})})}
 /* the Library offers SKOS for each vocabulary through its own picker */
 function skosPanel(){var vs=vocabList();if(!vs.length){modal('SKOS export',h('p',{class:'empty',text:'No vocabularies yet.'}));return}
  var sel=h('select',{id:'sk_v','aria-label':'Vocabulary'},vs.map(function(t){var o=h('option',{value:t.id,text:t.name});if(T&&t.id===T.id)o.selected=true;return o}));

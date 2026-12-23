@@ -3,3 +3,5 @@
 - A stroke drawn while the note listens keeps the time
 - The sketch shows in the Document view and goes along with a copy of the note
 - The same with a finger on a phone, where Done lets the note scroll again
+- The eraser takes a broad brush at its edge, where it shows
+- A drawing has room for the full width of a broad brush

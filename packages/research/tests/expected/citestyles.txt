@@ -1,0 +1,160 @@
+== IEEE, numbered [1]
+| Two authors [1]
+| Four authors [2]
+| Twin one [3]
+| Twin two [4]
+| No date [5]
+## References
+- [1] A. J. Smith and S. Jones, “Tides and harbours,” Harbour Press, 2024. [Online]. Available: https://doi.org/10.1000/tide.1 (accessed 2025-01-03)
+- [2] A. Okafor, B. Lind, C. Marsh, and D. Ito, “What the moon does?,” 2023. [Online]. Available: https://example.org/team
+- [3] K. Reed, “Waves, part two,” Reed, Kim, 2022. [Online]. Available: https://example.org/twin1
+- [4] K. Reed, “Waves, part one,” 2022. [Online]. Available: https://example.org/twin2
+- [5] “A page with no date,” [Online]. Available: https://example.org/bare (accessed 2025-06-09)
+1 item from Obsidian left out: not cleared for sharing.
+== Vancouver, numbered (1)
+| Two authors (1)
+| Four authors (2)
+| Twin one (3)
+| Twin two (4)
+| No date (5)
+## References
+- 1. Smith AJ, Jones S. Tides and harbours [Internet]. Harbour Press; 2024 Feb 26 [cited 2025 Jan 3]. Available from: https://doi.org/10.1000/tide.1
+- 2. Okafor A, Lind B, Marsh C, Ito D. What the moon does? [Internet]. 2023. Available from: https://example.org/team
+- 3. Reed K. Waves, part two [Internet]. 2022 Sep. Available from: https://example.org/twin1
+- 4. Reed K. Waves, part one [Internet]. 2022 May 1. Available from: https://example.org/twin2
+- 5. A page with no date [Internet]. [date unknown] [cited 2025 Jun 9]. Available from: https://example.org/bare
+1 item from Obsidian left out: not cleared for sharing.
+== APA 7 (Smith & Jones, 2024)
+| Two authors (Smith & Jones, 2024)
+| Four authors (Okafor et al., 2023)
+| Twin one (Reed, 2022b)
+| Twin two (Reed, 2022a)
+| No date (“A page with no date”, n.d.)
+## References
+- A page with no date. (n.d.). https://example.org/bare
+- Okafor, A., Lind, B., Marsh, C., & Ito, D. (2023). What the moon does? https://example.org/team
+- Reed, K. (2022a). Waves, part one. https://example.org/twin2
+- Reed, K. (2022b). Waves, part two. Reed, Kim. https://example.org/twin1
+- Smith, A. J., & Jones, S. (2024). Tides and harbours. Harbour Press. https://doi.org/10.1000/tide.1
+1 item from Obsidian left out: not cleared for sharing.
+== Harvard (Smith and Jones, 2024)
+| Two authors (Smith and Jones, 2024)
+| Four authors (Okafor et al., 2023)
+| Twin one (Reed, 2022b)
+| Twin two (Reed, 2022a)
+| No date (A page with no date, no date)
+## References
+- A page with no date (no date). Available at: https://example.org/bare (Accessed: 9 June 2025).
+- Okafor, A., Lind, B., Marsh, C. and Ito, D. (2023) What the moon does? Available at: https://example.org/team.
+- Reed, K. (2022a) Waves, part one. Available at: https://example.org/twin2.
+- Reed, K. (2022b) Waves, part two. Available at: https://example.org/twin1.
+- Smith, A.J. and Jones, S. (2024) Tides and harbours. Harbour Press. Available at: https://doi.org/10.1000/tide.1 (Accessed: 3 January 2025).
+1 item from Obsidian left out: not cleared for sharing.
+== Chicago author-date (Smith and Jones 2024)
+| Two authors (Smith and Jones 2024)
+| Four authors (Okafor et al. 2023)
+| Twin one (Reed 2022b)
+| Twin two (Reed 2022a)
+| No date (“A page with no date” n.d.)
+## References
+- “A page with no date.” n.d. Accessed June 9, 2025. https://example.org/bare.
+- Okafor, Ada, Bo Lind, Cy Marsh, and Dai Ito. 2023. “What the moon does?” https://example.org/team.
+- Reed, Kim. 2022a. “Waves, part one.” https://example.org/twin2.
+- Reed, Kim. 2022b. “Waves, part two.” https://example.org/twin1.
+- Smith, Alex J., and Sam Jones. 2024. “Tides and harbours.” Harbour Press. https://doi.org/10.1000/tide.1.
+1 item from Obsidian left out: not cleared for sharing.
+== MLA 9 (Smith and Jones)
+| Two authors (Smith and Jones)
+| Four authors (Okafor et al.)
+| Twin one (Reed, “Waves, part two”)
+| Twin two (Reed, “Waves, part one”)
+| No date (“A page with no date”)
+## References
+- “A page with no date.” https://example.org/bare. Accessed 9 June 2025.
+- Okafor, Ada, et al. “What the moon does?” 2023, https://example.org/team.
+- Reed, Kim. “Waves, part one.” 1 May 2022, https://example.org/twin2.
+- Reed, Kim. “Waves, part two.” Sept. 2022, https://example.org/twin1.
+- Smith, Alex J., and Sam Jones. “Tides and harbours.” Harbour Press, 26 Feb. 2024, https://doi.org/10.1000/tide.1. Accessed 3 Jan. 2025.
+1 item from Obsidian left out: not cleared for sharing.
+== IEEE footnotes
+| Two authors[^1]
+| Four authors[^2]
+| Twin one[^3]
+| Twin two[^4]
+| No date[^5]
+## References
+- “A page with no date,” [Online]. Available: https://example.org/bare (accessed 2025-06-09)
+- A. J. Smith and S. Jones, “Tides and harbours,” Harbour Press, 2024. [Online]. Available: https://doi.org/10.1000/tide.1 (accessed 2025-01-03)
+- A. Okafor, B. Lind, C. Marsh, and D. Ito, “What the moon does?,” 2023. [Online]. Available: https://example.org/team
+- K. Reed, “Waves, part one,” 2022. [Online]. Available: https://example.org/twin2
+- K. Reed, “Waves, part two,” Reed, Kim, 2022. [Online]. Available: https://example.org/twin1
+1 item from Obsidian left out: not cleared for sharing.
+[^1]: A. J. Smith and S. Jones, “Tides and harbours,” Harbour Press, 2024. [Online]. Available: https://doi.org/10.1000/tide.1 (accessed 2025-01-03)
+[^2]: A. Okafor, B. Lind, C. Marsh, and D. Ito, “What the moon does?,” 2023. [Online]. Available: https://example.org/team
+[^3]: K. Reed, “Waves, part two,” Reed, Kim, 2022. [Online]. Available: https://example.org/twin1
+[^4]: K. Reed, “Waves, part one,” 2022. [Online]. Available: https://example.org/twin2
+[^5]: “A page with no date,” [Online]. Available: https://example.org/bare (accessed 2025-06-09)
+== Chicago footnotes
+| Two authors[^1]
+| Four authors[^2]
+| Twin one[^3]
+| Twin two[^4]
+| No date[^5]
+## References
+- “A page with no date.” Accessed June 9, 2025. https://example.org/bare.
+- Okafor, Ada, Bo Lind, Cy Marsh, and Dai Ito. “What the moon does?” 2023. https://example.org/team.
+- Reed, Kim. “Waves, part one.” May 1, 2022. https://example.org/twin2.
+- Reed, Kim. “Waves, part two.” September 2022. https://example.org/twin1.
+- Smith, Alex J., and Sam Jones. “Tides and harbours.” Harbour Press, February 26, 2024. https://doi.org/10.1000/tide.1.
+1 item from Obsidian left out: not cleared for sharing.
+[^1]: Alex J. Smith and Sam Jones, “Tides and harbours,” Harbour Press, February 26, 2024, https://doi.org/10.1000/tide.1.
+[^2]: Ada Okafor et al., “What the moon does?” 2023, https://example.org/team.
+[^3]: Kim Reed, “Waves, part two,” September 2022, https://example.org/twin1.
+[^4]: Kim Reed, “Waves, part one,” May 1, 2022, https://example.org/twin2.
+[^5]: “A page with no date,” accessed June 9, 2025, https://example.org/bare.
+== None
+| Two authors
+| Four authors
+| Twin one
+| Twin two
+| No date
+## Sources
+- Tides and harbours, Harbour Press: https://example.org/two
+- What the moon does?: https://example.org/team
+- Waves, part two, Reed, Kim: https://example.org/twin1
+- Waves, part one: https://example.org/twin2
+- A page with no date: https://example.org/bare
+1 item from Obsidian left out: not cleared for sharing.
+== a selection
+# Four authors and others
+
+Test topic · Exported DATE · research board standard V
+
+| Name | Kind | Status | Owner, version, date |
+| --- | --- | --- | --- |
+| Four authors (Okafor et al., 2023) | document | not checked |  |
+
+## Notes
+
+- A note with a source (https://example.org/two) (Smith and Jones, 2024)
+- A second note
+
+## References
+
+- Okafor, A., Lind, B., Marsh, C. and Ito, D. (2023) What the moon does? Available at: https://example.org/team.
+- Smith, A.J. and Jones, S. (2024) Tides and harbours. Harbour Press. Available at: https://doi.org/10.1000/tide.1 (Accessed: 3 January 2025).
+
+
+
+1 item from Obsidian left out: not cleared for sharing.
+
+== its references
+Okafor, A., Lind, B., Marsh, C. and Ito, D. (2023) What the moon does? Available at: https://example.org/team.
+Smith, A.J. and Jones, S. (2024) Tides and harbours. Harbour Press. Available at: https://doi.org/10.1000/tide.1 (Accessed: 3 January 2025).
+references for a person who shows none [1] A. Okafor, B. Lind, C. Marsh, and D. Ito, “What the moon does?,” 2023. [Online]. Available: https://example.org/team
+only a vault item picked: [ '# Selection', 0, false ]
+the dialog says Export what you picked: "A note with a source and others".
+saved A note with a source and others references.zip | Saved 2 references as BibTeX, RIS and CSL-JSON.
+“A page with no date.” https://example.org/bare. Accessed 9 June 2025.
+Smith, Alex J., and Sam Jones. “Tides and harbours.” Harbour Press, 26 Feb. 2024, https://doi.org/10.1000/tide.1. Accessed 3 Jan. 2025.
+errors none
