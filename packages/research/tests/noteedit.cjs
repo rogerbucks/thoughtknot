@@ -165,7 +165,8 @@ const fs = require('fs');
   await press(p, 'ver.make.p-first');
   await p.waitForSelector('.tk-npver');
   await settle(p);
-  console.log('version', await p.$eval('.tk-npver', (e) => e.innerText.replace(/\s+/g, ' ')));
+  // Found and read in one step: a card drawn again in between has no spaces in its innerText.
+  console.log('version', await p.evaluate(() => document.querySelector('.tk-npver').innerText.replace(/\s+/g, ' ')));
   await write(p, 'The words are new. So is this');
   await p.click('#tkNoteTitle');
   await p.waitForSelector('.tk-npver button:has-text("Update it")');
