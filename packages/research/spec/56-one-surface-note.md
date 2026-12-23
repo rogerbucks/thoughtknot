@@ -45,7 +45,7 @@ flowchart LR
 - **The eraser** works on it as on loose ink. A drawing alone goes with its last stroke, with its links, in one change.
 - **Convert** is on the menu of a drawing alone. It stays the same note, with its links and comments, and has words now. On a note with words it is under More.
 - **Pick the ink**, under More, picks the strokes. They can then be moved, coloured, copied or deleted.
-- **Open as page** takes each drawing along with the word it is on.
+- **Open as page** shows the same note larger, with every piece in its place ([spec 54](54-note-as-page.md)).
 
 ## In the editor
 

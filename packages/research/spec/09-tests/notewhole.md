@@ -1,0 +1,4 @@
+- Open as page shows the same note, larger, with its words, drawing and picture, on a computer and a phone
+- Loose ink on the note goes in it, and nothing else is made
+- Back gives the size from before, and one Undo takes the page away
+- A drawing alone opens as well

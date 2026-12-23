@@ -41,9 +41,14 @@ function nkPicHeld(m, c) {
     EL.some(function (e) {
       if (e.type === 'link') return e.from === id || e.to === id;
       if (e.type === 'group') return (e.members || []).indexOf(id) >= 0;
-      return e.type === 'ink' && inC(e, c) && inkGeo(e).ps.length && nkGap(inkBox(inkGeo(e).ps), f) < 0;
+      return e.type === 'ink' && inC(e, c) && nkInkOn(e, f);
     })
   );
+}
+/* is loose ink mostly on this frame? A flat line has no height, so its middle decides. */
+function nkInkOn(e, f) {
+  var g = inkGeo(e);
+  return g.ps.length > 0 && inkNear(f, { x: g.b.x + g.b.w / 2, y: g.b.y + g.b.h / 2 }, 0);
 }
 /* where a picture goes among the words: a picture over the words goes below them */
 function nkPicOn(m, f) {

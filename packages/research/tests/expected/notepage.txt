@@ -16,10 +16,11 @@ given a kind ["Tea shop plan","term","not checked",["tea"],true,"Tea shop plan"]
 and back Tea shop plan
 Document shows each piece [ 1, 1 ]
 an empty one waits: Type or draw something first. | 3 on canvases, 1 pages
-from a new note ["Two from the coast"] 5 on canvases, 2 pages
+from a new note ["Suppliers / Two from the coast"] 4 on canvases, 2 pages
+spread out later, on the same page ["Two from the coast"] 5 on canvases, 2 pages
 details Two from the coast | Open page | pieces hidden true
 Document "Suppliers\n\nTwo from the coast\n\nOpen page"
-inside an internal page .Rent | empty []
+inside an internal page .Rent | holds ["Rent"]
 deleted { pages: [ '.Working', '.Rent' ], kept: [ 'main' ] }
 phone: the menu fits true true | cards 4
 no sideways scroll true | back is true

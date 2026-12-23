@@ -11,7 +11,7 @@ desktop one Undo: "Open very early in the morning, near the old station, and sta
 desktop dragged, the ink goes with its note: true
 desktop a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
 desktop a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
-desktop its menu: Edit, Note colour, Convert, Link, Comment, Tags, Ask Claude, Details, Delete, More actions
+desktop its menu: Edit, Note colour, Convert, Link, Comment, Tags, Ask Claude, Details, Delete, Open as page, More actions
 desktop converted, it is the same note with words: ["Ask Alex",null]
 desktop errors none
 phone a drawing alone: "Open near the station", "Sell loose tea", no words with 2 strokes; loose ink 1
@@ -26,6 +26,6 @@ phone rubbed through the middle of the line: "Open very early in the morning, ne
 phone one Undo: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 3
 phone a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
 phone a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
-phone its menu: Edit, Note colour, Convert, Link, Delete, More actions
+phone its menu: Edit, Note colour, Convert, Link, Delete, Open as page, More actions
 phone converted, it is the same note with words: ["Ask Alex",null]
 phone errors none

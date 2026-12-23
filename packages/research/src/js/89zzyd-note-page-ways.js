@@ -6,10 +6,10 @@ ICONS.page = 'M4 4h16v16H4zM8 8h4v4H8zM14 8h2M14 11h2M8 15h8';
 function ntSign(b) {
   var id = b.o.id,
     p = ntPage(id);
-  if (!p) return null;
+  if (!p || nwHere(id)) return null;
   var c = ntCanvas(p),
     boxes = c
-      ? allBoxes(null, { cid: c.id, filter: c.filter || {} }).filter(function (x) {
+      ? allBoxes(id, { cid: c.id, filter: c.filter || {} }).filter(function (x) {
           return x.kind !== 'group' && x.kind !== 'card';
         })
       : [],
@@ -19,7 +19,7 @@ function ntSign(b) {
     room = b.h - top - 28,
     say = 'Page' + (boxes.length ? ' \u00b7 ' + boxes.length : ''),
     wide = 32 + say.length * 6;
-  if (b.kind === 'note' && room >= 24 && boxes.length) g.append(ntThumb(boxes, 10, top, b.w - 20, room));
+  if (b.kind === 'note' && room >= 24 && boxes.length && !nwOn(id)) g.append(ntThumb(boxes, 10, top, b.w - 20, room));
   var open = function (e) {
     e.stopPropagation();
     e.preventDefault();
@@ -132,14 +132,14 @@ function ntFromPanel() {
   /* a double press on such a card goes into it, as it does on a page's own card */
   var edit = inlineEdit;
   inlineEdit = function (svg, id, c) {
-    if (!uiNew() || !ntPage(id)) return edit.apply(this, arguments);
+    if (!uiNew() || !ntPage(id) || nwHere(id)) return edit.apply(this, arguments);
     if (S.endEdit) S.endEdit();
     ntOpen(id, ntCard(id, c));
   };
   var acts = uiActs;
   uiActs = function (id, c) {
     var A = acts.apply(this, arguments);
-    if (!ntCan(id)) return A;
+    if (!ntCan(id) || nwHere(id)) return A;
     A.page = uiAct('page', ntLabel(id), function () {
       var from = ntCard(id, c);
       uiMenuClose();
@@ -161,7 +161,7 @@ function ntFromPanel() {
   uiElMenu = function (id, c) {
     menu.apply(this, arguments);
     var m = document.getElementById('tkElMenu');
-    if (!m || !ntCan(id)) return;
+    if (!m || !ntCan(id) || nwHere(id)) return;
     m.lastChild.before(
       h(
         'button',
@@ -194,8 +194,9 @@ function ntFromPanel() {
     if (ids.length !== 1 || !(ntCan(id) || nnNew(id)) || (UI.scratch && UI.scratch.is(T.id))) return r;
     var b = ibtn({ icon: 'page', label: ntLabel(id), id: 'tkNotePage', onclick: ntFromPanel });
     dlg.querySelector('.dhead > button:last-child').before(b);
-    if (ntPage(id) && PZ.el) {
-      PZ.el.hidden = true;
+    if (nwHere(id)) b.remove();
+    if (ntPage(id) && PZ.el && (!nwOn(id) || ntOn(ntPage(id)).length)) {
+      PZ.el.hidden = !nwOn(id);
       PZ.el.after(ntInside(id));
     }
     return r;
@@ -295,10 +296,13 @@ function ntFromPanel() {
     if (!p || NTP.in[id]) return text.apply(this, arguments);
     NTP.in[id] = 1;
     try {
-      return ntOn(p)
-        .map(function (e) {
-          return isImg(e) ? imgLabel(e) : e.kind ? [e.name, e.note].filter(Boolean).join('\n\n') : noteWhole(e);
-        })
+      var own = nwOn(id) ? [text.apply(this, arguments)] : [];
+      return own
+        .concat(
+          ntOn(p).map(function (e) {
+            return isImg(e) ? imgLabel(e) : e.kind ? [e.name, e.note].filter(Boolean).join('\n\n') : noteWhole(e);
+          }),
+        )
         .filter(Boolean)
         .join('\n\n');
     } finally {
@@ -316,6 +320,19 @@ function ntFromPanel() {
       p = ntPage(n.id),
       words = el.querySelector('.tk-doctext');
     if (!p || !words) return el;
+    if (nwOn(n.id)) {
+      /* the note shows as it is, and then what else is on its page */
+      if (nwHere(n.id)) return el;
+      ntOn(p).forEach(function (e) {
+        words.append(mdDom(isImg(e) ? imgLabel(e) : e.kind ? e.name : noteWhole(e)));
+      });
+      words.append(
+        tbtn('Open page', 'quiet', function () {
+          ntOpen(n.id);
+        }),
+      );
+      return el;
+    }
     /* its own first line, then what is on its page, read once */
     words.replaceChildren(
       words.firstChild,
