@@ -4,7 +4,7 @@ covers: "Drawing on boards, finding boxes, arrows and writing, Claude reading th
 
 # Freehand drawing
 
-Draw on any canvas with a mouse, pen or finger. Ink stays ink until the person picks some and says what to do with it. The page finds the structure, and Claude only reads the words.
+Draw on any canvas with a mouse, pen or finger. New ink on a canvas becomes part of a note by itself ([spec 56](56-one-surface-note.md)). It stays ink until the person picks some and says what to do with it. The page finds the structure, and Claude only reads the words.
 
 ## Drawing
 
@@ -24,7 +24,7 @@ Draw on any canvas with a mouse, pen or finger. Ink stays ink until the person p
 
 ## Picking ink
 
-- **Ink stays loose.** Nothing has to be grouped or made into an element first. What is picked is what an action is about.
+- **Any ink can be picked**, loose or in a note. Nothing has to be grouped or made into an element first. What is picked is what an action is about.
 - **A click takes a word.** A second click takes the whole phrase, and a third goes back to the word. Shift and a click adds a word, or takes it away.
 - **A drag round ink**, or Lasso, takes the strokes with at least half their length inside. Notes come first when there are any.
 - **Over a note** only a press right on the stroke counts, so the note can still be pressed beside it.

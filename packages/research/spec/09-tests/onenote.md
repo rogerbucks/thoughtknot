@@ -1,0 +1,6 @@
+- A drawing alone is a note without words, where it was drawn; one Undo makes it loose ink that stays loose
+- A line under a word is still under it after more words come before it
+- A drawing below the words joins the note, and more words push it down
+- The eraser cuts ink in a note, with one Undo, and a dragged drawing takes its ink along
+- A line between two notes and a ring round one stay loose
+- Convert gives a drawing words, and it is still the same note

@@ -137,7 +137,9 @@ const fs = require('fs');
   console.log('Draw', await on('#tkPen'), '| asks', await p.evaluate(() => !!document.querySelector('dialog[open]')));
   console.log(
     'the stroke is kept',
-    await p.evaluate(() => Object.values(__store.boardels).filter((e) => e.type === 'ink').length),
+    await p.evaluate(
+      () => Object.values(__store.boardels).filter((e) => e.type === 'ink' || (e.body || []).length).length,
+    ),
   );
 
   // ---------- tooltips ----------

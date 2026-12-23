@@ -137,3 +137,35 @@ function niMoves(rec, first, parts, cid, gone) {
     });
   return ops;
 }
+
+/* ---------- ink that is part of the note ---------- */
+/* Puts each drawing that keeps to a word in the part that word is in. {block id: the part's id, or 'first'} */
+function nkSplit(body, first, parts) {
+  var out = {},
+    texts = [first].concat(
+      parts.map(function (p) {
+        return p.text;
+      }),
+    );
+  body.forEach(function (b) {
+    var n = b.on && b.on.q != null ? b.on.n : -1;
+    if (n < 0) return;
+    for (var i = 0; i < texts.length; i++) {
+      var like = mdPlain(texts[i])
+        .split(/\s+/)
+        .filter(function (t) {
+          return t && nkSame(t) === nkSame(b.on.q);
+        }).length;
+      if (n < like) {
+        out[b.id] = i ? parts[i - 1].id : 'first';
+        if (i)
+          parts[i - 1].body = (parts[i - 1].body || []).concat([
+            Object.assign({}, b, { on: Object.assign({}, b.on, { n: n }) }),
+          ]);
+        return;
+      }
+      n -= like;
+    }
+  });
+  return out;
+}
