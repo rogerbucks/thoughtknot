@@ -9,8 +9,8 @@ var CTN_HOW = { by: 'you', why: 'Contains' };
 function ctnEl(id) {
   return { c: recNow('items', id) ? 'items' : 'boardels', id: id };
 }
-/* the change that puts note id inside container inId, last in its order */
-function ctnPutOps(id, inId) {
+/* the change that puts note id inside container inId: last in its order, or at a place given (several in one go) */
+function ctnPutOps(id, inId, at) {
   var par = partRec(inId),
     lid = ctnId(inId, id);
   if (!par) throw new Error('That note is gone.');
@@ -20,7 +20,7 @@ function ctnPutOps(id, inId) {
       topic: par.topic,
       in: inId,
       el: ctnEl(id),
-      at: ctnIn(inId).length,
+      at: typeof at === 'number' ? at : ctnIn(inId).length,
       by: 'you',
       createdAt: now(),
     }),
@@ -111,6 +111,16 @@ elmSetParent = function (id, parentId) {
   } catch (e) {
     return Promise.reject(e);
   }
+};
+
+/* a note given a kind becomes an item under the same id: the links that hold it say so */
+var ctnKind0 = elmKindOps;
+elmKindOps = function (noteId) {
+  return ctnKind0.apply(this, arguments).concat(
+    ctnOf(noteId).map(function (l) {
+      return opUpd('placements', l, { el: { c: 'items', id: noteId } });
+    }),
+  );
 };
 
 /* ---------- deleting and moving ---------- */

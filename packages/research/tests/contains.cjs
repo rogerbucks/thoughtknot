@@ -138,6 +138,42 @@ const fs = require('fs');
   console.log('undone', (await kids('meet')) + ' | ' + (await kids('event')));
   // 7. moving to another workspace takes the links whose two ends move, and drops the rest
   console.log('split', await p.evaluate(() => __ctn.split(['meet', 'mins'])));
+  // 8. a part placed on a page its container is not on is held there, so it stays
+  await p.evaluate(() => {
+    __store.placements['pl-p9-mins'] = { topic: 't1', page: 'p9', el: { c: 'boardels', id: 'mins' } };
+    __emit('placements');
+  });
+  await p.evaluate(() => __gw.gw.del('boardels', 'meet'));
+  await p.waitForFunction(() => !__store.boardels.meet);
+  console.log('placed elsewhere', await p.evaluate(() => (__store.boardels.mins ? 'kept' : 'gone')));
+  await p.evaluate(() => __elm.undo());
+  await p.waitForFunction(() => __store.boardels.meet);
+  // 9. delete for good from the panel takes the links and the parts held nowhere else
+  await p.evaluate(() => __bdel.run('event'));
+  await p.waitForFunction(() => !__store.boardels.event);
+  console.log(
+    'deleted from the panel',
+    await p.evaluate(
+      (ids) =>
+        ids.map(([id, n]) => n + ':' + (__store.boardels[id] || __store.items[id] ? 'kept' : 'gone')).join(' ') +
+        ' · links ' +
+        Object.keys(__store.placements).filter((k) => /event/.test(k)).length,
+      [
+        ['venue', 'venue'],
+        [nid, 'budget'],
+        [row, 'row'],
+      ],
+    ),
+  );
+  // 10. a note given a kind keeps its links, which now name an item
+  await p.evaluate(() => __elm.give('venue', 'term'));
+  await p.waitForFunction(() => __store.items.venue);
+  console.log(
+    'given a kind',
+    await kids('meet'),
+    '·',
+    await p.evaluate(() => __store.placements['pt-meet-venue'].el.c),
+  );
   console.log('errors', errs.join(' | ') || 'none');
   await b.close();
 })();

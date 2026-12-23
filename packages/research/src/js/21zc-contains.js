@@ -183,13 +183,29 @@ function elmParents(id) {
       return !!partRec(x);
     });
 }
-/* the parts that go when a note is deleted: in a switched workspace, only those held nowhere else */
+/* The parts that go when a note is deleted, in a switched workspace: only those held nowhere else. A part placed on
+   a page the note is not on is held there. A note that opens as a page keeps every part (spec/54). */
 var ctnOwn0 = elmOwnKids;
 elmOwnKids = function (id) {
   if (!ctnHere(id)) return ctnOwn0.apply(this, arguments);
+  if (
+    (S.pgs || []).some(function (pg) {
+      return pg.note === id;
+    })
+  )
+    return [];
+  var mine = {};
+  placementsOf(id).forEach(function (pl) {
+    mine[pl.page] = 1;
+  });
   return elmKids(id).filter(function (k) {
-    return ctnOf(k).every(function (l) {
-      return l.in === id;
-    });
+    return (
+      ctnOf(k).every(function (l) {
+        return l.in === id;
+      }) &&
+      placementsOf(k).every(function (pl) {
+        return mine[pl.page];
+      })
+    );
   });
 };

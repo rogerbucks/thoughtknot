@@ -8,4 +8,7 @@
 - taking a note out of one container leaves it in the others, and Undo puts it back
 - deleting a container bins only the parts held nowhere else, with their links, and Undo puts them back
 - splitting notes off takes the links whose two ends move and drops the rest
+- a part placed on a page its container is not on stays when the container is deleted
+- delete for good from the panel takes the links and the parts held nowhere else
+- a note given a kind keeps its links, which then name an item
 - no page errors.

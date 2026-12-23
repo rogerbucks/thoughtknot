@@ -205,11 +205,20 @@ function elmPartOps(p) {
   return ops;
 }
 function elmAddPart(parentId, text, more) {
-  var p = elmPartRec(parentId, text, more);
+  var p = elmPartRec(parentId, text, more),
+    how = { by: 'you', why: 'Add a part' };
   if (!p) return Promise.reject(new Error('That element is gone.'));
-  return gw.run(elmPartOps(p), 'Add a part', { by: 'you', why: 'Add a part' }).then(function () {
+  var done = function () {
     return p.id;
-  });
+  };
+  if (!p.link) return gw.put(p.c, p.id, p.rec, how).then(done);
+  /* a part and its link are one change; a many-record change skips the vocabulary role check of a single save (73) */
+  try {
+    if (typeof vocabWriteCheck === 'function') vocabWriteCheck(p.c, p.id, p.rec, false);
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return gw.run(elmPartOps(p), 'Add a part', how).then(done);
 }
 
 if (window.__calls && window.__store)
