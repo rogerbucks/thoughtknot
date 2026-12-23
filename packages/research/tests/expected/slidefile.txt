@@ -1,0 +1,19 @@
+Slide 1: Pictures / Test topic
+Slide 2: Pictures / A note with a picture and a sketch / A note with parts / The part
+  picture Harbour PNG true shape 2.0 on the slide apart
+  picture A sketch PNG true shape 2.0 on the slide apart
+  picture Lighthouse PNG true shape 2.0 on the slide apart
+Slide 3: Pictures (cont.) / Picture: On a website
+  picture The &quot;sea&quot; &amp; sky PNG true shape 2.0 on the slide apart
+Slide 4: About this file / 1 note from Obsidian left out: not cleared for sharing.
+a picture of a vault part is left out true
+docx: a vault note is in it false
+pdf: a vault note is in it false
+pptx: a vault note is in it false
+every picture has its file kind declared true
+image2_1.png 1600x800 drawn
+image2_2.png 1600x800 drawn
+image2_3.png 1600x800 drawn
+image3_1.png 1600x800 drawn
+a photo is a JPEG
+errors none

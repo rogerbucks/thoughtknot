@@ -70,6 +70,7 @@ a page, and as long as the page shows the note in one piece. A note with a kind 
 - **The page is not shown a second time** as a sub-page card where the note's own card is.
 - **In its details** a list says what else is on its page, in place of the pieces that moved there.
 - **Search, Document, exports and Claude** read what is on the page as the note's own words. They read it from the page, so it is always current.
+- **Document and Slides** draw its pictures, sketches and tables as well, in the page's reading order.
 - **Pages and notes** lists the page inside the page it was opened from.
 
 ## One name

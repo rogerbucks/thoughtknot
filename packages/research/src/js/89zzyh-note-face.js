@@ -198,7 +198,8 @@ function fcOpen(id) {
   w.el = h('div', { class: 'tk-face', id: 'tkFace' });
   NP.words.el.before(w.el);
   w.el.append(NP.words.el, w.pad);
-  w.el.after(w.bar, PZ.el);
+  /* what the panel says comes under the note, so its words never move while someone draws or types */
+  w.el.after(w.bar, document.getElementById('tkNoteSay'), PZ.el);
   if (SK.open === 'face') SK.open = '';
   FC = w;
   w.el.addEventListener('input', fcSoon);

@@ -15,10 +15,13 @@ Document shows a page from top to bottom, like a written document. It is one of 
 - Notes show in full, with their formatting. Items show their name, status, owner, version, definition and note.
   Pictures show with their name as a caption, and their alt text for screen readers.
 - The order is the page's reading order ([36](36-page-model.md)). A drag on the canvas never changes it.
-- **Typing in place.** Edit beside a note, or a double click on its words, opens them for typing where they are.
+- **Typing in place.** One click on words opens them for typing where they are, with the caret where the click was.
   The formatting is the canvas's own. A click elsewhere, Escape or Ctrl and Enter keeps the words. Undo takes them back.
-- A double click on an item's name or definition does the same. Edit beside an item opens its form, and the button
-  with three dots beside a note opens its details. A change shows in every view.
+- That holds for a note's words, its text pieces and its parts. It holds for what is on a note's own page, and for an
+  item's name and definition. A click on a link or a button does what it always does. Selecting words to copy them opens nothing.
+- **The left margin** holds the grip and then a pencil, Edit. Edit beside a note types at the end of its words, and beside
+  an item it opens the form. On the right are Up, Down, Remove, and three dots for a note's details. They show when the
+  pointer or the focus is on the row.
 - A section shown as a table, list or Kanban keeps that form.
 - Pen strokes stay on the canvas, and a line says how many there are. What a person hid for themselves stays hidden.
 - Links to the sub-pages close the document.
@@ -36,7 +39,7 @@ group.
 - **Use the canvas order** puts everything in the order the canvas shows: from the top, and left to right in a row. It
   is there only when the two differ.
 - Each is one change with Undo. The canvas keeps its places, and a drag on the canvas never changes the order.
-- On a phone, a tap on a paragraph shows its buttons below it.
+- On a phone, a tap on words types there. The buttons of that paragraph, the grip and Edit too, show below it.
 
 ### What an element holds
 

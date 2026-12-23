@@ -175,7 +175,36 @@ const fs = require('fs');
     (await words()) === first,
     await p.evaluate(() => document.activeElement.getAttribute('aria-label')),
   );
-  await p.dblclick(el + ' .tk-docwords');
+  /* the grip and Edit are in the margin, left of the words; the rest is on the right */
+  await p.hover(el);
+  console.log(
+    'left margin',
+    await p.$eval(el, (e) => {
+      const x = (s) => e.querySelector(s).getBoundingClientRect(),
+        t = x('.tk-doctext'),
+        shown = getComputedStyle(e.querySelector('.tk-docleft')).opacity === '1';
+      return [
+        shown,
+        x('.tk-docgrip').right <= t.left,
+        x('.tk-docedit').right <= t.left,
+        x('.tk-docacts').left >= t.right,
+      ];
+    }),
+  );
+  /* one click types, with the caret where it fell: here after the last letter */
+  const spot = (sel, end) =>
+    p.$eval(
+      sel,
+      (e, last) => {
+        const r = document.createRange();
+        r.selectNodeContents(e);
+        const b = r.getBoundingClientRect();
+        return [last ? b.right - 1 : b.left + 1, b.top + b.height / 2];
+      },
+      end,
+    );
+  await p.mouse.click(...(await spot(el + ' .tk-docwords li:last-child', true)));
+  await p.waitForSelector(el + ' .inl.rich');
   await p.keyboard.type(', said better and ');
   await p.keyboard.press('Control+b');
   await p.keyboard.type('more');
@@ -194,6 +223,29 @@ const fs = require('fs');
   );
   console.log('Undo brings back the words', true);
 
+  await settle(p);
+  await p.mouse.click(...(await spot(el + ' .tk-docwords li:first-child', false)));
+  await p.waitForSelector(el + ' .inl.rich');
+  await p.keyboard.type('Number ');
+  await p.keyboard.press('Escape');
+  await p.waitForFunction(() => /Number/.test(__store.boardels.a.text));
+  console.log(
+    'the caret goes where the click was',
+    await p.evaluate(() => /- Number one/.test(__store.boardels.a.text)),
+  );
+  await settle(p);
+  /* selecting words, to copy them, does not open them */
+  const a0 = await spot(el + ' .tk-docwords li:last-child', false),
+    a1 = await spot(el + ' .tk-docwords li:last-child', true);
+  await p.mouse.move(...a0);
+  await p.mouse.down();
+  await p.mouse.move(...a1, { steps: 4 });
+  await p.mouse.up();
+  console.log(
+    'selected words stay to copy',
+    await p.evaluate(() => String(getSelection()).length > 1 && !document.querySelector('.tk-doc .inl.rich')),
+  );
+
   await p.click('#tkTop [data-mode="outline"]');
   await p.waitForSelector('.pagetree');
   console.log(
@@ -210,11 +262,14 @@ const fs = require('fs');
   await settle(p);
   const acts = '.tk-docel[data-id="a"] .tk-docacts';
   console.log('phone: buttons wait for a tap', !(await p.isVisible(acts)));
-  await p.tap('.tk-docel[data-id="a"] .tk-doctext');
+  await p.tap('.tk-docel[data-id="a"] .tk-docwords');
+  console.log('a tap types', await p.isVisible('.tk-docel[data-id="a"] .inl.rich'));
   await p.waitForSelector(acts, { state: 'visible' });
   console.log(
     'big enough',
-    await p.$$eval(acts + ' button', (x) => x.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44)),
+    await p.$$eval(acts + ' button,.tk-docel[data-id="a"] .tk-docleft button', (x) =>
+      x.every((e) => e.offsetWidth >= 44 && e.offsetHeight >= 44),
+    ),
   );
   await p.tap(acts + ' [aria-label="Move First up"]');
   await p.waitForFunction(() => document.querySelector('.tk-docel').dataset.id === 'a');

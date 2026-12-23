@@ -71,13 +71,4 @@ function ntKindPart(n) {
     if (nnNew(n.id) || !npCanEdit() || shapeOf(n) || (UI.scratch && UI.scratch.is(T.id))) return out;
     return [ntKindPart(n)].concat(out);
   };
-  /* the pictures an item holds show in Document, as those of a note do */
-  var item = docItem;
-  docItem = function (i) {
-    var el = item.apply(this, arguments);
-    (Array.isArray(i.body) ? i.body : []).forEach(function (b) {
-      if (b.t === 'image') el.querySelector('.tk-doctext').append(pzPicture(b));
-    });
-    return el;
-  };
 })();

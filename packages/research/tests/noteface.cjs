@@ -80,8 +80,20 @@
       '|',
       await kept(p),
     );
+    const top = () => p.evaluate(() => document.querySelector('#tkFace .rich').getBoundingClientRect().y),
+      was = await top();
     await p.keyboard.type(' in the day');
     await settle(p);
+    if (!touch) {
+      /* the words are saved as the pen takes over, and stay where they are */
+      const pad1 = await p.locator('#tkNote .tk-facepad').boundingBox();
+      await p.mouse.move(pad1.x + 20, pad1.y + 20);
+      await p.mouse.down();
+      await p.waitForSelector('#tkNoteUndo');
+      console.log(name, 'saved, and the words did not move:', near(await top(), was, 1));
+      await p.mouse.up();
+      await settle(p);
+    }
     if (touch) await p.click('#tkPzSketch');
     await settle(p);
     const pad2 = await p.locator('#tkNote .tk-facepad').boundingBox();

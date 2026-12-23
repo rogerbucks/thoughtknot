@@ -27,7 +27,7 @@ function sldTell(pg) {
         if (!rec || !sldMayTell(rec)) return;
         var words = e.pieces
           .map(function (p) {
-            return p.pic ? 'Picture: ' + p.node.querySelector('svg').getAttribute('aria-label') : p.node.textContent;
+            return p.pic ? p.say : p.node.textContent;
           })
           .join('\n');
         out.push({

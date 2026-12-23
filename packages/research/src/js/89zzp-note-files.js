@@ -324,12 +324,6 @@ function pzMark(b) {
     if (g && b && b.o && Array.isArray(b.o.body)) g.append(pzMark(b) || '');
     return g;
   };
-  var doc = docNote;
-  docNote = function (n) {
-    var el = doc.apply(this, arguments);
-    (Array.isArray(n.body) ? n.body : []).forEach(function (b) {
-      if (b.t === 'image') el.querySelector('.tk-doctext').append(pzPicture(b));
-    });
-    return el;
-  };
+  /* Document and Slides show the picture itself */
+  PRT_DRAW.image = pzPicture;
 })();

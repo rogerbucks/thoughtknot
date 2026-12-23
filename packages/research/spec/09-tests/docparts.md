@@ -3,3 +3,4 @@
 - a step is ticked in place, and Edit table opens the table's editor
 - on Slides a long table goes on with its header, no slide runs over its edge, and each thing shows once
 - a part from an Obsidian vault is on the slides, and not in the PowerPoint file or in what Claude is told
+- a click on a text piece of an item types in it

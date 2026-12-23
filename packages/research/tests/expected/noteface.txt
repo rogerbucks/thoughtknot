@@ -1,5 +1,6 @@
 computer a pen under a word: 1 on "station"
 computer a press under the words types: true | 1 on "station"
+computer saved, and the words did not move: true
 computer a drag there draws: 1 on "station", 1 below the words
 computer while typing, it stays with its word: true
 computer the canvas shows it under the same word: true

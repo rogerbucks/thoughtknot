@@ -2,9 +2,10 @@
    That is a table, a checklist, card fields, text, or parts (spec/36). Document and Slides show them in full under
    the element, in its own order. A part on the same canvas as its parent is shown once, inside the parent.
    In Document a step can be ticked. A slide shows the same things to read only.
-   o.live means Document; o.may says which records may be shown, for a file or for Claude. */
+   o.live means Document. o.may says which records may be shown, for a file or for Claude. o.skip names those that are
+   shown another way. */
 function prtRec(id, o) {
-  var r = partRec(id);
+  var r = o.skip && o.skip[id] ? null : partRec(id);
   return r && (!o.may || o.may(r)) ? r : null;
 }
 /* the elements of a list whose parent is not in it, or is hidden */
@@ -68,11 +69,69 @@ function prtSteps(id, o) {
 }
 /* one part: its words, then what it holds itself */
 function prtOne(r, o, depth) {
-  var words = r.kind
-    ? [nameCode(r), ' ', pill(r.status || 'not checked')]
-    : [].slice.call(mdDom(String(r.text || '')).childNodes);
-  if (r.kind && r.definition) words.push(h('p', { text: r.definition }));
+  var type = o.live && canChange(T),
+    words = r.kind
+      ? [type ? docItemWords(r, 'name') : nameCode(r), ' ', pill(r.status || 'not checked')]
+      : type && String(r.text || '').trim()
+        ? [docNoteWords(r)]
+        : [].slice.call(mdDom(String(r.text || '')).childNodes);
+  if (r.kind && r.definition) words.push(type ? docItemWords(r, 'definition') : h('p', { text: r.definition }));
   return words.concat(prtOf(r, o, depth + 1));
+}
+/* How a kind of piece is drawn, for the pieces that are pictures: 89zzp and 89zzw add theirs. */
+var PRT_DRAW = {};
+/* a picture or a sketch inside an element, with its words under it */
+function prtPic(b, said) {
+  return h(
+    'figure',
+    { class: 'tk-partpic' },
+    slpMark(PRT_DRAW[b.t](b), b.t === 'image' && b),
+    h('figcaption', { class: 'small mute', text: said }),
+  );
+}
+function prtImage(e) {
+  var w = Math.max(200, imgW(e) * 2),
+    hh = Math.round(w / imgAspect(e)),
+    name = e.alt || imgLabel(e),
+    pic = s('svg', { viewBox: '0 0 ' + w + ' ' + hh, role: 'img', 'aria-label': name }, imgPic(e, w, hh));
+  return h(
+    'figure',
+    { class: 'tk-partpic' },
+    slpMark(pic, e),
+    h('figcaption', { class: 'small mute', text: 'Picture: ' + name }),
+  );
+}
+/* a picture as a piece; `say` is what it is called where only words can go, in a file or for Claude */
+function sldPic(el, pic, say) {
+  sldShape(pic);
+  return { id: el.id, of: el.id, pic: true, say: say, node: h('figure', null, pic) };
+}
+/* The styles size a picture by its shape. A slide is white in dark mode too, so its ink keeps its own colours. */
+function sldShape(pic) {
+  var box = (pic.getAttribute('viewBox') || '').split(' '),
+    w = +box[2] || +pic.getAttribute('width') || 3,
+    hh = +box[3] || +pic.getAttribute('height') || 2;
+  pic.classList.remove('inksheet', 'inksmall');
+  pic.style.setProperty('--ar', w / hh);
+  pic.style.maxWidth = '';
+}
+/* what a drawing (89zzo) is for and why it was made, as paragraphs */
+function drawnSaid(i) {
+  var f = i.f || {},
+    say = function (name, words) {
+      return words ? [h('p', null, h('b', { text: name + ': ' }), words)] : [];
+    };
+  return say('For', f.intent).concat(say('Why', f.why));
+}
+/* a slide shows a drawing beside its name, its intent and its reason */
+function sldDrawn(i) {
+  var list = inkIsDrawing(i) ? inkStrokesOf(i.id) : [];
+  if (!list.length) return [];
+  return drawnSaid(i)
+    .map(function (n, k) {
+      return { id: i.id, of: i.id + ':said' + k, node: n };
+    })
+    .concat(sldPic(i, inkThumb(inkFramed(list), 480, 240), 'Drawing: ' + i.name));
 }
 /* the blocks of a card in its own order; `used` collects the parts they name */
 function prtBody(r, o, depth, used) {
@@ -82,6 +141,8 @@ function prtBody(r, o, depth, used) {
     /* text, and any other kind of piece as its words, with what is known about them */
     if (b.t === 'text' || CARD_KINDS[b.t]) {
       var said = cardWords(b, b.t === 'text' ? b.text : CARD_KINDS[b.t].text(b));
+      if (PRT_DRAW[b.t]) return out.push(prtPic(b, said));
+      if (b.t === 'text' && o.live && canChange(T) && said === b.text) return out.push(docPieceWords(r.id, b));
       return (out = out.concat([].slice.call(mdDom(said).childNodes)));
     }
     if (b.t === 'el') {

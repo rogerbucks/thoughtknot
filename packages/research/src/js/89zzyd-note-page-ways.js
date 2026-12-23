@@ -314,29 +314,39 @@ function ntFromPanel() {
     if (!n || !ntPage(n.id)) return whole.apply(this, arguments);
     return [n.text, cardText(n.id)].filter(Boolean).join('\n\n');
   };
+  /* Document and Slides show what is on the page under the note, pictures and tables too, each once */
+  var parts = prtOf;
+  prtOf = function (r, o, depth) {
+    var p = ntPage(r.id);
+    if (!p || NTP.in[r.id]) return parts.apply(this, arguments);
+    NTP.in[r.id] = 1;
+    try {
+      var on = prtTop(ntOn(p)).filter(function (e) {
+          return !NTP.in[e.id] && (!o || !o.may || o.may(e));
+        }),
+        skip = {};
+      (Array.isArray(r.body) ? r.body : []).concat(ntOn(p)).forEach(function (b) {
+        skip[b.t === 'el' ? b.e : b.id] = 1;
+      });
+      return on.reduce(
+        function (out, e) {
+          return out.concat(isImg(e) ? prtImage(e) : prtOne(e, o || {}, depth || 0));
+        },
+        parts(r, Object.assign({}, o, { skip: skip }), depth),
+      );
+    } finally {
+      delete NTP.in[r.id];
+    }
+  };
   var doc = docNote;
   docNote = function (n) {
     var el = doc.apply(this, arguments),
       p = ntPage(n.id),
-      words = el.querySelector('.tk-doctext');
-    if (!p || !words) return el;
-    if (nwOn(n.id)) {
-      /* the note shows as it is, and then what else is on its page */
-      if (nwHere(n.id)) return el;
-      ntOn(p).forEach(function (e) {
-        words.append(mdDom(isImg(e) ? imgLabel(e) : e.kind ? e.name : noteWhole(e)));
-      });
-      words.append(
-        tbtn('Open page', 'quiet', function () {
-          ntOpen(n.id);
-        }),
-      );
-      return el;
-    }
-    /* its own first line, then what is on its page, read once */
-    words.replaceChildren(
-      words.firstChild,
-      mdDom(cardText(n.id)),
+      words = el.querySelector('.tk-doctext'),
+      edit = words && [].slice.call(words.children).pop();
+    if (!p || !words || nwHere(n.id)) return el;
+    if (edit.classList.contains('tk-docpart')) edit.remove();
+    words.append(
       tbtn('Open page', 'quiet', function () {
         ntOpen(n.id);
       }),

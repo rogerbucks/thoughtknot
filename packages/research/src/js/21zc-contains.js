@@ -132,7 +132,7 @@ function ctnGuard(w) {
   if (!inn || !part) throw IntegrityError('A note can only go inside a note or item that exists.');
   if (inn.topic !== part.topic || (me.topic && me.topic !== inn.topic))
     throw IntegrityError('A note can only go inside a note in the same workspace.');
-  if (!ctnOn(inn.topic)) throw IntegrityError('This workspace keeps one parent for each part.');
+  if (!ctnOn(inn.topic) && !ctnGoing(inn.topic)) throw IntegrityError('This workspace keeps one parent for each part.');
   if (ctnAbove(me.in)[pid]) throw IntegrityError('A note cannot be inside its own part.');
   if (ctnUp(me.in) + ctnDown(pid) > PARTS.max) throw IntegrityError('Parts go at most ' + PARTS.max + ' levels deep.');
   if (!tblOf(me.in)) return;
