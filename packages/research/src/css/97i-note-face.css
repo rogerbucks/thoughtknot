@@ -1,0 +1,19 @@
+/* The note as one surface in the editor (spec/56) */
+.tk-face{position:relative;border:1px solid var(--tk-border);border-radius:var(--tk-r-ctl);background:var(--tk-field)}
+.tk-face:focus-within{border-color:var(--tk-accent)}
+.tk-face .tk-npwords .rich-dlg{border:0;background:none}
+.tk-face .tk-npwords .rich-dlg .inl.rich{min-height:0;max-height:none;overflow:visible}
+.tk-facepad{cursor:text}
+svg.tk-sk.tk-faceink{position:absolute;inset:0;width:100%;height:100%;border:0;background:none;pointer-events:none}
+svg.tk-sk.tk-faceink.inking{pointer-events:auto}
+.tk-face.tk-faceon{border-color:var(--tk-accent)}
+.tk-facefresh .tk-facepad{touch-action:none}
+.tk-facefresh.tk-faceblank .tk-facepad{display:grid;place-items:center;color:var(--tk-mute)}
+.tk-facefresh.tk-faceblank .tk-facepad::after{content:"Draw here with a pen or a finger"}
+.tk-pz:has(>.tk-pzon){display:none}
+/* the buttons for the words stay while a pen takes over, so the words do not move under it */
+.tk-facehold .tk-npwords .rich-bar{display:flex}
+.tk-facepic{position:absolute;pointer-events:none;overflow:hidden}
+.tk-facepic svg{display:block;width:100%;height:100%}
+.tk-faceink{z-index:1}
+.tk-pzimg.tk-pzplaced img{display:none}

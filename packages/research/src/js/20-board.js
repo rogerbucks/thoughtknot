@@ -141,7 +141,7 @@ function boardSvg(c){
   if(d.many){cvDropMany(d,c,mode).catch(handleErr);render();return}
   if(mode==='copy'&&b.kind!=='group'){copyBox(b,d.nx,d.ny,c).catch(handleErr);render();return}
   if(b.kind==='group'){cvMoveMany(cvDropList(d),c,'Moved the group.').catch(handleErr);if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+18,c);render();return}
-  moveBox(d.id,b.kind,d.nx,d.ny,c).catch(handleErr);
+  moveBox(d.id,b.kind,d.nx,d.ny,c).then(function(){if(b.kind==='image'&&mode!=='free')return nkPicJoin(d.id,c)}).catch(handleErr);
   if(mode!=='free')regroup(d.id,d.nx+b.w/2,d.ny+b.h/2,c);
   render();
  });

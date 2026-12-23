@@ -109,9 +109,12 @@ function nkJoined(n, body, list, c) {
     more = list.map(function (e) {
       return nkTake(e, x0, y0);
     }),
-    f = nkSpan(list),
-    at = { x: f.x - x0, y: f.y - y0, w: f.w, h: f.h },
-    to = nkKeeps(m, at),
+    f = nkSpan(list);
+  return nkAddTo(m, body, more, { x: f.x - x0, y: f.y - y0, w: f.w, h: f.h });
+}
+/* A body with these strokes added, or null when they are too many for one drawing. m: the note's room. at: their frame. */
+function nkAddTo(m, body, more, at) {
+  var to = nkKeeps(m, at),
     old = m.list.find(function (x) {
       var same = m.bare || (x.b.on.q != null ? 'word' : x.b.on.b ? 'end' : 'free') === to;
       return same && nkGap(at, x) <= NKG.near && nkFits(nkUnpack(x).concat(more));
