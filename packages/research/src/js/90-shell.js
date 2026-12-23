@@ -33,8 +33,7 @@ function pick(){
  if(S.topicId&&!list.some(function(t){return t.id===S.topicId}))S.topicId=null;
  if(!S.topicId&&list.length){var sv='';try{sv=localStorage.getItem('rb.topic')||''}catch(e){}S.topicId=list.some(function(t){return t.id===sv})?sv:list.slice().sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0)})[0].id}
  T=list.find(function(t){return t.id===S.topicId})||null;applyTopicModel(T);
- function mine(a){return a.filter(function(o){return T&&o.topic===T.id})}
- I=mine(S.items);R=mine(S.rels);Q=mine(S.qs);P=mine(S.plans);SR=mine(S.srcs);RV=mine(S.revs);EL=mine(S.els);LY=mine(S.lay);PG=mine(S.pgs);CN=mine(S.cns);CM=mine(S.cms);
+ wsLists(T&&T.id);
  applyWsSettings();
 }
 function draw(){
