@@ -1,0 +1,7 @@
+- a note sits at its latitude and longitude, or in the middle of the country it names
+- notes at one spot share a mark, and pressing it lists them all
+- a drag, an arrow key, the form and the table each move a note, with Undo
+- an unknown country and a latitude that is too big are refused, and nothing is saved
+- a country typed later takes the old point away
+- the map moves and zooms, and nothing is asked from outside
+- all pages, an empty page and a phone work.

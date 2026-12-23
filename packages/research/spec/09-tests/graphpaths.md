@@ -1,0 +1,6 @@
+- the way between two notes starts with a pair that is linked, and either end can be chosen or swapped
+- the shortest ways, or every way up to six steps, are drawn and listed in words
+- following the arrows only goes the way the links point, and no way at all is said in words
+- a walk goes one link at a time, goes back one, and starts again anywhere
+- neither changes a note, and the gallery finds both
+- all pages and a phone work.

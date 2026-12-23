@@ -1,0 +1,6 @@
+- each note sits nearer the goals it is for than those it is against, and an against line is dashed
+- a drag onto a goal makes the note for it, with Undo
+- For, Neither and Against work from the card and from the table, and the old link goes when the new one comes
+- a goal named in a note's own property comes off there
+- a note becomes a goal, and Escape lets go
+- all pages, an empty page and a phone work.

@@ -155,3 +155,15 @@
 .gl-top {
   pointer-events: none;
 }
+.gl-map .gl-way {
+  stroke: var(--link);
+  stroke-width: 2.6;
+}
+.gl-walk {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

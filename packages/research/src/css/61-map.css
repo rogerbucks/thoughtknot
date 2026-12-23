@@ -1,0 +1,67 @@
+/* the map (65) */
+svg.mp {
+  display: block;
+  background: var(--bg);
+  cursor: grab;
+}
+svg.mp.near {
+  touch-action: none;
+}
+svg.mp.moving {
+  cursor: grabbing;
+}
+.mp-land {
+  fill: var(--panel);
+  stroke: var(--mute);
+  stroke-width: 0.8;
+  vector-effect: non-scaling-stroke;
+}
+.mp-line {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+.mp-land-name {
+  font-size: 11px;
+  fill: var(--mute);
+}
+.mp-mark {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.mp-hit {
+  fill: transparent;
+}
+.mp-dot {
+  fill: var(--link);
+  stroke: var(--panel);
+  stroke-width: 2;
+}
+.mp-mark.on .mp-dot,
+.mp-mark:focus-visible .mp-dot {
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.mp-n {
+  fill: var(--panel);
+  font-size: 12px;
+  font-weight: 700;
+}
+.mp-name {
+  fill: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--panel);
+  stroke-width: 3px;
+}
+svg.mp.pl-over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mp-here .btn {
+  width: 100%;
+  text-align: left;
+}
