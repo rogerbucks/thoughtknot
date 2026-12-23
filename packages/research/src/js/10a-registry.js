@@ -27,8 +27,8 @@ function regView(id, o) {
     render: o.render || old.render || null,
     badge: o.badge || old.badge || null,
     icon: o.icon || old.icon || null,
-    /* for the view gallery (89zj): its group, what it is for, words to find it by, how to start it on a page with no
-       data for it, and its picture */
+    /* for the view gallery (89zj): its group, what it is for, words to find it by and its picture. lack says how to
+       start it on a page with no data for it */
     group: o.group || old.group || '',
     about: o.about || old.about || '',
     words: o.words || old.words || '',

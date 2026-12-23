@@ -160,8 +160,8 @@ function plSet(changes, label) {
 }
 
 /* ---------- the dates a timeline shows ---------- */
-/* While things wait for a date the axis has room to drop them: four weeks at least, or the next eight weeks when
-   nothing is dated. The room stays after a drop, so the picture never jumps under the hand. */
+/* While things wait for a date, the axis has room to drop them. It shows four weeks at least. With nothing dated it
+   shows the next eight. The room stays after a drop, so the picture never jumps under the hand. */
 function plRoom(key, spans, waiting) {
   var was = PL.range[key];
   if (!waiting && !was) return spans;
@@ -199,7 +199,7 @@ function tlOver(sc) {
 }
 
 /* ---------- a new note from any view ---------- */
-/* the changes that put a note on the page's first canvas, under what is there; a page with no canvas gets one */
+/* The changes that put a note on the page's first canvas, under what is there. A page with no canvas gets one. */
 function plNoteOps(pg, text, more) {
   var c = (pg.containers || [])
       .filter(function (cid) {

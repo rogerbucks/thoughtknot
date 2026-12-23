@@ -1,6 +1,6 @@
 /* ---------- Workflow, drawing the arrows (spec/38) ----------
    Drag from a note, or from the dot on a step, to the note that comes next. Or press one and then the other. The arrow
-   is a "next" link: between two notes with a kind, or two notes on one canvas, it is the same link the canvas shows.
+   is a "next" link. Between two notes with a kind, or two on one canvas, it is the link the canvas shows.
    Otherwise the first note names the second in its "next" property. */
 function wfTitle(r) {
   return '"' + trunc(r.title, 40) + '"';

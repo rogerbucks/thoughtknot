@@ -1,6 +1,6 @@
 /* ---------- Matrix, with nothing to compare yet (spec/38) ----------
-   The matrix always has two fields to show. Fields that compare things come first. Then come Effort and Value, two
-   plain Low, Medium or High fields that any note can have, and every other field that can be an axis.
+   The matrix always has two fields to show. Fields that compare things come first. Then come Effort and Value,
+   which any note can have: each is Low, Medium or High. Every other field that can be an axis is last.
    A field gets its first value when a note is dropped on the matrix. */
 var MX_BLANK = ['p:Effort', 'p:Value'],
   MX_LMH = ['Low', 'Medium', 'High'];

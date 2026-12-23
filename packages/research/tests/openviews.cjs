@@ -1,6 +1,6 @@
-// Every view opens on a page of plain notes with no dates, no fields and no links, and each lets a person put the
-// missing data in right there: drag a note to a day, draw a bar, drop a note on the matrix, type a rule, draw an arrow,
-// drag into a column, fill a cell. Each is saved on the note, with Undo. Then the same on a phone, by touch.
+// Every view opens on a page of plain notes with no dates, no fields and no links. Each lets a person put the missing
+// data in right there. They drag a note to a day, draw a bar, drop a note on the matrix, or type a rule. They can draw
+// an arrow, drag into a column and fill a cell. Each is saved on the note, with Undo. Then the same by touch.
 const { chromium, out: OUT, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {

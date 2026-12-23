@@ -1,10 +1,10 @@
 /* ---------- Decision table, typing rules in (spec/38) ----------
-   The last row of the table is empty and ready to type in: a name, a value for each If, and what follows. Enter adds
-   the rule as a note. A new If or Then column is named in its own heading. A note that is not a rule yet can take
+   The last row of the table is empty and ready to type in. It takes a name, a value for each If, and what follows.
+   Enter adds the rule as a note. A new If or Then column is named in its own heading. A note that is not a rule yet can take
    the row: drag it onto the table, or press it. Nothing is saved until the rule is added. */
 
-/* a new column: p is 'c' for If and 'o' for Then, k its key in the draft, n the name typed over it,
-   own: a person asked for it */
+/* A new column. p is 'c' for If and 'o' for Then. k is its key in the draft, and n the name typed over it.
+   own means a person asked for it. */
 function dtCol(p, own) {
   return { p: p, n: '', k: 'new' + ++PL.cols, own: !!own };
 }
@@ -196,10 +196,7 @@ function dtAdd(D, key, scope, cs, os, n) {
         );
       var pg = pageById(scope.page);
       if (!pg || pg.all) throw new Error('Press a note in the list first, to make it the rule.');
-      return opsRun(
-        plNoteOps(pg, name, { props: got.props }),
-        'Rule "' + trunc(name, 40) + '" added',
-      );
+      return opsRun(plNoteOps(pg, name, { props: got.props }), 'Rule "' + trunc(name, 40) + '" added');
     })
     .then(function () {
       delete PL.draft[key];

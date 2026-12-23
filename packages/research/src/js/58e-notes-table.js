@@ -1,5 +1,5 @@
 /* ---------- Table of a page's own notes (spec/38) ----------
-   A page with no smart template shows every note and to-do in rows, with a column for each field any of them has.
+   A page with no smart template shows every note and to-do in rows. Each field any of them has is a column.
    Press a cell to set that value on the note, with Undo. A new field is a column of its own at once. */
 function ntDates(r, role) {
   var v = r[role],

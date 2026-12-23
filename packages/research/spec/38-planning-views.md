@@ -75,7 +75,8 @@ The matrix has two forms, and a switch between them. It opens in the one that ha
 - **Nothing goes missing.** Every thing on the page is either on the matrix or named in the list under it. The list has first the things with no value yet. Drag one into place to set both values, or press it to type them. Then come the kinds that don't have that field at all.
 ### Comparison grid
 
-- **What it shows.** Things of one kind side by side, one column each, with a row per field they share. A kind that shares fewer than two shows the matrix's two fields as well, ready to fill in. A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. A wide grid draws more columns as it is scrolled sideways.
+- **What it shows.** Things of one kind side by side, one column each, with a row per field they share. A kind that shares fewer than two shows the matrix's two fields as well, ready to fill in.
+- **What differs.** A ≠ marks a value that differs from the most common one in its row. "Only rows that differ" hides rows where every value is the same. Select a cell to edit that value, with Undo. A wide grid draws more columns as it is scrolled sideways.
 - **What it leaves out.** Properties that other views read as structure: conditions and outcomes, next steps and dependencies. A built-in field that holds the same value everywhere, such as the default impact, is left out too.
 
 ## Decision table
