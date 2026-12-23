@@ -117,7 +117,7 @@ function grProps(v, l, title) {
     set = function (f, val) {
       var fix;
       try {
-        fix = f === 'way' ? grPointFix(r, ends, val) : grPropFix(r, f, val);
+        fix = f === 'way' ? grPointFix(r, ends, val) : f === 'flow' ? { flow: val } : grPropFix(r, f, val);
       } catch (e) {
         tell(e.message);
         return;
@@ -134,6 +134,11 @@ function grProps(v, l, title) {
       });
       var close = box.querySelector('.gr-close');
       if (close) close.hidden = String(r.label).toLowerCase() !== 'maps to';
+      var flow = box.querySelector('.gr-flow'),
+        to = linkHeads(r);
+      /* offered only where the line is drawn: not in Blocks, and not for an element on another page */
+      flow.hidden = M.blocks || !M.C.by[r.from] || !M.C.by[r.to] || (!to.from && !to.to);
+      flow.setAttribute('aria-pressed', r.flow === true ? 'true' : 'false');
     };
   box.append(head, say);
   add(box, grPropFields(r, rel, set, l.two ? null : grPoints(M, ends)));
@@ -228,6 +233,16 @@ function grPropFields(r, rel, set, ways) {
     line('Or in your own words', 'label', 'input'),
     ways ? h('p', { class: 'small', text: 'Which way does it point?' }) : null,
     ways ? chips('way', ways) : null,
+    /* only a look: dots travel along the line to its arrow (89zzze) */
+    h('button', {
+      type: 'button',
+      class: 'btn small gr-flow',
+      title: 'Dots move along the line, the way it points',
+      text: 'Show flow',
+      onclick: function () {
+        set('flow', r.flow !== true);
+      },
+    }),
   ];
   if (!rel) return out;
   return out.concat([

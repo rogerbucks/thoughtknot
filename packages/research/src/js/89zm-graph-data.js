@@ -60,7 +60,8 @@ function grKey(a, b) {
   return a < b ? a + '|' + b : b + '|' + a;
 }
 /* Every link between two elements on the page, one per pair: relations, a canvas's own lines, and the items a note
-   is about. two = each names the other. heads = the ends an arrow points to, as in linkHeads. */
+   is about. two = each names the other. heads = the ends an arrow points to, as in linkHeads.
+   flow = the ends that dots travel to, when a person asked for that on the link (89zzze). */
 function grLinks(by) {
   var out = {},
     list = [];
@@ -68,14 +69,16 @@ function grLinks(by) {
     if (!by[from] || !by[to] || from === to) return;
     var k = grKey(from, to),
       l = out[k],
-      h = linkHeads(rec);
+      h = linkHeads(rec),
+      f = linkFlow(rec) ? h : { from: false, to: false };
     if (l) {
       var turned = l.a !== from;
+      l.flow = { from: l.flow.from || (turned ? f.to : f.from), to: l.flow.to || (turned ? f.from : f.to) };
       if (turned) l.two = true;
       l.heads = { from: l.heads.from || (turned ? h.to : h.from), to: l.heads.to || (turned ? h.from : h.to) };
       return;
     }
-    l = out[k] = { k: k, a: from, b: to, verb: verb, two: false, heads: h, coll: coll, id: rec.id };
+    l = out[k] = { k: k, a: from, b: to, verb: verb, two: false, heads: h, flow: f, coll: coll, id: rec.id };
     list.push(l);
   };
   R.forEach(function (r) {

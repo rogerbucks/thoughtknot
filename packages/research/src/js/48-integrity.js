@@ -84,7 +84,8 @@ function mergeStale(c,base,cur,mine,partial,own){
 function jPath(id){return pPath('journal')+'/'+(id||'')}
 var JCHUNK=60;
 function journaled(label,ops,run){
- /* ops: runOps-style list; run(ops) performs them and resolves to a log, or rejects with e.log */
+ /* ops: runOps-style list; run(ops) performs them and resolves to a log. When it fails it has stopped writing, and
+  rejects with e.log (steps saved) and e.unsure (steps that failed). Every step that was saved is undone here. */
  if(!SH.raw||!S.me)return run(ops);
  var jid='j'+now().toString(36)+Math.random().toString(36).slice(2,6),parts=[];
  for(var i=0;i<ops.length;i+=JCHUNK)parts.push(ops.slice(i,i+JCHUNK));
@@ -93,7 +94,17 @@ function journaled(label,ops,run){
   .then(function(){return head.set({label:label,parts:parts.length,state:'running',at:now()})})
   .then(function(){return run(ops)})
   .then(function(log){return clearJournal(jid,parts.length).then(function(){return log})},
-   function(e){return rollbackOps(e.log||[]).then(function(bad){return bad?null:clearJournal(jid,parts.length)}).then(function(){throw e})});
+   function(e){return savedSteps(e.unsure).then(function(more){return rollbackOps((e.log||[]).concat(more))})
+    .then(function(bad){if(bad)return;e.log=[];e.undone=true;return clearJournal(jid,parts.length)}).then(function(){throw e})});
+}
+/* The steps that failed here but were saved all the same, as when the answer is lost on the way back. The stored
+ copy carries the step's own stamp then. A copy that cannot be read counts as saved, because every undo is safe to
+ repeat. A step that was not saved is left alone: its undo could bring back a record deleted elsewhere. */
+function savedSteps(ops){
+ return Promise.all((ops||[]).map(function(op){return SH.raw.doc(op.set||op.upd||op.del).get().then(function(sn){
+  if(op.del)return !(sn&&sn.exists);var cur=sn&&sn.exists?sn.data()||{}:null;
+  return !!cur&&['rev','updatedAt','at'].every(function(k){return same(cur[k],op.data[k])})},function(){return true})}))
+  .then(function(on){return (ops||[]).filter(function(op,i){return on[i]})});
 }
 function clearJournal(jid,n){var jobs=[SH.raw.doc(jPath(jid)).delete()];for(var i=0;i<n;i++)jobs.push(SH.raw.doc(jPath(jid+'_'+i)).delete());return Promise.all(jobs).catch(function(){})}
 /* Multi-record changes raise rev too (rule 3), so a page holding an older copy merges or is refused.

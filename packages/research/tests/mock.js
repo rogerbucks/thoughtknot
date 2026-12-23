@@ -80,6 +80,22 @@ try {
     };
   }
   // A scenario can hold saves back, as a slow network does: they wait for the promise window.__gate, until it is cleared.
+  // window.__gateOnly narrows that to paths that start so. window.__loseReply lists paths whose write is saved while
+  // its answer is lost, so the app is told it failed.
+  function gated(path) {
+    return (
+      window.__gate &&
+      (!window.__gateOnly ||
+        window.__gateOnly.some(function (x) {
+          return path.indexOf(x) === 0;
+        }))
+    );
+  }
+  function answer(path) {
+    return (window.__loseReply || []).indexOf(path) >= 0
+      ? Promise.reject({ code: 'unavailable', message: 'no answer' })
+      : Promise.resolve();
+  }
   // A scenario can make writes fail: window.__failWrites lists path starts whose set, update and delete reject.
   function failing(path) {
     return (window.__failWrites || []).some(function (x) {
@@ -162,17 +178,17 @@ try {
         });
       },
       set: function (o) {
-        if (window.__gate) return window.__gate.then(() => doc(path).set(o));
+        if (gated(path)) return window.__gate.then(() => doc(path).set(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         store[c][id] = JSON.parse(JSON.stringify(o));
         setTimeout(function () {
           emit(c);
         });
-        return Promise.resolve();
+        return answer(path);
       },
       update: function (o) {
-        if (window.__gate) return window.__gate.then(() => doc(path).update(o));
+        if (gated(path)) return window.__gate.then(() => doc(path).update(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
         Object.assign(store[c][id], o);
