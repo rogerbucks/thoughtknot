@@ -4,20 +4,27 @@
 ctxAction({
   id: 'ctn.try',
   group: 'c',
-  label: 'Try notes inside many notes on a copy\u2026',
+  label: 'Try the new way of keeping notes on a copy\u2026',
   when: function (t) {
     var w = t.kind === 'navws' && topicOf(t.id);
     return !!w && wtCan(w) && w.ctnLinks !== true;
   },
   run: function (t) {
     askConfirm(
-      'Try notes inside many notes',
-      'This makes a private copy of this workspace and switches only the copy. Your workspace stays as it is. ' +
+      'Try the new way of keeping notes',
+      'This makes a private copy of this workspace and changes only the copy. In the copy a note can sit inside many ' +
+        'notes, and notes are kept with the other elements. Your workspace stays as it is. ' +
         'The copy leaves out to-dos, decisions, questions, sources and comments.',
       'Make the copy',
       function () {
         return ctnTryOnCopy(t.id).then(function (id) {
-          toast('Trial copy ready: ' + CHG.last.before + ' parts now sit inside their notes by links.');
+          toast(
+            'Trial copy ready: ' +
+              CHG.last.before +
+              ' parts sit inside their notes, and ' +
+              (ONEM.tried || 0) +
+              ' notes are kept with the elements.',
+          );
           S.wantTopic = id;
           save();
           go('overview');
@@ -42,6 +49,27 @@ ctxAction({
       function () {
         return ctnChangeOver(t.id, true).then(function () {
           toast('Each note is back in one container.');
+        });
+      },
+    );
+  },
+});
+ctxAction({
+  id: 'one.back',
+  group: 'c',
+  label: 'Keep notes apart from elements again\u2026',
+  when: function (t) {
+    var w = t.kind === 'navws' && topicOf(t.id);
+    return !!w && canChange(w) && w.oneStore === true;
+  },
+  run: function (t) {
+    askConfirm(
+      'Keep notes apart from elements again',
+      'Every note goes back to where notes were kept before. Nothing on screen changes.',
+      'Put them back',
+      function () {
+        return oneRun(t.id, true).then(function (n) {
+          toast(n + ' notes are kept apart from the elements again.');
         });
       },
     );
