@@ -1,0 +1,4 @@
+- a picture lists its alt text and each finding, with status, who made it, and out of date when the picture changed
+- a note lists its translation, out of date when its words changed
+- search finds a picture by the words read from it and by its alt text
+- no page errors.
