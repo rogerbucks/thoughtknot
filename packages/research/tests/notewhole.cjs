@@ -129,6 +129,33 @@ const { pageOut } = require('./fixtures/ink-lib.cjs');
       '| its sign:',
       await p.textContent('.drag[data-id="a"] .tk-ntsign text'),
     );
+    if (!touch) {
+      /* Document shows it once, on the page it is on and on its own page */
+      const doc = async (pid) => {
+        await p.evaluate((id) => {
+          __ol.setMode(id, 'document');
+          location.hash = '#pages-tt1-p' + id;
+        }, pid);
+        await p.waitForSelector('#view .tk-docel[data-id="a"]');
+        await settle(p);
+        const n = await p.evaluate(() => {
+          const el = document.querySelector('#view .tk-docel[data-id="a"]');
+          return [
+            el.textContent.split('station').length - 1,
+            el.querySelectorAll('img').length,
+            document.querySelectorAll('#view .tk-docel[data-id="a"]').length,
+          ];
+        });
+        if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + pid + '.png' });
+        await p.evaluate((id) => __ol.setMode(id, 'whiteboard'), pid);
+        return n.join(' ');
+      };
+      const own = await p.evaluate(() => __ntp.page('a').id);
+      console.log(name, 'Document has its words, its picture and the note once:', await doc('p1'), '|', await doc(own));
+      await p.evaluate(() => (location.hash = '#pages-tt1-pp1'));
+      await p.waitForSelector('#view .drag[data-id="d"]');
+      await settle(p);
+    }
     await select('d');
     await press('#tkElMenu [aria-label="Open as page"]');
     await p.waitForFunction(() => Object.keys(__store.pages).length === 3);

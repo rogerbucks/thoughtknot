@@ -2,3 +2,4 @@
 - Loose ink on the note goes in it, and nothing else is made
 - Back gives the size from before, and one Undo takes the page away
 - A drawing alone opens as well
+- The Document view shows its words and its picture once, on both pages
