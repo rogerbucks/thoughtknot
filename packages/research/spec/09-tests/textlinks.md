@@ -1,0 +1,9 @@
+- Lines with arrows, plain words, a list and check items show what they make before anything is saved
+- They are added as one change: no note on top of another, all in view, and one Undo takes it all back
+- A name or link that is there already is not made twice, whatever its capitals
+- Closing the window keeps the words, and so does a save that fails
+- A line that names a kind makes an item that is not checked
+- Pasted arrows and ticks become links and check items; pasted sentences stay notes
+- A note that holds a link offers to make it; a plain note does not
+- In a workspace where notes hold notes, check items are held by links
+- On a phone the window fits the screen and adds the same

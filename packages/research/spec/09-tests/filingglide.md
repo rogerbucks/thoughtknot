@@ -1,0 +1,4 @@
+- a note filed from the Inbox glides to its new home's row beside the canvas
+- with no such row on screen it glides to the message that says where it went
+- with reduced motion nothing glides, and the note is filed all the same
+- no page errors.

@@ -1,0 +1,22 @@
+slide 1 offers Usual, Picture first, Full picture, Cover
+each is tidy and keeps every word true
+slide 2 offers Usual, Cover, Big number, Cards, Steps down, Circle, Large words
+each is tidy and keeps every word true
+slide 3 offers Usual, Cover, Cards, Steps down, Circle, Large words
+each is tidy and keeps every word true
+slide 4 offers Usual, Cover, Cards, Steps down, Circle, Map, Large words
+each is tidy and keeps every word true
+the cuts stayed true | the page did not change true
+a map lies as the canvas does true leads to, leads to, needs, eases
+a card can be placed 1
+a new layout takes it back 0
+one Undo brings back both true
+when it no longer fits “Cards” no longer fits what is on this slide, so the usual layout shows.
+it comes back when it fits again true
+themes Plain, Night, Poster, Journal, Forest, Easy to read | every colour of letters is clear enough true
+a theme is for the whole deck true night
+Undo takes the theme back th-clear
+an unknown layout is refused: A layout of a slide must be one the app knows.
+phone offers Usual, Cover, Big number, Cards, Steps down, Large words | tidy true
+a phone keeps its own phone words | no sideways scroll true
+errors []
