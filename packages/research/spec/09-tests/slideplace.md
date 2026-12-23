@@ -1,0 +1,6 @@
+- a drag moves a whole note, and nothing else on the slide, no cut and nothing on the page changes
+- one list point moves alone, keeps its place when a point is added, and goes along when the whole note moves
+- buttons, arrow keys and the handle place and size things without a drag, each with one Undo
+- the title and a picture move too, a line shows what is level, and Escape drops a drag
+- Back in place and Back to the layout clear what was placed, and a place that is no number is refused
+- a phone keeps its own places, with big enough buttons and no sideways scroll

@@ -252,7 +252,7 @@ function sldDeck(root) {
     key = sldKey(root, secs, set),
     old = SLD.cache[root.id];
   if (old && old.key === key) return old.deck;
-  var deck = sldCut(secs, set);
+  var deck = sptNumber(sldCut(secs, set));
   deck.root = root.id;
   SLD.cache[root.id] = { key: key, deck: deck };
   return deck;
