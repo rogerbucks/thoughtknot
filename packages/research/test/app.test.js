@@ -182,6 +182,22 @@ describe('the research app', () => {
     );
   });
 
+  test('a rule about a save is a gateway guard, so no module replaces the save check', () => {
+    // A check put in front of guardWrite runs for one save and is skipped by a many-record change. gw.guard runs for both.
+    const dir = join(HERE, 'src/js');
+    const files = (names) =>
+      readdirSync(dir)
+        .filter((f) =>
+          new RegExp(`(^|[;{(\\s])(${names})\\s*=\\s*(function|single)`, 'm').test(readFileSync(join(dir, f), 'utf8')),
+        )
+        .map((f) => f.split('-')[0]);
+    assert.deepEqual(files('guardWrite'), ['02a'], 'use gw.guard(fn) from 02a-gateway.js instead');
+    // these replace the other write functions for work beside the save, such as Undo; add none, and move one out if you can
+    const now = '02a 21e 21h 33b 34b 50e 50f 71h 72a 72b 81 84a 84b 89z 89zb 89zzg 89zzl 89zzo 89zzzc'.split(' ');
+    const more = files('put|patch|del|runOps|runOpsNow|undoOps|validateRec').filter((f) => !now.includes(f));
+    assert.deepEqual(more, [], 'use gw.guard, gw.schema or gw.cascade instead of replacing a write function');
+  });
+
   test('the joined app declares each name once and uses no undeclared names', () => {
     // every module shares one closure, so a second declaration of a name silently replaces the first everywhere
     const config = {

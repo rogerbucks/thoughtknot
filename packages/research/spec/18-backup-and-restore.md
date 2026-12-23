@@ -12,6 +12,8 @@ A person can save all their data to one file, and the app keeps daily snapshots.
 - It holds every record the person can read, with its store (private or shared) and its `rev`. The person may pick private records only.
 - The `provenance` collection is included, so the change log survives a restore.
 
+- **Must: only whole backups.** A download or a snapshot waits until every collection has loaded, so it never leaves records out.
+
 ## Snapshots
 
 - **Must: daily snapshots.** The app keeps a snapshot of the private store in `data/users/<id>/rb/backup`, the newest seven.
@@ -23,11 +25,14 @@ A person can save all their data to one file, and the app keeps daily snapshots.
 ## Restore
 
 - **Must: restore is checked.** A file is parsed as data. Unknown collections, bad ids and records that fail the write checks are skipped and counted.
+- **Must: wait until loaded.** A restore is refused until every collection has loaded. A record not seen yet would look deleted, so the restore would overwrite it and Undo would delete it.
+- **Must: one write path.** A restore passes the write gateway, so every rule a feature adds holds for it too. A record that breaks one is left out and counted, and the rest is restored.
+- **Must: started by a person.** A Claude tool cannot start a restore.
 - **Must: only your own backup.** A backup from another person is refused.
 - **Must: restore is planned.** Before anything is written, the person sees how many records will be added, put back, kept and skipped.
 - **Must: restore is one change.** It runs through the change journal as source `restore`. It completes or rolls back, and one Undo takes it back.
 - **Must: no stale overwrite.** Each restored record gets the next `rev`, so an older open tab cannot overwrite it.
-- **Must: trust is never restored.** A restored item keeps `official` only with the `verifiedAt` stamp of the person's Confirm. Otherwise it comes back as not checked.
+- **Must: trust is never restored.** A restored item keeps `official` only with the `verifiedAt` stamp of the person's Confirm. Otherwise it comes back as not checked. A checked note or translation needs its stamp too. The recycle bin follows the same rule.
 - **Should: remove newer.** An option, off by default, removes records made since the backup. It only ever removes the person's own records.
 
 ## Tests

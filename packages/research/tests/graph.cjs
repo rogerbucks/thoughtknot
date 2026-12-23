@@ -206,7 +206,8 @@ const LINKS = [
     return [x.x + x.width / 2, x.y + x.height / 2];
   };
   await p.setViewportSize({ width: 1366, height: 1600 });
-  await settle(p);
+  // the watch looks at the page 4 s after a change and draws it again, which would let go of the dot
+  await settle(p, 4500);
   const from = await mid('a2'),
     to = await mid('b2');
   await p.mouse.move(...from);

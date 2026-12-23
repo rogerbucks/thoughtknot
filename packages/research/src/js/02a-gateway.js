@@ -4,7 +4,7 @@
  guard a module adds with gw.guard. A many-record change is checked whole before its first write, so one bad step
  stops it with nothing written. Deleting a record also deletes what depends on it, through the rules modules add
  with gw.cascade, as one change with one Undo. gw.layer tags a collection content (the default) or presentation.
- gw.put, gw.patch, gw.del and gw.run take opts {by, route, why}, which guards read. */
+ gw.put, gw.patch, gw.del and gw.run take opts {by, route, why, all}, which guards read. */
 var GW={schemas:{},guards:[],cascades:{},layers:{},opts:null};
 var gw={
  schema:function(c,fn){(GW.schemas[c]=GW.schemas[c]||[]).push(fn)},
@@ -31,12 +31,15 @@ function gwWith(o,fn,key){
 function gwGuards(w){w.opts=GW.opts||GW.byKey[w.c+'/'+w.id]||{};w.layer=gw.layerOf(w.c);GW.guards.forEach(function(g){g(w)})}
 /* a store path ends <collection>/<id>; a shared copy's collection is shared_<collection> */
 function gwPathRec(path){var s=String(path||'').split('/');return {c:(s[s.length-2]||'').replace(/^shared_/,''),id:s[s.length-1]}}
-/* every step of a many-record change, checked before any is written */
-function gwCheckOps(ops){(ops||[]).forEach(function(op){
- var path=op.set||op.upd||op.del,r=gwPathRec(path);
- if(op.set||op.upd)validateRec(r.c,Object.assign({id:r.id},op.data),!!op.upd);
+/* Every step of a many-record change, checked before any is written. The first bad step stops the check. With the
+ option `all`, every step is checked, and the error names all the bad ones (e.bad), so a restore can leave them out. */
+function gwCheckOps(ops){var bad=[],first=null;(ops||[]).forEach(function(op){
+ try{gwCheckOp(op)}catch(e){if(!gw.opts().all)throw e;bad.push(op);first=first||e}});
+ if(first){first.bad=bad;throw first}}
+function gwCheckOp(op){var path=op.set||op.upd||op.del,r=gwPathRec(path);
+ if(op.set||op.upd)validateRec(r.c,Object.assign({id:r.id},op.data),!!op.upd||r.c==='provenance');
  gwGuards({kind:op.del?'del':op.upd?'patch':'put',c:r.c,id:r.id,data:op.data||null,path:path});
-})}
+}
 var gwValidate=validateRec;
 validateRec=function(c,o,partial){gwValidate.apply(this,arguments);(GW.schemas[c]||[]).forEach(function(fn){fn(o,partial)});return o};
 var gwGuardWrite=guardWrite;

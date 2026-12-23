@@ -37,10 +37,9 @@ function saveCross(x,y,kind,why,by){if(!x||!y)throw new Error('Pick a concept on
  // one link per pair: replace the first, remove any others
  return put('relations',old[0].id,Object.assign({},rec,{createdAt:old[0].createdAt||rec.createdAt})).then(function(){return Promise.all(old.slice(1).map(function(r){return del('relations',r.id)}))})}
 /* only someone who may edit the first vocabulary may add its crosswalk links */
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){
- if(c==='relations'&&o&&isXLink(o)){var vt=vocabById(o.topic||((S.rels||[]).find(function(r){return r.id===id})||{}).topic);
-  if(vt&&vRole(vt)==='viewer')return Promise.reject(IntegrityError('You can read this vocabulary but not change its crosswalk. Ask an owner to make you an editor.','role'))}
- return gw(c,id,o,partial)}})();
+gw.guard(function(w){if(w.kind==='del'||w.c!=='relations'||!w.data||!isXLink(w.data))return;
+ var vt=vocabById(w.data.topic||(recNow('relations',w.id)||{}).topic);
+ if(vt&&vRole(vt)==='viewer')throw IntegrityError('You can read this vocabulary but not change its crosswalk. Ask an owner to make you an editor.','role')});
 function crosswalkPanel(a,b){var vs=vocabList();if(vs.length<2){modal('Crosswalk',h('p',{class:'empty',text:'A crosswalk needs two vocabularies.'}));return}
  var mine=T?vocabOrder(T):[];a=a||mine[0]||vs[0].id;b=b||mine.filter(function(x){return x!==a})[0]||vs.filter(function(t){return t.id!==a})[0].id;
  var pickV=function(id,val,lab){var s=h('select',{id:id,'aria-label':lab},vs.map(function(t){var o=h('option',{value:t.id,text:t.name});if(t.id===val)o.selected=true;return o}));return s};
