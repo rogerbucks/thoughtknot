@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "the research app in a real browser > scenario rowcap prints what it should",
+  "seen_failing_first": false,
+  "evidence": "This commit changes no scenario: it gives each claim file an area line. The rowcap scenario passes before and after it, as it does on main."
+}

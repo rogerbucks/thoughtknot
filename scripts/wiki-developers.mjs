@@ -10,7 +10,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readBoard } from './slice-board.mjs';
 import { architectureChart, architectureProblems, label, readArchitecture } from './wiki-architecture.mjs';
-import { readStructure, repoFiles, structureFacts, structureProblems, structureSection } from './code-structure.mjs';
+import {
+  readStructure,
+  repoFiles,
+  structureFacts,
+  structureProblems,
+  structureSection,
+  withClaims,
+} from './code-structure.mjs';
 import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -294,8 +301,8 @@ export async function developerFacts() {
   );
   if (faults.length) throw new Error(`requirements/architecture.gql:\n${faults.join('\n')}`);
   // the areas of each part, checked the same way: a file in no area or a crowded area stops the wiki
-  const structure = readStructure(architectureText);
   const files = repoFiles();
+  const structure = withClaims(readStructure(architectureText), files, text);
   const misplaced = structureProblems(structure, files);
   if (misplaced.length) throw new Error(`requirements/architecture.gql:\n${misplaced.join('\n')}`);
   return {
