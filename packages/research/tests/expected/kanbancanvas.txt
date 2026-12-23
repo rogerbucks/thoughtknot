@@ -1,4 +1,4 @@
-opens as kanban | Canvas, Kanban*, Document, Outline, Slides, Graph
+opens as kanban | Canvas, Kanban*, Document, Outline, Slides, Graph, Table, Timeline, Project plan, Matrix, Decision table, Workflow
 canvas 0px 0px | 224px 0px
 dragged 100,50 plans | stage Backlog
 arrow 116,50 plans

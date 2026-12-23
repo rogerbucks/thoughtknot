@@ -134,7 +134,7 @@ function mxScale(rows, fd) {
         ? ['Low', 'Medium', 'High']
         : null),
     lo = vs.length ? Math.min.apply(null, vs) : 0,
-    hi = vs.length ? Math.max.apply(null, vs) : 1;
+    hi = vs.length ? Math.max.apply(null, vs) : fd.type === 'bool' ? 1 : 10;
   if (words) ((lo = Math.min(lo, 0)), (hi = Math.max(hi, words.length - 1)));
   if (fd.type === 'percent') ((lo = 0), (hi = 100));
   return {
@@ -145,12 +145,13 @@ function mxScale(rows, fd) {
     hi: hi === lo ? lo + 1 : hi,
     words: words,
     bool:
-      vs.every(function (x) {
+      fd.type === 'bool' ||
+      (vs.every(function (x) {
         return x === 0 || x === 1;
       }) &&
-      rows.some(function (r) {
-        return typeof fd.get(r) === 'boolean';
-      }),
+        rows.some(function (r) {
+          return typeof fd.get(r) === 'boolean';
+        })),
   };
 }
 /* the nearest choice that this kind of thing offers */
@@ -228,10 +229,9 @@ function mxControls(axes, A, q, key, rows) {
       'select',
       { 'aria-label': label },
       axes.map(function (a) {
-        var none = a !== other && a !== cur && !mxShare(rows, a, other);
         return h('option', {
           value: a.key,
-          text: a.label + (none ? ' (nothing in common)' : ''),
+          text: a.label + (a !== other && a !== cur ? mxHint(rows, a, other) : ''),
         });
       }),
     );
@@ -259,7 +259,15 @@ function mxControls(axes, A, q, key, rows) {
   var turn = btn('\u21c4 Swap', swap, 'mx-swap');
   turn.setAttribute('aria-label', 'Swap across and up');
   turn.title = 'Swap across and up';
-  return h('div', { class: 'row tl-ctl' }, pick('Across', A.X, A.Y, 'x'), turn, pick('Up', A.Y, A.X, 'y'), names);
+  return h(
+    'div',
+    { class: 'row tl-ctl' },
+    pick('Across', A.X, A.Y, 'x'),
+    turn,
+    pick('Up', A.Y, A.X, 'y'),
+    mxNewField(A, key),
+    names,
+  );
 }
 /* the same in words: each thing, its two values and its quarter */
 function mxTable(both, A, q) {
@@ -288,8 +296,8 @@ function mxTable(both, A, q) {
     }),
   );
 }
-function mxQuad(rows, rc, key) {
-  var axes = mxAxes(rows, [rc.x, rc.y]),
+function mxQuad(rows, rc, key, scope) {
+  var axes = mxOffer(rows, rc),
     A = mxPair(axes, rows, rc),
     X = A.X,
     Y = A.Y,
@@ -297,15 +305,14 @@ function mxQuad(rows, rc, key) {
       return mxAt(r, X) != null && mxAt(r, Y) != null;
     }),
     q = rc.q || ['', '', '', ''];
-  A.sx = mxScale(both, X);
-  A.sy = mxScale(both, Y);
+  A.sx = mxScale(both.length ? both : rows, X);
+  A.sy = mxScale(both.length ? both : rows, Y);
   return h(
     'div',
     null,
     mxControls(axes, A, q, key, rows),
-    mxLost(rows, axes, rc),
-    both.length ? h('div', { class: 'tl-wrap' }, mxSvg(both, A, q)) : mxNone(axes, A, rows, key),
-    mxTray(rows, A, key),
+    both.length ? null : mxNone(mxAxes(rows, [rc.x, rc.y]), A, rows, key),
+    plSide(plFrame('Matrix', mxSvg(both, A, q)), mxTray(rows, A, key, scope)),
     both.length ? mxTable(both, A, q) : null,
   );
 }

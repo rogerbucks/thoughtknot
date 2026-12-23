@@ -1,0 +1,230 @@
+/* planning views: what waits beside a view, and the drag from it (spec/38) */
+.pl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 232px;
+  gap: 12px;
+  align-items: start;
+}
+.pl-main {
+  min-width: 0;
+}
+.pl-wait {
+  margin: 8px 0;
+  min-width: 0;
+}
+.pl-wait h3 {
+  margin: 0 0 4px;
+}
+.pl-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.pl-list li {
+  margin: 0 0 4px;
+}
+.pl-chip {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13.5px;
+  cursor: grab;
+  overflow-wrap: anywhere;
+}
+.pl-chip:hover {
+  border-color: var(--link);
+}
+.pl-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.pl-chip[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.pl-grip {
+  color: var(--mute);
+  touch-action: none;
+  flex: none;
+}
+.pl-grip::before {
+  content: '\2807';
+}
+.kbn .kcard p {
+  display: flex;
+  gap: 6px;
+}
+.pl-add {
+  margin-top: 8px;
+}
+.pl-add input {
+  width: 100%;
+  min-height: 36px;
+}
+.pl-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+}
+.pl-ghost.on {
+  border-color: var(--accent);
+}
+.pl-ghost span {
+  display: block;
+}
+.pl-lines {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 60;
+  pointer-events: none;
+}
+.pl-arrow {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.pl-tip {
+  fill: var(--accent);
+}
+svg.tl.pl-over,
+.pl-over .wf-box,
+.mx-frame.pl-over {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.kcol.pl-over,
+.pl-chip.pl-over,
+.pl-wait.pl-over,
+.dt-new.pl-over {
+  outline: 2px solid var(--accent);
+}
+.gt-blank {
+  cursor: crosshair;
+  outline: none;
+  touch-action: pan-y;
+}
+.gt-hit {
+  fill: transparent;
+}
+.gt-blank:hover .gt-hit,
+.gt-blank:focus-visible .gt-hit {
+  stroke: var(--accent);
+  stroke-dasharray: 4 3;
+}
+.gt-ghost {
+  opacity: 0.6;
+  pointer-events: none;
+}
+.wf-out {
+  cursor: crosshair;
+  touch-action: none;
+}
+.wf-outhit {
+  fill: transparent;
+}
+.wf-outdot {
+  fill: var(--panel);
+  stroke: var(--link);
+  stroke-width: 2;
+}
+.wf-out:hover .wf-outdot {
+  fill: var(--link);
+}
+.wf-step.from .wf-box {
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.wf-saying {
+  font-weight: 600;
+}
+.wf-next {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 10px;
+}
+.wf-cut {
+  min-width: 28px;
+  min-height: 28px;
+}
+.dt-type {
+  width: 100%;
+  min-width: 90px;
+  min-height: 32px;
+}
+.dt th .dt-type {
+  width: 110px;
+}
+.kbn {
+  grid-template-columns: repeat(5, minmax(120px, 1fr));
+}
+.kbn .kcol {
+  min-width: 120px;
+  min-height: 160px;
+}
+.kbn .kcard {
+  cursor: grab;
+}
+table th.nt-name {
+  font: 500 14px var(--body);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ink);
+}
+.nt-day {
+  white-space: nowrap;
+}
+@media (max-width: 900px) {
+  .pl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kbn {
+    grid-template-columns: repeat(5, 150px);
+  }
+  .dt-type {
+    min-width: 64px;
+  }
+  .dt th .dt-type {
+    width: 72px;
+  }
+}
+@media (pointer: coarse) {
+  .pl-chip,
+  .pl-add input,
+  .dt-type {
+    min-height: 44px;
+  }
+  .wf-cut {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .pl-grip {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    min-height: 36px;
+  }
+  .kcard .pl-grip {
+    width: 24px;
+    min-height: 24px;
+  }
+}

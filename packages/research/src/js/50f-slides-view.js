@@ -34,7 +34,8 @@ function slideBtn(text, key, fn, more) {
   );
 }
 function slideFace(sl, set, attrs) {
-  return h('div', Object.assign({ class: 'slide sld-' + set.screen }, attrs || {}), sldFace(sl, set.screen));
+  var face = h('div', Object.assign({ class: 'slide sld-' + set.screen }, attrs || {}), sldFace(sl, set.screen));
+  return sptApply(face, sl, set.screen);
 }
 /* the slide keeps its own size and is drawn smaller or larger to fit its frame */
 var SLIDE_RO =
@@ -80,7 +81,7 @@ function slideActs(deck, sl, i) {
   if (!canChange(T) || !first || SLD.tries[deck.root]) return row;
   if (!pick) {
     row.append(
-      h('span', { class: 'small mute', text: 'Press something on the slide to cut there, leave it off or edit it.' }),
+      h('span', { class: 'small mute', text: 'Press something on the slide to move it, cut there, leave it off or edit it.' }),
     );
   } else {
     var lay = sldLay(pick.page, pick.id),
@@ -165,8 +166,9 @@ function slideStrip(pg, deck, at) {
   );
 }
 function slideGo(pid, n, focus) {
+  sptFlush();
   slideAt(pid, n);
-  SLV.sel = '';
+  sptPick(null);
   render();
   if (!focus) return;
   var at = document.querySelector('.slides[data-page="' + pid + '"] .slide[tabindex]');
@@ -183,21 +185,17 @@ function slideKeys(pid, at, n) {
       Home: 0,
       End: n - 1,
     }[e.key];
-    var el = e.target.closest('.sld-el[data-id]');
-    if (e.key === 'Enter' && el) return slidePick(el.getAttribute('data-id'));
+    if (SLV.show !== pid && sptKeys(e.currentTarget, e)) return;
     if (to == null) return;
     e.preventDefault();
     if (to >= 0 && to < n) slideGo(pid, to, true);
   };
 }
-function slidePick(id) {
-  SLV.sel = SLV.sel === id ? '' : id;
-  render();
-}
 /* the whole screen: the browser's own full screen where it is allowed, else the slide covers the app */
 function slideShow(pid) {
+  sptFlush();
   SLV.show = pid;
-  SLV.sel = '';
+  sptPick(null);
   var root = document.documentElement;
   if (pid && root.requestFullscreen) root.requestFullscreen().catch(function () {});
   if (!pid && document.fullscreenElement) document.exitFullscreen().catch(function () {});
@@ -238,14 +236,10 @@ function slideBig(pg, deck, at) {
         if (to >= 0 && to < n) slideGo(pg.id, to, true);
         return;
       }
-      var el = e.target.closest('[data-id]');
-      if (el) slidePick(el.getAttribute('data-id'));
+      sptPress(face, e);
     },
   });
-  [].slice.call(face.querySelectorAll('[data-id]')).forEach(function (e) {
-    if (!show) e.setAttribute('tabindex', '0');
-    if (e.getAttribute('data-id') === SLV.sel) e.classList.add('on');
-  });
+  if (!show) sptBind(face, deck);
   return slideFrame(face, deck.set, 'big');
 }
 /* the deck's shape and split, Claude's suggestion, and full screen */
@@ -317,8 +311,12 @@ function slidesView(pg) {
   /* on a phone the set-up goes below, so the slide comes first */
   if (!uiPhone()) root.append(bar);
   if (ask.note) root.append(ask.note);
+  /* on a phone the buttons for what is picked come right under the slide */
+  var place = sptBar(deck, deck.slides[at], stage.firstChild) || '',
+    phone = uiPhone();
   root.append(
     stage,
+    phone ? place : '',
     h(
       'div',
       { class: 'row slnav' },
@@ -341,6 +339,7 @@ function slidesView(pg) {
       ),
       slideActs(deck, deck.slides[at], at),
     ),
+    phone ? '' : place,
     slideStrip(pg, deck, at),
   );
   if (uiPhone()) root.append(bar);

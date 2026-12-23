@@ -3,8 +3,11 @@
    filled to its percent done. A milestone with one date is a diamond. An arrow runs from the end of what a
    thing depends on to its start. A thing that starts before what it depends on ends is flagged in words. Drag a bar to
    move it, or its right end to change the due date; arrow keys do the same. Everything has Undo. */
-var GT_ROW = 30,
-  GT_LEFT = 230;
+var GT_ROW = 30;
+/* the names' column; narrow on a phone, so there is room to draw beside it */
+function gtLeft() {
+  return window.innerWidth < 700 ? 116 : 230;
+}
 function gtPlanned(rows) {
   return rows.filter(function (r) {
     return (isoOk(r.start) && isoOk(r.end)) || (r.milestone && r.when);
@@ -68,6 +71,84 @@ function gtBar(r, sc, y) {
   markKeys(g, r, open);
   return g;
 }
+/* the row of a thing with no bar: drag across it to draw one, or press it to type the dates */
+function gtBlank(r, sc, y, W) {
+  var g = svgEl('g', {
+      class: 'gt-blank',
+      tabindex: '0',
+      role: 'button',
+      'data-id': r.ref.id,
+      'aria-label': r.title + ', no bar yet. Drag across its row to draw one. Enter types the dates.',
+    }),
+    bar = svgEl('rect', { y: y - 8, height: 16, rx: 4, class: 'gt-bar gt-ghost', width: 0, x: 0 }),
+    say = svgEl('text', { y: y + 4, class: 'tl-label' }),
+    one = dayNum(r.when);
+  g.append(
+    svgEl('rect', { x: gtLeft(), y: y - GT_ROW / 2, width: W - gtLeft(), height: GT_ROW, class: 'gt-hit' }),
+    bar,
+    say,
+  );
+  /* one date is not a bar, but it shows where the bar could start */
+  if (one != null) g.append(svgEl('circle', { cx: sc.x(one) + sc.ppd / 2, cy: y, r: 5, class: 'tl-dot' }));
+  g.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    datesForm(r);
+  });
+  g.addEventListener('pointerdown', function (e) {
+    if (e.button) return;
+    var svg = g.ownerSVGElement,
+      day = function (ev) {
+        var b = svg.getBoundingClientRect();
+        return Math.max(sc.lo, Math.min(sc.hi, Math.floor(sc.lo + (ev.clientX - b.left - gtLeft()) / sc.ppd)));
+      },
+      d0 = day(e),
+      span = null;
+    if (e.clientX - svg.getBoundingClientRect().left < gtLeft()) return;
+    g.setPointerCapture(e.pointerId);
+    S.dragging = true;
+    var move = function (ev) {
+        if (!span && Math.abs(ev.clientX - e.clientX) < 5) return;
+        var d = day(ev);
+        span = [Math.min(d0, d), Math.max(d0, d)];
+        bar.setAttribute('x', sc.x(span[0]));
+        bar.setAttribute('width', sc.x(span[1] + 1) - sc.x(span[0]));
+        say.setAttribute('x', sc.x(span[1] + 1) + 8);
+        say.textContent = dayLabel(fromDay(span[0])) + ' to ' + dayLabel(fromDay(span[1]));
+      },
+      stop = function (ev) {
+        g.removeEventListener('pointermove', move);
+        g.removeEventListener('pointerup', stop);
+        g.removeEventListener('pointercancel', stop);
+        document.removeEventListener('keydown', esc, true);
+        S.dragging = false;
+        if (S.missed) ((S.missed = false), render());
+        bar.setAttribute('width', 0);
+        say.textContent = '';
+        if (ev.type !== 'pointerup') return;
+        if (!span) return datesForm(r);
+        S.pvFocus = r.ref.id;
+        plSet(
+          [
+            { row: r, role: 'start', value: fromDay(span[0]) },
+            { row: r, role: 'end', value: fromDay(span[1]) },
+          ],
+          '"' + trunc(r.title, 40) + '" runs ' + dayLabel(fromDay(span[0])) + ' to ' + dayLabel(fromDay(span[1])),
+        );
+      },
+      esc = function (ev) {
+        if (ev.key !== 'Escape') return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        stop(ev);
+      };
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerup', stop);
+    g.addEventListener('pointercancel', stop);
+    document.addEventListener('keydown', esc, true);
+  });
+  return g;
+}
 function gtArrow(l, pos, sc) {
   var a = pos[l.from.ref.id],
     b = pos[l.to.ref.id];
@@ -82,11 +163,16 @@ function gtArrow(l, pos, sc) {
     'marker-end': 'url(#gtArrow)',
   });
 }
-function gtPicture(rows, links, rc) {
+/* wait: the things with no bar yet, each with a row of its own to draw one in */
+function gtPicture(rows, links, rc, wait, key) {
   var sc0 = tlScale(
-      rows.map(function (r) {
-        return { a: dayNum(r.start || r.when), b: dayNum(r.end || r.when) + 1 };
-      }),
+      plRoom(
+        'gt:' + key,
+        rows.map(function (r) {
+          return { a: dayNum(r.start || r.when), b: dayNum(r.end || r.when) + 1 };
+        }),
+        wait.length || !rows.length,
+      ),
       rc.zoom,
       720,
     ),
@@ -95,11 +181,11 @@ function gtPicture(rows, links, rc) {
       hi: sc0.hi,
       ppd: sc0.ppd,
       x: function (d) {
-        return GT_LEFT + sc0.x(d);
+        return gtLeft() + sc0.x(d);
       },
     },
     top = 30,
-    H = top + rows.length * GT_ROW + 14,
+    H = top + Math.max(4, rows.length + wait.length) * GT_ROW + 14,
     W = Math.max(sc.x(sc.hi) + 40, 500),
     svg = svgEl('svg', {
       class: 'gt',
@@ -123,14 +209,14 @@ function gtPicture(rows, links, rc) {
   mk.append(svgEl('path', { d: 'M0 0L8 4L0 8z', class: 'gt-head' }));
   defs.append(mk);
   svg.append(defs);
-  rows.forEach(function (r, i) {
+  rows.concat(wait).forEach(function (r, i) {
     var y = top + i * GT_ROW + GT_ROW / 2;
     pos[r.ref.id] = y;
     svg.append(
       svgEl('rect', { x: 0, y: y - GT_ROW / 2, width: W, height: GT_ROW, class: 'gt-stripe' + (i % 2 ? ' alt' : '') }),
     );
     var t = svgEl('text', { x: 6, y: y + 4, class: 'gt-name' });
-    t.textContent = trunc(r.title, 30);
+    t.textContent = trunc(r.title, gtLeft() < 200 ? 14 : 30);
     svg.append(t);
   });
   tlAxis(svg, sc, top, H - 4);
@@ -141,7 +227,10 @@ function gtPicture(rows, links, rc) {
   rows.forEach(function (r) {
     svg.append(gtBar(r, sc, pos[r.ref.id]));
   });
-  return h('div', { class: 'tl-wrap' }, svg);
+  wait.forEach(function (r) {
+    svg.append(gtBlank(r, sc, pos[r.ref.id], W));
+  });
+  return plFrame('Project plan', svg);
 }
 function gtTable(rows, links) {
   return tbl(
@@ -187,18 +276,16 @@ var GT_SORT = [
 ];
 function ganttView(scope) {
   var all = planEls(scope),
-    fit = PMODE_VIEW.plan.fit(all);
-  if (!fit.ok) return noFit('Project plan', fit.why);
-  var key = scopeKey(scope),
+    key = scopeKey(scope),
     rc = viewRecipe(key, 'plan'),
-    rows = gtSort(
-      gtPlanned(all).filter(function (r) {
-        return rc.done !== false || !isDone(r);
-      }),
-      rc.sort,
-    ),
+    shown = all.filter(function (r) {
+      return rc.done !== false || !isDone(r);
+    }),
+    rows = gtSort(gtPlanned(shown), rc.sort),
+    wait = shown.filter(function (r) {
+      return rows.indexOf(r) < 0;
+    }),
     links = rowLinks(rows),
-    left = all.length - gtPlanned(all).length,
     late = rows.filter(function (r) {
       return gtIssues(r, links).length;
     }).length;
@@ -209,19 +296,21 @@ function ganttView(scope) {
       text:
         nOf(rows.length, 'task', 'tasks') +
         (late ? ', ' + late + ' to look at (see Check)' : '') +
-        '. Drag a bar to move it, or its right end to change the due date.' +
-        (left
+        '.' +
+        (rows.length ? ' Drag a bar to move it, or its right end to change the due date.' : '') +
+        (wait.length
           ? ' ' +
-            nOf(left, 'thing has', 'things have') +
-            ' no start and due date, so ' +
-            (left === 1 ? 'it is' : 'they are') +
-            ' left out.'
+            nOf(wait.length, 'note has', 'notes have') +
+            ' no bar yet. Drag across ' +
+            (wait.length === 1 ? 'its row' : 'a row') +
+            ' to draw one.'
           : ''),
     }),
     h(
       'div',
       { class: 'row tl-ctl' },
       segOf('Scale', TL_ZOOM, rc.zoom || 'fit', function (v) {
+        delete PL.range['gt:' + key];
         setViewRecipe(key, 'plan', { zoom: v });
       }),
       segOf('Sort by', GT_SORT, rc.sort || 'start', function (v) {
@@ -240,7 +329,10 @@ function ganttView(scope) {
         'Show done',
       ),
     ),
-    rows.length ? gtPicture(rows, links, rc) : h('p', { class: 'empty', text: 'Every task is done.' }),
+    all.length && !shown.length
+      ? h('p', { class: 'empty', text: 'Every task is done.' })
+      : gtPicture(rows, links, rc, wait, key),
+    all.length ? null : plAdd(scope),
     rows.length ? gtTable(rows, links) : null,
   );
 }
@@ -248,12 +340,7 @@ regPlanView('plan', {
   label: 'Project plan',
   icon: 'gantt',
   fit: function (rows) {
-    return gtPlanned(rows).length
-      ? { ok: true, why: '' }
-      : {
-          ok: false,
-          why: 'A project plan needs at least one thing with a start and a due date, or a start and a duration in days.',
-        };
+    return { ok: gtPlanned(rows).length > 0 };
   },
   render: function (scope) {
     return ganttView(scope);
@@ -270,20 +357,10 @@ var TODO_SHOW = [
   VIEWS.plan = function () {
     var root = vPlan();
     if (!T) return root;
-    var rows = planEls({ todos: true }),
-      cur = viewRecipe('todos', 'show').as || 'list',
-      opts = TODO_SHOW.filter(function (o) {
-        return o[0] === 'list' || PMODE_VIEW[o[0]].fit(rows).ok;
+    var cur = viewRecipe('todos', 'show').as || 'list',
+      bar = segOf('Show as', TODO_SHOW, cur, function (v) {
+        setViewRecipe('todos', 'show', { as: v });
       });
-    if (
-      !opts.some(function (o) {
-        return o[0] === cur;
-      })
-    )
-      cur = 'list';
-    var bar = segOf('Show as', opts, cur, function (v) {
-      setViewRecipe('todos', 'show', { as: v });
-    });
     bar.classList.add('todo-show');
     var q = [].slice.call(root.children).find(function (x) {
       var t = x.querySelector && x.querySelector('h2');

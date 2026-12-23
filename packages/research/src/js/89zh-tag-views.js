@@ -72,7 +72,7 @@ function tvRecs() {
         var c = cById(cid);
         if (c && !pHidden(pg.id, cid)) parts = parts.concat(part(c));
       });
-      if (mode !== 'whiteboard' && mode !== 'document' && mode !== 'kanban')
+      if (mode !== 'whiteboard' && mode !== 'document' && !(mode === 'kanban' && kbcSections(pg).length))
         parts = parts.concat(
           planEls({ page: pg.id }).map(function (r) {
             return r.rec;
@@ -181,16 +181,6 @@ function tvCount() {
     if (!TV.any) return false;
     var ex = tvEx();
     return !!ex && !!o && !tvFits(ex, o);
-  };
-  /* a planning view that would fit the page, but not what the filter leaves */
-  var nofit0 = noFit;
-  noFit = function (label) {
-    var pg = tvDrawing() && pageById(S.page);
-    return nofit0.call(
-      this,
-      label,
-      pg && viewFits(pmodeOf(pg.id), pg.id).ok ? 'Too little here matches the filter to draw this view.' : arguments[1],
-    );
   };
   var rows0 = capRows;
   capRows = function (key, list) {

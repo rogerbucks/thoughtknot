@@ -1,0 +1,3 @@
+- In the editor, a pen draws on the words and the drawing is tied to the word under it
+- Under the words a press types and a drag draws; on a phone, Draw comes first
+- A drawing follows its word while the words are typed, and is under the same word on the canvas

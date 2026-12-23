@@ -1,0 +1,20 @@
+computer: a picture with a link: note with words only; by themselves Hill, Lake
+computer: put on the words: note with Hill below the words; by themselves Lake
+computer: in the box, and clear of the words: true true
+computer: Undo: note with words only; by themselves Hill, Lake
+computer: put right below: note with Hill below the words; by themselves Lake
+computer: after more words: true true
+computer: the editor shows it under the words, inside, as wide: true true 2
+computer: one more from the editor: note with Hill below the words, Shop below the words; by themselves Lake
+computer: pictures on the canvas: 2
+computer: taken out: note with words only; by themselves Hill, Lake, Shop
+phone: a picture with a link: note with words only; by themselves Hill, Lake
+phone: put on the words: note with Hill below the words; by themselves Lake
+phone: in the box, and clear of the words: true true
+phone: Undo: note with words only; by themselves Hill, Lake
+phone: put right below: note with Hill below the words; by themselves Lake
+phone: after more words: true true
+phone: the editor shows it under the words, inside, as wide: true true 2
+phone: one more from the editor: note with Hill below the words, Shop below the words; by themselves Lake
+phone: pictures on the canvas: 2
+errors none

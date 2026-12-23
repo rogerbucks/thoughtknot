@@ -38,16 +38,20 @@ function vpRecent(pg) {
     },
     rec = { s: [].concat(was.s || []).filter(good), u: [].concat(was.u || []).filter(good) };
   vpPlace(rec, vpNow(pg));
-  [pageDefault(pg.id), 'whiteboard', 'document'].concat(planShown(ok), ok).forEach(function (id) {
+  [pageDefault(pg.id), 'whiteboard', 'document'].concat(planShown(pg, ok), ok).forEach(function (id) {
     if (good(id, 0, [id]) && rec.s.length < VP.max) vpPlace(rec, id);
   });
   return rec;
 }
-/* the planning views that suit the page come before the plain ones */
-function planShown(ok) {
-  return ok.filter(function (id) {
-    return PMODE_VIEW[id];
-  });
+/* the planning views the page has data for come before the plain ones, and the others after those */
+function planShown(pg, ok) {
+  var has = ok.filter(function (id) {
+      return viewFits(id, pg.id).ok;
+    }),
+    plan = has.filter(function (id) {
+      return PMODE_VIEW[id];
+    });
+  return plan.concat(has);
 }
 function vpKeep(pg, id) {
   var all = vpLastAll(),

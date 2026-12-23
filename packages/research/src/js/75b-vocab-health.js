@@ -106,7 +106,10 @@ function vhResolve(a,t){var type=String(a&&a.type||'');if(VH_TYPES.indexOf(type)
   f.kind=kind;f.value=val.slice(0,80);f.items=its.map(function(i){return i.id})}
  return f}
 function vhSig(f){return [f.type,f.vocab,f.word,f.concept,f.keep,f.drop,f.kind,f.field,f.value].map(function(x){return String(x||'').toLowerCase()}).join('|')}
-function vhSave(t,v){return patch('topics',t.id,{vhealth:{fixes:v.fixes.slice(-60),dismissed:v.dismissed.slice(-500),applied:v.applied.slice(-100)}})}
+/* The panel opens again right after a save. The store may tell of the change later than that. So what was saved is
+   put on the workspace here too. */
+function vhSave(t,v){var nw={fixes:v.fixes.slice(-60),dismissed:v.dismissed.slice(-500),applied:v.applied.slice(-100)};
+ return patch('topics',t.id,{vhealth:nw}).then(function(r){(S.topics||[]).concat(T||[]).forEach(function(x){if(x.id===t.id)x.vhealth=nw});return r})}
 /* proposals land as not checked; a repeat of one already waiting is skipped */
 function proposeFixes(list,by,t){t=t||T;var v=vhOf(t),added=[],errs=[];
  list.forEach(function(a){try{var f=vhResolve(a,t);if(v.fixes.concat(added).some(function(x){return vhSig(x)===vhSig(f)}))return;added.push(Object.assign(f,{id:uid(),by:by||'you',status:'not checked',at:now()}))}catch(e){errs.push(e.message)}});

@@ -149,9 +149,9 @@ const fs = require('fs');
   console.log(await p.textContent('.mx-none p'), '|', await tray());
   console.log('offers', await p.$$eval('.mx-none .btn', (x) => x.map((e) => e.textContent).join('; ')));
   await p.click('.mx-none .btn:text-is("Worth and Stage")');
-  await p.waitForSelector('svg.mx');
+  await p.waitForSelector('.mx-card[data-id="b1"]');
   console.log('dots', await dots());
-  // a chosen axis stays when its values become the same, and says so when they are gone
+  // a chosen axis stays when its values become the same, and when they are gone: the things wait beside it
   await p.evaluate(() => {
     __store.items.b2.f.stage = 'New';
     __emit('items');
@@ -163,8 +163,8 @@ const fs = require('fs');
     delete __store.items.b2.f.stage;
     __emit('items');
   });
-  await p.waitForSelector('.mx-lost');
-  console.log('gone', await p.textContent('.mx-lost'));
+  await p.waitForSelector('.mx-can .mx-name[data-id="b2"]');
+  console.log('gone', await axis('Up'), '|', await tray());
   console.log('errors', JSON.stringify(errs));
   await b.close();
 })();
