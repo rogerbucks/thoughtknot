@@ -1,0 +1,16 @@
+/* What shows a method's step is done, and the step's mark on the canvas (spec/24). */
+.ev-cell{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.ev-chip{display:inline-flex;align-items:center;max-width:100%;border:1px solid var(--line);border-radius:10px;padding-left:10px}
+.ev-chip>span{padding:6px 0}
+.ev-go,.ev-x{border:0;background:none;font:inherit;cursor:pointer;min-height:44px}
+.ev-go{padding:6px 0;color:var(--link);text-align:left;overflow-wrap:anywhere}
+.ev-x{min-width:44px;color:var(--mute)}
+.ev-pick label{display:block}
+.ev-pick input{display:block;width:100%;box-sizing:border-box;min-height:44px;margin-top:4px;font:inherit;font-size:16px}
+.ev-row{min-height:44px}
+.ev-row b,.ev-row span{display:block}
+.ev-row[aria-pressed=true]{background:var(--linkbg);border-radius:8px}
+.ev-row[aria-pressed=true] b::before{content:"\2713\00a0"}
+svg.board .clm.stm-sure rect{fill:var(--okbg);stroke:var(--ok);stroke-width:1.5}
+svg.board .clm.stm-sure text{fill:var(--ok)}
+svg.board .clm.stm-done rect{stroke:var(--ok);stroke-dasharray:3 2}

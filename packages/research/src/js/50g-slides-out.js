@@ -23,7 +23,9 @@ xBlocks = function (scope) {
   var tried = SLD.tries[pg.id];
   delete SLD.tries[pg.id];
   try {
-    B.push({ slides: sldLines(sldCut(secs, { screen: 'wide', split: 'fit' }), sldMarks(scope, B)) });
+    var deck = sldCut(secs, { screen: 'wide', split: 'fit' }),
+      marks = sldMarks(scope, B);
+    B.push({ slides: pptDeck(deck, sldLines(deck, marks), marks) });
   } finally {
     if (tried) SLD.tries[pg.id] = tried;
   }

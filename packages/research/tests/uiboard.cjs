@@ -309,7 +309,7 @@ const fs = require('fs');
   await p.keyboard.press('t');
   await p.waitForSelector('#tkStrip[data-key="tools"]');
   console.log('T opens Tools in one row', await p.$$eval('#tkStrip .tk-rows .tk-row', (x) => x.length));
-  console.log('Reorder is last', await p.$eval('#tkStrip .tk-chip:last-child', (e) => e.getAttribute('aria-label')));
+  console.log('Reorder is last', await p.$$eval('#tkStrip .tk-chip', (l) => l.at(-1).getAttribute('aria-label')));
   await ctx.close();
   console.log('errors', JSON.stringify(errs));
   await b.close();

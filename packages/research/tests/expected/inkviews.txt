@@ -12,7 +12,7 @@ line: a line from Move the data to Agree the budget; the head of a line
 picked: Convert: link "move the data" and "agree the budget"
 converted: n3 to n4
 picture: a place on Site plan
-on the canvas too: true
+on the canvas too, in chalk: true
 in the document: 6 strokes, 0 dots | 2 on the note
 note taken off the page: 5 strokes, 0 dots | 2 kept with it
 one Undo: 6 strokes, 0 dots | 2 on the note
