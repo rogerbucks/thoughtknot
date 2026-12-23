@@ -11,10 +11,12 @@ name: Claude review
 #
 # It reviews once: when a pull request opens ready, or when a draft is marked ready. A later push gets no new review,
 # as each review costs the owner's Claude use (64 reviews in 7 hours on 24 Oct 2026, one per push). It runs on Sonnet
-# with a cap of 30 turns, for the same reason. A large pull request needed 21 on 22 Nov 2026, past the old cap of 15.
+# with a cap of 45 turns, for the same reason. A large pull request needed 21 on 22 Nov 2026, past the old cap of 15.
 # On 23 Dec 2026, reviews took 26 to 35 turns and hit the cap of 25. A review that hits the cap posts nothing, because
 # its inline comments wait until the end, so its whole cost is lost. The prompt now saves turns: AGENTS.md is already
-# loaded, independent reads go in one turn, and findings past eight go in the summary.
+# loaded, independent reads go in one turn, and findings past eight go in the summary. Even so, six reviews that
+# afternoon finished in 31 to 42 turns, on 15 to 57 changed files, and posted nothing because they were over the cap
+# of 30. A small one still takes 15 to 21. A cap of 45 lets a large review post; it costs no more than those runs spent.
 on:
   pull_request:
     types: [opened, ready_for_review]
@@ -85,5 +87,5 @@ jobs:
             inline comments, and put any further findings in the summary. If the pull request is large, review the
             riskiest files first, and post the summary before you run short, naming any files you did not read.
           claude_args: |
-            --model claude-sonnet-5-6 --max-turns 30
+            --model claude-sonnet-5-6 --max-turns 45
             --allowedTools "mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
