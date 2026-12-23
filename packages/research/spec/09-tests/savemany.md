@@ -1,0 +1,8 @@
+- A change of many records merges with a newer stored copy, and its Undo keeps the other person's edit
+- it is refused, with nothing written, when both changed the same field
+- a delete keeps the newest stored copy in the recycle bin
+- two quick drags of the same notes both land
+- a place moved by hand in another window is not replaced by the app's own first place
+- a setting changed on another device stays when one is changed here
+- an Undo is refused when the stored copy has an edit the page has not seen yet
+- the Undo of a move keeps the words saved just before it

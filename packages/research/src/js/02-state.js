@@ -6,9 +6,9 @@ var toastT;
 function toast(m){var t=$('#toast');t.textContent=m;clearTimeout(toastT);toastT=setTimeout(function(){t.textContent=''},5000)}
 function now(){return Date.now()}
 /* every save is checked and versioned first (48-integrity) */
-function put(c,id,o){o.updatedAt=now();var cx=typeof provCtx==='function'?provCtx():null;return guardWrite(c,id,Object.assign({},o),false).then(function(d){provHook(c,id,d,false,cx);return S.db.doc(c+'/'+id).set(d).then(function(r){return provDone(c,id,r)})})}
-function patch(c,id,f){f.updatedAt=now();var cx=typeof provCtx==='function'?provCtx():null;return guardWrite(c,id,Object.assign({},f),true).then(function(d){provHook(c,id,d,true,cx);return S.db.doc(c+'/'+id).update(d).then(function(r){return provDone(c,id,r)})})}
-function del(c,id){var ex=typeof recNow==='function'?recNow(c,id):null;return S.db.doc(c+'/'+id).delete().then(function(r){if(typeof provDel==='function')provDel(c,id,ex);return r})}
+function put(c,id,o){o.updatedAt=now();var cx=typeof provCtx==='function'?provCtx():null;return saveTurn(c,id,function(){return guardWrite(c,id,Object.assign({},o),false)},function(d){provHook(c,id,d,false,cx);return S.db.doc(c+'/'+id).set(d).then(function(r){return provDone(c,id,r)})})}
+function patch(c,id,f){f.updatedAt=now();var cx=typeof provCtx==='function'?provCtx():null;return saveTurn(c,id,function(){return guardWrite(c,id,Object.assign({},f),true)},function(d){provHook(c,id,d,true,cx);return S.db.doc(c+'/'+id).update(d).then(function(r){return provDone(c,id,r)})})}
+function del(c,id){var ex=typeof recNow==='function'?recNow(c,id):null;return saveTurn(c,id,function(){return Promise.resolve(TURN.on.after)},function(){raceDrop(c,id);return S.db.doc(c+'/'+id).delete().then(function(r){if(typeof provDel==='function')provDel(c,id,ex);return r})})}
 /* provenance hooks (72-provenance): note the change before the write, record it once the write succeeded */
 function provHook(c,id,d,partial,cx){if(typeof provNote==='function')provNote(c,id,typeof recNow==='function'?recNow(c,id):null,d,partial,cx)}
 function provDone(c,id,r){if(typeof provCommit==='function')provCommit(c,id);return r}
