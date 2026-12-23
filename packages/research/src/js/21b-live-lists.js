@@ -357,7 +357,7 @@ VIEWS.lists = function () {
         class: 'sowhat',
         text: 'A Live list is a saved query. Its rows are worked out each time, so they stay current. Each cell edits the thing itself, with Undo. Pick rows to change many at once. Only Confirm makes something official.',
       }),
-      mine.length
+      [tlAskBox(), tlStart()], mine.length
         ? h(
             'ul',
             { class: 'navl', id: 'lllist' },
@@ -375,13 +375,13 @@ VIEWS.lists = function () {
                     render();
                   },
                 }),
-                h('span', { class: 'mute small', text: '  ' + l.query }),
+                h('span', { class: 'mute small', text: '  ' + (tlIs(l) ? tlSay(l) : l.query) }),
               );
             }),
           )
         : h('p', { class: 'empty', text: 'None yet. Write a query below and press Save as Live list.' }),
     ),
-    sec(open ? open.name : 'New Live list', llForm(cur), llGrid(cur)),
+    tlIs(open) ? tlView(open) : sec(open ? open.name : 'New Live list', llForm(cur), llGrid(cur)),
   );
 };
 

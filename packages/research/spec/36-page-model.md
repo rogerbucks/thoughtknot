@@ -54,7 +54,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   keeps its own trust label, so confirming a parent never confirms its parts.
 - **Tables.** A table is an element whose parts are its rows. Its columns use the field types, and each row keeps one
   value per column. The header row names the columns; an optional header column names each row. Both are real
-  table headers. Merged cells and formulas are left out on purpose.
+  table headers. Merged cells and formulas are left out on purpose. A column can also link to the rows of another table,
+  and lists and summaries follow those links (spec/55).
 - **Roll-ups.** A parent shows how many parts it has, how many are ticked and how many are not yet official. A
   table adds a totals row as its footer: number columns add up and percent columns average.
 - **Templates.** An element with its parts, or a page with its sub-pages and contents, can be saved as a template.

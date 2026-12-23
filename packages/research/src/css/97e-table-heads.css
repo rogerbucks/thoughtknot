@@ -12,11 +12,17 @@ body.ui2>main{--tk-headtop:56px}
 body.ui2.tk-phone>main{--tk-headtop:52px}
 /* inside anything that scrolls or clips by itself, the header stops at that box's own top */
 :is(.scroll.wide,.tview,.tkTableScroll,.fulllist,.pcbody,.inl,.rdside,.gr,.slide,.kanban,.boardwrap,svg){--tk-headtop:0px}
+/* A note being typed in Document grows with its words, so the page scrolls, not the note. The header then stops under
+   the top bar. Its cells break long words rather than spill out of the note. */
+.tk-docel .inl.rich{overflow:visible;--tk-headtop:inherit}
+.tk-docel .inl.rich td{overflow-wrap:anywhere}
 /* a window scrolls inside its own 16px of padding, which rows would show through above the header */
 .dbox{--tk-headtop:-16px}
 th{overflow-wrap:break-word}
 thead th{position:sticky;top:var(--tk-headtop,0px);z-index:2;background:var(--panel);box-shadow:inset 0 -1px var(--line)}
 .slide thead th{background:#fff}
+/* a header with a border all round leaves 1px above it open, where the rows would show */
+:is(.md,.inl,.tktable) thead th{top:calc(var(--tk-headtop,0px) - 1px)}
 .scroll{overflow:visible;min-width:0}
 .scroll.wide{overflow:auto}
 :is(.scroll.wide,.tview){max-height:max(240px,calc(100svh/var(--tk-zoom) - 160px))}

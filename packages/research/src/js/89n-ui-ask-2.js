@@ -267,7 +267,7 @@ function drawEnter(c, tool) {
   drawTool(tool === 'hl' ? 'hl' : 'pen');
 }
 function drawMine(c) {
-  return inksIn(c).filter(function (e) {
+  return inksAll(c).filter(function (e) {
     return e.uid === (S.me || '') && (e.createdAt || 0) >= DRAW.start;
   });
 }

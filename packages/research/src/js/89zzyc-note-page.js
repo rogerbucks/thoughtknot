@@ -104,7 +104,13 @@ function ntPlan(rec) {
     refs = parts.map(function (p, i) {
       return { id: 'bp' + i + cardNewId(body).slice(1, 8), t: 'el', e: p.id };
     });
+  /* ink on a word goes with that word, and ink on the first line stays there */
+  var inked = note ? nkSplit(body, words.first, parts) : {};
   ntPieces(body).forEach(function (list) {
+    if (list.length === 1 && inked[list[0].id]) {
+      if (inked[list[0].id] !== 'first') at[list[0].id] = inked[list[0].id];
+      return;
+    }
     var text = list.length === 1 ? ntWords(list[0]) : '',
       p = Object.assign({ id: uid(), text: text }, base, text ? {} : { body: list });
     if (text && list[0].by) p.by = list[0].by;
@@ -283,6 +289,8 @@ function ntCard(id, c) {
 function ntCan(id) {
   var r = ntRec(id);
   if (!r || (cvRec(id) && r.type !== 'note') || nnNew(id)) return false;
+  /* a drawing alone has nothing to lay out */
+  if (!ntPage(id) && (nkRoom(r) || {}).bare) return false;
   return !!ntPage(id) || (canChange(T) && !(UI.scratch && UI.scratch.is(T.id)));
 }
 function ntLabel(id) {

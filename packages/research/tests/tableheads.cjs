@@ -50,6 +50,12 @@ const fs = require('fs');
     S.boardels = {
       tab: { topic: 't1', type: 'note', container: 'c0', text: 'Costs', x: 40, y: 40, table: { cols, hcol: true } },
     };
+    // a note whose own words hold a long table, typed in Document
+    S.containers.c3 = { topic: 't1', name: 'Words', kind: 'board', filter: {} };
+    S.pages.p5 = { topic: 't1', name: 'Words', order: 5, containers: ['c3'] };
+    const lines = ['| Provider | ' + long + ' |', '| --- | --- |'];
+    for (let i = 0; i < 60; i++) lines.push('| Provider ' + i + ' | 2026 |');
+    S.boardels.words = { topic: 't1', type: 'note', container: 'c3', text: lines.join('\n'), x: 40, y: 40 };
     for (let i = 0; i < 60; i++)
       S.boardels['r' + i] = {
         topic: 't1',
@@ -60,7 +66,10 @@ const fs = require('fs');
         at: i,
         cells: { c0: 'Provider ' + i, c1: '2026', c2: 'yes' },
       };
-    ['items', 'containers', 'pages', 'boardels'].forEach((c) => __emit(c));
+    // a list over that table, and its summary (spec/55)
+    const list = { topic: 't1', scope: 'ws', fromTable: 'tab', where: [], show: cols.map((c) => ({ col: c.id })) };
+    S.livelists = { ll1: { ...list, name: 'All providers' } };
+    ['items', 'containers', 'pages', 'boardels', 'livelists'].forEach((c) => __emit(c));
   };
   // scrolls to the last row, then asks what is on the screen where the header should be
   const look = (sel) => {
@@ -75,7 +84,7 @@ const fs = require('fs');
       seen = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2),
       far = last.getBoundingClientRect().top - r.top;
     return (
-      (seen === th ? 'header in sight' : 'header NOT in sight') +
+      (th.contains(seen) ? 'header in sight' : 'header NOT in sight') +
       (far > 200 ? ', rows scrolled' : ', rows did not scroll') +
       (t.closest('.wide') ? ', in a box of its own' : '')
     );
@@ -84,11 +93,14 @@ const fs = require('fs');
     ['computer', { width: 1280, height: 900 }],
     ['phone', { width: 390, height: 844 }],
   ]) {
-    const p = await b.newPage({ viewport });
+    const p = await b.newPage({ viewport, isMobile: name === 'phone', hasTouch: name === 'phone' });
     p.on('pageerror', (e) => errs.push(e.message));
     await p.addInitScript(() => {
       localStorage.setItem('rb.guide', '1');
-      localStorage.setItem('rb.pmode', JSON.stringify({ p1: 'document', p3: 'matrix', p4: 'decision' }));
+      localStorage.setItem(
+        'rb.pmode',
+        JSON.stringify({ p1: 'document', p5: 'document', p3: 'matrix', p4: 'decision' }),
+      );
     });
     await p.goto('file://' + OUT + '/index.html#overview');
     await loaded(p);
@@ -111,6 +123,12 @@ const fs = require('fs');
     await say('master data', '#view table');
     await open('lists');
     await say('live list', '#view table');
+    await p.click('#lllist a:text-is("All providers")');
+    await say('list over a table', '#view table.tlList');
+    await p.click('#tlsum');
+    await p.selectOption('#tlsum-down', { label: 'Provider' });
+    await p.waitForFunction(() => document.querySelectorAll('.tlSum tbody tr').length > 40);
+    await say('summary', '#view table.tlSum');
     await open('pages-tt1-pp2');
     await say('table section', '.tview table');
     await open('pages-tt1-pp3');
@@ -118,6 +136,20 @@ const fs = require('fs');
     await say('comparison grid', 'table.cmp');
     await open('pages-tt1-pp4');
     await say('decision table', 'table.dt');
+    await open('pages-tt1-pp5');
+    await say('a table in the words of a note', '.tk-docel .md table, .tk-docel table');
+    await p.evaluate(() => scrollTo(0, 0));
+    await p.$eval('.tk-docel[data-id="words"] .tk-docedit', (e) => e.click());
+    await say('typing in that note', '.tk-docel .inl.rich table');
+    console.log(
+      name + ', typing: the table fits the page',
+      await p.evaluate(() => {
+        const ed = document.querySelector('.tk-docel .inl.rich');
+        return ed.scrollWidth <= ed.clientWidth + 1;
+      }),
+    );
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('.tk-docel .inl.rich', { state: 'detached' });
     await open('pages-tt1-pp1');
     await say('document', '.tk-doc table');
     await p.evaluate(() => __tblView.open('tab'));

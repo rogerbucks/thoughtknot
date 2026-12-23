@@ -89,7 +89,7 @@ function inkNear(b,p,pad){return p.x>=b.x-pad&&p.x<=b.x+b.w+pad&&p.y>=b.y-pad&&p
 function inkHalf(ps){var L=inkLen(ps)/2;for(var i=1;i<ps.length;i++){var d=Math.hypot(ps[i].x-ps[i-1].x,ps[i].y-ps[i-1].y);if(d>=L){var k=d?L/d:0;return {x:ps[i-1].x+k*(ps[i].x-ps[i-1].x),y:ps[i-1].y+k*(ps[i].y-ps[i-1].y)}}L-=d}return ps[ps.length-1]}
 function inkArea(b){return b.w*b.h}
 /* only: the ids of the strokes to read, or none for every stroke on the canvas */
-function inkThese(c,only){return inksIn(c).filter(function(e){return !only||only.indexOf(e.id)>=0})}
+function inkThese(c,only){return (only?inksAll(c):inksIn(c)).filter(function(e){return !only||only.indexOf(e.id)>=0})}
 function inkAnalyse(c,only){
  var strokes=inkThese(c,only).map(function(e){var ps=inkPts(e);return {id:e.id,ps:ps,b:inkBox(ps),len:inkLen(ps)}}).filter(function(x){return x.ps.length>1});
  var shapes=[],lines=[],marks=[];

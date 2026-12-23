@@ -52,9 +52,14 @@ function inkSense(c, only) {
       used[id] = 1;
     });
   });
+  /* a note that holds some of these strokes is not something they go round or point at */
+  var own = {};
+  inkThese(c, only).forEach(function (e) {
+    if (e.inNote) own[e.inNote.n] = 1;
+  });
   var boxes = allBoxes(null, c)
     .filter(function (x) {
-      return x && x.o && x.o.id && x.kind !== 'group';
+      return x && x.o && x.o.id && x.kind !== 'group' && !own[x.o.id];
     })
     .map(function (x) {
       return { ref: '#' + x.o.id, b: { x: x.x, y: x.y, w: x.w, h: x.h } };
@@ -67,7 +72,7 @@ function inkSense(c, only) {
     }),
     boxes,
   );
-  inkWords(an, rest);
+  inkWords(an, rest, c);
   return an;
 }
 /* the strokes a to-and-fro scribble covers, if they were there before it */
@@ -178,7 +183,7 @@ function inkLines(an, parts, boxes) {
   return rest;
 }
 /* writing goes to the smallest box around it, else to the line beside it, else it stands on its own */
-function inkWords(an, rest) {
+function inkWords(an, rest, c) {
   var free = [];
   rest.forEach(function (m) {
     var p = inkMid(m.b),
@@ -210,7 +215,7 @@ function inkWords(an, rest) {
     var top = Math.min.apply(
       null,
       o.has.map(function (x) {
-        return typeof x === 'string' ? (boxOf(x.slice(1), INKP.c) || { y: 1e9 }).y : x.b.y;
+        return typeof x === 'string' ? (boxOf(x.slice(1), c) || { y: 1e9 }).y : x.b.y;
       }),
     );
     o.name = an.free
