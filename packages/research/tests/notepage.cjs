@@ -81,9 +81,14 @@ const fs = require('fs');
     await press(p, '#tkElMenu [aria-label="More actions"]');
     await press(p, 'button:has-text("Spread out on its page"):visible');
   };
+  /* what Claude's helper adds by itself, once it has watched for a while, is not counted */
   const counts = (p) =>
     p.evaluate(
-      () => Object.keys(__store.boardels).length + ' on canvases, ' + Object.keys(__store.pages).length + ' pages',
+      () =>
+        Object.values(__store.boardels).filter((e) => e.by !== 'claude').length +
+        ' on canvases, ' +
+        Object.keys(__store.pages).length +
+        ' pages',
     );
   const onPage = (p, name) =>
     p.waitForFunction((n) => (document.querySelector('#tkTop b') || {}).textContent === n, name).then(() => settle(p));
