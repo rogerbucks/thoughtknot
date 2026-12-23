@@ -56,6 +56,12 @@ The editor shows the same note, with each drawing where it is on the canvas.
 - **Draw** lets a mouse or a finger draw anywhere. **Done** goes back to typing.
 - **While typing**, a drawing follows its word at once.
 
+## In Document
+
+- **A drawing on a word** lies on that word in Document too, also while the words are typed.
+- **A drawing below the words**, and a picture, come under them. A drawing alone shows only its ink.
+- **A slide** keeps each piece apart, because it can stand on another slide than its word.
+
 ## How it is kept
 
 A picture is an `image` block with the same `on`, without a word to keep to.

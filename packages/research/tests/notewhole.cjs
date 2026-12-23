@@ -146,13 +146,47 @@ const { pageOut } = require('./fixtures/ink-lib.cjs');
             document.querySelectorAll('#view .tk-docel[data-id="a"]').length,
           ];
         });
-        if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + pid + '.png' });
         await p.evaluate((id) => __ol.setMode(id, 'whiteboard'), pid);
         return n.join(' ');
       };
       const own = await p.evaluate(() => __ntp.page('a').id);
       console.log(name, 'Document has its words, its picture and the note once:', await doc('p1'), '|', await doc(own));
+      /* how far the line is from the lower left corner of its word */
+      const off = () =>
+        p.evaluate(() => {
+          const el = document.querySelector('#view .tk-docel[data-id="a"]'),
+            walk = document.createTreeWalker(el, 4),
+            r = document.createRange();
+          let i = -1,
+            n;
+          while (i < 0 && (n = walk.nextNode())) i = n.data.indexOf('station');
+          r.setStart(n, i);
+          r.setEnd(n, i + 7);
+          const w = r.getBoundingClientRect(),
+            o = el.querySelector('.tk-docink path.ink').getBoundingClientRect();
+          return Math.abs(o.x - w.x) < 6 && Math.abs(o.y - w.bottom) < 6;
+        });
+      await p.evaluate(() => __ol.setMode('p1', 'document'));
       await p.evaluate(() => (location.hash = '#pages-tt1-pp1'));
+      await p.waitForSelector('#view .tk-docel[data-id="a"] .tk-docink');
+      await settle(p);
+      const at = [await off()];
+      await p.click('#view .tk-docel[data-id="a"] p >> nth=1');
+      await p.keyboard.press('Home');
+      await p.keyboard.type('Not too far, but ');
+      await settle(p);
+      at.push(await off());
+      await p.keyboard.press('Escape');
+      await settle(p);
+      at.push(await off());
+      console.log(name, 'in Document the line is under its word, while typing, and after:', ...at);
+      console.log(
+        name,
+        'a drawing alone is only its ink there:',
+        JSON.stringify((await p.innerText('#view .tk-docel[data-id="d"] .tk-doctext')).trim()),
+      );
+      if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT + 'doc.png' });
+      await p.evaluate(() => __ol.setMode('p1', 'whiteboard'));
       await p.waitForSelector('#view .drag[data-id="d"]');
       await settle(p);
     }

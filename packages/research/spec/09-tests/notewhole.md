@@ -3,3 +3,4 @@
 - Back gives the size from before, and one Undo takes the page away
 - A drawing alone opens as well
 - The Document view shows its words and its picture once, on both pages
+- In Document a line stays under its word, while typing and after, and a drawing alone is only its ink
