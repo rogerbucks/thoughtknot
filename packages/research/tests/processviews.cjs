@@ -196,6 +196,33 @@ const VIEWS = ['states', 'pipeline', 'events', 'petri', 'actors'];
   await drag(p, step('i4'), '.pl-chip[data-id="i5"]');
   console.log('dragged', await toast(p));
   await undo(p);
+  // a change that comes in between the press and the first move waits, so the drag is not lost
+  const held = await mid(p, step('i4')),
+    onto = await mid(p, '.pl-chip[data-id="i5"]');
+  await p.mouse.move(...held);
+  await p.mouse.down();
+  await p.evaluate(() => {
+    __store.items.i5.name = 'Ferns';
+    __emit('items');
+  });
+  await settle(p);
+  await p.mouse.move(...onto, { steps: 4 });
+  await p.mouse.up();
+  await settle(p);
+  console.log('dragged past a change', await toast(p));
+  await undo(p);
+  // a press that is no drag still picks, and shows what came in
+  await p.mouse.move(...held);
+  await p.mouse.down();
+  await p.evaluate(() => {
+    __store.items.i5.name = 'Plants';
+    __emit('items');
+  });
+  await p.mouse.up();
+  await settle(p);
+  console.log('pressed', await p.textContent('.wf-saying'), '|', await p.textContent('.pl-chip[data-id="i5"]'));
+  await p.keyboard.press('Escape');
+  await settle(p);
 
   // ---------- Petri net ----------
   await open(p, 'petri');

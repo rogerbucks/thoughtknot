@@ -4,6 +4,7 @@
 - two ways out for the same event get a warning until a condition is given
 - a card moves between steps by a drag or a button, a new step is made, and a step number comes off
 - a note turns into an event and back, and two events in a row get a question
+- a change that comes in between a press and the first move waits, so the drag is kept
 - a Petri net runs step by step, saves nothing, starts again, and keeps the tokens typed at the start
 - a step is given to an actor by a drag or two presses, and an actor is added
 - all pages, an empty page and a phone work.
