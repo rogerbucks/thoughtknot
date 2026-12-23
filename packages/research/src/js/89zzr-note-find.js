@@ -7,8 +7,8 @@ var PZ_SUM =
   'confirmed that says it is not checked.\n<note>\n';
 /* the note's words, its pieces and the text of its documents, without an earlier summary */
 function pzForSum(id) {
-  var n = cvRec(id),
-    parts = [n.text],
+  var n = ntRec(id),
+    parts = [kdText(n), n.kind ? kdLine(n) : ''],
     docs = [];
   pzBody(id).forEach(function (b) {
     if (b.sum) return;
@@ -32,7 +32,7 @@ function pzForSum(id) {
 }
 function pzSumPrint(id) {
   return trHash(
-    [cvRec(id).text]
+    [kdText(ntRec(id))]
       .concat(
         pzBody(id)
           .filter(function (b) {
@@ -145,7 +145,7 @@ function pzFindShow(id) {
   var f = PZD.find,
     terms = f ? sqTerms(f.q) : [],
     body = pzBody(id),
-    n = cvRec(id);
+    n = ntRec(id);
   if (f) f.hits = [];
   var has = function (text) {
     var t = sqFold(text);
@@ -158,7 +158,7 @@ function pzFindShow(id) {
     if (terms.length && hit) f.hits.push(el);
     el.classList.toggle('tk-pzhit', !!f && f.at >= 0 && f.hits[f.at] === el);
   };
-  if (NP.words && n) mark(NP.words.el, has(n.text || ''));
+  if (NP.words && n) mark(NP.words.el, has(kdText(n)));
   body.forEach(function (b) {
     var row = PZ.rows[b.id];
     if (!row) return;
@@ -272,7 +272,7 @@ function pzTop(id) {
     if (!PZ.el || !PZ.top || NP.id !== PZ.id) return r;
     var none = !pzBody(PZ.id).length;
     /* a long note can be summarised before it has any pieces */
-    PZ.top.hidden = none && str((cvRec(PZ.id) || {}).text).length < PZD.long;
+    PZ.top.hidden = none && kdText(ntRec(PZ.id) || {}).length < PZD.long;
     PZ.top.pieces.forEach(function (el) {
       el.hidden = none;
     });

@@ -1,7 +1,7 @@
 // Recycle bin and version history. Versions on save, compare side by side and restore a version.
 // Deletes kept in the bin as one batch, restore from the bin, delete for good, and deletes inside a journaled change.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded, settle } = require('./pw.cjs');
+const { chromium, loaded, settle, setDetails } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -42,10 +42,9 @@ const fs = require('fs');
   await p.waitForSelector('tr:has-text("NIST CSF")');
   const edit = async (owner) => {
     await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-    await p.waitForSelector('#f_owner');
-    await p.fill('#f_owner', owner);
-    await p.click('dialog button[type=submit]');
+    await setDetails(p, { owner });
     await p.waitForFunction((o) => (__store.items.i1 || {}).owner === o, owner);
+    await p.keyboard.press('Escape');
     await settle(p);
   };
   // two quick edits by the same person fold into one version, after the earlier version

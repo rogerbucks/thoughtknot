@@ -17,7 +17,7 @@ once the note has something in it. So nothing a note holds is ever behind a butt
   without pieces ([47](47-note-pieces.md)) is never saved empty: the old words come back, and a line says why.
 - **Tags.** Each has its own ×. Add a tag takes one or several, with commas between them.
 - **On pages.** Every page the note is on. Add to a page puts the same note there, not a copy. Taking it off a page
-  leaves it on the others. Off its only page, it stays in Pages and elements ([41](41-finding-things.md)). This replaces Move to another board.
+  leaves it on the others. Off its only page, it stays in Pages and notes ([41](41-finding-things.md)). This replaces Move to another board.
 - **More.** What the note does not use yet, each with a line that says what it does. The rows are
   Add a to-do, Make a version of this, Discuss and Set dates.
 - **The ⋯ menu.** Remove from this page, Duplicate, and Make a version from several. Nothing in this panel deletes a note.

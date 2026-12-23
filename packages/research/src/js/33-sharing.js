@@ -110,7 +110,11 @@ function shareBanner(ban){
   SH.moving?SH.moving:'This app still holds '+n+' records in the old shared storage, which everyone you share the app with can read. ',
   SH.moving?null:h('button',{class:'btn small primary',type:'button',onclick:guard(moveLegacy),text:'Move them to my private storage'})));
 }
-function inChunks(list,fn){var i=0;function next(){if(i>=list.length)return Promise.resolve();var part=list.slice(i,i+20);i+=20;return Promise.all(part.map(fn)).then(next)}return next()}
+/* twenty at a time. When one fails, the rest of its twenty finish before the failure is passed on. So nothing is
+ still being written while the caller puts things back. The first failure is the one reported. Between twenties, `go` can stop the rest by failing. */
+function inChunks(list,fn,go){var i=0;function next(){if(i>=list.length)return Promise.resolve();return i&&go?go().then(some):some()}
+ function some(){var part=list.slice(i,i+20),bad=[];i+=20;
+ return Promise.all(part.map(function(x){return new Promise(function(ok){ok(fn(x))}).catch(function(e){bad.push(e)})})).then(function(){if(bad.length)throw bad[0];return next()})}return next()}
 function moveLegacy(){
  var jobs=[];Object.keys(SH.legacy).forEach(function(k){SH.legacy[k].forEach(function(d){jobs.push({c:COLL[k],id:d.id,o:d.data()||{}})})});
  var done=0;SH.moving='Moving '+jobs.length+' records to your private storage…';render();
@@ -169,7 +173,7 @@ function shareDialog(){
  }else{
   box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:function(){askConfirm('Share whole workspace','The app\'s Editors in Claude will see and can edit "'+T.name+'": its items, canvas, pages, sections, comments and links.','Share workspace',function(){return shareWorkspace()})},text:'Share the whole workspace'})));
   box.append(h('h3',{text:'Or share parts'}));
-  var groups=[['Pages','page',PG,function(o){return o.name}],['Sections','container',CN,function(o){return o.name}],['Elements','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
+  var groups=[['Pages','page',PG,function(o){return o.name}],['Sections','container',CN,function(o){return o.name}],['Notes with a kind','item',I,nameCode],['Notes','note',EL.filter(function(e){return e.type==='note'}),function(o){return trunc(o.text,60)}],['Linked artifacts','link',SR.filter(function(x){return x.how==='linked'}),function(o){return o.title||o.url}]];
   var ticks=[];
   groups.forEach(function(g){if(!g[2].length)return;box.append(h('h4',{text:g[0]}));g[2].forEach(function(o){var id='sh_'+g[1]+'_'+o.id,cb=h('input',{type:'checkbox',id:id});cb.checked=o._home==='s';ticks.push({kind:g[1],o:o,cb:cb});box.append(h('label',{class:'chk',for:id},cb,g[3](o)||'(untitled)',o._home==='s'&&o.sharedBy&&o.sharedBy!==S.me?' (shared by someone else)':''))})});
   if(ticks.length)box.append(h('div',{class:'frow'},h('button',{class:'btn primary',type:'button',onclick:guard(function(){

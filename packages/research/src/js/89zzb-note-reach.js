@@ -25,12 +25,6 @@ function noteWhole(n) {
     });
     return out;
   };
-  var note = docNote;
-  docNote = function (n) {
-    var el = note.apply(this, arguments);
-    if (Array.isArray(n.body) && n.body.length) el.querySelector('.tk-doctext').append(mdDom(cardText(n.id)));
-    return el;
-  };
   var state = boardState;
   boardState = function () {
     var st = state.apply(this, arguments);

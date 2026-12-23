@@ -1,7 +1,7 @@
 // Obsidian sync in place (spec/19): in the installed desktop app, the workspace syncs with a vault folder on disk, with
 // no zip. A fake disk stands in for the person's vault. Sync reads the vault's changes first, then writes notes back.
 // It never writes over a note with a clash to choose, nor a note that is not ThoughtKnot's.
-// Run by test/app.test.js; prints what tests/expected/vaultfolder.txt holds.
+// Run by tests/run-scenarios.mjs; prints what tests/expected/vaultfolder.txt holds.
 const OUT = require('./pw.cjs').out;
 const { chromium, settle } = require('./pw.cjs');
 const fs = require('fs'),

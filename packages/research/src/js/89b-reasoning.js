@@ -70,9 +70,9 @@ function isUnder(id,top){var seen={},st=[id];while(st.length){var x=st.pop();if(
 /* ---------- integrity: only a person settles a claim ---------- */
 function claimCheck(c,id,o){if(c!=='items'||!o||!('verdict' in o)||o.verdict==null)return;var v=o.verdict;
  if(typeof v!=='object'||Array.isArray(v))throw IntegrityError('A verdict must be an object.');
- if(writeSrc()==='you')return;var old=recNow('items',id),os=old&&old.verdict&&old.verdict.state;
+ if(byPerson())return;var old=recNow('items',id),os=old&&old.verdict&&old.verdict.state;
  if(SETTLED.indexOf(v.state)>=0&&v.state!==os)throw IntegrityError('Only a person can settle a thesis or assumption.','trust')}
-(function(){var gw=guardWrite;guardWrite=function(c,id,o,partial){try{claimCheck(c,id,o)}catch(e){return Promise.reject(e)}return gw.apply(this,arguments)}})();
+gw.guard(function(w){claimCheck(w.c,w.id,w.data)});
 /* ---------- the Theses view ---------- */
 function claimForm(kind,pre){var others=I.filter(function(i){return !pre||i.id!==pre.id});
  openForm(kind==='thesis'?'Add a thesis':'Add an assumption',[

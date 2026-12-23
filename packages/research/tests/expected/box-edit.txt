@@ -11,7 +11,7 @@ item layout [452,60,232,87]
 headers |Name|Kind|Status| empty No rows yet.
 rows [ 'Policy A', 'Policy B' ]
 reordered [ 'Policy B', 'Policy A' ]
-taken off [ 'Policy A' ] Taken off "Docs table": Policy B. It stays in Pages and elements.Undo
+taken off [ 'Policy A' ] Taken off "Docs table": Policy B. It stays in Pages and notes.Undo
 undone 2
 moved out 1 2 Moved to the Canvas as a card pointing to the same record. Taken off "Docs table".Undo
 stage Doing

@@ -1,0 +1,8 @@
+- a note with a kind opens in the note editor: its name and note as its words, then its pieces, kind, details, tags and pages
+- a new note keeps it official, and a new version makes it not checked and says so
+- Undo brings back the version and Official, and nothing else changes
+- pieces move, go and come back past the fields of its kind
+- it goes on another page and comes off again
+- one press shows every detail; an unsafe link and a name that is taken are refused with a reason
+- a plain note that gets a kind stays open with its details, and Undo makes it plain again
+- on a phone the details fit the screen

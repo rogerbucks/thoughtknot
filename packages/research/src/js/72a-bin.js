@@ -88,8 +88,8 @@ function binRestoreOps(b,all){
 }
 function binRestore(b){
  if(writeSrc()!=='you')return Promise.reject(IntegrityError('Only a person can restore from the recycle bin.','trust'));
- return binLoad().then(function(all){var ops=binRestoreOps(b,all);
-  return withAct('Restore from recycle bin',null,function(){return runOps(ops,'Restore from recycle bin')}).then(function(log){
+ return binLoad().then(function(all){
+  return asSrc('restore',function(){var ops=binRestoreOps(b,all);return withAct('Restore from recycle bin',null,function(){return runOps(ops,'Restore from recycle bin')})}).then(function(log){
    toastUndo('Restored '+binWhat(b)+'.',function(){return undoOps(log).then(function(){toast('Restore undone.');binShow()})});binShow()})});
 }
 /* ---------- delete for good: a person only; old copies go after 30 days ---------- */

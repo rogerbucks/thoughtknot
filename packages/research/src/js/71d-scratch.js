@@ -39,8 +39,7 @@ pick=function(){
  S.topics=(S.topics||[]).filter(function(t){return !t.scratch&&!t.inbox});
  if(s&&(S.topicId===s.id||S.wantTopic===s.id)){
   S.topicId=s.id;S.wantTopic='';T=s;applyTopicModel(T);
-  var mine=function(a){return (a||[]).filter(function(o){return o.topic===s.id})};
-  I=mine(S.items);R=mine(S.rels);Q=mine(S.qs);P=mine(S.plans);SR=mine(S.srcs);RV=mine(S.revs);EL=mine(S.els);LY=mine(S.lay);PG=mine(S.pgs);CN=mine(S.cns);CM=mine(S.cms);
+  wsLists(s.id);
   applyWsSettings();return;
  }
  return pickBeforeScratch.apply(this,arguments);

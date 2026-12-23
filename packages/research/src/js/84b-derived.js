@@ -47,7 +47,7 @@ function derCheck(o){
  var old=((recNow('boardels',o.id||'')||{}).der)||null,src=writeSrc();
  if(same(d,old))return;
  if(src==='ai'&&(d.state!=='auto'||d.by!=='claude'))throw IntegrityError('Claude\'s derived notes are saved as not checked.','trust');
- if(d.state==='checked'&&!(src==='you'&&S.derOk)&&!(src==='sync'&&d.vAt&&old&&old.state==='checked'))throw IntegrityError('Only a person\'s Confirm marks a derived note checked.','trust');
+ if(d.state==='checked'&&!(src==='you'&&S.derOk)&&!(src==='sync'&&d.vAt&&old&&old.state==='checked')&&!(src==='restore'&&d.vAt))throw IntegrityError('Only a person\'s Confirm marks a derived note checked.','trust');
 }
 var _derValidate=validateRec;
 validateRec=function(c,o){

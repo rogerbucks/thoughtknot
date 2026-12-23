@@ -18,7 +18,7 @@ function sideApply(){
 }
 function initSide(){
  var side=$('#side');if(!side||side.dataset.ready)return;side.dataset.ready='1';
- var q=h('input',{id:'sideq',type:'search',placeholder:'Filter pages, sections, elements','aria-label':'Filter'});
+ var q=h('input',{id:'sideq',type:'search',placeholder:'Filter pages, sections, notes','aria-label':'Filter'});
  q.addEventListener('input',function(){S.navq=q.value;drawSide();if(S.focusOn||S.view==='nav')render()});
  var fo=h('input',{type:'checkbox',id:'sidefocus'});fo.addEventListener('change',function(){S.focusOn=fo.checked;render()});
  var crumb=h('button',{id:'sidecrumb',type:'button',class:'sidecrumb','aria-label':'You are here. Open the tree',onclick:function(){toggleSide(true)}});
@@ -95,7 +95,7 @@ function drawSide(){
   S.sideBig&&!nq?h('p',{class:'small mute',text:'Large tree: only the branch you are on is open. Use the arrows to open more.'}):null,
   (function(){var ak=viewsIn('app').filter(function(v){return VIEWNAMES.indexOf(v)>=0&&(!nq||navMatch(nq,viewLabel(v)))});return ak.length?h('div',null,h('h4',{text:'App'}),h('ul',{class:'navl tree stree'},ak.map(function(v){return node('a:'+v,viewLabel(v),function(){go(v)},S.view===v)}))):null})(),
   h('h4',{text:'Canvas minimap'}),mm?h('div',null,mm):h('p',{class:'small mute',text:'Nothing on the Canvas yet.'}),
-  nq?h('p',{class:'small'},link(nEl+' matching elements: open in Navigator',function(){go('nav')})):null].filter(Boolean));
+  nq?h('p',{class:'small'},link(nEl+' matching notes: open in Navigator',function(){go('nav')})):null].filter(Boolean));
  if(hereEl&&S.sideHereKey!==sideHere().join('|')){S.sideHereKey=sideHere().join('|');try{hereEl.scrollIntoView({block:'nearest'})}catch(e){}}
 }
 /* pinned: docked and kept open on every screen; a person setting, so it follows them (see 39-settings) */

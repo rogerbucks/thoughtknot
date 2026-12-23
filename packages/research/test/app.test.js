@@ -1,33 +1,22 @@
 // The research app's own checks (packages/research). The built page is generated, never committed. The standard, the app
-// and the board must agree (rebuild.py --check), and the generator's unit tests must pass. Each browser scenario in
-// tests/ must print what tests/expected/ holds. The scenarios drive the built page over a mock of the artifact
-// runtime (tests/mock.js). They run in the Chrome that THOUGHTKNOT_CHROME names, or the first one on the PATH.
-import { after, before, describe, test } from 'node:test';
+// and the board must agree (rebuild.py --check), and the generator's unit tests must pass. The browser scenarios
+// in tests/ run in test/scenarios-*.test.js, split by first letter (tests/run-scenarios.mjs).
+import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { build, ensureBuilt, appDocs, docText, claimNumbers, numberRegistry, appScript } from '../build.mjs';
 import { Linter } from 'eslint';
 import globals from 'globals';
-import { findChrome } from '../../../scripts/chrome.mjs';
-import { chromium } from 'playwright-core';
+import { partOf, scenarioNames } from '../tests/run-scenarios.mjs';
 
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SCENARIOS = join(HERE, 'tests');
 
-/** A scenario's printout with what changes from run to run (trailing spaces, times, generated ids) made constant. */
-export const steady = (out) =>
-  out
-    .replace(/[ \t]+$/gm, '')
-    .replace(/\d{13}/g, 'TIME')
-    .replace(/(?<![0-9a-z])(?=[a-z]*\d)(?=\d*[a-z])[0-9a-z]{10}(?![0-9a-z])/g, 'ID');
-
 // Spec section 81. test_research_app_build proves research_app_one_file and research_app_standard_kept.
-// test_research_app_scenarios proves research_app_scenarios. test_research_app_claude_skill proves
+// test_research_app_claude_skill proves
 // research_app_claude_skill. test_research_app_own_requirements proves research_app_own_requirements.
 // test_research_app_spec_standalone proves research_app_spec_standalone.
 // test_research_app_desktop proves research_app_desktop.
@@ -142,6 +131,19 @@ describe('the research app', () => {
     for (const n of scenarios) assert.match(tests, new RegExp(`^\\| ${n} \\| .+ \\|$`, 'm'), n);
   });
 
+  test('each browser scenario runs in exactly one part, and no part is empty', () => {
+    const parts = readdirSync(join(HERE, 'test'))
+      .filter((f) => f.startsWith('scenarios-'))
+      .map((f) => [f, partOf(f)]);
+    const names = scenarioNames();
+    assert.ok(names.length, 'the scenarios are found');
+    for (const n of names) {
+      const runs = parts.filter(([, holds]) => holds(n)).map(([f]) => f);
+      assert.equal(runs.length, 1, `scenario ${n} runs in ${runs.join(' and ') || 'no part'}`);
+    }
+    for (const [f, holds] of parts) assert.ok(names.some(holds), `${f} runs no scenario`);
+  });
+
   test('no two source modules share a number, so their load order is never left to chance', () => {
     const nums = readdirSync(join(HERE, 'src/js')).map((f) => /^(\d\d[a-z]{0,2})-/.exec(f)?.[1] ?? f);
     assert.deepEqual(
@@ -168,7 +170,11 @@ describe('the research app', () => {
     );
     for (const id of claims) {
       const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
-      assert.match(t, /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
+      assert.match(
+        t,
+        /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\narea: research_[a-z]+\n---\n\n\S/,
+        `${id} has spec, status, its area in requirements/architecture.gql, and text`,
+      );
     }
     assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \| [^|]* \|$/m);
     assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]{0,2} \|/m);
@@ -178,6 +184,22 @@ describe('the research app', () => {
       /^\| 45 \| .* \| merged \| [^|]*commentsUI[^|]* \|$/m,
       'Takes over lists wrapped names',
     );
+  });
+
+  test('a rule about a save is a gateway guard, so no module replaces the save check', () => {
+    // A check put in front of guardWrite runs for one save and is skipped by a many-record change. gw.guard runs for both.
+    const dir = join(HERE, 'src/js');
+    const files = (names) =>
+      readdirSync(dir)
+        .filter((f) =>
+          new RegExp(`(^|[;{(\\s])(${names})\\s*=\\s*(function|single)`, 'm').test(readFileSync(join(dir, f), 'utf8')),
+        )
+        .map((f) => f.split('-')[0]);
+    assert.deepEqual(files('guardWrite'), ['02a'], 'use gw.guard(fn) from 02a-gateway.js instead');
+    // these replace the other write functions for work beside the save, such as Undo; add none, and move one out if you can
+    const now = '02a 21e 21h 33b 34b 50e 50f 71h 72a 72b 81 84a 84b 89z 89zb 89zzg 89zzl 89zzo 89zzzc'.split(' ');
+    const more = files('put|patch|del|runOps|runOpsNow|undoOps|validateRec').filter((f) => !now.includes(f));
+    assert.deepEqual(more, [], 'use gw.guard, gw.schema or gw.cascade instead of replacing a write function');
   });
 
   test('the joined app declares each name once and uses no undeclared names', () => {
@@ -428,64 +450,4 @@ test('styles live in src/css, and no new module makes its own style tag', () => 
   const shell = readFileSync(join(HERE, 'src/shell.html'), 'utf8');
   assert.deepEqual(shell.match(/<style>/g), ['<style>'], 'the shell holds only the marker the build fills');
   assert.ok(readdirSync(join(HERE, 'src/css')).every((f) => /^\d\d[a-z]?-[\w-]+\.css$/.test(f)));
-});
-
-const run = promisify(execFile);
-// Each scenario drives its own page over its own mock store, so they run side by side, on half the cores by default.
-// THOUGHTKNOT_RESEARCH_SLOTS sets how many run at once. The default is half the cores, as other test files share them.
-const SLOTS = Math.max(1, Number(process.env.THOUGHTKNOT_RESEARCH_SLOTS) || Math.floor(availableParallelism() / 2));
-
-describe('the research app in a real browser', { concurrency: SLOTS }, () => {
-  ensureBuilt();
-  let chrome, why;
-  try {
-    chrome = findChrome(process.env.THOUGHTKNOT_CHROME);
-  } catch {
-    why = 'no Chrome found here (set THOUGHTKNOT_CHROME): the scenarios run in CI';
-    if (process.env.GITHUB_ACTIONS) throw new Error('CI must run the research app scenarios, and found no Chrome');
-    console.warn(why);
-  }
-  // One Chrome for all the scenarios: each connects to it and opens its own contexts. Starting one Chrome per
-  // scenario cost a second or more each and crowded a loaded machine until some crashed.
-  let server;
-  before(async () => {
-    if (!why) server = await chromium.launchServer({ executablePath: chrome });
-  });
-  after(async () => {
-    await server?.close();
-  });
-  // RESEARCH_SCENARIOS, a comma list, runs only those: the CI plan sets it when a change reaches only some scenarios
-  const only = (process.env.RESEARCH_SCENARIOS || '').split(',').filter(Boolean);
-  const names = readdirSync(SCENARIOS)
-    .filter((f) => f.endsWith('.cjs') && f !== 'pw.cjs')
-    .map((f) => f.slice(0, -4))
-    .filter((n) => !only.length || only.includes(n))
-    .sort();
-  for (const name of names)
-    test(`scenario ${name} prints what it should`, { skip: why ?? false, timeout: 180_000 }, async () => {
-      const { stdout: out } = await run(process.execPath, [join(SCENARIOS, `${name}.cjs`)], {
-        encoding: 'utf8',
-        timeout: 170_000,
-        maxBuffer: 16 * 1024 * 1024,
-        env: { ...process.env, THOUGHTKNOT_CHROME: chrome, THOUGHTKNOT_PW_WS: server?.wsEndpoint() ?? '' },
-      }).catch((e) => {
-        // A one-line reporter shows only the first line, so lead with the scenario's own error.
-        const err = String(e.stderr || ''),
-          why = String(e.stdout || '').match(/^CRASH (.*)$/m) || err.match(/^\s*((?:\w*Error\b|\w+\.\w+: ).*)$/m),
-          last = err.trim().split('\n').pop();
-        const said = e.killed
-          ? `stopped at the time limit (${e.signal || 'killed'})`
-          : why
-            ? why[1]
-            : last || e.message.split('\n')[0];
-        // the whole error output goes to the log, so a failure in CI can be read there
-        if (err) console.error(`--- ${name} error output ---\n${err}`);
-        // and name the step that timed out, as Playwright's call log gives it
-        const step = `${e.stdout || ''}\n${err}`.replace(/\x1b\[\d+m/g, '').match(/^\s*- (waiting for .*)$/m);
-        throw new Error(`${name}: ${said}${step ? ` (${step[1]})` : ''}`, { cause: e });
-      });
-      const want = join(SCENARIOS, 'expected', `${name}.txt`);
-      assert.ok(existsSync(want), `no expected output for ${name}`);
-      assert.equal(steady(out), readFileSync(want, 'utf8'));
-    });
 });

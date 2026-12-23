@@ -8,8 +8,8 @@ function mergeNoteOps(noteId, itemId) {
   var n = recNow('boardels', noteId),
     it = recNow('items', itemId);
   if (!n || n.type !== 'note') throw new Error('Only a note can be merged.');
-  if (!it) throw new Error('That element is gone.');
-  if (n.topic !== it.topic) throw new Error('A note merges only into an element of the same workspace.');
+  if (!it) throw new Error('That note is gone.');
+  if (n.topic !== it.topic) throw new Error('A note merges only into another note of the same workspace.');
   if (elmPath(itemId).indexOf(noteId) >= 0) throw new Error('A note cannot merge into one of its own parts.');
   var ops = [],
     moved = {};
@@ -68,8 +68,8 @@ function mergeNote(noteId, itemId) {
     return Promise.reject(e);
   }
   var it = recNow('items', itemId),
-    label = 'Merge a note into ' + (it ? it.name : 'an element');
-  return gw.run(ops, label, { by: 'you', route: 'canvas', why: 'Merge a note into an element' }).then(function (log) {
+    label = 'Merge a note into ' + (it ? it.name : 'another note');
+  return gw.run(ops, label, { by: 'you', route: 'canvas', why: 'Merge a note into another' }).then(function (log) {
     WS.last = { label: label, log: log };
     toastUndo(label + '.', function () {
       return undoOps(log).catch(handleErr);
@@ -81,7 +81,7 @@ function mergeNote(noteId, itemId) {
 function mergeNoteOpen(noteId) {
   var n = recNow('boardels', noteId);
   if (!n) return;
-  var q = h('input', { type: 'search', class: 'mgFind', 'aria-label': 'Find the element to merge into' }),
+  var q = h('input', { type: 'search', class: 'mgFind', 'aria-label': 'Find the note to merge into' }),
     list = h('ul', { class: 'mgList' });
   var fill = function () {
     var t = q.value.trim().toLowerCase();
@@ -100,18 +100,18 @@ function mergeNoteOpen(noteId) {
               }),
             );
           })
-        : [h('li', { class: 'mute', text: 'No element matches.' })],
+        : [h('li', { class: 'mute', text: 'No note matches.' })],
     );
   };
   q.addEventListener('input', fill);
   modal(
-    'Merge into an element',
+    'Merge into another note',
     h(
       'div',
       null,
       h('p', {
         class: 'small mute',
-        text: "The note's words join the element's notes, and its links and comments move with them. Undo puts it all back.",
+        text: "This note's words join the other note's, and its links and comments move with them. Undo puts it all back.",
       }),
       q,
       list,
@@ -126,7 +126,7 @@ uiActs = function (id, c) {
     b = boxOf(id, c);
   if (!b || b.kind !== 'note' || recNow('items', id)) return A;
   A.extra = (A.extra || []).concat([
-    uiAct('merge', 'Merge into an element\u2026', function () {
+    uiAct('merge', 'Merge into another note\u2026', function () {
       uiMenuClose();
       mergeNoteOpen(id);
     }),

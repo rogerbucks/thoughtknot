@@ -72,13 +72,16 @@ const fs = require('fs');
     );
     await settle(p);
   };
+  // Read in one step: a line held over a redraw has left the page, and its place is wrong.
   const mid = (id) =>
-    p.$eval(`#view .bedge[data-id="${id}"] .edge`, (e) => {
-      const q = e.getPointAtLength(e.getTotalLength() * 0.3).matrixTransform(e.getScreenCTM());
+    p.evaluate((i) => {
+      const e = document.querySelector(`#view .bedge[data-id="${i}"] .edge`),
+        q = e.getPointAtLength(e.getTotalLength() * 0.3).matrixTransform(e.getScreenCTM());
       return { x: q.x, y: q.y };
-    });
+    }, id);
   const pick = async (id) => {
     await p.keyboard.press('Escape');
+    await settle(p);
     const q = await mid(id);
     await p.mouse.click(q.x, q.y);
     await p.waitForFunction(() => !!document.querySelector('#tkElMenu'));
@@ -116,8 +119,8 @@ const fs = require('fs');
   console.log('the arrow brings it back:', await dots());
 
   // the dots stay on the line while a box is dragged
-  const box = await p.$eval('#view .drag[data-id="b"] rect', (e) => {
-    const r = e.getBoundingClientRect();
+  const box = await p.evaluate(() => {
+    const r = document.querySelector('#view .drag[data-id="b"] rect').getBoundingClientRect();
     return { x: r.left + 60, y: r.top + 20 };
   });
   await p.keyboard.press('Escape');
