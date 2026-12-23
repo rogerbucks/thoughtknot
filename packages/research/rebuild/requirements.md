@@ -194,6 +194,7 @@ Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-
 | VIW-18 | Claude suggests an order for the Kanban, with a reason for each move. | Could | Live |
 | VIW-19 | Slides cuts a page into slides that fit the screen, wide or phone-shaped. Text never shrinks, and a cut can be moved. | Should | Live |
 | VIW-20 | Claude can suggest the cuts and slide titles when asked, as a preview. | Could | Live |
+| VIW-21 | Anything on a slide, or one part of it, can be placed and sized by hand, by drag, key or button, with a way back. The page does not change. | Should | Live |
 
 ## Finding things
 

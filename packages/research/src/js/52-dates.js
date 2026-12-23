@@ -212,17 +212,26 @@ function rowLinks(rows) {
     });
     r.next.forEach(function (d) {
       var b = findT(d);
-      if (b && b !== r) out.push({ from: r, to: b, kind: 'next' });
+      if (b && b !== r) out.push({ from: r, to: b, kind: 'next', tok: d });
     });
   });
-  R.forEach(function (x) {
-    var a = byId[x.from],
-      b = byId[x.to],
-      l = String(x.label || '').toLowerCase();
-    if (!a || !b) return;
-    if (l === 'depends on') out.push({ from: b, to: a, kind: 'dep' });
-    else if (NEXT_VERBS.indexOf(l) >= 0) out.push({ from: a, to: b, kind: 'next' });
-  });
+  /* the links between notes with a kind, then the lines drawn on a canvas. k names the record, so a view can undo it. */
+  var drawn = function (k) {
+    return function (x) {
+      var a = byId[x.from],
+        b = byId[x.to],
+        l = String(x.label || '').toLowerCase(),
+        got = null;
+      if (!a || !b) return;
+      if (l === 'depends on') got = { from: b, to: a, kind: 'dep' };
+      else if (NEXT_VERBS.indexOf(l) >= 0) got = { from: a, to: b, kind: 'next' };
+      if (got) ((got[k] = x), out.push(got));
+    };
+  };
+  R.forEach(drawn('rel'));
+  EL.filter(function (e) {
+    return e.type === 'link';
+  }).forEach(drawn('el'));
   return out;
 }
 /* ---------- writing back: one change, with Undo ---------- */
@@ -318,10 +327,11 @@ function scopeKey(scope) {
   return scope.page ? 'page:' + scope.page : scope.todos ? 'todos' : 'ws';
 }
 /* ---------- planning views as page modes ----------
-   A planning view shows only when the page's data fits.
-   Each view module calls regPlanView(id, {label, icon, fit(rows) -> {ok, why}, render(scope, page)}). */
+   A planning view always opens. fit(rows) only says whether the page has data for it already, so the views that do
+   are offered first. What a view can't place yet waits beside it (58).
+   Each view module calls regPlanView(id, {label, icon, fit(rows) -> {ok}, render(scope, page)}). */
 var PMODE_VIEW = {};
-/* a planning view is a page view in the registry; it shows only when the page's data fits */
+/* a planning view is a page view in the registry */
 function regPlanView(id, v) {
   PMODE_VIEW[id] = v;
   regView(id, {
@@ -334,9 +344,9 @@ function regPlanView(id, v) {
     render: v.render,
   });
 }
-/* [[id, label, icon]]: every page view that fits this page, in rank order */
-function pageModesFor(pg) {
-  return pageViews(pg.id).map(function (id) {
+/* [[id, label, icon]]: every page view, in rank order */
+function pageModesFor() {
+  return pageViews().map(function (id) {
     var e = pageViewEntry(id);
     return [id, e.label, e.icon || id];
   });
@@ -346,21 +356,18 @@ var PV_ICONS = {
   timeline: 'M3 12h18M6 8v8M12 6v12M18 9v6',
   gantt: 'M4 4h8v3H4zM8 10h10v3H8zM6 16h8v3H6z',
   matrix: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  kanban: 'M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v7h-4z',
   flow: 'M3 9h5v6H3zM16 9h5v6h-5zM8 12h8M13 9l3 3l-3 3',
 };
-/* the view switch rows for a page: the interface's own names for the fixed views, then each view that fits */
-function uiModesFor(pg) {
+/* the view switch rows for a page: the interface's own names for the fixed views, then the rest */
+function uiModesFor() {
   Object.keys(PV_ICONS).forEach(function (k) {
     if (!ICONS[k]) ICONS[k] = PV_ICONS[k];
   });
-  return pageModesFor(pg).map(function (m) {
+  return pageModesFor().map(function (m) {
     var own = UI_MODES.find(function (u) {
       return u[0] === m[0];
     });
     return own || m;
   });
-}
-/* a planning view that does not fit says why, and how to make it fit */
-function noFit(label, why) {
-  return sec(label, h('p', { class: 'empty', text: why }));
 }

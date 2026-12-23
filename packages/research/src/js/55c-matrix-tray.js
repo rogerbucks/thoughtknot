@@ -27,9 +27,14 @@ function mxName(r, A) {
 }
 /* type the two values of one thing */
 function mxEdit(r, A) {
-  var fds = [A.X, A.Y].filter(function (fd) {
-    return mxTakes(r, fd);
-  });
+  mxEditFields(
+    r,
+    [A.X, A.Y].filter(function (fd) {
+      return mxTakes(r, fd);
+    }),
+  );
+}
+function mxEditFields(r, fds) {
   openForm(
     trunc(r.title, 50),
     fds.map(function (fd, i) {
@@ -75,50 +80,50 @@ function mxRead(fd, t) {
   return n;
 }
 /* ---------- what is not on the matrix, and why ---------- */
-function mxTray(rows, A, key) {
+function mxTray(rows, A, key, scope) {
   var can = [],
     not = [];
   rows.forEach(function (r) {
     if (mxAt(r, A.X) != null && mxAt(r, A.Y) != null) return;
     (mxTakes(r, A.X) && mxTakes(r, A.Y) ? can : not).push(r);
   });
-  if (!can.length && !not.length) return null;
+  if (!can.length && !not.length && rows.length) return null;
   var kinds = {};
   not.forEach(function (r) {
     (kinds[r.kind] = kinds[r.kind] || []).push(r);
   });
   return h(
-    'section',
-    { class: 'mx-tray', 'aria-label': 'Not on the matrix' },
-    h('h3', { text: 'Not on the matrix: ' + nOf(can.length + not.length, 'thing', 'things') }),
+    'aside',
+    { class: 'mx-tray pl-wait', 'aria-label': 'Not on the matrix' },
+    h('h3', {
+      text: 'Not on the matrix' + (rows.length ? ': ' + nOf(can.length + not.length, 'thing', 'things') : ' yet'),
+    }),
     can.length
       ? h(
           'div',
           { class: 'mx-can' },
           h('p', {
             class: 'small',
-            text: 'No value yet for ' + A.X.label + ' or ' + A.Y.label + '. Select one to set it.',
+            text: 'No ' + A.X.label + ' or ' + A.Y.label + ' yet. Drag one into place, or press it to type the values.',
           }),
-          mxNames(can, A, key),
+          plChips({
+            key: 'matrix:' + key,
+            title: 'Not on the matrix',
+            rows: can,
+            cls: 'mx-name',
+            does: 'Type its values.',
+            open: function (r) {
+              mxEdit(r, A);
+            },
+            over: mxOver(A),
+            drop: mxDropped,
+          }),
         )
       : null,
     Object.keys(kinds).map(function (k) {
       return mxNot(k, kinds[k], A);
     }),
-  );
-}
-function mxNames(list, A, key) {
-  return h(
-    'div',
-    { class: 'mx-names' },
-    growList(
-      'matrix:' + key,
-      list,
-      function (r) {
-        return mxName(r, A);
-      },
-      { first: 60, end: h('span') },
-    ),
+    plAdd(scope),
   );
 }
 /* a kind that has no such field: say which, and keep the names one press away */
@@ -157,7 +162,7 @@ function mxKind(kind) {
   });
   return (k && k.label) || kind.charAt(0).toUpperCase() + kind.slice(1);
 }
-/* no thing has both values: say so, and offer pairs that do show something */
+/* no thing has both values: offer pairs that do show something */
 function mxNone(axes, A, rows, key) {
   var tries = [];
   [
@@ -166,18 +171,20 @@ function mxNone(axes, A, rows, key) {
   ].forEach(function (a) {
     axes
       .filter(function (b) {
-        return b !== a[0] && mxShare(rows, a[0], b) >= 2;
+        return b.key !== a[0].key && mxShare(rows, a[0], b) >= 2;
       })
       .slice(0, 2)
       .forEach(function (b) {
         tries.push(a[1] === 'y' ? { x: a[0], y: b } : { x: b, y: a[0] });
       });
   });
+  if (!tries.length) return null;
   return h(
     'div',
-    { class: 'tl-wrap mx-none' },
-    h('p', { text: 'Nothing here has both ' + A.X.label + ' and ' + A.Y.label + ', so there is nothing to place.' }),
-    tries.length ? h('p', { class: 'small', text: 'These pairs do have things to show:' }) : null,
+    { class: 'mx-none' },
+    h('p', {
+      text: 'Nothing here has both ' + A.X.label + ' and ' + A.Y.label + ' yet. These pairs have things to show:',
+    }),
     h(
       'div',
       { class: 'mx-names' },
@@ -188,25 +195,4 @@ function mxNone(axes, A, rows, key) {
       }),
     ),
   );
-}
-/* a chosen field that nothing has a value for any more */
-function mxLost(rows, axes, rc) {
-  var gone = [rc.x, rc.y].filter(function (k) {
-    return k && !mxByKey(axes, k);
-  });
-  if (!gone.length) return null;
-  return h('p', {
-    class: 'xwarn mx-lost',
-    text:
-      'Nothing here has a value for ' +
-      gone
-        .map(function (k) {
-          var f = mxTyped(rows).find(function (x) {
-            return 'f:' + x.id === k;
-          });
-          return f ? f.label : k.replace(/^\w+:/, '');
-        })
-        .join(' or ') +
-      ' now, so another field is shown.',
-  });
 }

@@ -108,7 +108,10 @@ regView('smart', {
   fits: function (pid) {
     return smOnPage(pageById(pid)).length > 0;
   },
+  lack: 'Every note in rows',
   render: function (sc, pg) {
+    /* with no template on the page, its own notes in rows (58e) */
+    if (!smOnPage(pg).length) return ntView(pg);
     return h('div', { class: 'stack tk-smart' }, smOnPage(pg).map(smTable));
   },
 });

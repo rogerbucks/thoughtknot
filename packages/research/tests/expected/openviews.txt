@@ -1,0 +1,44 @@
+timeline waits Draft the plan, Review it, Send it out
+escape {}
+dropped on the day it said true | waits Review it, Send it out
+the axis held still true
+undone {}
+bar drawn true | still to draw a,c
+matrix Effort / Value | waits Draft the plan, Review it, Send it out
+says Effort High, Value High
+placed { Effort: 'High', Value: 'High' } | "Draft the plan" placed on the matrix.
+own field Risk | waits Draft the plan, Review it, Send it out
+grid Effort,Risk
+not yet Name what the rule looks at, such as risk.
+typing kept high
+rule # ; Rule ; If risk ; Then review / 1 ; Risky ; high ; legal / 2 ;  ;  ;
+a note is a rule {"props":{"if risk":"low","then review":"none"}}
+arrow a-next-b | "Draft the plan" leads to "Review it".
+from the dot a-next-b,b-next-c
+taken away a-next-b
+says "Review it" leads to… Press the next note.
+by keys a-next-b,b-next-c
+lane { actor: 'Legal' }
+says Doing
+stages Blocked,Backlog
+off again Review it, Send it out, Risky
+table Note,Start,Due,Effort,Value,stage,actor,if risk,then review
+with a kind {"actor":"Legal","stage":"","Effort":3}
+empty page timeline true
+empty page plan true
+empty page matrix true
+empty page decision true
+empty page workflow true
+empty page kanban true
+empty page smart true
+ready for the next Add a note
+one canvas for both 1 First,Second
+phone timeline fits true targets true
+phone plan fits true targets true
+phone matrix fits true targets true
+phone decision fits true targets true
+phone workflow fits true targets true
+phone kanban fits true targets true
+phone smart fits true targets true
+by touch {"start":"2099-03-01","due":"","props":{"stage":"Backlog"}}
+errors []

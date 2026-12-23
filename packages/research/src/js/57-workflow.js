@@ -84,9 +84,9 @@ function wfReach(g, starts) {
 var WF_COL = 190,
   WF_LANE = 74,
   WF_LEFT = 120;
-function wfStep(s, x, y, lanes, li) {
+function wfStep(rows, s, x, y, lanes, li) {
   var g = svgEl('g', {
-      class: 'wf-step' + (isDone(s) ? ' done' : ''),
+      class: 'wf-step' + (isDone(s) ? ' done' : '') + (S.wfFrom === s.ref.id ? ' from' : ''),
       tabindex: '0',
       role: 'button',
       'data-id': s.ref.id,
@@ -96,7 +96,7 @@ function wfStep(s, x, y, lanes, li) {
         ', done by ' +
         (s.actor || 'no one named') +
         (s.status ? ', ' + s.status : '') +
-        '. Up and down arrows change who does it.',
+        '. Up and down arrows change who does it. Enter, then Enter on another note, draws an arrow to it.',
     }),
     t = svgEl('text', { x: x + 8, y: y + 20, class: 'tl-label' }),
     st = svgEl('text', { x: x + 8, y: y + 36, class: 'tl-ticktext' });
@@ -104,6 +104,15 @@ function wfStep(s, x, y, lanes, li) {
   t.textContent = trunc(s.title, 22);
   st.textContent = trunc(s.status || '', 24);
   g.append(t, st);
+  /* press a step, then the one that comes next (58c) */
+  var dragged = false;
+  g.addEventListener('click', function () {
+    if (!dragged) wfPick(rows, s.ref.id);
+    dragged = false;
+  });
+  g.addEventListener('pointerdown', function () {
+    dragged = false;
+  });
   var move = function (to) {
     if (to < 0 || to >= lanes.length || to === li) return;
     var a = lanes[to] === WF_NO ? '' : lanes[to];
@@ -124,14 +133,18 @@ function wfStep(s, x, y, lanes, li) {
     if (d) {
       e.preventDefault();
       move(li + d);
+    } else if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      wfPick(rows, s.ref.id);
     }
   });
-  mxDrag(g, function (dx, dy) {
-    move(li + Math.round(dy / WF_LANE));
+  mxDrag(g, function (dx, dy, done) {
+    dragged = true;
+    if (done) move(li + Math.round(dy / WF_LANE));
   });
   return g;
 }
-function wfPicture(g, rk, lanes) {
+function wfPicture(rows, g, rk, lanes) {
   var cols =
       Math.max.apply(
         null,
@@ -212,25 +225,18 @@ function wfPicture(g, rk, lanes) {
   });
   g.steps.forEach(function (s) {
     var p = at[s.ref.id];
-    svg.append(wfStep(s, p.x, p.y, lanes, p.li));
+    svg.append(wfStep(rows, s, p.x, p.y, lanes, p.li), wfOut(rows, s, p.x + WF_COL - 40, p.y + 23));
   });
-  return h('div', { class: 'tl-wrap' }, svg);
+  return plFrame('Workflow', svg);
 }
 function workflowView(scope) {
   var rows = planEls(scope),
-    fit = PMODE_VIEW.workflow.fit(rows);
-  if (!fit.ok) return noFit('Workflow', fit.why);
-  var g = wfGraph(rows),
+    key = scopeKey(scope),
+    rc = viewRecipe(key, 'workflow'),
+    g = wfGraph(rows),
     rk = wfRanks(g),
-    lanes = [];
-  g.steps.forEach(function (s) {
-    var a = s.actor || WF_NO;
-    if (lanes.indexOf(a) < 0) lanes.push(a);
-  });
-  lanes.sort(function (a, b) {
-    return a === WF_NO ? 1 : b === WF_NO ? -1 : 0;
-  });
-  var ends = g.steps.filter(function (s) {
+    lanes = wfLanes(g.steps, rc),
+    ends = g.steps.filter(function (s) {
       return !g.links.some(function (l) {
         return l.from === s;
       });
@@ -242,24 +248,25 @@ function workflowView(scope) {
     'Workflow',
     h('p', {
       class: 'sowhat',
-      text:
-        nOf(g.steps.length, 'step', 'steps') +
-        ' in ' +
-        nOf(lanes.length, 'lane', 'lanes') +
-        '. Starts at ' +
-        (rk.starts
-          .map(function (s) {
-            return s.title;
-          })
-          .join(', ') || 'a loop with no start') +
-        '; ends at ' +
-        (ends
-          .map(function (s) {
-            return s.title;
-          })
-          .join(', ') || 'no step') +
-        '.' +
-        (rk.back.length ? ' ' + nOf(rk.back.length, 'link loops', 'links loop') + ' back, dashed.' : ''),
+      text: !g.steps.length
+        ? 'No steps yet. Draw an arrow from one note to the next.'
+        : nOf(g.steps.length, 'step', 'steps') +
+          ' in ' +
+          nOf(lanes.length, 'lane', 'lanes') +
+          '. Starts at ' +
+          (rk.starts
+            .map(function (s) {
+              return s.title;
+            })
+            .join(', ') || 'a loop with no start') +
+          '; ends at ' +
+          (ends
+            .map(function (s) {
+              return s.title;
+            })
+            .join(', ') || 'no step') +
+          '.' +
+          (rk.back.length ? ' ' + nOf(rk.back.length, 'link loops', 'links loop') + ' back, dashed.' : ''),
     }),
     rk.starts.length > 1
       ? h('p', {
@@ -274,41 +281,31 @@ function workflowView(scope) {
             '. Link them if one leads to the other.',
         })
       : null,
-    wfPicture(g, rk, lanes),
-    tbl(
-      ['Step', 'Done by', 'Next', 'Status'],
-      order.map(function (s) {
-        return h(
-          'tr',
-          { 'data-id': s.ref.id },
-          td(s.title),
-          td(s.actor || WF_NO),
-          td(
-            g.links
-              .filter(function (l) {
-                return l.from === s;
-              })
-              .map(function (l) {
-                return l.to.title + (rk.back.indexOf(l) >= 0 ? ' (loops back)' : '');
-              })
-              .join(', '),
-          ),
-          td(s.status || ''),
-        );
-      }),
-    ),
+    wfSaying(rows),
+    h('div', { class: 'row tl-ctl' }, wfAddLane(key, rc)),
+    plSide(wfPicture(rows, g, rk, lanes), wfWait(rows, g, scope)),
+    !g.steps.length
+      ? null
+      : tbl(
+          ['Step', 'Done by', 'Next', 'Status'],
+          order.map(function (s) {
+            return h(
+              'tr',
+              { 'data-id': s.ref.id },
+              td(s.title),
+              td(s.actor || WF_NO),
+              td(wfNexts(g, s, rk.back)),
+              td(s.status || ''),
+            );
+          }),
+        ),
   );
 }
 regPlanView('workflow', {
   label: 'Workflow',
   icon: 'flow',
   fit: function (rows) {
-    return wfGraph(rows).links.length
-      ? { ok: true, why: '' }
-      : {
-          ok: false,
-          why: 'A workflow needs steps that name their next step: a "next" property, or a "next" or "leads to" relationship.',
-        };
+    return { ok: wfGraph(rows).links.length > 0 };
   },
   render: function (scope) {
     return workflowView(scope);

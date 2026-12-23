@@ -104,23 +104,31 @@ function cmpCell(r, fd, common) {
     ),
   );
 }
-function cmpGrid(rows, rc, key) {
-  var kinds = cmpKinds(rows).filter(function (k) {
+function cmpGrid(rows, rc, key, scope) {
+  var shares = function (k) {
       return cmpFields(
         rows.filter(function (r) {
           return r.kind === k;
         }),
       ).length;
-    }),
+    },
+    all = cmpKinds(rows),
+    /* the kinds that share fields come first */
+    kinds = all.filter(shares).concat(
+      all.filter(function (k) {
+        return !shares(k);
+      }),
+    ),
     kind = kinds.indexOf(rc.kind) >= 0 ? rc.kind : kinds[0],
     things = rows.filter(function (r) {
       return r.kind === kind;
     }),
-    fields = cmpFields(things),
+    fields = cmpRows(things, rc),
     only = !!rc.diff,
     shown = fields.filter(function (fd) {
       return !only || cmpVaries(things, fd);
     });
+  if (!rows.length) return h('div', null, h('p', { class: 'empty', text: 'No notes on this page yet.' }), plAdd(scope));
   var ks = h(
     'select',
     { 'aria-label': 'Compare' },
@@ -199,7 +207,7 @@ var MX_MODES = [
   ['quad', '2 \u00d7 2'],
   ['grid', 'Comparison grid'],
 ];
-/* it fits when some two fields are both set on two things; once both axes are chosen it stays */
+/* it has something to show when some two fields are both set on two things; once both axes are chosen it stays */
 function mxFitQuad(rows, rc) {
   var axes = mxAxes(rows, rc && [rc.x, rc.y]);
   if (axes.length < 2) return false;
@@ -220,45 +228,29 @@ function mxFitGrid(rows) {
 }
 function matrixView(scope) {
   var rows = planEls(scope),
-    fit = PMODE_VIEW.matrix.fit(rows);
-  if (!fit.ok) return noFit('Matrix', fit.why);
-  var key = scopeKey(scope),
+    key = scopeKey(scope),
     rc = viewRecipe(key, 'matrix'),
-    modes = MX_MODES.filter(function (m) {
-      return m[0] === 'quad' ? mxFitQuad(rows, rc) : mxFitGrid(rows);
-    }),
-    mode = modes.some(function (m) {
-      return m[0] === rc.mode;
-    })
-      ? rc.mode
-      : modes[0][0];
+    mode = rc.mode || (!mxFitQuad(rows, rc) && mxFitGrid(rows) ? 'grid' : 'quad');
   return sec(
     'Matrix',
     h('p', {
       class: 'sowhat',
       text:
         mode === 'quad'
-          ? 'Things placed by two of their values. Drag a dot to change them, or select it to type them. Undo is in the message that follows.'
+          ? 'Things placed by two of their values. Drag a dot to change them, or select it to type them.'
           : 'Things side by side, one column each. Select a value to edit it.',
     }),
-    modes.length > 1
-      ? segOf('Show as', modes, mode, function (v) {
-          setViewRecipe(key, 'matrix', { mode: v });
-        })
-      : null,
-    mode === 'quad' ? mxQuad(rows, rc, key) : cmpGrid(rows, rc, key),
+    segOf('Show as', MX_MODES, mode, function (v) {
+      setViewRecipe(key, 'matrix', { mode: v });
+    }),
+    mode === 'quad' ? mxQuad(rows, rc, key, scope) : cmpGrid(rows, rc, key, scope),
   );
 }
 regPlanView('matrix', {
   label: 'Matrix',
   icon: 'matrix',
   fit: function (rows) {
-    return mxFitQuad(rows) || mxFitGrid(rows)
-      ? { ok: true, why: '' }
-      : {
-          ok: false,
-          why: 'A matrix needs two things with two values that can be compared, such as impact and effort, or two things of one kind that share two fields.',
-        };
+    return { ok: mxFitQuad(rows) || mxFitGrid(rows) };
   },
   render: function (scope) {
     return matrixView(scope);

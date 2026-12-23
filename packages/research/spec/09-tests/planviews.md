@@ -1,4 +1,4 @@
-- Timeline and Project plan show as page views only when the page's things have dates
+- Timeline and Project plan show as page views, with or without dates
 - the project plan draws bars, a milestone and a dependency arrow, and names a task that starts too early
 - arrow keys move a bar a day, Alt a week, Shift the due date only, with Undo; focus stays on the bar
 - a date read from a property is written back to that property

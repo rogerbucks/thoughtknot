@@ -1,0 +1,21 @@
+/* Slides (50k, 50l): things a person placed. The gap keeps its room and shows nothing. */
+.slide .sld-gap{visibility:hidden}
+.slide .sld-free{position:absolute;margin:0;box-sizing:border-box;z-index:1}
+.sld-pics .sld-free figure>*{width:100%}
+.slides .big .can{user-select:none;-webkit-user-select:none}
+/* a slide cut to fit has nothing to scroll, so the outline is not cut off */
+.slides .big .fit .sld-body{overflow:visible}
+.slides .big .can [data-spot]{cursor:grab;border-radius:8px}
+.slides .big .can [data-spot]:hover{outline:2px dashed #7c74d8;outline-offset:6px}
+.slides .big [data-spot].half{outline:2px dashed var(--tk-accent,var(--accent));outline-offset:6px}
+.slides .big [data-spot]:is(.on,:focus-visible),.slides .big .sld-part:is(.on,:focus-visible){outline:3px solid var(--tk-accent,var(--accent));outline-offset:6px;border-radius:8px}
+/* a finger moves what is picked, and scrolls the page from anywhere else */
+.slides .big .can .on,.sld-grip{touch-action:none}
+.slides .big .can .sld-drag{cursor:grabbing;z-index:3}
+.sld-grip{position:absolute;z-index:4;width:calc(44px/var(--s,1));height:calc(44px/var(--s,1));transform:translate(-50%,-50%);cursor:ew-resize;display:grid;place-items:center}
+.sld-grip::after{content:"";width:calc(14px/var(--s,1));height:calc(14px/var(--s,1));box-sizing:border-box;background:#fff;border:calc(3px/var(--s,1)) solid var(--tk-accent,var(--accent));border-radius:50%}
+.sld-gl{position:absolute;z-index:2;pointer-events:none;background:#c2187a;left:0;width:100%;height:calc(1.5px/var(--s,1))}
+.sld-gl.up{left:auto;top:0;height:100%;width:calc(1.5px/var(--s,1))}
+.sld-place{gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.sld-spots{display:grid;grid-template-columns:repeat(3,44px);gap:4px;flex-basis:100%}
+.sld-spots .btn{min-height:44px;padding:0}

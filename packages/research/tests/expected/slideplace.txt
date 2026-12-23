@@ -1,0 +1,22 @@
+a drag moves a whole note true [ 'el wide' ]
+nothing else moved true | the cuts stayed true | the page did not change true
+the small slide shows it too true | its words are read once 1
+Undo puts it back true
+one list point moves alone true true [ 'part 2 of 4 wide' ]
+it stays with its words when a point is added true
+moving the whole takes the part along true [ 'part 2 of 4 wide', 'el wide' ]
+back in place []
+a button places it bottom right true true
+larger letters 28.6
+narrower by 40 40
+the arrow keys move it -16 -40 | still slide 1 of 8: Review canvas
+keys pressed together are one Undo true
+the handle changes the width true
+the title moves [ 'head wide' ]
+a picture moves [ 'pic wide' ]
+a line shows it is level 1
+Escape drops the drag true []
+back to the layout clears the slide [[],[],[],[]]
+a bad place is refused A place on a slide must be numbers that fit a slide.
+a phone places phone slides only [ 'el phone' ] | big enough true | no sideways scroll true
+errors none

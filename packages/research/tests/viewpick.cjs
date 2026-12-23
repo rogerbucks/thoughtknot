@@ -83,14 +83,14 @@ const fs = require('fs');
               ': ' +
               [...s.querySelectorAll('.tk-vpcard')]
                 .filter((c) => known.includes(c.dataset.mode))
-                .map((c) => c.querySelector('b').textContent + (c.getAttribute('aria-disabled') ? ' (faded)' : ''))
+                .map((c) => c.querySelector('b').textContent)
                 .join(', '),
           )
           .join('\n'),
       known,
     ),
   );
-  console.log('a faded one says', await p.$eval('.tk-vpcard[data-mode="matrix"] small', (e) => e.textContent));
+  console.log('one with no data yet says', await p.$eval('.tk-vpcard[data-mode="matrix"] small', (e) => e.textContent));
   // typing 1 in the box is a letter in the box
   await p.keyboard.type('1');
   console.log('typing in the box keeps', await quick());
