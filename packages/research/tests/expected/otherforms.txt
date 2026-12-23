@@ -1,0 +1,11 @@
+picture
+Alt text / A sign at the hall door / my link / you / current
+Words in the picture / Open nine to five / not checked / claude / out of date
+Things shown / a sign, a door / official / claude / current
+note
+Translation (fr) / Bonjour / my link / you / out of date
+drawing
+Drawing name / Floor plan / not checked / claude / current
+search "nine to five" note: Picture: Hall sign
+search "hall door" note: Picture: Hall sign
+errors none
