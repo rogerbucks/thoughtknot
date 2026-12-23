@@ -1,0 +1,14 @@
+- a list follows links forward, back, through two links and along a research link, and works out one number from many rows
+- two filters through one link ask for one row that is both, and "none" finds the gaps
+- with one line per match, a value on the first table is still totalled once
+- a list can start from every note of a kind
+- a summary groups by two links, by country, by quarter, and sets a price against its own quote's product
+- rolling up and drilling down offer the next level of a link or a date
+- on screen, a list is made at once, a filter is picked by walking the table map, and a cell is edited in place
+- pressing a number in a summary shows its rows, and Undo brings the summary back
+- a path of five links, an unknown filter and an unknown way to add up are refused
+- Claude's tools answer the same questions, and a name that is not there is refused
+- a question in words makes a list, and the request holds the names of tables and columns but no rows
+- when no table can answer, the message says why and no list is made
+- a list whose table was deleted says so
+- no page errors.
