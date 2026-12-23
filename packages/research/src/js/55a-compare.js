@@ -183,7 +183,10 @@ function cmpGrid(rows, rc, key) {
         'Only rows that differ',
       ),
     ),
-    h('div', { class: 'scroll' }, h('table', { class: 'cmp' }, h('thead', null, head), h('tbody', null, trs))),
+    scrolls(
+      h('div', { class: 'scroll' }, h('table', { class: 'cmp' }, h('thead', null, head), h('tbody', null, trs))),
+      'Table: comparison',
+    ),
     h('p', {
       class: 'small mute',
       text:

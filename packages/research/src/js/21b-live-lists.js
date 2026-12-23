@@ -299,7 +299,7 @@ function llGrid(ll) {
       }, cols.length + 1),
     ),
   );
-  return [growCount(rows), grid];
+  return [growCount(rows), scrolls(h('div', { class: 'scroll' }, grid), 'Table: Live list')];
 }
 function llForm(ll) {
   var name = h('input', { id: 'llname', value: ll.name || '', placeholder: 'Name', 'aria-label': 'Live list name' }),
