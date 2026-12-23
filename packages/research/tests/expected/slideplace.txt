@@ -12,7 +12,8 @@ narrower by 40 40
 the arrow keys move it -16 -40 | still slide 1 of 8: Review canvas
 keys pressed together are one Undo true
 the handle changes the width true
-a redraw does not disturb the handle true
+a change during a drag waits true | the drag holds true
+a change during a press waits true | the press counts true
 the title moves [ 'head wide' ]
 a picture moves [ 'pic wide' ]
 a line shows it is level 1

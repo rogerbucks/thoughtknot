@@ -4,4 +4,4 @@
 - the title and a picture move too, a line shows what is level, and Escape drops a drag
 - Back in place and Back to the layout clear what was placed, and a place that is no number is refused
 - a phone keeps its own places, with big enough buttons and no sideways scroll
-- a slide that is drawn again just as a drag begins does not disturb the drag
+- a change that arrives during a drag or a press waits for its end, so neither is lost

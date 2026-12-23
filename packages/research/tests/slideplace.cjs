@@ -1,5 +1,5 @@
 // Moving things on a slide: a whole thing or one part, by mouse, keys, buttons and finger, with Undo.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -88,7 +88,7 @@ const fs = require('fs');
     point = at('b', ' li:not(.sld-gap):has-text("yearly")');
   /* where something is, in the slide's own units */
   const where = (p, sel) =>
-    p.$eval(sel, (e) => {
+    read(p, sel, (e) => {
       const f = e.closest('.slide').getBoundingClientRect(),
         r = e.getBoundingClientRect(),
         s = f.width / e.closest('.slide').offsetWidth;
@@ -111,22 +111,12 @@ const fs = require('fs');
     );
     await settle(p);
   };
-  /* where something is on the screen. A redraw can replace it between finding it and reading it: then it has no
-     size, and it is looked for again. */
-  const box = async (p, sel) => {
-    await p.waitForSelector(sel);
-    for (;;) {
-      const r = await p
-        .locator(sel)
-        .first()
-        .evaluate((e) => {
-          const q = e.getBoundingClientRect();
-          return { x: q.x, y: q.y, width: q.width, height: q.height };
-        });
-      if (r.width) return r;
-      await settle(p);
-    }
-  };
+  /* where something is on the screen */
+  const box = (p, sel) =>
+    read(p, sel, (e) => {
+      const q = e.getBoundingClientRect();
+      return { x: q.x, y: q.y, width: q.width, height: q.height };
+    });
   const drag = async (p, sel, dx, dy, keys) => {
     const r = await box(p, sel);
     const x = r.x + Math.min(20, r.width / 2),
@@ -153,7 +143,7 @@ const fs = require('fs');
     a0 = await where(p, at('a')),
     b0 = await where(p, at('b')),
     c0 = await where(p, at('c'));
-  const scale = await p.$eval(big, (e) => e.getBoundingClientRect().width / e.offsetWidth);
+  const scale = await read(p, big, (e) => e.getBoundingClientRect().width / e.offsetWidth);
   await saved(p, 'a', () => drag(p, at('a'), 120 * scale, 200 * scale, 'Alt'));
   const a1 = await where(p, at('a'));
   console.log('a drag moves a whole note', near(a1, [a0[0] + 120, a0[1] + 200, a0[2], a0[3]]), await spots(p, 'a'));
@@ -169,7 +159,7 @@ const fs = require('fs');
     'the small slide shows it too',
     near(a1, await where(p, '.sld-thumb.on .sld-text [data-id="a"]'), 12),
     '| its words are read once',
-    await p.$eval(big, (e) => (e.innerText.match(/Three contracts/g) || []).length),
+    await read(p, big, (e) => (e.innerText.match(/Three contracts/g) || []).length),
   );
   await saved(p, 'a', () => undo(p));
   console.log('Undo puts it back', near(a0, await where(p, at('a'))));
@@ -216,7 +206,7 @@ const fs = require('fs');
   const c1 = await where(p, at('c'));
   console.log('a button places it bottom right', Math.abs(c1[0] + c1[2] - 1216) < 4, Math.abs(c1[1] + c1[3] - 676) < 4);
   await saved(p, 'c', () => p.click(btn('Larger')));
-  console.log('larger letters', await p.$eval(at('c'), (e) => parseFloat(getComputedStyle(e).fontSize).toFixed(1)));
+  console.log('larger letters', await read(p, at('c'), (e) => parseFloat(getComputedStyle(e).fontSize).toFixed(1)));
   await saved(p, 'c', () => p.click(btn('Narrower')));
   console.log('narrower by 40', c1[2] - (await where(p, at('c')))[2]);
   await p.focus(at('c'));
@@ -245,27 +235,46 @@ const fs = require('fs');
     await p.mouse.up();
   });
   console.log('the handle changes the width', Math.abs(w0 - 100 - (await where(p, at('c')))[2]) <= 3);
-  /* the slide can be drawn again between the press and the first move, such as when a change syncs */
-  const redrawn = async (sel, dx, dy) => {
+  /* a change that arrives during a press waits for the press to end, so what was pressed is still there */
+  const during = async (sel, dx) => {
     const r = await box(p, sel),
       x = r.x + r.width / 2,
       y = r.y + Math.min(12, r.height / 2);
     await p.mouse.move(x, y);
     await p.mouse.down();
-    await p.evaluate((q) => {
+    await p.evaluate(async (q) => {
       window.__face = document.querySelector(q);
-      __store.items.k1 = { ...__store.items.k1, name: 'Changed on another device' };
+      __store.items.k1 = { ...__store.items.k1, name: __store.items.k1.name + ' again' };
       __emit('items');
+      for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
     }, big);
-    await p.waitForFunction((q) => window.__face !== document.querySelector(q), big);
-    await p.keyboard.down('Alt');
-    await p.mouse.move(x + dx, y + dy, { steps: 3 });
-    await p.keyboard.up('Alt');
+    const kept = await p.evaluate((q) => window.__face === document.querySelector(q), big);
+    if (dx) {
+      await p.keyboard.down('Alt');
+      await p.mouse.move(x + dx, y, { steps: 3 });
+      await p.keyboard.up('Alt');
+    }
     await p.mouse.up();
+    await p.waitForFunction((q) => window.__face !== document.querySelector(q), big);
+    return kept;
   };
-  const w1 = (await where(p, at('c')))[2];
-  await saved(p, 'c', () => redrawn('.sld-grip', 60 * scale, 0));
-  console.log('a redraw does not disturb the handle', Math.abs(w1 + 60 - (await where(p, at('c')))[2]) <= 3);
+  let w1 = (await where(p, at('c')))[2],
+    kept;
+  await saved(p, 'c', async () => (kept = await during('.sld-grip', 60 * scale)));
+  console.log(
+    'a change during a drag waits',
+    kept,
+    '| the drag holds',
+    Math.abs(w1 + 60 - (await where(p, at('c')))[2]) <= 3,
+  );
+  w1 = (await where(p, at('c')))[2];
+  await saved(p, 'c', async () => (kept = await during(btn('Narrower'), 0)));
+  console.log(
+    'a change during a press waits',
+    kept,
+    '| the press counts',
+    Math.abs(w1 - 40 - (await where(p, at('c')))[2]) <= 3,
+  );
   await saved(p, 'a', () => drag(p, big + '>h3', 200 * scale, 30 * scale, 'Alt'));
   console.log('the title moves', await spots(p, 'a'));
   await saved(p, 'm', () => drag(p, big + ' .sld-pics [data-id="m"]', -80 * scale, 60 * scale, 'Alt'));

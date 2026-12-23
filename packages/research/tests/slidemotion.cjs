@@ -1,5 +1,5 @@
 // Motion on slides: things come in one by one, on a press or by themselves, and one slide turns into the next.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -112,13 +112,13 @@ const fs = require('fs');
     },
     /* the words a person sees while presenting, in the order of the slide */
     seen = (p) =>
-      p.$eval(show, (e) =>
+      read(p, show, (e) =>
         [...e.querySelectorAll('.sld-text p,.sld-text li,.sld-links text')]
           .filter((x) => getComputedStyle(x).visibility === 'visible' && !(x.nodeName === 'P' && x.querySelector('p')))
           .map((x) => x.textContent.trim().split(' ')[0])
           .join(' '),
       ),
-    label = (p) => p.$eval(show, (e) => e.getAttribute('aria-label')),
+    label = (p) => read(p, show, (e) => e.getAttribute('aria-label')),
     numbers = (p) => p.$$eval(big + ' .sld-badge', (x) => x.map((e) => e.textContent).join(' ')),
     undo = (p) => p.click('#toast button:text-is("Undo")');
   const open = async (p) => {
@@ -174,7 +174,7 @@ const fs = require('fs');
     steps.push(await seen(p));
   }
   console.log('each press brings in the next', JSON.stringify(steps));
-  console.log('it is read out', await p.$eval('.slides.show>.sr-only', (e) => e.textContent));
+  console.log('it is read out', await read(p, '.slides.show>.sr-only', (e) => e.textContent));
   await p.keyboard.press('ArrowLeft');
   console.log('back takes the last one out', await seen(p));
   await p.evaluate(() => __emit('boardels'));
@@ -259,7 +259,7 @@ const fs = require('fs');
   console.log(
     'it runs by itself, and Pause stops it',
     await label(p),
-    await p.$eval('.sld-auto', (e) => e.textContent),
+    await read(p, '.sld-auto', (e) => e.textContent),
   );
   await p.keyboard.press('Escape');
   await p.waitForSelector('.slides:not(.show)');

@@ -1,5 +1,5 @@
 // A look by Claude for the whole deck: a preview with reasons, only what fits, and one Undo.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -158,7 +158,7 @@ const fs = require('fs');
   await p.waitForSelector('.sld-try');
   await settle(p);
   console.log('Claude suggests', await deck());
-  console.log('why', await p.$eval('.sld-why', (e) => [...e.children].map((x) => x.textContent).join(' ')));
+  console.log('why', await read(p, '.sld-why', (e) => [...e.children].map((x) => x.textContent).join(' ')));
   const told = await p.evaluate(() => JSON.stringify(window.__calls));
   console.log(
     'told the layouts that fit',

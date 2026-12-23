@@ -1,5 +1,5 @@
 // Layouts and themes of slides: only layouts that fit are offered, each is one change with Undo, and nothing is lost.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -97,7 +97,7 @@ const fs = require('fs');
   const words = (p) =>
     p.$$eval('.sld-thumb:not(.sld-tray *)', (x) => x.map((t) => t.querySelector('button').getAttribute('aria-label')));
   const text = (p) =>
-    p.$eval(big, (e) =>
+    read(p, big, (e) =>
       [...e.querySelectorAll('h3,.sld-body')]
         .map((x) => x.textContent)
         .join('')
@@ -116,7 +116,7 @@ const fs = require('fs');
   const undo = (p) => p.click('#toast button:text-is("Undo")');
   /* everything lies inside the slide, nothing is cut off, and no two things lie on each other */
   const tidy = (p) =>
-    p.$eval(big, (e) => {
+    read(p, big, (e) => {
       const f = e.getBoundingClientRect(),
         body = e.querySelector('.sld-body'),
         r = [...e.querySelectorAll(':scope>h3,.sld-text>*,.sld-cell')]
@@ -171,7 +171,7 @@ const fs = require('fs');
   // ---------- a map follows the canvas and its links ----------
   await pick(p, 'Map');
   const map = () =>
-    p.$eval(big, (e) => {
+    read(p, big, (e) => {
       const at = (id) => e.querySelector('.sld-cell[data-id="' + id + '"]').getBoundingClientRect();
       return [
         at('n1').right < at('n2').left && at('n2').right < at('n3').left && at('n1').bottom < at('n4').top,
@@ -201,7 +201,7 @@ const fs = require('fs');
     __emit('boardels');
   });
   await p.waitForSelector('.sld-tray>p');
-  console.log('when it no longer fits', await p.$eval('.sld-tray>p', (e) => e.textContent));
+  console.log('when it no longer fits', await read(p, '.sld-tray>p', (e) => e.textContent));
   await p.evaluate(() => {
     __store.boardels.d.text = 'Shift workers cannot come on weekdays';
     __emit('boardels');
@@ -216,7 +216,7 @@ const fs = require('fs');
     plain = [];
   for (const t of themes) {
     await pick(p, t);
-    const low = await p.$eval(big, (e) => {
+    const low = await read(p, big, (e) => {
       const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true }),
         lum = (v) => {
           c.fillStyle = v;
@@ -248,7 +248,7 @@ const fs = require('fs');
   );
   await undo(p);
   await p.waitForSelector(big + ':not(.th-night)');
-  console.log('Undo takes the theme back', await p.$eval(big, (e) => /th-\w+/.exec(e.className)[0]));
+  console.log('Undo takes the theme back', await read(p, big, (e) => /th-\w+/.exec(e.className)[0]));
   const refused = await p.evaluate(() =>
     __gw.gw
       .put('layouts', 'lo-p1-slides-x', {

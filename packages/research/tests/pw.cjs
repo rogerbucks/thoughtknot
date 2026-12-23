@@ -63,6 +63,17 @@ async function settle(page, upTo = 1500) {
     // a page that closed or navigated mid-wait just goes on; the scenario's next step or check fails if it matters
   }
 }
+/** What `fn` says of the first element at `selector`, found and read in one go. With `page.$eval` a redraw can come
+ * between the two. Then it reads an element that has left the page, with no size and no style. */
+async function read(page, selector, fn) {
+  for (;;) {
+    const got = await page
+      .locator(selector)
+      .first()
+      .evaluate((e, src) => (e.isConnected ? { value: (0, eval)('(' + src + ')')(e) } : null), fn.toString());
+    if (got) return got.value;
+  }
+}
 /** Closes every open dialog with Escape, as a person would, and waits for each close to finish. */
 async function closeDialogs(page) {
   for (let i = 0; i < 5 && (await page.locator('dialog[open]').count()); i++) {
@@ -151,4 +162,4 @@ async function setWords(page, lines) {
   await page.focus('#tkNoteTitle');
   await settle(page);
 }
-module.exports = { chromium, out, loaded, settle, closeDialogs, setDetails, setWords };
+module.exports = { chromium, out, loaded, settle, read, closeDialogs, setDetails, setWords };

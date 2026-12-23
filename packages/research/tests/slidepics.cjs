@@ -1,5 +1,5 @@
 // Pictures and sketches inside notes, parts, items and a note's own page show in Document, Slides and PowerPoint.
-const { chromium, out: OUT, loaded, settle } = require('./pw.cjs');
+const { chromium, out: OUT, loaded, settle, read } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -155,7 +155,7 @@ const fs = require('fs');
     await p.waitForFunction((k) => document.querySelector('.slnav').textContent.includes('Slide ' + k + ' of'), i + 1);
     await settle(p);
     await ready();
-    const slide = await p.$eval('.sld-frame.big', (f) => {
+    const slide = await read(p, '.sld-frame.big', (f) => {
       const b = f.querySelector('.sld-body');
       return f.querySelector('h3').textContent + (b.scrollHeight > b.clientHeight + 1 ? ' OVER THE EDGE' : '');
     });
@@ -186,7 +186,7 @@ const fs = require('fs');
   await settle(p);
   console.log(
     'in dark mode the ink is',
-    await p.$eval('.sld-frame.big path.ink', (e) => getComputedStyle(e).stroke + ' / ' + getComputedStyle(e).fill),
+    await read(p, '.sld-frame.big path.ink', (e) => getComputedStyle(e).stroke + ' / ' + getComputedStyle(e).fill),
   );
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();
