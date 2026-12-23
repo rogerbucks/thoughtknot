@@ -33,11 +33,11 @@ function namesOf(l){return l.map(function(t){return t.name}).join(', ')}
 /* walls, checked on every write so Claude, sync and imports cannot step round them */
 function shelfMoveCheck(id,o,old){var nv={id:id,vocab:o.vocab};if(!old||!old.vocab)return;
  if(shelfOf(old)===shelfOf(nv))return;
- if(writeSrc()!=='you')throw IntegrityError('Only a person can move a vocabulary to another shelf.','trust');
+ if(!byPerson())throw IntegrityError('Only a person can move a vocabulary to another shelf.','trust');
  var bad=allTopics().filter(function(t){return !isVocab(t)&&readsVocab(t,id)&&!vocabAllowed(nv,t)});
  if(bad.length)throw IntegrityError('Moving it would break a wall: '+namesOf(bad)+' read'+(bad.length===1?'s':'')+' it. Remove it from '+(bad.length===1?'that workspace':'those workspaces')+' first.','wall')}
 function wsReadCheck(id,o,old){var t=Object.assign({},old||{},o,{id:id});if(isVocab(t))return;
- if('client' in o&&old&&(old.client||'')!==(o.client||'')&&writeSrc()!=='you')throw IntegrityError('Only a person can move a workspace to another client.','trust');
+ if('client' in o&&old&&(old.client||'')!==(o.client||'')&&!byPerson())throw IntegrityError('Only a person can move a workspace to another client.','trust');
  if(!('client' in o)&&!o.vocabs)return;
  var bad=vocabIdsOf(t).map(vocabById).filter(function(vt){return vt&&!vocabAllowed(vt,t)});
  if(bad.length)throw IntegrityError(namesOf(bad)+(bad.length===1?' is':' are')+' on another shelf. A workspace reads Global, its own client\'s shelf and its own local terms.','wall')}

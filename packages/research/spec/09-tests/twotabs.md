@@ -1,0 +1,5 @@
+- A second tab, and another device, leave a change alone while the first tab is still making it, and the change is saved in full
+- A device undoes the change once its recovery record has stayed silent
+- When the tab making a change closes midway, another open tab undoes it at once, with no reload
+- A page whose change was taken over stops, undoes its part and says so. It never reports success.
+- A record edited or deleted after the change was cut off is left alone, and the rest is put back

@@ -1,5 +1,5 @@
 // Two-way sync with an Obsidian vault (spec/19). It writes the workspace as a zip of notes and edits them as Obsidian
-// would. Then it reads them back and settles a clash. Run by test/app.test.js; prints what tests/expected/vaultsync.txt holds.
+// would. Then it reads them back and settles a clash. Run by tests/run-scenarios.mjs; prints what tests/expected/vaultsync.txt holds.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs'),

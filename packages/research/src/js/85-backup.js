@@ -1,11 +1,17 @@
 /* ---------- backup and restore (spec/18). ----------
  A backup is one JSON file with every record the person can read: their private store and the shared store.
  The app also keeps a daily snapshot of the private store in data/users/<id>/rb/backup, the newest seven.
- Restore compares the backup with what is stored now and shows the plan first. It runs as one journaled
- change, so it completes or is rolled back, and it can be undone. Every record is checked before it is written. */
+ Restore compares the backup with what is stored now and shows the plan first. It runs as one change through the
+ write gateway, so it completes or is rolled back, and it can be undone. Every record is checked before it is written.
+ Nothing is backed up or restored until every collection has loaded: a record not seen yet would look deleted. */
 var BK={format:'thoughtknot-backup',version:1,keep:7,part:350000,max:60*1024*1024,busy:false};
 function bkPath(id){return 'data/users/'+S.me+'/rb/backup/'+id}
 function bkId(id){return typeof id==='string'&&/^[\w~.-]{1,160}$/.test(id)}
+/* what still has to load: the person's own records, and the shared ones when the backup b holds any */
+function bkNotReady(b){if(!SH.ready)return true;if(!b||!bkSeesShared()||!Object.keys(b.collections).some(function(c){return b.collections[c].some(function(r){return r.home==='s'})}))return false;
+ return !SH.s.topics||(SH.s.topics.length>0&&Object.keys(COLL).some(function(k){return !SH.s[k]}))}
+function bkSeesShared(){return SH.owner||SH.editor}
+function bkWaitErr(what){return IntegrityError('Your data has not finished loading, so nothing was '+what+'. Try again in a moment.','stale')}
 /* every record this page holds, by collection, with the store it lives in */
 function bkCollect(privateOnly){
  var cols={},n=0;
@@ -18,6 +24,7 @@ function bkCollect(privateOnly){
 function copyKeepRev(o){var c=Object.assign({},o);delete c.id;delete c._home;return c}
 function bkFileName(){return 'thoughtknot-backup-'+today()+'.json'}
 function bkDownload(){
+ if(!SH.ready)return Promise.reject(bkWaitErr('backed up'));
  var data=JSON.stringify(bkCollect(false));
  var C=window.claude;return (C&&C.use?C.use('downloads'):Promise.resolve(null)).then(function(D){
   if(!D||!D.save){xCopyBox(data,'Saving files is not available here. Copy this text into a file named '+bkFileName()+'.');return}
@@ -44,14 +51,16 @@ function bkSort(o){if(Array.isArray(o))return o.map(bkSort);if(!o||typeof o!=='o
 /* the plan: add what is missing, put back what changed, leave the rest. removeNew also deletes records made since */
 function bkPlan(b,removeNew){
  var ops=[],add=0,chg=0,same=0,rem=0,bad=b.bad||0,seen={};
+ if(bkNotReady(b))throw bkWaitErr('restored');
  if(b.user&&S.me&&b.user!==S.me)throw IntegrityError('That backup belongs to someone else, so it cannot be restored here.');
  Object.keys(b.collections).forEach(function(c){var k=KEYOF[c];
   b.collections[c].forEach(function(r){
    var path=storePath(c,r.home)+'/'+r.id;seen[path]=1;
+   if(r.home==='s'&&!bkSeesShared()){bad++;return}
    var cur=(r.home==='s'?SH.s[k]:SH.p[k]||[]);cur=(cur||[]).find(function(o){return o.id===r.id});
    if(cur&&bkSame(cur,r.data)){same++;return}
    var data=bkTrust(Object.assign({},r.data));
-   try{validateRec(c,Object.assign({id:r.id},data),c==='provenance')}catch(e){bad++;return}
+   try{bkAs(function(){validateRec(c,Object.assign({id:r.id},data),c==='provenance')})}catch(e){bad++;return}
    data.rev=(cur&&cur.rev||0)+1;data.updatedAt=now();data.restoredAt=now();
    ops.push({set:path,data:data,check:true,undo:cur?{set:path,data:copyKeepRev(cur)}:{del:path}});
    if(cur)chg++;else add++;
@@ -65,19 +74,29 @@ function bkPlan(b,removeNew){
   })})});
  return {ops:ops,add:add,chg:chg,same:same,rem:rem,bad:bad};
 }
+/* the check alone, with the source a restore writes with */
+function bkAs(fn){var me={src:'restore'};S.srcRuns.push(me);try{return fn()}finally{S.srcRuns.splice(S.srcRuns.indexOf(me),1)}}
+/* Every step passes the gateway's checks before any is written. A step a feature refuses is left out, and the rest is
+ checked again, because a record may need the one that was left out. */
+function bkWrite(ops,label,left){
+ return gw.run(ops,label,{route:'restore',all:true}).then(function(log){return {log:log,left:left}},function(e){
+  var keep=e&&e.bad?ops.filter(function(op){return e.bad.indexOf(op)<0}):ops;
+  if(!keep.length||keep.length===ops.length)throw e;return bkWrite(keep,label,left+ops.length-keep.length)})}
 function bkRun(plan,label){
+ if(writeSrc()!=='you')return Promise.reject(IntegrityError('Only a person can restore a backup.','trust'));
+ if(!SH.ready)return Promise.reject(bkWaitErr('restored'));
  if(BK.busy)return Promise.reject(IntegrityError('A restore is already running.'));
  if(!plan.ops.length){toast('Nothing to restore: everything already matches.');return Promise.resolve()}
  BK.busy=true;
- return asSrc('restore',function(){return journaled(label,plan.ops,runOpsNow)}).then(function(log){
-  BK.busy=false;toastUndo('Restored '+(plan.add+plan.chg)+' records'+(plan.rem?', removed '+plan.rem:'')+'.',function(){return asSrc('restore',function(){return undoOps(log)})});
+ return asSrc('restore',function(){return bkWrite(plan.ops,label,0)}).then(function(r){var log=r.log;
+  BK.busy=false;toastUndo(r.left?'Restored, but '+r.left+' record'+(r.left===1?'':'s')+' broke a rule of the app and stayed as '+(r.left===1?'it was.':'they were.'):'Restored '+(plan.add+plan.chg)+' records'+(plan.rem?', removed '+plan.rem:'')+'.',function(){return asSrc('restore',function(){return undoOps(log)})});
  },function(e){BK.busy=false;throw e});
 }
 function bkSummary(p){return [p.add+' to add',p.chg+' to put back as they were',p.same+' already the same',p.rem?p.rem+' made since the backup to remove':'',p.bad?p.bad+' that fail the checks (skipped)':''].filter(Boolean).join(', ')+'.'}
 function bkConfirm(b,from){
  var rm=h('input',{type:'checkbox',id:'bkRemove'}),sum=h('p',{role:'status'}),go;
  var plan=function(){return bkPlan(b,rm.checked)};
- var show=function(){try{sum.textContent=bkSummary(plan())}catch(e){sum.textContent=e.message;go.disabled=true}};
+ var show=function(){try{sum.textContent=bkSummary(plan());go.disabled=false}catch(e){sum.textContent=e.message;go.disabled=e.integrity!=='stale'}};
  go=h('button',{class:'btn primary',type:'button',text:'Restore',onclick:function(){var p;try{p=plan()}catch(e){return handleErr(e)}
   closeModal();bkRun(p,'restore from '+from).catch(handleErr)}});
  rm.addEventListener('change',show);
@@ -85,7 +104,7 @@ function bkConfirm(b,from){
   h('label',{class:'small'},rm,' Also remove records made since this backup (only yours)'),
   h('p',{class:'small mute',text:'Restore runs as one change: it finishes or nothing changes, and you can undo it. Items keep "official" only if your Confirm came with them.'}),
   h('div',{class:'frow'},go)));
- show();
+ show();if(!SH.ready)whenReady(show);
 }
 function closeModal(){if(dlg.open)dlg.close()}
 function bkFromFile(file){
@@ -99,6 +118,7 @@ function bkIndex(){return SH.raw.doc(bkPath('index')).get().then(function(sn){va
 function bkSig(b){var n=0,t=0;Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){n++;var u=r.data.updatedAt||0;if(u>t)t=u})});return n+':'+t}
 function bkSnapshot(ifChanged){
  if(!SH.raw||!S.me)return Promise.resolve(null);
+ if(!SH.ready)return Promise.reject(bkWaitErr('backed up'));
  var b=bkCollect(true),sig=bkSig(b),recs=[],id='s'+today().replace(/-/g,''),parts,z;
  Object.keys(b.collections).forEach(function(c){b.collections[c].forEach(function(r){recs.push({c:c,id:r.id,home:r.home,data:r.data})})});
  return bkIndex().then(function(snaps){

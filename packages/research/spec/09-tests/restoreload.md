@@ -1,0 +1,6 @@
+- A restore before the items have loaded is refused and changes nothing, and so is a snapshot
+- A record that breaks a rule of the app is left out and counted, and the rest is restored
+- A part whose parent is in the same backup comes back with it
+- A Confirm, a checked note and a checked translation come back when they carry their stamp, and only then
+- The recycle bin puts a checked note back too
+- A Claude tool cannot start a restore

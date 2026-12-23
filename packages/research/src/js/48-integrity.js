@@ -3,17 +3,20 @@
  version number (rev). A save made from an old copy (someone else saved a newer rev since this
  page loaded the record) is refused, and the page shows the newer copy.
  Multi-step changes (split, merge, move, sync) run as a journal: the whole plan, with how to
- undo each step, is saved first; on success the journal is removed. A journal still present at
- start-up means the change was cut off, so it is rolled back in full (every undo is safe to repeat). */
+ undo each step, is saved first; on success the journal is removed. A journal whose page
+ is gone means the change was cut off, so it is rolled back (every undo is safe to repeat). */
 var TRUST=['not checked','my link','official'];
 var LONG_FIELDS={text:1,body:1,detail:1,note:1,definition:1,why:1,summary:1,content:1,md:1,result:1};
 function IntegrityError(msg,kind){var e=new Error(msg);e.integrity=kind||'schema';return e}
-/* the source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync' */
+/* The source of the write being made: 'you' (a person's click), 'ai' (a Claude tool) or 'sync'. It is 'restore' when a
+ person puts back an earlier copy. What that person decided then comes back only with its stamp. */
 /* Runs can overlap, because Claude may call several tools at once.
  So each run adds its own entry and removes only that entry when done. The newest open entry wins.
  Restoring a saved value would leave 'ai' stuck, and a person's later Confirm would be refused. */
 S.srcRuns=[];
 function writeSrc(){var r=S.srcRuns;return S.writeSrc||(r.length?r[r.length-1].src:'you')}
+/* a person is making this write, by a click or by putting back an earlier copy */
+function byPerson(){return /^(you|restore)$/.test(writeSrc())}
 function asSrc(src,fn){var me={src:src};S.srcRuns.push(me);var done=function(){var i=S.srcRuns.indexOf(me);if(i>=0)S.srcRuns.splice(i,1)};
  try{var r=fn();return Promise.resolve(r).then(function(x){done();return x},function(e){done();throw e})}catch(e){done();return Promise.reject(e)}}
 function checkVal(k,v,path){
@@ -36,7 +39,7 @@ function validateRec(c,o,partial){
  if('topic' in o&&o.topic!=null&&typeof o.topic!=='string')throw IntegrityError('Workspace id must be text.');
  if('status' in o&&(c==='items'||c==='relations')&&o.status&&TRUST.indexOf(o.status)<0)throw IntegrityError('Unknown trust label: '+o.status);
  /* only a person's Confirm makes something official (spec/01 principle 2) */
- if(o.status==='official'&&(c==='items'||c==='relations')&&writeSrc()!=='you'&&!(writeSrc()==='sync'&&o.verifiedAt)){
+ if(o.status==='official'&&(c==='items'||c==='relations')&&writeSrc()!=='you'&&!(/^(sync|restore)$/.test(writeSrc())&&o.verifiedAt)){
   var ex=recNow(c,o.id||'');if(!ex||ex.status!=='official')throw IntegrityError('Only a person can mark something official.','trust')}
  if('name' in o&&o.name!=null&&typeof o.name!=='string')throw IntegrityError('Name must be text.');
  return o;
@@ -83,19 +86,36 @@ function mergeStale(c,base,cur,mine,partial,own){
 /* journal lives in the person's private store as an extra collection (a collection path has an odd number of parts) */
 function jPath(id){return pPath('journal')+'/'+(id||'')}
 var JCHUNK=60;
+/* Whose change is it? A second tab or device must not undo a change that is still running here. So the page making a
+ change holds a browser lock named after its journal, and writes the time to the journal every few seconds (beat).
+ Another page undoes the change only when the page that made it is gone. In the same browser the lock tells at once.
+ Elsewhere the journal must stay silent for a while. That page first writes its claim to the journal. The page making
+ the change looks for a claim between steps and before it reports success, for it may only have been asleep. */
+var JR={beat:5000,quiet:90000,old:600000,live:{},seen:{},cur:'',timer:0};
+function jDev(){try{var d=localStorage.getItem('rb.dev');if(!d){d=uid();localStorage.setItem('rb.dev',d)}return d}catch(e){return ''}}
+/* resolves to the function that lets the lock go, or to null where the browser has no locks or does not answer */
+function jLock(jid){return new Promise(function(ok){var late=false,t=setTimeout(function(){late=true;ok(null)},1000),no=function(){clearTimeout(t);ok(null)};
+ try{navigator.locks.request('rb.'+jid,function(){clearTimeout(t);return late?null:new Promise(function(free){ok(free)})}).catch(no)}catch(e){no()}})}
+function jHead(jid){return SH.raw.doc(jPath(jid))}
+/* fails when another page took the change for cut off. A journal that cannot be read counts as still ours */
+function jOurs(jid){return jHead(jid).get().then(function(sn){return !!(sn&&sn.exists)&&!(sn.data()||{}).claim},function(){return true})
+ .then(function(ok){if(!ok)throw IntegrityError('This page was silent for so long that another window undid the change. Try again.','stale')})}
 function journaled(label,ops,run){
  /* ops: runOps-style list; run(ops) performs them and resolves to a log. When it fails it has stopped writing, and
   rejects with e.log (steps saved) and e.unsure (steps that failed). Every step that was saved is undone here. */
  if(!SH.raw||!S.me)return run(ops);
- var jid='j'+now().toString(36)+Math.random().toString(36).slice(2,6),parts=[];
+ var jid='j'+now().toString(36)+Math.random().toString(36).slice(2,6),parts=[],head=jHead(jid),free=null;
  for(var i=0;i<ops.length;i+=JCHUNK)parts.push(ops.slice(i,i+JCHUNK));
- var head=SH.raw.doc(jPath(jid));
- return Promise.all(parts.map(function(p,n){return SH.raw.doc(jPath(jid+'_'+n)).set({job:jid,n:n,ops:p})}))
-  .then(function(){return head.set({label:label,parts:parts.length,state:'running',at:now()})})
-  .then(function(){return run(ops)})
-  .then(function(log){return clearJournal(jid,parts.length).then(function(){return log})},
-   function(e){return savedSteps(e.unsure).then(function(more){return rollbackOps((e.log||[]).concat(more))})
-    .then(function(bad){if(bad)return;e.log=[];e.undone=true;return clearJournal(jid,parts.length)}).then(function(){throw e})});
+ function end(){clearInterval(JR.live[jid]);delete JR.live[jid];if(free)free()}
+ function clear(){clearInterval(JR.live[jid]);return clearJournal(jid,parts.length)}
+ return jLock(jid).then(function(f){free=f;return Promise.all(parts.map(function(p,n){return SH.raw.doc(jPath(jid+'_'+n)).set({job:jid,n:n,ops:p})}))})
+  .then(function(){return head.set({label:label,parts:parts.length,state:'running',at:now(),beat:now(),dev:free?jDev():''})})
+  .then(function(){JR.live[jid]=setInterval(function(){head.update({beat:now()}).catch(function(){})},JR.beat);
+   JR.cur=jid;try{return run(ops)}finally{JR.cur=''}})
+  .then(function(log){return jOurs(jid).then(function(){return clear()},function(e){e.log=log;throw e}).then(function(){return log})})
+  .catch(function(e){return savedSteps(e.unsure).then(function(more){return rollbackOps((e.log||[]).concat(more))})
+    .then(function(bad){if(bad)return;e.log=[];e.undone=true;return clear()}).then(function(){throw e})})
+  .then(function(log){end();return log},function(e){end();throw e});
 }
 /* The steps that failed here but were saved all the same, as when the answer is lost on the way back. The stored
  copy carries the step's own stamp then. A copy that cannot be read counts as saved, because every undo is safe to
@@ -143,16 +163,42 @@ function undoClash(log){
    Every step is tried even when one fails. The result is how many failed, so a half-undone change keeps its journal. */
 function rollbackOps(ops){var back=revUndos(ops).filter(Boolean),bad=0;
  return inChunks(back,function(u){return (u.del?SH.raw.doc(u.del).delete():SH.raw.doc(u.set).set(u.data)).catch(function(e){bad++;writeFailed('Undo of a cut-off change',e,true)})}).then(function(){return bad})}
+/* Has the page that was making this change gone? False when it may still be at work. In the same browser, this page
+ then waits for the lock too, so it looks again the moment the other page closes. */
+function jGone(jid,x){
+ if(JR.live[jid])return Promise.resolve(false);
+ return new Promise(function(ok){if(!x.dev||x.dev!==jDev())return ok(null);
+  try{navigator.locks.request('rb.'+jid,{ifAvailable:true},function(l){ok(!!l)}).catch(function(){ok(null)})}catch(e){ok(null)}}).then(function(free){
+  if(free===false&&!JR.seen[jid]){JR.seen[jid]={};navigator.locks.request('rb.'+jid,function(){setTimeout(recoverJournals,0)}).catch(function(){})}
+  if(free!==null)return free;
+  var beat=x.beat||x.at||0,s=JR.seen[jid];if(now()-beat>JR.old)return true;
+  if(!s||s.beat!==beat){JR.seen[jid]={beat:beat,at:now()};return false}
+  return now()-s.at>=JR.quiet});
+}
+/* take the change over: true only when the journal is still there, still silent, and the claim on it is this page's */
+function jClaim(jid,x){var me=uid(),head=jHead(jid);
+ return Promise.resolve().then(function(){return head.update({claim:me})}).then(function(){return head.get()}).then(function(sn){
+  var y=sn&&sn.exists?sn.data()||{}:null;if(!y||y.claim!==me)return false;if(y.beat===x.beat)return true;
+  return head.update({claim:''}).then(function(){return false})}).catch(function(){return false})}
+/* Undo one cut-off change. Only records that are still as the change left them are put back. One that someone edited,
+ or deleted, since then is left alone. */
+function recoverOne(jid,x){
+ var reads=[];for(var i=0;i<(x.parts||0);i++)reads.push(SH.raw.doc(jPath(jid+'_'+i)).get());
+ return Promise.all(reads).then(function(rs){var ops=[],at=function(op){return op.set||op.upd||op.del};rs.forEach(function(r){if(r&&r.exists)ops=ops.concat((r.data()||{}).ops||[])});
+  return savedSteps(ops).then(function(did){var on={};did.forEach(function(op){on[at(op)]=1});return rollbackOps(ops.filter(function(op){return on[at(op)]}))})})
+ .then(function(bad){var what='A change that was cut off ('+(x.label||'change')+') ';
+  if(bad){toast(what+'could not be fully undone yet. It is tried again when the app next opens.');return}
+  return clearJournal(jid,x.parts||0).then(function(){toast(what+'was undone, so nothing is half-done.')})});
+}
+/* resolves to how many changes were taken over. One that may still be running is looked at again later. */
 function recoverJournals(){
  if(!SH.raw||!S.me)return Promise.resolve(0);
- var q;try{q=SH.raw.collection(pPath('journal')).where('state','==','running').get()}catch(e){return Promise.resolve(0)}
+ var q,n=0,wait=false;try{q=SH.raw.collection(pPath('journal')).where('state','==','running').get()}catch(e){return Promise.resolve(0)}
  return q.then(function(snap){
-  var heads=snap.docs||[];
-  return heads.reduce(function(pr,d){var x=d.data(),jid=d.id;return pr.then(function(){
-   var reads=[];for(var i=0;i<(x.parts||0);i++)reads.push(SH.raw.doc(jPath(jid+'_'+i)).get());
-   return Promise.all(reads).then(function(rs){var ops=[];rs.forEach(function(r){if(r&&r.exists)ops=ops.concat((r.data()||{}).ops||[])});
-    return rollbackOps(ops).then(function(bad){if(bad){toast('A change that was cut off ('+(x.label||'change')+') could not be fully undone yet. It is tried again when the app next opens.');return}return clearJournal(jid,x.parts||0).then(function(){toast('A change that was cut off ('+(x.label||'change')+') was undone, so nothing is half-done.')})})})})},Promise.resolve()).then(function(){return heads.length});
- }).catch(function(){return 0});
+  return (snap.docs||[]).reduce(function(pr,d){var x=d.data(),jid=d.id;return pr.then(function(){return jGone(jid,x)}).then(function(gone){
+   if(!gone){if(!JR.live[jid])wait=true;return}
+   return jClaim(jid,x).then(function(mine){if(!mine){wait=true;return}n++;return recoverOne(jid,x)})})},Promise.resolve());
+ }).catch(function(){}).then(function(){clearTimeout(JR.timer);if(wait)JR.timer=setTimeout(recoverJournals,JR.quiet);return n});
 }
 
 /* Claude's tools write as 'ai', so they can never mark anything official (spec/12 security 7) */
@@ -162,4 +208,4 @@ function aiSample(sm){
  return f;
 }
 /* test hook: only when the test runtime (tests/mock.js) is loaded */
-if(window.__calls&&window.__store)window.__rb={put:put,patch:patch,asSrc:asSrc,recover:recoverJournals};
+if(window.__calls&&window.__store)window.__rb={put:put,patch:patch,asSrc:asSrc,recover:recoverJournals,journal:JR};

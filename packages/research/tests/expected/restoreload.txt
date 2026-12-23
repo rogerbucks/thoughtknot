@@ -1,0 +1,10 @@
+before items load: refused: Your data has not finished loading, so nothing was restored. Try again in a moment.
+the stored item: NIST CSF
+a snapshot then: refused: Your data has not finished loading, so nothing was backed up. Try again in a moment.
+one breaks a rule: restored
+said: Restored, but 1 record broke a rule of the app and stayed as it was.
+stored: true false true
+decisions: official | not checked | checked note true | no stamp false | translation true
+from the recycle bin: true | Restored Checked and deleted.
+by a Claude tool: refused: Only a person can restore a backup.
+errors none

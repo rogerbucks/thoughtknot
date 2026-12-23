@@ -32,19 +32,16 @@ sendToInstance=function(){vpSending=true;try{return vpSend.apply(this,arguments)
 /* clearing: the app owner's own click only; a tool, a sync or anyone else is refused */
 function vpClearCheck(c,id,o){if(c!=='items'||!o||!o.obsidian||!o.obsidian.shareOk)return;var ex=recNow('items',id);
  if(ex&&ex.obsidian&&ex.obsidian.shareOk)return;
- if(writeSrc()!=='you'||!SH.owner)throw IntegrityError('Only the app owner can clear content from Obsidian for sharing.','trust')}
+ if(!byPerson()||!SH.owner)throw IntegrityError('Only the app owner can clear content from Obsidian for sharing.','trust')}
 /* writing for an audience is publishable only when none of the facts it was built from is held */
 function vpOutHeld(o){var ids=vpHeldIds(),n=0;Object.keys((o&&o.builtFrom&&o.builtFrom.items)||{}).forEach(function(id){if(ids[id])n++});return n}
 function vpOutMsg(n){return 'Kept internal: it uses '+n+' item'+(n===1?'':'s')+' from Obsidian not cleared for sharing.'}
-/* a write that would mark such writing publishable stores it as internal instead */
-function vpOutFix(c,id,o,whole){if(c!=='outputs'||!o||o.publishable!==true)return o;
- var n=vpOutHeld(whole?o:Object.assign({},recNow('outputs',id)||{},o));if(!n)return o;
- toast(vpOutMsg(n));return Object.assign({},o,{publishable:false})}
-var vpPut=put,vpPatch=patch;
-put=function(c,id,o){try{vpClearCheck(c,id,o)}catch(e){return Promise.reject(e)}
- var a=Array.prototype.slice.call(arguments);a[2]=vpOutFix(c,id,o,true);return vpPut.apply(this,a)};
-patch=function(c,id,f){try{vpClearCheck(c,id,f)}catch(e){return Promise.reject(e)}
- var a=Array.prototype.slice.call(arguments);a[2]=vpOutFix(c,id,f,false);return vpPatch.apply(this,a)};
+/* A write that would mark such writing publishable stores it as internal instead. The guard gets the data that is
+ about to be saved, so changing it here changes what is stored. */
+function vpOutFix(w){var o=w.data;if(w.c!=='outputs'||!o||o.publishable!==true)return;
+ var n=vpOutHeld(w.kind==='put'?o:Object.assign({},recNow('outputs',w.id)||{},o));if(!n)return;
+ toast(vpOutMsg(n));o.publishable=false}
+gw.guard(function(w){vpClearCheck(w.c,w.id,w.data);vpOutFix(w)});
 /* each output shows whether it may go outside, and Copy is held while it uses held content */
 var vpOutputs=VIEWS.outputs;
 VIEWS.outputs=function(){var root=vpOutputs.apply(this,arguments);if(!T||!root||!root.querySelectorAll)return root;

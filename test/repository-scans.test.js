@@ -37,3 +37,11 @@ test('the list a plug-in’s worker takes away is not a request, but a call besi
   assert.equal(findsNetwork(lockDown), false);
   assert.ok(findsNetwork(`${lockDown}\nawait fetch(url);`));
 });
+
+test('a lock between the browser’s own tabs is not a request, but a call beside or inside it still is', () => {
+  const lock = "navigator.locks.request('a', () => hold)";
+  assert.equal(findsNetwork(lock), false);
+  assert.ok(findsNetwork(`${lock};\nawait request({ url });`));
+  assert.ok(findsNetwork("navigator.locks.request('a', () => fetch(url))"));
+  assert.ok(findsNetwork("other.locks.request('a')"));
+});
