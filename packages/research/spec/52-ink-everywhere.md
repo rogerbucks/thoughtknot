@@ -42,13 +42,13 @@ A stroke is not kept as a place on the screen. It is kept by what it was drawn o
 
 A click right on ink picks it, as on a canvas. A press beside it still goes to what is under it. Convert is first in the menu, works at once and asks nothing.
 
-| Picked                               | Becomes                                                               |
-| ------------------------------------ | --------------------------------------------------------------------- |
-| A line between two items             | A link, with a direction only if a head was drawn                     |
-| A ring round notes of one canvas     | A group on that canvas; or links between them, under the arrow button |
-| A ring round other items             | Links between them                                                    |
-| Highlighter over the words of a note | `==like this==` in the note                                           |
-| Writing beside an item               | A comment on it                                                       |
+| Picked                           | Becomes                                                               |
+| -------------------------------- | --------------------------------------------------------------------- |
+| A line between two items         | A link, with a direction only if a head was drawn                     |
+| A ring round notes of one canvas | A group on that canvas; or links between them, under the arrow button |
+| A ring round other items         | Links between them                                                    |
+| Older highlighter ink on a note  | `==like this==` in the note. A new stroke is that at once (spec/14)   |
+| Writing beside an item           | A comment on it                                                       |
 
 ## Links that ink implies
 

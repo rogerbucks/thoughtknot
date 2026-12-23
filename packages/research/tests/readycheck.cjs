@@ -8,10 +8,7 @@ const DAY = 864e5;
 const seed = () => {
   const s = window.__store,
     day = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
-  if (sessionStorage.kept) {
-    for (const [c, rows] of Object.entries(JSON.parse(sessionStorage.kept))) s[c] = rows;
-    return;
-  }
+  if (window.__kept) return void Object.assign(s, window.__kept);
   s.topics.t1.asOf = day(1);
   s.items.i2 = { topic: 't1', kind: 'framework', ref: 'F2', name: 'ISO 27001', status: 'not checked', updatedAt: 5 };
   s.relations = { r1: { topic: 't1', from: 'i1', to: 'i2', label: 'maps to', status: 'my link', updatedAt: 5 } };
@@ -69,20 +66,21 @@ const seed = () => {
     await p.goto(url);
     await settle(p);
   };
+  /** Reloads with the same data. `hold` names a collection that never answers. The data goes in with the page itself:
+   * a page may read its sessionStorage from before the last write when it reloads at once. */
   const reload = async (hold) => {
-    await p.evaluate((h) => {
-      const keep = {};
-      for (const c of ['topics', 'items', 'relations', 'boardels', 'reviews', 'decisions', 'plans'])
-        keep[c] = __store[c] || {};
-      sessionStorage.kept = JSON.stringify(keep);
-      sessionStorage.hold = h || '';
-    }, hold);
+    const kept = await p.evaluate(() =>
+      Object.fromEntries(
+        ['topics', 'items', 'relations', 'boardels', 'reviews', 'decisions', 'plans'].map((c) => [c, __store[c] || {}]),
+      ),
+    );
+    await p.addInitScript((x) => Object.assign(window, { __kept: x.kept, __holdRead: x.hold }), {
+      kept,
+      hold: hold ? [hold] : [],
+    });
     await p.reload();
     await p.waitForSelector('#view .hero .pill');
   };
-  await p.addInitScript(() => {
-    if (sessionStorage.hold) window.__holdRead = [sessionStorage.hold];
-  });
   await p.goto(url);
   await say('never reviewed');
   await review();

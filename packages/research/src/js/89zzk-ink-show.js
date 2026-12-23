@@ -239,7 +239,7 @@ inkRemove = function (list, msg) {
 
 /* ---------- the eraser ---------- */
 var inkRubbedAny = inkRubbed;
-inkRubbed = function (ids, left, c) {
+inkRubbed = function (ids, left, c, trail, size) {
   if (!c.sheet) return inkRubbedAny.apply(this, arguments);
   var hit = INKV.list.filter(function (e) {
       return left[e.id];
@@ -257,11 +257,13 @@ inkRubbed = function (ids, left, c) {
   return inkSaved(inkIds(raws)).then(function () {
     return elRun(
       function () {
-        return [].concat.apply(
-          [],
-          raws.map(function (e, i) {
-            return inkRestOps(recNow('boardels', e.id) || e, kept[i]);
-          }),
+        return inkUnmarkOps(c, trail, size).concat(
+          [].concat.apply(
+            [],
+            raws.map(function (e, i) {
+              return inkRestOps(recNow('boardels', e.id) || e, kept[i]);
+            }),
+          ),
         );
       },
       'Erase ink',

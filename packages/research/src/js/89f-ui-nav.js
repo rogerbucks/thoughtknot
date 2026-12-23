@@ -41,6 +41,8 @@ function uiJobOf(v) {
 }
 function uiOpenJob(j) {
   if (j.id === 'boards') {
+    /* a second press, with a page already open, shows every page */
+    if (uiPage()) return openAll();
     var pg = (S.page && pageById(S.page)) || pageById(UI.lastPage) || kidsOf('')[0];
     if (pg) {
       openPage(pg.id);
@@ -136,6 +138,20 @@ function uiRail() {
 function uiCrumbMenu() {
   var m = uiEl('tkCrumbMenu', 'div', { class: 'tk-pop', popover: 'auto', role: 'menu', 'aria-label': 'Switch canvas' });
   var rows = [h('div', { class: 'tk-pophead', text: 'Canvases in ' + (T ? T.name : 'this workspace') })];
+  if (PG.length)
+    rows.push(
+      h('button', {
+        type: 'button',
+        role: 'menuitem',
+        class: 'tk-popitem',
+        'aria-current': allOn() ? 'true' : null,
+        text: 'All pages',
+        onclick: function () {
+          m.hidePopover();
+          openAll();
+        },
+      }),
+    );
   PG.forEach(function (p) {
     rows.push(
       h('button', {
