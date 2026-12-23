@@ -1,4 +1,4 @@
-/* connected tables (21zc on): link cells, the panel under a table, live lists over tables, the table map and summaries */
+/* connected tables (21ze to 21zo): link cells, the panel under a table, live lists over tables, the table map and summaries */
 .tlCell{display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:4px 6px;min-height:36px;min-width:9em}
 .tlChip{display:inline-flex;align-items:stretch;border:1px solid var(--tk-border);border-radius:14px;background:var(--tk-sunken);max-width:100%}
 .tlChip button{border:0;background:none;color:var(--tk-ink);font:inherit;min-height:26px;padding:2px 8px;cursor:pointer;text-align:start;overflow-wrap:anywhere}
