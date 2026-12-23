@@ -1,0 +1,10 @@
+score Workspace score 85 / 100
+old NIST glossary has a newer version waiting: 1 → 2. Changed concepts used here: Incident. [Review the upgrade,Dismiss,Discuss]
+old Guide 1 was replaced by Guide 2, and 1 record still rests on it: Rule from the guide. [Dismiss,Discuss]
+old Old standard (S-1) was replaced by S-2, and 1 record still rests on it: Asset. [Dismiss,Discuss]
+Claude is told 85 3
+after the upgrade
+score Workspace score 90 / 100
+old Guide 1 was replaced by Guide 2, and 1 record still rests on it: Rule from the guide. [Dismiss,Discuss]
+old Old standard (S-1) was replaced by S-2, and 1 record still rests on it: Asset. [Dismiss,Discuss]
+errors none

@@ -1,0 +1,4 @@
+- Master data marks a fact that has ended, has not started or is valid now, and nothing when it has no dates.
+- Claude is told the dates and how they stand, for items and links.
+- A wrong date, or a first day after the last, is refused from the form, from Claude and on a change to one date.
+- New dates on an official item make it not checked.

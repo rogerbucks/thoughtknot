@@ -64,8 +64,8 @@ Agreed by the owner on 2026-12-20. Records, trust labels and views are solid. Th
 | Taxonomy | "contains" and "is part of" verbs | "Is a kind of" and "is part of" are mixed; no category tree |
 | Ontology | Seven fixed verbs | No definitions, inverses, or limits on which kinds a verb joins; "maps to" has no strength |
 | Provenance | Official, my link, not checked; Sources list | A source is not tied to the claim it backs; no record of who made it (person, Claude, sub-agent) |
-| Time | asOf and a version string | No change history or valid dates |
-| AI layer | get_standard tool | No data dictionary for Claude; no fixed test questions |
+| Time | asOf and a version string. Valid from and to on items and relationships (spec/03) | None: change history is built too (spec/31) |
+| AI layer | get_standard, get_model and search_workspace tools. Test questions for each workspace, run on request (spec/63) | None |
 
 Decisions: kinds are editable per topic, starting with document, framework and term. "Maps to" takes one of the five SKOS strengths: exact, close, broader, narrower, related.
 
@@ -137,7 +137,7 @@ The owner asked on 20 Dec 2026 for these to be first-class kinds used in researc
 
 ### Vocabulary health check (built)
 
-The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in modules 75b and 75c (spec/25), except that a superseded source still shows only in Upgrades waiting.
+The owner approved this on 20 Dec 2026, to build after the library and glossary stage. It gives one health score per vocabulary and lists the top gaps. Built in modules 75b and 75c (spec/25).
 
 | Signal | Suggestion |
 | --- | --- |
@@ -148,7 +148,7 @@ The owner approved this on 20 Dec 2026, to build after the library and glossary 
 | The share of Other or uncategorised items is rising | New category? |
 | "related" or "references" is overused | Use a specific link? |
 | Crosswalk coverage of a reference standard is low | Map these terms? |
-| A source is superseded by a new edition | Feeds Upgrades waiting |
+| A source is superseded by a new edition | Review the upgrade, or check the records that rest on it |
 | A search finds nothing | Missing synonym? |
 
 Every fix is a Claude proposal marked not checked. Only the owner's Confirm applies it.
@@ -290,7 +290,7 @@ A recommendation for the owner to accept or turn down. Nothing was removed, beca
 | I. The app's own docs inside the app | Show ThoughtKnot's own spec (SPEC.md and spec/), to-do list (BACKLOG.md) and developer notes as read-only pages inside the app, next to How it works. Embed them at build time from the repo, the same way the standard is embedded, so the app and GitHub always agree. Plain links between them, and search through the navigator | `build.py` (embed), a new docs view module, navigator entries in `26-navigator` | After the move to the thoughtknot repo |
 | J. One view at a time, one navigator | The main area shows a single view at a time: a whiteboard, a document, a table and so on. That one view can be a page that embeds other elements and subpages, shown inline as part of the page. Whiteboards and other elements can be embedded in a page. Every element has a built-in Focus action that expands it into the single view to edit (Back returns to the page), and inline editing in the page stays available, as stream D built it. The left navigator becomes the app's one overall navigation: workspaces, pages, containers, content and every view (Overview, Board, Research, Review, Settings and so on). It replaces the top tabs, which go or shrink to a one-line title bar. The minimap stays as a side panel, not a second view | `90-shell` (view routing), `21-pages-containers` (embeds), `20-board` (preview mode), `32-sidebar`, `26-navigator`, top tabs in `shell.html` | After the move; with A's routing and H |
 | K. Images and SVG | Built: upload, link, drop or paste images and SVG onto any board; Focus view with crop, size fields, name and description; edit an SVG's text and colours; thumbnails under a board shown as another view. Rules as built: spec/05-board.md. Follow-ups: images in tidy, the minimap and snapping; images in exports; the live app must declare the `assets` capability for uploads | new `42-images`, one wrapper at the end of `21` and `25`, `styles.css` | Any |
-| K2. What a picture holds | Built: Analyse picture reads likely sentiment, layout (with boxes) and relations, words, things and data through Claude, and counts the palette from the pixels; each finding is an image property marked not checked with provenance, and the owner confirms, edits or removes it. Rules: spec/22-image-analysis.md. Follow-ups: analyse every image on a board in one go; turn found data into items; suggest alt text from the words found | new `84-image-analysis`, `styles.css`, `tests/mock.js` | After K |
+| K2. What a picture holds | Built: Analyse picture reads likely sentiment, layout (with boxes) and relations, words, things and data through Claude, and counts the palette from the pixels; each finding is an image property marked not checked with provenance, and the owner confirms, edits or removes it. Rules: spec/22-image-analysis.md. Also built: analyse every image on a board in one go, make notes from the data found, and use the words found as the description | new `84-image-analysis`, `styles.css`, `tests/mock.js` | After K |
 | Q. Freehand drawing to structured data | Built: draw on any board with pen, touch or mouse, erase, clear; Turn drawing into notes finds boxes, arrows and writing from the geometry, Claude reads the words from a picture, and a checked preview adds notes and board links in one step with one Undo and roll-back on failure. Rules as built: spec/14-freehand-drawing.md. Follow-ups: lasso to convert part of a drawing; shapes other than boxes (circles as a different kind); moving strokes with their notes | new `70-ink`, `styles.css` | After K |
 | L. Comments anywhere | Comment on the board, a page, an element or a row. Show each comment as an icon, a title link or a full card, set per comment or for a page or workspace. Icon and link show the comment on hover or long press | `24-comments`, new `43-comment-views` | With H, J |
 | M. Scoped search | Search the whole app, a workspace, a page, a page and its subpages, and optionally linked pages. Exact mode (words and phrases across text, comments and sources, highlighted) and AI mode (Claude answers from the content in scope, each claim linked to its item). Results respect private storage | new `44-search`, a navigator entry | After J |
