@@ -137,8 +137,12 @@ const fs = require('fs'),
   await look('zebra', 2);
   await open();
   await p.click('dialog button:text-is("Ask Claude for fixes")');
+  const asked = await p.waitForFunction(() => {
+    const c = __calls.filter((x) => /vocabulary health check as JSON/.test(JSON.stringify(x.msgs || ''))).pop();
+    return c && JSON.stringify(c.msgs);
+  });
+  const sent = await asked.jsonValue();
   await settle(p);
-  const sent = await p.evaluate(() => JSON.stringify(__calls[__calls.length - 1].msgs));
   console.log('Claude is told', /sit directly under/.test(sent), 'and not the searches', !/zebra/.test(sent));
   await closeDialogs(p);
   await open();
