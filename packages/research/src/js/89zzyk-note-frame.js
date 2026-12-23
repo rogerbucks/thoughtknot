@@ -59,6 +59,9 @@ function nkFramePlan(b, r, c) {
     };
   return plan.pics.length + plan.notes.length + plan.ink.length + plan.out.length ? plan : null;
 }
+function nkId(x) {
+  return x.id;
+}
 /* said beside the pointer while the note is resized */
 function nkFrameSay(d, r, c) {
   var p = nkFramePlan(d.b, r, c),
@@ -67,6 +70,9 @@ function nkFrameSay(d, r, c) {
   var joins = p.pics.length + p.notes.length + (p.ink.length ? 1 : 0);
   if (joins) say.push(joins + (joins === 1 ? ' piece joins' : ' pieces join'));
   if (p.out.length) say.push(p.out.length + (p.out.length === 1 ? ' piece goes out' : ' pieces go out'));
+  var q = nrzPlan(d.b.o.id, c, r, p.notes.map(nkId));
+  if (q.join.length) say.push(q.join.length + (q.join.length === 1 ? ' note goes in' : ' notes go in'));
+  if (q.leave.length) say.push(q.leave.length + (q.leave.length === 1 ? ' note comes out' : ' notes come out'));
   return ' \u00b7 ' + say.join(', ');
 }
 /* a drawing of a note as a note by itself, where it is */
@@ -210,7 +216,8 @@ function nkFrameUnder(svg, c) {
       return elRun(function () {
         var now_ = boxOf(id, c),
           p = now_ && nkFramePlan(now_, r, c);
-        return p ? nkFrameOps(now_, r, edge, c, p) : [];
+        /* notes the frame now goes round go in it too (21zv), apart from drawings it takes in as pieces */
+        return p ? nkFrameOps(now_, r, edge, c, p).concat(nrzLinkOps(id, c, r, p.notes.map(nkId))) : [];
       }, 'Resize note');
     });
     PZ.chain = job.catch(function () {});

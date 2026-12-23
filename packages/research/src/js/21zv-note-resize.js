@@ -11,7 +11,7 @@ function nrzMid(b, r) {
   return x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
 }
 /* what a note at a new size takes in and lets go of: {join: boxes, leave: links} */
-function nrzPlan(id, c, r) {
+function nrzPlan(id, c, r, skip) {
   var me = boxOf(id, c);
   if (!me || me.kind !== 'note' || !ctnOn(me.o.topic)) return { join: [], leave: [] };
   var held = {},
@@ -23,7 +23,7 @@ function nrzPlan(id, c, r) {
   });
   allBoxes(id, c).forEach(function (b) {
     var k = b && b.o && b.o.id;
-    if (!k || held[k] || above[k] || (b.kind !== 'note' && b.kind !== 'item')) return;
+    if (!k || held[k] || above[k] || (skip && skip.indexOf(k) >= 0) || (b.kind !== 'note' && b.kind !== 'item')) return;
     if (nrzMid(b, r)) join.push(b);
   });
   Object.keys(held).forEach(function (k) {
@@ -39,8 +39,8 @@ function nrzSizeData(b, r, edge) {
   return { x: r.x, y: r.y, w: /[lr]/.test(edge) ? r.w : b.o.w || null, h: /[tb]/.test(edge) ? r.h : b.o.h || null };
 }
 /* the link steps a resize brings: what joins and what leaves */
-function nrzLinkOps(id, c, r) {
-  var pl = nrzPlan(id, c, r),
+function nrzLinkOps(id, c, r, skip) {
+  var pl = nrzPlan(id, c, r, skip),
     ops = ctnLinkOps(pl.leave);
   /* a note that may not go in, such as one that holds this note, is left where it is */
   pl.join.forEach(function (b) {

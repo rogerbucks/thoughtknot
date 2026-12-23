@@ -82,6 +82,54 @@ const fs = require('fs');
     '· wider again',
     (await p.evaluate(() => __store.boardels.plan.w)) > w,
   );
+  // 4. a note with pictures of its own takes in a picture and a note in one go
+  await p.evaluate(() => {
+    const S = __store.boardels,
+      svg = '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40"/></svg>',
+      at = { topic: 't1', container: 'c0' };
+    S.plan = { ...S.plan, body: [{ id: 'bk1', t: 'sketch', h: 0.5, on: { x: 0, y: 0, w: 60 }, s: [] }] };
+    S.extra = { ...at, type: 'note', text: 'Order food', x: S.plan.x + S.plan.w + 40, y: 120, w: 100, h: 50 };
+    S.pic = {
+      ...at,
+      type: 'image',
+      svg,
+      nw: 60,
+      nh: 40,
+      w: 60,
+      h: 40,
+      name: 'Hall',
+      x: S.plan.x + S.plan.w + 40,
+      y: 220,
+    };
+    __emit('boardels');
+  });
+  await p.waitForFunction(() => document.querySelector('#view svg.board .drag[data-id="extra"]'));
+  await settle(p);
+  // the right-hand grip, clear of the link dot in the middle of the side
+  const grip = await p
+    .locator('#view svg.board .drag[data-id="plan"] .rsz[data-edge="r"]')
+    .first()
+    .evaluate((el) => {
+      const h = el.getBoundingClientRect();
+      return { x: h.x + h.width / 2, y: h.y + h.height / 5, scale: e0() };
+      function e0() {
+        const r = el.closest('.drag').querySelector('rect').getBoundingClientRect();
+        return r.width / __store.boardels.plan.w;
+      }
+    });
+  await p.mouse.move(grip.x, grip.y);
+  await p.mouse.down();
+  await p.mouse.move(grip.x + 100 * grip.scale, grip.y, { steps: 6 });
+  await p.mouse.move(grip.x + 200 * grip.scale, grip.y, { steps: 6 });
+  await p.mouse.up();
+  await settle(p);
+  await p.waitForFunction(() => __parts.kids('plan').indexOf('extra') >= 0);
+  console.log(
+    'with pictures: holds',
+    await kids(),
+    '· picture inside',
+    await p.evaluate(() => (__store.boardels.plan.body || []).some((x) => x.name === 'Hall')),
+  );
   console.log('errors', errs.join(' | ') || 'none');
   await b.close();
 })();
