@@ -236,6 +236,22 @@ const fs = require('fs');
   console.log('keys pressed together are one Undo', near(c2, await where(p, at('c'))));
   const w0 = (await where(p, at('c')))[2],
     g = await box(p, '.sld-grip');
+  await p.evaluate(() => {
+    window.__log = [];
+    const name = (e) => e && e.tagName + '.' + ((e.getAttribute && e.getAttribute('class')) || '');
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'keydown', 'scroll'])
+      document.addEventListener(
+        t,
+        (e) => window.__log.push([t, name(e.target), e.clientX, e.clientY, e.altKey, Math.round(performance.now())]),
+        true,
+      );
+    new MutationObserver(() => {
+      const f = document.querySelector('.slides .big .slide');
+      if (f === window.__f) return;
+      window.__f = f;
+      window.__log.push(['drawn', Math.round(performance.now())]);
+    }).observe(document.body, { childList: true, subtree: true });
+  });
   await saved(p, 'c', async () => {
     await p.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await p.mouse.down();
@@ -244,7 +260,19 @@ const fs = require('fs');
     await p.keyboard.up('Alt');
     await p.mouse.up();
   });
-  console.log('the handle changes the width', Math.abs(w0 - 100 - (await where(p, at('c')))[2]) <= 3);
+  const w9 = await where(p, at('c'));
+  if (Math.abs(w0 - 100 - w9[2]) > 3)
+    throw new Error(
+      'handle ' +
+        JSON.stringify([
+          w0,
+          w9,
+          g,
+          scale,
+          await p.evaluate(() => [__store.layouts['lo-p1-slides-c'].spots, window.__log]),
+        ]),
+    );
+  console.log('the handle changes the width', true);
   /* the slide can be drawn again between the press and the first move, such as when a change syncs */
   const redrawn = async (sel, dx, dy) => {
     const r = await box(p, sel),
