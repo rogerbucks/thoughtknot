@@ -173,8 +173,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
     into recipes once, after a backup.
 - **A recipe can hold a hint for Claude** in plain words. Claude's arrangement writes layout only, marked as Claude's,
   and never changes content.
-- **Which views are offered.** A recipe names the fields its view needs. A view is offered only when the page's
-  elements have them, and otherwise says which field is missing.
+- **Which views are offered.** A recipe names the fields its view needs. Every view is offered. When the page's
+  elements don't have the fields yet, the view opens and takes them there (spec/38).
 - **Layouts.** A layout keeps where each placement sits in one view: position and size on Canvas, slide and region in
   Slides, collapsed or open in Document. A placement with no layout yet is placed from the recipe and the reading
   order, so new content never breaks a view.

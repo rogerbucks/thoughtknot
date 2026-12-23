@@ -2,7 +2,7 @@
    A small picture of this page in every view, grouped by what the person wants to do. A box above them finds a view
    from a question. Resting on a picture shows the page in that view, and leaving it puts the page back. */
 var VP = { peek: '', q: '', t: 0, wait: 300, D: null, last: 'rb.pviews', max: 4 };
-/* every page view with what the gallery says about it, those that cannot help yet included */
+/* every page view with what the gallery says about it. ok: the page has data for it already. */
 function vpViews(pg) {
   var names = {};
   uiModesFor(pg).forEach(function (m) {
@@ -10,13 +10,14 @@ function vpViews(pg) {
   });
   return viewsIn('page').map(function (id) {
     var e = pageViewEntry(id),
-      m = names[id];
+      m = names[id],
+      ok = viewFits(id, pg.id).ok;
     return {
       id: id,
-      label: m ? m[1] : e.label,
-      icon: m ? m[2] : e.icon || id,
-      ok: !!m,
-      about: m ? e.about : e.lack || 'Not for this page yet',
+      label: m[1],
+      icon: m[2],
+      ok: ok,
+      about: (!ok && e.lack) || e.about,
       group: VP_GROUPS.indexOf(e.group) >= 0 ? e.group : 'More',
       words: [e.label, e.about, e.words, e.group].join(' ').toLowerCase(),
       sketch: e.sketch,
@@ -88,9 +89,8 @@ function vpCard(pg, v, D) {
       class: 'tk-vpcard',
       'data-mode': v.id,
       'aria-current': cur ? 'true' : null,
-      'aria-disabled': v.ok ? null : 'true',
       onclick: function () {
-        if (v.ok) vpUse(pg, v.id, true);
+        vpUse(pg, v.id, true);
       },
     },
     kids.length ? pic : h('span', { class: 'tk-vppic' }, icon(v.icon, 32)),
@@ -203,7 +203,7 @@ function vpPeek(id) {
 }
 function vpPeeks(box, pg) {
   var at = function (t) {
-    var c = t && t.closest && t.closest('.tk-vpcard:not([aria-disabled])');
+    var c = t && t.closest && t.closest('.tk-vpcard');
     return c && c.dataset.mode !== pageViewOf(pg.id) ? c.dataset.mode : '';
   };
   box.addEventListener('pointerover', function (e) {
@@ -230,11 +230,8 @@ function vpKeys(e) {
   if (i < 0) {
     if (e.key === 'ArrowDown') to = cards[0];
     if (e.key === 'Enter' && VP.q.trim()) {
-      var hit = cards.find(function (c) {
-        return !c.hasAttribute('aria-disabled');
-      });
       e.preventDefault();
-      if (hit) hit.click();
+      if (cards[0]) cards[0].click();
       return;
     }
   } else if (e.key === 'ArrowRight') to = cards[i + 1];

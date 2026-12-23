@@ -35,7 +35,7 @@ const fs = require('fs');
   await p.evaluate(() => __reg.go('demo'));
   await p.waitForFunction(() => document.querySelector('#view').innerText.includes('Demo view drawn'));
   console.log('drawn', await p.evaluate(() => document.querySelector('#view').innerText.trim()));
-  // 3. page views say what they need; the choice falls back when the page lacks it
+  // 3. page views say what they need; one the page lacks data for is still offered, and stays chosen
   const pv = await p.evaluate(() => {
     __reg.regView('pv-canvas', { label: 'Canvas', scope: 'page', rank: 1 });
     __reg.regView('pv-dated', {

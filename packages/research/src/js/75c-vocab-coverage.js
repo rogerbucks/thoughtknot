@@ -320,6 +320,8 @@ function missForm(word) {
       ).then(function (r) {
         if (r.errors.length) throw new Error(r.errors[0]);
         setTimeout(healthPanel, 60);
+        /* the panel takes this form's place, so the form must not close the dialog after it opens */
+        return false;
       });
     },
   );
