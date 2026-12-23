@@ -46,7 +46,8 @@ const fs = require('fs');
   const near = (v, w) => Math.abs(v - w) <= 2;
   const moved = (from, to, dx, dy) => near(to.x - from.x, dx) && near(to.y - from.y, dy);
   const inView = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= 1280 && r.y < 800;
-  const kept = (id) => p.evaluate((i) => [__store.boardels[i].x, __store.boardels[i].y], id);
+  // the place the page holds: its own layout, or the board's place (spec/36)
+  const kept = (id) => p.evaluate((i) => __cpl.place(i), id);
   const zoom = () => p.$eval('#view svg.board', (s) => Math.round(s.getScreenCTM().a * 100));
   const wheelDone = async () => {
     await p.waitForFunction(() => !document.querySelector('#view svg.board').style.transform);

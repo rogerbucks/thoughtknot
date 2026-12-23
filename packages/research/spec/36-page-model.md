@@ -21,7 +21,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | --- | --- |
 | Workspace | One research subject. The only word the interface uses for it. |
 | Map | The Graph view at its Whole workspace step: each page as a group, with its elements and the links between pages (spec/44). |
-| Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. |
+| Element | Any thing with content: a note, a source, an image, ink or a page. An element may have a kind. The interface always says note, or a note with a kind. |
 | Inbox | A built-in private workspace per person for captures and notes not filed yet. |
 | Representation | Another form of an element, such as the words in an image, alt text, recognised ink text or layout boxes. |
 | Relation | A research claim between two elements, with source, trust status and meaning. |
@@ -135,7 +135,7 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Placements.** Placing an element on a page adds a placement and leaves the element unchanged. The same element on
   two pages has two placements and one record.
 - **Remove and delete.** Remove from this page takes away the placement and keeps the element. Deleting it for good is
-  in the Pages and elements panel ([41](41-finding-things.md)). It removes the element, every placement, and its
+  in the Pages and notes panel ([41](41-finding-things.md)). It removes the element, every placement, and its
   layouts, decorations and connectors, as one journaled change with Undo (spec/12).
 - **Home page.** A note written on a page has that page as its home. Moving or deleting the page takes its homed notes
   with it, so nothing is left on no page.
@@ -181,8 +181,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
   strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
 - **Make this a note** turns a decoration into an element when it starts to carry meaning.
-- **Connectors** are arrows drawn in one view. **Make a relation** turns one into a relation, which starts as not
-  checked and asks for a source.
+- **Connectors** are arrows drawn in one view. **Make a relation** turns a labelled one between two elements into a
+  relation. Like every link a person draws, it is "my link". Its own form takes a source.
 - **Light history.** Changes to recipes, layouts and decorations keep a short history with Undo. They do not join the
   sign-off list.
 
@@ -244,6 +244,15 @@ changes nothing.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
+   - Current build: a page's Canvas is its first board. A move or resize there writes a layout for that page,
+     view and note, and the size stays the note's. A note nobody moved on that page sits where the board keeps it,
+     so nothing moved when this started. The same board on another page, or on the Main canvas, keeps its own
+     places. Reading the board's places again is the way back, with no change to the data.
+   - Current build: a labelled line between two elements offers Make a relation, on its bar and its menu. The
+     relation takes the line's place, label, direction and comments, in one change with one Undo. A line to a note,
+     with no label, or with an order word does not offer it. Nor does one whose two ends already have a relation with that label.
+### Representations, merging and the Inbox
+
 5. **Representations.** Image findings become representations, keeping their status, source and fingerprint.
    Recognised ink text joins them.
 6. **Notes and items merge.** Each note becomes an element with no kind, and each item an element with its kind,
@@ -252,6 +261,8 @@ changes nothing.
    - Current build: notes and items read as one element. Give it a kind turns a note into an item in place, with
      Undo. It keeps the id, spot, links, comments and placements, and starts not checked. Notes are still stored
      apart from items.
+   - One store, stage 1: one function makes the open workspace's lists, whichever way it was opened. Stage 2 will
+     store notes with the items there, behind a switch, and keep the lists the views read as they are.
    - Merge into an element: a note's menu offers it. The note's words join the element's notes. Its links,
      relations, comments and parts move to the element, and the note goes. It is one change with one Undo.
 7. **The Inbox.** Captures and the Scratch area move into each person's Inbox workspace, keeping their state, words

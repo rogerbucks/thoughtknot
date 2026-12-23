@@ -176,7 +176,7 @@ function npLang(n) {
 /* ---------- tags ---------- */
 function npTags(n) {
   var own = tagsField(n),
-    said = tagsInText(n.text).filter(function (t) {
+    said = tagsInText(kdText(n)).filter(function (t) {
       return own.indexOf(t) < 0;
     });
   return npPart(
@@ -187,7 +187,7 @@ function npTags(n) {
       { class: 'tk-npchips' },
       own.map(function (t) {
         return npChip('#' + t, 'Take off ' + t, 'tag.' + t, function () {
-          var list = tagsField(cvRec(n.id)).filter(function (x) {
+          var list = tagsField(ntRec(n.id)).filter(function (x) {
             return x !== t;
           });
           npSave(n.id, { tags: list }, 'Tags', 'Took off #' + t + '.');
@@ -203,7 +203,7 @@ function npTags(n) {
     NP.add === 'tags'
       ? npField('Tag, or several split by commas', 'tags.in', tagAll(), function (v) {
           var add = v.split(',').map(tagNorm).filter(Boolean);
-          npSave(n.id, { tags: tagList(tagsField(cvRec(n.id)).concat(add)) }, 'Tags', 'Tagged #' + add.join(', #') + '.');
+          npSave(n.id, { tags: tagList(tagsField(ntRec(n.id)).concat(add)) }, 'Tags', 'Tagged #' + add.join(', #') + '.');
         })
       : null,
   );
@@ -231,6 +231,7 @@ function npPlaces(id) {
 /* The changes that take notes off some canvases, as one set, so a group they share forgets them all. None when one of
    them is on the Main canvas and nowhere else: it has no page to leave. */
 function npOffOps(ids, cids) {
+  if (ids.length === 1 && itemById(ids[0])) return kdOffOps(ids[0], cids);
   var stuck =
     cids.indexOf('main') >= 0 &&
     ids.some(function (id) {
@@ -251,7 +252,7 @@ function npCanvas(id, pg) {
   var c = (pg.containers || []).map(cById).find(function (x) {
     return x && x.kind === 'board';
   });
-  return c && !noteOn(cvRec(id), { cid: c.id, filter: {} }) ? { cid: c.id, filter: c.filter || {} } : null;
+  return c && !(itemById(id) ? brHere({ cid: c.id, filter: c.filter || {} })[id] : noteOn(cvRec(id), { cid: c.id, filter: {} })) ? { cid: c.id, filter: c.filter || {} } : null;
 }
 /* the changes that give a note a place there */
 function npOnOps(id, pg) {
@@ -259,8 +260,7 @@ function npOnOps(id, pg) {
   if (!c) return [];
   var p = freeSlot(allBoxes(null, c), null);
   reserve(c, p, TW, 120);
-  var o = { topic: T.id, item: id, container: c.cid, x: Math.round(p.x), y: Math.round(p.y), by: 'you' };
-  return [opNew('layout', T.id, lkey(id, c), o)];
+  return brPutOps([{ id: id, x: p.x, y: p.y }], c);
 }
 function npPages(n) {
   var at = npPlaces(n.id),

@@ -275,11 +275,11 @@ function brBuild() {
   var q = h('input', {
       type: 'search',
       id: 'tkSideQ',
-      placeholder: 'Find a page or element',
-      'aria-label': 'Find a page or element',
+      placeholder: 'Find a page or note',
+      'aria-label': 'Find a page or note',
       autocomplete: 'off',
     }),
-    side = h('aside', { id: 'tkSide', 'aria-label': 'Pages and elements', tabindex: '-1' });
+    side = h('aside', { id: 'tkSide', 'aria-label': 'Pages and notes', tabindex: '-1' });
   q.addEventListener('input', function () {
     BR.q = q.value.trim();
     brDraw();
@@ -300,7 +300,7 @@ function brBuild() {
     h(
       'div',
       { class: 'tk-brtop' },
-      h('h2', { text: 'Pages and elements' }),
+      h('h2', { text: 'Pages and notes' }),
       brPickBtn(),
       ibtn({
         icon: 'close',
@@ -313,7 +313,7 @@ function brBuild() {
     h('div', { class: 'tk-palq' }, icon('search', 18), q),
     h('p', { class: 'tk-brhint', role: 'status' }),
     h('div', { class: 'tk-brlist' }),
-    h('div', { class: 'tk-brbar', role: 'group', 'aria-label': 'Picked elements' }),
+    h('div', { class: 'tk-brbar', role: 'group', 'aria-label': 'Picked notes' }),
   );
   document.body.append(side);
   brDragOn(side);

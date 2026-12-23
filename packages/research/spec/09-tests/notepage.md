@@ -1,0 +1,13 @@
+- a note opens as a page: its first line stays, and each paragraph and piece becomes a note on the new canvas
+- a recording keeps the pieces that hold a moment in it
+- the note keeps its place, links and addresses, and reads as one with what is on its page
+- its card shows a small picture of the page once, and a double press or its sign goes in without making anything
+- the page follows the note's first line, and the note follows the page's name
+- one Undo takes it all back
+- from a new note that is not saved yet, and an empty one waits
+- its details and the Document view show what is inside
+- a page opened from an internal page is internal
+- deleting the note takes its page and keeps the notes on it
+- a kind picked in the details keeps the pieces, tags, links and page, and one Undo takes it back
+- each piece of a note shows once in the Document view
+- on a phone the menu fits, and the way back is 44 px high

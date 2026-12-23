@@ -104,6 +104,9 @@ const fs = require('fs');
     await p.keyboard.press('Escape');
     console.log(theme + ': every icon at least 3 to 1', low.every((x) => x >= 3) || low);
   }
+  // Settings is a cog: a hole and a toothed rim, both closed lines. Loose rays round a ring read as a sun
+  const cog = await p.$eval('#tkRail .tk-i-settings path', (e) => e.getAttribute('d').match(/M[^M]*/g));
+  console.log('Settings is a cog, with no loose rays', cog.length === 2 && cog.every((x) => x.endsWith('z')));
   await p.emulateMedia({ colorScheme: 'light' });
   console.log('a colour that is not a colour is not used', await p.$eval('[data-id="n3"]', (e) => !e.style.length));
 

@@ -133,7 +133,7 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   console.log('note taken off the page:', await seen(), '|', await left(), 'kept with it');
   await p.undo();
   console.log('one Undo:', await seen(), '|', await left(), 'on the note');
-  await p.click('[aria-label="Pages and elements"]');
+  await p.click('[aria-label="Pages and notes"]');
   await p.waitForSelector('#tkSide');
   await p.click('#tkSide [data-el="n1"] .tk-brdots');
   await p.click('#tkBrMenu button:has-text("Delete")');

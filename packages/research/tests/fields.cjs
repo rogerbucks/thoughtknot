@@ -1,5 +1,5 @@
 const OUT = require('./pw.cjs').out;
-const { chromium, settle } = require('./pw.cjs');
+const { chromium, settle, setDetails } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -55,18 +55,9 @@ const fs = require('fs');
   await p.keyboard.press('Escape');
   await settle(p);
   await p.click('tr:has-text("NIST CSF") button:text-is("Edit")');
-  await settle(p);
-  await p.fill('#f_x_start', '2027-01-04');
-  await p.fill('#f_x_done', '150');
-  await p.click('dialog button[type=submit]');
-  await settle(p);
-  console.log('percent refused', await p.textContent('dialog .ferr'));
-  await p.fill('#f_x_done', '40');
-  await p.fill('#f_x_duration', '30');
-  await p.check('#f_x_milestone');
-  await p.selectOption('#f_x_risk', 'High');
-  await p.click('dialog button[type=submit]');
-  await settle(p);
+  console.log('percent refused', await setDetails(p, { x_start: '2027-01-04', x_done: '150' }));
+  await setDetails(p, { x_done: '40', x_duration: '30', x_milestone: true, x_risk: 'High' });
+  await p.keyboard.press('Escape');
   console.log('values', JSON.stringify(await p.evaluate(() => __store.items.i1.f)));
   console.log('row line', await p.textContent('tr:has-text("NIST CSF") .small.mono'));
   console.log('after', await ask('fields check'));

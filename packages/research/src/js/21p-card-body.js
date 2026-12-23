@@ -75,7 +75,7 @@ function cardCheckBlock(b, seen) {
   } else if (b.t === 'field') {
     if (typeof b.f !== 'string' || !b.f || b.f.length > 60) throw IntegrityError('A field block names its field.');
   } else if (b.t === 'el') {
-    if (typeof b.e !== 'string' || !b.e) throw IntegrityError('An element block names its element.');
+    if (typeof b.e !== 'string' || !b.e) throw IntegrityError('A linked note names its note.');
   } else if (CARD_KINDS[b.t]) CARD_KINDS[b.t].check(b);
   else throw IntegrityError('A block is a field, a heading or text.');
 }
@@ -153,7 +153,7 @@ function cardSet(id, bid, ch) {
     if (!f) return Promise.reject(new Error('That field is no longer part of this kind.'));
     return cardSave(id, body, cardFieldValue(r, f, ch.value));
   }
-  if (b.t === 'el') return Promise.reject(new Error('Edit that element where it is.'));
+  if (b.t === 'el') return Promise.reject(new Error('Edit that note where it is.'));
   body[i] = Object.assign({}, b, ch.text != null ? { text: String(ch.text) } : {}, ch.level ? { level: ch.level } : {});
   return cardSave(id, body);
 }
@@ -199,7 +199,7 @@ function cardPromote(id, bid) {
   var p = elmPartRec(id, b.text || 'Untitled');
   if (!p) return Promise.reject(new Error('That card is gone.'));
   body[i] = Object.assign({ id: bid, t: 'el', e: p.id }, b.cue ? { cue: b.cue } : {});
-  var label = 'Make it an element',
+  var label = 'Make it a note',
     ops = elmPartOps(p).concat([opUpd(gwKey(c), r, { body: body })]);
   return gw.run(ops, label, CARD_HOW).then(function (log) {
     WS.last = { label: label, log: log };

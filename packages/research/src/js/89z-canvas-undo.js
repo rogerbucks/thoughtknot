@@ -16,7 +16,7 @@ function cvIsStep(ops) {
   if (CVU.off || !uiNew() || !T || !uiBoard() || writeSrc() !== 'you') return false;
   return (ops || []).some(function (op) {
     var p = binPathParts(cvOpPath(op));
-    return p && (p.c === 'boardels' || p.c === 'layout');
+    return p && (p.c === 'boardels' || p.c === 'layout' || p.c === 'layouts');
   });
 }
 function cvLabel(op) {

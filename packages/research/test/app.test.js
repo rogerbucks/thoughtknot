@@ -170,7 +170,11 @@ describe('the research app', () => {
     );
     for (const id of claims) {
       const t = readFileSync(join(HERE, 'numbers', `${id}.md`), 'utf8');
-      assert.match(t, /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\n---\n\n\S/, `${id} has spec, status and text`);
+      assert.match(
+        t,
+        /^---\nspec: "(\d\d)?"\nstatus: (claimed|open PR)\narea: research_[a-z]+\n---\n\n\S/,
+        `${id} has spec, status, its area in requirements/architecture.gql, and text`,
+      );
     }
     assert.match(docText('DEVELOPING.md'), /^\| 85 \| Backup and restore \| 18 \| merged \| [^|]* \|$/m);
     assert.doesNotMatch(readFileSync(join(HERE, 'DEVELOPING.md'), 'utf8'), /^\| \d\d[a-z]{0,2} \|/m);

@@ -6,7 +6,7 @@
    Every place shows a badge with the open actions that cover it, and lets people add one from there.
    Other modules are not edited: the decorations wrap commentsUI, cmBadge, rowActs, pageTree,
    navResults and VIEWS.pages, which every module calls by name. */
-var AK=[['','Not attached'],['ws','This workspace'],['page','A page or subpage'],['el','An element'],['row','A table or list row'],['range','A range of pages'],['filter','A saved page filter']];
+var AK=[['','Not attached'],['ws','This workspace'],['page','A page or subpage'],['el','A note'],['row','A table or list row'],['range','A range of pages'],['filter','A saved page filter']];
 function akName(k){var a=AK.filter(function(x){return x[0]===(k||'')})[0];return a?a[1]:'Not attached'}
 function planOpen(r){return (r.stage||'')!=='Done'}
 /* pages in tree order (depth first, by `at`), the order ranges use */
@@ -14,7 +14,7 @@ function pageOrder(){var out=[],seen={};(function walk(pid,d){if(d>12)return;kid
  PG.forEach(function(p){if(!seen[p.id])out.push(p)});return out}
 function pageById(id){return PG.find(function(p){return p.id===id})}
 function under(p,anc){var n=0;while(p&&n<12){if(p.id===anc)return true;p=p.parent?pageById(p.parent):null;n++}return false}
-function elLabel(id){var it=itemById(id);if(it)return nameCode(it);var e=EL.find(function(x){return x.id===id});if(e)return e.type==='group'?'Group "'+(e.label||'')+'"':'Note "'+trunc(e.text,40)+'"';var c=CN.find(function(x){return x.id===id});return c?'Section "'+c.name+'"':'(removed element)'}
+function elLabel(id){var it=itemById(id);if(it)return nameCode(it);var e=EL.find(function(x){return x.id===id});if(e)return e.type==='group'?'Group "'+(e.label||'')+'"':'Note "'+trunc(e.text,40)+'"';var c=CN.find(function(x){return x.id===id});return c?'Section "'+c.name+'"':'(removed note)'}
 function rangePages(a){var o=pageOrder(),i=o.findIndex(function(p){return p.id===a.from}),j=o.findIndex(function(p){return p.id===a.to});if(i<0||j<0)return [];if(i>j){var t=i;i=j;j=t}return o.slice(i,j+1)}
 function filterPages(a){var q=String(a.q||'').trim().toLowerCase();return q?PG.filter(function(p){return navMatch(q,pageText(p))}):[]}
 function atLabel(a){if(!a||!a.k)return '';
@@ -61,20 +61,20 @@ function anchorPicker(a0){a0=a0||{};var box=h('div',{class:'fld apick'}),cur=Obj
  var lab=function(t,el){return h('div',{class:'fld'},h('label',{for:el.id,text:t}),el)};
  var draw=function(){var k=kind.value;more.replaceChildren();
   if(k==='page'){var ps=pageSel('f_atpage',cur.id,'Page'),sb=h('input',{id:'f_atsub',type:'checkbox'});sb.checked=!!cur.sub;if(!PG.length)more.append(h('p',{class:'small mute',text:'No pages yet.'}));else more.append(lab('Page',ps),h('label',{class:'chk',for:'f_atsub'},sb,'Include its subpages'))}
-  else if(k==='el'){var eo=elOpts();more.append(eo.length?lab('Element',sel('f_atel',eo,cur.id,'Element')):h('p',{class:'small mute',text:'No elements yet.'}))}
+  else if(k==='el'){var eo=elOpts();more.append(eo.length?lab('Note',sel('f_atel',eo,cur.id,'Note')):h('p',{class:'small mute',text:'No notes yet.'}))}
   else if(k==='row'){var cs=CN.filter(function(c){return c.kind!=='board'});if(!cs.length){more.append(h('p',{class:'small mute',text:'No table or list sections yet.'}));return}
    var cSel=sel('f_atc',cs.map(function(c){return [c.id,c.name+' ('+(VIEWKINDS[c.kind]||c.kind)+')']}),cur.c,'Section'),rWrap=h('div');
    var rows=function(){var c=cById(cSel.value),E=c?elemsOf(c):{items:[],notes:[]},ro=E.items.map(function(i){return [i.id,nameCode(i)]}).concat(E.notes.map(function(n){return [n.id,'Note "'+trunc(n.text,40)+'"']}));rWrap.replaceChildren(ro.length?lab('Row',sel('f_atrow',ro,cur.id,'Row')):h('p',{class:'small mute',text:'That section has no rows.'}))};
    cSel.addEventListener('change',rows);more.append(lab('Section',cSel),rWrap);rows()}
   else if(k==='range'){if(PG.length<2){more.append(h('p',{class:'small mute',text:'A range needs two pages.'}));return}var o=pageOrder();more.append(lab('From page',pageSel('f_atfrom',cur.from||o[0].id,'From page')),lab('To page',pageSel('f_atto',cur.to||o[o.length-1].id,'To page')),h('p',{class:'small mute',text:'In page-tree order, both ends included. Pages added between them later are covered too.'}))}
-  else if(k==='filter'){var q=h('input',{id:'f_atq',type:'text',value:cur.q||S.navq||''}),nm=h('input',{id:'f_atname',type:'text',value:cur.name||''});more.append(lab('Filter words',q),lab('Name for this filter (optional)',nm),h('p',{class:'small mute',text:'Covers every page whose name, sections or elements mention the words, now and later, like the Navigator filter.'}))}
+  else if(k==='filter'){var q=h('input',{id:'f_atq',type:'text',value:cur.q||S.navq||''}),nm=h('input',{id:'f_atname',type:'text',value:cur.name||''});more.append(lab('Filter words',q),lab('Name for this filter (optional)',nm),h('p',{class:'small mute',text:'Covers every page whose name, sections or notes mention the words, now and later, like the Navigator filter.'}))}
  };
  kind.addEventListener('change',function(){cur={k:kind.value};draw()});draw();
  box.append(h('label',{for:'f_atk',text:'Attached to'}),kind,more,h('small',{text:'The place shows a badge with its open actions.'}));
  box.read=function(){var k=kind.value,v=function(id){var e=box.querySelector('#'+id);return e?(e.type==='checkbox'?e.checked:e.value.trim()):''};
   if(!k)return null;if(k==='ws')return {k:'ws'};
   if(k==='page'){if(!v('f_atpage'))throw new Error('Pick a page.');return {k:'page',id:v('f_atpage'),sub:!!v('f_atsub')}}
-  if(k==='el'){if(!v('f_atel'))throw new Error('Pick an element.');return {k:'el',id:v('f_atel')}}
+  if(k==='el'){if(!v('f_atel'))throw new Error('Pick a note.');return {k:'el',id:v('f_atel')}}
   if(k==='row'){if(!v('f_atrow'))throw new Error('Pick a row.');return {k:'row',c:v('f_atc'),id:v('f_atrow')}}
   if(k==='range'){if(!v('f_atfrom')||!v('f_atto'))throw new Error('Pick both ends of the range.');return {k:'range',from:v('f_atfrom'),to:v('f_atto')}}
   if(k==='filter'){if(!v('f_atq'))throw new Error('Type the filter words.');var o={k:'filter',q:v('f_atq')};if(v('f_atname'))o.name=v('f_atname');return o}

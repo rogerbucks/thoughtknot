@@ -89,7 +89,7 @@ The app has five jobs. Every other view is reached through search, the command p
 - More views: Orphans, Methods, Evidence, Theses, Blind spots and App docs.
 - Actions: New topic, Private, Backup, Split or merge and Export.
 
-**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and elements
+**Desktop and tablet** (768 px wide and up). A 68 px icon rail holds search (Ctrl+K or ⌘K), Pages and notes
 ([41](41-finding-things.md)), the five jobs, Discussions ([45](45-discussions.md)) and Settings.
 With labels on, it widens to 232 px and lists the workspace's canvases. The top bar holds the breadcrumb, which also
 switches canvases and workspaces, the views used last with All views ([43](43-view-gallery.md)), the share pill and
@@ -98,7 +98,7 @@ Share. From 1100 px wide those views show names beside their icons.
 **Phone.** The top bar holds the canvas's name with its workspace under it, help, and Share with its fix-count badge. The
 view is named too when it is not Canvas. The bottom bar
 holds Menu, the Ask-or-do field and Tools. Menu opens a bottom sheet. Search comes first, then "View this page as"
-(Canvas, Document, Outline, Slides, Graph), Pages and elements, and Discussions. The five jobs, the workspace's canvases, Settings and the labels setting follow.
+(Canvas, Document, Outline, Slides, Graph), Pages and notes, and Discussions. The five jobs, the workspace's canvases, Settings and the labels setting follow.
 
 **Menu search.** Results show while the person types. The menu moves to the top of the screen, clear of the keyboard.
 
@@ -181,7 +181,7 @@ Remove from this page.
 
 **Delete.** Remove from this page is in the element menu, the note ring and the action strip. The Delete key does the
 same on a desktop. It keeps the element and its links ([41](41-finding-things.md)), never asks, and has Undo. Deleting for good is
-in the Pages and elements panel. A picture, a drawing or a group frame is deleted at once, with Undo.
+in the Pages and notes panel. A picture, a drawing or a group frame is deleted at once, with Undo.
 
 **Note colour and Text colour.** On a plain note, a press uses the chosen colour at once. The colour selector opens with it,
 to change the colour or take it off. Text that would be hard to read on its note is shown in a darker or lighter shade.
@@ -240,7 +240,7 @@ also works. The order is kept per person on each device.
 the bottom-right corner. Pointer opens Select, Pan and Lasso; the chosen mode becomes the button's icon.
 
 **Shortcuts** are named in tooltips. On a canvas: V Pointer, N Note, P Draw, I Image, L Connect, T Tools
-and Delete. Anywhere: B Pages and elements, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
+and Delete. Anywhere: B Pages and notes, Ctrl+K or ⌘K Search or command, Ctrl+Z or ⌘Z Undo.
 
 **Gestures have alternatives.** Every gesture has a visible equivalent. The tool ring is in Tools, linking is the element
 menu's Link, Lasso is in Tools and Pointer, and search is in Menu. The help button on a phone reopens the gesture
@@ -286,7 +286,7 @@ desktop the dock's Draw button starts it.
 ## Colour
 
 **Tool icons.** Each tool's icon has its own tint, so it is quick to find. The shape and the name still say what it is.
-Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey.
+Every tint has at least 3 to 1 contrast on its ground, light and dark. Tools stays grey. Settings is a cog.
 
 **Chosen colours.** Pen, Highlighter and Text each keep a colour of their own, per device. Changing one leaves the others
 alone. A bar under the icon shows the colour that tool will use, and the tooltip names it. The highlighter and Note
