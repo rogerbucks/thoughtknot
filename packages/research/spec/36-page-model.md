@@ -83,6 +83,8 @@ the interface. Stored field names may keep their old spelling behind the new wor
   as its contents, so every view draws it as before. When everything it surrounds already
   sits in one note, the frame is part of that note and makes no note of its own. Drawing a frame asks for no name;
   until it has one it shows as Untitled with its first note's words. Owner's decision, 23 Dec 2026.
+- **Sections hold notes.** In a switched workspace a section of a page is a note too. It holds what is on it and not
+  inside one of its frames. It stays a heading in Document and a slide in Slides.
 - **Frames, safely.** Deleting a frame bins none of its notes. A hand-drawn ink ring stays ink. Search finds a frame
   as a note and says how many it holds.
 - **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup

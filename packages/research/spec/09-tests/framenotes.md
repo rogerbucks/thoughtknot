@@ -4,5 +4,6 @@
 - search finds a frame as a note and says how many it holds
 - a workspace not switched keeps frames as frames
 - drawing a frame in a switched workspace asks for no name
+- a section holds what is on it and not inside one of its frames, and search finds it as a note
 - deleting a frame bins none of its notes
 - no page errors.

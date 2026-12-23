@@ -38,9 +38,15 @@ const fs = require('fs');
         createdAt: 10,
       },
       g2: { topic: 't1', type: 'group', container: 'main', label: '', members: ['food', 'music'], createdAt: 11 },
+      s1: note('Quote A', { container: 'c1' }),
+      s2: note('Quote B', { container: 'c1' }),
+      s3: note('Quote C', { container: 'c1' }),
+      sg: { topic: 't1', type: 'group', container: 'c1', label: 'Cheapest', members: ['s2', 's3'], createdAt: 12 },
       o1: note('Elsewhere', { topic: 't2' }),
       og: { topic: 't2', type: 'group', container: 'main', label: 'Old frame', members: ['o1'] },
     });
+    S.containers = S.containers || {};
+    S.containers.c1 = { topic: 't1', name: 'Venue research', kind: 'board', createdAt: 5 };
     S.placements = S.placements || {};
     const link = (inId, id, at) =>
       (S.placements['pt-' + inId + '-' + id] = {
@@ -53,7 +59,7 @@ const fs = require('fs');
       });
     link('plan', 'venue', 0);
     link('plan', 'food', 1);
-    ['topics', 'boardels', 'placements'].forEach(__emit);
+    ['topics', 'containers', 'boardels', 'placements'].forEach(__emit);
   });
   await p.waitForFunction(() => window.__frn && __parts.kids('plan').length >= 2);
   const kids = (id) => p.evaluate((id) => __parts.kids(id).join(',') || 'none', id);
@@ -75,7 +81,8 @@ const fs = require('fs');
   console.log(
     'search',
     await p.evaluate(() =>
-      __frn.search()
+      __frn
+        .search()
         .filter((r) => r.id === 'g1' || r.id === 'g2')
         .map((r) => r.kind + ': ' + r.label)
         .join(' | '),
@@ -97,7 +104,19 @@ const fs = require('fs');
     '·',
     (await kids(g3)) === 'venue,music' ? 'holds both' : await kids(g3),
   );
-  // 7. deleting a frame bins none of its notes
+  // 7. a section holds what is on it and not in one of its frames
+  console.log('section holds', await kids('c1'), '· Quote B in', await parents('s2'));
+  console.log(
+    'section in search',
+    await p.evaluate(() =>
+      __frn
+        .search()
+        .filter((r) => r.id === 'c1')
+        .map((r) => r.kind + ': ' + r.label)
+        .join(''),
+    ),
+  );
+  // 8. deleting a frame bins none of its notes
   await p.evaluate(() => __frn.del('g2'));
   await p.waitForFunction(() => !__store.boardels.g2);
   console.log(
