@@ -11,6 +11,8 @@ function openQs(){return Q.filter(function(q){return q.state!=='answered'})}
 function lastChange(){var m=0;I.concat(R,Q,EL).forEach(function(o){if((o.updatedAt||0)>m)m=o.updatedAt});return m}
 function newestReview(){return RV.reduce(function(a,r){return !a||(r.ts||0)>(a.ts||0)?r:a},null)}
 function lastReview(){return (newestReview()||{}).ts||0}
+/* the findings of a review nobody has answered yet: neither on the Plan nor turned down */
+function openFindings(rv){return ((rv&&rv.findings)||[]).filter(function(f){return f&&(f.state||'open')==='open'})}
 function nameCode(i){return i.name+(i.code?' ('+i.code+')':'')}
 function checks(){
  var out=[],st=stats();
@@ -28,6 +30,8 @@ function checks(){
  out.push({id:'orph',block:true,rule:'9',view:'map',ok:!orph.length,title:'Every relationship connects two existing items',detail:orph.length?orph.length+' broken.':'None broken.'});
  var lr=newestReview(),since=lr?sinceReview(lr):'No review yet.';
  out.push({id:'rev',block:true,rule:'18',view:'review',ok:!since,title:'A review is newer than the last change',detail:since||'Reviewed '+new Date(lr.ts).toLocaleDateString()});
+ var left=openFindings(lr).length;
+ out.push({id:'ans',block:true,rule:'18',view:'review',ok:!left,title:'Every review finding has an answer',detail:left?left+' still to answer.':(lr?'All answered.':'No findings yet.')});
  var codey=I.filter(function(i){return /^[A-Z]{2,}[.\-:][A-Z0-9.\-:]+$/.test(i.name||'')});
  out.push({id:'code',block:false,rule:'6',view:'data',ok:!codey.length,title:'Names come first, codes in brackets after',detail:codey.length?codey.map(function(i){return i.name}).slice(0,5).join(', ')+' look like codes.':'None look like codes.'});
  var seen={},dup=[];I.forEach(function(i){var k=i.kind+'|'+(i.name||'').toLowerCase();if(seen[k])dup.push(i.name);seen[k]=1});

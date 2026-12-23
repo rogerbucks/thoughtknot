@@ -1,0 +1,22 @@
+100%: rail 68x900 top bar 1372x56 note 190x60
+Alt with + twice: Interface zoom 125%
+125%: rail 85x900 top bar 1355x70 note 190x60
+the canvas starts under the bar and ends at the bottom true nothing scrolls the page true
+with larger text too true true
+a note dragged by 97, 91 moved 97, 91
+the note menu is over its note true whole true
+the view gallery opens under its button true whole true
+the command list is whole true
+its commands: Zoom the interface in Setting, now 125% | Zoom the interface out Setting, now 125% | Interface zoom back to 100% Setting, now 125%
++ without Alt: rail 85x900 top bar 1355x70 note 238x75
+five more: Interface zoom 175%. That is the largest that fits this window.
+in a 900 px window: 75x900
+wide again: 119x900
+Settings says 175%
+one step out 150% 102x900
+after a reload 150% 102x900
+Alt with 0 100% 68x900 null
+three out: Interface zoom 80%. That is the smallest. 54x900
+phone menu: 125% and no larger true whole true
+phone bars: 390x65 390x85 note as before true nothing scrolls sideways true
+errors none

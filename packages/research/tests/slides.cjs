@@ -172,7 +172,7 @@ const fs = require('fs');
   await p.keyboard.press('ArrowRight');
   await p.waitForFunction(() => /^2 of/.test(document.querySelector('.big .slide').getAttribute('aria-label')));
   console.log('the arrow keys move', await p.getAttribute(big, 'aria-label'));
-  await p.click('.slides button:text-is("Full screen")');
+  await p.click('.slides button:text-is("Present")');
   await p.waitForSelector('.slides.show');
   await settle(p);
   console.log(

@@ -122,9 +122,10 @@ function kbcCard(pg, p, at) {
     e.preventDefault();
     card.setPointerCapture(e.pointerId);
     var x0 = e.clientX,
-      y0 = e.clientY;
+      y0 = e.clientY,
+      z = uiScaleOf(card);
     function mv(ev) {
-      card.style.transform = 'translate(' + (ev.clientX - x0) + 'px,' + (ev.clientY - y0) + 'px)';
+      card.style.transform = 'translate(' + (ev.clientX - x0) / z + 'px,' + (ev.clientY - y0) / z + 'px)';
     }
     function up(ev) {
       card.removeEventListener('pointermove', mv);

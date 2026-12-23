@@ -120,7 +120,7 @@ function boardSvg(c){
    res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,E,d.tol);r=res.r;var mw=MINW[b.kind],mh=MINH[b.kind];
    if(r.w<mw){if(E==='l')r.x=b.x+b.w-mw;r.w=mw}if(r.h<mh){if(E==='t')r.y=b.y+b.h-mh;r.h=mh}
    d.r=r;d.g.setAttribute('transform','translate('+r.x+' '+r.y+')');var rc=d.g.querySelector('rect');rc.setAttribute('width',r.w);rc.setAttribute('height',r.h);placeHandles(d.g,r.w,r.h);cvDragLinks(d,c,r);
-   drawGuides(svg,res.guides,b.kind==='group'?[]:previewFrames(d.id,r,c));dragHint(e,'resize',Math.round(r.w)+' \u00d7 '+Math.round(r.h));return}
+   drawGuides(svg,res.guides,b.kind==='group'?[]:previewFrames(d.id,r,c));dragHint(e,'resize',Math.round(r.w)+' \u00d7 '+Math.round(r.h)+nkFrameSay(d,r,c));return}
   if(e.shiftKey&&mode!=='copy'){if(Math.abs(ddx)>Math.abs(ddy))ddy=0;else ddx=0}
   r={x:b.x+ddx,y:b.y+ddy,w:b.w,h:b.h};res=mode==='free'?{r:r,guides:[]}:snapRect(r,d.oth,'all',d.tol);
   var x=Math.round(res.r.x),y=Math.round(res.r.y);d.nx=x;d.ny=y;d.mode=mode;

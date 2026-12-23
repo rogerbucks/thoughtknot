@@ -19,8 +19,9 @@ Draw on any canvas with a mouse, pen or finger. New ink on a canvas becomes part
 - **Highlighter.** It is see-through like a real pen: words and ink under it stay readable, in a light and a dark theme. Strokes of one colour never get darker where they cross. A stroke saved with `hl` is a highlighter stroke.
 - **Eraser.** A ring shows its size. It takes away only what it touches: a line rubbed in the middle becomes two, and each keeps its colour, size and time. One rub is one change with one Undo, however many lines it touches.
 - **Sizes.** Pen, Highlighter and Eraser each have four sizes: Fine, Medium, Thick and Extra. Each keeps its own on the device. The size button in the draw bar shows the size in hand and opens the four. The eraser in hand opens them too.
-- **Pen styles.** The pen has four: Fine pen, Marker, Pencil and Dashed. They are in the size button too, above the sizes, and the pen keeps its last one on the device.
-- **What a style is.** A marker has a slanted tip, so it is thick one way and thin the other. A style changes only how a stroke is shown: it is stored as `tip` beside the same points. Erasing, picking and Convert treat every style alike. An unknown `tip` is drawn as a fine pen.
+- **Brushes.** The pen has eight: Fine pen, Felt tip, Marker, Brush, Pencil, Chalk, Dashed and Dotted. They are in the size button too, above the sizes. The pen keeps its last one on the device.
+- **How each looks.** A felt tip is broad and round, and lines that cross get darker. A marker has a slanted tip, so it is thick one way and thin the other. A brush starts and ends in a point, and presses harder on the way down. Pencil lets the paper show through. Chalk does too, and its edges are rough. The look is the same in every view and at every size.
+- **A brush changes only the look.** It is stored as `tip` beside the same points, so erasing, picking and Convert treat every brush alike. The eraser and the glow follow how broad it looks. An unknown `tip` is drawn as a fine pen.
 
 ## Picking ink
 

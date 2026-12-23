@@ -133,6 +133,19 @@ function slideAsk(pg, deck) {
         },
         { disabled: busy },
       );
+  if (t && t.looks) return { button: null, note: lookNote(pg, deck) };
+  if (button)
+    button = [
+      button,
+      slideBtn(
+        'Ask Claude for a look',
+        'look',
+        function () {
+          lookAsk(pg, deck);
+        },
+        { disabled: busy },
+      ),
+    ];
   var note =
     t &&
     h(

@@ -215,7 +215,8 @@ async function start(b, viewport, touch) {
         Object.values(__store.boardels)
           .filter((e) => e.type === 'note')
           .map((e) => e.text)
-          .join(' / '),
+          .join(' / ')
+          .replace(/\n+/g, ' / '),
       ),
     );
     /* the parts glide to their places, so this looks again until they are there */

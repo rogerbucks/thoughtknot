@@ -157,7 +157,9 @@ const fs = require('fs');
     has(
       await p.evaluate(async () => {
         const r = await __office.file({ kind: 'page', id: 'p1' }, 'pptx');
-        return new TextDecoder().decode(new Uint8Array(r.bytes));
+        const all = new TextDecoder().decode(new Uint8Array(r.bytes));
+        /* the whole file, then its words joined, since one line of words can be in several pieces */
+        return all + [...all.matchAll(/<a:t>([^<]*)</g)].map((m) => m[1]).join('');
       }),
     ),
   );

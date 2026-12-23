@@ -47,7 +47,7 @@ function inkRub(svg, c) {
       ring.setAttribute('cx', q.x);
       ring.setAttribute('cy', q.y);
       inksAll(c).forEach(function (e) {
-        var r = size + inkWide(e) / 2,
+        var r = size + inkFat(e) / 2,
           now_ = left[e.id] || [inkPts(e)],
           hit = now_.some(function (l) {
             return l.some(function (p, i) {

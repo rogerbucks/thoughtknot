@@ -35,10 +35,21 @@ flowchart LR
   A --- C[Same links, comments and address]
 ```
 
-## What moves
+## In one piece
+
+- **The page shows the same note**, larger and in the middle. Its words, drawings and pictures are where they were ([spec 56](56-one-surface-note.md)).
+- **One note, on two canvases.** A change on one shows on the other. Other notes can be put around it on its page.
+- **Ink that lay loose on the note** becomes part of it first.
+- **A drawing or a picture alone** opens as well. Its page is called Drawing or Picture until the note has words.
+- **Going back** gives the size the canvas had before.
+
+## Spread out
+
+**Spread out on its page**, under More, turns the parts into notes of their own instead. It is there before the note has
+a page, and as long as the page shows the note in one piece. A note with a kind always opens this way.
 
 - **The first line stays.** It is the note's words, and the page's name.
-- **Each paragraph becomes a note** on the new canvas. A heading goes with the text under it, and a block of code stays whole.
+- **Each paragraph becomes a note** on the page's canvas. A heading goes with the text under it, and a block of code stays whole.
 - **Each piece becomes a note** too. Typed text becomes plain words. A picture, sketch or file keeps its form.
 - **A recording takes its moments along.** Everything that keeps a time in a recording goes in the same note as it.
 - **Ink on the note goes along.** A highlight still loose over its words becomes part of them. A drawing moves with the words it is on, and stays when it is on the first line.
@@ -55,9 +66,9 @@ flowchart LR
 
 ## Where the note shows
 
-- **On a canvas** the card shows its first line, a small picture of its page, and a sign with how many things are on it. The card grows for the picture only when nothing is under it.
+- **On a canvas** a note in one piece shows as before. A note that was spread out shows its first line and a small picture of its page. Both have a sign with how many things are on it. The card grows for the picture only when nothing is under it.
 - **The page is not shown a second time** as a sub-page card where the note's own card is.
-- **In its details** a list says what is on its page, in place of the pieces that moved there.
+- **In its details** a list says what else is on its page, in place of the pieces that moved there.
 - **Search, Document, exports and Claude** read what is on the page as the note's own words. They read it from the page, so it is always current.
 - **Document and Slides** draw its pictures, sketches and tables as well, in the page's reading order.
 - **Pages and notes** lists the page inside the page it was opened from.

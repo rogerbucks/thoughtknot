@@ -1,0 +1,6 @@
+- a look by Claude is asked for only on a press, and shows as a preview with its reasons; nothing is saved yet
+- Claude is told the layouts that fit each slide, and nothing from an Obsidian vault
+- a layout that does not fit, and a slide that is not there, are dropped
+- a slide with something placed by hand is left as it is
+- Use this saves all of it as one change, and one Undo takes all of it back
+- Discard brings back the deck as it was
