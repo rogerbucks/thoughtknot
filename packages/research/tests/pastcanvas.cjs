@@ -142,15 +142,12 @@ const fs = require('fs');
   // a list that cannot be read is not written over
   const lost = await p.evaluate(async () => {
     const was = JSON.stringify(__store.backup.index);
-    const db = __bk.raw();
-    const doc = db.doc;
-    db.doc = (path) =>
-      /backup\/index$/.test(path) ? { ...doc(path), get: () => Promise.reject(new Error('offline')) } : doc(path);
+    window.__failRead = ['backup/index'];
     const r = await __bk.snapshot().then(
       () => 'saved',
       () => 'refused',
     );
-    db.doc = doc;
+    window.__failRead = [];
     return r + ', list as before ' + (JSON.stringify(__store.backup.index) === was);
   });
   console.log('list not readable:', lost);

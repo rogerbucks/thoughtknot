@@ -220,3 +220,33 @@ function bkhBack(rows) {
     BIN.rows = null;
   });
 }
+/* A note kept with the items reads as missing at its items path (21za). A restore writes it there, so while it runs, and
+   while its Undo does, those paths read as they are. */
+function bkhAsStored(ops, run) {
+  var paths = ops
+    .filter(function (op) {
+      var o = oneParts(stepPath(op));
+      return !!o && o.k === 'items' && (oneIsNote(op.data) || oneIsNote(op.undo && op.undo.data));
+    })
+    .map(stepPath);
+  paths.forEach(function (p) {
+    ONE.real[p] = 1;
+  });
+  var done = function () {
+    paths.forEach(function (p) {
+      delete ONE.real[p];
+    });
+  };
+  return Promise.resolve()
+    .then(run)
+    .then(
+      function (x) {
+        done();
+        return x;
+      },
+      function (e) {
+        done();
+        throw e;
+      },
+    );
+}

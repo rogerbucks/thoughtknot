@@ -289,6 +289,11 @@ const fs = require('fs');
     ),
   );
 
+  await p.click('#toast button');
+  await p.waitForFunction(() => !__store.items.n1);
+  await settle(p);
+  console.log('its Undo takes the note away again:', await p.evaluate(() => Object.keys(__store.items).length));
+
   // big records: no part of the journal is over what the store takes in one document
   const parts = await p.evaluate(async () => {
     const ops = [];

@@ -169,6 +169,7 @@ try {
         );
       },
       get: function () {
+        if (refused(c + '/' + id)) return Promise.reject({ code: 'unavailable', message: 'read failed' });
         var o = hidden(c) ? undefined : store[c][id];
         return Promise.resolve({
           exists: !!o,
