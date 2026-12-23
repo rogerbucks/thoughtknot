@@ -136,7 +136,8 @@ const fs = require('fs');
     }),
   );
   await p.mouse.up();
-  await p.waitForFunction(() => __store.boardels.b.x !== 640);
+  // the place the page holds: its own layout, or the board's place (spec/36)
+  await p.waitForFunction(() => __cpl.place('b')[0] !== 640);
   await settle(p);
 
   // a relation, from its menu, by the keyboard's own way in

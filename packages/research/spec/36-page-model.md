@@ -230,6 +230,10 @@ changes nothing.
 4. **Per-view presentation.** Today's board positions become each page's Canvas layout. Board links with no label
    become connectors. Board links with a label stay connectors and offer Make a relation, never turned into
    relations on their own.
+   - Current build: a page's Canvas is its first board. A move or resize there writes a layout for that page,
+     view and note, and the size stays the note's. A note nobody moved on that page sits where the board keeps it,
+     so nothing moved when this started. The same board on another page, or on the Main canvas, keeps its own
+     places. Reading the board's places again is the way back, with no change to the data.
    - Current build: a labelled line between two elements offers Make a relation, on its bar and its menu. The
      relation takes the line's place, label, direction and comments, in one change with one Undo. A line to a note,
      with no label, or with an order word does not offer it. Nor does one whose two ends already have a relation with that label.
