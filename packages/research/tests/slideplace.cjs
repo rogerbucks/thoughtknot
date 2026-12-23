@@ -245,6 +245,27 @@ const fs = require('fs');
     await p.mouse.up();
   });
   console.log('the handle changes the width', Math.abs(w0 - 100 - (await where(p, at('c')))[2]) <= 3);
+  /* the slide can be drawn again between the press and the first move, such as when a change syncs */
+  const redrawn = async (sel, dx, dy) => {
+    const r = await box(p, sel),
+      x = r.x + r.width / 2,
+      y = r.y + Math.min(12, r.height / 2);
+    await p.mouse.move(x, y);
+    await p.mouse.down();
+    await p.evaluate((q) => {
+      window.__face = document.querySelector(q);
+      __store.items.k1 = { ...__store.items.k1, name: 'Changed on another device' };
+      __emit('items');
+    }, big);
+    await p.waitForFunction((q) => window.__face !== document.querySelector(q), big);
+    await p.keyboard.down('Alt');
+    await p.mouse.move(x + dx, y + dy, { steps: 3 });
+    await p.keyboard.up('Alt');
+    await p.mouse.up();
+  };
+  const w1 = (await where(p, at('c')))[2];
+  await saved(p, 'c', () => redrawn('.sld-grip', 60 * scale, 0));
+  console.log('a redraw does not disturb the handle', Math.abs(w1 + 60 - (await where(p, at('c')))[2]) <= 3);
   await saved(p, 'a', () => drag(p, big + '>h3', 200 * scale, 30 * scale, 'Alt'));
   console.log('the title moves', await spots(p, 'a'));
   await saved(p, 'm', () => drag(p, big + ' .sld-pics [data-id="m"]', -80 * scale, 60 * scale, 'Alt'));

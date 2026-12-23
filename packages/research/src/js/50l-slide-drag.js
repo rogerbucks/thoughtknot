@@ -164,7 +164,9 @@ function sptDown(face, ev) {
       if (!run) {
         if (Math.hypot(e.clientX - x0, e.clientY - y0) < 4) return;
         if (hit) sptPick(hit.box, mine && SPD.pick.part >= 0 ? hit.part : -1);
-        run = sptDrag(face, !!grip);
+        /* the slide may have been drawn again since the press, and the old one has no size any more */
+        if (!face.isConnected) face = document.querySelector('.slides:not(.show) .big>.slide');
+        run = face && sptDrag(face, !!grip);
         if (!run) return end();
         S.dragging = SPD.moved = true;
       }
@@ -315,7 +317,8 @@ function sptBind(face, deck) {
   face.addEventListener('pointerdown', function (e) {
     sptDown(face, e);
   });
-  requestAnimationFrame(function () {
+  /* once the slide is on the page, and before it is painted, so the handle is never missing under a pointer */
+  Promise.resolve().then(function () {
     if (face.isConnected) sptGrip(face);
   });
 }
