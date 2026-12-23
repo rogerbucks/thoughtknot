@@ -35,7 +35,7 @@ A view never changes content. Every view reads three layers, and each layer has 
 | Recipe | A page's instructions for one view. |
 | Layout | Where each placement sits in one view. |
 | Decoration | A graphic that belongs to one view only. |
-| Connector | A decoration with two ends: an arrow drawn in one view. |
+| Connector | An arrow between two notes. It shows wherever both notes show. |
 
 The words topic, board (for the subject), whiteboard mode, board container, group and view container are retired from
 the interface. Stored field names may keep their old spelling behind the new words.
@@ -183,8 +183,9 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Decorations** are graphics for one view: slide titles, backgrounds, frames, shapes, callouts and highlighter
   strokes across the canvas. They have no trust status and need no sign-off, and research search skips them.
 - **Make this a note** turns a decoration into an element when it starts to carry meaning.
-- **Connectors** are arrows drawn in one view. **Make a relation** turns a labelled one between two elements into a
-  relation. Like every link a person draws, it is "my link". Its own form takes a source.
+- **Connectors** are arrows between two notes. Wherever it was drawn, an arrow shows on every board and page
+  that shows both notes, and in their exports. Owner's decision, 23 Dec 2026. **Make a relation** turns a labelled
+  one between two elements into a relation. Like every link a person draws, it is "my link". Its own form takes a source.
 - **Light history.** Changes to recipes, layouts and decorations keep a short history with Undo. They do not join the
   sign-off list.
 
