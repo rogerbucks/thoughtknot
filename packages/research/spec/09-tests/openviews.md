@@ -1,0 +1,7 @@
+- each view opens on a page of plain notes with no dates, fields or links, and on an empty page
+- a drag puts a note on a day, on the matrix, on the next step or in a column, and Escape cancels it
+- a bar is drawn across a note's row, and the timeline's axis stays still after a drop
+- a rule is typed into the empty table, and a change from elsewhere takes nothing away while someone types
+- arrows are drawn by drag and by keys, and taken away
+- each change is saved on the note, has Undo, and is kept when the note gets a kind
+- on a phone every view fits, and a tap does what a drag does.

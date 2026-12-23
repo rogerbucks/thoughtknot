@@ -49,7 +49,14 @@ function elmRef(tid, kind) {
       return i.topic === tid && i.kind === kind ? Math.max(m, parseInt(String(i.ref).slice(1), 10) || 0) : m;
     }, 0);
   /* a kind of the workspace's own has no letter in KINDS, so it takes its first letter */
-  return (k ? k[2] : String(kind || 'X').charAt(0).toUpperCase()) + (top + 1);
+  return (
+    (k
+      ? k[2]
+      : String(kind || 'X')
+          .charAt(0)
+          .toUpperCase()) +
+    (top + 1)
+  );
 }
 /* the changes that turn one note into an item of this kind, on the same spot */
 function elmKindOps(noteId, kind) {
@@ -80,6 +87,10 @@ function elmKindOps(noteId, kind) {
       createdAt: n.createdAt || now(),
     },
     spot = { topic: n.topic, item: n.id, container: cid, x: n.x || 0, y: n.y || 0, by: 'you' };
+  /* what the views saved on the note goes along: its dates and its properties */
+  ['start', 'due', 'props'].forEach(function (k) {
+    if (n[k]) item[k] = n[k];
+  });
   if (n.w) spot.w = n.w;
   /* tags and pieces go along. The pieces come after the fields of the kind. */
   if (tagsField(n).length) item.tags = tagsField(n);

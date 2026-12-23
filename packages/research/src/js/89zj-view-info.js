@@ -175,13 +175,14 @@ var VP_PIC = {
   decision: function () {
     return vpGrid(4, 3, true).concat(vpText(12, 22, 'If'), vpText(108, 22, 'Then'));
   },
-  /* the page's to-dos, in a column for each stage */
+  /* the page's cards, in a column for each stage */
   kanban: function (D) {
     var cols = STAGES.map(function () {
       return [];
     });
     D.rows.forEach(function (r) {
-      if (r.ref.c === 'plans') cols[Math.max(0, STAGES.indexOf(r.rec.stage || 'Backlog'))].push(r);
+      var at = STAGES.indexOf(kbnStage(r));
+      if (at >= 0) cols[at].push(r);
     });
     return cols.map(function (list, i) {
       return [vpBox(6 + i * 30, 8, 28, 84, 'vp-c')].concat(
@@ -200,30 +201,18 @@ var VP_PIC = {
     });
   },
 };
-/* what the built-in views are for. `lack` says, in a few words, what a page still needs before the view can help. */
+/* what the built-in views are for. `lack` says how to start one on a page that has no data for it yet. */
 [
   ['whiteboard', 0, 'Place ideas freely', 'draw move sketch board whiteboard freely'],
   ['document', 0, 'Read it from top to bottom', 'read text write article report full'],
   ['outline', 0, 'See the structure', 'list structure headings contents overview'],
   ['slides', 0, 'Present it', 'present show talk meeting deck powerpoint'],
   ['graph', 1, 'What links to what', 'related links linked connected connections ideas network'],
-  ['timeline', 2, 'When things happen', 'when due date dates time late', 'Needs two things with a date'],
-  [
-    'plan',
-    2,
-    'What runs from when to when',
-    'when due gantt schedule start finish long',
-    'Needs a start and a due date',
-  ],
-  ['workflow', 2, 'Steps, and who does each', 'steps process who next flow', 'Needs steps that name the next one'],
-  [
-    'matrix',
-    3,
-    'Weigh things side by side',
-    'compare best options score choose priority',
-    'Needs two things to compare',
-  ],
-  ['decision', 3, 'If this, then that', 'rules rule decide choose if then', 'Needs two "if … then …" rules'],
+  ['timeline', 2, 'When things happen', 'when due date dates time late', 'Drag notes onto dates'],
+  ['plan', 2, 'What runs from when to when', 'when due gantt schedule start finish long', 'Draw a bar for each note'],
+  ['workflow', 2, 'Steps, and who does each', 'steps process who next flow', 'Draw arrows between notes'],
+  ['matrix', 3, 'Weigh things side by side', 'compare best options score choose priority', 'Drag notes into place'],
+  ['decision', 3, 'If this, then that', 'rules rule decide choose if then', 'Type your first rule'],
 ].forEach(function (v) {
   if (pageViewEntry(v[0]))
     regView(v[0], {
