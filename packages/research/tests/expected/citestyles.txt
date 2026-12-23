@@ -126,7 +126,7 @@
 - A page with no date: https://example.org/bare
 1 item from Obsidian left out: not cleared for sharing.
 == a selection
-# Four authors and 2 more
+# Four authors and others
 
 Test topic · Exported DATE · research board standard V
 
@@ -153,8 +153,8 @@ Okafor, A., Lind, B., Marsh, C. and Ito, D. (2023) What the moon does? Available
 Smith, A.J. and Jones, S. (2024) Tides and harbours. Harbour Press. Available at: https://doi.org/10.1000/tide.1 (Accessed: 3 January 2025).
 references for a person who shows none [1] A. Okafor, B. Lind, C. Marsh, and D. Ito, “What the moon does?,” 2023. [Online]. Available: https://example.org/team
 only a vault item picked: [ '# Selection', 0, false ]
-the dialog says Export what you picked: "A note with a source and 1 more".
-saved A note with a source and 1 more references.zip | Saved 2 references as BibTeX, RIS and CSL-JSON.
+the dialog says Export what you picked: "A note with a source and others".
+saved A note with a source and others references.zip | Saved 2 references as BibTeX, RIS and CSL-JSON.
 “A page with no date.” https://example.org/bare. Accessed 9 June 2025.
 Smith, Alex J., and Sam Jones. “Tides and harbours.” Harbour Press, 26 Feb. 2024, https://doi.org/10.1000/tide.1. Accessed 3 Jan. 2025.
 errors none

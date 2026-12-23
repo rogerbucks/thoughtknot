@@ -94,16 +94,16 @@ flowchart LR
   n2 -->|"leads #34;to#34;"| n3
 
 mindmap
-  root(("First and 1 more"))
+  root(("First and others"))
     n1["First<br/>second line with #35;1 #38; #60;b#62;#96;code#96;#60;/b#62; #37;#37; end"]
     n2["Second"]
 
 timeline
-  title First and 1 more
+  title First and others
   2026-02-01 : Second
 
 pie showData
-  title First and 1 more
+  title First and others
   "note" : 2
 
 ==== only a vault note: nothing to draw

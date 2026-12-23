@@ -296,7 +296,7 @@ function xPickedName(ids) {
   if (!e) return 'Selection';
   return (
     trunc(e.kind ? e.name : isImg(e) ? imgLabel(e) : noteText(e), 60) +
-    (all.length > 1 ? ' and ' + (all.length - 1) + ' more' : '')
+    (all.length > 1 ? ' and others' : '')
   );
 }
 (function () {
