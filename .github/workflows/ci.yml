@@ -117,6 +117,11 @@ jobs:
           TESTS: ${{ needs.plan.outputs.tier == 'subset' && needs.plan.outputs.tests || '' }}
           # the research app's scenarios a change to scenario files alone names; empty runs them all
           RESEARCH_SCENARIOS: ${{ needs.plan.outputs.tier == 'subset' && needs.plan.outputs.scenarios || '' }}
+          # one browser per scenario file: since the app's scenarios became six files (23 Dec 2026), a part could run
+          # two of them beside other browser files, each with two browsers, on four cores. Four different scenarios
+          # then failed once each on main, and all passed every time on their own. A scenario file takes 50 to 90 s,
+          # well under the slowest file in its part, so one browser costs the part little or no time.
+          THOUGHTKNOT_RESEARCH_SLOTS: 1
           THOUGHTKNOT_TEST_MEMORY_MB: 8192
         run: node scripts/run-ceiling.mjs node scripts/suite-run.mjs --slots 6 --shard "$SHARD/$SHARDS" --report test-report.txt $TESTS
       - if: failure()
