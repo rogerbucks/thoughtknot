@@ -82,8 +82,8 @@ const fs = require('fs');
   console.log('End, which was off the screen:', await keys('End'));
   console.log(
     'it is in view',
-    await p.$eval('#view .drag[data-id="far"]', (g) => {
-      const r = g.getBoundingClientRect();
+    await p.evaluate(() => {
+      const r = document.querySelector('#view .drag[data-id="far"]').getBoundingClientRect();
       return r.top > 0 && r.bottom < innerHeight;
     }),
   );
@@ -124,8 +124,8 @@ const fs = require('fs');
   );
 
   // a mouse: Space held still moves the canvas, and does not pick
-  const r = await p.$eval('#view .drag[data-id="a"]', (g) => {
-    const q = g.getBoundingClientRect();
+  const r = await p.evaluate(() => {
+    const q = document.querySelector('#view .drag[data-id="a"]').getBoundingClientRect();
     return { x: q.left + 20, y: q.top + 12 };
   });
   await p.mouse.click(r.x, r.y);

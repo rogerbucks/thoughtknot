@@ -17,7 +17,7 @@ function pzShown(b) {
 }
 /* the details as one line, for a summary */
 function kdLine(it) {
-  return [it.kind, it.definition, it.owner, it.version, it.asOf, extraLine(it)].filter(Boolean).join(' \u00b7 ');
+  return [it.kind, it.definition, it.owner, it.version, it.asOf, validSay(it), extraLine(it)].filter(Boolean).join(' \u00b7 ');
 }
 
 /* ---------- saves ---------- */
@@ -27,12 +27,12 @@ function kdValues(it, fields) {
   fields.forEach(function (d) {
     v[d.id] = d.type === 'check' ? !!d.value : d.value == null ? '' : String(d.value);
   });
-  ['definition', 'note', 'asOf', 'start', 'due'].forEach(function (k) {
+  ['definition', 'note', 'asOf', 'start', 'due', 'validFrom', 'validTo'].forEach(function (k) {
     v[k] = String(it[k] || '');
   });
   return v;
 }
-var KD_TRUST = ['name', 'owner', 'version', 'asOf', 'url', 'status', 'start', 'due'];
+var KD_TRUST = ['name', 'owner', 'version', 'asOf', 'url', 'status', 'start', 'due', 'validFrom', 'validTo'];
 /* the change that some new values make. Only what a person changed is checked and saved, so an old value that breaks a
    rule does not stop the rest. */
 function kdPatch(it, change) {

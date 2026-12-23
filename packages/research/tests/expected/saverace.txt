@@ -1,0 +1,13 @@
+different fields: name Mine, version 2.0, rev 6 | Someone else saved this at the same moment. Both changes are kept.
+same field: name Theirs, note My note, rev 6 | Someone else changed name at the same moment, and their copy was kept. Make your change again if you still want it.
+late update: name Mine, rev 5
+edit under a Confirm: name Changed under it, status not checked | Someone else changed it while you confirmed it. Check it, then confirm again.
+edit over a Confirm: name Changed over it, status not checked, verifiedAt none | Someone else changed it while you confirmed it. Check it, then confirm again.
+Confirm on an older copy: It changed since you opened it. You are now seeing the newer copy: check it, then confirm again. | status not checked
+two quick saves: name First, note Second, rev 6
+a delete taken back: name Old
+a whole save after it: saved
+all three stay: name Mine, version 2.0, note Also mine
+a Confirm after it: It changed since you opened it. You are now seeing the newer copy: check it, then confirm again. | status not checked
+saved twice, then deleted: gone
+errors none

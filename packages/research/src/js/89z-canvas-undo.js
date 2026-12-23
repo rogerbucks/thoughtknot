@@ -224,8 +224,8 @@ function cvUndoBar() {
   ICONS.redo = 'M15 14l5-5l-5-5M20 9H9a5 5 0 0 0 0 10h3';
   var run = runOps;
   /* the places a board's first open gives its items are the app's, not a step to take back */
-  var placeAll = placeFlush;
-  placeFlush = function () {
+  var placeAll = placeSave;
+  placeSave = function () {
     var self = this,
       a = arguments;
     return cvOwnWrite(function () {

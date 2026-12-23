@@ -1,0 +1,4 @@
+- A newer version waiting, a source another item supersedes and a source its publisher replaced each count in the score.
+- A withdrawn source nothing rests on is left alone.
+- Claude's health check has the same findings.
+- Approving the upgrade clears its finding and raises the score.
