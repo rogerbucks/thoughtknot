@@ -51,6 +51,8 @@ function graphView(pg) {
   /* the width is only known once the view is on the page */
   if (typeof ResizeObserver === 'function')
     new ResizeObserver(function () {
+      /* a drag keeps its map; the draw after it looks at the width again */
+      if (S.dragging) return void (S.missed = true);
       var w = pic.clientWidth;
       if (w && w !== v.w) grShow(v);
       if (old) grFocus(v, old);

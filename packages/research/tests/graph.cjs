@@ -206,17 +206,50 @@ const LINKS = [
     return [x.x + x.width / 2, x.y + x.height / 2];
   };
   await p.setViewportSize({ width: 1366, height: 1600 });
-  // the watch looks at the page 4 s after a change and draws it again, which would let go of the dot
-  await settle(p, 4500);
+  await settle(p);
   const from = await mid('a2'),
     to = await mid('b2');
   await p.mouse.move(...from);
+  // Claude's background check draws the page again, before the first move and during the drag: the drag goes on
+  const redraw = async () => {
+    const map = await p.$('.gr-map');
+    await p.evaluate(() => __emit('items'));
+    await settle(p);
+    return map.evaluate((m) => (m.isConnected ? 'kept' : 'drawn again'));
+  };
   await p.mouse.down();
+  console.log('a redraw while pressed: map', await redraw());
   await p.mouse.move(...to, { steps: 5 });
+  console.log('a redraw while dragging: map', await redraw(), '| line', await p.locator('.gr-drag').count());
+  await p.mouse.move(to[0] + 1, to[1]);
   await p.mouse.up();
   await p.waitForSelector('.gr-props');
   console.log('dragged', (await rels()).pop());
   await press('.gr-props button:text-is("Close")');
+
+  // a plain press still picks, and what came in meanwhile is drawn once it is let go
+  await p.keyboard.press('Escape');
+  await settle(p);
+  const dot = await mid('a1');
+  await p.mouse.move(...dot);
+  await p.mouse.down();
+  await p.evaluate(() => {
+    __store.items.a1.name = 'New name: came in meanwhile';
+    __emit('items');
+  });
+  await p.mouse.up();
+  await p.waitForSelector('.gr-card h3:text-is("New name: came in meanwhile")');
+  console.log('pressed and drawn', await text('.gr-card h3'));
+  // let go outside the page's window: nothing stays held
+  await p.mouse.down();
+  await p.evaluate(() => {
+    window.dispatchEvent(new Event('blur'));
+    __store.items.a1.name = 'Access rules';
+    __emit('items');
+  });
+  await p.waitForSelector('.gr-card h3:text-is("Access rules")');
+  console.log('after leaving the window', await text('.gr-card h3'));
+  await p.mouse.up();
 
   // a link to another page, and an element that is fine on its own
   await p.keyboard.press('Escape');
