@@ -56,7 +56,8 @@ const fs = require('fs');
     );
   const line = (p, id) => p.$eval(`#view .bedge[data-id="l:${id}"] path`, (e) => e.getAttribute('d'));
   const kept = (p, id) =>
-    p.evaluate((i) => (__store.boardels[i] ? [__store.boardels[i].x, __store.boardels[i].y].join() : 'gone'), id);
+    // the place the page holds: its own layout, or the board's place (spec/36)
+    p.evaluate((i) => (__store.boardels[i] ? __cpl.place(i).join() : 'gone'), id);
   const at = (p, id) =>
     p.$eval(`#view .drag[data-id="${id}"]`, (g) => {
       const r = g.getBoundingClientRect();
@@ -96,11 +97,11 @@ const fs = require('fs');
   await drag('a', 0, 20, ['Control']);
   await drop(['Control']);
   await open();
-  await p.waitForFunction(() => __store.boardels.a.y === 140);
+  await p.waitForFunction(() => __cpl.place('a')[1] === 140);
   await settle(p, 4000);
   console.log('a second drag before the first save lands: drawn', await drawn(p, 'a'), 'saved', await kept(p, 'a'));
   // a save that fails puts the box back and says so
-  await p.evaluate(() => (window.__failWrites = ['data/users/u1/rb/boardels/d']));
+  await p.evaluate(() => (window.__failWrites = ['data/users/u1/rb/layouts/lo-p1-canvas-d']));
   await drag('d', 50, 0, ['Control']);
   await drop(['Control']);
   await settle(p, 4000);
@@ -128,16 +129,16 @@ const fs = require('fs');
   await drag('b', 60, 30, ['Control']);
   console.log('all three move while dragging', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
   await drop(['Control']);
-  await p.waitForFunction(() => __store.boardels.c.x === 400);
+  await p.waitForFunction(() => __cpl.place('c')[0] === 400);
   await settle(p);
   console.log('and are saved', await kept(p, 'a'), await kept(p, 'b'), await kept(p, 'c'), '|', await toast(p));
   await p.click('#toast button');
-  await p.waitForFunction(() => __store.boardels.c.x === 340);
+  await p.waitForFunction(() => __cpl.place('c')[0] === 340);
   await settle(p);
   console.log('one Undo puts all three back', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
   await drag('b', -400, 0, ['Control']);
   await drop(['Control']);
-  await p.waitForFunction(() => __store.boardels.b.x === -360);
+  await p.waitForFunction(() => __cpl.place('b')[0] === -360);
   await settle(p);
   console.log(
     'past the first corner they keep their arrangement',
@@ -150,7 +151,7 @@ const fs = require('fs');
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('ArrowRight');
   await p.keyboard.press('Shift+ArrowDown');
-  await p.waitForFunction(() => __store.boardels.b.x === -344);
+  await p.waitForFunction(() => __cpl.place('b')[0] === -344);
   await settle(p);
   console.log('arrow keys move all three', await drawn(p, 'a'), await drawn(p, 'b'), await drawn(p, 'c'));
 
