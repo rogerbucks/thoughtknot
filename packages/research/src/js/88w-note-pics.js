@@ -27,10 +27,12 @@ function nkPicHost(m, c) {
 }
 /* a picture that something else points to stays a picture of its own, so nothing that points to it is lost */
 function nkPicHeld(m, c) {
+  return !(m.asset || m.svg) || nkHeld(m, c);
+}
+function nkHeld(m, c) {
   var id = m.id,
     f = boxOf(id, c);
   return (
-    !(m.asset || m.svg) ||
     !!m.analysis ||
     !!m.copyOf ||
     !!cpOf(id) ||
@@ -74,16 +76,32 @@ function nkPicEnd(n, body) {
 }
 /* the steps that make a picture part of a note */
 function nkPicOps(m, n, c) {
-  var f = boxOf(m.id, c),
-    b = boxOf(n.id, c),
+  var b = boxOf(n.id, c),
     r = nkRoom(n) || Object.assign({ l: 0, t: 0 }, nkPlain(n)),
     body = Array.isArray(n.body) ? n.body : [],
-    x = { id: cardNewId(body), t: 'image', at: now(), alt: m.alt || '', name: m.name || '', nw: m.nw, nh: m.nh };
+    x = nkPicBlock(m, body, r, boxOf(m.id, c), { x: b.x + r.l, y: b.y + r.t });
+  return nkBodyOps(n, body.concat([x]), c, {}).concat([elDel(m)]);
+}
+/* a picture at f on the canvas as a block of this body. r: the note's room. at: where its words begin. */
+function nkPicBlock(m, body, r, f, at) {
+  var x = { id: cardNewId(body), t: 'image', at: now(), alt: m.alt || '', name: m.name || '', nw: m.nw, nh: m.nh };
   ['asset', 'src', 'svg', 'crop'].forEach(function (k) {
     if (m[k]) x[k] = m[k];
   });
-  x.on = nkPicOn(r, { x: f.x - b.x - r.l, y: f.y - b.y - r.t, w: f.w, h: f.h });
-  return nkBodyOps(n, body.concat([x]), c, {}).concat([elDel(m)]);
+  x.on = nkPicOn(r, { x: f.x - at.x, y: f.y - at.y, w: f.w, h: f.h });
+  return x;
+}
+/* a picture of a note as a picture by itself, with its corner at x, y */
+function nkPicAlone(f, c, x, y) {
+  var o = { topic: T.id, type: 'image', container: c.cid, uid: S.me || '', by: 'you', createdAt: now() };
+  ['name', 'alt', 'asset', 'src', 'svg', 'crop', 'nw', 'nh'].forEach(function (k) {
+    if (f.b[k]) o[k] = f.b[k];
+  });
+  o.x = Math.round(x);
+  o.y = Math.round(y);
+  o.w = Math.round(f.w);
+  o.h = Math.round(f.h);
+  return elAdd(uid(), o);
 }
 /* called when a person has put a picture somewhere */
 function nkPicJoin(id, c) {
@@ -122,17 +140,8 @@ function nkPicOutOps(n, c) {
     bare = m.bare && !left.length;
   return gone
     .map(function (f, i) {
-      var x = f.b,
-        o = { topic: T.id, type: 'image', container: c.cid, uid: S.me || '', by: 'you', createdAt: now() };
-      ['name', 'alt', 'asset', 'src', 'svg', 'crop', 'nw', 'nh'].forEach(function (k) {
-        if (x[k]) o[k] = x[k];
-      });
       /* clear of the note, so it is not taken back at once */
-      o.x = Math.round(b.x + (bare ? 0 : b.w + 2 * NKG.near) + i * 24);
-      o.y = Math.round(b.y + m.t + f.y);
-      o.w = Math.round(f.w);
-      o.h = Math.round(f.h);
-      return elAdd(uid(), o);
+      return nkPicAlone(f, c, b.x + (bare ? 0 : b.w + 2 * NKG.near) + i * 24, b.y + m.t + f.y);
     })
     .concat(bare ? [elDel(n)] : nkBodyOps(n, left, c, {}));
 }

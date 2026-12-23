@@ -91,7 +91,11 @@ const { pageOut } = require('./fixtures/ink-lib.cjs');
         }, id),
       kept = () =>
         p.evaluate(
-          () => Object.keys(__store.boardels).length + ' things, ' + Object.keys(__store.pages).length + ' pages',
+          () =>
+            Object.values(__store.boardels).filter((e) => e.by !== 'claude').length +
+            ' things, ' +
+            Object.keys(__store.pages).length +
+            ' pages',
         );
     const small = await face('a');
     await select('a');

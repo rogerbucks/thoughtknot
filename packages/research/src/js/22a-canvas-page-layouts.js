@@ -121,7 +121,8 @@ function cplLater() {
   resizeTo = function (id, c, r, edge) {
     var pid = cplPage(c),
       b = pid && boxOf(id, c);
-    if (!b || !cplMine(b.kind)) return size0.apply(this, arguments);
+    /* a note that takes in or lets go of pieces is one change of its own (89zzyk) */
+    if (!b || !cplMine(b.kind) || nkFramePlan(b, r, c)) return size0.apply(this, arguments);
     return runOps(cplSizeOps(pid, b, c, r, edge), 'Resize').then(function () {
       bev('You resized ' + (b.kind === 'note' ? 'a note (note ' + id + ')' : nameCode(b.o)));
     });

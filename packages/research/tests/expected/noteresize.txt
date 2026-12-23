@@ -1,0 +1,27 @@
+computer: taller, over the picture: holds Hill; by themselves Far, Lake, drawing
+computer: said while dragging: 1 piece joins
+computer: nothing moved: true
+computer: Undo: holds nothing; by themselves Far, Hill, Lake, drawing
+computer: wider, over the drawing: holds drawing; by themselves Far, Hill, Lake
+computer: nothing moved: true
+computer: taller as well: holds Hill, drawing; by themselves Far, Lake
+computer: a picture with a link stays by itself, and in sight: true
+computer: shorter again: holds drawing; by themselves Far, Hill, Lake
+computer: nothing moved: true
+computer: narrower again: holds Hill; by themselves Far, Lake, drawing
+computer: a line under a word, in the smallest note: holds drawing; by themselves Far, Lake, drawing
+computer: its words: Open near the station
+phone: taller, over the picture: holds Hill; by themselves Far, Lake, drawing
+phone: said while dragging: 1 piece joins
+phone: nothing moved: true
+phone: Undo: holds nothing; by themselves Far, Hill, Lake, drawing
+phone: wider, over the drawing: holds drawing; by themselves Far, Hill, Lake
+phone: nothing moved: true
+phone: taller as well: holds Hill, drawing; by themselves Far, Lake
+phone: a picture with a link stays by itself, and in sight: true
+phone: shorter again: holds drawing; by themselves Far, Hill, Lake
+phone: nothing moved: true
+phone: narrower again: holds Hill; by themselves Far, Lake, drawing
+phone: a line under a word, in the smallest note: holds drawing; by themselves Far, Lake, drawing
+phone: its words: Open near the station
+errors none

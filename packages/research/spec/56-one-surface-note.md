@@ -1,5 +1,5 @@
 ---
-covers: "Words, drawings and pictures in one note, a drawing as a note by itself, ink that keeps to its word, and what stays loose."
+covers: "Words, drawings and pictures in one note, a drawing as a note by itself, ink that keeps to its word, resizing, and what stays loose."
 ---
 
 # 56. A note is one surface
@@ -31,6 +31,15 @@ flowchart LR
 - **Added in the editor**, a picture goes below what the note shows.
 - **It stays by itself** when something points to it: a link, a comment, a group, ink on it, a copy or an analysis. So does a picture that is only a web link.
 - **Take the picture out**, under More, makes it a picture by itself again. One Undo does the same right after.
+
+## Resizing it
+
+- **Larger takes in**: a note made larger takes in the pictures and drawings it now goes round. The pointer says how many join.
+- **Smaller lets go**: a piece whose middle is outside goes back on the canvas, where it is. A drawing becomes a note by itself.
+- **The words stay**, and so does a drawing on a word.
+- **What can't join is never hidden**: a picture with a link stays by itself and is drawn on top of the note.
+- **A drawing alone** only grows and shrinks.
+- One Undo takes back the size and the pieces together.
 
 ## Its place
 
