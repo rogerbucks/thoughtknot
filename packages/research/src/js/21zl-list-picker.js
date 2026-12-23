@@ -94,6 +94,26 @@ function tlPickCols(ll, place, path, many, show) {
     }),
   );
 }
+/* the ways to compare a column of this type */
+function tlOpts(num) {
+  return TLP_OPS.filter(function (o) {
+    return num ? o[0] !== 'has' : !/[<>]/.test(o[0]);
+  }).map(function (o) {
+    return h('option', { value: o[0], text: o[1] });
+  });
+}
+/* the box for a filter's value: its choices when the column has them, else a field of its type */
+function tlValueBox(r, num, opts) {
+  if (!opts)
+    return h('input', { type: r.type === 'date' ? 'date' : num ? 'number' : 'text', step: 'any', 'aria-label': 'Value' });
+  return h(
+    'select',
+    { 'aria-label': 'Value' },
+    opts.map(function (x) {
+      return h('option', { value: x, text: x });
+    }),
+  );
+}
 /* a filter: a column, how to compare, and the value. It is saved when the value is there. */
 function tlPickWhere(ll, place, path, done) {
   var reads = tlReads(place),
@@ -116,24 +136,9 @@ function tlPickWhere(ll, place, path, done) {
     var r = reads[+col.value],
       num = /^(number|percent|date)$/.test(r.type),
       opts = r.key === 'status' ? TRUST : r.type === 'bool' ? ['yes', 'no'] : r.options;
-    op.replaceChildren.apply(
-      op,
-      TLP_OPS.filter(function (o) {
-        return num ? o[0] !== 'has' : !/[<>]/.test(o[0]);
-      }).map(function (o) {
-        return h('option', { value: o[0], text: o[1] });
-      }),
-    );
+    op.replaceChildren.apply(op, tlOpts(num));
     if (!num && !opts) op.value = 'has';
-    var inp = opts
-      ? h(
-          'select',
-          { 'aria-label': 'Value' },
-          opts.map(function (x) {
-            return h('option', { value: x, text: x });
-          }),
-        )
-      : h('input', { type: r.type === 'date' ? 'date' : num ? 'number' : 'text', step: 'any', 'aria-label': 'Value' });
+    var inp = tlValueBox(r, num, opts);
     inp.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') send();
     });
