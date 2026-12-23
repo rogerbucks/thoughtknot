@@ -2,6 +2,7 @@ recipes offered C-level summary, Slide, Headline, Plain English, First sentence.
 note Made from n1 | Made by Claude. Not checked. | auto | by claude | n1 | new
 asked again Made from n1 | Made by Claude. Not checked. | auto | by claude | n1 | there 1
 undo C-level summary added beside the note. Not checked.Undo
+at once one note
 template Cost falls by 30%. | Filled from a template. Not checked. | auto | by template | n1 | new
 several Made from n1 + n2 + item:i2 | Made by Claude. Not checked. | auto | by claude | n1+n2+item:i2 | new
 by code Made from item:i2 | Made by Claude. Not checked. | auto | by claude | item:i2 | new

@@ -73,9 +73,20 @@ const fs = require('fs');
   console.log('recipes offered', (await p.evaluate(() => __dc.tool().description)).split('one of ')[1]);
   console.log('note', await run(['n1'], 'C-level summary'));
   console.log('asked again', await run(['n1'], 'c-level summary'), await count());
+  await p.waitForSelector('#toast button');
   console.log('undo', await p.textContent('#toast'));
   await p.click('#toast button:text-is("Undo")');
   await p.waitForFunction(() => !Object.values(__store.boardels).some((e) => e.der));
+  await settle(p);
+  // asked twice in a row, before the first save shows in the workspace: still one note
+  console.log(
+    'at once',
+    await p.evaluate(async () => {
+      const ask = async () => JSON.parse(await __dc.run({ from: ['n2'], recipe: 'Headline' })).id;
+      return (await ask()) === (await ask()) ? 'one note' : 'two notes';
+    }),
+  );
+  await settle(p);
   console.log('template', await run(['Cost falls'], 'First sentence'));
   console.log('several', await run(['n1', 'n2', 'Harbour plan', 'n1'], 'Headline'));
   console.log('by code', await run(['HP'], 'Slide'));

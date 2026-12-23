@@ -72,9 +72,22 @@ function derRecipeNames() {
     })
     .join(', ');
 }
+/* A save shows in the workspace's lists a moment later. Until then the note just made is kept here, so asking twice in
+   a row does not make two. */
+var DER_JUST = null;
+function derJust() {
+  var j = DER_JUST;
+  if (!j || derNote(j.id) || now() - j.at > 5000 || j.n.topic !== T.id) DER_JUST = null;
+  return DER_JUST ? [j.n] : [];
+}
 /* the note this recipe already made from exactly these sources, while it is still current */
 function derSame(ids, r) {
-  return derKids(ids[0]).find(function (n) {
+  var made = derKids(ids[0]).concat(
+    derJust().filter(function (n) {
+      return derOf(n).from.indexOf(ids[0]) >= 0;
+    }),
+  );
+  return made.find(function (n) {
     var d = derOf(n),
       st = derStatus(n).k;
     return (
@@ -109,6 +122,7 @@ function derChat(a) {
   var was = derSame(ids, r);
   if (was) return derTell(was, true);
   return derCreateNote(ids, r.id, '').then(function (n) {
+    DER_JUST = { id: n.id, n: n, at: now() };
     return derTell(n);
   });
 }
