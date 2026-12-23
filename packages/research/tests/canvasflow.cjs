@@ -138,11 +138,14 @@ const fs = require('fs');
   await p.mouse.up();
   // the place the page holds: its own layout, or the board's place (spec/36)
   await p.waitForFunction(() => __cpl.place('b')[0] !== 640);
-  await settle(p);
+  // The drag's save draws the board again seconds later, which shuts an open menu: wait for that first.
+  await settle(p, 4500);
 
-  // a relation, from its menu, by the keyboard's own way in
-  await p.$eval('#view .bedge[data-id="r:r1"] .edge', (e) =>
-    e.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 400 })),
+  // a relation, from its menu, by the keyboard's own way in: found and asked in one step, so no redraw comes between
+  await p.evaluate(() =>
+    document
+      .querySelector('#view .bedge[data-id="r:r1"] .edge')
+      .dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 500, clientY: 400 })),
   );
   await p.getByRole('menuitem', { name: 'Show flow' }).click();
   await on('r:r1', 1);
