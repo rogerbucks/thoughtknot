@@ -73,7 +73,9 @@ const { pageOut } = require('./fixtures/ink-lib.cjs');
         await settle(p);
       },
       select = (id) =>
-        press('#view .drag[data-id="' + id + '"] rect', { position: id === 'a' ? { x: 140, y: 22 } : { x: 30, y: 45 } }),
+        press('#view .drag[data-id="' + id + '"] rect', {
+          position: id === 'a' ? { x: 140, y: 22 } : { x: 30, y: 45 },
+        }),
       onPage = (n) =>
         p.waitForFunction((n) => (document.querySelector('#tkTop b') || {}).textContent === n, n).then(() => settle(p)),
       /* what a note's box holds, and how large its words are on the screen */
