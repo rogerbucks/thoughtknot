@@ -110,7 +110,10 @@ function shareBanner(ban){
   SH.moving?SH.moving:'This app still holds '+n+' records in the old shared storage, which everyone you share the app with can read. ',
   SH.moving?null:h('button',{class:'btn small primary',type:'button',onclick:guard(moveLegacy),text:'Move them to my private storage'})));
 }
-function inChunks(list,fn){var i=0;function next(){if(i>=list.length)return Promise.resolve();var part=list.slice(i,i+20);i+=20;return Promise.all(part.map(fn)).then(next)}return next()}
+/* twenty at a time. When one fails, the rest of its twenty finish before the failure is passed on. So nothing is
+ still being written while the caller puts things back. The first failure is the one reported. */
+function inChunks(list,fn){var i=0;function next(){if(i>=list.length)return Promise.resolve();var part=list.slice(i,i+20),bad=[];i+=20;
+ return Promise.all(part.map(function(x){return new Promise(function(ok){ok(fn(x))}).catch(function(e){bad.push(e)})})).then(function(){if(bad.length)throw bad[0];return next()})}return next()}
 function moveLegacy(){
  var jobs=[];Object.keys(SH.legacy).forEach(function(k){SH.legacy[k].forEach(function(d){jobs.push({c:COLL[k],id:d.id,o:d.data()||{}})})});
  var done=0;SH.moving='Moving '+jobs.length+' records to your private storage…';render();

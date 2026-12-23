@@ -1,0 +1,11 @@
+cards Smooth zoom: ↩ 2 elements | Tidy up: none | Thicker lines: ↩ Lines are thin
+shared Zoom jumps | Zoom is slow
+opened Feedback, on Zoom is slow
+rows i1 no card | fb1 1 open .Plan actions at Row Zoom jumps in Feedback | fb2 1 open .Plan actions at Row Zoom is slow in Feedback | fb3 1 done .Plan card at Row Lines are thin in Feedback | fb4 no card
+back High Smooth zoomOpen · Next · Zoom jumps -> Work, on Smooth zoom
+done card Feedback, on Lines are thin
+back Done Thicker linesOpen card -> Work, on Thicker lines
+from the free canvas Feedback, on Lines are thin
+back to it Work, on Thicker lines
+cards unchanged true
+no page errors.

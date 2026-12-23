@@ -17,6 +17,14 @@ covers: "How pages show containers, view kinds, Kanban and the spatial view."
   Kanban until a view is chosen. On Canvas, a Kanban section shows its cards as boxes you can drag, or move with the
   arrow keys. A box's place is a layout of that page, so a move never changes the card's stage, order or trust
   status. Each move has Undo.
+- **A card and what it is about.** A card attached to an element, such as a point of feedback, links to it by name.
+  This works in every column, Done included, and on Canvas. A tap opens the element on the page whose table or list
+  shows it, or else on its canvas, and marks it.
+  - The element links back. Its row, its board box and its panel show its cards, and **Open card** goes to the card on
+    its Kanban. A done card shows as a green badge when nothing else is open there.
+  - Several elements can share one card. They share it when they are of one kind and each "is part of" the element the
+    card is attached to. The card then says how many, and lists them all.
+  - These links are read from the card's place and from the relationships. Nothing extra is stored.
 - **Kanban cards and the tag filter.** On Canvas, the tag filter dims the cards that do not match, as it dims notes.
 - **Kanban reasons.** A card shows its place and its reason. A row whose
   timing reads "Stage n: reason" shows that reason, and a move renumbers those rows to match the new order.
