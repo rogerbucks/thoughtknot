@@ -120,6 +120,12 @@ const fs = require('fs'),
     p.click('tr:has-text("Vault") button:text-is("Choose folder and import")'),
   ]);
   await fc.setFiles(path.join(__dirname, 'fixtures', 'MyVault'));
+  // the import reads the files after settle can see no pending work: wait for both items to be logged
+  await p.waitForFunction(
+    () =>
+      Object.values(__store.provenance).filter((d) => d.c === 'items' && d.entries.some((e) => /^Import/.test(e.act)))
+        .length >= 2,
+  );
   await settle(p);
   console.log(
     'import',

@@ -18,7 +18,7 @@ Escape puts the box away, nothing saved true Edit note First
 typed in place "First\n\nA **bold** claim, in full.\n\n- one\n- two, said better and **more**" FirstA bold claim, in full.onetwo, said better and more
 bold shows as bold bold
 Undo brings back the words true
-Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
+Outline follows Ideas | Frameworks (Tabl | F1 NIST CSF Not  | Ideas canvas (Ca | Picture: A red s | Note: Second | Note: First | F1 NIST CSF Not  | Money | Note: Costs | Risks | Note: In a group | Note: Also in it | Details
 phone: buttons wait for a tap true
 big enough true
 moved FirstA bo SecondEdi A red squ NIST CSF  [Risks] In a grou Also in i [Money] CostsEdit [Sub-pages]
