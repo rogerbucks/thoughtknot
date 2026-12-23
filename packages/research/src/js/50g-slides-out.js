@@ -79,7 +79,7 @@ function sldLines(deck, marks) {
       else if (n.nodeName === 'UL' || n.nodeName === 'OL') add = [].slice.call(n.children).map(text);
       else if (!add.length) add = [text(n)];
       pics = pics.concat(held.pics);
-      /* a picture inside a list or a paragraph: its name after the words, until the picture itself is read (50k) */
+      /* a picture inside a list or a paragraph: its name after the words, until the picture itself is read (50ga) */
       if (!p.pic)
         held.pics.forEach(function (x) {
           add.push(x.say);
