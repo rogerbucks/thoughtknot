@@ -1,0 +1,11 @@
+before mins,venue | deposit · links 0
+menu before Try notes inside many notes on a copy…
+switched 3 parts · flag true
+after mins,venue | deposit · links 3
+parent kept meet
+menu after Go back to one container for each note…
+inside two mins,venue | venue
+back mins,venue | none | deposit · links 0 · flag false
+copy Test topic (trial copy) · true · Minutes,Book venue · Pay deposit · copy links 3
+workspace untouched false · 0
+errors none
