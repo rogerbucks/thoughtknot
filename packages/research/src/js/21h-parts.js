@@ -5,7 +5,7 @@
  Deleting a parent takes its parts, as one change with one Undo. Moving a parent to another workspace takes its
  parts too; a part moved on its own leaves its parent and stands alone. Confirming a parent never confirms its parts:
  each part keeps its own trust label. A parent link is structure, not a research claim, so it is not a relation. */
-var PARTS = { max: 4, batch: null };
+var PARTS = { max: 4, batch: null, links: null };
 
 /* the parts of an element, in order */
 function elmKids(id) {
@@ -29,6 +29,10 @@ function elmKids(id) {
 function elmParent(id) {
   var r = partRec(id);
   return (r && r.parent) || '';
+}
+/* the parts that go with an element when it is deleted or moved to another workspace (21zc narrows it) */
+function elmOwnKids(id) {
+  return elmKids(id);
 }
 /* the ids from the top parent down to this element */
 function elmPath(id) {
@@ -79,29 +83,38 @@ function partCheck(w) {
   if (up + partHeight(w.id) > PARTS.max) throw IntegrityError('Parts go at most ' + PARTS.max + ' levels deep.');
 }
 gw.guard(partCheck);
-/* A many-record change is checked step by step, so each step sees the others: a parent made or moved in the same
- change counts. */
+/* A many-record change is checked step by step, so each step sees the others. A parent made or moved in the same
+ change counts. So does a contains link, which is a placement inside a note (21zc). */
 var partRunOps = runOps;
 runOps = function (ops) {
   var was = PARTS.batch,
-    b = {};
+    wasL = PARTS.links,
+    b = {},
+    L = null;
   (ops || []).forEach(function (op) {
     var r = gwPathRec(op.set || op.upd || op.del);
+    if (r.c === 'placements') {
+      L = L || {};
+      L[r.id] = op.del ? null : Object.assign({}, op.upd ? recNow(r.c, r.id) || {} : {}, op.data, { id: r.id });
+      return;
+    }
     if (r.c !== 'items' && r.c !== 'boardels') return;
     if (op.del) b[r.id] = b[r.id] === undefined ? null : b[r.id];
     else b[r.id] = Object.assign({}, op.upd ? recNow(r.c, r.id) || {} : {}, op.data, { id: r.id });
   });
   PARTS.batch = b;
+  PARTS.links = L;
   try {
     return partRunOps.apply(this, arguments);
   } finally {
     PARTS.batch = was;
+    PARTS.links = wasL;
   }
 };
 /* deleting an element takes its parts, and theirs in turn */
 ['items', 'boardels'].forEach(function (c) {
   gw.cascade(c, function (id) {
-    return elmKids(id).map(function (k) {
+    return elmOwnKids(id).map(function (k) {
       return [recNow('items', k) ? 'items' : 'boardels', k];
     });
   });
@@ -118,7 +131,7 @@ splitPlan = function () {
   });
   var add = function (id, d) {
     if (d > PARTS.max) return;
-    elmKids(id).forEach(function (k) {
+    elmOwnKids(id).forEach(function (k) {
       var it = recNow('items', k),
         key = it ? 'items' : 'els',
         o = it || recNow('boardels', k);
@@ -185,20 +198,42 @@ function elmPartRec(parentId, text, more) {
   Object.assign(rec, { parent: parentId, at: at, createdAt: now() }, more || {});
   return { c: item ? 'items' : 'boardels', id: id, rec: rec };
 }
+/* the steps that save a new part: its record, and its contains link where the workspace uses links (21zc) */
+function elmPartOps(p) {
+  var ops = [opNew(p.c, p.rec.topic, p.id, p.rec)];
+  if (p.link) ops.push(opNew('placements', p.link.rec.topic, p.link.id, p.link.rec));
+  return ops;
+}
 function elmAddPart(parentId, text, more) {
-  var p = elmPartRec(parentId, text, more);
+  var p = elmPartRec(parentId, text, more),
+    how = { by: 'you', why: 'Add a part' };
   if (!p) return Promise.reject(new Error('That note is gone.'));
-  return gw.put(p.c, p.id, p.rec, { by: 'you', why: 'Add a part' }).then(function () {
+  var done = function () {
     return p.id;
-  });
+  };
+  if (!p.link) return gw.put(p.c, p.id, p.rec, how).then(done);
+  /* a part and its link are one change; a many-record change skips the vocabulary role check of a single save (73) */
+  try {
+    if (typeof vocabWriteCheck === 'function') vocabWriteCheck(p.c, p.id, p.rec, false);
+  } catch (e) {
+    return Promise.reject(e);
+  }
+  return gw.run(elmPartOps(p), 'Add a part', how).then(done);
 }
 
 if (window.__calls && window.__store)
   window.__parts = {
-    kids: elmKids,
-    parent: elmParent,
+    /* by name, so the links module's versions answer (21zc) */
+    kids: function (id) {
+      return elmKids(id);
+    },
+    parent: function (id) {
+      return elmParent(id);
+    },
     path: elmPath,
-    set: elmSetParent,
+    set: function (id, p) {
+      return elmSetParent(id, p);
+    },
     add: elmAddPart,
     split: function (ids) {
       var pl = splitPlan({ pages: [], containers: [], items: ids, notes: [] }, {});
