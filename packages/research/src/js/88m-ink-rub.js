@@ -46,7 +46,7 @@ function inkRub(svg, c) {
       trail.push(q);
       ring.setAttribute('cx', q.x);
       ring.setAttribute('cy', q.y);
-      inksIn(c).forEach(function (e) {
+      inksAll(c).forEach(function (e) {
         var r = size + inkWide(e) / 2,
           now_ = left[e.id] || [inkPts(e)],
           hit = now_.some(function (l) {
@@ -101,7 +101,7 @@ function inkRubbed(ids, left, c, trail, size) {
     return elRun(
       function () {
         var ops = [];
-        inksIn(c).forEach(function (e) {
+        inksAll(c).forEach(function (e) {
           if (!left[e.id]) return;
           var parts = left[e.id].map(function (l) {
             return [].concat.apply(

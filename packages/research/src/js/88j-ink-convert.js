@@ -52,7 +52,7 @@ function inkConvertPicked() {
 function inkTouching(r, c) {
   var b = inkGeo(r).b;
   return inkIds(
-    inksIn(c).filter(function (e) {
+    inksWith(r, c).filter(function (e) {
       return !e.hl && inkGeo(e).ps.length && inkNear(b, inkMid(inkGeo(e).b), 4);
     }),
   );
@@ -115,7 +115,7 @@ function inkConvert(an, o) {
     })
     .then(function (r) {
       inkBusy(false);
-      var still = inkIds(inksIn(c));
+      var still = inkIds(inksAll(c));
       if (
         !ids.every(function (id) {
           return still.indexOf(id) >= 0;
@@ -248,8 +248,11 @@ function inkMake(c, ids, p, why) {
     inkMenu();
     return;
   }
+  /* a drawing that was a note by itself stays that note, with its links, and has words now */
+  var same = p.notes.length === 1 && !p.links.length && !p.groups.length && !named.length && nkWhole(p.gone);
   return elRun(
     function () {
+      if (same) return [opUpd('boardels', same, nkTyped(same, p.notes[0], down))];
       var ops = p.notes.map(function (n) {
         var o = Object.assign(base('note'), {
           uid: S.me || '',
@@ -277,7 +280,7 @@ function inkMake(c, ids, p, why) {
         };
         ops.push(elAdd(g.id, Object.assign(base('group'), o)));
       });
-      inksIn(c).forEach(function (e) {
+      inksAll(c).forEach(function (e) {
         var n = named.find(function (x) {
           return x.ids.indexOf(e.id) >= 0;
         });

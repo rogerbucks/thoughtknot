@@ -40,7 +40,7 @@ back the classic layout.
 ## Tables
 
 1. **The header stays in sight.** In every view and window with a table, the column names stay at the top while the rows
-   scroll under them.
+   scroll under them. That holds while typing in a note in Document too.
 2. **A table that fits scrolls with the page.** Its header stops under the top bar. A table wider than its place is a box
    that scrolls both ways and is never taller than the screen. Its header stops at the top of the box.
 3. **A long column name wraps.** It takes more lines rather than widening its column or being cut off. Only a single word

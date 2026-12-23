@@ -58,6 +58,7 @@ function uiMenu() {
       return b;
     }),
     PG.length ? h('div', { class: 'tk-sheethead', text: 'Canvases in ' + (T ? T.name : '') }) : null,
+    PG.length ? item('boards', 'All pages', openAll, allOn()) : null,
     PG.map(function (p) {
       return item(
         'note',

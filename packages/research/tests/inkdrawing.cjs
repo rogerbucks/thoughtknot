@@ -45,6 +45,9 @@ const { start, pageOut } = require('./fixtures/ink-lib.cjs');
   await p.draw([at(600, 420), at(660, 380), at(720, 420), at(660, 470), at(602, 424)]);
   await p.draw([at(640, 420), at(680, 424)]);
   await p.done();
+  /* a drawing becomes a note by itself now; this is about ink that stays loose, so it is taken back */
+  await p.waitForSelector('#toast:has-text("is a note") button');
+  await p.undo();
   const all = async () => {
     await p.mouse.move(...at(560, 340));
     await p.mouse.down();

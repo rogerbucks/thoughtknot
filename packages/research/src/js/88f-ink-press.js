@@ -242,7 +242,7 @@ function inkNames(layer, c) {
   boardSvg = function (c) {
     var st = board.apply(this, arguments),
       svg = st && st.querySelector && st.querySelector('svg.board'),
-      layer = svg && (svg.querySelector('g.inklayer:not(.inkhl)') || svg.querySelector('g.inklayer'));
+      layer = svg && (svg.querySelector(':scope>g.inklayer:not(.inkhl)') || svg.querySelector(':scope>g.inklayer'));
     c = c || MAIN;
     if (!layer || !uiNew()) return st;
     if (!inkOn(c)) inkStop(layer, c);
