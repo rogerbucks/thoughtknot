@@ -197,23 +197,14 @@ const LINKS = [
   // drag one dot onto another
   await p.keyboard.press('Escape');
   await settle(p);
-  // where a dot is once the map has stopped gliding: each frame of a glide draws every dot anew
-  const mid = async (id) => {
-    const at = await p.waitForFunction(
-      (q) => {
-        const dot = document.querySelector(q + ' circle:not(.gr-hit)'),
-          was = window.__dot || {};
-        if (!dot) return false;
-        dot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-        const r = dot.getBoundingClientRect(),
-          now = { dot, x: r.x + r.width / 2, y: r.y + r.height / 2 };
-        window.__dot = now;
-        return was.dot === dot && was.x === now.x && was.y === now.y ? [now.x, now.y] : false;
-      },
-      '[data-k="n:' + id + '"]',
-    );
-    return at.jsonValue();
-  };
+  // in one step on the page: Claude's background check may draw the map again at any moment, with new dots in place
+  const mid = (id) =>
+    p.evaluate((k) => {
+      const dot = document.querySelector('[data-k="n:' + k + '"] circle:not(.gr-hit)');
+      dot.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const x = dot.getBoundingClientRect();
+      return [x.x + x.width / 2, x.y + x.height / 2];
+    }, id);
   await p.setViewportSize({ width: 1366, height: 1600 });
   await settle(p);
   const from = await mid('a2'),
