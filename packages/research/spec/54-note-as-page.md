@@ -41,6 +41,7 @@ flowchart LR
 - **Each paragraph becomes a note** on the new canvas. A heading goes with the text under it, and a block of code stays whole.
 - **Each piece becomes a note** too. Typed text becomes plain words. A picture, sketch or file keeps its form.
 - **A recording takes its moments along.** Everything that keeps a time in a recording goes in the same note as it.
+- **Ink on the note goes along.** A highlight still loose over its words becomes part of them. A drawing moves with the words it is on, and stays when it is on the first line.
 - **They read in the same order**, in rows from the top left, and in every other view of the page.
 - **An item can open as a page as well.** Its fields and notes stay with it. An official item keeps everything it was confirmed with, so its page starts empty.
 - A note on the new canvas is a note like any other. It can open as a page itself.

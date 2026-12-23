@@ -200,6 +200,12 @@ table th.nt-name {
   .kbn {
     grid-template-columns: repeat(5, 150px);
   }
+  .dt-type {
+    min-width: 64px;
+  }
+  .dt th .dt-type {
+    width: 72px;
+  }
 }
 @media (pointer: coarse) {
   .pl-chip,

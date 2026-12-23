@@ -1,0 +1,48 @@
+all Ideas >Ideas canvas >>Alpha idea >>Beta >>>Beta one >>>Beta two >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+sections Ideas >Ideas canvas[5 inside] >Next steps[1 inside] >Details >>Far canvas >Extras
+groups Ideas >Ideas canvas >>Not in a group[2 inside] >>Risks[2 inside] >>Money[1 inside] >Next steps >>Notes[1 inside] >Details >>Far canvas >Extras
+notes Ideas >Ideas canvas >>Alpha idea >>Beta[2 inside] >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+one closed Ideas >Ideas canvas >>Alpha idea >>Beta[2 inside] >>Risks[2 inside] >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+no level is on 0 | arrow keeps the focus Show what is inside Risks
+after another view Ideas >Ideas canvas >>Alpha idea >>Beta[2 inside] >>Risks[2 inside] >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+kept for me {"p1":{"olv":3,"olf":["group:g"]}}
+everything Ideas >Ideas canvas >>Alpha idea >>Beta >>>Beta one >>>Beta two >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+edited My Alpha idea, Dangers
+up Ideas >Ideas canvas >>Beta >>>Beta one >>>Beta two >>My Alpha idea >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+undo Ideas >Ideas canvas >>My Alpha idea >>Beta >>>Beta one >>>Beta two >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+in Ideas >Ideas canvas >>My Alpha idea >>Beta >>>Beta one >>>>Beta two >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+out Ideas >Ideas canvas >>My Alpha idea >>Beta >>>Beta one >>>Beta two >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+key out Ideas >Ideas canvas >>My Alpha idea >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+has a place c0 free
+key keeps the focus Beta two | Ideas >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Dangers >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+group up Ideas >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Next steps >>Zulu >Details >>Far canvas >Extras
+section down Ideas >Next steps >>Zulu >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Details >>Far canvas >Extras
+undo Ideas >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Next steps >>Zulu >Details >>Far canvas >Extras
+page down Ideas >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Next steps >>Zulu >Extras >Details >>Far canvas
+escape line | Ideas >Ideas canvas >>My Alpha idea >>Beta two >>Beta >>>Beta one >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Next steps >>Zulu >Extras >Details >>Far canvas
+before a note line | Ideas >Ideas canvas >>Beta >>>Beta one >>My Alpha idea >>Beta two >>Money >>>Euro >>Dangers >>>Cost >>>Delay >Next steps >>Zulu >Extras >Details >>Far canvas
+into a group box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Money >>>Euro >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >Extras >Details >>Far canvas
+members c d a
+the canvas keeps its places true
+into a note box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Money >>>Euro >>>>Zulu >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >Extras >Details >>Far canvas
+undo Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Money >>>Euro >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >Extras >Details >>Far canvas
+to a canvas of a sub-page box | Ideas >Ideas canvas >>Beta two >>Money >>>Euro >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >Extras >Details >>Far canvas >>>Beta >>>>Beta one
+its parts and link go along c2 c2 c2 | home p2 true
+undo Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Money >>>Euro >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >Extras >Details >>Far canvas
+back c0 c0 c0
+a group to another canvas box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >>Money >>>Euro >Extras >Details >>Far canvas
+group and note c1 c1
+a page inside a page box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>My Alpha idea >Next steps >>Zulu >>Money >>>Euro >Extras >>Details >>>Far canvas
+opens box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>My Alpha idea >>>Zulu >Next steps >>Money >>>Euro >Extras >>Details >>>Far canvas
+row line | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>My Alpha idea >>>Zulu >Next steps >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas >>>>K1 Lock
+list order k1 k3 k2
+item moved k1 c1
+links b>b1 d>b1
+put inside Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas | a>z b>b1 d>b1
+taken out of one Ideas >Ideas canvas >>Beta >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas | a>z d>b1
+undo a>z b>b1 d>b1
+no parent written none
+phone buttons 6 true
+typed, then moved Ideas >Ideas canvas >>Better >>>Beta one >>>Beta two >>Alpha idea >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
+fits true
+errors none

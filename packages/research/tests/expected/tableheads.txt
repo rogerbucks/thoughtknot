@@ -1,0 +1,21 @@
+computer, rules: header in sight, rows scrolled
+computer, master data: header in sight, rows scrolled
+computer, live list: header in sight, rows scrolled, in a box of its own
+computer, table section: header in sight, rows scrolled
+computer, comparison grid: header in sight, rows scrolled
+computer, decision table: header in sight, rows scrolled
+computer, document: header in sight, rows scrolled
+computer, table editor: header in sight, rows scrolled
+computer, a long header name: wraps true | cut off false
+computer, a plain table in a window: gap above the header 0
+phone, rules: header in sight, rows scrolled, in a box of its own
+phone, master data: header in sight, rows scrolled, in a box of its own
+phone, live list: header in sight, rows scrolled, in a box of its own
+phone, table section: header in sight, rows scrolled
+phone, comparison grid: header in sight, rows scrolled, in a box of its own
+phone, decision table: header in sight, rows scrolled
+phone, document: header in sight, rows scrolled, in a box of its own
+phone, table editor: header in sight, rows scrolled
+phone, a long header name: wraps true | cut off false
+phone, a plain table in a window: gap above the header 0
+errors none

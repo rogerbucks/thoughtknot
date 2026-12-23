@@ -61,7 +61,14 @@ const fs = require('fs');
     await p.click(`#tkTagPick [data-tag="${tag}"]`);
     await settle(p);
   };
-  const bar = (p) => p.$eval('#tkTagBar', (e) => e.innerText.replace(/\s+/g, ' ').trim());
+  // innerText falls back to bare text (no spaces) while the bar is not laid out, mid-redraw: wait until it is drawn
+  const bar = async (p) =>
+    (
+      await p.waitForFunction(() => {
+        const e = document.querySelector('#tkTagBar');
+        return !!e && e.checkVisibility() && e.innerText.replace(/\s+/g, ' ').trim();
+      })
+    ).jsonValue();
   const chips = (p) => p.$$eval('#tkTagPick .tk-tagchip', (x) => x.map((e) => e.getAttribute('aria-label')).join('; '));
   const has = (p) =>
     p.$eval('#view', (e) =>
@@ -107,7 +114,10 @@ const fs = require('fs');
     console.log(v, '|', await bar(p), '|', await has(p));
   }
   await p.evaluate(() => __tv.set('#draft'));
-  await p.waitForFunction(() => document.querySelectorAll('.pl-chip').length === 1);
+  await p.waitForFunction(() => {
+    const chips = [...document.querySelectorAll('.pl-chip')];
+    return chips.length === 1 && /#draft/.test(chips[0].textContent);
+  });
   console.log('no dates left', await p.$$eval('.tl-mark, .pl-chip', (x) => x.map((e) => e.textContent).join()));
   console.log('outside drawing', await p.evaluate(() => [__tv.outside('c0'), __tv.outside('c1')].join()));
   await p.click('#tkTagClear');

@@ -98,6 +98,8 @@ var ICONS = {
   chevron: 'M6 9l6 6l6-6',
   up: 'M12 19V5M6 11l6-6l6 6',
   down: 'M12 5v14M6 13l6 6l6-6',
+  indent: 'M4 6h16M11 12h9M11 18h9M4 10l3 3l-3 3',
+  outdent: 'M4 6h16M11 12h9M11 18h9M7 10l-3 3l3 3',
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   textcol: 'M6 19L12 4l6 15M8.2 13.5h7.6',
 };

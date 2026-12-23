@@ -5,14 +5,14 @@ added ["Threats","Suppliers"] "Suppliers" is now a sub-page of "Security".
 undone ["Threats"]
 inline whiteboard Risks ["","Name","Kind"]
 inline row Data breach add row 1
-inline outline ["Threats","Risks (Table)","R1 Data breach"]
+inline outline ["Threats","Risks (Table)","R1 Data breach Not checked"]
 inline slides 1 of 1: Risks
 card again subpg
 sub-page says Part of Security | its cards No sub-pages yet.
 moved up "Threats" moved up a level.
 back under ["Threats"]
 modes ["Canvas","Kanban","Document","Outline*","Slides","Graph","Table","Timeline","Project plan","Matrix","Decision table","Workflow"]
-outline ["Security","Controls (Table)","C1 Access control","Threats","Risks (Table)","R1 Data breach"]
+outline ["Security","Controls (Table)","C1 Access control Not checked","Threats","Risks (Table)","R1 Data breach Not checked"]
 container sections gone true
 graph says 1 note, 0 links
 graph elements ["Access control"]

@@ -62,15 +62,18 @@ function dtTable(rules, cs, os, hit, D, key) {
       blank('o'),
     );
   });
-  return h(
-    'div',
-    { class: 'scroll' },
+  return scrolls(
     h(
-      'table',
-      { class: 'dt' },
-      h('thead', null, head),
-      h('tbody', null, body, dtNewRow(D, key, cs, os, rules.length + 1)),
+      'div',
+      { class: 'scroll' },
+      h(
+        'table',
+        { class: 'dt' },
+        h('thead', null, head),
+        h('tbody', null, body, dtNewRow(D, key, cs, os, rules.length + 1)),
+      ),
     ),
+    'Table: rules',
   );
 }
 /* Try: pick a value per input and see the rule it meets, and what follows */
