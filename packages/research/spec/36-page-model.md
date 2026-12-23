@@ -70,6 +70,15 @@ the interface. Stored field names may keep their old spelling behind the new wor
   official. The parent shows how many steps are done.
 - **Where used.** An element lists the pages it sits on, so reuse is visible. A part counts its parent's pages.
 
+### A note inside many notes
+
+- **Contains links.** In a workspace switched to contains links, "inside" is a link, so one note can sit inside many
+  notes. A contains link is a placement that names its container note instead of a page. It holds the note's place
+  in that container, so each container keeps its own order. Until the switch, parts keep one parent field.
+- **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
+  held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
+  table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
+
 ### Cards, editing in place and tables as text
 
 - **Card body.** A card holds fields, headings and free text in any order, all in its own record. A field block
