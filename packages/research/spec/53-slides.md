@@ -1,5 +1,5 @@
 ---
-covers: "Slides: how a page is cut into slides that fit the screen, moving a cut, full screen, the same slides in PowerPoint, and Claude's suggestion."
+covers: "Slides: cutting a page to fit the screen, placing things by hand, full screen, PowerPoint, and Claude's suggestion."
 ---
 
 # Slides
@@ -42,6 +42,27 @@ A press on something on the slide picks it. The bar under the slide then offers:
 Each is one change with Undo. It is kept as a layout of the Slides view ([36](36-page-model.md)), so no other view
 changes. New content on the page flows in at its place, and the cuts stay.
 
+## Placing things by hand
+
+Anything on a slide can be moved: the title, a note, a picture, a group's name, a table, or one part of a note.
+
+- **A drag moves it.** Lines show when it is level with something else, and it settles there. Alt keeps it loose. Escape
+  drops the drag.
+- **A second press picks one part**, such as one list point. The bar also has **Whole** and **One part**.
+- **The round handle** makes it wider or narrower. The words keep their size and wrap again.
+- **Place** offers nine spots on the slide. **Larger**, **Smaller**, **Wider** and **Narrower** do what a drag does.
+- The arrow keys move what has the focus by 8, and by 40 with Shift. Keys pressed one after another are one change. With
+  the focus on the slide itself, the arrows change the slide.
+- **Back in place** returns one thing. **Back to the layout** returns everything on the slide.
+- Each is one change with Undo.
+
+What was placed leaves its gap, so nothing else moves and the cuts stay as they are. The page and the canvas do not
+change. Wide and phone slides keep their places apart. A part of a note is known by its words, so it keeps its place when
+others are added. A finger scrolls the page, until it is on what is picked.
+
+The places are kept in the layout of the element ([36](36-page-model.md)). They are numbers in the slide's own units. A
+part is kept as a short mark, not as its words.
+
 ## Showing them
 
 - Previous and Next, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. The small slides below
@@ -63,6 +84,7 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 ## Not built yet
 
+- The places in the PowerPoint file. It has the same slides, in the usual layout.
 - Moving something to a slide out of the reading order.
 - A shorter version of a long text, as a derived note.
 
@@ -70,4 +92,5 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 - WCAG 2.2, 1.4.10 Reflow: a phone gets phone-shaped slides. Exceptions: the small slides are pictures of the large one.
 - WCAG 2.2, 2.1.1 Keyboard: each thing on a slide can be reached with Tab and picked with Enter. Exceptions: none.
+- WCAG 2.2, 2.5.7 Dragging Movements: each drag has buttons that do the same. Exceptions: none.
 - WCAG 2.2, 2.5.8 Target Size: buttons are at least 44 px on a phone. Exceptions: none.
