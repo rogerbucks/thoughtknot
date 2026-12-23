@@ -9,4 +9,5 @@
 - a whole group and an item go to another canvas, a page goes inside a page, and a list keeps its own order
 - a drop into a closed branch opens it
 - with contains links, a move changes one link, writes no parent, and the note stays in the other notes that hold it
+- with contains links, the levels are named and opened by depth, and no line stands in for notes outside a group
 - on a phone a tap types and shows big enough buttons, and the typed words are saved before the move.

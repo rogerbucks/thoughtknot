@@ -42,6 +42,11 @@ put inside Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >
 taken out of one Ideas >Ideas canvas >>Beta >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas | a>z d>b1
 undo a>z b>b1 d>b1
 no parent written none
+level names 1 level, 2 levels, 3 levels, All levels
+1 level Ideas >Ideas canvas[5 inside] >Next steps[2 inside] >Extras >>Controls (List)[3 inside] >>Details >>>Far canvas
+2 levels Ideas >Ideas canvas >>Beta[1 inside] >>Beta two >>Dangers[3 inside] >Next steps >>K1 Lock >>Money[1 inside] >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas
+3 levels Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay[1 inside] >>>My Alpha idea[1 inside] >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas
+all levels Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas
 phone buttons 6 true
 typed, then moved Ideas >Ideas canvas >>Better >>>Beta one >>>Beta two >>Alpha idea >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
 fits true
