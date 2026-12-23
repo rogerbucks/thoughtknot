@@ -18,9 +18,10 @@ that is Phase 4 of the move (spec section 81).
 ## How it is tested
 
 - `test/app.test.js` checks the build, the standard and the board generator (`test/test_rebuild.py`).
-- It runs each browser scenario in `tests/*.cjs` over a stand-in for the artifact runtime (`tests/mock.js`). Each
-  prints lines that must match `tests/expected/<name>.txt`.
-- Run it with `THOUGHTKNOT_CHROME=<path to Chrome> npm run test:ai -- packages/research/test/app.test.js`.
+- `test/scenarios-*.test.js` run the browser scenarios in `tests/*.cjs`, split by first letter so no file nears its
+  time limit. Each runs over a stand-in for the artifact runtime (`tests/mock.js`). It prints lines that must match
+  `tests/expected/<name>.txt`.
+- Run them with `THOUGHTKNOT_CHROME=<path to Chrome> npm run test:ai -- packages/research/test/*.test.js`.
 - Keep helpers out of `test/`: every file there runs as a test. They go in `tests/`.
 
 ## Where the rest is
