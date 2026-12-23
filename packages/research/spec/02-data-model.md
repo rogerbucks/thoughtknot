@@ -90,6 +90,8 @@ See spec/17.
 - To point a link the other way, `from` and `to` swap. So the label always reads from the first to the second.
 - Only a person sets `arrow`. A write by the AI that changes it is refused. A direction change on an official link
   makes it the person's own link again.
+- Either may also hold `flow`: true shows dots moving along the line. It is only a look, so an official link stays
+  official. Only a person sets it.
 - Existing records are not changed.
 
 Current build: one document store with live snapshots (`claude.use('db')`), single-file HTML artifact, user identity via `claude.use('user')`.

@@ -1,0 +1,5 @@
+- One of five steps fails while four are still being saved: the change waits for them, then none of the five is left
+- A step that was saved while its answer was lost is undone too
+- A step that failed on a record deleted elsewhere does not bring that record back
+- With nothing failing, the same change is saved
+- No recovery record is left behind, and no page errors

@@ -1,6 +1,5 @@
-/* Canvas, the bar of a link (spec/40): its label, which end has an arrow, Make a relation
-   (21x) and Delete. The bar of any object goes beside
-   it and never on top of it. */
+/* Canvas, the bar of a link (spec/40): its label, which end has an arrow, its flow (89zzze), Make a relation (21x)
+   and Delete. The bar of any object goes beside it and never on top of it. */
 Object.assign(ICONS, {
   linenone: 'M4 12h16',
   lineleft: 'M20 12H4M10 6l-6 6l6 6',
@@ -149,6 +148,7 @@ function cvLinkBar(key, c, x) {
           },
         };
       }),
+      flowBarAct(key, x, c),
       rel
         ? []
         : [

@@ -56,3 +56,4 @@
 .gr-r.hint .gr-hw{stroke:var(--todo);stroke-dasharray:7 6}.gr-map .gr-plus{fill:var(--todo)}.gr-c.on .gr-plus{fill:var(--panel)!important}.gr-plus{color:var(--todo)}
 .gr-hinted{border-left:3px dashed var(--todo)}.gr-sug .gr-list li[data-sug]{display:block;padding:12px 0}.gr-sug .ctx-link{width:100%}
 .gr-in{display:block;margin:10px 0}.gr-in select{display:block;width:100%;min-height:44px;margin-top:4px;font:inherit;font-size:16px}
+.gr-l.hasflow{stroke-opacity:.4}.gr-props .gr-flow{margin:8px 0}
