@@ -68,7 +68,7 @@ The editor shows the same note, with each drawing where it is on the canvas.
 ## In Document
 
 - **A drawing on a word** lies on that word in Document too, also while the words are typed.
-- **A drawing below the words**, and a picture, come under them. A drawing alone shows only its ink.
+- **A drawing below the words**, and a picture, come under them, from the top down. A drawing alone shows only its ink.
 - **A slide** keeps each piece apart, because it can stand on another slide than its word.
 
 ## How it is kept

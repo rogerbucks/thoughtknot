@@ -10,6 +10,7 @@ computer: shorter again: holds drawing; by themselves Far, Hill, Lake
 computer: nothing moved: true
 computer: narrower again: holds Hill; by themselves Far, Lake, drawing
 computer: a line under a word, in the smallest note: holds drawing; by themselves Far, Lake, drawing
+computer: Document has them from the top down: drawing, picture
 computer: its words: Open near the station
 phone: taller, over the picture: holds Hill; by themselves Far, Lake, drawing
 phone: said while dragging: 1 piece joins
@@ -23,5 +24,6 @@ phone: shorter again: holds drawing; by themselves Far, Hill, Lake
 phone: nothing moved: true
 phone: narrower again: holds Hill; by themselves Far, Lake, drawing
 phone: a line under a word, in the smallest note: holds drawing; by themselves Far, Lake, drawing
+phone: Document has them from the top down: drawing, picture
 phone: its words: Open near the station
 errors none

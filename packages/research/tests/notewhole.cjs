@@ -166,9 +166,12 @@ const { pageOut } = require('./fixtures/ink-lib.cjs');
           while (i < 0 && (n = walk.nextNode())) i = n.data.indexOf('station');
           r.setStart(n, i);
           r.setEnd(n, i + 7);
-          const w = r.getBoundingClientRect(),
-            o = el.querySelector('.tk-docink path.ink').getBoundingClientRect();
-          return Math.abs(o.x - w.x) < 6 && Math.abs(o.y - w.bottom) < 6;
+          const w = r.getBoundingClientRect();
+          /* the other line lies on the first word */
+          return [...el.querySelectorAll('.tk-docink path.ink')].some((k) => {
+            const o = k.getBoundingClientRect();
+            return Math.abs(o.x - w.x) < 6 && Math.abs(o.y - w.bottom) < 6;
+          });
         });
       await p.evaluate(() => __ol.setMode('p1', 'document'));
       await p.evaluate(() => (location.hash = '#pages-tt1-pp1'));

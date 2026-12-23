@@ -2,3 +2,4 @@
 - The pointer says how many pieces join, nothing moves on the canvas, and one Undo takes it back
 - A note made smaller lets them go where they are, but a line under a word stays with its word
 - A picture with a link stays by itself, and the note never hides it
+- Document shows the pieces from the top down, as the note does

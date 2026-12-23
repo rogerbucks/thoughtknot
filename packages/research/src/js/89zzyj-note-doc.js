@@ -50,6 +50,25 @@ function ndSoon() {
     ndPlace();
   });
 }
+/* the pieces of a note's body in the order they have on the note, from the top down, also on a slide (50i) */
+function nkOrder(r, body) {
+  var m = nkRoom(r),
+    y = {};
+  if (!m) return body;
+  m.list.concat(nkPics(m)).forEach(function (f) {
+    y[f.b.id] = f.y;
+  });
+  var put = body
+    .filter(function (b) {
+      return y[b.id] != null;
+    })
+    .sort(function (a, b) {
+      return y[a.id] - y[b.id];
+    });
+  return body.map(function (b) {
+    return y[b.id] != null ? put.shift() : b;
+  });
+}
 (function () {
   var pic = prtPic;
   prtPic = function (b) {

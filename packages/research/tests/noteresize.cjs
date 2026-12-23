@@ -136,6 +136,27 @@
     await edge('b', 105);
     await edge('r', 125);
     console.log(name, 'a line under a word, in the smallest note:', await holds());
+    /* the picture joined first, and the drawing is above it */
+    await p.evaluate((svg) => {
+      const n = __store.boardels.a,
+        s = [{ i: 's8', c: '#1C1C1E', w: 30, p: [10, 20, 900, 40] }],
+        body = [
+          { id: 'k7', t: 'image', name: 'Hill', svg, nw: 60, nh: 40, on: { x: 10, y: 60, w: 60, b: 1 } },
+          { id: 'k8', t: 'sketch', h: 0.5, on: { x: 10, y: 8, w: 60, b: 1 }, s },
+        ];
+      __store.boardels.a = { ...n, body, rev: n.rev + 1 };
+      __emit('boardels');
+      __ol.setMode('p1', 'document');
+    }, SVG);
+    await p.waitForSelector('#view .tk-docel[data-id="a"] figure >> nth=1');
+    await settle(p);
+    console.log(
+      name,
+      'Document has them from the top down:',
+      await p.$$eval('#view .tk-docel[data-id="a"] figure', (l) =>
+        l.map((f) => (f.classList.contains('tk-docdrawn') ? 'drawing' : 'picture')).join(', '),
+      ),
+    );
     console.log(name, 'its words:', await p.evaluate(() => __store.boardels.a.text));
   }
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
