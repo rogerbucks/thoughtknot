@@ -52,7 +52,10 @@ function dtTable(rules, cs, os, hit) {
       }),
     );
   });
-  return h('div', { class: 'scroll' }, h('table', { class: 'dt' }, h('thead', null, head), h('tbody', null, body)));
+  return scrolls(
+    h('div', { class: 'scroll' }, h('table', { class: 'dt' }, h('thead', null, head), h('tbody', null, body))),
+    'Table: rules',
+  );
 }
 /* Try: pick a value per input and see the rule it meets, and what follows */
 function dtTry(rules, cs, os, vals, rc, key, policy) {

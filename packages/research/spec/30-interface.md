@@ -37,6 +37,17 @@ back the classic layout.
    itself as the person scrolls. "Show more", "Load more", "and 5 more", "5 not shown" and lists cut short in silence
    are banned. Groups start open, and the person may close them. Opening a menu, such as More, is not covered.
 
+## Tables
+
+1. **The header stays in sight.** In every view and window with a table, the column names stay at the top while the rows
+   scroll under them.
+2. **A table that fits scrolls with the page.** Its header stops under the top bar. A table wider than its place is a box
+   that scrolls both ways and is never taller than the screen. Its header stops at the top of the box.
+3. **A long column name wraps.** It takes more lines rather than widening its column or being cut off. Only a single word
+   longer than the column can widen it.
+4. A control reached with the keyboard is not left hidden under the header (WCAG 2.2, 2.4.11 Focus Not Obscured).
+5. Print shows the whole table.
+
 ## Visual system
 
 One small set of tokens replaces ad hoc styles. New controls use these tokens and never fixed values.
