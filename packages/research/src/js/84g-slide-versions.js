@@ -36,7 +36,7 @@ function svName(n) {
   sldSections = function () {
     var out = sections.apply(this, arguments),
       used = {};
-    var put = function (x, u) {
+    var swap = function (x, u) {
       var n = u.row ? null : svOf(x.pg.id, u.id);
       if (!n || (SLD.may && (!SLD.may(n) || derHeld(n)))) return;
       used[n.id] = 1;
@@ -53,7 +53,7 @@ function svName(n) {
     out.forEach(function (x) {
       x.units.forEach(function (u) {
         (u.group || [u]).forEach(function (e) {
-          put(x, e);
+          swap(x, e);
         });
       });
     });
