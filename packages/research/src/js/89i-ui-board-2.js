@@ -150,7 +150,7 @@ function uiRing(t) {
     slices = uiPick(A, ['edit', 'highlight', 'textcol', 'link', 'comment', 'status', 'ask', 'del']);
   }
   var R = 78,
-    edge = Math.max(96, R + 36),
+    edge = Math.max(96, R + 36) * uiScale(),
     x = Math.max(edge, Math.min(window.innerWidth - edge, t.x)),
     y = Math.max(edge, Math.min(window.innerHeight - edge, t.y));
   var ring = h('div', {
