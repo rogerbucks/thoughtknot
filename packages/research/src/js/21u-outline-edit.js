@@ -189,7 +189,7 @@ function olCanvas(pg, c) {
     };
   return blocks.map(function (b, bi) {
     /* at the level of groups, what is in no group folds into a line of its own */
-    if (!b.g && (olLevel() !== 2 || !b.els.length)) return els(b, bi);
+    if (!b.g && (olLevel() !== 2 || olByDepth() || !b.els.length)) return els(b, bi);
     var n = { k: b.g ? 'group' : 'loose', id: b.g ? b.g.id : c.id, pid: pg.id, cid: c.id, board: true };
     n.name = b.g ? b.g.label || 'Group' : blocks.length > 1 ? 'Not in a group' : 'Notes';
     Object.assign(n, { i: bi - 1, list: blocks.slice(1) });
