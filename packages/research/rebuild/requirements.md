@@ -198,6 +198,7 @@ Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-
 | VIW-22 | A slide offers other layouts that fit what is on it, and a deck has six themes. The words and the cuts stay, and each choice has one Undo. | Should | Live |
 | VIW-23 | Things on a slide can come in one by one, on a press or by themselves, and a deck can fade or glide from slide to slide. Presenting can run by itself, with Pause. Less motion is respected. | Should | Live |
 | VIW-24 | A PowerPoint file has the slides as they are on the screen, with their places, layouts, theme and motion, each thing a box that can still be changed. | Should | Live |
+| VIW-25 | Claude can suggest a look for the whole deck when asked: theme, layouts and motion, each with its reason, as a preview. | Could | Live |
 
 ## Finding things
 

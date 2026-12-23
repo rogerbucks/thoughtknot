@@ -27,3 +27,5 @@
 .sld-tray>.sld-thumb{flex:0 0 176px;padding-bottom:30px;content-visibility:visible}
 .sld-tray:has(.sld-phone)>.sld-thumb{flex-basis:108px}
 .sld-tray .sld-open{font-weight:600}
+.sld-why{flex:1 1 280px}
+.sld-why p{margin:0}

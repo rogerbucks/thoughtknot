@@ -142,6 +142,11 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 - It shows as a preview. **Use this** saves it as one change with Undo. **Discard** drops it.
 - Claude never changes the page's words. Ids it made up are ignored. Content from an Obsidian vault is not sent
   ([19](19-obsidian-sync.md)).
+- **Ask Claude for a look** also runs only when pressed. Claude reads what each slide says and which layouts fit it. It
+  proposes a theme, a layout and the motion for each slide, and what happens between slides.
+- The look is a preview too, with the reason for the theme and for each slide. **Another look** asks again. **Use this**
+  saves all of it as one change with Undo.
+- Claude can pick only a layout that fits. A slide with something placed by hand is left as it is.
 
 ## Not built yet
 

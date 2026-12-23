@@ -48,6 +48,8 @@ function motMoves(pid, id) {
 }
 /* '' all at once, 'press' one by one on a press, 'auto' one by one by itself */
 function motPlay(sl, screen) {
+  var tried = lookOf(sl);
+  if (tried) return tried.play;
   var p = sl.pieces[0],
     r = p && layoutOf(p.page, 'slides', p.id),
     q =
@@ -59,6 +61,8 @@ function motPlay(sl, screen) {
 }
 /* how one slide turns into the next, for the whole deck */
 function motGoes(pid) {
+  var t = lookTry();
+  if (t && t.go) return t.go;
   var g = viewRecipe('page:' + pid, 'slides').go;
   return Object.prototype.hasOwnProperty.call(MOT.gos, g) ? g : 'cut';
 }

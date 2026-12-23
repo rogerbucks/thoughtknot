@@ -18,6 +18,9 @@ function sltOwnTheme(pid) {
   return Object.prototype.hasOwnProperty.call(SLT.themes, t) ? t : '';
 }
 function sltTheme(pid) {
+  var t = lookTry(),
+    tried = t && t.theme;
+  if (tried && (pid === SLD.root || !sltOwnTheme(pid))) return tried;
   return sltOwnTheme(pid) || (SLD.root ? sltOwnTheme(SLD.root) : '') || 'plain';
 }
 /* The page a new theme is kept on: the one the deck is of. It is the slide's own page when that has its own theme, or
@@ -26,14 +29,16 @@ function sltThemePage(root, sl) {
   return sl.pg.id === root.id || root.all || sltOwnTheme(sl.pg.id) ? sl.pg : root;
 }
 /* a setting of the whole deck, as one change with Undo */
+function sldDeckOps(pg, data) {
+  var old = rcpOf(pg.id, 'slides'),
+    set = Object.assign({}, viewRecipe('page:' + pg.id, 'slides'), data),
+    rec = { topic: pg.topic, page: pg.id, view: 'slides', settings: set, by: 'you' };
+  return [old ? opUpd('recipes', old, { settings: set }) : opNew('recipes', pg.topic, rcpId(pg.id, 'slides'), rec)];
+}
 function sldSetDeck(pg, data, msg) {
   return elRun(
     function () {
-      var id = rcpId(pg.id, 'slides'),
-        old = rcpOf(pg.id, 'slides'),
-        set = Object.assign({}, viewRecipe('page:' + pg.id, 'slides'), data);
-      if (old) return [opUpd('recipes', old, { settings: set })];
-      return [opNew('recipes', pg.topic, id, { topic: pg.topic, page: pg.id, view: 'slides', settings: set, by: 'you' })];
+      return sldDeckOps(pg, data);
     },
     'New look for the slides',
     msg,

@@ -63,10 +63,12 @@ function sldCut(secs, set) {
   var deck = sldMeasure(set.screen, function () {
     var d = sptNumber(sldFlow(secs, set));
     d.slides.forEach(function (sl) {
-      var kept = sllKept(sl).find(function (q) {
-        return sllOn(q, sl, set.screen);
-      });
-      sl.look = kept ? sllFit(sl, set.screen, kept.k) : null;
+      var kept =
+        lookOf(sl) ||
+        sllKept(sl).find(function (q) {
+          return sllOn(q, sl, set.screen);
+        });
+      sl.look = kept && kept.k ? sllFit(sl, set.screen, kept.k) : null;
       sl.missed = kept && !sl.look ? kept.k : '';
     });
     return d;
