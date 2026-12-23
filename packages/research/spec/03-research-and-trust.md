@@ -18,6 +18,21 @@ The checks a workspace passes before it is shared. The Review and Overview views
 
 Blocking: no High-impact item still not checked; every official item names owner, version, date and source; as-of date set and under 30 days old; open questions at or under 12; no relationship label implies an order; every relationship joins two existing items; a review newer than the last change. Advisory: names first and codes after; no duplicate names. Each check links to the view that fixes it.
 
+**No answer over part of the data.** The checks answer only when every record they read is here and updating. While the workspace loads, the views say "Checking…" and count nothing to fix. When a collection could not be read, or stopped updating on the page, they say which one and to reload.
+
+**No reload needed.** The answer follows each change made here or on another device. In a tab left open, it also turns off at the moment the as-of date gets too old.
+
+**What counts as a change since the review.** A review saves a short mark of each record it read, taken before it starts to read. A record that is added, changed or deleted after that needs a new review, and the check says how many of each.
+
+| Counts | Does not count |
+| --- | --- |
+| Items, relationships and questions | Plans and comments, the work a review leads to |
+| Notes, and the links between them | Moving, resizing, grouping, colouring or shaping something |
+| Decisions | Drawings, which the review cannot read |
+| The workspace's name and its who, what, when, where, why and how | The as-of date, which has its own check |
+
+A change that is undone, or a deleted record that is put back, makes the review current again. A review saved before these marks existed is judged by its date alone. It cannot show a deletion, and moving a note after it counts as a change.
+
 ## Standards that apply
 
 Where a published standard covers a behaviour, it is cited here and only the exceptions are spelled out.

@@ -122,7 +122,8 @@ const fs = require('fs');
   await p.mouse.down();
   await p.mouse.move(r.x + 90, r.y + 60, { steps: 5 });
   await p.mouse.up();
-  await p.waitForFunction((a) => __store.layout.t1_c0_b.x !== a.x || __store.layout.t1_c0_b.y !== a.y, added);
+  // the place on this page is the page's own layout (spec/36)
+  await p.waitForFunction((a) => __cpl.place('b').join() !== a.x + ',' + a.y, added);
   await settle(p);
   console.log('a drag moves it here only', await p.evaluate(() => __store.boardels.b.x + ',' + __store.boardels.b.y));
   await p.click('#tkTop [data-mode="document"]');

@@ -40,7 +40,8 @@ function showOn(page,cid){
  return go2();
 }
 function cBody(c){
- var ctx={cid:c.id,filter:c.filter||{},view:c.kind!=='board'};
+ /* a board drawn on a page carries the page, so a move there keeps it (22a) */
+ var ctx={cid:c.id,filter:c.filter||{},view:c.kind!=='board',page:S.view==='pages'&&!S.fc?S.page:''};
  if(c.kind==='board'){
   return h('div',null,h('div',{class:'row'},
    h('button',{class:'btn small',type:'button',onclick:function(){var p=freeSlot(allBoxes(null,ctx),null);noteForm(null,p.x,p.y,ctx)},text:'Add note'}),
