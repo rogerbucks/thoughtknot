@@ -1,5 +1,5 @@
 ---
-covers: "Slides: cutting a page to fit the screen, placing things by hand, full screen, PowerPoint, and Claude's suggestion."
+covers: "Slides: cutting a page to fit the screen, placing things by hand, layouts, themes, full screen, PowerPoint, and Claude's suggestion."
 ---
 
 # Slides
@@ -63,6 +63,35 @@ others are added. A finger scrolls the page, until it is on what is picked.
 The places are kept in the layout of the element ([36](36-page-model.md)). They are numbers in the slide's own units. A
 part is kept as a short mark, not as its words.
 
+## Layouts
+
+**Layout** under the slide opens a tray of small slides. Each is this slide in another arrangement. One press uses it.
+
+- **Usual** is the arrangement above. The others are Picture first, Full picture, Cover, Big number, Cards, Steps down,
+  Circle, Map and Large words.
+- **Only what fits is offered.** Each one is tried on the real slide, with the largest letters that fit. A picture layout
+  needs a picture, and Big number needs a text that opens with a number.
+- **Cards, steps and a circle** spread out the things on the slide, or the points of its one list. **Map** puts the notes
+  where they are on the canvas, and draws their links with their words. A circle draws the links too.
+- **The words and the cuts never change.**
+- What was placed by hand on that slide goes into the new layout. One Undo brings back both.
+- When more is added and the layout no longer fits, the slide shows as usual, and the tray says so. It comes back when it
+  fits again.
+- Circle and Map are for wide slides. Wide and phone slides keep their layouts apart.
+
+## Themes
+
+**Theme** opens the same tray with six looks: Plain, Night, Poster, Journal, Forest and Easy to read. A theme sets the
+colours, the letters and one quiet shape for the whole deck. It is one change with Undo, for everyone who opens the page.
+A sub-page takes the theme of the deck, unless it has its own.
+
+The letters are ones that computers and phones have, or that
+come with the app. So the app loads nothing from elsewhere. The theme is measured with the slide, so a cut can move when
+the letters are wider.
+
+The layout is kept in the layout of the slide's first element ([36](36-page-model.md)). The theme is kept in the page's
+recipe for Slides.
+
 ## Showing them
 
 - Previous and Next, the arrow keys, Page Up, Page Down, Space, Home and End move between slides. The small slides below
@@ -89,12 +118,16 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 ## Not built yet
 
-- The places in the PowerPoint file. It has the same slides, in the usual layout.
+- The places, layouts and themes in the PowerPoint file. It has the same slides, in the usual layout.
+- Your own colours and letters as a theme.
+- Motion: how things come in, and how one slide turns into the next.
 - Moving something to a slide out of the reading order.
 - A shorter version of a long text, as a derived note.
 
 ## Standards that apply
 
+- WCAG 2.2, 1.4.3 Contrast: the letters of each theme have at least 4.5 to 1. Exceptions: words over a picture that a
+  person placed there.
 - WCAG 2.2, 1.4.10 Reflow: a phone gets phone-shaped slides. Exceptions: the small slides are pictures of the large one.
 - WCAG 2.2, 2.1.1 Keyboard: each thing on a slide can be reached with Tab and picked with Enter. Exceptions: none.
 - WCAG 2.2, 2.5.7 Dragging Movements: each drag has buttons that do the same. Exceptions: none.

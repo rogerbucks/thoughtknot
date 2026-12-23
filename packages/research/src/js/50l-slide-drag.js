@@ -279,6 +279,7 @@ function sptKeys(face, e) {
 
 /* ---------- on the large slide ---------- */
 function sptGrip(face) {
+  if (face.sllDraw) face.sllDraw();
   var o = sptNow(face),
     g = face.querySelector(':scope>.sld-grip');
   if (!o) return g && g.remove();

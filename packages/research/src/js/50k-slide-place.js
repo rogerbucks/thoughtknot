@@ -152,7 +152,7 @@ function sptFind(spots, box, screen, part, parts) {
 /* ---------- drawing ---------- */
 /* the size of the letters before a person changed it, as the styles set it */
 function sptEm(node) {
-  if (/^H\d$/.test(node.nodeName) && node.nodeName !== 'H4') return node.parentNode.matches('.slide') ? 1.75 : 1.1;
+  if (/^H\d$/.test(node.nodeName) && node.nodeName !== 'H4') return node.parentNode.matches('.slide') ? +node.parentNode.getAttribute('data-em') || 1.75 : 1.1;
   return SPT.ems[node.nodeName] || 1;
 }
 /* Puts a thing at its place. A hidden copy keeps its gap. (ox, oy) is where the box it sits in was placed. */
@@ -194,7 +194,7 @@ function sptApply(face, sl, screen) {
   face.sptScreen = screen;
   face.sptBoxes.forEach(function (box) {
     box.parts = sptParts(box);
-    var spots = sptSpots(box.page, box.id);
+    var spots = sl.fresh ? [] : sptSpots(box.page, box.id);
     if (spots.length) sptLay(box, spots, screen);
   });
   return face;

@@ -195,6 +195,7 @@ Full rules: [06](../spec/06-pages-and-containers.md), [07](../spec/07-views-and-
 | VIW-19 | Slides cuts a page into slides that fit the screen, wide or phone-shaped. Text never shrinks, and a cut can be moved. | Should | Live |
 | VIW-20 | Claude can suggest the cuts and slide titles when asked, as a preview. | Could | Live |
 | VIW-21 | Anything on a slide, or one part of it, can be placed and sized by hand, by drag, key or button, with a way back. The page does not change. | Should | Live |
+| VIW-22 | A slide offers other layouts that fit what is on it, and a deck has six themes. The words and the cuts stay, and each choice has one Undo. | Should | Live |
 
 ## Finding things
 

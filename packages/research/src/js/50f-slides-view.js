@@ -34,7 +34,12 @@ function slideBtn(text, key, fn, more) {
   );
 }
 function slideFace(sl, set, attrs) {
-  var face = h('div', Object.assign({ class: 'slide sld-' + set.screen }, attrs || {}), sldFace(sl, set.screen));
+  var face = h('div', Object.assign({ class: sllClass(sl, set.screen) }, attrs || {}), sldFace(sl, set.screen));
+  if (sl.look) sllDress(face, sl, set.screen, sl.look);
+  if (face.sllDraw)
+    requestAnimationFrame(function () {
+      if (face.isConnected) face.sllDraw();
+    });
   return sptApply(face, sl, set.screen);
 }
 /* the slide keeps its own size and is drawn smaller or larger to fit its frame */
@@ -337,9 +342,11 @@ function slidesView(pg) {
         },
         { disabled: at === n - 1 },
       ),
+      sltButtons(deck, deck.slides[at]),
       slideActs(deck, deck.slides[at], at),
     ),
     phone ? '' : place,
+    sltTray(pg, deck, deck.slides[at]) || '',
     slideStrip(pg, deck, at),
   );
   if (uiPhone()) root.append(bar);
