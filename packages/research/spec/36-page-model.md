@@ -78,6 +78,11 @@ the interface. Stored field names may keep their old spelling behind the new wor
 - **Rules.** Taking a note out of one container leaves it in the others. Deleting a container bins only the parts
   held nowhere else, in one change with one Undo. Loops, more than four levels and another workspace are refused. A
   table row lives in one table. A tick belongs to the note, so it shows everywhere. Owner's decisions, 23 Dec 2026.
+- **Change-over.** Switching a workspace turns each parent field into a contains link with the same place. A backup
+  comes first, and a count after: if any part lacks its link, the switch undoes itself. The old parent fields stay for
+  30 days. Going back keeps each note only in its home, the first note it was put in.
+- **Trying it first.** Until the owner has tried it, a workspace's menu offers the switch only on a private copy. The
+  copy is made like a workspace template, so it leaves out to-dos, decisions, questions, sources and comments.
 
 ### Cards, editing in place and tables as text
 
