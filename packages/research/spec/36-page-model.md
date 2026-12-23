@@ -230,6 +230,7 @@ Each move is one change with Undo, and never makes anything official.
   cancels the drag. A drop into a closed branch opens it.
 - **The canvas keeps its places.** A line that goes to another canvas takes a free place there. What is inside it and the
   links drawn from it go along.
+- **A note held by several notes.** A move takes it out of the one note it was dragged from. It stays in the others.
 
 ## The Inbox workspace
 

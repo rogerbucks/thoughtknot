@@ -20,10 +20,10 @@ function olOn(id, cid) {
     return i.id === id;
   });
 }
-/* everything inside an element, at any depth */
+/* everything that only this element holds, at any depth: it goes along to another canvas */
 function olUnder(id) {
   return elmKids(id).reduce(function (out, k) {
-    return out.concat(k, olUnder(k));
+    return elmParents(k).length > 1 ? out : out.concat(k, olUnder(k));
   }, []);
 }
 /* the outer group an element reads under on a canvas, or '' */
@@ -160,6 +160,27 @@ function olWant(pg, cid, ids) {
     };
   });
 }
+/* In a workspace with contains links (21zc), a move takes a note out of the one container it was dragged from. It stays
+   in every other note that holds it. kids: the new order inside `par`, or nothing when it only comes out. */
+function olLinkOps(n, par, kids) {
+  var ops =
+      n.par && n.par !== par
+        ? ctnLinkOps(
+            ctnOf(n.id).filter(function (l) {
+              return l.in === n.par;
+            }),
+          )
+        : [],
+    held = {};
+  ctnIn(par).forEach(function (l) {
+    held[ctnPart(l)] = l;
+  });
+  kids.forEach(function (k, at) {
+    if (!held[k]) ops = ops.concat(ctnPutOps(k, par, at));
+    else if (held[k].at !== at) ops.push(opUpd('placements', held[k], { at: at }));
+  });
+  return ops;
+}
 /* One element to a place. to: {pid, cid, g, before} on a canvas, or {pid, cid, par, i} inside a note. */
 function olElOps(n, to) {
   var id = n.id,
@@ -178,13 +199,16 @@ function olElOps(n, to) {
       }),
       i = to.i == null ? kids.length : to.i;
     kids.splice(i, 0, id);
-    if (n.par !== to.par) f.parent = to.par;
-    kids.forEach(function (k, at) {
-      var r = partRec(k);
-      if (k === id ? r.at !== at || f.parent : r.at !== at)
-        S1.fields[k] = Object.assign(S1.fields[k] || {}, { at: at });
-    });
-  } else if (n.par) f.parent = '';
+    if (ctnHere(id)) ops = ops.concat(olLinkOps(n, to.par, kids));
+    else {
+      if (n.par !== to.par) f.parent = to.par;
+      kids.forEach(function (k, at) {
+        var r = partRec(k);
+        if (r.at !== at || (k === id && f.parent)) S1.fields[k] = Object.assign(S1.fields[k] || {}, { at: at });
+      });
+    }
+  } else if (n.par && ctnHere(id)) ops = ops.concat(olLinkOps(n, '', []));
+  else if (n.par) f.parent = '';
   if (!Object.keys(f).length) delete S1.fields[id];
   ops = ops.concat(olFieldOps(S1.fields));
   if (was && (away || was !== g)) ops = ops.concat(groupLeaveOps(fam, [n.cid]));

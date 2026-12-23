@@ -111,6 +111,7 @@ function olStepEl(n, way, by, prev, within) {
     return olTo(n, olPlace(n, { par: prev.id }), {
       k: 'el',
       id: prev.id,
+      par: n.par,
       name: prev.kind ? prev.name : noteText(prev),
       root: n.root,
     });

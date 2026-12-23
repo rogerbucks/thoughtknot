@@ -8,4 +8,5 @@
 - a drop on another canvas takes the note, its parts and its link along, gives it a new home page, and Undo brings all back
 - a whole group and an item go to another canvas, a page goes inside a page, and a list keeps its own order
 - a drop into a closed branch opens it
+- with contains links, a move changes one link, writes no parent, and the note stays in the other notes that hold it
 - on a phone a tap types and shows big enough buttons, and the typed words are saved before the move.

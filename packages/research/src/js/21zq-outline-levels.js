@@ -21,7 +21,7 @@ function olFlips(root) {
   return pview(root).olf || [];
 }
 function olKey(n) {
-  return n.k + ':' + (n.k === 'sec' ? n.pid + ':' : '') + n.id;
+  return n.k + ':' + (n.k === 'sec' ? n.pid + ':' : '') + n.id + (n.par ? '@' + n.par : '');
 }
 /* While a search marks its words, every branch is open, so a match is never out of sight (44b). */
 function olSought() {

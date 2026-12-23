@@ -37,6 +37,11 @@ opens box | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost 
 row line | Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>My Alpha idea >>>Zulu >Next steps >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas >>>>K1 Lock
 list order k1 k3 k2
 item moved k1 c1
+links b>b1 d>b1
+put inside Ideas >Ideas canvas >>Beta >>>Beta one >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas | a>z b>b1 d>b1
+taken out of one Ideas >Ideas canvas >>Beta >>Beta two >>Dangers >>>Cost >>>Delay >>>>Beta one >>>My Alpha idea >>>>Zulu >Next steps >>K1 Lock >>Money >>>Euro >Extras >>Controls (List) >>>K1 Lock >>>K3 Alarm >>>K2 Key >>Details >>>Far canvas | a>z d>b1
+undo a>z b>b1 d>b1
+no parent written none
 phone buttons 6 true
 typed, then moved Ideas >Ideas canvas >>Better >>>Beta one >>>Beta two >>Alpha idea >>Risks >>>Cost >>>Delay >>Money >>>Euro >Next steps >>Zulu >Details >>Far canvas >Extras
 fits true

@@ -249,6 +249,39 @@ const fs = require('fs');
         .join(),
     ),
   );
+  // with contains links, a move changes one link: the note stays in the other notes that hold it
+  const links = () =>
+    p.evaluate(() =>
+      Object.values(__store.placements)
+        .filter((x) => x.in)
+        .map((x) => x.in + '>' + x.el.id)
+        .sort()
+        .join(' '),
+    );
+  await changed(p, () =>
+    p.evaluate(() => {
+      const S = __store,
+        link = (inn, id, at) =>
+          (S.placements['pt-' + inn + '-' + id] = {
+            topic: 't1',
+            in: inn,
+            el: { c: 'boardels', id },
+            at,
+            createdAt: 1,
+          });
+      S.topics.t1.ctnLinks = true;
+      link('b', 'b1', 0);
+      link('d', 'b1', 0);
+      ['topics', 'placements'].forEach(__emit);
+    }),
+  );
+  console.log('links', await links());
+  console.log('put inside', await press(p, 'Zulu', 'Move inside'), '|', await links());
+  await p.locator('.edLine:text-is("Beta one")').first().focus();
+  console.log('taken out of one', await changed(p, () => p.keyboard.press('Alt+ArrowLeft')), '|', await links());
+  await undo(p);
+  console.log('undo', await links());
+  console.log('no parent written', await p.evaluate(() => __store.boardels.z.parent || 'none'));
   await ctx.close();
 
   // 6. a phone: a tap types and shows the buttons under the line, big enough; the words are saved before the move
