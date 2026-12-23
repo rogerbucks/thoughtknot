@@ -1,0 +1,17 @@
+5 notes on the map, 2 with no place yet. | waiting Lost place, Plants
+marks Privacy act, Australia / Data law, EU / 2 notes here: Sydney office, Harbour store / Regulator, UK
+here Sydney office, 33.9° S, 151.2° E / Harbour store, 33.8° S, 151.3° E
+moves true true true
+dragged {"latitude":0,"longitude":0} | "Plants" is at 0° N, 0° E.
+undone {}
+nudged {"place":"UK","latitude":56.8,"longitude":-2.5}
+refused The map does not know "Narnia". Type a country, or a latitude and longitude.
+typed {"place":"nz"} | "Plants" is at nz.
+country wins {"latitude":"","longitude":"","place":"Japan"}
+too far A latitude is a number from -90 to 90. | {"country":"Atlantis"}
+all pages | 6 notes on the map, 1 with no place yet.
+empty | No places yet. Drag a note onto the map, or type its country.
+asked outside 0
+phone 4 marks | fits true
+tapped "Plants" is at Peru.
+errors []

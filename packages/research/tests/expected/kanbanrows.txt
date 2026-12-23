@@ -1,0 +1,17 @@
+plain 0 | rows None, Stage, Kind, Owner, Who does it, size
+lanes Ana, Bo, No one named | Ana/Backlog:i0 Bo/Backlog:i1
+waiting Print, Send
+dragged {"stage":"Next","actor":"Bo","size":"small"} | "Draft": stage Next, who does it Bo.
+undone {"stage":"Backlog","actor":"Ana","size":"small"}
+down Bo/Backlog:i0+i1
+pressed Bo/Backlog:i0+i1 -/Backlog:i3 | "Send": stage Backlog.
+added Ana, Bo, Cy, No one named
+grid control/small:i0+i2 risk/large:i1 | waiting Send
+kind stays A card keeps its kind. Change it on the note itself. | {"stage":"Backlog","actor":"Bo","size":"small"}
+found Lanes | Owner by Stage
+found Grid | Kind by Owner
+all pages Bo/Backlog:i0+i1 -/Backlog:i3
+empty true
+phone 2 cards | fits true
+tapped "Draft": who does it Bo.
+errors []

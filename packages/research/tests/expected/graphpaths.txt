@@ -1,0 +1,20 @@
+at first 3 steps at least. 1 way shown. | Audit log ← supports ← Restore test ← is part of ← Data leak ← supports ← Lost laptop | shows 10 of 10
+chosen 3 steps at least. 1 way shown. | Access rules ← supports ← Audit log ← supports ← Restore test ← is part of ← Backup plan
+all ways 3 steps at least. 2 ways shown. | Access rules ← supports ← Audit log ← supports ← Restore test ← is part of ← Backup plan / Access rules → supports → Sign in → supports → Audit log ← supports ← Restore test ← is part of ← Backup plan
+drawn 5 lines
+with the arrows No way between them in 6 steps.
+swapped 3 steps at least. 1 way shown. | Backup plan → is part of → Restore test → supports → Audit log → supports → Access rules
+no way No way between them in 6 steps. | shows 10 of 10
+walk 1 note walked. You are at Audit log. | next Sign in supports this / supports Access rules / Restore test supports this | shows 10 of 10
+two on 3 notes walked. You are at Access rules. | next
+drawn 2 lines
+back 2 notes walked. You are at Sign in.
+from there 1 note walked. You are at Office plants. | Nowhere new to go from here.
+no note changed true
+found Path between two
+found Walk a path
+all pages 3 steps at least. 1 way shown.
+all pages 1 note walked. You are at Audit log.
+phone 3 steps at least. 1 way shown. | fits true
+phone 2 notes walked. You are at Sign in. | fits true
+errors []

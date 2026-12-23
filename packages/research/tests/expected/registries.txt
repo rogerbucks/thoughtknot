@@ -4,7 +4,7 @@ app docs how settings bin
 added demo | Demo view
 drawn Demo view drawn
 fits {"ok":false,"missing":["date"]}
-offered pv-canvas,pv-dated,whiteboard,kanban,document,outline,slides,graph,smart,chord,arc,hive,treemap,density,centroid,timeline,plan,matrix,decision,workflow,states,pipeline,events,petri,actors / pv-canvas,pv-dated,whiteboard,kanban,document,outline,slides,graph,smart,chord,arc,hive,treemap,density,centroid,timeline,plan,matrix,decision,workflow,states,pipeline,events,petri,actors
+offered pv-canvas,pv-dated,whiteboard,kanban,document,outline,slides,graph,smart,chord,arc,hive,treemap,density,centroid,timeline,plan,matrix,decision,workflow,states,pipeline,events,petri,actors,worldmap,poles / pv-canvas,pv-dated,whiteboard,kanban,document,outline,slides,graph,smart,chord,arc,hive,treemap,density,centroid,timeline,plan,matrix,decision,workflow,states,pipeline,events,petri,actors,worldmap,poles
 chosen pv-dated / pv-dated
 tools base true
 tool edit true

@@ -11,7 +11,7 @@ back ["Around Audit log","Getting data back","Not connected yet"] ["3 notes","3 
 own group ["Around Access rules","Getting data back","Around Audit log","Not connected yet"] ["2 notes","3 notes","1 note","2 notes, nothing links here"]
 links changed ["Around Audit log","Getting data back"] ["3 notes","5 notes"]
 dragged ["Around Audit log","Getting data back"] ["2 notes","6 notes"]
-the bar without suggestions ["8 notes, 9 links, 1 highway","","GraphBlocksMore looksForceNetworkFlowRadialEgoTreeContainment","Collapse all"]
+the bar without suggestions ["8 notes, 9 links, 1 highway","","GraphBlocksMore looksForceNetworkFlowRadialEgoTreeContainmentPath between twoWalk a path","Collapse all"]
 one step out ["Around Audit log","Getting data back"] ["2 notes","6 notes"]
 column card Backlog
 a column has a name field 0

@@ -1,0 +1,83 @@
+/* Pole (66) */
+.po-goal,
+.po-note {
+  cursor: pointer;
+  outline: none;
+}
+.po-note {
+  cursor: grab;
+}
+.po-goal .wf-box {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.po-goal .tl-label {
+  fill: var(--panel);
+  font-weight: 700;
+}
+.po-goal.on .wf-box,
+.po-note.on .wf-box,
+.po-goal:focus-visible .wf-box,
+.po-note:focus-visible .wf-box {
+  stroke: var(--link);
+  stroke-width: 3.5;
+}
+.po-line {
+  stroke: var(--link);
+  stroke-width: 2;
+}
+.po-line.no {
+  stroke: var(--mute);
+  stroke-dasharray: 5 5;
+}
+.po-line.dim {
+  opacity: 0.25;
+}
+.po-card {
+  padding: 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+}
+.po-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 8px;
+}
+.po-ask span {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.po-ask [aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--panel);
+}
+/* Kanban with rows and other columns (67) */
+.kg-bar {
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.kg-wrap {
+  display: block;
+  overflow-x: auto;
+}
+.kg {
+  display: grid;
+  grid-template-columns: 112px repeat(var(--kg-n), minmax(150px, 1fr));
+  gap: 8px;
+}
+.kg.plain {
+  grid-template-columns: repeat(var(--kg-n), minmax(150px, 1fr));
+}
+.kg h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.kg .kg-cell {
+  position: relative;
+  min-height: 84px;
+}
+.kg-cell .kcard {
+  cursor: grab;
+}

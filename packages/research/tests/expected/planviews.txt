@@ -1,5 +1,5 @@
-undated page modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
-dated page modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model"]
+undated page modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model","Map","Pole"]
+dated page modes ["Canvas*","Kanban","Document","Outline","Slides","Graph","Table","Chord","Arc","Hive","Treemap","Density","Centroid","Timeline","Project plan","Matrix","Decision table","Workflow","State machine","Pipeline","Event flow","Petri net","Actor model","Map","Pole"]
 plan rows ["a1","a2","a3"]
 milestone drawn 1
 arrows gt-link late

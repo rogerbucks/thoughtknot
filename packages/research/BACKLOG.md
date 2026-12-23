@@ -208,7 +208,7 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 | Tree | A hierarchy along one relationship; offered only when each thing has one parent | Built: a look in Graph (spec/60) | Parent relationship |
 | Flow | Links run one way, left to right, as steps | Built: a look in Graph (spec/60) | Link direction, step order |
 | Radial | Rings around one chosen centre, by link distance | Built: a look in Graph (spec/60) | A centre item |
-| Lanes | Things in lanes by kind | Medium: overlaps Kanban | A lane field (kind or status) |
+| Lanes | Things in lanes by kind | Built: Kanban's Rows (spec/62) | A lane field (kind or status) |
 | Timeline | Things in order of a date, a number, writing order or links | Built (`53-timeline`): standard versions, review history | Date, or an order number |
 | Table | The graph as rows, sortable and resizable | Have (table) | Columns chosen per view |
 
@@ -217,7 +217,7 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 | View | What it is | First call on fit | Fields it needs |
 | --- | --- | --- | --- |
 | Project plan | A row per item: a bar from start to end, a diamond for a one-date milestone, links from bar end to next start | Built (`54-gantt`): research plans, the .Plan page | Start, end or duration, milestone flag, depends-on, status, owner, percent done |
-| Grid | Cards in columns by a property (a Kanban) and rows by kind | Have (Kanban); add rows by kind | A column field with 2 to 12 values |
+| Grid | Cards in columns by a property (a Kanban) and rows by kind | Built: Kanban's Rows and Columns (spec/62) | A column field with 2 to 12 values |
 | Matrix | A row and a column per thing, a filled cell where a link runs | Built (`55-matrix`): standard-to-standard mappings | Relationship type, mapping strength (stream O) |
 | Containment | A thing that holds others is a box with them inside | Built: a look in Graph (spec/60) | Part-of relationship |
 | Treemap | Nested rectangles, sized by link count | Built: its own view (spec/60) | A size measure, a group |
@@ -229,8 +229,8 @@ Only one view shows at a time (stream J). The switch sits with the page, not in 
 | Centroid | Each cluster as one circle, members round it | Built: its own view (spec/60) | A cluster or group |
 | Arc | Things on one line, links as arcs above and below | Built: its own view (spec/60) | A group, an order |
 | Hive | Two to five axes by kind, further out for more links | Built: its own view (spec/60) | Kind |
-| Map | Things with a latitude and longitude placed on a plain map | Medium: jurisdictions, regulators | Latitude and longitude, or a region |
-| Pole | Intents as fixed poles; a thing sits near what it supports | Medium: options against goals | Intents, supports and contradicts links |
+| Map | Things with a latitude and longitude placed on a plain map | Built: its own view (spec/62) | Latitude and longitude, or a region |
+| Pole | Intents as fixed poles; a thing sits near what it supports | Built: its own view (spec/62) | Intents, supports and contradicts links |
 
 ### Process views (one process, several pictures)
 
@@ -267,7 +267,7 @@ hold. The table stays as a record of the review.
 ### Ways to pick what a view shows, and how it is drawn
 
 - **Five query shapes:** a hand-picked set, everything near a thing (1 to 3 steps), how one thing reaches another
-  (1 to 6 steps), only some kinds, a walked path. Strong fit for page views and filters.
+  (1 to 6 steps), only some kinds, a walked path. Built. The way between two and the walked path are looks in Graph (spec/60).
 - **2D, 2.5D and 3D, with an outline beside the drawing.** Its research found 3D hurts memory of where things are;
   keep 2D plus outline as the default.
 - **Mermaid export map:** flowchart, mindmap, timeline, ER, requirement and pie map fully; gantt, kanban, state and

@@ -23,6 +23,8 @@ taken off 1:i0 2:i1 3:i2 4:i3+i4 5: | "Plants" has no step number.
 an event "Check" is an event. | "Draft" and "Check" are both events. What is done between them?
 shapes 3 events
 dragged "Out" leads to "Plants".
+dragged past a change "Out" leads to "Plants".
+pressed "Out" leads to… Press the next note. | Plants
 at first 1 step can run. | tokens 1
 1 Did "Check". 1 step can run.
 2 Did "Review". 1 step can run.

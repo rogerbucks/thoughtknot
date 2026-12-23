@@ -68,7 +68,10 @@ function plDrag(el, o, row) {
     if (e.button || (e.pointerType === 'touch' && !o.touch && !e.target.closest('.pl-grip'))) return;
     e.stopPropagation();
     el._dragged = false;
+    /* no redraw under the hand, from the press on: a change that came in before the first move would end the drag */
+    S.dragging = true;
     var ghost = null,
+      over = false,
       hit = null,
       r0 = el.getBoundingClientRect(),
       from = [r0.left + r0.width / 2, r0.top + r0.height / 2];
@@ -84,8 +87,6 @@ function plDrag(el, o, row) {
       if (!ghost) {
         if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 5) return;
         el._dragged = true;
-        /* no redraw under the hand */
-        S.dragging = true;
         ghost = o.line ? plLine() : h('div', { class: 'pl-ghost' }, h('b', { text: trunc(row.title, 40) }), h('span'));
         document.body.append(ghost);
       }
@@ -101,12 +102,19 @@ function plDrag(el, o, row) {
       el.removeEventListener('pointermove', move);
       el.removeEventListener('pointerup', up);
       el.removeEventListener('pointercancel', stop);
+      el.removeEventListener('lostpointercapture', stop);
       document.removeEventListener('keydown', esc, true);
-      if (!ghost) return;
+      if (over) return;
+      over = true;
+      S.dragging = false;
+      var late = function () {
+        if (S.missed && !S.dragging) ((S.missed = false), render());
+      };
+      /* a plain press still has its click to come, so what waited is drawn after it */
+      if (!ghost) return void setTimeout(late, 0);
       ghost.remove();
       ghost = null;
-      S.dragging = false;
-      if (S.missed) ((S.missed = false), render());
+      late();
     };
     var up = function (ev) {
       var was = ghost && o.over(ev.clientX, ev.clientY, row);
@@ -124,6 +132,7 @@ function plDrag(el, o, row) {
     el.addEventListener('pointermove', move);
     el.addEventListener('pointerup', up);
     el.addEventListener('pointercancel', stop);
+    el.addEventListener('lostpointercapture', stop);
     document.addEventListener('keydown', esc, true);
   });
 }

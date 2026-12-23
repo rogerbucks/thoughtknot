@@ -220,8 +220,8 @@ function glLines(v, k, L, lines) {
       if (!way) return;
       grLinkLine(lines, l, cls + (way.cls ? ' ' + way.cls : ''), way.d, false);
       if (!heads) return;
-      if (heads.to) lines.append(glTip(way.b, L.dots[l.b], cls));
-      if (heads.from) lines.append(glTip(way.a, L.dots[l.a], cls));
+      if (heads.to) lines.append(glTip(way.b, L.dots[l.b], cls, L.down));
+      if (heads.from) lines.append(glTip(way.a, L.dots[l.a], cls, L.down));
     };
   M.C.links.forEach(function (l) {
     var on = sel ? l.a === sel || l.b === sel : !!M.road && grKey(M.G.of[l.a], M.G.of[l.b]) === M.road.k;
@@ -237,14 +237,15 @@ function glStraight(v, L, l) {
     q = L.dots[l.b];
   return { d: 'M' + p + ' L' + q, a: q, b: p };
 }
-/* an arrow head beside a dot, on the side its line comes from */
-function glTip(from, to, cls) {
+/* an arrow head beside a dot, on the side its line comes from; clear of the name when it comes from below */
+function glTip(from, to, cls, down) {
   var dx = from[0] - to[0],
     dy = from[1] - to[1],
     n = Math.hypot(dx, dy) || 1,
     x = dx / n,
     y = dy / n,
-    a = [to[0] + x * 13, to[1] + y * 13],
+    far = down && y > 0.5 ? 30 : 13,
+    a = [to[0] + x * far, to[1] + y * far],
     b = [a[0] + x * 10, a[1] + y * 10];
   return s('path', {
     class: cls.replace('gr-l', 'gl-tip'),

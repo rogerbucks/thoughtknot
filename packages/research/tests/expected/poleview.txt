@@ -1,0 +1,17 @@
+2 goals. 3 notes for or against one. | waiting Plants
+marks Encrypt disks, for Safe data / Free tools, for Low cost / Buy it all, for Safe data, against Low cost / Safe data, a goal / Low cost, a goal
+near what it is for true | dashed 1
+away from what it is against true
+dragged i2 supports i0, i4 contradicts i1, i4 supports i0, i5 supports i1 | "Plants" is for "Low cost".
+undone i2 supports i0, i4 contradicts i1, i4 supports i0
+against "Free tools" is against "Safe data". | i2 supports i0, i3 works against i0, i4 contradicts i1, i4 supports i0
+neither {"supports":[]} | "Free tools" is neither for nor against "Low cost".
+let go 0
+table "Encrypt disks" is against "Safe data". | i2 works against i0, i3 works against i0, i4 contradicts i1, i4 supports i0
+a goal 3 goals. 3 notes for or against one. | "Plants" is a goal.
+no goal 2 goals. 3 notes for or against one.
+all pages | 2 goals. 3 notes for or against one.
+empty | No goals yet. Press a note, then make it a goal.
+phone 5 marks | fits true
+tapped "Plants" is for "Low cost".
+errors []

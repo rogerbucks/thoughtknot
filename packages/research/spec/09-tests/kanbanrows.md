@@ -1,0 +1,7 @@
+- with no rows chosen, Kanban is as it was
+- rows by who does it show a lane for each person, and one for no one named
+- one drag changes the lane and the column together, both are saved, and Undo puts both back
+- the arrow buttons move a card to another lane, and a waiting card goes in by a press
+- a new row is added, columns come from a property, and a card keeps its kind
+- the gallery finds Lanes and Grid and opens Kanban that way
+- all pages, an empty page and a phone work.

@@ -305,7 +305,14 @@ function prView(P, o) {
 function regProcess(id, o) {
   PV_ICONS[id] = o.path;
   regPlanView(id, { label: o.label, icon: id, fit: o.fit, render: o.render });
-  regView(id, { scope: 'page', group: 'Plan', about: o.about, words: o.words, lack: o.lack, sketch: o.sketch });
+  regView(id, {
+    scope: 'page',
+    group: o.group || 'Plan',
+    about: o.about,
+    words: o.words,
+    lack: o.lack,
+    sketch: o.sketch,
+  });
 }
 function prHas(rows, want) {
   return { ok: rows.some(want) };

@@ -264,7 +264,9 @@ function setRoles(changes, label) {
     if (isDate && ch.value && !isoOk(ch.value))
       throw new Error('Dates are written as year-month-day, for example 2027-01-31.');
     var x = by[k] || (by[k] = { row: ch.row, f: {} });
-    x.f = mergeFields(x.f, roleFields(x.row, ch.role, ch.value, ch.src));
+    /* each change starts from the one before it, so two properties of one note are both kept */
+    var sofar = Object.assign({}, x.row, { rec: Object.assign({}, x.row.rec, x.f) });
+    x.f = mergeFields(x.f, roleFields(sofar, ch.role, ch.value, ch.src));
   });
   var ops = Object.keys(by).map(function (k) {
     var x = by[k],

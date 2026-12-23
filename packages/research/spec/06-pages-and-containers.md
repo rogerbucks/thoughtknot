@@ -10,6 +10,7 @@ covers: "How pages show containers, view kinds, Kanban and the spatial view."
 - View kinds per container: board, table, list, indented list, graph, kanban, spatial (only those that fit the container kind).
 - A container shown on a publishable page is publishable, even if also shown on an internal page. Showing an internal page's container on a publishable page asks for confirmation.
 - **Kanban** shows .Plan rows by stage. Drag a card to another column (or use its arrow buttons) to change its stage; the toast has Undo. Columns fit their cards. A card cannot leave the board.
+- **Kanban rows and other columns.** See spec/62.
 - **Kanban order.** Cards show in the order stored on the container (`order`), as table rows do. Drag a card up or
   down, or use its up and down buttons, to change its place. Dropping it in another column also places it there. Each
   move is one change with Undo and never makes anything official.
