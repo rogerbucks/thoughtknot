@@ -13,4 +13,5 @@ back 2
 after the way back boardels a+b items - flag false | counts kept true
 again 2 boardels - items a+b flag true
 and once more changes nothing 0
+a cut-off way back is undone boardels - items a+b flag true | counts kept true
 no page errors

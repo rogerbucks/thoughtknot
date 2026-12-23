@@ -116,7 +116,9 @@ function oneRef(doc0, path) {
   if (!p) return doc0(path);
   var go = function (how, data) {
     var real = path;
-    if (p.k === 'els' && oneTo(p, how, data) === 'items') real = storePath('items', p.home) + '/' + p.id;
+    /* a path the move itself wrote (ONE.real) is kept as it is, also when a cut-off move is undone */
+    if (p.k === 'els' && !ONE.real[path] && oneTo(p, how, data) === 'items')
+      real = storePath('items', p.home) + '/' + p.id;
     var k = real === path ? p.k : 'items';
     if (how !== 'get') oneNote(p, k, how, data);
     return doc0(real);
@@ -134,24 +136,24 @@ function oneRef(doc0, path) {
       return go('delete').delete();
     },
     get: function (o) {
-      var r = go('get').get(o);
-      /* a note kept with the items is a board record to the app, so its items copy reads as missing. The move
-         itself reads its copies back as they are (ONE.real). */
-      if (p.k !== 'items' || ONE.real[path]) return r;
-      return r.then(function (sn) {
-        return sn && sn.exists && oneIsNote(sn.data()) && !oneHas(p.home, 'els', p.id) ? oneNone() : sn;
-      });
+      return go('get').get(o);
     },
   };
 }
-function oneNone() {
-  return {
-    exists: false,
-    data: function () {
-      return undefined;
-    },
-  };
-}
+/* The checks before a change (48b) compare the stored copies with what the app holds. A note kept with the items is a
+   board record to the app, so there its items copy counts as missing. Every other read, such as the recovery of a
+   cut-off change or a copy read back, sees the store as it is. ONE.real keeps a path as it is for these checks too. */
+var oneFresh0 = freshRead;
+freshRead = function () {
+  return oneFresh0.apply(this, arguments).then(function (got) {
+    Object.keys(got || {}).forEach(function (path) {
+      var p = oneParts(path);
+      if (p && p.k === 'items' && !ONE.real[path] && oneIsNote(got[path]) && !oneHas(p.home, 'els', p.id))
+        got[path] = null;
+    });
+    return got;
+  });
+};
 /* A whole-list read, not a listener, sees the lists as the app does. Notes kept with the items read as board records,
    and the items list leaves them out. */
 function oneList(db, path) {
@@ -225,3 +227,56 @@ startStores = function (db) {
   return oneStart0.apply(this, args);
 };
 if (window.__calls && window.__store) window.__one = { to: oneTo, has: oneHas, cfg: ONE };
+
+/* A cut-off change is checked and undone from its journal (48). The move's own steps carry phys. While that runs,
+   their paths are kept as written, so a half-done move is put back exactly, even after a reload. */
+function onePhys(ops, fn) {
+  var paths = [];
+  (ops || []).forEach(function (op) {
+    if (!op || !op.phys) return;
+    [op.set, op.upd, op.del, op.undo && (op.undo.set || op.undo.del)].forEach(function (x) {
+      if (x && !ONE.real[x]) {
+        ONE.real[x] = 1;
+        paths.push(x);
+      }
+    });
+  });
+  var done = function () {
+    paths.forEach(function (x) {
+      delete ONE.real[x];
+    });
+  };
+  var r;
+  try {
+    r = fn();
+  } catch (e) {
+    done();
+    throw e;
+  }
+  return Promise.resolve(r).then(
+    function (v) {
+      done();
+      return v;
+    },
+    function (e) {
+      done();
+      throw e;
+    },
+  );
+}
+var oneSaved0 = savedSteps;
+savedSteps = function (ops) {
+  var self = this,
+    args = arguments;
+  return onePhys(ops, function () {
+    return oneSaved0.apply(self, args);
+  });
+};
+var oneBack0 = rollbackOps;
+rollbackOps = function (ops) {
+  var self = this,
+    args = arguments;
+  return onePhys(ops, function () {
+    return oneBack0.apply(self, args);
+  });
+};
