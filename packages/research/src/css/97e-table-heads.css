@@ -1,6 +1,7 @@
 /* Table headers stay in sight while the rows scroll, and wrap to their column (spec/30, "Tables").
    A table that fits scrolls with the page, so its header stops under the top bar. A table wider than its place is a box
-   of its own (.wide, set by scrolls() in 10-view-helpers): the box is never taller than the screen, and the header stops at its top.
+   of its own: .wide, set by scrolls() in 10-view-helpers. The box is never taller than the screen.
+   Its header stops at the top of the box.
    --tk-headtop is how far down the header stops. --tk-zoom is the text size: a box measured by the screen divides by it. */
 body{--tk-zoom:1}
 body.ts-large{--tk-zoom:1.12}
