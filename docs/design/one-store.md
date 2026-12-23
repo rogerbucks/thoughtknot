@@ -50,6 +50,12 @@ A reverse step writes each `items` record with `type: 'note'` and no kind back t
 and clears `oneStore`. It runs as one journaled change with the same counts. The backup taken before the move stays
 for 30 days.
 
+## A move cut off halfway
+
+The move's own steps are marked `phys` in its journal. A cut-off move or way back is checked and undone from it (48).
+Its paths are then kept as written, so no check or undo is sent to the other copy. The checks before a
+change (48b) see a note's items copy as missing; every other read sees the store as it is.
+
 ## Hard cases
 
 | Case                             | What happens                                                                                 |

@@ -163,6 +163,43 @@ const fs = require('fs');
   );
   console.log('again', await p.evaluate(() => __onem.run('t1')), await where());
   console.log('and once more changes nothing', await p.evaluate(() => __onem.run('t1')));
+  // a way back cut off halfway, after a reload: note a went back, note b did not. Recovery puts it as it was.
+  await p.evaluate(() => {
+    const S = __store,
+      P = 'data/users/u1/rb/',
+      t = { ...S.topics.t1 },
+      a = { ...S.items.a },
+      b = { ...S.items.b },
+      flag = { oneStore: false, updatedAt: 777, rev: (t.rev || 0) + 1 },
+      shift = (id, o) => [
+        { set: P + 'boardels/' + id, data: o, undo: { del: P + 'boardels/' + id }, check: true, phys: 1 },
+        { del: P + 'items/' + id, undo: { set: P + 'items/' + id, data: o }, phys: 1 },
+      ];
+    S.journal = {
+      jback: { label: 'Keep notes apart from items again', parts: 1, state: 'running', at: 2 },
+      jback_0: {
+        job: 'jback',
+        n: 0,
+        ops: [{ upd: P + 'topics/t1', data: flag, undo: { set: P + 'topics/t1', data: t } }].concat(
+          shift('a', a),
+          shift('b', b),
+        ),
+      },
+    };
+    Object.assign(S.topics.t1, flag);
+    S.boardels.a = a;
+    delete S.items.a;
+    ['topics', 'boardels', 'items'].forEach(__emit);
+    return __rb.recover();
+  });
+  await p.waitForFunction(() => !(__store.journal && __store.journal.jback));
+  await settle(p);
+  console.log(
+    'a cut-off way back is undone',
+    await where(),
+    '| counts kept',
+    (await p.evaluate(() => __onem.counts('t1'))) === counts,
+  );
   console.log(errs.length ? 'errors: ' + errs.join(' | ') : 'no page errors');
   await b.close();
 })();
