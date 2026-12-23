@@ -80,7 +80,7 @@ function vtCrc(b){var c=0xffffffff;for(var i=0;i<b.length;i++)c=VT_CRC[(c^b[i])&
 function vtUtf8(s){return new TextEncoder().encode(s)}
 function vtZip(files){var parts=[],dir=[],off=0;
  var le=function(n,w){var a=[];for(var i=0;i<w;i++)a.push((n>>>(8*i))&255);return a};
- files.forEach(function(f){var nm=vtUtf8(f.path),dt=vtUtf8(f.text),crc=vtCrc(dt);
+ files.forEach(function(f){var nm=vtUtf8(f.path),dt=f.bytes||vtUtf8(f.text),crc=vtCrc(dt);
   var head=[].concat(le(0x04034b50,4),le(20,2),le(0x0800,2),le(0,2),le(0,2),le(0x21,2),le(crc,4),le(dt.length,4),le(dt.length,4),le(nm.length,2),le(0,2));
   parts.push(new Uint8Array(head),nm,dt);
   dir.push(new Uint8Array([].concat(le(0x02014b50,4),le(20,2),le(20,2),le(0x0800,2),le(0,2),le(0,2),le(0x21,2),le(crc,4),le(dt.length,4),le(dt.length,4),le(nm.length,2),le(0,2),le(0,2),le(0,2),le(0,2),le(0,4),le(off,4))),nm);

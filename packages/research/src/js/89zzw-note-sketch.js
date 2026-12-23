@@ -343,18 +343,11 @@ function skNew(id, high) {
       },
     ]);
   };
-  /* the Document view shows the drawing itself */
-  var note = docNote;
-  docNote = function (n) {
-    var el = note.apply(this, arguments),
-      words = el.querySelector('.tk-doctext');
-    (Array.isArray(n.body) ? n.body : []).forEach(function (b) {
-      if (b.t !== 'sketch' || !words) return;
-      var pic = skPic(b);
-      /* a drawing with a place on the note is no larger here than there */
-      if (b.on) pic.style.maxWidth = b.on.w + 'px';
-      words.append(pic);
-    });
-    return el;
+  /* Document and Slides show the drawing itself */
+  PRT_DRAW.sketch = function (b) {
+    var pic = skPic(b);
+    /* a drawing with a place on the note is no larger in Document than there */
+    if (b.on) pic.style.maxWidth = b.on.w + 'px';
+    return pic;
   };
 })();

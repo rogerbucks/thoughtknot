@@ -10,14 +10,25 @@ regView('document', {
   },
 });
 function docEdit(label, fn, id) {
-  return h('button', {
-    type: 'button',
-    class: 'btn small ghost tk-docedit',
-    text: 'Edit',
-    'aria-label': 'Edit ' + label,
-    'data-mv': id ? id + ':edit' : null,
-    onclick: fn,
-  });
+  return h(
+    'button',
+    {
+      type: 'button',
+      class: 'btn small ghost tk-docedit',
+      title: 'Edit',
+      'aria-label': 'Edit ' + label,
+      'data-mv': id ? id + ':edit' : null,
+      onclick: function () {
+        fn();
+      },
+    },
+    icon('edit', 16),
+  );
+}
+/* the left margin: the grip that drags, then Edit */
+function docLeft(edit, moves) {
+  var grip = moves && canChange(T) ? docGrip() : null;
+  return grip || edit ? h('div', { class: 'tk-docleft' }, grip, edit) : null;
 }
 /* takes a note or an item off the page, as Delete does on the canvas */
 function docOff(id, label, ctx) {
@@ -43,12 +54,12 @@ function docNote(n, at) {
   return h(
     'div',
     { class: 'tk-docel', 'data-id': n.id, 'data-g': at.g, tabindex: '-1' },
+    docLeft(canChange(T) ? docEdit('note ' + noteText(n), words.docType, n.id) : null, at.pg),
     h('div', { class: 'tk-doctext' }, words, prtOf(n, { live: true }), docPartEdit(n)),
     h(
       'div',
       { class: 'tk-docacts' },
       at.pg ? docMove(n.id, noteText(n), at) : null,
-      canChange(T) ? docEdit('note ' + noteText(n), words.docType, n.id) : null,
       edMore(n.id, 'boardels', noteText(n)),
       docOff(n.id, 'note ' + noteText(n), at.ctx),
     ),
@@ -59,6 +70,12 @@ function docItem(i, at) {
   return h(
     'div',
     { class: 'tk-docel', 'data-id': i.id, 'data-g': at.g, tabindex: '-1' },
+    docLeft(
+      docEdit(i.name, function () {
+        itemForm(i.kind, i);
+      }),
+      at.pg,
+    ),
     h(
       'div',
       { class: 'tk-doctext' },
@@ -68,15 +85,7 @@ function docItem(i, at) {
       prtOf(i, { live: true }),
       docPartEdit(i),
     ),
-    h(
-      'div',
-      { class: 'tk-docacts' },
-      docMove(i.id, i.name, at),
-      docEdit(i.name, function () {
-        itemForm(i.kind, i);
-      }),
-      docOff(i.id, i.name, at.ctx),
-    ),
+    h('div', { class: 'tk-docacts' }, docMove(i.id, i.name, at), docOff(i.id, i.name, at.ctx)),
   );
 }
 function docImage(m, at) {
@@ -90,6 +99,7 @@ function docImage(m, at) {
   return h(
     'figure',
     { class: 'tk-docel tk-docpic', 'data-id': m.id, 'data-g': at.g, tabindex: '-1' },
+    docLeft(null, at.pg),
     pic,
     h('figcaption', { text: imgLabel(m) }),
     h('div', { class: 'tk-docacts' }, docMove(m.id, imgLabel(m), at)),
@@ -100,10 +110,19 @@ function docEl(e, at) {
   if (e.kind) return docItem(e, at);
   return isImg(e) ? docImage(e, at) : docNote(e, at);
 }
+/* the pen strokes of a canvas that only the canvas shows: the strokes of a named drawing show with it (89zzo) */
+function docInkLeft(ctx) {
+  return inksIn(ctx).filter(function (e) {
+    return !(e.ig && itemById(e.ig));
+  }).length;
+}
+function docInkLine(n) {
+  return h('p', { class: 'small mute', text: nOf(n, 'pen stroke is', 'pen strokes are') + ' on the canvas only.' });
+}
 /* a canvas as prose: what sits in no group first, then each group under its own heading */
 function docCanvas(pg, c) {
   var D = ordCanvas(pg, c),
-    ink = inksIn(D.ctx).length,
+    ink = docInkLeft(D.ctx),
     box = h('div', { class: 'tk-docsec', 'data-cid': c.id });
   D.blocks.forEach(function (b, i) {
     var gid = b.g ? b.g.id : '';
@@ -117,10 +136,7 @@ function docCanvas(pg, c) {
     });
   });
   if (!D.size) box.append(h('p', { class: 'empty', text: 'Nothing here yet.' }));
-  if (ink)
-    box.append(
-      h('p', { class: 'small mute', text: nOf(ink, 'pen stroke is', 'pen strokes are') + ' on the canvas only.' }),
-    );
+  if (ink) box.append(docInkLine(ink));
   return box;
 }
 function docView(pg) {

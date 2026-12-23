@@ -13,7 +13,7 @@ var OC_FONT=(function(){var e=document.getElementById('doc-font');try{return (e&
 var OC_NS_W='http://schemas.openxmlformats.org/wordprocessingml/2006/main',OC_REL='http://schemas.openxmlformats.org/officeDocument/2006/relationships',OC_PKG='http://schemas.openxmlformats.org/package/2006/relationships';
 var OC_XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 function ocRels(list){return OC_XML+'<Relationships xmlns="'+OC_PKG+'">'+list.map(function(r,i){return '<Relationship Id="rId'+(i+1)+'" Type="'+(/^http/.test(r[0])?r[0]:OC_REL+'/'+r[0])+'" Target="'+r[1]+'"/>'}).join('')+'</Relationships>'}
-function ocTypes(over){return OC_XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+
+function ocTypes(over){return OC_XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>'+
  over.map(function(o){return '<Override PartName="'+o[0]+'" ContentType="'+o[1]+'"/>'}).join('')+'</Types>'}
 function ocCore(title){return OC_XML+'<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+ocX(title)+'</dc:title><dc:creator>ThoughtKnot</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+ocIso()+'</dcterms:created></cp:coreProperties>'}
 var OC_CORE_T=['/docProps/core.xml','application/vnd.openxmlformats-package.core-properties+xml'];
@@ -57,10 +57,10 @@ function toPptx(B,title){var P='http://schemas.openxmlformats.org/presentationml
  var run=function(t,sz,b){return '<a:r><a:rPr lang="en-GB" sz="'+sz+'"'+(b?' b="1"':'')+' dirty="0"/><a:t>'+ocX(t)+'</a:t></a:r>'};
  var box=function(id,name,x,y,cx,cy,paras,anchor){return '<p:sp><p:nvSpPr><p:cNvPr id="'+id+'" name="'+name+'"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="'+x+'" y="'+y+'"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>'+
   '<p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="'+(anchor||'t')+'"><a:normAutofit/></a:bodyPr><a:lstStyle/>'+paras+'</p:txBody></p:sp>'};
- var slides=ocSlides(B,title).map(function(s){var sh;
+ var deck=ocSlides(B,title),slides=deck.map(function(s){var sh,pics=ocPicked(s),beside=pics.length&&s.lines.length;
   if(s.kind==='title')sh=box(2,'Title',838200,2286000,10515600,1371600,'<a:p>'+run(s.title,4000,true)+'</a:p>','b')+box(3,'Subtitle',838200,3810000,10515600,1600200,s.lines.map(function(l){return '<a:p>'+run(l,1800)+'</a:p>'}).join('')||'<a:p><a:endParaRPr lang="en-GB"/></a:p>');
   else{var total=s.lines.join('').length,sz=total>450||s.lines.length>6?1600:2000;
-   sh=box(2,'Title',838200,457200,10515600,914400,'<a:p>'+run(s.title,3200,true)+'</a:p>','b')+box(3,'Content',838200,1600200,10515600,4572000,s.lines.map(function(l){return '<a:p><a:pPr marL="285750" indent="-285750"><a:spcBef><a:spcPts val="600"/></a:spcBef><a:buFont typeface="Arial"/><a:buChar char="\u2022"/></a:pPr>'+run(l,sz)+'</a:p>'}).join('')||'<a:p><a:endParaRPr lang="en-GB"/></a:p>')}
+   sh=box(2,'Title',838200,457200,10515600,914400,'<a:p>'+run(s.title,3200,true)+'</a:p>','b')+(pics.length&&!s.lines.length?'':box(3,'Content',838200,1600200,beside?5638800:10515600,4572000,s.lines.map(function(l){return '<a:p><a:pPr marL="285750" indent="-285750"><a:spcBef><a:spcPts val="600"/></a:spcBef><a:buFont typeface="Arial"/><a:buChar char="\u2022"/></a:pPr>'+run(l,sz)+'</a:p>'}).join('')||'<a:p><a:endParaRPr lang="en-GB"/></a:p>'))+ocPicXml(pics,beside)}
   return OC_XML+'<p:sld'+NS+'><p:cSld><p:spTree>'+grp+sh+'</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'});
  if(!slides.length)throw new Error('Nothing to put on slides here.');
  var clr=function(n,v){return '<a:'+n+'><a:srgbClr val="'+v+'"/></a:'+n+'>'},x3=function(t){return t+t+t};
@@ -80,7 +80,8 @@ function toPptx(B,title){var P='http://schemas.openxmlformats.org/presentationml
   {path:'ppt/slideMasters/slideMaster1.xml',text:master},{path:'ppt/slideMasters/_rels/slideMaster1.xml.rels',text:ocRels([['slideLayout','../slideLayouts/slideLayout1.xml'],['theme','../theme/theme1.xml']])},
   {path:'ppt/slideLayouts/slideLayout1.xml',text:layout},{path:'ppt/slideLayouts/_rels/slideLayout1.xml.rels',text:ocRels([['slideMaster','../slideMasters/slideMaster1.xml']])},
   {path:'ppt/theme/theme1.xml',text:theme},{path:'docProps/core.xml',text:ocCore(title)}];
- slides.forEach(function(s,i){files.push({path:'ppt/slides/slide'+(i+1)+'.xml',text:s},{path:'ppt/slides/_rels/slide'+(i+1)+'.xml.rels',text:ocRels([['slideLayout','../slideLayouts/slideLayout1.xml']])})});
+ slides.forEach(function(s,i){files.push({path:'ppt/slides/slide'+(i+1)+'.xml',text:s},{path:'ppt/slides/_rels/slide'+(i+1)+'.xml.rels',text:ocRels([['slideLayout','../slideLayouts/slideLayout1.xml']].concat(ocPicked(deck[i]).map(function(p,k){return ['image','../media/'+ocPicFile(i,k,p)]})))});
+  ocPicked(deck[i]).forEach(function(p,k){files.push({path:'ppt/media/'+ocPicFile(i,k,p),bytes:p.file.bytes})})});
  return vtZip(files)}
 /* ---------- PDF (ISO 32000-1) with the built-in Helvetica fonts, A4. */
 /* Helvetica and Helvetica-Bold widths for characters 32 to 126, in thousandths of the font size (Adobe's metrics). */

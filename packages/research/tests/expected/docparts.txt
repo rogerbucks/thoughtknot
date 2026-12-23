@@ -7,6 +7,7 @@ table rows 31 row headers 31
 last row Totals Total 300
 a step ticked in place true
 opens the table true
+a text piece typed in place Three contracts end next year. All of them.
 Slide 1: Provider review rows 10 headers 1 over the edge false
 Slide 2: Provider review (continued) rows 11 headers 1 over the edge false
 Slide 3: Provider review (continued) rows 10 headers 1 over the edge false
