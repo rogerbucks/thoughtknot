@@ -123,8 +123,15 @@ the next slide at once.
 A page saved as Slides (.pptx) has a title slide and then these same slides, always in the wide shape. The citations
 and the references follow as before ([33](33-citations-and-documents.md)). What may not leave the app is taken out first.
 
+- **It looks as on the screen**: the places, the layout, the theme's colours and the links of a map. A picture that fills a
+  side is cut the same way.
+- **Each thing is a box of its own**, and so is each point of a list, a table and a link. All of it can be moved and
+  changed there.
 - Each picture, sketch and drawing is a picture of its own in the file, so it can be moved or resized there.
-- Pictures stand in a column beside the words. A slide with only pictures shows them in rows.
+- **Motion** becomes PowerPoint's own effects, in the same order. **Glide** becomes Morph. A version without Morph shows a
+  fade.
+- The letters are ones an office computer has: Arial, Georgia, Verdana or Arial Black. So a line can break elsewhere.
+- "Run by itself" is not in the file. PowerPoint has its own way to do that.
 - A picture carries its description for a screen reader.
 - A picture that cannot be read stays as its name. One linked from a website is not read until you allow that site.
 
@@ -138,7 +145,6 @@ and the references follow as before ([33](33-citations-and-documents.md)). What 
 
 ## Not built yet
 
-- The places, layouts, themes and motion in the PowerPoint file. It has the same slides, in the usual layout.
 - Your own colours and letters as a theme.
 - Moving something to a slide out of the reading order.
 - A shorter version of a long text, as a derived note.

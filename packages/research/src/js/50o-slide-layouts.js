@@ -278,6 +278,8 @@ function sllLine(a, b, label, on) {
     },
     mid = p((from + to) / 2),
     steep = Math.abs(dy) > Math.abs(dx);
+  /* where it is, heads and all, for the PowerPoint file (50t) */
+  g.sllAt = { a: p(from - (on.from ? 16 : 0)), b: p(to + (on.to ? 16 : 0)), from: on.from, to: on.to };
   g.append(s('path', { class: 'ln', d: 'M' + p(from) + 'L' + p(to) }));
   if (on.to) g.append(head(to, 1));
   if (on.from) g.append(head(from, -1));

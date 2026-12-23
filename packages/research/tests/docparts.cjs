@@ -157,7 +157,7 @@ const fs = require('fs');
     has(
       await p.evaluate(async () => {
         const r = await __office.file({ kind: 'page', id: 'p1' }, 'pptx');
-        return new TextDecoder().decode(new Uint8Array(r.bytes));
+        return new TextDecoder().decode(new Uint8Array(r.bytes)).replace(/<[^>]+>/g, '');
       }),
     ),
   );
