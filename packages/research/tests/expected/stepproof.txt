@@ -1,0 +1,20 @@
+nothing done m1: 0 of 3 done | a: no mark | b: no mark | c: no mark | n1: no mark
+first Contracts register (CR) (Document. Both mention contracts)
+listed 8 2 likely matches first, of 8 things here
+typed june When do contracts end? (Finding)
+no match Nothing matches. Try fewer letters or another word.
+picked Contracts register (CR); When do contracts end?
+step 1 Contracts register (CR); When do contracts end?
+taken off When do contracts end?
+undone item:d1,question:q1
+nothing named refused: Give the evidence that shows this step is done.
+unknown refused: Nothing here is called "Moon tables". Name an item, a source or a note id.
+by address recorded as done, not checked
+step 2 Tide tables
+claude reads [["Contracts register (CR)","When do contracts end?"],["Tide tables"],[]]
+renamed Register of contracts (CR); When do contracts end?
+deleted A deleted item; When do contracts end?
+page m1: 2 of 3 done | a: ✓ Confirmed | b: Done, not confirmed | c: no mark | n1: no mark
+says why Check the tides · not checked · Done, not confirmed. Its step in Harbour framework is done. No person confirmed it yet.
+other page m1: no mark | a: no mark | b: no mark | c: no mark | n1: no mark
+errors 0
