@@ -1,0 +1,5 @@
+- an arrow drawn on one board shows on another board that holds both of its notes
+- it hides on a board that holds only one of them
+- the shared check says whether one end shows on a board
+- each board's export holds the arrow only where both notes are
+- no page errors.
