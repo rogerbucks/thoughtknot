@@ -49,6 +49,7 @@ function oneShiftOps(list, from, to) {
     var a = storePath(from, o._home) + '/' + o.id,
       b = storePath(to, o._home) + '/' + o.id,
       d = bare(o);
+    ONE.real[b] = 1;
     ops.push({ set: b, data: d, undo: { del: b }, check: true });
     ops.push({ del: a, undo: { set: a, data: d } });
   });
@@ -138,10 +139,12 @@ function oneApply(tid, back) {
   return runOps(ops, back ? 'Keep notes apart from items again' : 'Keep notes with items').then(
     function () {
       if (typeof CVU !== 'undefined') CVU.off = off;
+      ONE.real = {};
       return shifts / 2;
     },
     function (e) {
       if (typeof CVU !== 'undefined') CVU.off = off;
+      ONE.real = {};
       throw e;
     },
   );

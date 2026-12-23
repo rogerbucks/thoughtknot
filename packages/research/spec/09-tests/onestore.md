@@ -3,4 +3,5 @@
 - giving a moved note a kind keeps one record, and its Undo makes it a note again
 - the way back returns every note to the board records with the same counts
 - the move runs again after the way back, and once more changes nothing
+- a change of many notes at once finds a clash with another window, as for any record
 - no page errors.

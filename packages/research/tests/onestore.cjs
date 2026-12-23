@@ -102,6 +102,55 @@ const fs = require('fs');
   await settle(p);
   console.log('its Undo', await where());
 
+  // a change of many notes at once reads the lists as the app sees them, so a clash with another window is found
+  await p.evaluate(async () => {
+    for (let i = 0; i < 22; i++)
+      await __gw.gw.put('boardels', 'm' + i, {
+        topic: 't1',
+        type: 'note',
+        container: 'main',
+        text: 'Many ' + i,
+        x: 40 * i,
+        y: 500,
+      });
+  });
+  await p.waitForFunction(() => Object.keys(__store.items).filter((k) => /^m\d/.test(k)).length === 22);
+  await settle(p);
+  // another window has just changed one of them, and this window has not heard yet
+  await p.evaluate(() => {
+    window.__seen = JSON.parse(JSON.stringify(__store.items));
+    const m = __store.items.m3;
+    __store.items.m3 = { ...m, color: 'red', rev: (m.rev || 0) + 5, updatedAt: Date.now() + 1000 };
+  });
+  const many = await p.evaluate(() => {
+    const base = 'data/users/u1/rb/boardels/';
+    return __gw.gw
+      .run(
+        Object.keys(__store.items)
+          .filter((k) => /^m\d/.test(k))
+          .map((k) => ({ upd: base + k, data: { color: 'blue' }, undo: { set: base + k, data: __seen[k] } })),
+        'Colour many notes',
+      )
+      .then(
+        () => 'saved',
+        (e) => 'refused: ' + e.message,
+      );
+  });
+  await settle(p);
+  console.log(
+    'many notes at once, one changed elsewhere',
+    many,
+    '· that one is',
+    await p.evaluate(() => __store.items.m3.color),
+    '|',
+    await where().then((w) => w.replace(/\+m\d+/g, '').replace(/m\d+\+?/g, '')),
+  );
+  await p.evaluate(async () => {
+    for (let i = 0; i < 22; i++) await __gw.gw.del('boardels', 'm' + i);
+  });
+  await p.waitForFunction(() => !Object.keys(__store.items).some((k) => /^m\d/.test(k)));
+  await settle(p);
+
   // the way back, then the move again
   const counts = await p.evaluate(() => __onem.counts('t1'));
   console.log('back', await p.evaluate(() => __onem.run('t1', true)));
