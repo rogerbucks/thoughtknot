@@ -8,9 +8,10 @@ desktop right below it: "Open very early in the morning, near the old station" w
 desktop more words push it down: true
 desktop rubbed through the middle of the line: "Open very early in the morning, near the old station, and stay open until the last train" with 2+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 3
 desktop one Undo: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 3
+desktop two quick rubs, pieces more: 2
 desktop dragged, the ink goes with its note: true
-desktop a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
-desktop a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
+desktop a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+2 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
+desktop a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+2 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
 desktop its menu: Edit, Note colour, Convert, Link, Comment, Tags, Ask Claude, Details, Delete, More actions
 desktop converted, it is the same note with words: ["Ask Alex",null]
 desktop errors none
@@ -24,8 +25,9 @@ phone right below it: "Open very early in the morning, near the old station" wit
 phone more words push it down: true
 phone rubbed through the middle of the line: "Open very early in the morning, near the old station, and stay open until the last train" with 2+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 3
 phone one Undo: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 3
-phone a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
-phone a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+1 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
+phone two quick rubs, pieces more: 2
+phone a line between two notes: "Open very early in the morning, near the old station, and stay open until the last train" with 1+2 strokes, "Sell loose tea", no words with 1 strokes; loose ink 4
+phone a ring round a note: "Open very early in the morning, near the old station, and stay open until the last train" with 1+2 strokes, "Sell loose tea", no words with 1 strokes; loose ink 5
 phone its menu: Edit, Note colour, Convert, Link, Delete, More actions
 phone converted, it is the same note with words: ["Ask Alex",null]
 phone errors none

@@ -9,10 +9,10 @@
       return l.map((b) => b.s.length + ' strokes: ' + b.s.map(say).join(', ')).join(' | ') || 'no sketch';
     }, id);
   const draw = async (p, pts, quick) => {
-    const r = await p.evaluate(() =>
-      document.querySelector('#tkNotePieces svg.tk-sk').getBoundingClientRect().toJSON(),
-    );
-    const at = pts.map(([x, y]) => [r.x + x * r.width, r.y + y * r.height]);
+    const r = await p.evaluate(() => document.querySelector('#tkNote .tk-facepad').getBoundingClientRect().toJSON());
+    /* the room grows with the drawing, so heights are parts of how high it was at first */
+    p.high = p.high || r.height;
+    const at = pts.map(([x, y]) => [r.x + x * r.width, r.y + y * p.high]);
     await p.mouse.move(...at[0]);
     await p.mouse.down();
     for (const q of at.slice(1)) await p.mouse.move(...q, { steps: 4 });
@@ -20,7 +20,7 @@
     if (!quick) await settle(p);
   };
   const press = async (p, name) => {
-    await p.click(`#tkNotePieces .tk-skbar >> role=button[name="${name}"]`);
+    await p.click(`#tkNote .tk-skbar >> role=button[name="${name}"]`);
     await settle(p);
   };
 
@@ -70,7 +70,7 @@
     [0.25, 0.9],
   ]);
   console.log('rubbed in the middle:', await sketch(p));
-  await press(p, 'Undo in this sketch');
+  await press(p, 'Undo the last stroke');
   console.log('undone:', await sketch(p));
 
   // ---------- someone else draws meanwhile ----------
@@ -89,7 +89,7 @@
     [0.9, 0.7],
   ]);
   console.log('with one from someone else:', await sketch(p));
-  await press(p, 'Undo in this sketch');
+  await press(p, 'Undo the last stroke');
   const has = () => p.evaluate(() => JSON.stringify(__store.boardels.a.body).includes('theirs'));
   console.log('Undo keeps theirs:', await sketch(p), await has());
 
@@ -105,10 +105,10 @@
   await settle(p);
   console.log('timed:', await sketch(p));
   await press(p, 'Done');
-  console.log('put away:', await p.$$eval('.tk-skbar button', (x) => x.map((e) => e.textContent).join()));
+  console.log('put away:', !(await p.isVisible('#tkNote .tk-skbar')));
 
   // ---------- the replay, and what Claude reads ----------
-  const later = () => p.locator('#tkNotePieces path.ink.tk-tllater').count();
+  const later = () => p.locator('#tkFace path.ink.tk-tllater').count();
   await p.click('#tkPzPlay');
   await p.waitForSelector('#tkPzReplay:not([hidden])');
   console.log('replay starts with strokes still to come:', (await later()) > 0);
@@ -148,8 +148,8 @@
   await m.p.tap('#tkPzSketch');
   await settle(m.p);
   const cdp = await m.ctx.newCDPSession(m.p);
-  await m.p.locator('#tkNotePieces svg.tk-sk').scrollIntoViewIfNeeded();
-  const r = await m.p.locator('#tkNotePieces svg.tk-sk').boundingBox();
+  await m.p.locator('#tkNote .tk-facepad').scrollIntoViewIfNeeded();
+  const r = await m.p.locator('#tkNote .tk-facepad').boundingBox();
   const send = (type, q) =>
     cdp.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [{ x: q[0], y: q[1] }] : [] });
   await send('touchStart', [r.x + 40, r.y + 40]);
@@ -158,10 +158,10 @@
   await settle(m.p);
   console.log('phone:', await sketch(m.p));
   const wide = await fits(m.p);
-  await m.p.click('#tkNotePieces .tk-skbar >> role=button[name="Done"]');
+  await m.p.click('#tkNote .tk-skbar >> role=button[name="Done"]');
   await settle(m.p);
-  console.log('put away:', await m.p.$$eval('.tk-skbar button', (x) => x.map((e) => e.textContent).join()));
-  const free = await m.p.$eval('#tkNotePieces svg.tk-sk', (e) => getComputedStyle(e).touchAction);
+  console.log('put away:', !(await m.p.isVisible('#tkNote .tk-skbar')));
+  const free = await m.p.$eval('#tkFace svg.tk-sk', (e) => getComputedStyle(e).touchAction);
   console.log('fits:', wide, 'a finger scrolls again:', free !== 'none');
   console.log('errors', errs.length ? errs.join(' | ') : 'none');
   await b.close();

@@ -1,5 +1,5 @@
-/* A new note opens in the editor (spec/47). The cursor is in the words. An empty sketch under them is ready for a pen
-   or a finger. It is the note's details, set out for a start. What is empty is never saved. */
+/* A new note opens in the editor (spec/47). The cursor is in the words. The room under them is ready for a pen or a
+   finger. It is the note's details, set out for a start. What is empty is never saved. */
 function nnOpen(id, c) {
   openNoteAt(id);
   if (!npOn() || NP.id !== id) return;
@@ -18,7 +18,7 @@ function nnOpen(id, c) {
   bar.addEventListener('mousedown', function (e) {
     e.preventDefault();
   });
-  NP.words.el.before(bar);
+  (FC ? FC.el : NP.words.el).before(bar);
   /* what the panel says goes below, so nothing moves under a pen */
   PZ.el.after(document.getElementById('tkNoteSay'));
   /* drawing leaves the words: they are saved, and a phone puts its keyboard away */
@@ -26,9 +26,7 @@ function nnOpen(id, c) {
     if (e.target.closest('svg.tk-sk') && NP.words) NP.words.R.ed.blur();
   });
   if (SK.tool === 'eraser') SK.tool = 'pen';
-  skNew(id, uiPhone() ? 0.7 : 0.6);
-  /* the pad was here before anything else, so its moment is that of its first stroke */
-  PZ.draft.first = true;
+  fcFresh(uiPhone() ? 0.7 : 0.6);
   NP.words.el.addEventListener('input', nnBlank);
   nnBlank();
   dlg.querySelector('.dbox').scrollTop = 0;

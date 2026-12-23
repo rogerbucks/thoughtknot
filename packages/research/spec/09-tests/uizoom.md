@@ -1,0 +1,6 @@
+- Alt with +, − and 0 changes the size of the rail, bars, menus and windows, and a note on the canvas keeps its size
+- The + key without Alt still zooms only the canvas
+- A note dragged at 125% lands exactly under the pointer
+- The note menu, the view gallery and the command list open in their places, whole on the screen
+- It stops at the largest step that fits, steps down in a narrow window and comes back in a wide one
+- Settings and the phone menu show the size and change it, and it lasts after a reload
