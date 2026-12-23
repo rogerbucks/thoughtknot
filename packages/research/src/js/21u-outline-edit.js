@@ -230,11 +230,11 @@ function olSection(pg, p, i, list) {
 outlineOf = function (pg, depth, i, list) {
   if (!depth) OL.root = pg.id;
   var parts = pageParts(pg),
-    subs = depth < 6 ? kidsOf(pg.id) : [];
+    subs = depth < 50 ? kidsOf(pg.id) : [];
   return olBranch(
-    { k: 'page', id: pg.id, pid: pg.id, name: pg.name, top: !depth, i: i, list: list },
+    { k: 'page', id: pg.id, pid: pg.id, name: pg.name, top: !depth, all: !!pg.all, i: i, list: list },
     {
-      words: h(depth ? 'b' : 'strong', null, olName('pages', pg.id, 'name', 'Page name', pg.name)),
+      words: h(depth ? 'b' : 'strong', null, pg.all ? pg.name : olName('pages', pg.id, 'name', 'Page name', pg.name)),
       count: parts.length + subs.length,
       kids: function () {
         return parts

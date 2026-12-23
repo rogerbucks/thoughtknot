@@ -78,17 +78,18 @@ function olDropSec(n, d, y, b) {
     y: up ? b.top : b.bottom,
   };
 }
+/* The root of a list of every page (`all`) is not a page: a drop on it makes a page a top-level one. */
 function olDropPage(n, d, y, r, b) {
   var part = (y - r.top) / r.height,
     parent = (pageById(d.id) || {}).parent || '';
-  if (d.top || (part > 0.3 && part < 0.7)) return { m: olPageTo(n, d.id, 1e6, d), box: true };
+  if (d.top || (part > 0.3 && part < 0.7)) return { m: olPageTo(n, d.all ? '' : d.id, 1e6, d), box: true };
   var i = navSibs(T.id, parent, n.id).indexOf(pageById(d.id));
   return { m: olPageTo(n, parent, i + (part < 0.5 ? 0 : 1)), y: part < 0.5 ? r.top : b.bottom };
 }
 /* can a line of this sort be dropped on that one at all? */
 function olTakes(n, d) {
   if (n.k === 'page') return d.k === 'page';
-  if (n.k === 'sec') return d.k === 'sec' || (d.k === 'page' && d.pid !== n.pid);
+  if (n.k === 'sec') return d.k === 'sec' || (d.k === 'page' && !d.all && d.pid !== n.pid);
   if (n.k === 'group') return d.board && (d.k === 'group' || d.k === 'sec');
   if (!n.board) return d.k === 'el' && d.cid === n.cid && d.pid === n.pid;
   return !!d.board;
