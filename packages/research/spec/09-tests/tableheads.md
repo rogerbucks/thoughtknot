@@ -1,4 +1,4 @@
 - In every view with a table, on a computer and a phone, the header is still on the screen when the last row is reached
-- That covers the rules, master data, Live lists, a table section, the comparison grid, the decision table, Document and the table editor
+- That covers the rules, master data, Live lists, a list over a table, its summary, a table section, the comparison grid, the decision table, Document and the table editor
 - A table straight in a window keeps its header at the window's top edge
 - A long column name wraps and is not cut off

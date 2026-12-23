@@ -60,7 +60,10 @@ const fs = require('fs');
         at: i,
         cells: { c0: 'Provider ' + i, c1: '2026', c2: 'yes' },
       };
-    ['items', 'containers', 'pages', 'boardels'].forEach((c) => __emit(c));
+    // a list over that table, and its summary (spec/55)
+    const list = { topic: 't1', scope: 'ws', fromTable: 'tab', where: [], show: cols.map((c) => ({ col: c.id })) };
+    S.livelists = { ll1: { ...list, name: 'All providers' } };
+    ['items', 'containers', 'pages', 'boardels', 'livelists'].forEach((c) => __emit(c));
   };
   // scrolls to the last row, then asks what is on the screen where the header should be
   const look = (sel) => {
@@ -75,7 +78,7 @@ const fs = require('fs');
       seen = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2),
       far = last.getBoundingClientRect().top - r.top;
     return (
-      (seen === th ? 'header in sight' : 'header NOT in sight') +
+      (th.contains(seen) ? 'header in sight' : 'header NOT in sight') +
       (far > 200 ? ', rows scrolled' : ', rows did not scroll') +
       (t.closest('.wide') ? ', in a box of its own' : '')
     );
@@ -111,6 +114,12 @@ const fs = require('fs');
     await say('master data', '#view table');
     await open('lists');
     await say('live list', '#view table');
+    await p.click('#lllist a:text-is("All providers")');
+    await say('list over a table', '#view table.tlList');
+    await p.click('#tlsum');
+    await p.selectOption('#tlsum-down', { label: 'Provider' });
+    await p.waitForFunction(() => document.querySelectorAll('.tlSum tbody tr').length > 40);
+    await say('summary', '#view table.tlSum');
     await open('pages-tt1-pp2');
     await say('table section', '.tview table');
     await open('pages-tt1-pp3');

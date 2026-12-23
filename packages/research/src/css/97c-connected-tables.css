@@ -18,7 +18,7 @@
 .tlWays,.tlReads,.tlCrumb{flex-wrap:wrap;align-items:center;gap:6px}.tlReads{display:flex}
 .tlHowS{display:inline-flex;flex-wrap:wrap;border:1px solid var(--tk-border);border-radius:10px;padding:2px}
 .tlGap{color:var(--tk-mute);font-style:italic}.tlVal{padding:4px 6px;display:inline-block}
-.tlList thead th{white-space:nowrap}.tlDrop{border:0;background:none;color:var(--tk-mute);font:inherit;min-width:26px;min-height:28px;cursor:pointer}
+.tlDrop{border:0;background:none;color:var(--tk-mute);font:inherit;min-width:26px;min-height:28px;cursor:pointer}
 .tlList tfoot :is(td,th){font-weight:600;border-top:2px solid var(--tk-border);padding:6px 8px;text-align:start}
 .tlSumV{border:0;background:none;color:var(--tk-ink);font:inherit;min-height:32px;min-width:44px;width:100%;padding:4px 8px;text-align:end;cursor:pointer;font-variant-numeric:tabular-nums}
 .tlSumV.open{text-decoration:underline dotted;text-underline-offset:4px}.tlSumV[aria-expanded=true]{background:var(--tk-sunken);outline:2px solid var(--tk-accent);outline-offset:-2px}
