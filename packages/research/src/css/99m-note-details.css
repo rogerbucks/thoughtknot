@@ -11,7 +11,7 @@
 .tk-npmenu .tk-btn{justify-content:flex-start}
 /* the formatting buttons come with the cursor, so the words are what shows first */
 .tk-npwords .rich-bar{display:none}
-.tk-npwords:focus-within .rich-bar{display:flex}
+.tk-npwords:focus-within .rich-bar,.tk-npheld .rich-bar{display:flex}
 .tk-npwords .rich-dlg .inl.rich{font-size:var(--tk-t3);min-height:88px;padding:var(--tk-s1)}
 body.tk-phone .tk-npwords .rich-bar button{min-width:36px;height:36px}
 .tk-npparts,.tk-nppart{display:flex;flex-direction:column;gap:var(--tk-s2)}

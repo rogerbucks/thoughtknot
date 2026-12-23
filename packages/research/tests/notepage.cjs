@@ -203,6 +203,63 @@ const fs = require('fs');
   await p.evaluate(SEED);
   await p.waitForFunction(() => Object.keys(__store.pages).length === 1);
 
+  // a kind, picked in the details: the same note, with its pieces, tags, links and page
+  await p.evaluate(() => {
+    __store.boardels.a = Object.assign({}, __store.boardels.a, { tags: ['tea'], rev: 3 });
+    __emit('boardels');
+    location.hash = '#pages-tt1-pp1';
+  });
+  await p.waitForSelector('#view svg.board .drag[data-id="a"]');
+  await settle(p);
+  await press(p, '#view .drag[data-id="a"] rect', AT);
+  await press(p, MENU);
+  await onPage(p, 'Tea shop plan');
+  await press(p, '#tkUp');
+  await onPage(p, 'Ideas');
+  await select(p, 'a');
+  await press(p, '#tkElMenu [aria-label="Edit"]');
+  console.log(
+    'kinds',
+    JSON.stringify(await p.$$eval('#tkNoteParts [data-part="kind"] button', (l) => l.map((x) => x.textContent))),
+  );
+  await p.click('#tkNoteParts [data-k="kind.term"]');
+  await p.waitForFunction(() => __store.items.a);
+  await settle(p);
+  console.log(
+    'given a kind',
+    await p.evaluate(() => {
+      const i = __store.items.a;
+      return JSON.stringify([
+        i.name,
+        i.kind,
+        i.status,
+        i.tags,
+        !!i.body.find((x) => x.id === 'bx1'),
+        __ntp.page('a').name,
+      ]);
+    }),
+    '| link kept',
+    await p.isVisible('#view text:has-text("needs")'),
+    '| its page',
+    await p.textContent('#view .drag[data-id="a"] .tk-ntsign text'),
+  );
+  await press(p, '#toast button:has-text("Undo")');
+  await p.waitForFunction(() => __store.boardels.a && !__store.items.a);
+  console.log('and back', await p.evaluate(() => __store.boardels.a.text));
+  await p.evaluate(SEED);
+  await p.waitForFunction(() => Object.keys(__store.pages).length === 1);
+  await p.evaluate(() => __ol.setMode('p1', 'document'));
+  await p.waitForSelector('#view .tk-docel[data-id="a"]');
+  await settle(p);
+  console.log(
+    'Document shows each piece',
+    await p.$eval('#view .tk-docel[data-id="a"]', (e) =>
+      ['Ask the baker first', 'Three tables outside'].map((w) => e.textContent.split(w).length - 1),
+    ),
+  );
+  await p.evaluate(() => __ol.setMode('p1', 'whiteboard'));
+  await settle(p);
+
   // from the details of a new note, before it is saved
   await p.evaluate(() => (location.hash = '#pages-tt1-pp1'));
   await p.waitForSelector('#view svg.board .drag[data-id="a"]');

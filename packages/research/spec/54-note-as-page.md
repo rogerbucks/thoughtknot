@@ -1,10 +1,18 @@
 ---
-covers: "A note that opens as a page: what moves to its canvas, how it shows elsewhere, its name, Undo and deleting."
+covers: "A note that grows: its kind, and opening it as a page. What moves to its canvas, how it shows elsewhere, its name, Undo and deleting."
 ---
 
-# 54. A note opens as a page
+# 54. A note that grows
 
-A note can grow. When it holds too much for a card, **Open as page** gives it a canvas of its own. It is still the same
+## A kind
+
+- **Kind** is the first part of a note's details, with one button for each kind of the workspace. None is pressed on a plain note.
+- **It stays the same note.** Its place, links, comments, tags, pieces and page go along. Its first line becomes its name, and the kind's fields come before its pieces.
+- It starts as not checked. Only a person's Confirm makes it official. One Undo makes it a plain note again.
+
+## A page
+
+When a note holds too much for a card, **Open as page** gives it a canvas of its own. It is still the same
 note. Nothing is converted, and nothing is kept twice.
 
 ```mermaid

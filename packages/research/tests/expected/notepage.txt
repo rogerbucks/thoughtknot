@@ -11,6 +11,10 @@ the note follows the page Tea house plan
 one Undo takes it all back 3 on canvases, 1 pages true
 Undo after an edit "\"Sell green tea.\" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone." 7 on canvases, 2 pages
 a copied page [ 'Tea shop plan of the note', 'Tea shop plan of its copy' ]
+kinds ["None","Documents and standards","Frameworks and sources","Terms"]
+given a kind ["Tea shop plan","term","not checked",["tea"],true,"Tea shop plan"] | link kept true | its page Page · 4
+and back Tea shop plan
+Document shows each piece [ 1, 1 ]
 an empty one waits: Type or draw something first. | 3 on canvases, 1 pages
 from a new note ["Two from the coast"] 5 on canvases, 2 pages
 details Two from the coast | Open page | pieces hidden true

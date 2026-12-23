@@ -81,6 +81,9 @@ function elmKindOps(noteId, kind) {
     },
     spot = { topic: n.topic, item: n.id, container: cid, x: n.x || 0, y: n.y || 0, by: 'you' };
   if (n.w) spot.w = n.w;
+  /* tags and pieces go along. The pieces come after the fields of the kind. */
+  if (tagsField(n).length) item.tags = tagsField(n);
+  if (Array.isArray(n.body) && n.body.length) item.body = cardDefault(item).concat(n.body);
   return dropOps([{ k: 'els', o: n }]).concat([
     opNew('items', n.topic, n.id, item),
     opNew('layout', n.topic, n.topic + (cid !== 'main' ? '_' + cid : '') + '_' + n.id, spot),

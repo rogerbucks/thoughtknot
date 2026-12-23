@@ -320,6 +320,9 @@ function openNoteAt(id, part) {
   /* a click beside the panel closes it. The words are saved first. */
   dlg.addEventListener('pointerdown', function (e) {
     NP_DOWN = true;
+    /* the words keep their tools until the press is over, so the button under it does not move away */
+    var held = document.activeElement && document.activeElement.closest('.tk-npwords');
+    if (held) held.classList.add('tk-npheld');
     if (e.target === dlg && npOn()) dlg.close();
   });
   ['pointerup', 'pointercancel'].forEach(function (k) {
@@ -329,6 +332,9 @@ function openNoteAt(id, part) {
         if (!NP_DOWN) return;
         setTimeout(function () {
           NP_DOWN = false;
+          dlg.querySelectorAll('.tk-npheld').forEach(function (el) {
+            el.classList.remove('tk-npheld');
+          });
           npDraw();
         }, 0);
       },

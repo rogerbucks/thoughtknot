@@ -76,7 +76,11 @@ function prtBody(r, o, depth, used) {
   var out = [];
   cardBody(r.id).forEach(function (b) {
     if (b.t === 'heading') return out.push(h(b.level === 1 ? 'h4' : 'h5', { text: b.text }));
-    if (b.t === 'text') return (out = out.concat([].slice.call(mdDom(b.text).childNodes)));
+    /* text, and any other kind of piece as its words, with what is known about them */
+    if (b.t === 'text' || CARD_KINDS[b.t]) {
+      var said = cardWords(b, b.t === 'text' ? b.text : CARD_KINDS[b.t].text(b));
+      return (out = out.concat([].slice.call(mdDom(said).childNodes)));
+    }
     if (b.t === 'el') {
       used[b.e] = 1;
       var e = prtRec(b.e, o);

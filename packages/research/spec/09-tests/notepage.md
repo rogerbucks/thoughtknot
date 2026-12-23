@@ -8,4 +8,6 @@
 - its details and the Document view show what is inside
 - a page opened from an internal page is internal
 - deleting the note takes its page and keeps the notes on it
+- a kind picked in the details keeps the pieces, tags, links and page, and one Undo takes it back
+- each piece of a note shows once in the Document view
 - on a phone the menu fits, and the way back is 44 px high
