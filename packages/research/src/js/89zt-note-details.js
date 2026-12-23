@@ -147,12 +147,13 @@ function npHead(what) {
   var el = document.getElementById('tkNoteTitle');
   if (el && what === 'focus') el.focus();
 }
-/* everything the panel shows, as text: it is drawn again only when this changes */
+/* everything the panel shows, as text: it is drawn again only when this changes. The saved copy can be newer than the
+ one the parts are drawn from. So both count, or a draw in between would keep the older one on show. */
 function npSign() {
   var where = brWhere();
   return JSON.stringify([
     NP.ids.map(function (id) {
-      return [recNow('boardels', id), where[id], plansAt({ k: 'el', id: id }, true)];
+      return [recNow('boardels', id), cvRec(id), where[id], plansAt({ k: 'el', id: id }, true)];
     }),
     NP.ids.length === 1 ? derKids(NP.id) : 0,
     PG.map(function (p) {
