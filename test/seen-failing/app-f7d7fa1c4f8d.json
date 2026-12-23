@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/app.test.js",
+  "test": "the research app > each browser scenario runs in exactly one part, and no part is empty",
+  "seen_failing_first": false,
+  "evidence": "It checks how the test files share the scenarios, and this commit changes only tests, so there is no older code for it to fail against. With one part file taken away it fails and names the scenarios that no part runs."
+}
