@@ -1,7 +1,6 @@
-/* ---------- a method's progress on the canvas (spec/24) ----------
-   An item that is a part of a method in use says so on the canvas once its step is done, and again once a person has
-   confirmed it. The method itself says how many of its steps are done. On a page, only the methods that apply there
-   count. The mark is worked out as the box is drawn and never saved. */
+/* Methods: progress on the canvas (spec/24). An item that is a part of a method in use says when its step is done. It
+   says so again once a person has confirmed it. The method itself says how many of its steps are done. On a page, only
+   the methods that apply there count. The mark is worked out as the box is drawn and never saved. */
 var STM = { uses: null, page: null, by: null };
 function stmPage() {
   return S.view === 'pages' && pageById(S.page) ? S.page : '';

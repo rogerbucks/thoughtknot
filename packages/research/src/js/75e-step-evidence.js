@@ -1,7 +1,6 @@
-/* ---------- what shows a step is done (spec/24) ----------
-   A step of a method in use keeps its evidence as words, and as the things picked from the workspace: items, sources,
-   notes and answered questions. They are kept in step.refs as 'item:<id>', 'source:<id>', 'note:<id>' or
-   'question:<id>', so a new name shows here too. A deleted one stays, and says so. */
+/* Methods: what shows a step is done (spec/24). The evidence of a step is words, and things picked from the workspace.
+   Those are items, sources, notes and answered questions. They are kept in step.refs as 'item:<id>', 'source:<id>',
+   'note:<id>' or 'question:<id>', so a new name shows here too. A deleted one stays, and says so. */
 var STEP_REFS = 20;
 function cleanRefs(list) {
   return arr(list)
