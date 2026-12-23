@@ -4,9 +4,9 @@ tooltip Document (2)
 Good for this page: Timeline, Project plan, Outline
 Read and write: Canvas, Document, Outline, Slides
 See connections: Graph
-Plan: Timeline, Project plan, Workflow (faded)
-Compare and decide: Matrix (faded), Decision table (faded)
-a faded one says Needs two things to compare
+Plan: Timeline, Project plan, Workflow
+Compare and decide: Matrix, Decision table
+one with no data yet says Drag notes into place
 typing in the box keeps Canvas, Document*, Timeline, Project plan
 question Graph, Project plan, Workflow
 peek shows another view; saved is still document

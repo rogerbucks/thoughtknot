@@ -10,9 +10,9 @@ before Small and done top left
 swapped Done / Size | Small and done bottom right
 picking the other field swaps Size / Done | Small and done top left
 marked Stage (nothing in common)
-Nothing here has both Size and Stage, so there is nothing to place. | Not on the matrix: 7 things | can:  | Parts (5): no Stage field; Wishes (2): no Size field
+Nothing here has both Size and Stage yet. These pairs have things to show: | Not on the matrix: 7 things | can:  | Parts (5): no Stage field; Wishes (2): no Size field
 offers Size and Done; Worth and Stage
 dots b1 b2
 same Stage b1 b2
-gone Nothing here has a value for Stage now, so another field is shown.
+gone Stage | Not on the matrix: 7 things | can: W1 Wish one, W2 Wish two | Parts (5): no Worth or Stage field
 errors []

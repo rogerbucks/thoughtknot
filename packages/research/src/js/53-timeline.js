@@ -1,7 +1,6 @@
 /* ---------- Timeline view (spec/38) ----------
-   Things with a date, in date order along one axis, in lanes by kind, owner or status. A thing with a start
-   and a due date is a bar; one date is a dot. Drag a mark, or focus it and press the arrow keys, to move its
-   dates: that edits the dates everywhere, with Undo. A list under the picture says the same in words. */
+   Things with a date along one axis, in lanes by kind, owner or status. Drag a mark, or use the arrow keys, to
+   move its dates, with Undo. A list under the picture says the same in words. */
 var TL_ZOOM = [
   ['fit', 'Fit'],
   ['week', 'Weeks'],
@@ -53,7 +52,6 @@ function tlScale(spans, zoom, width) {
     },
   };
 }
-/* month ticks (or week ticks when zoomed in), each with a label */
 function tlTicks(sc) {
   var out = [];
   for (var d = sc.lo; d <= sc.hi; d++) {
@@ -228,9 +226,8 @@ function tlMark(r, s, sc, y) {
   markKeys(g, r, open);
   return g;
 }
-function tlPicture(rows, rc) {
+function tlPicture(rows, rc, sc) {
   var spans = rows.map(tlSpan),
-    sc = tlScale(spans, rc.zoom, 860),
     lane = rc.lane || 'kind',
     lanes = {},
     order = [];
@@ -259,7 +256,9 @@ function tlPicture(rows, rc) {
     });
     y += n * 26 + 14;
   });
-  var W = Math.max(sc.x(sc.hi) + 220, 400),
+  /* room to drop the first ones */
+  y = Math.max(y, top + 150);
+  var W = Math.max(sc.x(sc.hi) + (rows.length ? 220 : 20), 400),
     svg = svgEl('svg', {
       class: 'tl',
       width: W,
@@ -278,7 +277,7 @@ function tlPicture(rows, rc) {
   marks.forEach(function (x) {
     svg.append(tlMark(x.m.r, x.m.s, sc, x.y));
   });
-  return h('div', { class: 'tl-wrap' }, svg);
+  return plFrame('Timeline', svg);
 }
 function segOf(label, opts, cur, onPick) {
   return h(
@@ -329,18 +328,21 @@ function tlList(rows) {
   );
 }
 function timelineView(scope) {
-  var rows = tlDated(planEls(scope)),
-    fit = PMODE_VIEW.timeline.fit(rows);
-  if (!fit.ok) return noFit('Timeline', fit.why);
-  var key = scopeKey(scope),
-    rc = viewRecipe(key, 'timeline');
+  var all = planEls(scope),
+    rows = tlDated(all),
+    key = scopeKey(scope),
+    rc = viewRecipe(key, 'timeline'),
+    wait = all.filter(function (r) {
+      return !r.when;
+    }),
+    spans = plRoom('tl:' + key, rows.map(tlSpan), wait.length || !all.length),
+    sc = tlScale(spans, rc.zoom, wait.length ? 620 : 860);
   return sec(
     'Timeline',
     h('p', {
       class: 'sowhat',
       text:
-        nOf(rows.length, 'thing', 'things') +
-        ' with a date. Drag a mark, or focus it and use the arrow keys, to move its dates. Undo is in the message that follows.',
+        nOf(rows.length, 'thing', 'things') + ' with a date.' + (rows.length ? ' Drag a mark to move its dates.' : ''),
     }),
     h(
       'div',
@@ -349,25 +351,38 @@ function timelineView(scope) {
         setViewRecipe(key, 'timeline', { lane: v });
       }),
       segOf('Scale', TL_ZOOM, rc.zoom || 'fit', function (v) {
+        delete PL.range['tl:' + key];
         setViewRecipe(key, 'timeline', { zoom: v });
       }),
     ),
-    tlPicture(rows, rc),
-    h('h3', { text: 'In date order' }),
-    tlList(rows),
+    plSide(
+      tlPicture(rows, rc, sc),
+      plWait({
+        key: 'tl:' + key,
+        title: 'No date yet',
+        hint: 'Drag one onto a day, or press it to type its dates.',
+        rows: wait,
+        always: !all.length,
+        scope: scope,
+        does: 'Type its dates.',
+        open: datesForm,
+        over: tlOver(sc),
+        drop: function (r, hit) {
+          plSet(
+            [{ row: r, role: hit.role, value: hit.day }],
+            '"' + trunc(r.title, 40) + '" is on ' + dayLabel(hit.day),
+          );
+        },
+      }),
+    ),
+    rows.length ? [h('h3', { text: 'In date order' }), tlList(rows)] : null,
   );
 }
 regPlanView('timeline', {
   label: 'Timeline',
   icon: 'timeline',
   fit: function (rows) {
-    var n = tlDated(rows).length;
-    return n >= 2
-      ? { ok: true, why: '' }
-      : {
-          ok: false,
-          why: 'A timeline needs at least two things with a date. Give items, notes or to-dos a start or due date.',
-        };
+    return { ok: tlDated(rows).length >= 2 };
   },
   render: function (scope) {
     return timelineView(scope);

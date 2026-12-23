@@ -18,21 +18,32 @@ function dtParts(r) {
   });
   return { c: c, o: o };
 }
-function dtRules(rows) {
+/* every thing with a condition or an outcome; ok says it has both. n is its number in the table. */
+function dtAll(rows) {
   return rows
     .map(function (r) {
       var p = dtParts(r);
       return { row: r, c: p.c, o: p.o };
     })
     .filter(function (x) {
-      return Object.keys(x.c).length && Object.keys(x.o).length;
+      return Object.keys(x.c).length || Object.keys(x.o).length;
     })
     .sort(function (a, b) {
       return (
         (a.row.order == null ? 1e9 : a.row.order) - (b.row.order == null ? 1e9 : b.row.order) ||
         String(a.row.title).localeCompare(String(b.row.title))
       );
+    })
+    .map(function (x, i) {
+      x.n = i + 1;
+      x.ok = !!(Object.keys(x.c).length && Object.keys(x.o).length);
+      return x;
     });
+}
+function dtRules(rows) {
+  return dtAll(rows).filter(function (x) {
+    return x.ok;
+  });
 }
 function dtCols(rules, part) {
   var out = [];

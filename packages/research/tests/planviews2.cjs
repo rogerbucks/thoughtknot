@@ -1,4 +1,4 @@
-// Matrix, decision table and workflow views. Each shows only when the page's things support it. The 2 x 2 moves a
+// Matrix, decision table and workflow views. The 2 x 2 moves a
 // thing by arrow keys, with Undo. The comparison grid marks values that differ and edits a cell. The decision table
 // finds overlapping rules and cases no rule covers, and a Try row names the rule a case meets. The workflow draws
 // lanes by actor, flags a loop and a second start, and moves a step to another lane.

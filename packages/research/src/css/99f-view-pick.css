@@ -81,16 +81,9 @@ body.ui2 .tk-vpcard[aria-current] {
   box-shadow: inset 0 0 0 1px var(--tk-accent);
 }
 @media (hover: hover) {
-  body.ui2 .tk-vpcard:not([aria-disabled]):hover {
+  body.ui2 .tk-vpcard:hover {
     background: var(--tk-sel);
   }
-}
-body.ui2 .tk-vpcard[aria-disabled] {
-  border-style: dashed;
-  cursor: default;
-}
-body.ui2 .tk-vpcard[aria-disabled] .tk-vppic {
-  opacity: 0.45;
 }
 .tk-vppic {
   display: grid;

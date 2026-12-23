@@ -39,7 +39,7 @@ twice, and nothing about the meaning is stored on the note.
 
 ## The same ideas in each view
 
-- **Table** is offered on a page that has a smart template. It shows one table for each, with a column for each thing the
+- **Table**, on a page that has a smart template, shows one table for each, with a column for each thing the
   template knows.
 - **Document** gives each part its own heading. In a tree, each step lists where its answers lead.
 - **Graph** shows the notes and their links as it does any others.

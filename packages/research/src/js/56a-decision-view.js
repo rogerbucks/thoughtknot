@@ -24,7 +24,7 @@ function dtCell(x, name, part) {
     ),
   );
 }
-function dtTable(rules, cs, os, hit) {
+function dtTable(rules, cs, os, hit, D, key) {
   var head = h(
     'tr',
     null,
@@ -33,26 +33,45 @@ function dtTable(rules, cs, os, hit) {
     cs.map(function (k) {
       return h('th', { class: 'dt-in', text: 'If ' + k });
     }),
+    dtNewHeads(D, key, 'c'),
     os.map(function (k) {
       return h('th', { class: 'dt-out', text: 'Then ' + k });
     }),
+    dtNewHeads(D, key, 'o'),
   );
-  var body = rules.map(function (x, i) {
-    var on = hit.indexOf(x) >= 0;
+  var blank = function (part) {
+    return dtSide(D, part, []).map(function () {
+      return h('td', { class: part === 'c' ? 'dt-in' : 'dt-out' });
+    });
+  };
+  var body = rules.map(function (x) {
+    var on = hit.indexOf(x) >= 0,
+      lacks = x.ok ? '' : Object.keys(x.c).length ? 'Needs a Then' : 'Needs an If';
     return h(
       'tr',
       { 'data-id': x.row.ref.id, class: on ? 'dt-hit' : null },
-      td(String(i + 1) + (on ? ' \u2713' : '')),
-      td(x.row.title),
+      td(String(x.n) + (on ? ' \u2713' : '')),
+      td(x.row.title, lacks ? h('div', { class: 'small mute', text: lacks }) : null),
       cs.map(function (k) {
         return dtCell(x, k, 'c');
       }),
+      blank('c'),
       os.map(function (k) {
         return dtCell(x, k, 'o');
       }),
+      blank('o'),
     );
   });
-  return h('div', { class: 'scroll' }, h('table', { class: 'dt' }, h('thead', null, head), h('tbody', null, body)));
+  return h(
+    'div',
+    { class: 'scroll' },
+    h(
+      'table',
+      { class: 'dt' },
+      h('thead', null, head),
+      h('tbody', null, body, dtNewRow(D, key, cs, os, rules.length + 1)),
+    ),
+  );
 }
 /* Try: pick a value per input and see the rule it meets, and what follows */
 function dtTry(rules, cs, os, vals, rc, key, policy) {
@@ -91,7 +110,7 @@ function dtTry(rules, cs, os, vals, rc, key, policy) {
           .map(function (x) {
             return (
               'Rule ' +
-              (rules.indexOf(x) + 1) +
+              x.n +
               ' (' +
               x.row.title +
               '): ' +
@@ -113,16 +132,10 @@ function dtTry(rules, cs, os, vals, rc, key, policy) {
     ),
   };
 }
-function dtFindings(chk, cs, rules) {
+function dtFindings(chk, cs) {
   var items = [];
   chk.clash.forEach(function (p) {
-    items.push(
-      'Rules ' +
-        (rules.indexOf(p[0]) + 1) +
-        ' and ' +
-        (rules.indexOf(p[1]) + 1) +
-        ' both match some cases and give different outcomes.',
-    );
+    items.push('Rules ' + p[0].n + ' and ' + p[1].n + ' both match some cases and give different outcomes.');
   });
   chk.gaps.forEach(function (c) {
     items.push('Not covered: ' + dtCaseText(c, cs) + '.');
@@ -141,14 +154,16 @@ function dtFindings(chk, cs, rules) {
 }
 function decisionView(scope) {
   var rows = planEls(scope),
-    fit = PMODE_VIEW.decision.fit(rows);
-  if (!fit.ok) return noFit('Decision table', fit.why);
-  var key = scopeKey(scope),
+    key = scopeKey(scope),
     rc = viewRecipe(key, 'decision'),
     policy = rc.policy === 'first' ? 'first' : 'unique',
-    rules = dtRules(rows),
-    cs = dtCols(rules, 'c'),
-    os = dtCols(rules, 'o'),
+    all = dtAll(rows),
+    rules = all.filter(function (x) {
+      return x.ok;
+    }),
+    cs = dtCols(all, 'c'),
+    os = dtCols(all, 'o'),
+    D = dtDraft(key, cs, os),
     vals = dtValues(rules, cs),
     tr = dtTry(rules, cs, os, vals, rc, key, policy),
     chk = dtCheck(rules, cs, os, policy);
@@ -156,29 +171,46 @@ function decisionView(scope) {
     'Decision table',
     h('p', {
       class: 'sowhat',
-      text:
-        nOf(rules.length, 'rule', 'rules') +
-        '. A rule is a thing with properties named "if \u2026" and "then \u2026". An empty condition matches anything. Select a cell to edit it.',
+      text: nOf(rules.length, 'rule', 'rules') + '. Type in the last row to add one. An empty If matches anything.',
     }),
     segOf('Hit policy', DT_POLICY, policy, function (v) {
       setViewRecipe(key, 'decision', { policy: v });
     }),
-    dtTable(rules, cs, os, tr.hit),
-    tr.el,
-    h('h3', { text: 'Checks' }),
-    dtFindings(chk, cs, rules),
+    plSide(
+      h(
+        'form',
+        {
+          'data-pltype': plAt(),
+          onsubmit: function (e) {
+            e.preventDefault();
+          },
+          onkeydown: function (e) {
+            if (e.key !== 'Enter' || !e.target.matches('.dt-type')) return;
+            e.preventDefault();
+            dtAdd(D, key, scope, cs, os, all.length + 1);
+          },
+        },
+        dtTable(all, cs, os, tr.hit, D, key),
+        dtNewBar(D, key, scope, cs, os, all.length + 1),
+      ),
+      dtWait(
+        rows.filter(function (r) {
+          return !all.some(function (x) {
+            return x.row === r;
+          });
+        }),
+        key,
+        D,
+      ),
+    ),
+    rules.length ? [tr.el, h('h3', { text: 'Checks' }), dtFindings(chk, cs)] : null,
   );
 }
 regPlanView('decision', {
   label: 'Decision table',
   icon: 'table',
   fit: function (rows) {
-    return dtRules(rows).length >= 2
-      ? { ok: true, why: '' }
-      : {
-          ok: false,
-          why: 'A decision table needs at least two rules: things with a property named "if \u2026" and one named "then \u2026".',
-        };
+    return { ok: dtRules(rows).length >= 2 };
   },
   render: function (scope) {
     return decisionView(scope);

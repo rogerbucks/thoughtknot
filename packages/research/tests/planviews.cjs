@@ -1,5 +1,5 @@
 // Dates and planning views: start and due dates on items and to-dos. Timeline and Project plan show as page views
-// only when the page's things have dates. A drag or an arrow key moves dates everywhere, with Undo. To-dos show as
+// on every page. A drag or an arrow key moves dates everywhere, with Undo. To-dos show as
 // a list, a timeline or a project plan. A dependency that starts too early and an overdue task are named in words.
 const { chromium, out: OUT, loaded } = require('./pw.cjs');
 const fs = require('fs');
@@ -85,11 +85,11 @@ const fs = require('fs');
       },
       [c, id],
     );
-  // a page without dates offers only the fixed views
+  // a page without dates offers every view too
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp2');
   await p.waitForSelector('.pmodes');
   console.log('undated page modes', JSON.stringify(await modes()));
-  // a page with dated things offers Timeline and Project plan too
+  // and so does a page with dated things
   await p.goto('file://' + OUT + '/index.html#pages-tt1-pp1');
   await p.waitForSelector('.pmodes button:text-is("Timeline")');
   console.log('dated page modes', JSON.stringify(await modes()));

@@ -4,4 +4,4 @@
 - a pair of fields nothing shares offers pairs that work, and the picker marks it
 - things at one spot share a dot with a count that lists them
 - a small slip changes nothing, a drag along one axis changes only that value, and Escape cancels a drag
-- a chosen axis stays when all its values become the same.
+- a chosen axis stays when all its values become the same, and when they are gone.

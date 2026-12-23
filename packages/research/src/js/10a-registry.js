@@ -27,7 +27,8 @@ function regView(id, o) {
     render: o.render || old.render || null,
     badge: o.badge || old.badge || null,
     icon: o.icon || old.icon || null,
-    /* for the view gallery (89zj): its group, what it is for, words to find it by, what it needs and its picture */
+    /* for the view gallery (89zj): its group, what it is for, words to find it by, how to start it on a page with no
+       data for it, and its picture */
     group: o.group || old.group || '',
     about: o.about || old.about || '',
     words: o.words || old.words || '',
@@ -81,17 +82,15 @@ function viewBadge(id) {
     n = e && e.badge ? e.badge() : 0;
   return n ? h('span', { class: 'bd', text: n }) : null;
 }
-/* page views: which fit a page, and which one each person chose for it */
+/* page views: every one opens on every page. viewFits says which have data on a page already, to offer those first. */
 function viewFits(id, pid) {
   var e = REG.pages[id];
   if (!e) return { ok: false, missing: [] };
   var r = e.fits ? e.fits(pid) : null;
   return r && typeof r === 'object' ? { ok: !!r.ok, missing: r.missing || [] } : { ok: r !== false, missing: [] };
 }
-function pageViews(pid) {
-  return viewsIn('page').filter(function (id) {
-    return viewFits(id, pid).ok;
-  });
+function pageViews() {
+  return viewsIn('page');
 }
 // The choice is per person and page, kept in this browser, in the same store page modes used.
 function viewChoices() {
@@ -103,13 +102,13 @@ function viewChoices() {
 }
 function pageViewOf(pid) {
   var v = viewChoices()[pid];
-  return v && REG.pages[v] && viewFits(v, pid).ok ? v : pageDefault(pid);
+  return v && REG.pages[v] ? v : pageDefault(pid);
 }
 // The view a page opens in for everyone who has not chosen one. The page's record keeps it, so it goes where the page goes.
 function pageDefault(pid) {
   var pg = pageById(pid),
     v = pg && pg.view;
-  return v && REG.pages[v] && viewFits(v, pid).ok ? v : viewsIn('page')[0] || '';
+  return v && REG.pages[v] ? v : viewsIn('page')[0] || '';
 }
 function setPageViewOf(pid, id) {
   var all = viewChoices();

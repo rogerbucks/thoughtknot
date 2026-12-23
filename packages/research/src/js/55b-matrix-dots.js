@@ -42,7 +42,8 @@ function mxPair(axes, rows, rc) {
 /* can this thing have the field at all? A typed field belongs to some kinds only. */
 function mxTakes(r, fd) {
   if (fd.kinds) return r.ref.c === 'items' && !!fd.kinds[r.rec.kind];
-  if (fd.key === 'own:impact' || fd.key.indexOf('p:') === 0) return r.ref.c === 'items';
+  if (fd.key.indexOf('p:') === 0) return true;
+  if (fd.key === 'own:impact') return r.ref.c === 'items';
   return fd.key === 'own:pri' ? r.ref.c === 'plans' : fd.key === 'own:owner';
 }
 /* where a thing sits: 0 to 1 along each axis, and the point in the picture */
@@ -224,7 +225,7 @@ function mxDrag(g, tell) {
   g.addEventListener('pointerdown', function (e) {
     if (e.button) return;
     var svg = g.ownerSVGElement,
-      k = svg.getBoundingClientRect().width / MX_VW || 1,
+      k = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width || 1,
       along = function (ev) {
         var dx = (ev.clientX - e.clientX) / k,
           dy = (ev.clientY - e.clientY) / k,
