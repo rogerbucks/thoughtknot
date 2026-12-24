@@ -1,0 +1,5 @@
+- Verify on a held item, and writing for an audience, name the held items and wait. Nothing goes to Claude before the answer.
+- Don't send and Escape send nothing. Send this time sends once, and the next press asks again.
+- A picture of a held record is asked about too.
+- A free item and a cleared one go without a question.
+- A workspace that translates by itself leaves held notes out, and shows no question.

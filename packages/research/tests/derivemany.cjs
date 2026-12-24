@@ -83,10 +83,13 @@ const fs = require('fs');
       id,
     );
   const sources = () => p.$$eval('#dersrcs li', (x) => x.map((e) => e.querySelector('span').textContent).join('; '));
-  const make = async (recipe) => {
+  // what comes from Obsidian goes to Claude only after the person's OK (heldask has the question itself)
+  const send = () => p.click('dialog.heldask[open] button:text-is("Send this time")');
+  const make = async (recipe, held) => {
     const n = (await made()).length;
     await p.selectOption('#derrec', recipe);
     await p.click('#dermake');
+    if (held) await send();
     await p.waitForFunction((k) => Object.values(__store.boardels).filter((e) => e.der).length > k, n);
     await settle(p);
     return newest();
@@ -131,7 +134,7 @@ const fs = require('fs');
   // the whole page, from the command list: it goes on the page's canvas
   await command('Derive a note from this page');
   console.log('page source', await sources());
-  const page = await make('p-clevel');
+  const page = await make('p-clevel', true);
   console.log('page', await show(page), page.fromItems.sort().join());
   const read = await p.evaluate(() => __srcs[0].text);
   console.log(
@@ -172,6 +175,7 @@ const fs = require('fs');
   await settle(p);
   console.log('item changed', await states());
   await p.click('#view button:has-text("Rebuild 2 out of date")');
+  await send();
   await p.waitForFunction(() => /Rebuilt 2/.test(document.querySelector('#toast').textContent));
   await settle(p);
   console.log('rebuilt', await states());

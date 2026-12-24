@@ -44,7 +44,7 @@ function iaAnalyse(m){
   if(readable)found.palette={v:iaPalette(cv),by:'page',how:'Counted from the picture\'s pixels in this page'};
   var ask=!S.sample?Promise.resolve({why:'Claude is not available in this view, so only the palette was read.'}):!(S.limits&&S.limits.images)?Promise.resolve({why:'Claude cannot look at pictures in this view, so only the palette was read.'}):!readable?Promise.resolve({why:'This picture is linked from another site, so this page cannot pass it to Claude or count its colours. Upload it to analyse it.'}):
    new Promise(function(ok){cv.toBlob(function(b){ok(b)},'image/png')}).then(function(blob){if(!blob)return {why:'The picture could not be prepared for Claude.'};
-    return S.sample(IA_PRE,{images:[blob],modelTier:'default',cache:false}).then(function(r){var p=iaParse(r&&r.text);if(!p)return {why:'Claude\'s answer could not be read, so only the palette was saved.'};return {p:p}})}).catch(function(e){return {why:'Claude could not look at the picture: '+((e&&e.message)||'no answer')+'.'}});
+    return S.sample(IA_PRE,{images:[blob],about:[id],modelTier:'default',cache:false}).then(function(r){var p=iaParse(r&&r.text);if(!p)return {why:'Claude\'s answer could not be read, so only the palette was saved.'};return {p:p}})}).catch(function(e){return {why:'Claude could not look at the picture: '+((e&&e.message)||'no answer')+'.'}});
   return ask.then(function(r){if(r.p)Object.keys(r.p).forEach(function(k){found[k]=Object.assign({by:'claude',how:'Claude looked at the picture'},r.p[k])});return iaSave(id,found,pic,at,r.why)});
  },function(e){throw new Error((e&&e.message)||'The picture could not be read.')});
 }

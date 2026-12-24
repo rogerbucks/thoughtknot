@@ -1,0 +1,14 @@
+verify asks Quiet Harbour plan | before the answer 0 calls, 0 with held content
+don't send: 0 calls, 0 with held content | Nothing was sent to Claude
+asks again Quiet Harbour plan
+Escape: 0 calls, 0 with held content
+send this time: 1 calls, 1 with held content
+a free item asks no | 1 calls, 0 with held content
+outputs ask Low Tide map | 0 calls, 0 with held content
+written 0 | 0 calls, 0 with held content
+a picture asks A wall by the sea | 0 calls, 0 with held content
+not looked at by Claude 0 calls, 0 with held content
+by itself: asks no | 1 calls, 0 with held content
+held note translated false
+cleared: asks no | true
+errors none
