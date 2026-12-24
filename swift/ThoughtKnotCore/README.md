@@ -16,6 +16,10 @@ every copy of the app must keep them.
 - **A save made from an older copy:** `mergeStale`. Edits to different fields are both kept. A field both sides
   changed differently is refused and named, and a Confirm never lands on a newer copy with other content.
 - **Refusals:** `Refusal` has the web page's kind (`schema`, `trust` or `stale`) and its words.
+- **A backup file:** `readBackup` checks a file's shape, and `planImport` says what importing it would do. A plan
+  writes nothing.
+- **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
+  lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
 
 ## What is not here yet
 
@@ -26,8 +30,8 @@ every copy of the app must keep them.
 ## Testing
 
 Run `npm run test:swift` from the repository root, or `swift test` in this folder. The tests read
-`save-cases.json` and `backup-cases.json` in `packages/research/tests/fixtures/` directly. The web page's own rules
-run the same files in `packages/research/test/`, in `save-cases.test.js` and `backup-cases.test.js`. A case that asks
+`save-cases.json`, `backup-cases.json` and `bridge-cases.json` in `packages/research/tests/fixtures/` directly. The
+web side runs the same files in `packages/research/test/`, in the test named after each. A case that asks
 for something this library does not have fails the run.
 
 To add a rule, add its cases to the file first. Both tests then fail until both sides keep it.

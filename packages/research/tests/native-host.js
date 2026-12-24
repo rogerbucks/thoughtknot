@@ -20,6 +20,7 @@
   };
   var docs = function (c, where) {
     return Object.keys(store[c] || {})
+      .sort()
       .filter(function (id) {
         return !where || store[c][id][where[0]] === where[2];
       })

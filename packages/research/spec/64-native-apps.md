@@ -150,6 +150,13 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - Reading a backup file and planning its import are written as shared cases too. Both sides pass them.
 - The plan is made from made-up data only. It reads the store and writes nothing.
 - The bridge script is written. In a browser test the whole page runs over it against a stand-in for the native
-  side. The native side of the bridge is not built yet.
+  side.
+- The native side of the bridge is written in the core. It answers each message, checks every write, and lets a page
+  write only inside the person's own data. A refused write keeps nothing and tells no listener.
+- The messages and answers are shared cases. The core and the browser stand-in both give them.
+- The core keeps records in memory for now. The store on the device comes next.
+- Open: the core takes a save from a web view as the person's own. The page's gate tells Claude's writes apart.
+  Before real data moves, Confirm becomes a native control, so a page alone can never make an item official.
+- The core does not yet refuse a save made from an older copy. That arrives with the store on the device.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.
