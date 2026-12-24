@@ -22,12 +22,15 @@ every copy of the app must keep them.
   lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
 - **The store on the device:** `SQLiteStore` keeps records in one SQLite file, one row for each record. A read or a
   save that fails is thrown, and the page is told. SQLite is the system's own, so nothing is downloaded.
+- **Confirm is the app's own button:** `BridgeHost` holds a save that would make something official. `onAsk` tells the
+  app, and `press` completes or cancels it. With no `onAsk`, such a save is refused.
 - **A save must follow the stored copy:** `BridgeHost` refuses a save whose `rev` is not higher than the stored one.
 
 ## The shell
 
 `ThoughtKnotShell` is a second library in this package. `PageView` is a web view that shows the research app's built
-page. `StoreBridge` carries each message between the page and `BridgeHost`. It builds for macOS and iOS, and to nothing
+page. `StoreBridge` carries each message between the page and `BridgeHost`. `ConfirmingPage` puts the app's own
+Confirm sheet over the page when a save waits for the person. It builds for macOS and iOS, and to nothing
 elsewhere.
 
 `ThoughtKnotMac` is a Mac window around it, on made-up data. From the repository root, after
@@ -43,7 +46,6 @@ made-up data is kept in that store file. An app to install, with an icon and sig
 ## What is not here yet
 
 - Sync, the change journal, versions and the recycle bin.
-- Confirm as a native button. The plan is in the spec, and real data does not move before it is built.
 - Importing the recycle bin and the earlier versions a backup file holds. Their rows are counted, not read.
 - Writing an import to a store. A plan is made, and nothing is saved.
 

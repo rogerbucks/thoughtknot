@@ -88,25 +88,27 @@ that.
 - **Must: a save that was not kept is an error.** The page is told, and no listener hears of a change.
 - A listener of something that cannot be read is told the error once, and is then let go.
 
-## Confirm in a native app (planned, not built)
+## Confirm in a native app
 
-Today the page decides what a Confirm is, and the core takes a save from a web view as the person's own. That is
-safe inside Claude, where the page is the whole app. In a native app the core must not rest on the page's word.
+Inside Claude the page is the whole app, and the page decides what a Confirm is. In a native app the core does not
+rest on the page's word.
 
-1. **Must: a save from a page can never raise a trust label.** It may keep the label the store holds, or lower it.
-2. **Must: only a native button makes an item official.** The page asks with a `confirm` message that names the
-   record and the `rev` it shows. That message writes nothing.
-3. The app then shows its own sheet, outside the web view. It names the item and shows the facts as the store holds
-   them. It has two buttons: Confirm and Cancel.
-4. **Must: the core takes a Confirm only from that button.** No message from a page, a shortcut, a widget or Claude
-   can stand in for the tap.
-5. **Must: the Confirm covers only what the sheet showed.** When the store holds a newer copy, the Confirm is refused
-   and the sheet shows the new facts.
-6. Several items can be confirmed on one sheet. It lists each one and says how many there are.
-7. The core writes the label, the person and the time in one save, and the page hears of it as of any change.
-8. These rules arrive as shared cases first, as every rule of the core does.
+1. **Must: a save from a page never makes something official by itself.** A save that would raise an item, a link or
+   a finding to official is held. It is not kept, and no listener is told.
+2. **Must: only the app's own button completes it.** The app shows its own sheet, outside the web view. The sheet
+   shows the record as the save would leave it, and has two buttons: Confirm and Cancel.
+3. **Must: no message presses that button.** A page, a shortcut, a widget and Claude have no way to it.
+4. **Must: the Confirm covers only what the sheet showed.** When the stored copy changed since, the Confirm is
+   refused with the code `aborted`, and nothing is saved.
+5. Cancel answers the page with the code `cancelled`. The page shows it as a save that was not made.
+6. A confirmed save still passes every other check, and is then kept as any save is.
+7. Saves that wait are shown one at a time, oldest first. The sheet says how many more wait.
+8. A record that is official already is saved without asking. So is a label that is lowered.
+9. **Must: an app with no such sheet refuses the save,** with the code `permission_denied`.
+10. The page is not changed for any of this. Its own Confirm form saves as before, and the save waits for the button.
 
-Real data does not move to a native app before this is built.
+Still to do: Undo of a lowered label, and a restore from a backup file, ask once for each record. One sheet for many
+records is not built.
 
 ## Sync between devices
 
@@ -205,7 +207,9 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - A save that does not follow the stored copy is refused. The page's own saves pass this in the browser test.
   That test covers a few kinds of save. The other views must be run over the bridge before real data moves.
 - The store checks and then saves as two steps. That is safe while one app holds the file. Sync must not write past it.
-- Open: the core takes a save from a web view as the person's own. The page's gate tells Claude's writes apart.
-  The plan for Confirm as a native button is written above. It is not built.
+- Confirm is a native button. The core holds a save that would make something official until the app's own sheet
+  is answered. In the browser test the page's own Confirm form waits for that button, cancelled and pressed.
+- The sheet itself has not been seen on a Mac yet: the build machine only compiles it.
+- Open: the page's gate, not the core, still tells Claude's writes from the person's own.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.

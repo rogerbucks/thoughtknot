@@ -19,6 +19,11 @@ const standIn = () => {
   vm.runInNewContext(read('../tests/native-host.js'), { window, setTimeout: (f) => later.push(f), JSON, Object });
   return {
     window,
+    press(confirm) {
+      window.__tkPress(confirm);
+      while (later.length) later.shift()();
+      return sent.splice(0);
+    },
     handle(message) {
       window.__tkHost.post(message);
       while (later.length) later.shift()();
@@ -37,7 +42,7 @@ describe('the native store bridge, as the shared cases write it', () => {
     for (const c of file.cases) {
       const host = standIn();
       c.steps.forEach((s, i) => {
-        const got = host.handle(s.send).map(byCode);
+        const got = (s.press === undefined ? host.handle(s.send) : host.press(s.press)).map(byCode);
         try {
           assert.deepEqual(got, s.expect);
         } catch {
@@ -55,6 +60,30 @@ describe('the native store bridge, as the shared cases write it', () => {
     );
     assert.deepEqual(JSON.parse(JSON.stringify(seed)), file.seed);
     assert.equal(w.__tkHome, `data/users/${file.person.id}/rb/`);
+  });
+
+  // test_research_app_native_confirm proves research_app_native_confirm: the Swift core answers these same cases.
+  test('a save that makes something official is held until the Confirm button, and a page cannot press it', () => {
+    const path = 'data/users/n1/rb/items/i1';
+    const official = { status: 'official', verifiedAt: '2026-12-24', rev: 2 };
+    const host = standIn();
+    assert.deepEqual(host.handle({ v: 1, id: 1, op: 'update', path, data: official }), []);
+    assert.equal(host.window.__tkStore['data/users/n1/rb/items'].i1.status, 'not checked');
+    assert.equal(host.window.__tkAsks.length, 1);
+    // no message a page can send presses the button
+    for (const op of ['confirm', 'press', 'approve'])
+      assert.deepEqual(host.handle({ v: 1, id: 2, op, path, confirm: true, press: true }).map(byCode), [
+        { id: 2, ok: false, error: { code: 'invalid_argument' } },
+      ]);
+    assert.equal(host.window.__tkStore['data/users/n1/rb/items'].i1.status, 'not checked');
+    assert.deepEqual(host.press(true), [{ id: 1, ok: true }]);
+    assert.equal(host.window.__tkStore['data/users/n1/rb/items'].i1.status, 'official');
+    const pressed = file.cases.filter((c) => c.steps.some((s) => s.press !== undefined));
+    assert.ok(pressed.length >= 8, 'the shared cases must hold the Confirm button');
+    assert.ok(
+      pressed.some((c) => c.steps.some((s) => s.press === false)),
+      'and a Cancel',
+    );
   });
 
   // test_research_app_device_store proves research_app_device_store: the Swift store on the device answers these
@@ -81,7 +110,7 @@ describe('the native store bridge, as the shared cases write it', () => {
   test('the bridge cases cover each call the bridge script makes, a refusal and a listener', () => {
     const names = file.cases.map((c) => c.name);
     assert.equal(new Set(names).size, names.length);
-    const sends = file.cases.flatMap((c) => c.steps.map((s) => s.send));
+    const sends = file.cases.flatMap((c) => c.steps.filter((s) => s.send).map((s) => s.send));
     const made = [...read('../native/store-bridge.js').matchAll(/(?:ask\(|op: )'(\w+)'/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(made)].sort(), [
       'delete',

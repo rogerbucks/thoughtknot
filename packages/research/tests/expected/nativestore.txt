@@ -22,4 +22,11 @@ As of DATE.
 Sample workspace | Checked 0 of 2 items, 2 not checked.
 --- a listener the page lets go of is let go on the native side
 [ 'watch doc', 'unwatch' ]
+--- the page's own Confirm waits for the native button: cancelled, nothing is saved
+not checked, waiting 1
+toast: The app refused that save.
+not checked, waiting 0
+--- pressed, the item is official on the native side and on the page
+official, waiting 0
+Sample owner | 1 | 2026-12-01 | https://example.org/source | n1 | 2
 errors []

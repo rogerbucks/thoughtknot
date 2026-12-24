@@ -74,6 +74,30 @@
     if (m.data && typeof m.data.rev === 'number' && m.data.rev > held.rev) return false;
     return !same(m.op === 'update' ? Object.assign({}, held, m.data) : m.data, held);
   };
+  // A save that would make something official is held, as the Swift core holds it, until the Confirm button.
+  var raises = function (m, p) {
+    var held = (store[p[0]] || {})[p[1]];
+    if (p[0].indexOf(home) !== 0 || (m.op !== 'set' && m.op !== 'update') || (m.op === 'update' && !held)) return false;
+    var after = m.op === 'update' ? Object.assign({}, held, m.data) : m.data || {};
+    return ['status', 'fstatus'].some(function (k) {
+      return after[k] === 'official' && (!held || held[k] !== 'official');
+    });
+  };
+  var asks = [];
+  window.__tkAsks = asks;
+  /** The person presses Confirm (true) or Cancel on the oldest waiting save, as the app's own sheet would. */
+  window.__tkPress = function (confirm) {
+    var a = asks.shift();
+    if (!a) return;
+    var p = split(a.m.path),
+      now = (store[p[0]] || {})[p[1]];
+    var no = function (code, message) {
+      back({ id: a.m.id, ok: false, error: { code: code, message: message } });
+    };
+    if (!confirm) return no('cancelled', 'Nothing was confirmed.');
+    if (!same(now || null, a.was)) return no('aborted', 'That record changed since it was shown.');
+    window.__tkHost.post(a.m, true);
+  };
   window.__tkLog = [];
   window.__tkStore = store;
   window.__tkHome = home;
@@ -86,9 +110,9 @@
     tell(p[0]);
   };
   window.__tkHost = {
-    post: function (m) {
+    post: function (m, confirmed) {
       m = copy(m);
-      window.__tkLog.push(m);
+      if (!confirmed) window.__tkLog.push(m);
       var ok = function (more) {
         back(Object.assign({ id: m.id, ok: true }, more || {}));
       };
@@ -108,6 +132,7 @@
       var p = split(m.path);
       if (refused(m.path)) return no('failed_precondition', 'The app refused that save.');
       if (stale(m, p)) return no('aborted', 'That record changed since this copy was read.');
+      if (!confirmed && raises(m, p)) return void asks.push({ m: m, was: copy((store[p[0]] || {})[p[1]] || null) });
       store[p[0]] = store[p[0]] || {};
       if (m.op === 'set') store[p[0]][p[1]] = copy(m.data);
       else if (m.op === 'update') {

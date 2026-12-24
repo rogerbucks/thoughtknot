@@ -1726,6 +1726,693 @@
           ]
         }
       ]
+    },
+    {
+      "name": "a save that makes a record official waits for the Confirm button",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "official",
+                  "rev": 2,
+                  "verifiedAt": "2026-12-24",
+                  "verifiedBy": "n1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a Confirm that is cancelled saves nothing",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "press": false,
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "cancelled"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a listener hears of a Confirm only once the button is pressed",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "op": "watch",
+            "watch": 2,
+            "kind": "doc",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "watch": 2,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "ref": "T1",
+              "name": "Sample note",
+              "status": "official",
+              "rev": 2,
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1"
+            }
+          },
+          "expect": []
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            },
+            {
+              "watch": 2,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "official",
+                  "rev": 2,
+                  "verifiedAt": "2026-12-24",
+                  "verifiedBy": "n1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a Confirm covers only what was shown, so a record that changed since is not confirmed",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "name": "Changed since",
+              "rev": 2
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Changed since",
+                  "status": "not checked",
+                  "rev": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a new record that arrives official waits for the Confirm button too",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i6",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "Born official",
+              "status": "official",
+              "rev": 1,
+              "verifiedAt": "2026-12-24"
+            }
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i6"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": null
+            }
+          ]
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i6"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i6",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "name": "Born official",
+                  "status": "official",
+                  "rev": 1,
+                  "verifiedAt": "2026-12-24"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a finding made official waits for the Confirm button",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/questions/q1",
+            "data": {
+              "topic": "t1",
+              "text": "Is it so?",
+              "rev": 1
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/questions/q1",
+            "data": {
+              "fstatus": "official",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "press": false,
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "cancelled"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/questions/q1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "q1",
+                "data": {
+                  "topic": "t1",
+                  "text": "Is it so?",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a record that is official already is saved without asking, and so is a lowered label",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "note": "Kept official",
+              "rev": 3
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "not checked",
+              "verifiedAt": "",
+              "rev": 4
+            }
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 4,
+                  "verifiedAt": "",
+                  "verifiedBy": "n1",
+                  "note": "Kept official"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "each waiting save is answered by its own press, oldest first",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i7",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "Second",
+              "status": "official",
+              "rev": 1
+            }
+          },
+          "expect": []
+        },
+        {
+          "press": false,
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "cancelled"
+              }
+            }
+          ]
+        },
+        {
+          "press": true,
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "list",
+            "path": "data/users/n1/rb/items"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "docs": [
+                {
+                  "id": "i1",
+                  "data": {
+                    "topic": "t1",
+                    "kind": "term",
+                    "ref": "T1",
+                    "name": "Sample note",
+                    "status": "not checked",
+                    "rev": 1
+                  }
+                },
+                {
+                  "id": "i7",
+                  "data": {
+                    "topic": "t1",
+                    "kind": "term",
+                    "name": "Second",
+                    "status": "official",
+                    "rev": 1
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a press with nothing waiting does nothing",
+      "steps": [
+        {
+          "press": true,
+          "expect": []
+        },
+        {
+          "press": false,
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an official update of a record that is not there asks nobody",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/none",
+            "data": {
+              "status": "official",
+              "verifiedAt": "2026-12-24",
+              "verifiedBy": "n1",
+              "rev": 2
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "not_found"
+              }
+            }
+          ]
+        },
+        {
+          "press": true,
+          "expect": []
+        }
+      ]
     }
   ]
 }

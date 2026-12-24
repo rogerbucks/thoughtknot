@@ -50,12 +50,34 @@ func splitPath(_ path: String) -> (collection: String, id: String)? {
 /// The version of the bridge this library speaks.
 public let bridgeVersion = 1.0
 
+/// A save that would make something official, held until the person presses the app's own Confirm button.
+public struct ConfirmAsk: Equatable {
+    /// The number to press it by.
+    public let token: Int
+    public let path: String
+    /// The record as the save would leave it. The Confirm covers exactly this.
+    public let record: Record
+    /// The stored copy when the page asked, or nil when there was none.
+    public let was: Record?
+}
+
+/// The fields that carry a trust label.
+private let trustFields = ["status", "fstatus"]
+
 /// Answers a web view's messages for one person's store.
 public final class BridgeHost {
     public let personId: String
     public let personName: String
     private let store: RecordStore
     private var watches: [Double: (kind: String, path: String)] = [:]
+    private var held: [Int: (id: Value?, op: String, data: Value?)] = [:]
+    private var nextToken = 1
+
+    /// The saves waiting for the person's Confirm, oldest first.
+    public private(set) var asks: [ConfirmAsk] = []
+    /// Called when a save waits for the Confirm button. The app shows its own sheet, then calls `press`.
+    /// With nobody to ask, such a save is refused: a page alone can never make something official.
+    public var onAsk: ((ConfirmAsk) -> Void)?
 
     public init(personId: String, personName: String, store: RecordStore) {
         self.personId = personId
@@ -118,16 +140,17 @@ public final class BridgeHost {
     }
 
     /// The checks on a write. They throw a `Refusal` and change nothing.
-    private func check(_ op: String, _ path: String, _ data: Value?) throws {
+    /// It returns the record a save would raise to official, with the stored copy, or nil when it raises nothing.
+    private func check(_ op: String, _ path: String, _ data: Value?) throws -> (after: Record, was: Record?)? {
         guard let p = splitPath(path) else { throw Refusal(.schema, "That is not a record's place.") }
         guard mayWrite(path) else { throw Refusal(.trust, "A page can save only in the person's own data.") }
-        if op == "delete" { return }
+        if op == "delete" { return nil }
         guard case .object(let fields)? = data else { throw Refusal(.schema, "A record must be an object.") }
         let name = String(p.collection.dropFirst((home + "rb/").count))
         guard p.collection.hasPrefix(home + "rb/"), workspaceCollections.contains(name) else {
             // not a workspace record: still plain data of a sane size
             try checkRecord(collection: p.collection, record: .object(fields), partial: true)
-            return
+            return nil
         }
         guard isRecordId(.string(p.id)) else { throw Refusal(.schema, "That id cannot name a record.") }
         let stored = try store.record(at: path)
@@ -137,6 +160,85 @@ public final class BridgeHost {
         // A save from the web view is taken as the person's own. The page's gate tells Claude's writes apart.
         try checkRecord(
             collection: name, record: .object(whole), partial: op == "update", source: .you, stored: stored)
+        // an update of a record that is not there is answered as such, and asks nobody
+        if op == "update" && stored == nil { return nil }
+        let after = op == "update" ? stored!.merging(fields) { _, new in new } : fields
+        let raises = trustFields.contains { after[$0] == .string("official") && stored?[$0] != .string("official") }
+        return raises ? (after, stored) : nil
+    }
+
+    private func refusal(_ id: Value?, _ code: String, _ text: String) -> [Value] {
+        guard let id else { return [] }
+        let error: Value = .object(["code": .string(code), "message": .string(text)])
+        return [.object(["id": id, "ok": .bool(false), "error": error])]
+    }
+
+    /// Checks one save or removal and makes it. `confirmed` is true only when the Confirm button was pressed.
+    private func write(_ id: Value?, _ op: String, _ path: String, _ data: Value?, confirmed: Bool) -> [Value] {
+        func no(_ code: String, _ text: String) -> [Value] { refusal(id, code, text) }
+        do {
+            if let raise = try check(op, path, data), !confirmed {
+                guard let onAsk else {
+                    return no("permission_denied", "Only the app's own Confirm button can make something official.")
+                }
+                let ask = ConfirmAsk(token: nextToken, path: path, record: raise.after, was: raise.was)
+                nextToken += 1
+                held[ask.token] = (id, op, data)
+                asks.append(ask)
+                onAsk(ask)
+                return []
+            }
+        } catch let r as Refusal {
+            let code = r.kind == .trust ? "permission_denied" : r.kind == .stale ? "aborted" : "failed_precondition"
+            return no(code, r.message)
+        } catch {
+            // the store could not be read, so the save cannot be checked, and it is not made
+            return no("unavailable", unreadable)
+        }
+        do {
+            if op == "delete" {
+                try store.remove(at: path)
+            } else if op == "set" {
+                try store.save(data?.object ?? [:], at: path)
+            } else {
+                guard let stored = try store.record(at: path) else {
+                    return no("not_found", "There is no such record.")
+                }
+                try store.save(stored.merging(data?.object ?? [:]) { _, new in new }, at: path)
+            }
+        } catch {
+            // the store could not keep it: the page is told, and no listener hears of a change that did not happen
+            return no("unavailable", "That could not be saved on this device.")
+        }
+        let done: [Value] = id.map { [.object(["id": $0, "ok": .bool(true)])] } ?? []
+        return done + tell(splitPath(path)!.collection)
+    }
+
+    /// The person pressed Confirm or Cancel on the app's own sheet. Returns the messages to send to the page.
+    /// A Confirm covers only what the sheet showed: when the stored copy changed since, nothing is saved.
+    /// Only the app's own button may call this. No message from a page reaches it.
+    public func press(_ token: Int, confirm: Bool) -> [Value] {
+        guard let i = asks.firstIndex(where: { $0.token == token }), let h = held[token] else { return [] }
+        let ask = asks.remove(at: i)
+        held[token] = nil
+        guard confirm else { return refusal(h.id, "cancelled", "Nothing was confirmed.") }
+        let now: Record?
+        do {
+            now = try store.record(at: ask.path)
+        } catch {
+            return refusal(h.id, "unavailable", unreadable)
+        }
+        guard now == ask.was else {
+            return refusal(h.id, "aborted", "That record changed since it was shown. Nothing was confirmed.")
+        }
+        return write(h.id, h.op, ask.path, h.data, confirmed: true)
+    }
+
+    /// The same, as JSON text for a web view.
+    public func press(json token: Int, confirm: Bool) -> [String] {
+        press(token, confirm: confirm).compactMap { answer in
+            (try? JSONEncoder().encode(answer)).map { String(decoding: $0, as: UTF8.self) }
+        }
     }
 
     /// Takes one message from the page and returns the messages to send back, in order.
@@ -182,31 +284,7 @@ public final class BridgeHost {
             guard let found = try? docs(path) else { return no("unavailable", unreadable) }
             return ok(["docs": found])
         case "set", "update", "delete":
-            do {
-                try check(op, path, m["data"])
-            } catch let r as Refusal {
-                let code = r.kind == .trust ? "permission_denied" : r.kind == .stale ? "aborted" : "failed_precondition"
-                return no(code, r.message)
-            } catch {
-                // the store could not be read, so the save cannot be checked, and it is not made
-                return no("unavailable", unreadable)
-            }
-            do {
-                if op == "delete" {
-                    try store.remove(at: path)
-                } else if op == "set" {
-                    try store.save(m["data"]?.object ?? [:], at: path)
-                } else {
-                    guard let stored = try store.record(at: path) else {
-                        return no("not_found", "There is no such record.")
-                    }
-                    try store.save(stored.merging(m["data"]?.object ?? [:]) { _, new in new }, at: path)
-                }
-            } catch {
-                // the store could not keep it: the page is told, and no listener hears of a change that did not happen
-                return no("unavailable", "That could not be saved on this device.")
-            }
-            return ok() + tell(splitPath(path)!.collection)
+            return write(id, op, path, m["data"], confirmed: false)
         default:
             return no("invalid_argument", "This app does not know that call.")
         }
