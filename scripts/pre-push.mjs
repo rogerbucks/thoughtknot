@@ -82,6 +82,7 @@ export function typecheckSteps(
 const SWIFT_CASES = [
   'packages/graph-spec/test/process-core-cases.json',
   'packages/research/tests/fixtures/save-cases.json',
+  'packages/research/tests/fixtures/backup-cases.json',
 ];
 const readBySwift = (f) => f.startsWith('swift/') || SWIFT_CASES.includes(f);
 
