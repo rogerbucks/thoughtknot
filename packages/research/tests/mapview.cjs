@@ -121,9 +121,19 @@ const fs = require('fs');
   const world = await box();
   await p.click('button[aria-label="Closer"]');
   const closer = await box();
+  await settle(p);
   await p.focus('[aria-label="Map picture"]');
   await p.keyboard.press('ArrowRight');
   console.log('moves', first !== world, world !== closer, closer !== (await box()));
+  // the keys go on moving it after each press, and after a redraw from elsewhere
+  await settle(p);
+  const once = await box();
+  await p.keyboard.press('ArrowRight');
+  const twice = await box();
+  await p.evaluate(() => __emit('items'));
+  await settle(p);
+  await p.keyboard.press('ArrowRight');
+  console.log('keeps moving', once !== twice, twice !== (await box()));
   await p.click('button:text-is("World")');
 
   // a drag puts a note on the map, in degrees

@@ -17,7 +17,7 @@ note or the link, with Undo. A table under the picture says the same in words. A
 - A country can be a name, a two-letter code or a common other name, such as "UK". A name the map does not know is
   refused, and the message says what to type.
 - Typing a country takes an old point away, because the point would win.
-- **Moving the map.** Drag it, use the arrow keys, or press Closer, Fit to notes and World. An arrow key on a note nudges
+- **Moving the map.** Drag it, use the arrow keys (they keep working when the page redraws), or press Closer, Fit to notes and World. An arrow key on a note nudges
   that note.
 - Notes at one spot share a mark with their number. Pressing it lists them all.
 - **Nothing is fetched.** The outline and the countries are inside the app. No map service is called, so nobody learns
