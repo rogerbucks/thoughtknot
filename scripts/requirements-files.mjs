@@ -13,10 +13,12 @@
 // Usage: node scripts/requirements-files.mjs [--at REF]   prints the joined note, of the working tree or at a commit.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const { LIMITS } = createRequire(import.meta.url)('../packages/graph-spec/src/reader/limits.js');
 
 /** The folder the requirements are kept in, one file per section. */
 export const REQUIREMENTS_DIR = 'requirements/editor';
@@ -29,6 +31,12 @@ export const BANNER = [
   '// graph: editor_requirements · SOURCE',
   "// The editor's requirements graph, the one source: edit it here, in a pull request. A test only moves forward.",
 ];
+/**
+ * The most characters one `gql` block of the joined note holds: nine tenths of what the graph reader reads in one block
+ * (`block_chars`, GN601). Past it, the join goes on in another block that opens on the banner too. Every block is the
+ * same graph. A link in a later block names a thing written in an earlier one by its id, as the reader allows.
+ */
+export const BLOCK_BUDGET = Math.floor(LIMITS.block_chars * 0.9);
 /** The fence a part's lines sit in. It is not a whole graph, so it is not a `gql` block. */
 export const PART_FENCE = '```gql-part';
 /**
@@ -67,11 +75,11 @@ export function partLines(text, name = 'a part') {
 }
 
 /**
- * The one graph note the parts make, the form every reader has always read. It is the README's words, then one `gql`
- * block that opens on the banner. That block holds each kind of line under its heading, from every part in order
- * (KINDS). parts is [{name, text}], in any order.
+ * The one graph note the parts make, the form every reader has always read. It is the README's words, then the graph
+ * in `gql` blocks that each open on the banner: one block, until the graph outgrows BLOCK_BUDGET. Together they hold
+ * each kind of line under its heading, from every part in order (KINDS). parts is [{name, text}], in any order.
  */
-export function joinParts(parts) {
+export function joinParts(parts, budget = BLOCK_BUDGET) {
   const byName = new Map(parts.map((p) => [p.name, p.text]));
   const order = partOrder([...byName.keys()]);
   const words = order[0] === 'README.md' ? byName.get('README.md').trimEnd() : '# Editor requirements';
@@ -89,9 +97,42 @@ export function joinParts(parts) {
     kinds.Link.push(...comments);
   }
   const lines = KINDS.flatMap(([kind, head]) => (kinds[kind].length ? [head, ...kinds[kind]] : []));
-  const last = lines.findLastIndex((l) => !l.startsWith('//'));
-  if (last >= 0) lines[last] = lines[last].replace(/,\s*$/, '');
-  return `${words}\n\n\`\`\`gql\n${[...BANNER, ...lines].join('\n')}\n\`\`\`\n`;
+  return `${words}\n\n${toBlocks(lines, budget)
+    .map((block) => `\`\`\`gql\n${block.join('\n')}\n\`\`\``)
+    .join('\n\n')}\n`;
+}
+
+/**
+ * The graph's lines in blocks of at most budget characters, each opening on the banner and ending without a comma. A
+ * line goes with the comments just above it, so no block opens on a thing cut off from what is said of it.
+ */
+function toBlocks(lines, budget) {
+  const units = [];
+  let unit = [];
+  for (const l of lines) {
+    unit.push(l);
+    if (!l.startsWith('//')) {
+      units.push(unit);
+      unit = [];
+    }
+  }
+  if (unit.length) units.push(unit);
+  const size = (ls) => ls.reduce((n, l) => n + l.length + 1, 0);
+  const blocks = [];
+  let block = [...BANNER];
+  for (const u of units) {
+    if (block.length > BANNER.length && size(block) + size(u) > budget) {
+      blocks.push(block);
+      block = [...BANNER];
+    }
+    block.push(...u);
+  }
+  blocks.push(block);
+  for (const b of blocks) {
+    const last = b.findLastIndex((l) => !l.startsWith('//'));
+    if (last >= 0) b[last] = b[last].replace(/,\s*$/, '');
+  }
+  return blocks;
 }
 
 /** The parts as kept in a folder of the working tree: [{name, text}]. */

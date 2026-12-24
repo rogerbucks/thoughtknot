@@ -1,10 +1,14 @@
 // The requirements kept as one file per section, joined by one reader (requirements_split_by_section).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { auditRequirements, requirementsGraph } from '../scripts/check-requirements.mjs';
+import { createRequire } from 'node:module';
+import { auditRequirements, requirementsBlocks, requirementsGraph } from '../scripts/check-requirements.mjs';
 import {
+  BANNER,
+  BLOCK_BUDGET,
   FORMER_NOTE,
   KINDS,
+  PART_FENCE,
   REQUIREMENTS_DIR,
   joinParts,
   partLines,
@@ -15,6 +19,10 @@ import {
 } from '../scripts/requirements-files.mjs';
 import { splitFiles, splitNote } from '../scripts/requirements-split.mjs';
 import { exists } from './repository/repo.js';
+
+const require = createRequire(import.meta.url);
+const { read } = require('../packages/graph-spec/src/graph-spec-check.js');
+const { LIMITS } = require('../packages/graph-spec/src/reader/limits.js');
 
 const part = (...lines) => `# A part\n\n\`\`\`gql-part\n${lines.join('\n')}\n\`\`\`\n`;
 const section = (n) => `(section_${n}:Section {num: '${n}', title: 'Part ${n}'}),`;
@@ -28,6 +36,19 @@ describe('the requirements folder', () => {
       !exists(FORMER_NOTE),
       `${FORMER_NOTE} is split into ${REQUIREMENTS_DIR}: run node scripts/requirements-split.mjs`,
     );
+  });
+
+  test('past what the reader reads in one block, still joins into a note that passes the audit', () => {
+    const said = Array.from(
+      { length: 300 },
+      (_, i) => `// ${i}: ${'a remark kept with the line after it '.repeat(30)}`,
+    );
+    const parts = readParts().map((p) =>
+      p.name === 'questions.md' ? { ...p, text: p.text.replace(PART_FENCE, [PART_FENCE, ...said].join('\n')) } : p,
+    );
+    const note = joinParts(parts);
+    assert.ok(requirementsGraph(note).length > LIMITS.block_chars, 'past the reader’s limit');
+    assert.deepEqual(auditRequirements(note, { exists }), []);
   });
 
   test('is exactly what the split script writes, so a clash is mended by running it again', () => {
@@ -44,7 +65,12 @@ describe('the requirements folder', () => {
         assert.ok(line.startsWith('//') || line.endsWith(','), `${p.name}: ${line.slice(0, 60)}`);
     const note = readRequirements();
     assert.deepEqual(auditRequirements(note, { exists }), []);
-    assert.equal((note.match(/^```gql$/gm) ?? []).length, 1, 'one graph block');
+    const blocks = requirementsBlocks(note);
+    assert.equal((note.match(/^```gql$/gm) ?? []).length, blocks.length, 'every graph block is the graph');
+    for (const block of blocks) {
+      assert.equal(block.split('\n')[0], BANNER[0], 'each block opens on the banner');
+      assert.ok(block.length <= BLOCK_BUDGET, `a block of ${block.length} characters, past ${BLOCK_BUDGET}`);
+    }
   });
 });
 
@@ -120,6 +146,23 @@ describe('the split', () => {
     const files = splitFiles(note);
     const again = splitFiles(joinParts(Object.entries(files).map(([name, text]) => ({ name, text }))));
     assert.deepEqual(again, files);
+  });
+
+  test('of a graph joined in several blocks, as one past the reader’s limit is, gives the same parts again', () => {
+    const files = splitFiles(note);
+    const parts = Object.entries(files).map(([name, text]) => ({ name, text }));
+    const joined = joinParts(parts, 200);
+    assert.ok((joined.match(/^```gql$/gm) ?? []).length > 2, 'several blocks');
+    assert.deepEqual(splitFiles(joined), files);
+    const whole = (text) => {
+      const g = read(requirementsBlocks(text)).graph('editor_requirements');
+      return [[...g.nodes.values()].map((n) => n.props.id).sort(), g.edges.length];
+    };
+    assert.deepEqual(
+      whole(joined),
+      whole(joinParts(parts)),
+      'the same graph, its links naming things of earlier blocks',
+    );
   });
 });
 
