@@ -1,0 +1,7 @@
+- The page starts over the native store bridge, with no Claude runtime, and shows the workspace the native side holds
+- every message carries the version of the bridge
+- a change made on the native side shows on the page
+- a save the native side refuses changes nothing, and the page says so
+- an allowed save reaches the native side with its change log and its earlier version
+- an answer the page never asked for, or that is not a message, is dropped
+- a listener the page lets go of is let go on the native side

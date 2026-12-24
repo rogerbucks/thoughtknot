@@ -44,6 +44,29 @@ The owner made these on 24 December 2026.
 - **Must: new ways in can add and propose only.** A shortcut, a widget or an automation can never Confirm, share or
   delete for good.
 
+## The bridge to the web views
+
+The web views find their store where they find it inside Claude. Inside a native app a small script stands there
+instead. It carries each call to the native side as one message, and carries the answer back.
+
+- **Must: the page is not changed for it.** The same built page runs inside Claude and inside a native app.
+- **Must: the script checks nothing and keeps nothing.** The native side holds the data and checks every write.
+- **Must: only plain data crosses,** as JSON. Each side gets a copy and never the other side's objects.
+- **Must: every message carries the version of the bridge.** The native side refuses a version it does not know.
+- **Must: a refusal reaches the page** with a code and a sentence. The page shows it as it shows a failed save today.
+- **Must: an answer nobody asked for is dropped.** So is anything that is not a message.
+- A listener gets the whole list, or the one record, now and again after each change. The page can let go of it.
+- In a native app the person holding the device is the owner. Only the store and the person are bridged so far.
+
+| Message from the page | The native side answers |
+| --- | --- |
+| `whoami` | the person: an id and a name |
+| `get`, with a record's path | the record, or none |
+| `list`, with a collection's path and at most one "field equals value" | the records |
+| `set`, `update`, `delete`, with a record's path | done, or a refusal |
+| `watch`, with a number, a path and `doc` or `list` | the record or the list, now and after each change |
+| `unwatch`, with that number | nothing |
+
 ## Sync between devices
 
 1. A device sends a finished change to the cloud, naming the copy it was made against.
@@ -126,5 +149,7 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
   native core both pass them.
 - Reading a backup file and planning its import are written as shared cases too. Both sides pass them.
 - The plan is made from made-up data only. It reads the store and writes nothing.
+- The bridge script is written. In a browser test the whole page runs over it against a stand-in for the native
+  side. The native side of the bridge is not built yet.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.
