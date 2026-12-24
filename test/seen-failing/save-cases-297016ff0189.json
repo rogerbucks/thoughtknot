@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/save-cases.test.js",
+  "test": "the save rules, as the shared cases write them > the page gives the answer of every case about a save made from an older copy",
+  "seen_failing_first": false,
+  "evidence": "The cases write down rules the web page already keeps, so its own code passes them from the start. The code they are new for is the Swift core, which is held to the same file by swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift; breaking one merge rule there failed two cases."
+}

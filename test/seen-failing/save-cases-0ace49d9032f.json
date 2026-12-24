@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/save-cases.test.js",
+  "test": "the save rules, as the shared cases write them > every case has its own name, is a check or a merge, and each kind of refusal is covered",
+  "seen_failing_first": false,
+  "evidence": "It checks the case file itself, which arrives in the same commit as the test, so there was no earlier code for it to fail against."
+}
