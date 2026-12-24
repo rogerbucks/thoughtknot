@@ -10,6 +10,7 @@ The owner's to-do list. Done rows are removed. Last updated 24 December 2026, st
 | High | Sections and groups become notes that hold other notes, so there are only notes and pages. A frame joins the note that holds everything it surrounds. Otherwise it makes a new note with all of those items inside (spec/36) | The owner asked where sections came from, and chose this on 23 December 2026 | Live to try on a copy. The owner tries it there before a real workspace is switched (wave 4) |
 | Medium | Resizing a note changes what it holds: bigger takes new items in, smaller lets items out (spec/36) | The owner asked on 23 December 2026 | Live for pictures and drawings. Taking in other notes is live to try on a copy (wave 4) |
 | Medium | Finish the page model: decorations and connectors, one store for notes and items, and other forms of one element (spec/36) | The rest of the model is built. Each page keeps its own canvas places, and a labelled line can become a relation | One store for notes and items is live to try on a copy, and other forms of one note are built (wave 4, stream PM) |
+| High | Native apps for iPhone, iPad and Mac, all on the same data. Today's store opens only inside Claude, so the data moves once to a new home, and the web copy stays as a read-only archive (packages/research/rebuild) | The owner asked on 24 December 2026, and chose the native apps as the home for the data | Design ready for the owner's review. Nothing is built yet (wave 6) |
 | Medium | Export to other documents and integrations, including shared Apple Notes. Plan: see "Export and integrations (stream E)" below | Get research out to where people already work | Partly done: Markdown, HTML and CSV files, share sheet, copy, and Copy for Apple Notes. Next: local Apple Notes server, connectors (stream E) |
 | Medium | Workspace data sources: connect Obsidian vaults, web pages and third-party apps as the foundation of a research workspace, with saved views, search filters and sub-folders choosing what comes in. Imported records keep a link to where they came from and start as not checked | A workspace should start from what the owner already has, not a blank page | Built (modules `41-sources` and `41a-source-refresh`), with Refresh and an automatic refresh that is off until the person turns it on. Next: a live check (stream G) |
 | Medium | Live check in Chrome of this release: groups in groups, spatial view, mentions, rule fix, side bar, live artifact embeds | Built and tested against a mock runtime; embeds only run inside Claude | Open (stream C) |
@@ -30,6 +31,7 @@ The owner asked on 22 December 2026 for the remaining features to be put in sequ
 | 3. Finish and quality | A check of methods in the live app. The rest is built | It barely touches cards, so it runs alongside wave 2 |
 | 4. Connect | One note inside many notes, sections and groups as notes, resizing a note to change what it holds, and the rest of the page model. Built: confirmed changes sent to GitHub, a suggested Kanban order, capture from Claude chat, Obsidian sync in place, templates that know what they mean, and copies between workspaces | It needs the finished model |
 | 5. Extras | Export to more apps, and the live test topic. The rest is built | Useful, and nothing waits on it |
+| 6. Native apps | The apps for iPhone, iPad and Mac | They rest on one store for notes, from wave 4 |
 
 ### Not until the owner says
 
@@ -240,7 +242,7 @@ A process core holds steps, loops, parallel steps and timing once; each view say
 | Decision table | Loops, parallel steps, timing | Built (`56-decision-table`): rules and their conditions | Conditions, outcomes |
 | Petri net | Timing | Built: its own view (spec/61) | Places, transitions |
 | Actor model | Loops, timing | Built: its own view (spec/61) | Actors, messages |
-| Schedule | Loops | Strong, with the project plan | Start, end, duration |
+| Schedule | Loops | Built, as the project plan (spec/38) | Start, end, duration |
 
 ### Which views to keep (decided, 23 December 2026)
 
