@@ -1,8 +1,8 @@
 // The messages of the native store bridge (packages/research/spec/64-native-apps.md). The cases are in
 // tests/fixtures/bridge-cases.json. The Swift core answers them in swift/ThoughtKnotCore. This test holds the stand-in
 // of tests/native-host.js to the same answers. So the page, which the nativestore scenario runs over that stand-in,
-// has met the answers the Swift core gives. Spec section 81: test_research_app_bridge_cases proves
-// research_app_bridge_cases.
+// has met the answers the Swift core gives. Spec section 81: test_research_app_native_bridge proves
+// research_app_native_bridge.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
