@@ -411,6 +411,10 @@ jobs:
         run: swift test --package-path swift/GraphSpec
       - if: steps.reads.outputs.run == 'true'
         run: swift test --package-path swift/ThoughtKnotCore
+      # the research app's shell, built for the iPhone and iPad simulator too. Nothing is signed, so no membership is used
+      - if: steps.reads.outputs.run == 'true'
+        working-directory: swift/ThoughtKnotCore
+        run: xcodebuild -scheme ThoughtKnotShell -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/thoughtknot-shell" CODE_SIGNING_ALLOWED=NO build
 
   # The libraries' runnable examples (risk API-12), run as a reader runs them: from the release archive's layout, where
   # the JavaScript entry point is the built file. Each one reads a block, checks it and exits non-zero on a failed rule.

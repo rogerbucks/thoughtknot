@@ -82,4 +82,21 @@ describe('the native store bridge, as the shared cases write it', () => {
     assert.ok(answers.some((a) => a.watch !== undefined && a.docs));
     assert.ok(answers.some((a) => a.watch !== undefined && 'doc' in a));
   });
+
+  // with test/swift-run.test.js, test_research_app_native_shell proves research_app_native_shell
+  test('to a native app the bridge script sends each message as JSON text, and takes the answer as JSON text', async () => {
+    const posted = [];
+    const window = { webkit: { messageHandlers: { thoughtknot: { postMessage: (m) => posted.push(m) } } } };
+    vm.runInNewContext(read('../native/store-bridge.js'), { window, setTimeout, JSON, Object, Promise, String });
+    const db = await window.claude.use('db');
+    const asked = db.doc('data/users/n1/rb/items/i1').get();
+    assert.equal(posted.length, 1);
+    assert.equal(typeof posted[0], 'string');
+    const sent = JSON.parse(posted[0]);
+    assert.deepEqual({ ...sent, id: 0 }, { id: 0, op: 'get', path: 'data/users/n1/rb/items/i1', v: 1 });
+    window.__tkNative.receive(JSON.stringify({ id: sent.id, ok: true, doc: { id: 'i1', data: { name: 'Made up' } } }));
+    const snap = await asked;
+    assert.equal(snap.exists, true);
+    assert.deepEqual(snap.data(), { name: 'Made up' });
+  });
 });
