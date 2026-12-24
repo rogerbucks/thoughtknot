@@ -1,5 +1,5 @@
 ---
-covers: 'One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. Sync in place with a vault folder in the desktop app. The core the Obsidian plugin shares.'
+covers: "One note per item in a vault, read back field by field, with clashes a person settles. Content from Obsidian stays inside until the owner clears it, and writing built from it stays internal. Sync in place with a vault folder in the desktop app. The core the Obsidian plugin shares."
 ---
 
 # Two-way sync with Obsidian
