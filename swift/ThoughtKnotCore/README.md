@@ -41,7 +41,10 @@ swift run --package-path swift/ThoughtKnotCore ThoughtKnotMac packages/research/
 ```
 
 Nothing is saved when the window closes. Add a third path, such as `/tmp/thoughtknot-sample.sqlite`, and the
-made-up data is kept in that store file. An app to install, with an icon and signing, is not here yet.
+made-up data is kept in that store file. 
+On a Mac, `node scripts/native-mac-app.mjs` makes `dist/native/ThoughtKnot Research.app`. It opens with a double
+click, and keeps its made-up data in a store file of its own under Application Support. It has a local signature
+only. Signing with a certificate, and the app for iPhone and iPad, are not here yet.
 
 ## What is not here yet
 

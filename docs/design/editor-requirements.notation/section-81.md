@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 15 rules and 14 tests, with 30 links. A test shared by two sections is listed
+This section holds 16 rules and 15 tests, with 32 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -69,6 +69,10 @@ research app native confirm is a Requirement with section: "81", slice: 10, leve
 research app native confirm -> section 81 : part of
 research app native confirm -> test research app native confirm : proved by
 
+research app mac app is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must build as a Mac app that holds the shell, the unchanged page and the bridge script, opens with no path given, and keeps its made-up data in a store file of its own; CI must build it with no certificate and no secret (packages/research/spec/64-native-apps.md)."
+research app mac app -> section 81 : part of
+research app mac app -> test research app mac app : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -85,6 +89,7 @@ test research app native bridge is a Test with proves: "the built page runs in C
 test research app native shell is a Test with proves: "the shell is a product of the core package that CI builds for macOS and, unsigned, for the iOS simulator; the bridge script sends JSON text to a native app; and the core answers JSON text from the sample store the bridge cases start from", file: "test/swift-run.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app device store is a Test with proves: "the store on the device and the browser stand-in refuse the stale saves of the shared cases; what was saved is there when the file is opened again; and a damaged row or a failed save is an error", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app native confirm is a Test with proves: "the Swift core and the browser stand-in hold, confirm, cancel and refuse as the shared cases say; no page message presses the button; and the page's own Confirm form waits for it in Chrome", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ConfirmTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/tests/ (the nativestore scenario)", where: repo, status: written
+test research app mac app is a Test with proves: "the app is put together whole or not at all, its Info.plist names its program and version, the program reads the page from the names the app packs, and the Mac job builds it with no key", file: test/native-mac-app.test.js, where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial

@@ -406,7 +406,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/(save|backup|bridge)-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|scripts/native-mac-app\.mjs|packages/research/native/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/(save|backup|bridge)-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.reads.outputs.run == 'true'
         run: swift test --package-path swift/GraphSpec
       - if: steps.reads.outputs.run == 'true'
@@ -415,6 +415,17 @@ jobs:
       - if: steps.reads.outputs.run == 'true'
         working-directory: swift/ThoughtKnotCore
         run: xcodebuild -scheme ThoughtKnotShell -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/thoughtknot-shell" CODE_SIGNING_ALLOWED=NO build
+      # The Mac app, put together with no Xcode project and no certificate. This job gets no secret, so a pull
+      # request can build it. The download is for trying the app on made-up data; macOS warns before it opens it.
+      - if: steps.reads.outputs.run == 'true'
+        run: node scripts/native-mac-app.mjs --out "$RUNNER_TEMP/thoughtknot-research"
+      - if: steps.reads.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: thoughtknot-research-mac-unsigned
+          path: ${{ runner.temp }}/thoughtknot-research/ThoughtKnot Research.app.zip
+          if-no-files-found: error
+          retention-days: 14
 
   # The libraries' runnable examples (risk API-12), run as a reader runs them: from the release archive's layout, where
   # the JavaScript entry point is the built file. Each one reads a block, checks it and exits non-zero on a failed rule.
