@@ -1,0 +1,6 @@
+// SQLite as the system provides it, for Linux. On macOS and iOS the system's own SQLite3 module is used instead.
+module CSQLite [system] {
+    header "shim.h"
+    link "sqlite3"
+    export *
+}

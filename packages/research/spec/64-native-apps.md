@@ -68,6 +68,46 @@ instead. It carries each call to the native side as one message, and carries the
 | `watch`, with a number, a path and `doc` or `list` | the record or the list, now and after each change |
 | `unwatch`, with that number | nothing |
 
+### A save must follow the stored copy
+
+The web app gives every save of a record a higher `rev` than the copy it was made from. The native side holds it to
+that.
+
+- **Must: a save whose `rev` is not higher than the stored one is refused,** with the code `aborted`. It was made from
+  an older copy, or in the same moment as another save. Nothing is kept and no listener is told.
+- A stored record with no `rev` takes any save. So does a place with no record yet.
+- The same record sent again is no change, and is let through.
+- A whole save that leaves a field out is a change. It needs a higher `rev`.
+- The change log is left out of this rule. The page writes each of its records whole, with no `rev`.
+- A delete carries no `rev`, so it is not held to this rule yet. Sync between devices must settle it.
+
+### When the store on the device fails
+
+- **Must: a failure is never an empty answer.** A record that cannot be read is an error with the code `unavailable`.
+  It never reads as "no record", which would let a save go over it unchecked.
+- **Must: a save that was not kept is an error.** The page is told, and no listener hears of a change.
+- A listener of something that cannot be read is told the error once, and is then let go.
+
+## Confirm in a native app (planned, not built)
+
+Today the page decides what a Confirm is, and the core takes a save from a web view as the person's own. That is
+safe inside Claude, where the page is the whole app. In a native app the core must not rest on the page's word.
+
+1. **Must: a save from a page can never raise a trust label.** It may keep the label the store holds, or lower it.
+2. **Must: only a native button makes an item official.** The page asks with a `confirm` message that names the
+   record and the `rev` it shows. That message writes nothing.
+3. The app then shows its own sheet, outside the web view. It names the item and shows the facts as the store holds
+   them. It has two buttons: Confirm and Cancel.
+4. **Must: the core takes a Confirm only from that button.** No message from a page, a shortcut, a widget or Claude
+   can stand in for the tap.
+5. **Must: the Confirm covers only what the sheet showed.** When the store holds a newer copy, the Confirm is refused
+   and the sheet shows the new facts.
+6. Several items can be confirmed on one sheet. It lists each one and says how many there are.
+7. The core writes the label, the person and the time in one save, and the page hears of it as of any change.
+8. These rules arrive as shared cases first, as every rule of the core does.
+
+Real data does not move to a native app before this is built.
+
 ## Sync between devices
 
 1. A device sends a finished change to the cloud, naming the copy it was made against.
@@ -157,11 +197,15 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - The messages and answers are shared cases. The core and the browser stand-in both give them.
 - The shell is written: a web view that holds the page and carries each message to the core as JSON text. Only the
   page's own frame may speak. The Mac job builds it for macOS and, unsigned, for the iPhone and iPad simulator.
-- A Mac window around the shell runs the page on made-up data kept in memory. It has not been started on a Mac yet:
-  the build machine only compiles it.
-- The core keeps records in memory for now. The store on the device comes next.
+- A Mac window around the shell runs the page on made-up data. It has not been started on a Mac yet: the build
+  machine only compiles it.
+- The store on the device is written: one SQLite file, one row for each record. It gives every answer of the bridge
+  cases, as the store in memory does. What was saved is there when the file is opened again.
+- The Mac window keeps its made-up data in memory, or in a store file when one is named.
+- A save that does not follow the stored copy is refused. The page's own saves pass this in the browser test.
+  That test covers a few kinds of save. The other views must be run over the bridge before real data moves.
+- The store checks and then saves as two steps. That is safe while one app holds the file. Sync must not write past it.
 - Open: the core takes a save from a web view as the person's own. The page's gate tells Claude's writes apart.
-  Before real data moves, Confirm becomes a native control, so a page alone can never make an item official.
-- The core does not yet refuse a save made from an older copy. That arrives with the store on the device.
+  The plan for Confirm as a native button is written above. It is not built.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.

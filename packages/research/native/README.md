@@ -9,4 +9,5 @@ listed in `../spec/64-native-apps.md`, under "The bridge to the web views".
 ## Testing
 
 The browser scenario `../tests/nativestore.cjs` runs the whole page over the script. `../tests/native-host.js` stands
-in for the native side there. It is a test double: it keeps records in memory and checks nothing.
+in for the native side there. It is a test double: it keeps records in memory. Of the checks it has only one: it refuses a stale save, as the
+Swift core does.

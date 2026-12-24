@@ -20,6 +20,9 @@ every copy of the app must keep them.
   writes nothing.
 - **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
   lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
+- **The store on the device:** `SQLiteStore` keeps records in one SQLite file, one row for each record. A read or a
+  save that fails is thrown, and the page is told. SQLite is the system's own, so nothing is downloaded.
+- **A save must follow the stored copy:** `BridgeHost` refuses a save whose `rev` is not higher than the stored one.
 
 ## The shell
 
@@ -27,18 +30,20 @@ every copy of the app must keep them.
 page. `StoreBridge` carries each message between the page and `BridgeHost`. It builds for macOS and iOS, and to nothing
 elsewhere.
 
-`ThoughtKnotMac` is a Mac window around it, on made-up data kept in memory. From the repository root, after
+`ThoughtKnotMac` is a Mac window around it, on made-up data. From the repository root, after
 `node packages/research/build.mjs`:
 
 ```sh
 swift run --package-path swift/ThoughtKnotCore ThoughtKnotMac packages/research/app/index.html packages/research/native/store-bridge.js
 ```
 
-Nothing is saved when the window closes. An app to install, with an icon and signing, is not here yet.
+Nothing is saved when the window closes. Add a third path, such as `/tmp/thoughtknot-sample.sqlite`, and the
+made-up data is kept in that store file. An app to install, with an icon and signing, is not here yet.
 
 ## What is not here yet
 
-- The store on the device, sync, the change journal, versions and the recycle bin.
+- Sync, the change journal, versions and the recycle bin.
+- Confirm as a native button. The plan is in the spec, and real data does not move before it is built.
 - Importing the recycle bin and the earlier versions a backup file holds. Their rows are counted, not read.
 - Writing an import to a store. A plan is made, and nothing is saved.
 

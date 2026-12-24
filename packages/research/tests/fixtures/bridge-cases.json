@@ -211,7 +211,11 @@
             "id": 2,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": ["topic", "==", "t2"]
+            "where": [
+              "topic",
+              "==",
+              "t2"
+            ]
           },
           "expect": [
             {
@@ -238,7 +242,11 @@
             "id": 3,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": ["topic", "==", "none"]
+            "where": [
+              "topic",
+              "==",
+              "none"
+            ]
           },
           "expect": [
             {
@@ -267,7 +275,9 @@
               "rev": 1,
               "f": {
                 "n": 1,
-                "tags": ["a"]
+                "tags": [
+                  "a"
+                ]
               }
             }
           },
@@ -299,7 +309,9 @@
                   "rev": 1,
                   "f": {
                     "n": 1,
-                    "tags": ["a"]
+                    "tags": [
+                      "a"
+                    ]
                   }
                 }
               }
@@ -322,7 +334,7 @@
               "kind": "term",
               "name": "Replaced",
               "status": "not checked",
-              "rev": 1
+              "rev": 2
             }
           },
           "expect": [
@@ -350,7 +362,7 @@
                   "kind": "term",
                   "name": "Replaced",
                   "status": "not checked",
-                  "rev": 1
+                  "rev": 2
                 }
               }
             }
@@ -816,7 +828,8 @@
             "op": "update",
             "path": "data/users/n1/rb/items/i1",
             "data": {
-              "name": "Seen by both"
+              "name": "Seen by both",
+              "rev": 2
             }
           },
           "expect": [
@@ -834,7 +847,7 @@
                   "ref": "T1",
                   "name": "Seen by both",
                   "status": "not checked",
-                  "rev": 1
+                  "rev": 2
                 }
               }
             },
@@ -849,7 +862,7 @@
                     "ref": "T1",
                     "name": "Seen by both",
                     "status": "not checked",
-                    "rev": 1
+                    "rev": 2
                   }
                 }
               ]
@@ -1058,6 +1071,668 @@
               "ok": false,
               "error": {
                 "code": "invalid_argument"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a save from the copy the store holds is kept",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "ref": "T1",
+              "name": "Next",
+              "status": "not checked",
+              "rev": 2
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Next",
+                  "status": "not checked",
+                  "rev": 2
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a save with the rev the store already holds is refused as stale",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "ref": "T1",
+              "name": "Same moment",
+              "status": "not checked",
+              "rev": 1
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a save from an older copy is refused as stale and nothing changes",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "ref": "T1",
+              "name": "Second",
+              "status": "not checked",
+              "rev": 3
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "ref": "T1",
+              "name": "From the old copy",
+              "status": "not checked",
+              "rev": 2
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "name": "Old too",
+              "rev": 3
+            }
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Second",
+                  "status": "not checked",
+                  "rev": 3
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a save with no rev over a record that has one is refused as stale",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "No rev",
+              "status": "not checked"
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "name": "No rev"
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the same record sent again is no change and is let through",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "status": "not checked",
+              "rev": 1,
+              "name": "Sample note",
+              "ref": "T1",
+              "kind": "term",
+              "topic": "t1"
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "name": "Sample note"
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "status": "not checked",
+                  "rev": 1,
+                  "name": "Sample note",
+                  "ref": "T1",
+                  "kind": "term",
+                  "topic": "t1"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a whole save that drops a field is a change and needs a higher rev",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "Sample note",
+              "status": "not checked",
+              "rev": 1
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i1"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "i1",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "ref": "T1",
+                  "name": "Sample note",
+                  "status": "not checked",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a listener hears nothing of a stale save",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "op": "watch",
+            "watch": 8,
+            "kind": "list",
+            "path": "data/users/n1/rb/items"
+          },
+          "expect": [
+            {
+              "watch": 8,
+              "docs": [
+                {
+                  "id": "i1",
+                  "data": {
+                    "topic": "t1",
+                    "kind": "term",
+                    "ref": "T1",
+                    "name": "Sample note",
+                    "status": "not checked",
+                    "rev": 1
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/items/i1",
+            "data": {
+              "name": "Stale",
+              "rev": 1
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a record with no rev takes any save",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "update",
+            "path": "data/users/n1/rb/topics/t1",
+            "data": {
+              "name": "Renamed workspace"
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "update",
+            "path": "data/users/n1/rb/topics/t1",
+            "data": {
+              "name": "Renamed again"
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/topics/t1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "t1",
+                "data": {
+                  "name": "Renamed again",
+                  "createdAt": 1,
+                  "w5": {}
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a new record may start at any rev",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i5",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "Brought in",
+              "status": "not checked",
+              "rev": 7
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "set",
+            "path": "data/users/n1/rb/items/i5",
+            "data": {
+              "topic": "t1",
+              "kind": "term",
+              "name": "Older",
+              "status": "not checked",
+              "rev": 6
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "aborted"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/items/i5"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "i5",
+                "data": {
+                  "topic": "t1",
+                  "kind": "term",
+                  "name": "Brought in",
+                  "status": "not checked",
+                  "rev": 7
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the change log is written whole and is not held to a rev",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/provenance/p1",
+            "data": {
+              "topic": "t1",
+              "rev": 1,
+              "rows": []
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "set",
+            "path": "data/users/n1/rb/provenance/p1",
+            "data": {
+              "topic": "t1",
+              "rev": 1,
+              "rows": [
+                {
+                  "at": 1
+                }
+              ]
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/provenance/p1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "p1",
+                "data": {
+                  "topic": "t1",
+                  "rev": 1,
+                  "rows": [
+                    {
+                      "at": 1
+                    }
+                  ]
+                }
               }
             }
           ]

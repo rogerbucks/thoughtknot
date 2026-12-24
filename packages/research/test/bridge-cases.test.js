@@ -57,6 +57,27 @@ describe('the native store bridge, as the shared cases write it', () => {
     assert.equal(w.__tkHome, `data/users/${file.person.id}/rb/`);
   });
 
+  // test_research_app_device_store proves research_app_device_store: the Swift store on the device answers these
+  // same cases in swift/ThoughtKnotCore.
+  test('a save that does not follow the stored copy is refused as stale, and the stored copy stays', () => {
+    const path = 'data/users/n1/rb/items/i1';
+    const ask = (host, op, data) => host.handle({ v: 1, id: 1, op, path, data }).map(byCode);
+    const stale = [{ id: 1, ok: false, error: { code: 'aborted' } }];
+    const host = standIn();
+    const held = { ...host.window.__tkStore['data/users/n1/rb/items'].i1 };
+    assert.equal(held.rev, 1);
+    assert.deepEqual(ask(host, 'set', { ...held, name: 'Same rev' }), stale);
+    assert.deepEqual(ask(host, 'set', { ...held, name: 'Older', rev: 0 }), stale);
+    assert.deepEqual(ask(host, 'update', { name: 'No rev' }), stale);
+    assert.deepEqual({ ...host.window.__tkStore['data/users/n1/rb/items'].i1 }, held);
+    assert.deepEqual(ask(host, 'update', { name: 'Next', rev: 2 }), [{ id: 1, ok: true }]);
+    assert.equal(host.window.__tkStore['data/users/n1/rb/items'].i1.name, 'Next');
+    const refusedInCases = file.cases.filter((c) =>
+      c.steps.some((s) => s.expect.some((m) => m.error?.code === 'aborted')),
+    );
+    assert.ok(refusedInCases.length >= 5, 'the shared cases must hold the stale saves');
+  });
+
   test('the bridge cases cover each call the bridge script makes, a refusal and a listener', () => {
     const names = file.cases.map((c) => c.name);
     assert.equal(new Set(names).size, names.length);
