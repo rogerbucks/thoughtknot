@@ -213,12 +213,17 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - Confirm is a native button. The core holds a save that would make something official until the app's own sheet
   is answered. In the browser test the page's own Confirm form waits for that button, cancelled and pressed.
 - The sheet itself has not been seen on a Mac yet: the build machine only compiles it.
+### The apps
+
 - A Mac app is put together from the shell, the page and the bridge script, with no Xcode project. It opens with a
   double click and keeps its made-up data in a store file of its own. The Mac job builds it and keeps it as a
   download.
 - That app has a local signature only, so macOS warns before it opens a downloaded copy. Signing it with the
   owner's certificate is not built yet. Its name and its id are not registered with Apple and can still change.
-- The app for iPhone and iPad is not built. It needs a project for Xcode, and the owner's signing keys.
+- The app for iPhone and iPad is a project for Xcode. It packs the page and shows it with the same shell, Confirm
+  sheet and store file as the Mac app. The Mac job builds it for the simulator with nothing signed.
+- It has not run on a phone or in a simulator yet: the build machine only compiles it. It has no icon of its own.
+- Putting it on a real iPhone needs the owner's signing, from Xcode on a Mac or from keys given to the build.
 - Open: the page's gate, not the core, still tells Claude's writes from the person's own.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.

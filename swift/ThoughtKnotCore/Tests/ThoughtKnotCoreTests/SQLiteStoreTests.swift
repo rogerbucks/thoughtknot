@@ -163,6 +163,23 @@ final class SQLiteStoreTests: XCTestCase {
         XCTAssertEqual(try again.records(in: home + "topics").count, 1)
     }
 
+    // test_research_app_ios_app proves research_app_ios_app: the apps keep their store in a folder of their own.
+    func testAnAppsOwnStoreFolderIsMadeWhenItIsNotThereAndKeepsWhatWasSaved() throws {
+        let own = folder.appendingPathComponent("Application Support/ThoughtKnot Research (sample data)")
+        do {
+            let store = try SQLiteStore.sample(inFolder: own, personId: "n1")
+            let renamed = note.merging(["name": .string("Kept"), "rev": .number(2)]) { $1 }
+            try store.save(renamed, at: home + "items/i1")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: own.appendingPathComponent("sample.sqlite").path))
+        let again = try SQLiteStore.sample(inFolder: own, personId: "n1")
+        XCTAssertEqual(try again.record(at: home + "items/i1")?["name"], .string("Kept"))
+        // a folder that cannot be made is an error, never a store somewhere else
+        let blocked = folder.appendingPathComponent("a-file")
+        try Data("x".utf8).write(to: blocked)
+        XCTAssertThrowsError(try SQLiteStore.sample(inFolder: blocked.appendingPathComponent("in"), personId: "n1"))
+    }
+
     func testAStaleSaveIsRefusedOnTheStoreOnTheDeviceAfterItIsOpenedAgain() throws {
         do {
             let store = try SQLiteStore(path: file)

@@ -1015,6 +1015,8 @@ after a module nor listed here, and on a listed file that is missing.
   so long, then stops and names the holder.
 - `test/post-merge-tests.test.js` — the tests a merge runs: the whole suite under the ceilings, behind the same lock a
   push takes.
+- `test/native-ios-app.test.js` — the research app's iPhone and iPad app. It holds the Xcode project to the files and
+  the package it names. The Mac job must build it with nothing signed (research_app_ios_app).
 - `test/native-mac-app.test.js` — the research app's Mac app. It holds how `scripts/native-mac-app.mjs` puts the app
   together, and that the Mac job builds it with no key (research_app_mac_app).
 - `test/swift-run.test.js` — the Swift library's check. A missing Swift toolchain fails with a plain message and is never

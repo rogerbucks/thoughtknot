@@ -406,7 +406,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|scripts/native-mac-app\.mjs|packages/research/native/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/(save|backup|bridge)-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|scripts/native-(mac-app|app-web)\.mjs|packages/research/native/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/(save|backup|bridge)-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.reads.outputs.run == 'true'
         run: swift test --package-path swift/GraphSpec
       - if: steps.reads.outputs.run == 'true'
@@ -415,6 +415,12 @@ jobs:
       - if: steps.reads.outputs.run == 'true'
         working-directory: swift/ThoughtKnotCore
         run: xcodebuild -scheme ThoughtKnotShell -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/thoughtknot-shell" CODE_SIGNING_ALLOWED=NO build
+      # The iPhone and iPad app, built for the simulator from the project in swift/ThoughtKnotApp. The page is packed
+      # first. Nothing is signed, so no team, key or membership is used.
+      - if: steps.reads.outputs.run == 'true'
+        run: node scripts/native-app-web.mjs
+      - if: steps.reads.outputs.run == 'true'
+        run: xcodebuild -project swift/ThoughtKnotApp/ThoughtKnotApp.xcodeproj -scheme ThoughtKnotResearch -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/thoughtknot-ios" CODE_SIGNING_ALLOWED=NO build
       # The Mac app, put together with no Xcode project and no certificate. This job gets no secret, so a pull
       # request can build it. The download is for trying the app on made-up data; macOS warns before it opens it.
       - if: steps.reads.outputs.run == 'true'

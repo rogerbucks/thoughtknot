@@ -333,4 +333,10 @@ extension SQLiteStore {
         }
         return store
     }
+
+    /// The same, in a store file of the app's own inside `folder`. The folder is made when it is not there.
+    public static func sample(inFolder folder: URL, personId: String) throws -> SQLiteStore {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return try sample(path: folder.appendingPathComponent("sample.sqlite").path, personId: personId)
+    }
 }
