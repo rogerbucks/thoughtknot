@@ -78,8 +78,12 @@ export function typecheckSteps(
   });
 }
 
-/** A file the Swift library's tests read: the library itself, and the shared cases it is held to. */
-const readBySwift = (f) => f.startsWith('swift/') || f === 'packages/graph-spec/test/process-core-cases.json';
+/** A file the Swift libraries' tests read: the libraries themselves, and the shared cases they are held to. */
+const SWIFT_CASES = [
+  'packages/graph-spec/test/process-core-cases.json',
+  'packages/research/tests/fixtures/save-cases.json',
+];
+const readBySwift = (f) => f.startsWith('swift/') || SWIFT_CASES.includes(f);
 
 /**
  * What the hook runs for a change to `files`, pushed from `platform` (as process.platform names it), measured from

@@ -1,0 +1,126 @@
+---
+covers: "Apps for iPhone, iPad and Mac on one set of data. Where the data lives, the safety core, sync, the move from the web app, Claude, and the order of building."
+---
+
+# Native apps for iPhone, iPad and Mac
+
+The owner asked for native apps on 24 December 2026, all on the same data. This file says what they must do. Nothing
+here changes a rule in [01](01-purpose-and-invariants.md) or [12](12-integrity-and-security.md): every one of them
+holds on every device.
+
+## Decisions
+
+The owner made these on 24 December 2026.
+
+- **The native apps are the home of the data.** The web app's store opens only from a page inside Claude, so no other
+  app can share it. The data moves once. The web copy then stays as a read-only archive.
+- **A native shell and a safety core come first.** The web app's views run inside the native app from the first
+  version, so no feature is lost. Views become native in order of use: canvas, drawing by hand, notes, Document and
+  Outline first.
+- **Claude is reached through the owner's Claude plan on the Mac.** iPhone and iPad use tools on the device. A key of
+  the owner's own is optional.
+
+## Where the data lives
+
+- **Must: one home.** The owner's private cloud database, which only their own account opens. There is no server of
+  the app's own.
+- **Must: a full copy on each device.** Every record is on the device, so the app works with no network.
+- **Must: a save lands on the device first.** It never waits for the network. It is then queued for the cloud, and the
+  queue survives a crash, a restart and days offline.
+- **Must: private.** No shared space exists until named sharing ([37](37-named-sharing.md)) is built.
+- Each workspace is one zone of the database, so a change of several records in one workspace is saved whole.
+- Pictures, recordings and files are kept as files beside the records, and fetched when first needed.
+- The store keeps each record under its collection and id. So it holds the data with or without the changes that are
+  on trial in [36](36-page-model.md).
+
+## The safety core
+
+- **Must: one gate on each device.** Every write passes it, whoever makes it: a person, Claude, an import, a
+  shortcut, a widget, or a change arriving from another device.
+- **Must: the same rules as the web app.** The checks on a record, the trust labels and the merge of a stale save are
+  written once, as cases in a file. The web app and the native core must both pass every case.
+- **Must: no screen code in the core,** so it is tested alone.
+- A write from a web view inside the app is checked by the page and then by the core. The core has the last word.
+- **Must: new ways in can add and propose only.** A shortcut, a widget or an automation can never Confirm, share or
+  delete for good.
+
+## Sync between devices
+
+1. A device sends a finished change to the cloud, naming the copy it was made against.
+2. **Must: a stale save is refused.** When the cloud holds a newer copy, it refuses the save and returns both. This
+   closes the gap in [12](12-integrity-and-security.md) for two saves in the same moment.
+3. **Must: merge by field.** A field only one device changed keeps that change. A field both changed keeps the stored
+   copy, and the person is shown both. Nothing is dropped in silence.
+4. **Must: a Confirm covers only what was seen.** It never lands on a newer copy with other content. When the facts
+   of an official record change in a merge, it goes back to "not checked".
+5. **Must: official travels only with its stamp.** A record arriving by sync is official only with the time of the
+   person's own Confirm.
+6. **Must: only finished changes are sent.** Another device never sees half of a change of many records.
+7. **Must: a record arriving by sync is checked.** One that fails is set aside and named. It is never applied.
+
+More rules:
+
+- Every change keeps who, what, when, the values before and after, and which device.
+- Versions and the recycle bin sync, so a restore works from any device.
+- A device that was offline for weeks merges by the same rules. An edit to a record deleted elsewhere is kept as a
+  version, and the record stays in the bin.
+- Signed out of the cloud account, the app keeps working on the local copy. Sync starts again only for the same
+  account.
+- When the cloud is full, saves still land on the device. The app says plainly that they are not yet backed up.
+- Snapshots are kept on each device, outside the synced data. The backup file of [18](18-backup-and-restore.md) keeps
+  its format, so a backup from the web app restores in a native app and the other way round.
+- A key for Claude is kept in the device's own secure store. It is never in a record, a backup or a prompt.
+
+## Moving from the web app
+
+1. The person downloads a full backup from the web app.
+2. The native app reads the file and shows a plan first: how many records it will add and how many it will skip.
+3. Every record passes the gate. An official label is kept only with the stamp of the person's Confirm.
+4. The app compares counts and a fingerprint of each record with the file, and shows the result.
+5. **Must: nothing is deleted in the web app.** It becomes the archive.
+
+- **Must: uploaded pictures, recordings and files move too,** with their own counts and fingerprints. The backup file
+  does not carry them today.
+- **Must: no real data moves before the owner says so.** Until then the move is tried on the sample workspace.
+
+## Claude
+
+| Route | Where | Used for |
+| --- | --- | --- |
+| A local connector | Mac | Research with web search, review, Ask Claude, anything that proposes records |
+| Tools on the device | iPhone, iPad, Mac | Dictation, reading handwriting and scanned pages, translation, small tidying jobs |
+| Ask later | iPhone, iPad | A request saved now and run by the Mac when it is next on. The results wait as proposals |
+| The owner's own key | Any device | Research away from the Mac, at once |
+
+- **Must:** every rule of [04](04-ai.md) holds on each route. Claude reads and proposes. It never confirms, shares or
+  deletes for good.
+- **Must:** content held back from sharing ([19](19-obsidian-sync.md)) is held back on every route.
+- The smallest models are not used for research.
+
+## What each device leads with
+
+| | iPhone | iPad | Mac |
+| --- | --- | --- | --- |
+| Leads with | Capture and review | Canvas and pen | Research, writing and keyboard |
+| Layout | Content fills the screen, with Menu, Ask or do and Tools at the bottom | Canvas with a side panel that hides | Side panel, content and details, with a full menu bar |
+| Capture | Share sheet, lock screen, voice | Share sheet, drag from another app | One key from any program, menu bar |
+
+The rules of [30](30-interface.md) hold in each layout. An action happens at once and offers Undo. Nothing pops up
+by itself. Long lists are never cut off, and a view always opens.
+
+## The order of building
+
+Each stage is usable before the next begins, and ends at a test the owner can judge.
+
+| Stage | What is built | It ends when |
+| --- | --- | --- |
+| 0. Proof | The web views over a local store on a phone, one record through the cloud with a stale save refused, and the sample workspace moved from a backup file | All three work, and the owner says go |
+| 1. The whole app | Core, local copy, sync, native Home, capture, search and settings, the web views inside, and the move | The owner's data matches the backup, checked on their own phone |
+| 2. Native feel | Canvas with pen, note editor and details, Document and Outline | The canvas feels right to the owner on a tablet |
+| 3. Claude and the system | The connector, tools on the device, widgets, shortcuts, system search, the Obsidian folder | No new way in breaks a rule |
+| 4. The rest | The other views, most used first | Each view is replaced in turn |
+
+## Built so far
+
+- The checks on a record and the merge of a stale save are written as shared cases. The web app's own rules and the
+  native core both pass them.
