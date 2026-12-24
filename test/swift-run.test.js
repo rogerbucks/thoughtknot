@@ -38,7 +38,7 @@ describe('the Swift check', () => {
     assert.match(job, /swift test --package-path swift\/GraphSpec/);
     assert.match(job, /process-core-cases/);
     for (const name of SWIFT_PACKAGES) assert.ok(job.includes(`swift test --package-path swift/${name}\n`), name);
-    assert.match(job, /packages\/research\/tests\/fixtures\/\(save\|backup\)-cases\\\.json/);
+    assert.match(job, /packages\/research\/tests\/fixtures\/\(save\|backup\|bridge\)-cases\\\.json/);
   });
 
   test('every Swift package has no outside dependency and builds for macOS and iOS', () => {
@@ -73,6 +73,21 @@ describe('the Swift check', () => {
     const reach = new RegExp(/SWIFT_READS =\s*\/(.+)\/;/.exec(changed)[1]);
     assert.ok(reach.test(at));
     assert.ok(reach.test('packages/research/tests/fixtures/save-cases.json'));
+  });
+
+  test('the research core reads the bridge cases the browser stand-in is held to, and a change to them runs the Swift tests', () => {
+    const at = 'packages/research/tests/fixtures/bridge-cases.json';
+    const reads = readFileSync(
+      new URL('../swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift', import.meta.url),
+      'utf8',
+    );
+    const web = readFileSync(new URL('../packages/research/test/bridge-cases.test.js', import.meta.url), 'utf8');
+    assert.ok(reads.includes(at));
+    assert.ok(web.includes('../tests/fixtures/bridge-cases.json'));
+    const changed = readFileSync(new URL('../scripts/changed-tests.mjs', import.meta.url), 'utf8');
+    assert.ok(new RegExp(/SWIFT_READS =\s*\/(.+)\/;/.exec(changed)[1]).test(at));
+    const prePush = readFileSync(new URL('../scripts/pre-push.mjs', import.meta.url), 'utf8');
+    assert.ok(prePush.includes(`'${at}'`));
   });
 
   test('the pre-push gate runs the Swift tests when the library or the shared cases change', () => {
