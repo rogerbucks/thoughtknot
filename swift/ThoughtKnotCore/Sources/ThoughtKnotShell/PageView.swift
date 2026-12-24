@@ -9,22 +9,36 @@ import ThoughtKnotCore
 import WebKit
 
 /// Carries messages between the page and the core. It decides nothing: the core answers.
+/// It also holds the saves that wait for the person's Confirm, for the app's own sheet to show.
 @MainActor
-public final class StoreBridge: NSObject, WKScriptMessageHandler {
+public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandler {
     /// The name the bridge script posts to: window.webkit.messageHandlers.thoughtknot.
     public static let handlerName = "thoughtknot"
 
     private let host: BridgeHost
     weak var webView: WKWebView?
 
+    /// The saves waiting for the Confirm button, oldest first.
+    @Published public private(set) var asks: [ConfirmAsk] = []
+
     public init(host: BridgeHost) {
         self.host = host
+        super.init()
+        // with this set, the core holds a save that would make something official, and waits for `press`
+        host.onAsk = { _ in }
+    }
+
+    /// The person pressed Confirm or Cancel on the app's own sheet. Nothing in the page can call this.
+    public func press(_ ask: ConfirmAsk, confirm: Bool) {
+        for answer in host.press(json: ask.token, confirm: confirm) { send(answer) }
+        asks = host.asks
     }
 
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         // only the page's own frame may speak, and only in JSON text
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
         for answer in host.handle(json: text) { send(answer) }
+        asks = host.asks
     }
 
     /// Hands one answer to the page. The JSON text is written as a string for the page's script, so nothing in a
@@ -79,4 +93,68 @@ extension PageView: UIViewRepresentable {
     public func updateUIView(_ view: WKWebView, context: Context) {}
 }
 #endif
+/// The app's own Confirm sheet. It is outside the web view, so the page can neither draw it nor press it.
+struct ConfirmSheet: View {
+    let ask: ConfirmAsk
+    let waiting: Int
+    let press: (Bool) -> Void
+
+    /// The facts a Confirm covers, as the save would leave them.
+    private struct Fact: Identifiable {
+        let id: String
+        let text: String
+    }
+
+    private var facts: [Fact] {
+        let shown = [
+            ("Name", "name"), ("Text", "text"), ("Owner", "owner"), ("Version", "version"), ("As of", "asOf"),
+            ("Link", "url"),
+        ]
+        return shown.compactMap { label, key in
+            guard let text = ask.record[key]?.string, !text.isEmpty else { return nil }
+            return Fact(id: label, text: text)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Make this official?").font(.headline)
+            ForEach(facts) { fact in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(fact.id).font(.caption).foregroundColor(.secondary)
+                    Text(fact.text)
+                }
+            }
+            if facts.isEmpty { Text("This record has no name to show.").foregroundColor(.secondary) }
+            if waiting > 0 { Text("\(waiting) more waiting after this one.").font(.caption) }
+            HStack {
+                Button("Cancel", role: .cancel) { press(false) }
+                Spacer()
+                Button("Confirm") { press(true) }
+            }
+        }
+        .padding(20)
+        .frame(minWidth: 320)
+        .interactiveDismissDisabled()
+    }
+}
+
+/// The page, with the app's own Confirm sheet over it whenever a save waits for the person.
+public struct ConfirmingPage: View {
+    @ObservedObject private var bridge: StoreBridge
+    private let page: PageView
+
+    public init(page: PageView, bridge: StoreBridge) {
+        self.page = page
+        self.bridge = bridge
+    }
+
+    public var body: some View {
+        page.sheet(isPresented: Binding(get: { !bridge.asks.isEmpty }, set: { _ in })) {
+            if let ask = bridge.asks.first {
+                ConfirmSheet(ask: ask, waiting: bridge.asks.count - 1) { bridge.press(ask, confirm: $0) }
+            }
+        }
+    }
+}
 #endif

@@ -5,7 +5,10 @@ import ThoughtKnotCore
 import XCTest
 
 private struct Step: Decodable {
-    let send: Value
+    /// A message from the page, or nil when the step is a press of the app's own button.
+    let send: Value?
+    /// Confirm (true) or Cancel on the oldest waiting save.
+    let press: Bool?
     let expect: [Value]
 }
 
@@ -68,6 +71,7 @@ final class BridgeCasesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(file.cases.count, 20, "the bridge cases were not read")
         XCTAssertEqual(file.person.id, "n1")
         XCTAssertTrue(file.cases.contains { $0.name.contains("stale") }, "the stale saves were not read")
+        XCTAssertTrue(file.cases.contains { $0.steps.contains { $0.press != nil } }, "the Confirm cases were not read")
         // the store in memory and the store on the device must both give every answer
         let stores: [(String, () throws -> RecordStore)] = [
             ("memory", { MemoryStore() }), ("device", { try SQLiteStore(path: ":memory:") }),
@@ -77,8 +81,15 @@ final class BridgeCasesTests: XCTestCase {
                 let store = try make()
                 for s in file.seed { try store.save(s.data, at: s.path) }
                 let h = BridgeHost(personId: file.person.id, personName: file.person.name, store: store)
+                h.onAsk = { _ in }
                 for (i, s) in c.steps.enumerated() {
-                    XCTAssertEqual(h.handle(s.send).map(byCode), s.expect, "\(kind): \(c.name), step \(i)")
+                    let got: [Value]
+                    if let send = s.send {
+                        got = h.handle(send)
+                    } else {
+                        got = h.asks.first.map { h.press($0.token, confirm: s.press ?? false) } ?? []
+                    }
+                    XCTAssertEqual(got.map(byCode), s.expect, "\(kind): \(c.name), step \(i)")
                 }
             }
         }

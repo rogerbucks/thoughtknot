@@ -39,8 +39,10 @@ struct ThoughtKnotMacApp: App {
             if case .failure(let why) = Self.opened {
                 Text("The store file could not be opened. \(String(describing: why))").padding()
             } else if let files, let bridge {
-                PageView(
-                    page: files.page, readAccess: files.page.deletingLastPathComponent(), bridgeScript: files.script,
+                ConfirmingPage(
+                    page: PageView(
+                        page: files.page, readAccess: files.page.deletingLastPathComponent(),
+                        bridgeScript: files.script, bridge: bridge),
                     bridge: bridge)
             } else {
                 Text("Start with two paths: the built page, then store-bridge.js.").padding()

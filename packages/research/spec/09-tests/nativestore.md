@@ -5,3 +5,5 @@
 - an allowed save reaches the native side with its change log and its earlier version
 - an answer the page never asked for, or that is not a message, is dropped
 - a listener the page lets go of is let go on the native side
+- the page's own Confirm waits for the native button: cancelled, nothing is saved
+- pressed, the item is official on the native side and on the page

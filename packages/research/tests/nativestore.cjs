@@ -1,6 +1,7 @@
 // The web views over the native store bridge (spec/64). The page runs through native/store-bridge.js, with no Claude
 // runtime. It starts, reads and saves. It sees a change made on the native side. It is told when that side refuses.
 // Spec section 81: test_research_app_native_bridge proves research_app_native_bridge.
+// Its Confirm steps: test_research_app_native_confirm proves research_app_native_confirm.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
@@ -91,6 +92,39 @@ const path = require('path');
   await mark(false);
   await p.evaluate(() => claude.use('db').then((db) => db.doc('app/probe').onSnapshot(() => {})()));
   console.log(await p.evaluate(() => __tkLog.slice(window.__n).map((m) => m.op + (m.kind ? ' ' + m.kind : ''))));
+  console.log("--- the page's own Confirm waits for the native button: cancelled, nothing is saved");
+  const item = () => p.evaluate(() => __tkStore[__tkHome + 'items'].i1.status + ', waiting ' + __tkAsks.length);
+  // the page's own Confirm form, filled as a person fills it
+  const confirmI1 = async () => {
+    await p.goto('file://' + OUT + '/index.html#data');
+    await settle(p);
+    await p.click('tr:has-text("Sample note") button:text-is("Confirm")');
+    await p.fill('#f_owner', 'Sample owner');
+    await p.fill('#f_version', '1');
+    await p.fill('#f_asOf', '2026-12-01');
+    await p.fill('#f_url', 'https://example.org/source');
+    await p.check('#f_ok');
+    await p.click('#dlg button:text-is("Mark official")');
+  };
+  await confirmI1();
+  await p.waitForFunction(() => __tkAsks.length === 1);
+  console.log(await item());
+  await p.evaluate(() => __tkPress(false));
+  await p.waitForFunction(() => /\S/.test(document.querySelector('#toast').innerText));
+  console.log('toast: ' + (await p.innerText('#toast')));
+  console.log(await item());
+  console.log('--- pressed, the item is official on the native side and on the page');
+  await confirmI1();
+  await p.waitForFunction(() => __tkAsks.length === 1);
+  await p.evaluate(() => __tkPress(true));
+  await p.waitForFunction(() => /Marked official/.test(document.querySelector('#toast').innerText));
+  console.log(await item());
+  console.log(
+    await p.evaluate(() => {
+      const i = __tkStore[__tkHome + 'items'].i1;
+      return [i.owner, i.version, i.asOf, i.url, i.verifiedBy, i.rev].join(' | ');
+    }),
+  );
   console.log('errors', errs);
   await b.close();
 })();

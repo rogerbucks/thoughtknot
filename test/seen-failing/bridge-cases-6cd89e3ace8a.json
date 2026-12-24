@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/bridge-cases.test.js",
+  "test": "the native store bridge, as the shared cases write it > a save that makes something official is held until the Confirm button, and a page cannot press it",
+  "seen_failing_first": false,
+  "evidence": "The rule it tests is in tests/native-host.js, which the replay keeps as a test file. With that file as it was on main, the test fails: the stand-in saved the official label at once."
+}
