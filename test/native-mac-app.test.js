@@ -1,0 +1,122 @@
+// The Mac app of the research app (packages/research/spec/64-native-apps.md). scripts/native-mac-app.mjs puts the
+// built window, the page and the bridge script in a folder macOS opens. The Mac job builds it. This test holds how it
+// is put together, which needs no Mac. Spec section 81: test_research_app_mac_app proves research_app_mac_app.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { APP_ID, APP_NAME, PROGRAM, assemble, infoPlist } from '../scripts/native-mac-app.mjs';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+
+/** A folder of made-up parts, and a folder to build in. */
+const parts = () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tk-mac-app-'));
+  const file = (name, text) => {
+    writeFileSync(join(dir, name), text);
+    return join(dir, name);
+  };
+  return {
+    dir,
+    program: file('program', 'made-up program'),
+    page: file('index.html', '<!doctype html><title>made up</title>'),
+    bridge: file('store-bridge.js', '// made up'),
+    icon: file('icon.icns', 'made-up icon'),
+    version: '1.2.3',
+    out: join(dir, 'out'),
+  };
+};
+
+describe('the Mac app of the research app', () => {
+  test('the app holds the program, the page and the bridge script where the program looks for them', () => {
+    const p = parts();
+    try {
+      const app = assemble(p);
+      assert.equal(app, join(p.out, `${APP_NAME}.app`));
+      const contents = join(app, 'Contents');
+      assert.deepEqual(readdirSync(contents).sort(), ['Info.plist', 'MacOS', 'Resources']);
+      assert.equal(readFileSync(join(contents, 'MacOS', PROGRAM), 'utf8'), 'made-up program');
+      assert.ok(statSync(join(contents, 'MacOS', PROGRAM)).mode & 0o100, 'the program can be run');
+      assert.deepEqual(readdirSync(join(contents, 'Resources')).sort(), ['icon.icns', 'web']);
+      assert.deepEqual(readdirSync(join(contents, 'Resources', 'web')).sort(), ['index.html', 'store-bridge.js']);
+      assert.equal(
+        readFileSync(join(contents, 'Resources', 'web', 'index.html'), 'utf8'),
+        readFileSync(p.page, 'utf8'),
+      );
+      // the Swift program reads these same names from its bundle
+      const swift = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+      assert.match(swift, /forResource: "index", withExtension: "html", subdirectory: "web"/);
+      assert.match(swift, /forResource: "store-bridge", withExtension: "js", subdirectory: "web"/);
+    } finally {
+      rmSync(p.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a build over an older app leaves nothing of the older one', () => {
+    const p = parts();
+    try {
+      const app = assemble(p);
+      writeFileSync(join(app, 'Contents', 'Resources', 'web', 'left-over.js'), 'old');
+      assemble(p);
+      assert.equal(existsSync(join(app, 'Contents', 'Resources', 'web', 'left-over.js')), false);
+    } finally {
+      rmSync(p.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('a missing or empty part stops the build before anything is written', () => {
+    for (const part of ['program', 'page', 'bridge', 'icon']) {
+      const p = parts();
+      try {
+        writeFileSync(p[part], '');
+        assert.throws(() => assemble(p), new RegExp(`The ${part} is empty`));
+        rmSync(p[part]);
+        assert.throws(() => assemble(p), new RegExp(`The ${part} is missing`));
+        assert.equal(existsSync(p.out), false, part);
+      } finally {
+        rmSync(p.dir, { recursive: true, force: true });
+      }
+    }
+    const p = parts();
+    try {
+      assert.throws(() => assemble({ ...p, version: 'next' }), /three numbers/);
+      assert.equal(existsSync(p.out), false);
+    } finally {
+      rmSync(p.dir, { recursive: true, force: true });
+    }
+  });
+
+  test('the Info.plist names the app, its program and its version, and is well formed', () => {
+    const plist = infoPlist('1.2.3');
+    const pairs = Object.fromEntries(
+      [...plist.matchAll(/<key>(\w+)<\/key>\s*<string>([^<]*)<\/string>/g)].map((m) => [m[1], m[2]]),
+    );
+    assert.equal(pairs.CFBundleExecutable, PROGRAM);
+    assert.equal(pairs.CFBundleIdentifier, APP_ID);
+    assert.equal(pairs.CFBundleName, APP_NAME);
+    assert.equal(pairs.CFBundleShortVersionString, '1.2.3');
+    assert.equal(pairs.CFBundlePackageType, 'APPL');
+    assert.equal(pairs.CFBundleIconFile, 'icon');
+    assert.equal((plist.match(/<key>/g) || []).length, (plist.match(/<string>|<true\/>/g) || []).length);
+    assert.match(plist, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<!DOCTYPE plist /);
+    assert.match(plist, /<\/dict>\n<\/plist>\n$/);
+    // the program is the executable the Swift package makes, and the app is not the editor's
+    assert.match(
+      read('../swift/ThoughtKnotCore/Package.swift'),
+      new RegExp(`executableTarget\\(\\s*name: "${PROGRAM}"`),
+    );
+    assert.notEqual(APP_ID, JSON.parse(read('../packages/app/src-tauri/tauri.conf.json')).identifier);
+  });
+
+  test('the Mac job builds the app unsigned and keeps it as a download', () => {
+    const ci = read('../.github/workflows/ci.yml');
+    const swift = ci.slice(ci.indexOf('\n  swift:'), ci.indexOf('\n  examples:'));
+    assert.match(swift, /run: node scripts\/native-mac-app\.mjs/);
+    assert.match(swift, /name: thoughtknot-research-mac-unsigned/);
+    assert.doesNotMatch(swift, /secrets\./, 'a pull request builds the app, so no key may reach this job');
+    const script = read('../scripts/native-mac-app.mjs');
+    assert.match(script, /'--sign', '-'/, 'a local signature only');
+    assert.doesNotMatch(script, /process\.env/, 'the script reads no key');
+  });
+});
