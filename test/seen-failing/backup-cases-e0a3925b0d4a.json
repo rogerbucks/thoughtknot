@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/backup-cases.test.js",
+  "test": "a backup file, as the shared cases write it > the backup cases name the collections the page keeps",
+  "seen_failing_first": false,
+  "evidence": "The cases write down rules the web page already keeps, so its own code passes them from the start. The code they are new for is the Swift core, which is held to the same file by swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift; breaking the trust rule there, and then the id rule, each failed one Swift test."
+}
