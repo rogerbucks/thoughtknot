@@ -197,6 +197,9 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - The native side of the bridge is written in the core. It answers each message, checks every write, and lets a page
   write only inside the person's own data. A refused write keeps nothing and tells no listener.
 - The messages and answers are shared cases. The core and the browser stand-in both give them.
+
+### The shell and the store on the device
+
 - The shell is written: a web view that holds the page and carries each message to the core as JSON text. Only the
   page's own frame may speak. The Mac job builds it for macOS and, unsigned, for the iPhone and iPad simulator.
 - A Mac window around the shell runs the page on made-up data. It has not been started on a Mac yet: the build
