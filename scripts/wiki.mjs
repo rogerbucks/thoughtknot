@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { requirementsGraph } from './check-requirements.mjs';
+import { requirementsBlocks } from './check-requirements.mjs';
 import { ethosPage, readEthos } from './ethos.mjs';
 import { readBoard } from './slice-board.mjs';
 import { planActualsPage, repositoryFacts } from './plan-actuals.mjs';
@@ -49,7 +49,7 @@ export const MADE_PAGES = [
 
 /** The open questions and decisions of the requirements: [{num, slice, text, answer, answered}], by number. */
 export function readQuestions(text) {
-  const store = read([requirementsGraph(text)]);
+  const store = read(requirementsBlocks(text));
   const graph = store.graph(Object.keys(store.graphs)[0]);
   return [...graph.nodes.values()]
     .filter((n) => n.labels.has('Question'))

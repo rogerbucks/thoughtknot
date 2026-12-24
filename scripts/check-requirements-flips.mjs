@@ -34,7 +34,7 @@ import {
   REQUIREMENTS,
   TEST_STATUSES,
   filesOf,
-  requirementsGraph,
+  requirementsBlocks,
 } from './check-requirements.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -46,7 +46,7 @@ const REPLANNED = ['planned', 'partial'];
 
 function parse(text, side) {
   try {
-    const store = read([requirementsGraph(text)]);
+    const store = read(requirementsBlocks(text));
     const graph = store.graph(Object.keys(store.graphs)[0]);
     const name = (key) => graph.nodes.get(key)?.props.id ?? key;
     // a requirement is proved when a written test is its PROVED_BY

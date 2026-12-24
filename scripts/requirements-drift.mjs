@@ -21,7 +21,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REQUIREMENTS, filesOf, requirementsGraph } from './check-requirements.mjs';
+import { REQUIREMENTS, filesOf, requirementsBlocks } from './check-requirements.mjs';
 import { readRequirements as readJoined } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -36,7 +36,7 @@ const SKIP = new Set(['node_modules', 'dist', '.venv', '__pycache__', 'tests-fir
 
 /** The requirements, tests and links of a copy of the requirements: {reqs: [{id, slice}], tests: Map, proving: Map}. */
 export function readRequirements(copy) {
-  const store = read([requirementsGraph(copy)]);
+  const store = read(requirementsBlocks(copy));
   const graph = store.graph(Object.keys(store.graphs)[0]);
   const reqs = new Map();
   const tests = new Map();

@@ -12,7 +12,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REQUIREMENTS, requirementsGraph, sliceDone } from './check-requirements.mjs';
+import { REQUIREMENTS, requirementsBlocks, sliceDone } from './check-requirements.mjs';
 import { readRequirements } from './requirements-files.mjs';
 
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
@@ -26,7 +26,7 @@ const count = (n) => WORDS[n] ?? String(n);
 
 // The highest slice any requirement names: the number of slices.
 function slices(copy) {
-  const store = read([requirementsGraph(copy)]);
+  const store = read(requirementsBlocks(copy));
   const graph = store.graph(Object.keys(store.graphs)[0]);
   const named = [...graph.nodes.values()]
     .filter((n) => n.labels.has('Requirement') && Number.isInteger(n.props.slice))
