@@ -211,11 +211,7 @@
             "id": 2,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": [
-              "topic",
-              "==",
-              "t2"
-            ]
+            "where": ["topic", "==", "t2"]
           },
           "expect": [
             {
@@ -242,11 +238,7 @@
             "id": 3,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": [
-              "topic",
-              "==",
-              "none"
-            ]
+            "where": ["topic", "==", "none"]
           },
           "expect": [
             {
@@ -275,9 +267,7 @@
               "rev": 1,
               "f": {
                 "n": 1,
-                "tags": [
-                  "a"
-                ]
+                "tags": ["a"]
               }
             }
           },
@@ -309,9 +299,7 @@
                   "rev": 1,
                   "f": {
                     "n": 1,
-                    "tags": [
-                      "a"
-                    ]
+                    "tags": ["a"]
                   }
                 }
               }
