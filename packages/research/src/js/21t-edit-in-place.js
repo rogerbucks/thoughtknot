@@ -120,13 +120,14 @@ function edOpen(id, c, part) {
   var it = recNow('items', id);
   if (it) itemForm(it.kind, it);
 }
-/* the store redraws a view after each save; a box being typed in waits for that save */
+/* the store redraws a view after each save; while a box is typed in, that redraw waits until the box closes */
+function edWaits() {
+  if (!ED.open || !document.contains(ED.open)) return false;
+  return (ED.missed = true);
+}
 var edRender = render;
 render = function () {
-  if (ED.open && document.contains(ED.open)) {
-    ED.missed = true;
-    return;
-  }
+  if (edWaits()) return;
   var r = edRender.apply(this, arguments),
     k = ED.refocus;
   if (k) {

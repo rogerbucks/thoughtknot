@@ -2,6 +2,7 @@ lines Security, edit page name, Ideas, edit section name, First thought, edit no
 enter saved Zero trust model / not checked
 escape First thought | First thought
 click away saved Ideas to test
+a redraw on its way: the box stays true
 undo Ideas
 headings Why | Tests
 everything Why | Old perimeter fails | Tests

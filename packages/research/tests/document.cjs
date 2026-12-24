@@ -96,6 +96,19 @@ const fs = require('fs');
   );
   console.log('picture', await p.$eval('.tk-docpic > svg', (e) => e.getAttribute('aria-label')));
   console.log('the pen is the only tool here', (await p.$$('#tkDock #tkDockDraw')).length);
+  // a change arrives just before the press, so a redraw is already on its way: the box stays, and the change shows after
+  for (const how of ['.tk-docedit', '.tk-docwords']) {
+    const stays = await p.evaluate(async (sel) => {
+      __store.boardels.g.label = 'Risks, by ' + sel.slice(7);
+      __emit('boardels');
+      document.querySelector('.tk-docel[data-id="b"] ' + sel).click();
+      for (let i = 0; i < 3; i++) await new Promise((ok) => requestAnimationFrame(ok));
+      return !!document.querySelector('.tk-docel[data-id="b"] .inl.rich');
+    }, how);
+    await p.keyboard.press('Escape');
+    await p.waitForFunction((t) => document.querySelector('.tk-doc').textContent.includes(t), 'by ' + how.slice(7));
+    console.log('a redraw on its way,', how.slice(7), 'pressed: the box stays', stays);
+  }
   await p.hover('.tk-docel[data-id="b"]');
   await p.click('.tk-docel[data-id="b"] .tk-docedit');
   await p.waitForSelector('.tk-docel[data-id="b"] .inl.rich');
