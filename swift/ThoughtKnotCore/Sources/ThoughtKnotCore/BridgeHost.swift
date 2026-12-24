@@ -2,6 +2,7 @@
 // packages/research/native/store-bridge.js. The page is not trusted. Every write is checked here before it is kept,
 // and a page can write only inside the person's own data.
 // This file has no screen code and no web view: it takes a message and returns the messages to send back.
+import Foundation
 
 /// Where the records are kept. A path is a collection's path, a slash, and the record's id.
 public protocol RecordStore: AnyObject {
@@ -172,5 +173,28 @@ public final class BridgeHost {
         default:
             return no("invalid_argument", "This app does not know that call.")
         }
+    }
+
+    /// The same, for a message that arrives as JSON text, as a web view sends it. Text that is not JSON returns nothing.
+    public func handle(json text: String) -> [String] {
+        guard let message = try? JSONDecoder().decode(Value.self, from: Data(text.utf8)) else { return [] }
+        return handle(message).compactMap { answer in
+            (try? JSONEncoder().encode(answer)).map { String(decoding: $0, as: UTF8.self) }
+        }
+    }
+}
+
+extension MemoryStore {
+    /// A store with one made-up workspace and one note, for trying the page before any real data moves.
+    public static func sample(personId: String) -> MemoryStore {
+        let store = MemoryStore()
+        let home = "data/users/\(personId)/rb/"
+        store.save(["name": .string("Sample workspace"), "createdAt": .number(1), "w5": .object([:])], at: home + "topics/t1")
+        store.save(
+            [
+                "topic": .string("t1"), "kind": .string("term"), "ref": .string("T1"), "name": .string("Sample note"),
+                "status": .string("not checked"), "rev": .number(1),
+            ], at: home + "items/i1")
+        return store
     }
 }

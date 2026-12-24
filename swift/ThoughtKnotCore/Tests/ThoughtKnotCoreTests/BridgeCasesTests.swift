@@ -133,4 +133,26 @@ final class BridgeCasesTests: XCTestCase {
         XCTAssertEqual(h.handle(.object(["v": .number(1), "op": .string("get"), "path": .string("a/b")])), [])
         XCTAssertEqual(h.handle(.object(["v": .number(1), "op": .string("watch"), "path": .string("a")])), [])
     }
+
+    func testAMessageAsJSONTextIsAnsweredAsJSONText() throws {
+        let (h, _) = host([Seed(path: home + "items/i1", data: note)])
+        let answers = h.handle(json: #"{"v":1,"id":4,"op":"get","path":"data/users/n1/rb/items/i1"}"#)
+        XCTAssertEqual(answers.count, 1)
+        let back = try JSONDecoder().decode(Value.self, from: Data(answers[0].utf8))
+        XCTAssertEqual(back.object?["id"], .number(4))
+        XCTAssertEqual(back.object?["doc"]?.object?["data"], .object(note))
+        XCTAssertEqual(h.handle(json: "not a message"), [])
+        XCTAssertEqual(h.handle(json: ""), [])
+    }
+
+    /// The Mac shell starts from the sample store. It is the store the bridge cases start from, so what the page
+    /// meets in the shell is what the browser scenario met.
+    func testTheSampleStoreIsTheOneTheBridgeCasesStartFrom() throws {
+        let file = try loadBridgeCases()
+        let sample = MemoryStore.sample(personId: file.person.id)
+        XCTAssertFalse(file.seed.isEmpty)
+        for s in file.seed { XCTAssertEqual(sample.record(at: s.path), s.data, s.path) }
+        let collections = Set(file.seed.compactMap { $0.path.split(separator: "/").dropLast().joined(separator: "/") })
+        XCTAssertEqual(collections.reduce(0) { $0 + sample.records(in: $1).count }, file.seed.count)
+    }
 }

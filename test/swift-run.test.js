@@ -100,4 +100,24 @@ describe('the Swift check', () => {
       'swift/GraphSpec/Tests/GraphSpecTests/SharedCasesTests.swift',
     ]);
   });
+
+  // test_research_app_native_shell proves research_app_native_shell, with the bridge's own tests.
+  test('the research app shell is a product of the core package, built in CI for macOS and for the iOS simulator, unsigned', () => {
+    const pkg = readFileSync(new URL('../swift/ThoughtKnotCore/Package.swift', import.meta.url), 'utf8');
+    assert.match(pkg, /\.library\(name: "ThoughtKnotShell", targets: \["ThoughtKnotShell"\]\)/);
+    assert.match(pkg, /\.executableTarget\(\s*name: "ThoughtKnotMac"/);
+    const view = readFileSync(
+      new URL('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift', import.meta.url),
+      'utf8',
+    );
+    // it must build to nothing where there is no web view, so the Linux run of the core's tests still builds
+    assert.match(view, /^#if canImport\(WebKit\) && canImport\(SwiftUI\)$/m);
+    assert.match(view, /messageHandlers\.thoughtknot/);
+    assert.match(view, /isMainFrame/);
+    const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+    const job = ci.split('\n  swift:\n')[1].split(/\n {2}[\w-]+:\n/)[0];
+    assert.match(job, /xcodebuild -scheme ThoughtKnotShell -destination 'generic\/platform=iOS Simulator'/);
+    assert.match(job, /CODE_SIGNING_ALLOWED=NO build/);
+    assert.match(job, /working-directory: swift\/ThoughtKnotCore/);
+  });
 });

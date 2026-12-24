@@ -21,6 +21,21 @@ every copy of the app must keep them.
 - **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
   lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
 
+## The shell
+
+`ThoughtKnotShell` is a second library in this package. `PageView` is a web view that shows the research app's built
+page. `StoreBridge` carries each message between the page and `BridgeHost`. It builds for macOS and iOS, and to nothing
+elsewhere.
+
+`ThoughtKnotMac` is a Mac window around it, on made-up data kept in memory. From the repository root, after
+`node packages/research/build.mjs`:
+
+```sh
+swift run --package-path swift/ThoughtKnotCore ThoughtKnotMac packages/research/app/index.html packages/research/native/store-bridge.js
+```
+
+Nothing is saved when the window closes. An app to install, with an icon and signing, is not here yet.
+
 ## What is not here yet
 
 - The store on the device, sync, the change journal, versions and the recycle bin.

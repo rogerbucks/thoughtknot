@@ -56,6 +56,7 @@ instead. It carries each call to the native side as one message, and carries the
 - **Must: a refusal reaches the page** with a code and a sentence. The page shows it as it shows a failed save today.
 - **Must: an answer nobody asked for is dropped.** So is anything that is not a message.
 - A listener gets the whole list, or the one record, now and again after each change. The page can let go of it.
+- To a native app each message goes as JSON text. An answer may come back as JSON text or as an object.
 - In a native app the person holding the device is the owner. Only the store and the person are bridged so far.
 
 | Message from the page | The native side answers |
@@ -154,6 +155,10 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - The native side of the bridge is written in the core. It answers each message, checks every write, and lets a page
   write only inside the person's own data. A refused write keeps nothing and tells no listener.
 - The messages and answers are shared cases. The core and the browser stand-in both give them.
+- The shell is written: a web view that holds the page and carries each message to the core as JSON text. Only the
+  page's own frame may speak. The Mac job builds it for macOS and, unsigned, for the iPhone and iPad simulator.
+- A Mac window around the shell runs the page on made-up data kept in memory. It has not been started on a Mac yet:
+  the build machine only compiles it.
 - The core keeps records in memory for now. The store on the device comes next.
 - Open: the core takes a save from a web view as the person's own. The page's gate tells Claude's writes apart.
   Before real data moves, Confirm becomes a native control, so a page alone can never make an item official.

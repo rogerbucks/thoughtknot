@@ -2,7 +2,8 @@
  The native app runs this file in the web view before the page's own script. The page then finds the store where it
  finds it inside Claude, at claude.use('db'), with the same calls. Each call is one message to the native app, which
  keeps the data and checks every write. This file checks nothing: it only carries messages.
- Out: window.webkit.messageHandlers.thoughtknot.postMessage(message). In: window.__tkNative.receive(message).
+ Out: window.webkit.messageHandlers.thoughtknot.postMessage(text), the message as JSON text.
+ In: window.__tkNative.receive(message), as JSON text or as an object.
  A test puts window.__tkHost = {post: function (message) {}} in place of the native app. */
 (function () {
   'use strict';
@@ -19,7 +20,8 @@
       };
     if (w && typeof w.postMessage === 'function')
       return function (m) {
-        w.postMessage(m);
+        /* to the native app as JSON text, so it reads one form and no object of the page's */
+        w.postMessage(JSON.stringify(m));
       };
     return null;
   }
