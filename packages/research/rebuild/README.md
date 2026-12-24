@@ -66,7 +66,9 @@ Each stage works on its own, so people can use it before the next one starts.
 | 5. Claude | Research, Ask or do, capture, review, derived notes | It needs stages 1 to 4 to be safe |
 | 6. In and out | Documents, citations, exports, sync, vocabularies, desktop app | Each part can be added alone |
 
-Build the Must rows of each area first. Then add the Should rows. Leave Parked rows out. Rows marked On trial are the way the data model is going, so plan the store for them from the start: every note, item and placement in one store, and one note inside many notes.
+Build the Must rows of each area first. Then add the Should rows. Leave Parked rows out.
+
+**Plan the store for the On trial rows from the start.** They are where the data model is going: one store for every note, item and placement, and one note inside many notes.
 
 ## How to know it is done
 
