@@ -19,7 +19,7 @@ flowchart TB
 
 | Service | What the app uses it for | What a substitute must do | Without it |
 | --- | --- | --- | --- |
-| Store | All records, live on each device | Save documents by id, send changes live, refuse a stale write, save a batch whole, and enforce who can read | The app cannot run |
+| Store | All records, live on each device | Save documents by id, send changes live, refuse a stale write, save a batch whole or not at all, and enforce who can read | The app cannot run |
 | Sign-in | Who made a change, private data | Give a lasting id and a display name | One local person |
 | AI model | Every job below | Text in and JSON out, tool use, web search, images, and streaming for long answers | The app works by hand |
 | File store | Pictures and documents | Keep files up to 32 MB, private to the owner | Pictures by web address only |
@@ -31,6 +31,8 @@ flowchart TB
 | Offline copy | Not there today | Optional | The app says it is offline and keeps unsaved words |
 
 - **Size to plan for:** a record is at most 900 KB. A workspace may hold thousands of records.
+- **Two devices at once:** today's store cannot refuse a stale write by itself. The app compares versions, joins changes to different fields, and checks again for a minute after each save. A store with conditional writes and transactions does this better, so choose one if several apps share the data.
+- **A long change** keeps a journal: the plan and the undo of each step are saved first. The next start undoes one that was cut off.
 - **Security:** no code from data, a strict content policy, and no calls to outside hosts except named services.
 - **Keys and passwords** never go in records, exports or prompts.
 
@@ -61,6 +63,7 @@ flowchart TB
 | Look up a standard | Standard, web | Its name or code | Official title, code, status, edition, committee, what replaced it |
 | Read scanned pages | Standard, images | Pictures of the pages, only when asked | The words, with [unclear] where it cannot read |
 | Look through a lens | Strong | Theses, assumptions, open questions | Up to 60 probes: lens, type, kind of knowing, text, why, what it touches |
+| Answer a test question | Standard, reading tools only | One question, no web | An answer. The app marks it by its words, not the AI |
 
 ### Making and changing
 
@@ -74,6 +77,8 @@ flowchart TB
 | Write for an audience | Strong | Records the audience may see | Title, text, why it leads as it does |
 | Translate | Standard | Up to a batch of notes | The language written in, and each translation |
 | Suggest slides | Standard | The page's words, only when asked | Where to cut, a title for each slide, what to leave off |
+| Suggest a look | Standard | What each slide says and which layouts fit it, only when asked | A theme, a layout and motion for each slide, and why |
+| Question to a list | Standard | Names of tables, columns, choices and links, and no rows | A list with its path, filters and totals. A name that is not there makes no list |
 | Discuss | Standard | One choice, its context, the talk so far | A reply, and a changed proposal when asked |
 
 The changes in "Ask or do" are: add a note, edit a note, link, highlight, set a status, group, and delete a note. The status may be "Not checked" or "My link", never "Official".
@@ -96,8 +101,8 @@ The changes in "Ask or do" are: add a note, edit a note, link, highlight, set a 
 
 | Kind | Tools |
 | --- | --- |
-| Read | The canvas, the standard rules, the workspace's kinds, page tree, vocabulary and its health, methods, reasoning, blind spots, and the list and text of documents |
-| Propose | Questions, items, links, to-dos, notes, decisions, claims, derived notes, method steps, verdicts, blind spots, crosswalks and vocabulary fixes |
+| Read | The canvas, the standard rules, the workspace's kinds, page tree, vocabulary and its health, methods, reasoning, blind spots, linked tables, exact search, and the list and text of documents |
+| Propose | Live lists, questions, items, links, to-dos, notes, decisions, claims, derived notes, method steps, verdicts, blind spots, crosswalks and vocabulary fixes |
 | Run | A research question, with web search |
 | Never | Confirm, share, restore, delete for good, change permissions |
 
@@ -105,4 +110,6 @@ The changes in "Ask or do" are: add a note, edit a note, link, highlight, set a 
 
 - Test with a stand-in model that returns fixed replies, including broken JSON and replies that try to break a rule.
 - Put an instruction inside a note and a web page. The app must not follow it.
+- Keep a few test questions for each workspace, with answers a person wrote or that come from official facts. Run them on request.
+- Check that what is held back from Claude stays out of every tool's answer, its name included.
 - Compare models on a small set of real questions before changing one. Judge the source it found, not its style.

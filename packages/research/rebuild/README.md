@@ -46,8 +46,11 @@ Some older text has been overtaken. When two places disagree, use the first in t
 | Font | Inter | Noto Sans for text, Bricolage Grotesque for card headings |
 | Escape in a note on a canvas | Drops the change | Keeps the words. In a one-line field, a card, Outline or the details panel it puts the old words back |
 | Done after drawing | Asks what to do with the ink | Keeps the ink and asks nothing |
+| Ink on a canvas | Stays loose until it is converted | It joins the note it is on or beside, or becomes a note. Only lines between notes and rings round them stay loose |
+| Views without data | Are not offered | Every view opens, and takes the missing data there |
 | Names | Topic, board, container | Workspace, canvas, section |
 | Names | Gate checks | Ready to share? |
+| Names | Element, pages and elements | Note, or a note with a kind. Pages and notes |
 | Layout | A classic layout with tabs | Leave it out. Build the new interface only |
 
 ## The order to build in
@@ -64,6 +67,8 @@ Each stage works on its own, so people can use it before the next one starts.
 | 6. In and out | Documents, citations, exports, sync, vocabularies, desktop app | Each part can be added alone |
 
 Build the Must rows of each area first. Then add the Should rows. Leave Parked rows out.
+
+**Plan the store for the On trial rows from the start.** They are where the data model is going: one store for every note, item and placement, and one note inside many notes.
 
 ## How to know it is done
 
