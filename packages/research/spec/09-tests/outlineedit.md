@@ -2,6 +2,7 @@
 - Enter saves a new name, and the item's status stays as it was
 - Escape puts the words back and saves nothing
 - clicking away saves
+- a change that arrives just before the press does not close the box
 - Undo puts the old words back
 - the ▸ shows a card's headings, and Show everything shows every block
 - a heading edits in place and saves in the card

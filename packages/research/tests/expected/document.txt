@@ -3,6 +3,8 @@ H1 Ideas | Second | FirstA bold claim, in full.onetwo | A red square | NIST CSF 
 formatting 1 bold, 2 in a list
 picture Red
 the pen is the only tool here 1
+a redraw on its way, edit pressed: the box stays true
+a redraw on its way, words pressed: the box stays true
 saved Second, now longer
 two sections Ideas canvas, Frameworks, Sub-pages
 a table stays a table 1

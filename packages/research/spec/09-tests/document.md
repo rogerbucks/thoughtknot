@@ -2,4 +2,5 @@
 - it shows whole notes with their formatting, items with their status, group headings, a picture's caption and links to sub-pages
 - it follows the page's reading order and leaves out what a person hid before Hide went
 - Edit changes the note in every view
+- a change that arrives just before a press on Edit, or on a note's words, does not close the box, and shows once it closes
 - on a phone the menu offers it, and nothing scrolls sideways

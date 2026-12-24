@@ -76,6 +76,16 @@ const fs = require('fs');
   await p.click('p.sowhat:visible');
   await p.waitForFunction(() => __store.containers.c1.name === 'Ideas to test');
   console.log('click away saved', await p.evaluate(() => __store.containers.c1.name));
+  // 4b. a change that arrives just before the press leaves the box open
+  await settle(p);
+  const stays = await p.evaluate(async () => {
+    __emit('boardels');
+    document.querySelector('.edLine[data-ed="boardels:n1:text"]').click();
+    for (let i = 0; i < 3; i++) await new Promise((ok) => requestAnimationFrame(ok));
+    return !!document.querySelector('.pagetree .edBox');
+  });
+  console.log('a redraw on its way: the box stays', stays);
+  if (stays) await p.press('.pagetree .edBox', 'Escape');
   // 5. Undo puts it back
   await p.click('#toast button');
   await p.waitForFunction(() => __store.containers.c1.name === 'Ideas');

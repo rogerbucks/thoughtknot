@@ -26,7 +26,8 @@ function syncHash(){
  S.hashed=want;S.ownHash=want;
  if(auto){try{history.replaceState(null,'','#'+want)}catch(e){location.replace('#'+want)}}else location.hash=want;
 }
-function render(){if(S.raf)return;S.raf=requestAnimationFrame(function(){S.raf=0;draw()})}
+/* a box opened after the redraw was queued keeps it waiting too (edWaits, 21t) */
+function render(){if(S.raf)return;S.raf=requestAnimationFrame(function(){S.raf=0;if(!edWaits())draw()})}
 function pick(){
  var list=S.topics;
  if(S.wantTopic&&list.some(function(t){return t.id===S.wantTopic})){S.topicId=S.wantTopic;S.wantTopic='';save()}
