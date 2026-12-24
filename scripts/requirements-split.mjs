@@ -49,14 +49,19 @@ export function partName(num, title) {
   return `${String(num).padStart(2, '0')}-${words}.md`;
 }
 
-/** The graph lines of a whole note: those of its one block, the banner taken off. */
+/** The graph lines of a whole note: those of its blocks, in order, every banner line taken off (the join writes them). */
 function noteLines(text) {
   const lines = text.split('\n');
-  const open = lines.findIndex((l) => l === '```gql');
-  const close = lines.indexOf('```', open + 1);
-  if (open < 0 || close < 0) throw new Error('the note has no closed gql block');
-  const body = lines.slice(open + 1, close);
-  if (body[0] === BANNER[0] && body[1] === BANNER[1]) body.splice(0, 2);
+  const body = [];
+  let read = 0;
+  for (let open = lines.indexOf('```gql'); open >= 0; open = lines.indexOf('```gql', open + 1)) {
+    const close = lines.indexOf('```', open + 1);
+    if (close < 0) break;
+    body.push(...lines.slice(open + 1, close).filter((l) => !BANNER.includes(l)));
+    read++;
+    open = close;
+  }
+  if (!read) throw new Error('the note has no closed gql block');
   return body.filter((l) => l.trim() && !KIND_HEADS.has(l.trim()));
 }
 

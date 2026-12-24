@@ -30,7 +30,7 @@ import { gqlBlocks } from '../packages/core/src/fences.ts';
 import { BANNER, FORMER_GRAPH, REQUIREMENTS_DIR, readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
+const { Store } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
 
 // Where the requirements are kept: one file per section, joined by requirements-files.mjs into one note.
 export const REQUIREMENTS = REQUIREMENTS_DIR;
@@ -70,22 +70,56 @@ export const HAS_FILE = ['partial', 'written'];
 
 /**
  * The requirements graph's text from the copy as kept (requirements_as_graph_note). A graph file is the graph itself. A
- * note holds it as the one block that opens on the banner, found by the core's own block reader. So either form passes
- * every reader here alike. A note with no such block, or with more than one, is given back as it is, and refused.
+ * note holds it in the blocks that open on the banner, found by the core's own block reader. That is one block, or
+ * several once the graph outgrows what the reader reads in one (BLOCK_BUDGET). So either form passes every reader here
+ * alike. A note with no such block is given back as it is, and refused. Read it with requirementsBlocks, never whole.
  */
 export function requirementsGraph(text) {
-  return requirementsBlock(text).text;
+  return ownBlocks(text)
+    .map((b) => b.text)
+    .join('');
 }
 
+/** The requirements graph's blocks, in order, as the reader reads them: `read(requirementsBlocks(copy))`. */
+export function requirementsBlocks(text) {
+  return ownBlocks(text).map((b) => b.text);
+}
+
+/** The line a block of the requirements graph opens on, whole or with its banner changed: it names their graph. */
+const OWN_HEADER = new RegExp(`^${BANNER[0].split(' · ')[0]}\\b`);
+
 /**
- * The requirements graph's text, and how many lines of the copy come before it. So a line of the graph is named by its
- * line in the copy. A note whose one block has lost its banner still gives that block, so the banner is what fails.
+ * The requirements graph's blocks, each with how many lines of the copy come before it. So a line of the graph is named
+ * by its line in the copy. Some blocks are still given with a banner that is wrong, so the banner is what fails. One
+ * names their graph with its banner changed. Another is a note's one block, its banner lost. A block, or a graph file,
+ * that names their graph again further on is read as a block from each such line.
  */
-function requirementsBlock(text) {
+function ownBlocks(text) {
   const blocks = gqlBlocks(text);
-  const own = blocks.filter((b) => b.text.split('\n')[0] === BANNER[0]);
-  const block = own.length === 1 ? own[0] : own.length === 0 && blocks.length === 1 ? blocks[0] : null;
-  return block ? { text: `${block.text}\n`, before: block.line } : { text, before: 0 };
+  const own = blocks.filter((b) => OWN_HEADER.test(b.text.split('\n')[0]));
+  const kept = own.length ? own : blocks.length === 1 ? blocks : null;
+  const whole = kept ? kept.map((b) => ({ text: `${b.text}\n`, before: b.line })) : [{ text, before: 0 }];
+  return whole.flatMap(({ text: block, before }) => {
+    const lines = block.split('\n');
+    const starts = lines.flatMap((l, i) => (i > 0 && OWN_HEADER.test(l) ? [i] : []));
+    return [0, ...starts].map((start, i) => ({
+      text: lines.slice(start, starts[i] ?? lines.length).join('\n') + (starts[i] === undefined ? '' : '\n'),
+      before: before + start,
+    }));
+  });
+}
+
+/** The graph the blocks make, read in turn into one store; a block that cannot be read throws, its line in the copy. */
+function readBlocks(blocks) {
+  const store = new Store();
+  for (const { text, before } of blocks)
+    try {
+      store.apply(text);
+    } catch (e) {
+      if (e.line !== undefined) e.copyLine = before + e.line;
+      throw e;
+    }
+  return store.graph(Object.keys(store.graphs)[0]);
 }
 
 /** A banner problem, as the audit lists it, for each line of the banner the graph opens on that is not as it should be. */
@@ -114,15 +148,14 @@ function bannerProblems(text, before) {
  * exists(path) says whether the repository holds a repo-relative path.
  */
 export function auditRequirements(copy, { exists = (rel) => existsSync(join(ROOT, rel)), slice = CURRENT_SLICE } = {}) {
-  const { text, before } = requirementsBlock(copy);
-  const problems = bannerProblems(text, before);
+  const blocks = ownBlocks(copy);
+  const problems = blocks.flatMap((b) => bannerProblems(b.text, b.before));
 
   let graph;
   try {
-    const store = read([text]);
-    graph = store.graph(Object.keys(store.graphs)[0]);
+    graph = readBlocks(blocks);
   } catch (e) {
-    const id = e.line === undefined ? 'copy' : `line ${before + e.line}`;
+    const id = e.copyLine === undefined ? 'copy' : `line ${e.copyLine}`;
     problems.push({ kind: 'unreadable', id, message: `${REQUIREMENTS} cannot be read: ${e.message}` });
     return problems;
   }
@@ -219,16 +252,15 @@ export function auditRequirements(copy, { exists = (rel) => existsSync(join(ROOT
  * for a copy it cannot read.
  */
 export function sliceDone(copy, slice, { exists = (rel) => existsSync(join(ROOT, rel)) } = {}) {
-  const { text, before } = requirementsBlock(copy);
-  const store = read([text]);
-  const graph = store.graph(Object.keys(store.graphs)[0]);
+  const blocks = ownBlocks(copy);
+  const graph = readBlocks(blocks);
   const proving = new Map();
   for (const [from, type, to] of graph.edges)
     if (type === 'PROVED_BY' && graph.nodes.get(to)?.labels.has('Test'))
       proving.set(from, [...(proving.get(from) ?? []), graph.nodes.get(to).props]);
   const requirements = [...graph.nodes].filter(([, n]) => n.labels.has('Requirement'));
   const faults = [
-    ...bannerProblems(text, before).map((p) => ({ id: p.id, why: p.message })),
+    ...blocks.flatMap((b) => bannerProblems(b.text, b.before)).map((p) => ({ id: p.id, why: p.message })),
     ...requirements
       .filter(([, n]) => !Number.isInteger(n.props.slice))
       .map(([, n]) => ({
