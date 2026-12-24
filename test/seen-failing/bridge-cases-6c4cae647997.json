@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/bridge-cases.test.js",
+  "test": "the native store bridge, as the shared cases write it > the stand-in starts from the person and the records the bridge cases name",
+  "seen_failing_first": false,
+  "evidence": "The stand-in and the cases are test files, so the replay finds nothing older to fail against. The code the cases are new for is the Swift core's BridgeHost, held to the same file by swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift; listing a collection in the wrong order there failed two Swift tests, and letting a page write anywhere failed the test of that rule."
+}

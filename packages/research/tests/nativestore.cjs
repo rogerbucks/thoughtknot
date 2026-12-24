@@ -1,5 +1,6 @@
 // The web views over the native store bridge (spec/64). The page runs through native/store-bridge.js, with no Claude
 // runtime. It starts, reads and saves. It sees a change made on the native side. It is told when that side refuses.
+// Spec section 81: test_research_app_native_bridge proves research_app_native_bridge.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
