@@ -1,0 +1,98 @@
+// The native app's side of the store bridge, for the nativestore scenario only. It is a store in memory that answers
+// the messages of native/store-bridge.js as spec/64 writes them. It is a test double and not the gate: the real one is
+// the Swift core. A scenario reads window.__tkLog and changes the store with window.__tkPut. It names paths to refuse
+// in window.__tkRefuse. All the data here is made up.
+(function () {
+  var me = { id: 'n1', name: 'Sample Person' },
+    home = 'data/users/' + me.id + '/rb/',
+    store = {},
+    watches = {};
+  store[home + 'topics'] = { t1: { name: 'Sample workspace', createdAt: 1, w5: {} } };
+  store[home + 'items'] = {
+    i1: { topic: 't1', kind: 'term', ref: 'T1', name: 'Sample note', status: 'not checked', rev: 1 },
+  };
+  var copy = function (x) {
+    return JSON.parse(JSON.stringify(x));
+  };
+  var split = function (path) {
+    var i = path.lastIndexOf('/');
+    return [path.slice(0, i), path.slice(i + 1)];
+  };
+  var docs = function (c, where) {
+    return Object.keys(store[c] || {})
+      .sort()
+      .filter(function (id) {
+        return !where || store[c][id][where[0]] === where[2];
+      })
+      .map(function (id) {
+        return { id: id, data: copy(store[c][id]) };
+      });
+  };
+  var one = function (path) {
+    var p = split(path),
+      d = (store[p[0]] || {})[p[1]];
+    return d ? { id: p[1], data: copy(d) } : null;
+  };
+  var back = function (m) {
+    var text = JSON.stringify(m);
+    setTimeout(function () {
+      window.__tkNative.receive(text);
+    });
+  };
+  var tell = function (c) {
+    Object.keys(watches).forEach(function (n) {
+      var w = watches[n];
+      if (w.kind === 'list' && w.path === c) back({ watch: +n, docs: docs(c) });
+      if (w.kind === 'doc' && split(w.path)[0] === c) back({ watch: +n, doc: one(w.path) });
+    });
+  };
+  var refused = function (path) {
+    return (window.__tkRefuse || []).some(function (x) {
+      return path.indexOf(x) === 0;
+    });
+  };
+  window.__tkLog = [];
+  window.__tkStore = store;
+  window.__tkHome = home;
+  /** A change made on the native side, as a sync from another device would make it. */
+  window.__tkPut = function (path, data) {
+    var p = split(path);
+    store[p[0]] = store[p[0]] || {};
+    if (data) store[p[0]][p[1]] = copy(data);
+    else delete store[p[0]][p[1]];
+    tell(p[0]);
+  };
+  window.__tkHost = {
+    post: function (m) {
+      m = copy(m);
+      window.__tkLog.push(m);
+      var ok = function (more) {
+        back(Object.assign({ id: m.id, ok: true }, more || {}));
+      };
+      var no = function (code, message) {
+        back({ id: m.id, ok: false, error: { code: code, message: message } });
+      };
+      if (m.v !== 1) return no('invalid_argument', 'unknown version');
+      if (m.op === 'whoami') return ok({ person: me });
+      if (m.op === 'unwatch') return void delete watches[m.watch];
+      if (typeof m.path !== 'string' || !m.path) return no('invalid_argument', 'no path');
+      if (m.op === 'watch') {
+        watches[m.watch] = { kind: m.kind, path: m.path };
+        return back(m.kind === 'doc' ? { watch: m.watch, doc: one(m.path) } : { watch: m.watch, docs: docs(m.path) });
+      }
+      if (m.op === 'get') return ok({ doc: one(m.path) });
+      if (m.op === 'list') return ok({ docs: docs(m.path, m.where) });
+      var p = split(m.path);
+      if (refused(m.path)) return no('failed_precondition', 'The app refused that save.');
+      store[p[0]] = store[p[0]] || {};
+      if (m.op === 'set') store[p[0]][p[1]] = copy(m.data);
+      else if (m.op === 'update') {
+        if (!store[p[0]][p[1]]) return no('not_found', 'no such record');
+        Object.assign(store[p[0]][p[1]], copy(m.data));
+      } else if (m.op === 'delete') delete store[p[0]][p[1]];
+      else return no('invalid_argument', 'unknown call');
+      ok();
+      tell(p[0]);
+    },
+  };
+})();

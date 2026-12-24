@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 10 tests, with 22 links. A test shared by two sections is listed
+This section holds 12 rules and 11 tests, with 24 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -53,6 +53,10 @@ research app text links is a Requirement with section: "81", slice: 10, level: m
 research app text links -> section 81 : part of
 research app text links -> test research app text links : proved by
 
+research app native bridge is a Requirement with section: "81", slice: 10, level: must, rule: "Inside a native app the unchanged page must reach its store through a bridge script that only carries plain data, and the Swift core must answer it, check every write and keep a page to the person's own data (research spec 64)."
+research app native bridge -> section 81 : part of
+research app native bridge -> test research app native bridge : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -65,8 +69,9 @@ research app backup cases -> test research app backup cases : proved by
 test research app build is a Test with proves: "the research app page is generated from its sources and never committed, and the standard, the app and the board agree", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app spec standalone is a Test with proves: "no file of the research app spec names a work stream, a source module, a repository path or a pull request", file: packages/research/test/app.test.js, where: repo, status: written
 test research app text links is a Test with proves: "typed arrows, labels, chains and groups read as in the plain notation, a verb between two names makes a link, ordinary lines stay one note, and check items go in a checklist", file: packages/research/test/text-links.test.js, where: repo, status: written
-test research app save cases is a Test with proves: "the research app's own save checks and stale-save merge give the answer of every shared case, the Swift core gives the same answers from the same file, and the cases cover a refused shape, a refused trust label and a refused stale save", file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
-test research app backup cases is a Test with proves: "the research app's own backup reader and restore plan give the answer of every shared backup case, the Swift core gives the same answers from the same file, and the cases cover a refused file, a skipped row and an official label that comes back not checked", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
+test research app native bridge is a Test with proves: "the built page runs in Chrome over the bridge, and the Swift core and the browser stand-in answer every shared bridge case", file: "packages/research/tests/ (the nativestore scenario), packages/research/test/scenarios-n-n.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
+test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
+test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: "packages/research/test/scenarios-a-c.test.js, packages/research/test/scenarios-d-i.test.js, packages/research/test/scenarios-j-m.test.js, packages/research/test/scenarios-n-n.test.js, packages/research/test/scenarios-o-s.test.js, packages/research/test/scenarios-t-z.test.js", where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written

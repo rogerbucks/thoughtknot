@@ -31,7 +31,7 @@ const JS_TEST = /\.test\.(js|mjs)$/;
 const PY_TEST = /(^|\/)tests\/test_\w+\.py$/;
 /** What the Swift library's tests read: the library, and the shared cases it is held to. */
 const SWIFT_READS =
-  /^(swift\/|packages\/graph-spec\/test\/process-core-cases\.json$|packages\/research\/tests\/fixtures\/(save|backup)-cases\.json$)/;
+  /^(swift\/|packages\/graph-spec\/test\/process-core-cases\.json$|packages\/research\/tests\/fixtures\/(save|backup|bridge)-cases\.json$)/;
 
 const CHEAP = 'test/cheap-checks.test.js';
 const GUIDE = 'test/agents-guide.test.js';

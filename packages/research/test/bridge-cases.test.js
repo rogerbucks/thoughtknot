@@ -1,0 +1,85 @@
+// The messages of the native store bridge (packages/research/spec/64-native-apps.md). The cases are in
+// tests/fixtures/bridge-cases.json. The Swift core answers them in swift/ThoughtKnotCore. This test holds the stand-in
+// of tests/native-host.js to the same answers. So the page, which the nativestore scenario runs over that stand-in,
+// has met the answers the Swift core gives. Spec section 81: test_research_app_native_bridge proves
+// research_app_native_bridge.
+import { describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const file = JSON.parse(read('../tests/fixtures/bridge-cases.json'));
+
+/** The stand-in, run outside a browser: what it sends back for each message, in order. */
+const standIn = () => {
+  const sent = [];
+  const later = [];
+  const window = { __tkNative: { receive: (text) => sent.push(JSON.parse(text)) } };
+  vm.runInNewContext(read('../tests/native-host.js'), { window, setTimeout: (f) => later.push(f), JSON, Object });
+  return {
+    window,
+    handle(message) {
+      window.__tkHost.post(message);
+      while (later.length) later.shift()();
+      return sent.splice(0);
+    },
+  };
+};
+
+/** An answer with its error kept by code alone: each side words its own sentence. */
+const byCode = (m) => (m.error ? { ...m, error: { code: m.error.code } } : m);
+
+describe('the native store bridge, as the shared cases write it', () => {
+  test('the stand-in for the native side gives the answers of every bridge case', () => {
+    assert.ok(file.cases.length >= 20, 'the bridge cases were not read');
+    const wrong = [];
+    for (const c of file.cases) {
+      const host = standIn();
+      c.steps.forEach((s, i) => {
+        const got = host.handle(s.send).map(byCode);
+        try {
+          assert.deepEqual(got, s.expect);
+        } catch {
+          wrong.push({ name: c.name, step: i, expected: s.expect, got });
+        }
+      });
+    }
+    assert.deepEqual(wrong, []);
+  });
+
+  test('the stand-in starts from the person and the records the bridge cases name', () => {
+    const w = standIn().window;
+    const seed = Object.entries(w.__tkStore).flatMap(([c, rows]) =>
+      Object.entries(rows).map(([id, data]) => ({ path: `${c}/${id}`, data })),
+    );
+    assert.deepEqual(JSON.parse(JSON.stringify(seed)), file.seed);
+    assert.equal(w.__tkHome, `data/users/${file.person.id}/rb/`);
+  });
+
+  test('the bridge cases cover each call the bridge script makes, a refusal and a listener', () => {
+    const names = file.cases.map((c) => c.name);
+    assert.equal(new Set(names).size, names.length);
+    const sends = file.cases.flatMap((c) => c.steps.map((s) => s.send));
+    const made = [...read('../native/store-bridge.js').matchAll(/(?:ask\(|op: )'(\w+)'/g)].map((m) => m[1]);
+    assert.deepEqual([...new Set(made)].sort(), [
+      'delete',
+      'get',
+      'list',
+      'set',
+      'unwatch',
+      'update',
+      'watch',
+      'whoami',
+    ]);
+    for (const op of made)
+      assert.ok(
+        sends.some((s) => s.op === op),
+        op,
+      );
+    const answers = file.cases.flatMap((c) => c.steps.flatMap((s) => s.expect));
+    assert.ok(answers.some((a) => a.ok === false));
+    assert.ok(answers.some((a) => a.watch !== undefined && a.docs));
+    assert.ok(answers.some((a) => a.watch !== undefined && 'doc' in a));
+  });
+});

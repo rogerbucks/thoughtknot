@@ -1,0 +1,25 @@
+--- the page starts over the bridge and shows the workspace the native side holds
+Sample workspace | Checked 0 of 1 items, 1 not checked.
+list, set, watch doc, watch list, whoami
+--- a change made on the native side shows on the page
+Sample workspace | Checked 0 of 2 items, 2 not checked.
+--- a save the native side refuses changes nothing, and the page says so
+[ 'get topics/t1', 'update topics/t1' ]
+toast: The app refused that save.
+{"asOf":"","rev":0}
+--- the same save, allowed, reaches the native side with its change log and earlier version
+[
+  'get topics/t1',
+  'update topics/t1',
+  'set provenance/topics~t1',
+  'get versions/topics~t1~0',
+  'set versions/topics~t1~0',
+  'set versions/topics~t1~1'
+]
+{"asOf":"DATE","rev":1}
+As of DATE.
+--- an answer the page never asked for, or that is not a message, is dropped
+Sample workspace | Checked 0 of 2 items, 2 not checked.
+--- a listener the page lets go of is let go on the native side
+[ 'watch doc', 'unwatch' ]
+errors []
