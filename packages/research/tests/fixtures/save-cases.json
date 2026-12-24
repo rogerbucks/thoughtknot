@@ -1,0 +1,1523 @@
+{
+  "about": "The save rules that every copy of ThoughtKnot keeps: the checks on a record before it is saved, and the merge of a save made from an older copy. The web page and the Swift core both run every case. A value {\"$repeat\": [text, n]} stands for the text n times, {\"$keys\": n} for a record of n fields, and {\"$list\": n} for a list of n words.",
+  "now": 1000,
+  "collections": [
+    "topics",
+    "items",
+    "relations",
+    "questions",
+    "plans",
+    "sources",
+    "reviews",
+    "boardels",
+    "layout",
+    "pages",
+    "containers",
+    "comments",
+    "outputs",
+    "decisions",
+    "feedback",
+    "feeds",
+    "provenance"
+  ],
+  "cases": [
+    {
+      "name": "a plain item is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "not checked",
+        "impact": "High",
+        "f": {
+          "n": 3,
+          "done": true,
+          "tags": ["a", "b"]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a list is not a record",
+      "call": "check",
+      "collection": "items",
+      "record": [1, 2],
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "nothing is not a record",
+      "call": "check",
+      "collection": "items",
+      "record": null,
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a word is not a record",
+      "call": "check",
+      "collection": "items",
+      "record": "hello",
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a record over 900,000 characters is refused",
+      "call": "check",
+      "collection": "boardels",
+      "record": {
+        "id": "e1",
+        "topic": "t1",
+        "text": {
+          "$repeat": ["a", 200000]
+        },
+        "body": {
+          "$repeat": ["a", 200000]
+        },
+        "detail": {
+          "$repeat": ["a", 200000]
+        },
+        "note": {
+          "$repeat": ["a", 200000]
+        },
+        "definition": {
+          "$repeat": ["a", 200000]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a short field holds 20,000 characters",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "owner": {
+          "$repeat": ["a", 20000]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a short field over 20,000 characters is refused",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "owner": {
+          "$repeat": ["a", 20001]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a long field holds 200,000 characters",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "note": {
+          "$repeat": ["a", 200000]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a long field over 200,000 characters is refused",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "note": {
+          "$repeat": ["a", 200001]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "length counts as the web page counts it, two for a character outside the basic plane",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "owner": {
+          "$repeat": ["😀", 10001]
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a long field keeps its limit inside another field",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "tr": {
+          "fr": {
+            "text": {
+              "$repeat": ["a", 20001]
+            }
+          }
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a short field keeps its limit inside another field",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "tr": {
+          "fr": {
+            "by": {
+              "$repeat": ["a", 20001]
+            }
+          }
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "words in a list keep the short limit",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "aka": [
+          "x",
+          {
+            "$repeat": ["a", 20001]
+          }
+        ]
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a web address must be https",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "url": "http://example.org/a"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an https web address is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "url": "https://example.org/a"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "an address inside the app is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "url": "#page-1_b"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "an address inside the app holds no space",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "url": "#page 1"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an empty web address is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "url": ""
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a field whose name ends in Url is a web address",
+      "call": "check",
+      "collection": "relations",
+      "record": {
+        "id": "r1",
+        "topic": "t1",
+        "from": "i1",
+        "to": "i2",
+        "sourceUrl": "ftp://example.org"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "href is a web address, and a script is refused",
+      "call": "check",
+      "collection": "comments",
+      "record": {
+        "id": "c1",
+        "topic": "t1",
+        "href": "javascript:alert(1)"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a web address is checked inside a list of records",
+      "call": "check",
+      "collection": "sources",
+      "record": {
+        "id": "s1",
+        "topic": "t1",
+        "list": [
+          {
+            "url": "https://example.org"
+          },
+          {
+            "url": "data:text/html,x"
+          }
+        ]
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a field that only holds the letters url is free text",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "curl": "http://example.org",
+        "urls": "http://example.org"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a field holds 2,000 entries",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "f": {
+          "$keys": 2000
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a field with over 2,000 entries is refused",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "f": {
+          "$keys": 2001
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a list with over 2,000 entries is refused",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "aka": {
+          "$list": 2001
+        }
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a record must belong to a workspace",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "name": "Alpha"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a workspace of nothing is no workspace",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": null,
+        "name": "Alpha"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a patch need not name the workspace",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "name": "Beta"
+      },
+      "source": "you",
+      "partial": true,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a patch may not set the workspace to a number",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": 7
+      },
+      "source": "you",
+      "partial": true,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a workspace record names no workspace",
+      "call": "check",
+      "collection": "topics",
+      "record": {
+        "id": "t1",
+        "name": "Subject"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a collection the checks do not know needs no workspace",
+      "call": "check",
+      "collection": "journal",
+      "record": {
+        "id": "j1",
+        "label": "move",
+        "parts": 2
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "an unknown trust label is refused on an item",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "verified"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an unknown trust label is refused on a link",
+      "call": "check",
+      "collection": "relations",
+      "record": {
+        "id": "r1",
+        "topic": "t1",
+        "from": "a",
+        "to": "b",
+        "status": "checked"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a trust label that is not text is refused",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": 3
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an empty trust label is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": ""
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a to-do has its own status words",
+      "call": "check",
+      "collection": "plans",
+      "record": {
+        "id": "p1",
+        "topic": "t1",
+        "action": "Call",
+        "status": "Open"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a person makes an item official",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "verifiedAt": "2026-12-24"
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "Claude cannot make an item official",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "verifiedAt": "2026-12-24"
+      },
+      "source": "ai",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "Claude cannot make a link official",
+      "call": "check",
+      "collection": "relations",
+      "record": {
+        "id": "r1",
+        "topic": "t1",
+        "from": "a",
+        "to": "b",
+        "status": "official"
+      },
+      "source": "ai",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "Claude may save other fields of an item that is official already",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "note": "more"
+      },
+      "source": "ai",
+      "partial": false,
+      "stored": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "rev": 4
+      },
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "Claude cannot make official what is stored as not checked",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official"
+      },
+      "source": "ai",
+      "partial": false,
+      "stored": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "not checked",
+        "rev": 4
+      },
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "a sync carries official with the stamp of the Confirm",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "verifiedAt": "2026-12-01"
+      },
+      "source": "sync",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a sync cannot carry official without the stamp",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official"
+      },
+      "source": "sync",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "an empty stamp is no stamp",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "verifiedAt": ""
+      },
+      "source": "sync",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "a restore keeps official with the stamp",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official",
+        "verifiedAt": "2026-12-01"
+      },
+      "source": "restore",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "a restore cannot bring official back without the stamp",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "official"
+      },
+      "source": "restore",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "a patch by Claude cannot set official",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "status": "official"
+      },
+      "source": "ai",
+      "partial": true,
+      "stored": {
+        "id": "i1",
+        "topic": "t1",
+        "name": "Alpha",
+        "status": "my link"
+      },
+      "expected": {
+        "refused": "trust"
+      }
+    },
+    {
+      "name": "a name must be text",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": 12
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a name of nothing is saved",
+      "call": "check",
+      "collection": "items",
+      "record": {
+        "id": "i1",
+        "topic": "t1",
+        "name": null
+      },
+      "source": "you",
+      "partial": false,
+      "stored": null,
+      "expected": {
+        "ok": true
+      }
+    },
+    {
+      "name": "edits to different fields are both kept",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1,
+        "updatedAt": 1
+      },
+      "stored": {
+        "name": "B",
+        "note": "n",
+        "rev": 2,
+        "updatedAt": 5
+      },
+      "mine": {
+        "name": "A",
+        "note": "m",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "note": "m",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "the same change from both sides is no clash",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "rev": 2
+      },
+      "mine": {
+        "name": "B",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "two different changes to one field are refused, and the field is named",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "note": "n",
+        "rev": 2
+      },
+      "mine": {
+        "name": "C",
+        "note": "n",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["name"]
+      }
+    },
+    {
+      "name": "every clashing field is named",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "owner": "x",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "owner": "y",
+        "rev": 2
+      },
+      "mine": {
+        "name": "C",
+        "owner": "z",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["name", "owner"]
+      }
+    },
+    {
+      "name": "a field is one thing: changes inside it from both sides clash",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "f": {
+          "a": 1,
+          "b": 1
+        },
+        "rev": 1
+      },
+      "stored": {
+        "f": {
+          "a": 2,
+          "b": 1
+        },
+        "rev": 2
+      },
+      "mine": {
+        "f": {
+          "a": 1,
+          "b": 2
+        },
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["f"]
+      }
+    },
+    {
+      "name": "a field left out of a whole save is taken off",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "note": "n",
+        "owner": "o",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "A",
+          "owner": "o",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a field taken off here and changed there is a clash",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "note": "other",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["note"]
+      }
+    },
+    {
+      "name": "a field taken off on both sides stays off",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "A",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a patch writes only the fields it changed",
+      "call": "merge",
+      "collection": "items",
+      "partial": true,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "note": "n",
+        "owner": "o",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "note": "m",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "note": "m",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a patch never takes off a field it does not name",
+      "call": "merge",
+      "collection": "items",
+      "partial": true,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "note": "n",
+        "rev": 2
+      },
+      "mine": {
+        "note": "m",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "note": "m",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a patch that clashes is refused",
+      "call": "merge",
+      "collection": "items",
+      "partial": true,
+      "own": false,
+      "base": {
+        "name": "A",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "rev": 2
+      },
+      "mine": {
+        "name": "C",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["name"]
+      }
+    },
+    {
+      "name": "a Confirm never lands on a newer copy with other content",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "status": "not checked",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "status": "not checked",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "status": "official",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale"
+      }
+    },
+    {
+      "name": "a Confirm lands when only the version moved",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "status": "not checked",
+        "rev": 1,
+        "updatedAt": 1
+      },
+      "stored": {
+        "name": "A",
+        "status": "not checked",
+        "rev": 2,
+        "updatedAt": 5
+      },
+      "mine": {
+        "name": "A",
+        "status": "official",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "A",
+          "status": "official",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "an answer marked official is held to the same rule",
+      "call": "merge",
+      "collection": "questions",
+      "partial": false,
+      "own": false,
+      "base": {
+        "text": "Q",
+        "fstatus": "not checked",
+        "rev": 1
+      },
+      "stored": {
+        "text": "Q2",
+        "fstatus": "not checked",
+        "rev": 2
+      },
+      "mine": {
+        "text": "Q",
+        "fstatus": "official",
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale"
+      }
+    },
+    {
+      "name": "a save that leaves official as it was is merged",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": "n",
+        "status": "official",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "note": "x",
+        "status": "official",
+        "rev": 2
+      },
+      "mine": {
+        "name": "B",
+        "note": "n",
+        "status": "official",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "note": "x",
+          "status": "official",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "the version is one more than the stored one",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "rev": 7
+      },
+      "stored": {
+        "name": "A",
+        "owner": "o",
+        "rev": 12
+      },
+      "mine": {
+        "name": "B",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "owner": "o",
+          "rev": 13,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a stored copy with no version counts as none",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A"
+      },
+      "stored": {
+        "name": "A",
+        "owner": "o"
+      },
+      "mine": {
+        "name": "B",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "owner": "o",
+          "rev": 1,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "the id and the store it came from are not written back",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "rev": 1
+      },
+      "stored": {
+        "id": "i1",
+        "_home": "p",
+        "name": "A",
+        "owner": "o",
+        "rev": 2
+      },
+      "mine": {
+        "name": "B",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "owner": "o",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "a save with no time of its own gets the time of the merge",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "rev": 1
+      },
+      "stored": {
+        "name": "A",
+        "owner": "o",
+        "rev": 2
+      },
+      "mine": {
+        "name": "B"
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "owner": "o",
+          "rev": 3,
+          "updatedAt": 1000
+        }
+      }
+    },
+    {
+      "name": "lists are compared in order",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "aka": ["a", "b"],
+        "rev": 1
+      },
+      "stored": {
+        "aka": ["b", "a"],
+        "rev": 2
+      },
+      "mine": {
+        "aka": ["a", "b", "c"],
+        "updatedAt": 9
+      },
+      "expected": {
+        "refused": "stale",
+        "fields": ["aka"]
+      }
+    },
+    {
+      "name": "nothing and a missing field are the same",
+      "call": "merge",
+      "collection": "items",
+      "partial": false,
+      "own": false,
+      "base": {
+        "name": "A",
+        "note": null,
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "rev": 2
+      },
+      "mine": {
+        "name": "A",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "B",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    },
+    {
+      "name": "the page that made the stored copy writes its next patch whole",
+      "call": "merge",
+      "collection": "items",
+      "partial": true,
+      "own": true,
+      "base": {
+        "name": "A",
+        "rev": 1
+      },
+      "stored": {
+        "name": "B",
+        "rev": 2
+      },
+      "mine": {
+        "name": "C",
+        "note": "n",
+        "updatedAt": 9
+      },
+      "expected": {
+        "record": {
+          "name": "C",
+          "note": "n",
+          "rev": 3,
+          "updatedAt": 9
+        }
+      }
+    }
+  ]
+}

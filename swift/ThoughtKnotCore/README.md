@@ -1,0 +1,31 @@
+# ThoughtKnotCore for Swift
+
+The save rules of the research app, for the iPhone, iPad and Mac apps. It has no outside dependencies and builds for
+macOS 14 and iOS 17. Licence: MPL-2.0, as the rest of ThoughtKnot.
+
+The rules are the research app's own: [the native apps spec](../../packages/research/spec/64-native-apps.md) says why
+every copy of the app must keep them.
+
+## What is here
+
+- **A record's values:** `Value` and `Record`, the same six kinds JSON has.
+- **The checks before a save:** `checkRecord`. A record must be an object under 900,000 characters. Text has a length
+  limit, a web address must be https, and a record belongs to a workspace.
+- **Trust labels:** only a person's own write sets `official`. Claude never does. A sync or a restore carries it only
+  with the stamp of the person's Confirm.
+- **A save made from an older copy:** `mergeStale`. Edits to different fields are both kept. A field both sides
+  changed differently is refused and named, and a Confirm never lands on a newer copy with other content.
+- **Refusals:** `Refusal` has the web page's kind (`schema`, `trust` or `stale`) and its words.
+
+## What is not here yet
+
+- The store on the device, sync, the change journal, versions and the recycle bin.
+- Reading a backup file and planning an import.
+
+## Testing
+
+Run `npm run test:swift` from the repository root, or `swift test` in this folder. The tests read
+`packages/research/tests/fixtures/save-cases.json` directly. The web page's own rules run the same file in
+`packages/research/test/save-cases.test.js`. A case that asks for something this library does not have fails the run.
+
+To add a rule, add its cases to the file first. Both tests then fail until both sides keep it.
