@@ -68,11 +68,25 @@ Each word has an opposite, so a link reads well from both ends.
 | Assumption verdict | Held, confirmed, broken |
 | Evidence grade | Strong, moderate, weak, unknown |
 | Section | Canvas, table, list, Kanban, spatial |
+| Pen | Fine pen, Felt tip, Marker, Brush, Pencil, Chalk, Dashed, Dotted |
+| Citation style | IEEE, Vancouver, APA 7, Harvard, Chicago, MLA 9, footnotes in IEEE or Chicago, none |
+| Refresh of a data source | Off, every 15 minutes, every hour, every day |
+| Slide theme | Plain, Night, Poster, Journal, Forest, Easy to read |
 | Theme | Same as device, light, dark |
 | Display preset | Standard, Easier to read, Fewer distractions |
 | Languages for reading | English, Spanish, French, German, Italian, Portuguese, Dutch, Swedish, Polish, Ukrainian, Russian, Arabic, Hindi, Chinese, Japanese, Korean, Indonesian, Vietnamese |
 
 Ready-made field sets for items: a plan, a timeline, a place, a column and a backlog card. A backlog card has priority, rationale, outcome and testing required.
+
+## Ready-made starts
+
+A new workspace can start from one of these. Each note is a question to type over.
+
+| Start | Pages |
+| --- | --- |
+| Compare options and decide | What matters (must have, nice to have), Options (what is good, what counts against), The choice |
+| Research a question | The question, What the sources say (for, against), What I think now |
+| Plan a project | Goal and scope, Risks, Work (a Kanban) |
 
 ## Smart templates
 
@@ -174,7 +188,12 @@ Rules about how the older hand-built boards were edited are left out. A rebuild 
 | Notes from one paste | 50 |
 | Versions kept of a record | 50 |
 | Days in the recycle bin | 30 |
-| Daily snapshots kept | 7 |
+| Daily snapshots kept | 7, then 4 weekly and 12 monthly |
+| Space for the older snapshots | 10 MB |
+| Test questions in a workspace | 10 |
+| Links a live list may follow | 4 |
+| Things added from typed lines at once | 200 |
+| Evidence picked for one step | 20 |
 | Minutes of dictation at a time | 60 |
 | Phrases in one recording | 2,000 |
 | Kept sound for one person | 40 MB, about 4 hours |
