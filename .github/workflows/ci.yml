@@ -390,9 +390,10 @@ jobs:
         run: "! uv run --locked --no-default-groups python -c 'import grafeo'"
       - run: node ../../scripts/run-ceiling.mjs uv run --locked --no-default-groups python -m unittest discover -s tests
 
-  # The Swift library (swift/GraphSpec), held to the same shared process-core cases as the JavaScript and Python ones.
-  # It runs on macOS, where the library is used. A pull request or a merge that leaves the library and its cases alone
-  # skips the steps; the nightly's run of everything runs them. It has no outside dependencies, so there is nothing to install.
+  # The Swift libraries. swift/GraphSpec is held to the same shared process-core cases as the JavaScript and Python
+  # ones. swift/ThoughtKnotCore is held to the save cases the research app's own rules pass. They run on macOS, where
+  # the libraries are used. A pull request or a merge that leaves the libraries and their cases alone skips the steps;
+  # the nightly's run of everything runs them. Neither has an outside dependency, so there is nothing to install.
   swift:
     runs-on: macos-latest
     timeout-minutes: 20
@@ -405,9 +406,11 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/save-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.reads.outputs.run == 'true'
         run: swift test --package-path swift/GraphSpec
+      - if: steps.reads.outputs.run == 'true'
+        run: swift test --package-path swift/ThoughtKnotCore
 
   # The libraries' runnable examples (risk API-12), run as a reader runs them: from the release archive's layout, where
   # the JavaScript entry point is the built file. Each one reads a block, checks it and exits non-zero on a failed rule.

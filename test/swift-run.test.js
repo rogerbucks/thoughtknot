@@ -37,6 +37,8 @@ describe('the Swift check', () => {
     assert.match(job, /runs-on: macos-latest/);
     assert.match(job, /swift test --package-path swift\/GraphSpec/);
     assert.match(job, /process-core-cases/);
+    for (const name of SWIFT_PACKAGES) assert.ok(job.includes(`swift test --package-path swift/${name}\n`), name);
+    assert.match(job, /packages\/research\/tests\/fixtures\/save-cases\\\.json/);
   });
 
   test('every Swift package has no outside dependency and builds for macOS and iOS', () => {
