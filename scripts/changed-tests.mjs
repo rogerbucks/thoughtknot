@@ -30,7 +30,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS_TEST = /\.test\.(js|mjs)$/;
 const PY_TEST = /(^|\/)tests\/test_\w+\.py$/;
 /** What the Swift library's tests read: the library, and the shared cases it is held to. */
-const SWIFT_READS = /^(swift\/|packages\/graph-spec\/test\/process-core-cases\.json$)/;
+const SWIFT_READS =
+  /^(swift\/|packages\/graph-spec\/test\/process-core-cases\.json$|packages\/research\/tests\/fixtures\/save-cases\.json$)/;
 
 const CHEAP = 'test/cheap-checks.test.js';
 const GUIDE = 'test/agents-guide.test.js';

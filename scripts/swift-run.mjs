@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Runs the Swift library's tests (swift/GraphSpec), as `npm run test:ai:py` runs the Python library's. Quiet on a pass:
-// one summary line. On a failure it prints the whole output. A missing Swift toolchain is a failure with a plain
-// message, never a quiet skip. The library's tests read the shared cases in packages/graph-spec/test directly.
+// Runs the Swift libraries' tests (swift/GraphSpec and swift/ThoughtKnotCore), as `npm run test:ai:py` runs the Python
+// library's. Quiet on a pass: one summary line for each library. On a failure it prints the whole output. A missing
+// Swift toolchain is a failure with a plain message, never a quiet skip. Each library's tests read its shared cases
+// directly: packages/graph-spec/test for GraphSpec, packages/research/tests/fixtures for ThoughtKnotCore.
 //
 // Usage: node scripts/swift-run.mjs        (npm run test:swift; under scripts/run-ceiling.mjs, as the other tests are)
 import { spawnSync } from 'node:child_process';
@@ -9,7 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PACKAGE = join(ROOT, 'swift', 'GraphSpec');
+/** The Swift libraries, each a package of its own with no outside dependency. */
+export const SWIFT_PACKAGES = ['GraphSpec', 'ThoughtKnotCore'];
 
 /** The line a missing Swift toolchain gives, or null when `swift` runs. */
 export function missingToolchain(run = spawnSync) {
@@ -32,16 +34,20 @@ function main() {
     process.stderr.write(`${missing}\n`);
     return 1;
   }
-  const run = spawnSync('swift', ['test', '--package-path', PACKAGE], { encoding: 'utf8', maxBuffer: 1 << 28 });
-  const output = `${run.stdout}${run.stderr}`;
-  const summary = summaryOf(output);
-  if (run.status === 0 && summary && !/ 0 tests,/.test(summary)) {
-    process.stdout.write(`${summary}\n`);
-    return 0;
+  for (const name of SWIFT_PACKAGES) {
+    const dir = join(ROOT, 'swift', name);
+    const run = spawnSync('swift', ['test', '--package-path', dir], { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const output = `${run.stdout}${run.stderr}`;
+    const summary = summaryOf(output);
+    if (run.status === 0 && summary && !/ 0 tests,/.test(summary)) {
+      process.stdout.write(`${name}: ${summary}\n`);
+      continue;
+    }
+    process.stderr.write(output);
+    process.stderr.write(`${name}: swift test failed${summary ? `: ${summary}` : ' or ran no tests'}\n`);
+    return 1;
   }
-  process.stderr.write(output);
-  process.stderr.write(`swift test failed${summary ? `: ${summary}` : ' or ran no tests'}\n`);
-  return 1;
+  return 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main();

@@ -96,6 +96,14 @@ describe('the pre-push hook', () => {
       whole: true,
     });
     assert.equal(cases.steps.at(-1)[0], 'Swift tests', 'the shared cases are read by Swift too');
+    const saves = prePushPlan({
+      files: ['packages/research/tests/fixtures/save-cases.json'],
+      platform: 'linux',
+      cargo: false,
+      base: 'b',
+      whole: true,
+    });
+    assert.equal(saves.steps.at(-1)[0], 'Swift tests', 'the research save cases are read by Swift too');
   });
 
   test('keys a passed tree by the tree, every check, Node and the system, and never a checkout with changes', () => {

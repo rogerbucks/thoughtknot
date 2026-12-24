@@ -4,7 +4,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { filesOf } from '../scripts/check-requirements.mjs';
-import { missingToolchain, summaryOf } from '../scripts/swift-run.mjs';
+import { missingToolchain, summaryOf, SWIFT_PACKAGES } from '../scripts/swift-run.mjs';
 
 describe('the Swift check', () => {
   test('a missing Swift toolchain is a plain failure, never a quiet skip', () => {
@@ -39,10 +39,23 @@ describe('the Swift check', () => {
     assert.match(job, /process-core-cases/);
   });
 
-  test('the Swift package has no outside dependency and builds for macOS and iOS', () => {
-    const pkg = readFileSync(new URL('../swift/GraphSpec/Package.swift', import.meta.url), 'utf8');
-    assert.doesNotMatch(pkg, /\.package\(/);
-    assert.match(pkg, /platforms: \[[^\]]*\.macOS\([^\]]*\.iOS\(/);
+  test('every Swift package has no outside dependency and builds for macOS and iOS', () => {
+    assert.deepEqual(SWIFT_PACKAGES, ['GraphSpec', 'ThoughtKnotCore']);
+    for (const name of SWIFT_PACKAGES) {
+      const pkg = readFileSync(new URL(`../swift/${name}/Package.swift`, import.meta.url), 'utf8');
+      assert.doesNotMatch(pkg, /\.package\(/, name);
+      assert.match(pkg, /platforms: \[[^\]]*\.macOS\([^\]]*\.iOS\(/, name);
+    }
+  });
+
+  test('the research core reads the save cases the web page is held to, from where they are kept', () => {
+    const reads = readFileSync(
+      new URL('../swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SharedCases.swift', import.meta.url),
+      'utf8',
+    );
+    const web = readFileSync(new URL('../packages/research/test/save-cases.test.js', import.meta.url), 'utf8');
+    assert.match(reads, /packages\/research\/tests\/fixtures\/save-cases\.json/);
+    assert.match(web, /\.\.\/tests\/fixtures\/save-cases\.json/);
   });
 
   test('the pre-push gate runs the Swift tests when the library or the shared cases change', () => {
