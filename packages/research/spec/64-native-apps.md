@@ -124,3 +124,7 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 
 - The checks on a record and the merge of a stale save are written as shared cases. The web app's own rules and the
   native core both pass them.
+- Reading a backup file and planning its import are written as shared cases too. Both sides pass them.
+- The plan is made from made-up data only. It reads the store and writes nothing.
+- The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
+  complete when it is not.

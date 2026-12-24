@@ -20,12 +20,14 @@ every copy of the app must keep them.
 ## What is not here yet
 
 - The store on the device, sync, the change journal, versions and the recycle bin.
-- Reading a backup file and planning an import.
+- Importing the recycle bin and the earlier versions a backup file holds. Their rows are counted, not read.
+- Writing an import to a store. A plan is made, and nothing is saved.
 
 ## Testing
 
 Run `npm run test:swift` from the repository root, or `swift test` in this folder. The tests read
-`packages/research/tests/fixtures/save-cases.json` directly. The web page's own rules run the same file in
-`packages/research/test/save-cases.test.js`. A case that asks for something this library does not have fails the run.
+`save-cases.json` and `backup-cases.json` in `packages/research/tests/fixtures/` directly. The web page's own rules
+run the same files in `packages/research/test/`, in `save-cases.test.js` and `backup-cases.test.js`. A case that asks
+for something this library does not have fails the run.
 
 To add a rule, add its cases to the file first. Both tests then fail until both sides keep it.
