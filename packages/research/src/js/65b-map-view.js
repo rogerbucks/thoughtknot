@@ -187,8 +187,11 @@ function mpPress(M, g, p) {
     mpSave(r, { lat: near(a.lat + m[1] * by, 90), lon: near(a.lon + m[0] * by, 180) });
   });
   if (p.of.length === 1) plDrag(g, mpDrag(M), r);
-  if (S.pvFocus === r.ref.id)
-    setTimeout(function () {
-      if (g.isConnected && !dlg.open) g.focus({ preventScroll: true });
-    }, 0);
+  if (S.pvFocus === r.ref.id) mpRefocus(g);
+}
+/* a redraw drops the focus of what it replaces, so it is given back. Focus that is somewhere else stays there. */
+function mpRefocus(el) {
+  setTimeout(function () {
+    if (el.isConnected && !dlg.open && document.activeElement === document.body) el.focus({ preventScroll: true });
+  }, 0);
 }

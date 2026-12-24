@@ -36,6 +36,8 @@ const fs = require('fs');
   await p.click('button:text-is("Add executive")');
   await settle(p);
   await p.click('button:text-is("Write")');
+  // a held item goes to Claude only after the person's OK (heldask has the question itself)
+  await p.click('dialog.heldask[open] button:text-is("Send this time")');
   await settle(p);
   const outs = () =>
     p.evaluate(() =>

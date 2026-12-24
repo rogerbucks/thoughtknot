@@ -96,7 +96,16 @@ information added in the app has no such limit.
   when. **Allow sharing** clears one, and **Allow sharing for all** clears the list. It records `shareOk` {by, at}.
   Only the app owner's own click can clear an item. A Claude tool, a sync or another person is refused (12).
 - New content from a vault read clears `shareOk` again, so each new vault change needs the owner's say-so.
-- What Claude is shown to answer the owner is not sharing, so research and chat still see these items.
+
+## Asking before Claude gets it
+
+- **What Claude reads.** Claude is outside too. What it reads by itself leaves held items out (04).
+- **Asking first.** A button can still send a held item to Claude, such as Verify, Suggest tags, Translate, Analyse picture
+  or writing for an audience. The app then names the held items and waits. **Send this time** sends them once.
+  **Don't send** or Escape sends nothing. It asks each time, and a cleared item is never asked about.
+- The check sits on the one call every Claude request goes through. It looks for a held item's name, code, other names,
+  words and source link. A picture is checked by the record it belongs to.
+- Languages that a workspace fills in by itself leave held notes out, because nobody pressed anything.
 
 ## What the sync never does
 

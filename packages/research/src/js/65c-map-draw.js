@@ -93,6 +93,16 @@ function mpPicture(M) {
   mpDraw(M);
   mpPan(M);
   var frame = plFrame('Map', svg);
+  if (S.pvFocus === 'map') mpRefocus(frame);
+  frame.addEventListener('focus', function () {
+    S.pvFocus = 'map';
+  });
+  /* leaving it on purpose is not a redraw: then it is not given back */
+  frame.addEventListener('blur', function () {
+    setTimeout(function () {
+      if (frame.isConnected && document.activeElement !== frame && S.pvFocus === 'map') S.pvFocus = '';
+    }, 0);
+  });
   frame.addEventListener('keydown', function (e) {
     var m = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key],
       z = { '+': 1.5, '=': 1.5, '-': 1 / 1.5 }[e.key];

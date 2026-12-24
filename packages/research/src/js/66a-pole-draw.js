@@ -52,10 +52,7 @@ function poMark(M, L, r, goal) {
     if (e.key === 'Enter' || e.key === ' ') (e.preventDefault(), poPick(M, id));
   });
   if (!goal) plDrag(g, poDrag(M), r);
-  if (S.pvFocus === id)
-    setTimeout(function () {
-      if (g.isConnected && !dlg.open) g.focus({ preventScroll: true });
-    }, 0);
+  if (S.pvFocus === id) mpRefocus(g);
   return g;
 }
 function poPicture(M) {
