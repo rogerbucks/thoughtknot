@@ -1,0 +1,1781 @@
+{
+  "about": "What a backup file reads as, and what importing it would do. The web page and the Swift core must both give the answer of every case. The data is made up.",
+  "now": 1000,
+  "me": "u1",
+  "collections": [
+    "topics",
+    "items",
+    "relations",
+    "questions",
+    "plans",
+    "sources",
+    "reviews",
+    "boardels",
+    "layout",
+    "pages",
+    "containers",
+    "comments",
+    "outputs",
+    "decisions",
+    "feedback",
+    "feeds",
+    "provenance"
+  ],
+  "cases": [
+    {
+      "name": "a backup with two collections is read",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "s",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 0,
+        "rows": {
+          "topics": ["p:t1"],
+          "items": ["p:i1", "s:i2"]
+        }
+      }
+    },
+    {
+      "name": "a text that is not JSON is refused",
+      "call": "read",
+      "text": "not a backup {",
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an empty text is refused",
+      "call": "read",
+      "text": "",
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "JSON that is a list is refused",
+      "call": "read",
+      "text": "[1,2]",
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "JSON that is nothing is refused",
+      "call": "read",
+      "text": "null",
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "another format is refused",
+      "call": "read",
+      "file": {
+        "format": "other-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {}
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a file with no format is refused",
+      "call": "read",
+      "file": {
+        "version": 1,
+        "collections": {}
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a file with no collections is refused",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "collections that are nothing are refused",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "collections": null
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "collections that are a text are refused",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "collections": "items"
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a newer version is refused",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 2,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {}
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a newer version written as text is refused",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": "2",
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {}
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a file with no version is read",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "collections": {
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "",
+        "user": "",
+        "bad": 0,
+        "rows": {
+          "topics": ["p:t1"]
+        }
+      }
+    },
+    {
+      "name": "a file with no date or person is read",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "collections": {}
+      },
+      "expected": {
+        "createdAt": "",
+        "user": "",
+        "bad": 0,
+        "rows": {}
+      }
+    },
+    {
+      "name": "a file over the size limit is refused",
+      "call": "read",
+      "text": {
+        "$repeat": ["a", 62914561]
+      },
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "an unknown collection is left out, each row counted",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "secrets": [
+            {
+              "id": "x1",
+              "home": "p",
+              "data": {}
+            },
+            {
+              "id": "x2",
+              "home": "p",
+              "data": {}
+            }
+          ],
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 2,
+        "rows": {
+          "items": ["p:i1"]
+        }
+      }
+    },
+    {
+      "name": "a collection that is not a list is left out and counted once",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": {
+            "id": "i1"
+          },
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 1,
+        "rows": {
+          "topics": ["p:t1"]
+        }
+      }
+    },
+    {
+      "name": "collections given as a list place nothing",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "collections": [
+          [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ],
+          "x"
+        ]
+      },
+      "expected": {
+        "createdAt": "",
+        "user": "",
+        "bad": 3,
+        "rows": {}
+      }
+    },
+    {
+      "name": "rows with a bad id are left out",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "A",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "has space",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "B",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "a/b",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "C",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "é",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "D",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": 7,
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "E",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "ok_~.-9",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "F",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 5,
+        "rows": {
+          "items": ["p:ok_~.-9"]
+        }
+      }
+    },
+    {
+      "name": "an id of 160 characters is kept and one of 161 is left out",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": {
+                "$repeat": ["a", 160]
+              },
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "A",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": {
+                "$repeat": ["a", 161]
+              },
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "B",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 1,
+        "rows": {
+          "items": [
+            "p:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ]
+        }
+      }
+    },
+    {
+      "name": "rows with no store or an unknown store are left out",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "data": {
+                "topic": "t1",
+                "name": "A",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "x",
+              "data": {
+                "topic": "t1",
+                "name": "B",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i3",
+              "home": "s",
+              "data": {
+                "topic": "t1",
+                "name": "C",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 2,
+        "rows": {
+          "items": ["s:i3"]
+        }
+      }
+    },
+    {
+      "name": "rows whose data is not a record are left out",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": null
+            },
+            {
+              "id": "i2",
+              "home": "p",
+              "data": "text"
+            },
+            {
+              "id": "i3",
+              "home": "p",
+              "data": [1]
+            },
+            {
+              "id": "i4",
+              "home": "p",
+              "data": 5
+            },
+            null,
+            "row",
+            {
+              "id": "i5",
+              "home": "p",
+              "data": {}
+            }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 6,
+        "rows": {
+          "items": ["p:i5"]
+        }
+      }
+    },
+    {
+      "name": "into an empty store every record is added",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample",
+                "rev": 1
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "s",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 3,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "topics",
+            "home": "p",
+            "id": "t1",
+            "data": {
+              "name": "Sample",
+              "rev": 2,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "items",
+            "home": "s",
+            "id": "i2",
+            "data": {
+              "topic": "t1",
+              "name": "Beta",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a record the store holds unchanged is left alone",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha",
+            "status": "not checked",
+            "rev": 9,
+            "updatedAt": 900
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 1,
+        "bad": 0,
+        "steps": []
+      }
+    },
+    {
+      "name": "a record that differs is put back, past both revs",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha changed",
+            "status": "not checked",
+            "rev": 7,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 1,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 8,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "the newer rev of the file wins the count",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 12,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Other",
+            "status": "not checked",
+            "rev": 4,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 1,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 13,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a record with no rev starts at one",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "topics",
+            "home": "p",
+            "id": "t1",
+            "data": {
+              "name": "Sample",
+              "rev": 1,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same id in the other store is another record",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "s",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha",
+            "status": "not checked",
+            "rev": 2,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "s",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a backup of someone else is refused",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u2",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "refused": "schema"
+      }
+    },
+    {
+      "name": "a backup that names no person is planned",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "official without the Confirm stamp comes back not checked",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "official",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ],
+          "relations": [
+            {
+              "id": "r1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "from": "i1",
+                "to": "i2",
+                "status": "official",
+                "rev": 1
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 2,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "relations",
+            "home": "p",
+            "id": "r1",
+            "data": {
+              "topic": "t1",
+              "from": "i1",
+              "to": "i2",
+              "status": "not checked",
+              "rev": 2,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "official with the Confirm stamp stays official",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "official",
+                "rev": 2,
+                "updatedAt": 500,
+                "verifiedAt": 400
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "official",
+              "rev": 3,
+              "updatedAt": 1000,
+              "verifiedAt": 400,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a checked note without the stamp comes back not checked",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500,
+                "fstatus": "official"
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "fstatus": "not checked",
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "official without the stamp does not count as the same as a stored official",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "official",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha",
+            "status": "official",
+            "rev": 2,
+            "updatedAt": 500,
+            "verifiedAt": 300
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 1,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a record that fails the checks is left out and counted",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "p",
+              "data": {
+                "name": "No workspace"
+              }
+            },
+            {
+              "id": "i3",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Bad link",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500,
+                "url": "javascript:alert(1)"
+              }
+            },
+            {
+              "id": "i4",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Bad label",
+                "status": "certain",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 3,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a change log row may be partial",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "provenance": [
+            {
+              "id": "p1",
+              "home": "p",
+              "data": {
+                "at": 100,
+                "act": "set"
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "provenance",
+            "home": "p",
+            "id": "p1",
+            "data": {
+              "at": 100,
+              "act": "set",
+              "rev": 1,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "rows the reader left out are counted in the plan",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "secrets": [
+            {
+              "id": "x1",
+              "home": "p",
+              "data": {}
+            }
+          ],
+          "items": [
+            {
+              "id": "bad id",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "A",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 2,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same record twice in the file is planned twice",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha again",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 2,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha again",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "steps come in the order of the collections",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ],
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ],
+          "comments": [
+            {
+              "id": "c1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "text": "Hi"
+              }
+            }
+          ]
+        }
+      },
+      "stored": [],
+      "expected": {
+        "add": 3,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "topics",
+            "home": "p",
+            "id": "t1",
+            "data": {
+              "name": "Sample",
+              "rev": 1,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "comments",
+            "home": "p",
+            "id": "c1",
+            "data": {
+              "topic": "t1",
+              "text": "Hi",
+              "rev": 1,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a mixed file is counted in full",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "topics": [
+            {
+              "id": "t1",
+              "home": "p",
+              "data": {
+                "name": "Sample"
+              }
+            }
+          ],
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i2",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i3",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Gamma",
+                "status": "certain",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            },
+            {
+              "id": "i4",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Delta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "topics",
+          "home": "p",
+          "id": "t1",
+          "data": {
+            "name": "Sample"
+          }
+        },
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i2",
+          "data": {
+            "topic": "t1",
+            "name": "Beta before",
+            "status": "not checked",
+            "rev": 2,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 2,
+        "change": 1,
+        "same": 1,
+        "bad": 1,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          },
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i2",
+            "data": {
+              "topic": "t1",
+              "name": "Beta",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": true
+          },
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i4",
+            "data": {
+              "topic": "t1",
+              "name": "Delta",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ]
+      }
+    }
+  ]
+}

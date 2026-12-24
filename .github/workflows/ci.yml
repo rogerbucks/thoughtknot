@@ -406,7 +406,7 @@ jobs:
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event_name == 'push' && github.event.before || github.event_name == 'workflow_dispatch' && !inputs.whole && (inputs.base || 'HEAD~1') || '' }}
         run: |
-          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/save-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
+          if [ -z "$BASE" ] || git diff --name-only "$BASE" HEAD | grep -qE '^(swift/|packages/graph-spec/test/process-core-cases\.json|packages/research/tests/fixtures/(save|backup)-cases\.json)'; then echo "run=true" >> "$GITHUB_OUTPUT"; else echo "run=false" >> "$GITHUB_OUTPUT"; fi
       - if: steps.reads.outputs.run == 'true'
         run: swift test --package-path swift/GraphSpec
       - if: steps.reads.outputs.run == 'true'
