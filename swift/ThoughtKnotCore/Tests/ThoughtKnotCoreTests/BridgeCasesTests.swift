@@ -67,12 +67,19 @@ final class BridgeCasesTests: XCTestCase {
         let file = try loadBridgeCases()
         XCTAssertGreaterThanOrEqual(file.cases.count, 20, "the bridge cases were not read")
         XCTAssertEqual(file.person.id, "n1")
-        for c in file.cases {
-            let store = MemoryStore()
-            for s in file.seed { store.save(s.data, at: s.path) }
-            let h = BridgeHost(personId: file.person.id, personName: file.person.name, store: store)
-            for (i, s) in c.steps.enumerated() {
-                XCTAssertEqual(h.handle(s.send).map(byCode), s.expect, "\(c.name), step \(i)")
+        XCTAssertTrue(file.cases.contains { $0.name.contains("stale") }, "the stale saves were not read")
+        // the store in memory and the store on the device must both give every answer
+        let stores: [(String, () throws -> RecordStore)] = [
+            ("memory", { MemoryStore() }), ("device", { try SQLiteStore(path: ":memory:") }),
+        ]
+        for (kind, make) in stores {
+            for c in file.cases {
+                let store = try make()
+                for s in file.seed { try store.save(s.data, at: s.path) }
+                let h = BridgeHost(personId: file.person.id, personName: file.person.name, store: store)
+                for (i, s) in c.steps.enumerated() {
+                    XCTAssertEqual(h.handle(s.send).map(byCode), s.expect, "\(kind): \(c.name), step \(i)")
+                }
             }
         }
     }

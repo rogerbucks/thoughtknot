@@ -6,11 +6,14 @@ import Foundation
 
 /// Where the records are kept. A path is a collection's path, a slash, and the record's id.
 public protocol RecordStore: AnyObject {
-    func record(at path: String) -> Record?
-    /// The records of one collection, by id.
-    func records(in collection: String) -> [String: Record]
-    func save(_ record: Record, at path: String)
-    func remove(at path: String)
+    /// The record at a path, or nil when there is none. It throws when the store cannot say.
+    func record(at path: String) throws -> Record?
+    /// The records of one collection, by id. It throws when the store cannot read them all.
+    func records(in collection: String) throws -> [String: Record]
+    /// Keeps a record. It throws when the record could not be kept, and then nothing has changed.
+    func save(_ record: Record, at path: String) throws
+    /// Removes a record. It throws when that could not be done, and then nothing has changed.
+    func remove(at path: String) throws
 }
 
 /// A store in memory, for tests and for the first run of the web views. Nothing in it outlives the app.
@@ -65,24 +68,33 @@ public final class BridgeHost {
 
     private func mayWrite(_ path: String) -> Bool { path.hasPrefix(home) || path == "presence/\(personId)" }
 
-    private func doc(_ path: String) -> Value {
-        guard let p = splitPath(path), let r = store.record(at: path) else { return .null }
+    private func doc(_ path: String) throws -> Value {
+        guard let p = splitPath(path), let r = try store.record(at: path) else { return .null }
         return .object(["id": .string(p.id), "data": .object(r)])
     }
 
-    private func docs(_ collection: String, where filter: (String, Value)? = nil) -> Value {
-        let rows = store.records(in: collection)
+    private func docs(_ collection: String, where filter: (String, Value)? = nil) throws -> Value {
+        let rows = try store.records(in: collection)
             .filter { filter == nil || $0.value[filter!.0] == filter!.1 }
             .sorted { $0.key < $1.key }
         return .array(rows.map { .object(["id": .string($0.key), "data": .object($0.value)]) })
     }
 
+    /// What a listener is told now. When the store cannot be read, the listener is told so and is let go.
     private func push(_ n: Double) -> Value? {
         guard let w = watches[n] else { return nil }
-        return w.kind == "doc"
-            ? .object(["watch": .number(n), "doc": doc(w.path)])
-            : .object(["watch": .number(n), "docs": docs(w.path)])
+        do {
+            return w.kind == "doc"
+                ? .object(["watch": .number(n), "doc": try doc(w.path)])
+                : .object(["watch": .number(n), "docs": try docs(w.path)])
+        } catch {
+            watches[n] = nil
+            let error: Value = .object(["code": .string("unavailable"), "message": .string(unreadable)])
+            return .object(["watch": .number(n), "error": error])
+        }
     }
+
+    private let unreadable = "The store on this device could not be read."
 
     /// What every listener of a collection is told after a change to it, in the order of their numbers.
     private func tell(_ collection: String) -> [Value] {
@@ -91,6 +103,18 @@ public final class BridgeHost {
             let reaches = w.kind == "doc" ? splitPath(w.path)?.collection == collection : w.path == collection
             return reaches ? push(n) : nil
         }
+    }
+
+    /// A save must follow the copy the store holds. The web app gives every save of a record a higher `rev` than the
+    /// copy it was made from. So a save whose `rev` is not higher was made from an older copy, or in the same moment
+    /// as another, and it is refused as stale. The same record sent again is no change and is let through.
+    /// The change log is left out: its rows are written whole each time and carry no `rev`.
+    private func checkFollows(collection: String, incoming: Record, partial: Bool, stored: Record?) throws {
+        guard collection != "provenance", let stored, case .number(let held)? = stored["rev"] else { return }
+        if case .number(let next)? = incoming["rev"], next > held { return }
+        let after = partial ? stored.merging(incoming, uniquingKeysWith: { _, new in new }) : incoming
+        if after == stored { return }
+        throw Refusal(.stale, "That record changed since this copy was read. Nothing was saved.")
     }
 
     /// The checks on a write. They throw a `Refusal` and change nothing.
@@ -106,12 +130,13 @@ public final class BridgeHost {
             return
         }
         guard isRecordId(.string(p.id)) else { throw Refusal(.schema, "That id cannot name a record.") }
+        let stored = try store.record(at: path)
+        try checkFollows(collection: name, incoming: fields, partial: op == "update", stored: stored)
         var whole = fields
         whole["id"] = .string(p.id)
         // A save from the web view is taken as the person's own. The page's gate tells Claude's writes apart.
         try checkRecord(
-            collection: name, record: .object(whole), partial: op == "update", source: .you,
-            stored: store.record(at: path))
+            collection: name, record: .object(whole), partial: op == "update", source: .you, stored: stored)
     }
 
     /// Takes one message from the page and returns the messages to send back, in order.
@@ -144,30 +169,42 @@ public final class BridgeHost {
             watches[n] = (kind, path)
             return [push(n)!]
         case "get":
-            return ok(["doc": doc(path)])
+            guard let found = try? doc(path) else { return no("unavailable", unreadable) }
+            return ok(["doc": found])
         case "list":
             if case .array(let w)? = m["where"] {
                 guard w.count == 3, let field = w[0].string, w[1] == .string("==") else {
                     return no("invalid_argument", "Only one \"field equals value\" is supported.")
                 }
-                return ok(["docs": docs(path, where: (field, w[2]))])
+                guard let found = try? docs(path, where: (field, w[2])) else { return no("unavailable", unreadable) }
+                return ok(["docs": found])
             }
-            return ok(["docs": docs(path)])
+            guard let found = try? docs(path) else { return no("unavailable", unreadable) }
+            return ok(["docs": found])
         case "set", "update", "delete":
             do {
                 try check(op, path, m["data"])
             } catch let r as Refusal {
-                return no(r.kind == .trust ? "permission_denied" : "failed_precondition", r.message)
+                let code = r.kind == .trust ? "permission_denied" : r.kind == .stale ? "aborted" : "failed_precondition"
+                return no(code, r.message)
             } catch {
-                return no("unknown", "That could not be saved.")
+                // the store could not be read, so the save cannot be checked, and it is not made
+                return no("unavailable", unreadable)
             }
-            if op == "delete" {
-                store.remove(at: path)
-            } else if op == "set" {
-                store.save(m["data"]?.object ?? [:], at: path)
-            } else {
-                guard let stored = store.record(at: path) else { return no("not_found", "There is no such record.") }
-                store.save(stored.merging(m["data"]?.object ?? [:]) { _, new in new }, at: path)
+            do {
+                if op == "delete" {
+                    try store.remove(at: path)
+                } else if op == "set" {
+                    try store.save(m["data"]?.object ?? [:], at: path)
+                } else {
+                    guard let stored = try store.record(at: path) else {
+                        return no("not_found", "There is no such record.")
+                    }
+                    try store.save(stored.merging(m["data"]?.object ?? [:]) { _, new in new }, at: path)
+                }
+            } catch {
+                // the store could not keep it: the page is told, and no listener hears of a change that did not happen
+                return no("unavailable", "That could not be saved on this device.")
             }
             return ok() + tell(splitPath(path)!.collection)
         default:
@@ -184,17 +221,38 @@ public final class BridgeHost {
     }
 }
 
-extension MemoryStore {
-    /// A store with one made-up workspace and one note, for trying the page before any real data moves.
-    public static func sample(personId: String) -> MemoryStore {
-        let store = MemoryStore()
-        let home = "data/users/\(personId)/rb/"
-        store.save(["name": .string("Sample workspace"), "createdAt": .number(1), "w5": .object([:])], at: home + "topics/t1")
-        store.save(
+/// One made-up workspace and one note, for trying the page before any real data moves.
+public func sampleRecords(personId: String) -> [(path: String, record: Record)] {
+    let home = "data/users/\(personId)/rb/"
+    return [
+        (home + "topics/t1", ["name": .string("Sample workspace"), "createdAt": .number(1), "w5": .object([:])]),
+        (
+            home + "items/i1",
             [
                 "topic": .string("t1"), "kind": .string("term"), "ref": .string("T1"), "name": .string("Sample note"),
                 "status": .string("not checked"), "rev": .number(1),
-            ], at: home + "items/i1")
+            ]
+        ),
+    ]
+}
+
+extension MemoryStore {
+    /// A store in memory that holds the sample records.
+    public static func sample(personId: String) -> MemoryStore {
+        let store = MemoryStore()
+        for r in sampleRecords(personId: personId) { store.save(r.record, at: r.path) }
+        return store
+    }
+}
+
+extension SQLiteStore {
+    /// The store in the file at `path`, given the sample records when it holds no workspace yet.
+    /// A store that already holds one is opened as it is: nothing in it is written over.
+    public static func sample(path: String, personId: String) throws -> SQLiteStore {
+        let store = try SQLiteStore(path: path)
+        if try store.records(in: "data/users/\(personId)/rb/topics").isEmpty {
+            for r in sampleRecords(personId: personId) { try store.save(r.record, at: r.path) }
+        }
         return store
     }
 }

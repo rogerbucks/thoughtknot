@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/bridge-cases.test.js",
+  "test": "the native store bridge, as the shared cases write it > a save that does not follow the stored copy is refused as stale, and the stored copy stays",
+  "seen_failing_first": false,
+  "evidence": "The rule it tests is in tests/native-host.js, which the replay keeps as a test file. With that file as it was, the test fails: the stand-in kept every stale save."
+}

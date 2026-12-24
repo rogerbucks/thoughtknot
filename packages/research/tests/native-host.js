@@ -51,6 +51,29 @@
       return path.indexOf(x) === 0;
     });
   };
+  // The same record, whatever the order of its fields.
+  var same = function (a, b) {
+    var sorted = function (k, v) {
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return v;
+      var o = {};
+      Object.keys(v)
+        .sort()
+        .forEach(function (key) {
+          o[key] = v[key];
+        });
+      return o;
+    };
+    return JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  };
+  // A save of a workspace record must carry a higher rev than the stored copy, as the Swift core asks. The same
+  // record sent again is no change. The change log carries no rev and is left out.
+  var stale = function (m, p) {
+    var held = (store[p[0]] || {})[p[1]];
+    if (p[0].indexOf(home) !== 0 || p[0] === home + 'provenance' || (m.op !== 'set' && m.op !== 'update')) return false;
+    if (!held || typeof held.rev !== 'number') return false;
+    if (m.data && typeof m.data.rev === 'number' && m.data.rev > held.rev) return false;
+    return !same(m.op === 'update' ? Object.assign({}, held, m.data) : m.data, held);
+  };
   window.__tkLog = [];
   window.__tkStore = store;
   window.__tkHome = home;
@@ -84,6 +107,7 @@
       if (m.op === 'list') return ok({ docs: docs(m.path, m.where) });
       var p = split(m.path);
       if (refused(m.path)) return no('failed_precondition', 'The app refused that save.');
+      if (stale(m, p)) return no('aborted', 'That record changed since this copy was read.');
       store[p[0]] = store[p[0]] || {};
       if (m.op === 'set') store[p[0]][p[1]] = copy(m.data);
       else if (m.op === 'update') {

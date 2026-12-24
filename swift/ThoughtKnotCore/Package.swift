@@ -11,7 +11,11 @@ let package = Package(
         .library(name: "ThoughtKnotShell", targets: ["ThoughtKnotShell"]),
     ],
     targets: [
-        .target(name: "ThoughtKnotCore"),
+        // SQLite is part of the system on every platform. Linux reaches it through this map; Apple has its own module.
+        .systemLibrary(name: "CSQLite", pkgConfig: "sqlite3", providers: [.apt(["libsqlite3-dev"])]),
+        .target(
+            name: "ThoughtKnotCore",
+            dependencies: [.target(name: "CSQLite", condition: .when(platforms: [.linux]))]),
         // The web view that holds the research app's page, for macOS and iOS. Elsewhere it builds to nothing.
         .target(
             name: "ThoughtKnotShell", dependencies: ["ThoughtKnotCore"],

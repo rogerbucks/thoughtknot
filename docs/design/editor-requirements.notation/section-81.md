@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 13 rules and 12 tests, with 26 links. A test shared by two sections is listed
+This section holds 14 rules and 13 tests, with 28 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -61,6 +61,10 @@ research app native shell is a Requirement with section: "81", slice: 10, level:
 research app native shell -> section 81 : part of
 research app native shell -> test research app native shell : proved by
 
+research app device store is a Requirement with section: "81", slice: 10, level: must, rule: "The Swift core must keep records in a store on the device that gives every answer of the shared bridge cases, must refuse a save whose rev is not higher than the stored copy, and must report a read or a save that failed as an error, never as an empty answer (packages/research/spec/64-native-apps.md)."
+research app device store -> section 81 : part of
+research app device store -> test research app device store : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -75,6 +79,7 @@ test research app spec standalone is a Test with proves: "no file of the researc
 test research app text links is a Test with proves: "typed arrows, labels, chains and groups read as in the plain notation, a verb between two names makes a link, ordinary lines stay one note, and check items go in a checklist", file: packages/research/test/text-links.test.js, where: repo, status: written
 test research app native bridge is a Test with proves: "the built page runs in Chrome over the bridge, and the Swift core and the browser stand-in answer every shared bridge case", file: "packages/research/tests/ (the nativestore scenario), packages/research/test/scenarios-n-n.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app native shell is a Test with proves: "the shell is a product of the core package that CI builds for macOS and, unsigned, for the iOS simulator; the bridge script sends JSON text to a native app; and the core answers JSON text from the sample store the bridge cases start from", file: "test/swift-run.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
+test research app device store is a Test with proves: "the store on the device and the browser stand-in refuse the stale saves of the shared cases; what was saved is there when the file is opened again; and a damaged row or a failed save is an error", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial
