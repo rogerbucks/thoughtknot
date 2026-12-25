@@ -568,3 +568,6 @@ body.tk-phone .tk-mipicbox svg {
   color: var(--tk-seltext);
   cursor: pointer;
 }
+.tk-miwho .tk-mayrow {
+  margin-bottom: var(--tk-s3);
+}

@@ -49,6 +49,16 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     /// Hands the page's requests to Claude to the app. Where an app does not call this, the page has no Claude.
     public func takeClaudeCalls(_ take: @escaping (ClaudeCall) -> Void) { host.claude.onAsk = take }
 
+    /// Hands the page's question which models run on this Mac to the app. It answers with their names.
+    public func takeModelCalls(_ take: @escaping (@escaping @MainActor ([String]) -> Void) -> Void) {
+        host.claude.onModels = { [weak self] token in
+            take { names in
+                guard let self else { return }
+                self.send(self.host.claude.models(token, names))
+            }
+        }
+    }
+
     /// Brings Claude's answer to the page.
     public func answer(_ call: ClaudeCall, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) {
         send(host.claude.answer(call.token, answer))

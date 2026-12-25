@@ -1,0 +1,2 @@
+- Each request to an AI leaves one line on the device, with the private notes that went along and none of the words
+- a request that fails keeps its reason. Clear has Undo. The list fits a phone

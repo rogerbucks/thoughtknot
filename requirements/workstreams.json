@@ -1801,8 +1801,7 @@
     "requirements": [
       "research_app_one_file",
       "research_app_standard_kept",
-      "research_app_desktop",
-      "research_app_mac_claude"
+      "research_app_desktop"
     ]
   },
   "CI1": {

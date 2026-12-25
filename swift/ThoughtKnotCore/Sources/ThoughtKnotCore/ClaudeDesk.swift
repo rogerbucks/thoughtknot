@@ -12,6 +12,9 @@ public struct ClaudeCall: Equatable, Sendable {
 public final class ClaudeDesk {
     /// Called with each request. The app answers later with `answer`.
     public var onAsk: ((ClaudeCall) -> Void)?
+    /// Called when the page asks which models run on this Mac. The app answers later with `models`.
+    public var onModels: ((Int) -> Void)?
+    private var listing: [Int: Value] = [:]
     private var open: [Int: (id: Value, tier: String)] = [:]
     private var nextToken = 1
     /// Functions of the page that are running, by their number.
@@ -20,7 +23,7 @@ public final class ClaudeDesk {
 
     /// The answer to a message about Claude, or nil when the message is about something else.
     func handle(_ op: String, _ id: Value?, _ m: Record) -> [Value]? {
-        guard op == "claude" || op == "ask" || op == "tool" else { return nil }
+        guard ["claude", "ask", "tool", "models"].contains(op) else { return nil }
         if op == "tool" {
             ran(m)
             return []
@@ -29,8 +32,17 @@ public final class ClaudeDesk {
         if op == "claude" {
             // a page asks this once, as it starts. What an earlier page asked has nobody left to answer
             open = [:]
+            listing = [:]
             for n in running.keys { finish(n, .failure(pageGone)) }
             return [.object(["id": id, "ok": .bool(true), "limits": onAsk == nil ? .null : ClaudeLimits.told])]
+        }
+        if op == "models" {
+            guard let onModels else { return [.object(["id": id, "ok": .bool(true), "models": .array([])])] }
+            let token = nextToken
+            nextToken += 1
+            listing[token] = id
+            onModels(token)
+            return []
         }
         do {
             guard let onAsk else { throw ClaudeRefusal("capability_disabled", "This app cannot ask Claude.") }
@@ -46,6 +58,12 @@ public final class ClaudeDesk {
         } catch {
             return [refused(id, error as? ClaudeRefusal)]
         }
+    }
+
+    /// Says which models run on this Mac. Returns the messages to send to the page.
+    public func models(_ token: Int, _ names: [String]) -> [Value] {
+        guard let id = listing.removeValue(forKey: token) else { return [] }
+        return [.object(["id": id, "ok": .bool(true), "models": .array(names.map { .string($0) })])]
     }
 
     private let pageGone = ClaudeRefusal("cancelled", "The page was closed.")

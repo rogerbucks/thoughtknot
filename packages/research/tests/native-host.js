@@ -165,6 +165,11 @@
       return i && TYPES.indexOf(i.type) >= 0 && typeof i.data === 'string' && /^[A-Za-z0-9+/]+=*$/.test(i.data);
     });
     if (images.length > LIMITS.images.maxCount || !fits) return 'image_rejected';
+    /* a model on this Mac answers in words alone */
+    if (m.model != null) {
+      if (typeof m.model !== 'string' || !m.model || m.web || tools.length || images.length) return 'invalid_request';
+      if (turns.map((t) => t.content).join('').length > 84000) return 'prompt_too_large';
+    }
     return claude.length >= 8 ? 'rate_limited' : '';
   };
   window.__tkLog = [];
@@ -191,6 +196,7 @@
       if (m.v !== 1) return no('invalid_argument', 'unknown version');
       if (m.op === 'whoami') return ok({ person: me });
       if (m.op === 'unwatch') return void delete watches[m.watch];
+      if (m.op === 'models') return back({ id: m.id, ok: true, models: window.__tkModels || [] });
       if (m.op === 'claude') claude.length = 0;
       if (m.op === 'tool') return void window.__tkRan.push(m);
       if (m.op === 'claude') return ok({ limits: window.__tkNoClaude ? null : LIMITS });
