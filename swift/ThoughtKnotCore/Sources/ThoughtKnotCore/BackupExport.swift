@@ -16,6 +16,8 @@ public struct BackupExport: Equatable, Sendable {
     public fileprivate(set) var filesLeftOut = 0
     /// How many pictures and files are in this file.
     public fileprivate(set) var files = 0
+    /// How many records of workspaces with their own key are in this file, still sealed with that key.
+    public fileprivate(set) var sealedRows = 0
 
     /// What was saved, in words for the person.
     public var line: String {
@@ -23,6 +25,11 @@ public struct BackupExport: Equatable, Sendable {
         let b = binRows == 1 ? "1 deleted record" : "\(binRows) deleted records"
         let v = versionRows == 1 ? "1 earlier version" : "\(versionRows) earlier versions"
         var whole = "The backup holds \(r), \(b) and \(v)."
+        if sealedRows > 0 {
+            whole += sealedRows == 1
+                ? " It holds 1 record of a workspace with its own key, still locked."
+                : " It holds \(sealedRows) records of workspaces with their own key, still locked."
+        }
         if files > 0 { whole += files == 1 ? " It holds 1 picture or file." : " It holds \(files) pictures and files." }
         if filesLeftOut > 0 {
             let f = filesLeftOut == 1 ? "1 picture or file is" : "\(filesLeftOut) pictures and files are"
@@ -39,6 +46,7 @@ public struct BackupExport: Equatable, Sendable {
         out.isSealed = true
         out.filesLeftOut = filesLeftOut
         out.files = files
+        out.sealedRows = sealedRows
         return out
     }
 }
@@ -55,7 +63,8 @@ extension BridgeHost {
     public func backup(createdAt: String) throws -> BackupExport {
         let home = "data/users/\(personId)/rb/"
         func rows(_ list: String) throws -> [Value] {
-            try store.records(in: home + list).sorted { $0.key < $1.key }.map { id, record in
+            // a record a workspace's key seals is not here: it goes in below, still sealed
+            try locks.plain(in: home + list).sorted { $0.key < $1.key }.map { id, record in
                 .object(["id": .string(id), "home": .string("p"), "data": .object(record)])
             }
         }
@@ -74,6 +83,15 @@ extension BridgeHost {
             "createdAt": .string(createdAt), "count": .number(Double(count)), "collections": .object(collections),
             "bin": .array(bin), "versions": .array(versions),
         ]
+        // the records of a workspace with its own key go in as the store keeps them, sealed, locked or not.
+        // So the file never holds them under another key, and a locked workspace is never left out
+        let sealed = try locks.sealedRows()
+        if !sealed.rows.isEmpty {
+            file["sealed"] = .array(
+                sealed.rows.map { .object(["c": .string($0.kind), "id": .string($0.id), "data": .object($0.record)]) })
+            file["locks"] = .array(
+                sealed.locks.sorted { $0.key < $1.key }.map { .object(["id": .string($0.key), "data": .object($0.value)]) })
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let records = String(decoding: try encoder.encode(Value.object(file)), as: UTF8.self)
@@ -102,6 +120,7 @@ extension BridgeHost {
         // a picture or file is not in the file yet, and the person is told how many are not
         made.filesLeftOut = kept.count - held.count
         made.files = held.count
+        made.sealedRows = sealed.rows.count
         return made
     }
 }

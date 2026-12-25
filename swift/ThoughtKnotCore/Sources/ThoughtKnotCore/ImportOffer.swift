@@ -25,9 +25,11 @@ public struct ImportOffer: Equatable, Sendable {
     public let history: HistoryPlan
     /// The pictures and files a restore would add. It only adds: no kept file is written over.
     public var files = KeptFilePlan.none
+    /// The records of workspaces with their own key that a restore would add. They stay sealed.
+    public var sealed = SealedPlan.none
 
     /// True when pressing Restore would write nothing.
-    public var nothingToRestore: Bool { add + change + history.rows.count + files.add.count == 0 }
+    public var nothingToRestore: Bool { add + change + history.rows.count + files.add.count + sealed.add == 0 }
 
     /// The plan in plain words, one line for each count that is not zero. Counts that mean something is left
     /// out are always said, so the plan never looks complete when it is not.
@@ -41,6 +43,18 @@ public struct ImportOffer: Equatable, Sendable {
         if !files.add.isEmpty { out.append("\(kept(files.add.count)) will be added.") }
         if files.here > 0 { out.append("\(kept(files.here)) \(files.here == 1 ? "is" : "are") already here.") }
         if files.bad > 0 { out.append("\(kept(files.bad)) failed the checks and will be left out.") }
+        func locked(_ n: Int) -> String {
+            n == 1 ? "1 record of a workspace with its own key" : "\(n) records of workspaces with their own key"
+        }
+        if sealed.add > 0 { out.append("\(locked(sealed.add)) will be added, still locked.") }
+        if sealed.here > 0 { out.append("\(locked(sealed.here)) \(sealed.here == 1 ? "is" : "are") already here.") }
+        if sealed.kept > 0 {
+            out.append("\(locked(sealed.kept)) \(sealed.kept == 1 ? "differs" : "differ") from the copy here. The copy here is kept.")
+        }
+        if sealed.otherKey > 0 {
+            out.append("\(locked(sealed.otherKey)) will be left out: the workspace has another key here.")
+        }
+        if sealed.bad > 0 { out.append("\(locked(sealed.bad)) failed the checks and will be left out.") }
         if nothingToRestore { out.append("There is nothing to restore.") }
         if bad > 0 { out.append("\(records(bad)) failed the checks and will be left out.") }
         if leftShared > 0 { out.append("\(records(leftShared)) from the shared store will be left out.") }
@@ -101,6 +115,7 @@ extension BridgeHost {
             leftShared: whole.steps.count - own.count,
             binRows: backup.binRows, versionRows: backup.versionRows, history: history)
         offer.files = try planKeptFiles(of: backup)
+        offer.sealed = try planSealed(of: backup)
         return offer
     }
 
@@ -145,6 +160,7 @@ extension BridgeHost {
     public func write(restore offer: ImportOffer) throws -> (result: ImportResult, messages: [Value]) {
         // the files first: they are only added, so a restore of the records that then fails has lost nothing
         try write(files: offer.files)
+        try write(sealed: offer.sealed)
         return try write(import: offer.plan, history: offer.history)
     }
 }

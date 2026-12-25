@@ -52,6 +52,7 @@ function draw(){
  if(S.dbNull)notes.push(S.noStart?startNote():'Storage is not available in this view, so nothing can be saved. Sign in to Claude and reopen.');
  else if(storeNote())notes.push(storeNote());
  if(!S.dbNull&&stillNote())notes.push(stillNote());
+ if(T&&T.locked)notes.push('This workspace is locked. Unlock it from the File menu, under Workspace Keys. Until then nothing in it can be read or changed.');
  ban.replaceChildren.apply(ban,notes.map(function(n){return h('div',{class:'banner',text:n,style:'margin-bottom:12px'})}));
  if(S.dbNull&&S.noStart&&S.noStart.step==='user')ban.append(h('button',{class:'btn small primary',type:'button',style:'margin-bottom:12px;min-height:44px',onclick:openStores,text:'Try again'}));
  shareBanner(ban);shareLabel();

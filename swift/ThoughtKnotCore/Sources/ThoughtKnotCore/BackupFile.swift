@@ -31,6 +31,9 @@ public struct BackupFile: Equatable, Sendable {
     let versionList: [Value]
     /// The pictures and files the file holds, unchecked. `readKeptFiles` checks them.
     var fileList: [Value] = []
+    /// The records of keyed workspaces, still sealed, and the list of those workspaces. `readSealed` checks them.
+    var sealedList: [Value] = []
+    var lockList: [Value] = []
 }
 
 /// Whether a text can be a record's id: letters, digits and `_ ~ . -`, at most 160 of them.
@@ -107,5 +110,6 @@ public func readBackup(_ text: String) throws -> BackupFile {
     return BackupFile(
         createdAt: headerText(b["createdAt"]), user: headerText(b["user"]), collections: collections, bad: bad,
         binRows: rows("bin").count, versionRows: rows("versions").count, binList: rows("bin"),
-        versionList: rows("versions"), fileList: rows("files"))
+        versionList: rows("versions"), fileList: rows("files"), sealedList: rows("sealed"),
+        lockList: rows("locks"))
 }

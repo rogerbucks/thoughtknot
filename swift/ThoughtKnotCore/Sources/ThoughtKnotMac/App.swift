@@ -132,6 +132,10 @@ struct ThoughtKnotMacApp: App {
                 Button("Save a Backup File…") { bridge?.saveBackup() }.disabled(bridge == nil)
                 Divider()
                 Button("Encrypt My Data…") { bridge?.sealPressed() }.disabled(bridge == nil)
+                Button("Workspace Keys…") { bridge?.keysPressed() }.disabled(bridge == nil)
+                Button("Lock All Workspaces") { bridge?.lockAllPressed() }
+                    .keyboardShortcut("l", modifiers: [.command, .shift])
+                    .disabled(bridge == nil)
             }
             #if canImport(Sparkle)
             CommandGroup(after: .appInfo) {

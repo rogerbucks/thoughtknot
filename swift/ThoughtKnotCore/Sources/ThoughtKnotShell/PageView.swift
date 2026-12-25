@@ -40,6 +40,10 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     @Published var fileToSave: FileSave?
     /// Encryption's own sheet, while it is on screen.
     @Published var sealing: SealStage?
+    /// The sheet of the workspaces' own keys, while it is on screen.
+    @Published var keys: KeysStage?
+    /// Removes the copies of the store kept before a new version, and keeps a new one. Set for the person's own store.
+    var renewCopies: (() throws -> Void)?
 
     public init(host: BridgeHost) {
         self.host = host
@@ -219,6 +223,7 @@ public struct ConfirmingPage: View {
         }
         .restoresBackups(bridge)
         .sealsData(bridge)
+        .keysWorkspaces(bridge)
         .savesFiles(bridge)
     }
 }
@@ -275,6 +280,7 @@ public enum OwnStore {
         /// Where a workspace would be made, when the device has none.
         let starts: URL?
         var cipher: RecordCipher?
+        var renewCopies: (() throws -> Void)?
 
         /// A store of the sample that starts no workspace: one named on the command line, or one in memory.
         public init(sample host: BridgeHost) {
@@ -295,6 +301,7 @@ public enum OwnStore {
             bridge.starts = starts
             bridge.startName = OwnStore.deviceName
             bridge.cipher = cipher
+            bridge.renewCopies = renewCopies
             return bridge
         }
     }
@@ -310,6 +317,8 @@ public enum OwnStore {
             let host = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
             var opened = Opened(host: host, sample: false, starts: nil)
             opened.cipher = cipher
+            let store = open.store
+            opened.renewCopies = { try Workspace.renewCopies(of: store, inFolder: own, build: build) }
             return opened
         }
         // the sample is made-up data and is kept as it is; a workspace started later is sealed from the start

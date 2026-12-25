@@ -78,6 +78,8 @@ public final class BridgeHost {
     public let personId: String
     public let personName: String
     let store: RecordStore
+    /// The workspaces' own keys. Only the app's own controls may use this: no message from a page reaches it.
+    public let locks: LockingStore
     private var watches: [Double: (kind: String, path: String)] = [:]
     private var held: [Int: (id: Value?, op: String, data: Value?)] = [:]
     private var nextToken = 1
@@ -95,8 +97,15 @@ public final class BridgeHost {
     public init(personId: String, personName: String, store: RecordStore) {
         self.personId = personId
         self.personName = personName
-        self.store = store
+        // every read and save goes through the workspaces' own keys, so no caller can pass them by
+        let locks = (store as? LockingStore) ?? LockingStore(over: store, person: personId)
+        self.locks = locks
+        self.store = locks
     }
+
+    /// What every listener is told again, in the order of their numbers. The app calls this after a workspace is
+    /// locked or unlocked, since what a page may read has changed.
+    public func retell() -> [Value] { watches.keys.sorted().compactMap(push) }
 
     /// The person's own data. A page may write here and nowhere else, apart from its own presence.
     private var home: String { "data/users/\(personId)/" }
@@ -204,6 +213,8 @@ public final class BridgeHost {
         } catch let r as Refusal {
             let code = r.kind == .trust ? "permission_denied" : r.kind == .stale ? "aborted" : "failed_precondition"
             return no(code, r.message)
+        } catch let locked as WorkspaceLocked {
+            return no("permission_denied", locked.description)
         } catch {
             // the store could not be read, so the save cannot be checked, and it is not made
             return no("unavailable", unreadable)
@@ -219,6 +230,8 @@ public final class BridgeHost {
                 }
                 try store.save(stored.merging(data?.object ?? [:]) { _, new in new }, at: path)
             }
+        } catch let locked as WorkspaceLocked {
+            return no("permission_denied", locked.description)
         } catch {
             // the store could not keep it: the page is told, and no listener hears of a change that did not happen
             return no("unavailable", "That could not be saved on this device.")
