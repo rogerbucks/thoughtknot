@@ -4,6 +4,7 @@
 var MI_ROLES = {
   suggest: ['Suggests plans, questions, choices and what ifs', ['plan', 'questions', 'choices', 'ifs', 'follows']],
   challenge: ['Challenges an answer', ['challenge']],
+  discuss: ['Discusses a question with you', ['discuss']],
 };
 function miRoles() {
   try {
@@ -88,7 +89,8 @@ function miWhoList() {
             return miRoleRow(r, names);
           })
           .concat(
-            h('p', { class: 'small mute', text: 'Claude does the rest: looking something up on the web, and Discuss.' }),
+            miTryPart(names) || [],
+            h('p', { class: 'small mute', text: 'Claude always does the web search.' }),
             names.length
               ? []
               : h('p', null, 'No model was found on this Mac. ', ext('https://ollama.com', 'Ollama'), ' is an app that runs one. Open this list again once it runs.'),

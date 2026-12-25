@@ -46,13 +46,17 @@ function miScSays(m) {
   var sc = MI.sc && miSc(m, MI.sc);
   return sc ? 'This is about a what if, not the real plan: ' + sc.name + '. ' + sc.about : '';
 }
-function miScBrief(m, sc) {
+function miScBrief(m, sc, may) {
   return {
     name: sc.name,
     about: sc.about,
-    changes: miDiff(m, sc).map(function (d) {
-      return { question: d.q.text, now: d.was || 'not decided', what_if: d.now };
-    }),
+    changes: miDiff(m, sc)
+      .filter(function (d) {
+        return miLet([d.q], may).length;
+      })
+      .map(function (d) {
+        return { question: d.q.text, now: d.was || 'not decided', what_if: d.now };
+      }),
   };
 }
 
@@ -286,7 +290,7 @@ MI_MORE.ifs = {
   },
   take: function (m, d, rows) {
     var add_ = rows.map(function (r) {
-      return Object.assign({ id: uid(), name: r.text, who: d.who }, r.sc);
+      return Object.assign({ id: uid(), name: r.text, who: d.who }, r.sc, miPriv(d));
     });
     return miScOps(m, arr(miRec(m.id).ifs).concat(add_).slice(0, 12));
   },
@@ -314,7 +318,7 @@ MI_MORE.follows = {
       m,
       miRec(m.id).ifs.map(function (x) {
         if (x.id !== d.sc) return x;
-        var c = Object.assign({}, x, { picks: Object.assign({}, x.picks) });
+        var c = Object.assign({}, x, { picks: Object.assign({}, x.picks) }, miPriv(d, x.priv));
         rows.forEach(function (r) {
           if (r.note) Object.assign(c, { note: r.text, who: d.who });
           else c.picks[r.qid] = { pick: r.pick, own: '' };

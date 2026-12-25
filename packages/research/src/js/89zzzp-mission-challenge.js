@@ -38,7 +38,7 @@ MI_MORE.challenge = {
     var q = recNow('missions', d.q);
     if (!q) throw new Error('That question is not here any more.');
     var add_ = rows.map(function (r) {
-      return { of: d.of, text: r.text, why: r.why, who: d.who };
+      return Object.assign({ of: d.of, text: r.text, why: r.why, who: d.who }, miPriv(d));
     });
     return [opUpd('missions', q, { against: arr(q.against).concat(add_).slice(-24) })];
   },

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 31 rules and 30 tests, with 62 links. A test shared by two sections is listed
+This section holds 33 rules and 32 tests, with 66 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -97,6 +97,14 @@ research app mac claude tools is a Requirement with section: "81", slice: 10, le
 research app mac claude tools -> test research app mac claude tools : proved by
 research app mac claude tools -> section 81 : part of
 
+research app local trial is a Requirement with section: "81", slice: 10, level: must, rule: "A trial of a model on the person's own Mac must never tell the model the answers it is compared with, must leave out words that came from a private note, and must save nothing in the workspace (packages/research/spec/65-missions.md)."
+research app local trial -> section 81 : part of
+research app local trial -> test research app local trial : proved by
+
+research app local private is a Requirement with section: "81", slice: 10, level: must, rule: "What a model on the person's own Mac wrote from a private note must be held as private as that note: it must go to another AI only after the person allows the note, and a request that is about those words must send nothing without it (packages/research/spec/65-missions.md)."
+research app local private -> section 81 : part of
+research app local private -> test research app local private : proved by
+
 research app local ai is a Requirement with section: "81", slice: 10, level: must, rule: "A request that a person gives to a model on their own Mac must go to that machine alone; a model that runs on a server must never be offered as one of the Mac, and a request must never go to Claude in the place of a model that does not answer (packages/research/spec/64-native-apps.md)."
 research app local ai -> section 81 : part of
 research app local ai -> test research app local ai : proved by
@@ -156,6 +164,8 @@ test research app history plan is a Test with proves: "the page and the Swift co
 test research app mac claude is a Test with proves: "the Swift core and the browser stand-in give every shared answer about Claude; the request is never among the words of the command; a request gets no tools but its web search or the functions the page offered; a script in the place of Claude Code gets no key and is asked nothing without a Claude plan; and a mission gets its plan over the bridge in Chrome", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/test/bridge-cases.test.js, packages/research/tests/ (the nativeclaude scenario)", where: repo, status: written
 test research app mac claude plan is a Test with proves: "a report of a reached limit with credits on refuses the request, and one with room left does not; a script in the place of Claude Code is asked nothing once credits would pay, and after an answer that went past the plan", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, where: repo, status: written
 test research app mac claude tools is a Test with proves: "the Swift core and the browser stand-in give every shared answer about functions of the page; one that was not offered is refused; a script in the place of Claude Code waits for the result; and in Chrome the chat shows its answer as it is written and adds a question through a function of the page", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/test/bridge-cases.test.js, packages/research/tests/ (the nativeclaude scenario)", where: repo, status: written
+test research app local trial is a Test with proves: "in Chrome, a model on the Mac gets the answered questions with their choices and without the answers; a question that is open, answered in own words or written from a private note is left out; its picks are compared with the person's; and a failure shows no result", file: "packages/research/tests/ (the nativetrial scenario), packages/research/test/scenarios-n-n.test.js", where: repo, status: written
+test research app local private is a Test with proves: "in Chrome, a part and a question that a model on the Mac wrote from a private note stay out of the request to Claude until the person allows the note; a request about that question stops without it; the words are found when they are used elsewhere; Claude does not get the talk with the model; and the mark ends when the note is no longer private", file: "packages/research/tests/ (the nativeprivate scenario), packages/research/test/scenarios-n-n.test.js", where: repo, status: written
 test research app local ai is a Test with proves: "every sign of a model on a server leaves it out of the list; a request goes to one address on the machine, and not at all once its name stands for a model on a server; the room asked for holds the whole request; and in Chrome a job given to a model that is gone is not given to Claude", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/LocalModelTests.swift, packages/research/test/bridge-cases.test.js, packages/research/tests/ (the nativelocal scenario)", where: repo, status: written
 test research app history write is a Test with proves: "a restore keeps the replaced copy and the restored copy as versions and leaves a kept one alone; the copies of a file are added once and never replace a held copy; a place filled since the offer is left; a note kept with the items counts as a note; a list that cannot be read is left whole and said; listeners of the history hear of it", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import screen is a Test with proves: "an offer says every count in plain words and writes nothing; Restore writes exactly what the offer said; an offer made before an edit is refused and a new one works; a file of someone else, a file that is not a backup and a store that cannot be read each stop the offer", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written

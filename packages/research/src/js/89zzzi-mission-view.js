@@ -292,6 +292,7 @@ function miDetail(at) {
       : h('p', { class: 'tk-mimute', text: 'Nothing is noted yet.' }),
     miNoteShow(q, 'ask'),
     miAgainst(m, q),
+    miPrivSays(q),
     MI.sc ? null : miTools([
       miNoteBtn(q, 'ask'),
       miChallengeBtn(q),
