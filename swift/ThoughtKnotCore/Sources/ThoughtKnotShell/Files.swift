@@ -42,17 +42,14 @@ extension StoreBridge {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = save.name
         panel.canCreateDirectories = true
-        let done: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+        let window = webView?.window
+        Task { @MainActor [weak self] in
+            let response = await chosen(in: panel, on: window)
             var saved = false
             if response == .OK, let url = panel.url {
                 saved = (try? save.data.write(to: url, options: .atomic)) != nil
             }
             self?.answer(save, saved: saved)
-        }
-        if let window = webView?.window {
-            panel.beginSheetModal(for: window, completionHandler: done)
-        } else {
-            panel.begin(completionHandler: done)
         }
     }
     #else
@@ -60,6 +57,15 @@ extension StoreBridge {
     private func show(_ save: FileSave) { fileToSave = save }
     #endif
 }
+
+#if os(macOS)
+/// Shows a Mac panel, on the page's window when there is one, and answers what the person chose.
+@MainActor
+private func chosen(in panel: NSSavePanel, on window: NSWindow?) async -> NSApplication.ModalResponse {
+    if let window { return await panel.beginSheetModal(for: window) }
+    return await panel.begin()
+}
+#endif
 
 /// A file of the page's, as the exporter writes it.
 struct RawDocument: FileDocument {
@@ -107,35 +113,24 @@ extension View {
 extension StoreBridge: WKUIDelegate {
     #if os(macOS)
     /// The page's own "choose a file". Without this a Mac web view opens nothing.
-    @objc(webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:)
     public func webView(
-        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo,
-        completionHandler: @escaping @MainActor @Sendable ([URL]?) -> Void
-    ) {
+        _ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters, initiatedByFrame frame: WKFrameInfo
+    ) async -> [URL]? {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = parameters.allowsMultipleSelection
         panel.canChooseDirectories = false
         panel.canChooseFiles = true
-        let done: (NSApplication.ModalResponse) -> Void = { response in
-            completionHandler(response == .OK ? panel.urls : nil)
-        }
-        if let window = webView.window {
-            panel.beginSheetModal(for: window, completionHandler: done)
-        } else {
-            panel.begin(completionHandler: done)
-        }
+        return await chosen(in: panel, on: webView.window) == .OK ? panel.urls : nil
     }
     #endif
 
     /// The microphone is for the app's own page, in its own frame. A camera, and any other page, is refused.
-    @objc(webView:requestMediaCapturePermissionForOrigin:initiatedByFrame:type:decisionHandler:)
     public func webView(
         _ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType,
-        decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void
-    ) {
+        initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType
+    ) async -> WKPermissionDecision {
         let own = frame.isMainFrame && origin.`protocol` == "file" && type == .microphone
-        decisionHandler(own && microphoneState() != "unavailable" ? .grant : .deny)
+        return own && microphoneState() != "unavailable" ? .grant : .deny
     }
 }
 
@@ -173,25 +168,18 @@ final class FileServer: NSObject, WKURLSchemeHandler {
 extension StoreBridge: WKNavigationDelegate {
     /// The window shows the app's own page and nothing else. A link to the web opens in the person's browser.
     /// So no other page is ever in the frame the bridge answers.
-    @objc(webView:decidePolicyForNavigationAction:decisionHandler:)
     public func webView(
-        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
-        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
-    ) {
-        guard let url = action.request.url else {
-            decisionHandler(.cancel)
-            return
-        }
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
+    ) async -> WKNavigationActionPolicy {
+        guard let url = action.request.url else { return .cancel }
         if let frame = action.targetFrame, !frame.isMainFrame {
             // a frame inside the page shows an embed. It gets no bridge, and never a file of the device
-            decisionHandler(url.isFileURL ? .cancel : .allow)
-            return
+            return url.isFileURL ? .cancel : .allow
         }
         if action.targetFrame != nil, url.isFileURL, let folder = pageFolder,
             url.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path)
         {
-            decisionHandler(.allow)
-            return
+            return .allow
         }
         if ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "") {
             #if os(macOS)
@@ -200,7 +188,7 @@ extension StoreBridge: WKNavigationDelegate {
             UIApplication.shared.open(url)
             #endif
         }
-        decisionHandler(.cancel)
+        return .cancel
     }
 }
 #endif

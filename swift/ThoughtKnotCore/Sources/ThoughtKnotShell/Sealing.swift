@@ -40,7 +40,7 @@ public enum DeviceKey {
 
     /// Keeps `key` as this device's key, in place of any it held, and reads it back to be sure.
     public static func keep(_ key: Data) throws {
-        SecItemDelete(query as CFDictionary)
+        _ = SecItemDelete(query as CFDictionary)
         var q = query
         q[kSecValueData as String] = key
         q[kSecAttrLabel as String] = "ThoughtKnot data key"

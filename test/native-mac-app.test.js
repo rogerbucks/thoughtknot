@@ -315,7 +315,7 @@ describe('the Mac app of the research app', () => {
     assert.match(shell, /runOpenPanelWith parameters: WKOpenPanelParameters/);
     // only the app's own page, in its own frame, and only the microphone
     assert.match(shell, /let own = frame\.isMainFrame && origin\.`protocol` == "file" && type == \.microphone/);
-    assert.match(shell, /decisionHandler\(own && microphoneState\(\) != "unavailable" \? \.grant : \.deny\)/);
+    assert.match(shell, /return own && microphoneState\(\) != "unavailable" \? \.grant : \.deny/);
     const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
     assert.match(page, /view\.uiDelegate = bridge/);
     assert.match(page, /takeFiles\(\)/);
@@ -336,9 +336,9 @@ describe('the Mac app of the research app', () => {
     assert.match(shell, /url\.standardizedFileURL\.path\.hasPrefix\(folder\.standardizedFileURL\.path\)/);
     assert.match(
       shell,
-      /NSWorkspace\.shared\.open\(url\)\s+#else\s+UIApplication\.shared\.open\(url\)\s+#endif\s+\}\s+decisionHandler\(\.cancel\)/,
+      /NSWorkspace\.shared\.open\(url\)\s+#else\s+UIApplication\.shared\.open\(url\)\s+#endif\s+\}\s+return \.cancel/,
     );
-    assert.match(shell, /decisionHandler\(url\.isFileURL \? \.cancel : \.allow\)/);
+    assert.match(shell, /return url\.isFileURL \? \.cancel : \.allow/);
     const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
     assert.match(page, /setURLSchemeHandler\(FileServer\(host: bridge\.host\), forURLScheme: FileServer\.scheme\)/);
     assert.match(page, /view\.navigationDelegate = bridge/);
