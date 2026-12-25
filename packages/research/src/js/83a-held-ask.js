@@ -58,6 +58,12 @@ function heldCheck() {
     });
   };
 }
+/* the name of something private that a mission was allowed to send */
+function heldName(id) {
+  var e = recNow('boardels', id),
+    i = recNow('items', id);
+  return e && e.mq ? miHeldName(e) : i ? i.name : 'A note';
+}
 var HELD_ASK = {};
 /* resolves on the person's OK. Calls that would send the same things share one question while it is open. */
 function heldAsk(list) {
@@ -155,6 +161,12 @@ function heldShow(list) {
         var check = opts.tools ? null : heldCheck(),
           list = check ? check(typeof msgs === 'string' ? msgs : JSON.stringify(msgs), o && o.about) : [];
         if (o && o.mission) list = mayLeft(list, o.may);
+        /* the names go to the list of what was asked (82b), and no further */
+        opts.sent = arr(o && o.may).map(heldName).concat(
+          list.map(function (x) {
+            return x.name;
+          }),
+        );
         if (!list.length) return f.call(self, msgs, opts);
         return (o && o.mission ? mayAsk(list, true, opts.model) : heldAsk(list)).then(function () {
           return f.call(self, msgs, opts);
