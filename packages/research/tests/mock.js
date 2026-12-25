@@ -744,8 +744,9 @@ try {
     return Promise.resolve({ text: 'Nothing to add.' });
   };
   var user = {
+    // window.__noId: Claude does not say who is looking, as seen once on an iPhone
     id: function () {
-      return Promise.resolve(viewer);
+      return Promise.resolve(window.__noId ? '' : viewer);
     },
     isOwner: function () {
       return Promise.resolve(viewer === 'u1');

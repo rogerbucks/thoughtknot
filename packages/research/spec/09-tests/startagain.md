@@ -1,0 +1,3 @@
+- When Claude does not say who is looking, the app says so with the reason, and follows nothing in the store.
+- "Try again" is 44 pixels high. It says the same when the answer is still missing, and opens the workspaces once it is there.
+- Opening on a second try leaves the same number of live listeners as each other time.
