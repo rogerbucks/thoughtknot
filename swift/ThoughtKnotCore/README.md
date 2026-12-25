@@ -20,6 +20,8 @@ every copy of the app must keep them.
   writes nothing.
 - **Writing an import:** `writeImport` saves a plan's records, all or none. A plan made before the store changed is
   refused as stale. `BridgeHost.write(import:)` does it for a person's store and tells the listeners.
+- **The restore screen:** `BridgeHost.offer(importOf:now:)` reads a file and returns an `ImportOffer`: the plan and
+  its counts in plain words. `RestoreSheet` in the shell shows it, and writes only on its own Restore button.
 - **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
   lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
 - **The store on the device:** `SQLiteStore` keeps records in one SQLite file, one row for each record. A read or a
@@ -56,7 +58,7 @@ in the shell is its whole screen.
 
 - Sync, the change journal, versions and the recycle bin.
 - Importing the recycle bin and the earlier versions a backup file holds. Their rows are counted, not read.
-- The screen for an import: picking the file, reading the plan and pressing the app's own button.
+- A way to open the restore screen on the iPhone and iPad. The Mac app has it in its File menu.
 
 ## Testing
 

@@ -15,11 +15,16 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     /// The name the bridge script posts to: window.webkit.messageHandlers.thoughtknot.
     public static let handlerName = "thoughtknot"
 
-    private let host: BridgeHost
+    let host: BridgeHost
     weak var webView: WKWebView?
 
     /// The saves waiting for the Confirm button, oldest first.
     @Published public private(set) var asks: [ConfirmAsk] = []
+
+    /// True while the app's own file picker for a backup is open. An app's menu or button sets it.
+    @Published public var pickingBackup = false
+    /// The restore of a backup file that is on screen now, if any.
+    @Published var restore: RestoreStage?
 
     public init(host: BridgeHost) {
         self.host = host
@@ -43,7 +48,7 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
     /// Hands one answer to the page. The JSON text is written as a string for the page's script, so nothing in a
     /// record can run as code.
-    private func send(_ json: String) {
+    func send(_ json: String) {
         guard let data = try? JSONEncoder().encode(json) else { return }
         let literal = String(decoding: data, as: UTF8.self)
         webView?.evaluateJavaScript("window.__tkNative.receive(\(literal))", completionHandler: nil)
@@ -155,6 +160,7 @@ public struct ConfirmingPage: View {
                 ConfirmSheet(ask: ask, waiting: bridge.asks.count - 1) { bridge.press(ask, confirm: $0) }
             }
         }
+        .restoresBackups(bridge)
     }
 }
 /// What an app that packs the page inside itself needs to show it: the page, the bridge script and the store.
