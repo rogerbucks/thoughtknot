@@ -201,7 +201,16 @@ page  <-  bridge  <-  one whole answer, or why there is none  <-  Claude Code
 - An answer is a proposal, as everywhere. Nothing is saved until the person adds it.
 - An iPhone cannot start another program. There the page is told that Claude is not available, and offers no button.
 
-Still to do:
+#### Staying inside the plan
+
+An account with usage credits on goes on past the plan's limit, and is charged for it.
+
+- **Must: a request that usage credits would pay for is not sent.** The app first asks Claude Code how
+  much of the plan is used. That asks Claude nothing.
+- One request may cross the limit midway. Then the app tells the person, and asks nothing more until the limit resets.
+- Claude Code cannot always say how much is used. The first question says so, and where to turn credits off.
+
+#### Still to do
 
 - The chat with Claude, the watch on a canvas and the check of test questions let Claude use tools of the page. The
   bridge does not carry those yet, and the page says so.
