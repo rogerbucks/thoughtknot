@@ -89,6 +89,7 @@ function miWhoList() {
             return miRoleRow(r, names);
           })
           .concat(
+            miTryPart(names) || [],
             h('p', { class: 'small mute', text: 'Claude always does the web search.' }),
             names.length
               ? []

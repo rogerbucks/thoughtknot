@@ -62,6 +62,9 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
   says so.
 - A private note is still asked about first. That answer is for the one request. An answer that is remembered is about
   Claude, and Never holds for every AI.
+- "Try a model first" lets one answer up to 12 questions of this workspace that the person answered by picking a choice.
+  It gets the question, its choices and the goal. The page shows both picks side by side, and what guessing would give.
+- **Must: a trial never tells the model the person's answer, and saves nothing.** Words from a private note stay out.
 - A model on this Mac is told that a picture is there, but does not see it.
 - Each AI has its own conversation about a question, so Claude never gets what was said to the model. A to-do is not
   offered there, since Claude reads the to-dos.
