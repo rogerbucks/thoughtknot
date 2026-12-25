@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 19 rules and 18 tests, with 38 links. A test shared by two sections is listed
+This section holds 20 rules and 19 tests, with 40 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -61,6 +61,10 @@ research app native shell is a Requirement with section: "81", slice: 10, level:
 research app native shell -> section 81 : part of
 research app native shell -> test research app native shell : proved by
 
+research app device rule views is a Requirement with section: "81", slice: 10, level: must, rule: "Every browser scenario of the research app must hold each save of a workspace record to the rule of the store on a device, and must fail on a save that store would refuse; the rule must cover the collections the Swift core names and no others (packages/research/spec/64-native-apps.md)."
+research app device rule views -> section 81 : part of
+research app device rule views -> test research app device rule views : proved by
+
 research app device store is a Requirement with section: "81", slice: 10, level: must, rule: "The Swift core must keep records in a store on the device that gives every answer of the shared bridge cases, must refuse a save whose rev is not higher than the stored copy, and must report a read or a save that failed as an error, never as an empty answer (packages/research/spec/64-native-apps.md)."
 research app device store -> section 81 : part of
 research app device store -> test research app device store : proved by
@@ -99,6 +103,7 @@ test research app spec standalone is a Test with proves: "no file of the researc
 test research app text links is a Test with proves: "typed arrows, labels, chains and groups read as in the plain notation, a verb between two names makes a link, ordinary lines stay one note, and check items go in a checklist", file: packages/research/test/text-links.test.js, where: repo, status: written
 test research app native bridge is a Test with proves: "the built page runs in Chrome over the bridge, and the Swift core and the browser stand-in answer every shared bridge case", file: "packages/research/tests/ (the nativestore scenario), packages/research/test/scenarios-n-n.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app native shell is a Test with proves: "the shell is a product of the core package that CI builds for macOS and, unsigned, for the iOS simulator; the bridge script sends JSON text to a native app; and the core answers JSON text from the sample store the bridge cases start from", file: "test/swift-run.test.js, packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
+test research app device rule views is a Test with proves: "the mock store of the scenarios and the stand-in hold the rule on a rev to the collections the core names; a scenario prints a save the device would refuse; and both sides keep the history of versions and the read text as plain data", file: "packages/research/test/bridge-cases.test.js, packages/research/tests/", where: repo, status: written
 test research app device store is a Test with proves: "the store on the device and the browser stand-in refuse the stale saves of the shared cases; what was saved is there when the file is opened again; and a damaged row or a failed save is an error", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift", where: repo, status: written
 test research app native confirm is a Test with proves: "the Swift core and the browser stand-in hold, confirm, cancel and refuse as the shared cases say; no page message presses the button; and the page's own Confirm form waits for it in Chrome", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ConfirmTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/tests/ (the nativestore scenario)", where: repo, status: written
 test research app mac app is a Test with proves: "the app is put together whole or not at all, its Info.plist names its program and version, the program reads the page from the names the app packs, and the Mac job builds it with no key", file: test/native-mac-app.test.js, where: repo, status: written

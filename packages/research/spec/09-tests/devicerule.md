@@ -1,0 +1,5 @@
+- The mock store of the scenarios lets by a new record, a higher rev, and the same record sent again
+- it reports a save at the same rev that changes the record, a save at a lower rev, and a save with no rev
+- it lets by the change log, the history of versions and the read text, which are plain data
+- it lets by a record with no rev, which takes any save
+- each reported save is printed as the scenario ends, so the scenario that made it fails

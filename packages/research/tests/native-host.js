@@ -11,6 +11,16 @@
   store[home + 'items'] = {
     i1: { topic: 't1', kind: 'term', ref: 'T1', name: 'Sample note', status: 'not checked', rev: 1 },
   };
+  // The collections of a workspace, as the Swift core names them. Its rules on a record's rev and on Confirm
+  // hold for these. Whatever else the page keeps beside them, as the history of versions, is plain data.
+  var kept = (
+    'topics items relations questions plans sources reviews boardels layout pages containers comments outputs ' +
+    'decisions feedback feeds provenance'
+  ).split(' ');
+  var workspace = function (collection) {
+    return collection.indexOf(home) === 0 && kept.indexOf(collection.slice(home.length)) >= 0;
+  };
+  window.__tkCollections = kept;
   var copy = function (x) {
     return JSON.parse(JSON.stringify(x));
   };
@@ -69,7 +79,7 @@
   // record sent again is no change. The change log carries no rev and is left out.
   var stale = function (m, p) {
     var held = (store[p[0]] || {})[p[1]];
-    if (p[0].indexOf(home) !== 0 || p[0] === home + 'provenance' || (m.op !== 'set' && m.op !== 'update')) return false;
+    if (!workspace(p[0]) || p[0] === home + 'provenance' || (m.op !== 'set' && m.op !== 'update')) return false;
     if (!held || typeof held.rev !== 'number') return false;
     if (m.data && typeof m.data.rev === 'number' && m.data.rev > held.rev) return false;
     return !same(m.op === 'update' ? Object.assign({}, held, m.data) : m.data, held);
@@ -77,7 +87,7 @@
   // A save that would make something official is held, as the Swift core holds it, until the Confirm button.
   var raises = function (m, p) {
     var held = (store[p[0]] || {})[p[1]];
-    if (p[0].indexOf(home) !== 0 || (m.op !== 'set' && m.op !== 'update') || (m.op === 'update' && !held)) return false;
+    if (!workspace(p[0]) || (m.op !== 'set' && m.op !== 'update') || (m.op === 'update' && !held)) return false;
     var after = m.op === 'update' ? Object.assign({}, held, m.data) : m.data || {};
     return ['status', 'fstatus'].some(function (k) {
       return after[k] === 'official' && (!held || held[k] !== 'official');
