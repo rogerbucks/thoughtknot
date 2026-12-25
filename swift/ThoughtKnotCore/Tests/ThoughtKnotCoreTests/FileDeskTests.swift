@@ -98,16 +98,95 @@ final class FileDeskTests: XCTestCase {
         XCTAssertEqual(again.file(id: "fsealed00001")?.data, Data("Quillfeather".utf8))
     }
 
-    func testAFileOverTheKeepLimitIsRefusedAndABackupSaysHowManyFilesItLeavesOut() throws {
+    func testAFileOverTheKeepLimitIsRefused() throws {
         let h = host()
         let big = String(repeating: "A", count: fileKeepLimit / 3 * 4 + 8)
         XCTAssertEqual(code(h.handle(upload(1, "ftoobig00001", "text/plain", big))), "invalid_argument")
         XCTAssertEqual(try h.keptFiles(), 0)
-        XCTAssertFalse(try h.backup(createdAt: "2026-12-25T00:00:00.000Z").line.contains("not in this file"))
-        XCTAssertNil(code(h.handle(upload(2, "fpicture0001", "image/png", "iVBORw0KGgo="))))
+    }
+
+    // test_research_app_files_in_backup proves research_app_files_in_backup.
+    func testABackupHoldsTheKeptFilesAndARestoreElsewherePutsThemBack() throws {
+        let h = host()
+        XCTAssertNil(code(h.handle(upload(1, "fpicture0001", "image/png", "iVBORw0KGgo="))))
+        XCTAssertNil(code(h.handle(upload(2, "fnotes000001", "text/plain", "UXVpbGxmZWF0aGVy"))))
         let made = try h.backup(createdAt: "2026-12-25T00:00:00.000Z")
-        XCTAssertEqual(made.filesLeftOut, 1)
-        XCTAssertTrue(made.line.contains("1 picture or file is kept on this device only, and not in this file."))
-        XCTAssertFalse(made.text.contains("iVBORw0KGgo="))
+        XCTAssertEqual([made.files, made.filesLeftOut], [2, 0])
+        XCTAssertTrue(made.line.contains("It holds 2 pictures and files."))
+        XCTAssertFalse(made.line.contains("not in this file"))
+        // the same store gives the same file
+        XCTAssertEqual(try h.backup(createdAt: "2026-12-25T00:00:00.000Z").text, made.text)
+
+        let other = host()
+        let offer = try other.offer(importOf: made.text, now: 1000)
+        XCTAssertEqual(offer.files.add, ["fnotes000001", "fpicture0001"])
+        XCTAssertFalse(offer.nothingToRestore)
+        XCTAssertTrue(offer.lines.contains("2 pictures and files will be added."))
+        XCTAssertEqual(try other.keptFiles(), 0, "an offer writes nothing")
+        _ = try other.write(restore: offer)
+        XCTAssertEqual(other.file(id: "fnotes000001")?.data, Data("Quillfeather".utf8))
+        XCTAssertEqual(other.file(id: "fpicture0001"), h.file(id: "fpicture0001"))
+        // offered again there is nothing to restore, and it says the files are here
+        let again = try other.offer(importOf: made.text, now: 2000)
+        XCTAssertTrue(again.nothingToRestore)
+        XCTAssertTrue(again.lines.contains("2 pictures and files are already here."))
+    }
+
+    func testARestoreNeverWritesOverAKeptFileAndCountsTheRowsItCannotKeep() throws {
+        let h = host()
+        XCTAssertNil(code(h.handle(upload(1, "fpicture0001", "text/plain", "bWluZQ=="))))
+        func row(_ id: String, _ data: Record) -> Value { .object(["id": .string(id), "data": .object(data)]) }
+        let good: Record = ["name": .string("a"), "type": .string("text/plain"), "bytes": .number(999), "b64": .string("dGhlaXJz")]
+        let rows: [Value] = [
+            row("fpicture0001", good), row("fnew00000001", good), row("fnew00000001", good),
+            row("../items/i1", good), row("fbadkind0001", good.merging(["type": .string("text/html; x")]) { $1 }),
+            row("fbadbytes001", good.merging(["b64": .string("not base64!")]) { $1 }), .string("not a row"),
+        ]
+        let file: Record = [
+            "format": .string("thoughtknot-backup"), "version": .number(1), "user": .string("n1"),
+            "collections": .object([:]), "files": .array(rows),
+        ]
+        let text = String(decoding: try JSONEncoder().encode(Value.object(file)), as: UTF8.self)
+        let offer = try h.offer(importOf: text, now: 1000)
+        XCTAssertEqual(offer.files.add, ["fnew00000001"])
+        XCTAssertEqual([offer.files.here, offer.files.bad], [1, 5])
+        XCTAssertTrue(offer.lines.contains("5 pictures and files failed the checks and will be left out."))
+        _ = try h.write(restore: offer)
+        XCTAssertEqual(h.file(id: "fpicture0001")?.data, Data("mine".utf8))
+        XCTAssertEqual(h.file(id: "fnew00000001")?.data, Data("theirs".utf8))
+        // the count of bytes is taken from the bytes, never from what the file says
+        XCTAssertEqual(try h.store.record(at: "data/users/n1/rb/files/fnew00000001")?["bytes"], .number(6))
+        XCTAssertEqual(try h.keptFiles(), 2)
+    }
+
+    func testAFileKeptAfterThePlanWasMadeIsLeftAsItIs() throws {
+        let from = host()
+        XCTAssertNil(code(from.handle(upload(1, "fpicture0001", "text/plain", "dGhlaXJz"))))
+        let text = try from.backup(createdAt: "2026-12-25T00:00:00.000Z").text
+        let h = host()
+        let offer = try h.offer(importOf: text, now: 1000)
+        XCTAssertNil(code(h.handle(upload(2, "fpicture0001", "text/plain", "bWluZQ=="))))
+        _ = try h.write(restore: offer)
+        XCTAssertEqual(h.file(id: "fpicture0001")?.data, Data("mine".utf8))
+    }
+
+    func testAnEncryptedBackupCarriesTheFilesAndAWorkspaceStartedFromItKeepsThem() throws {
+        let h = BridgeHost(personId: "person-7f3a", personName: "Sample Person", store: MemoryStore())
+        XCTAssertNil(code(h.handle(upload(1, "fpicture0001", "text/plain", "UXVpbGxmZWF0aGVy"))))
+        try h.store.save(["name": .string("Marblewick"), "rev": .number(1)], at: "data/users/person-7f3a/rb/topics/t1")
+        let cipher = TestCipher(word: 7)
+        let sealed = try h.backup(createdAt: "2026-12-25T00:00:00.000Z").sealed(for: "person-7f3a", with: cipher)
+        XCTAssertEqual(sealed.files, 1)
+        XCTAssertFalse(sealed.text.contains("UXVpbGxmZWF0aGVy"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tk-files-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let own = folder.appendingPathComponent("ThoughtKnot")
+        try Workspace.start(
+            from: try openBackup(sealed.text, cipher: cipher), name: "Sample Person", inFolder: own, now: 1000,
+            cipher: cipher)
+        let open = try XCTUnwrap(try Workspace.open(inFolder: own, cipher: cipher))
+        let started = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
+        XCTAssertEqual(started.file(id: "fpicture0001")?.data, Data("Quillfeather".utf8))
     }
 }

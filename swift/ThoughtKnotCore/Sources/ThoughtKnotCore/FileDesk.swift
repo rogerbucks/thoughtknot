@@ -105,7 +105,7 @@ public struct KeptFile: Equatable, Sendable {
 }
 
 extension BridgeHost {
-    private var filesHome: String { "data/users/\(personId)/rb/files" }
+    var filesHome: String { "data/users/\(personId)/rb/files" }
 
     /// Keeps a picture or file the page hands over, under the id the page gives. Returns the answer for the page.
     /// The file is a record of the store, so it is sealed with the rest when the store is.
@@ -149,4 +149,79 @@ extension BridgeHost {
 
     /// How many pictures and files the store keeps for this person.
     public func keptFiles() throws -> Int { try store.records(in: filesHome).count }
+}
+
+/// The pictures and files of a backup file, checked: those a restore may keep, and how many it may not.
+struct KeptFileRows: Equatable, Sendable {
+    var rows: [(id: String, record: Record)] = []
+    var bad = 0
+
+    static func == (a: KeptFileRows, b: KeptFileRows) -> Bool {
+        a.bad == b.bad && a.rows.map(\.id) == b.rows.map(\.id) && a.rows.map(\.record) == b.rows.map(\.record)
+    }
+}
+
+/// Reads the pictures and files of a backup file. A row is kept only when the app could have written it: an id
+/// of a kept file, a name, a kind and bytes within the limit. The count of bytes is taken from the bytes.
+func readKeptFiles(_ backup: BackupFile) -> KeptFileRows {
+    var out = KeptFileRows()
+    var seen = Set<String>()
+    for row in backup.fileList {
+        guard let o = row.object, let id = o["id"]?.string, isFileId(id), !seen.contains(id),
+            let data = o["data"]?.object, let name = data["name"]?.string, name.utf16.count <= 200,
+            let type = data["type"]?.string, isFileType(type), let text = data["b64"]?.string,
+            text.utf8.count <= fileKeepLimit / 3 * 4 + 4, let bytes = Data(base64Encoded: text)
+        else {
+            out.bad += 1
+            continue
+        }
+        seen.insert(id)
+        let record: Record = [
+            "name": .string(name), "type": .string(type), "bytes": .number(Double(bytes.count)), "b64": .string(text),
+        ]
+        out.rows.append((id, record))
+    }
+    return out
+}
+
+/// The pictures and files a restore would add, and those it leaves.
+public struct KeptFilePlan: Equatable, Sendable {
+    /// The ids of the files to add. A file the store keeps is never written over.
+    public let add: [String]
+    /// Files the store already keeps under the same id.
+    public let here: Int
+    /// Rows the app could not have written.
+    public let bad: Int
+    let rows: KeptFileRows
+
+    static let none = KeptFilePlan(add: [], here: 0, bad: 0, rows: KeptFileRows())
+}
+
+extension BridgeHost {
+    /// Plans the pictures and files of a backup file against this person's store. Nothing is written.
+    func planKeptFiles(of backup: BackupFile) throws -> KeptFilePlan {
+        let read = readKeptFiles(backup)
+        if read.rows.isEmpty { return KeptFilePlan(add: [], here: 0, bad: read.bad, rows: read) }
+        // the ids alone say what is here: a store that cannot list them stops the plan
+        let held = Set(try store.records(in: filesHome).keys)
+        let add = read.rows.map(\.id).filter { !held.contains($0) }
+        return KeptFilePlan(add: add, here: read.rows.count - add.count, bad: read.bad, rows: read)
+    }
+
+    /// Keeps the planned pictures and files. A file kept since the plan was made is left as it is.
+    func write(files plan: KeptFilePlan) throws {
+        let wanted = Set(plan.add)
+        for row in plan.rows.rows where wanted.contains(row.id) {
+            let path = "\(filesHome)/\(row.id)"
+            if try store.record(at: path) == nil { try store.save(row.record, at: path) }
+        }
+    }
+
+    /// The kept pictures and files as rows of a backup file, in the order of their ids, with the size of each.
+    func keptFileRows() throws -> [(row: Value, size: Int)] {
+        try store.records(in: filesHome).sorted { $0.key < $1.key }.map { id, record in
+            let size = (record["b64"]?.string?.utf8.count ?? 0) + (record["name"]?.string?.utf8.count ?? 0) * 6 + 200
+            return (.object(["id": .string(id), "data": .object(record)]), size)
+        }
+    }
 }
