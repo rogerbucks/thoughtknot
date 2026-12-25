@@ -12,6 +12,7 @@
         private static let key = "askClaude"
         private let bridge: StoreBridge
         private let program = ClaudeCode()
+        private let local = LocalModels()
         /// Requests that wait for the person's first yes or no.
         @Published private(set) var waiting: [ClaudeCall] = []
         /// The person's choice, kept on this Mac. Nil until they have made one.
@@ -23,9 +24,18 @@
             self.bridge = bridge
             allowed = UserDefaults.standard.object(forKey: Self.key) as? Bool
             bridge.takeClaudeCalls { [weak self] call in self?.take(call) }
+            bridge.takeModelCalls { [local] done in
+                local.names { names in Task { @MainActor in done(names) } }
+            }
         }
 
         private func take(_ call: ClaudeCall) {
+            // a model on this Mac sends nothing away, so the question about Claude is not asked for it
+            if call.ask.model != nil {
+                let bridge = self.bridge
+                local.ask(call.ask) { answer in Task { @MainActor in bridge.answer(call, answer) } }
+                return
+            }
             switch allowed {
             case true?: send(call)
             case false?: refuse(call)

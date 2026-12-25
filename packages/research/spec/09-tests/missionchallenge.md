@@ -1,0 +1,3 @@
+- A challenge gives points against an answer, or against a suggestion, as a draft. Nothing is saved until the person adds them
+- a point kept names the answer it is about and who made it, also after another answer, and Clear has Undo
+- an answer with nothing strong against it says so. Phone width has no sideways scroll

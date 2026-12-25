@@ -241,6 +241,8 @@
               turns: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
               tier: o.modelTier || 'default',
               web: !!o.webSearch,
+              json: !!o.json,
+              model: o.model,
               images: images,
               live: typeof o.onText === 'function',
               tools: tools.map(function (t) {
@@ -279,6 +281,14 @@
       );
     return claude;
   }
+  /* the models that run on this Mac itself. A request that names one goes there and not to Claude. */
+  var models = {
+    list: function () {
+      return ask('models', {}).then(function (m) {
+        return m.models || [];
+      });
+    },
+  };
   window.__tkNative = {
     version: VERSION,
     /* the native app calls this with each answer and each change. Anything it cannot place is dropped. */
@@ -310,7 +320,7 @@
   };
   /* what the page asks the runtime for. The store and the person are here, and Claude where the app can
    ask it. The page already copes when the rest is missing, as it does in a plain browser. */
-  var parts = { db: db, user: user };
+  var parts = { db: db, user: user, models: models };
   window.claude = {
     use: function (name) {
       if (name === 'sample' && out()) return findClaude();

@@ -69,6 +69,8 @@ instead. It carries each call to the native side as one message, and carries the
 | `unwatch`, with that number | nothing |
 | `claude` | what Claude can be asked, or none where the app cannot ask it |
 | `ask`, with the turns, the size of model, whether to search the web, pictures, and the functions of the page Claude may use | Claude's whole answer and the pages it found, or why there is none. On the way: the answer so far, and each function to run |
+| `models` | the names of the models that run on this device |
+| `ask` that names one of those models | as for Claude, but the request goes to that model |
 | `tool`, with what that function gave, or why it failed | nothing |
 
 ### A save must follow the stored copy
@@ -213,6 +215,21 @@ canvas with one and add a question with another.
 - A request offers at most 40 functions, and one result holds at most 32 KB of text.
 - A request with functions cannot search the web itself. A function of the page may ask Claude for a search.
 - Such a request may take ten minutes. It waits in a queue of its own, so a search it asks for never waits behind it.
+
+#### A model on this Mac
+
+A mission can be helped by a model that runs on the Mac itself, through Ollama, a program the person installs.
+
+- **Must: nothing the request holds leaves the Mac.** The app speaks to one address, which is this machine. It uses no
+  proxy and follows no answer that points elsewhere.
+- **Must: a model that Ollama runs on a server is left out.** Ollama lists those beside the others. The app reads the list
+  again before each request, since a name can come to stand for another model.
+- A request that names such a model never goes to Claude. When the model does not answer, the person is told.
+- Such a model answers in words alone. It gets no web search, pictures or functions of the page.
+- Ollama silently drops the start of a request that is too long. So the app asks for room by the length of each one, and
+  refuses more than 84,000 bytes.
+- One request runs at a time, for at most ten minutes.
+- The app does not ask before the first request, because nothing is sent away. The person chose the model for the job.
 
 #### Staying inside the plan
 

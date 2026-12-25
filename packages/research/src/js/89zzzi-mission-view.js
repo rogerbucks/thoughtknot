@@ -102,6 +102,7 @@ function miWhole(at) {
         }),
       ),
       tbtn('What Claude may read', 'quiet', mayList),
+      miCanPick() ? tbtn('Which AI helps', 'quiet', miWhoList) : null,
     ]),
   ];
 }
@@ -290,8 +291,10 @@ function miDetail(at) {
         )
       : h('p', { class: 'tk-mimute', text: 'Nothing is noted yet.' }),
     miNoteShow(q, 'ask'),
+    miAgainst(m, q),
     MI.sc ? null : miTools([
       miNoteBtn(q, 'ask'),
+      miChallengeBtn(q),
       miAskBtn('choices', 'Let Claude suggest choices'),
       miAskBtn('facts', 'Look it up on the web'),
       tbtn('Change question', 'quiet', function () {
