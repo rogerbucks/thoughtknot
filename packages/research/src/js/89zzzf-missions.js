@@ -51,6 +51,8 @@ function miQs(m) {
       return rank[a.part] - rank[b.part] || (a.at || 0) - (b.at || 0) || (a.id < b.id ? -1 : 1);
     });
 }
+/* the stored questions, also while a what if shows other answers (89zzzn) */
+var miReal = miQs;
 function miOf(m, pid) {
   return miQs(m).filter(function (q) {
     return q.part === pid;
@@ -114,6 +116,21 @@ function miNew(id, o) {
     d = Object.assign({ topic: T.id }, o, { by: 'you', createdAt: now(), updatedAt: now(), rev: 1 });
   return { set: p, data: opCheck('missions', d), undo: { del: p } };
 }
+/* What was saved is in the page's own copy at once. The store tells of it a moment later. The next screen must not start
+   from the copy before it. */
+function miTold(ops) {
+  ops.forEach(function (o) {
+    var at = /(?:^|\/)missions\/([^/]+)$/.exec(o.set || o.upd || o.del),
+      was = at && recNow('missions', at[1]);
+    if (!at) return;
+    if (o.del || o.set)
+      S.mis = S.mis.filter(function (x) {
+        return x !== was;
+      });
+    if (o.set) S.mis.push(Object.assign({}, o.data, { id: at[1], _home: was ? was._home : 'p' }));
+    else if (o.upd && was) Object.assign(was, o.data);
+  });
+}
 /* One change, with one Undo: in its message and on the mission's own bar. Undo goes back to the question it was on. */
 function miRun(ops, label, msg) {
   var was = { q: MI.q, part: MI.part, lv: MI.lv };
@@ -127,7 +144,8 @@ function miRun(ops, label, msg) {
     '',
   )
     .then(function (log) {
-      var step = { log: log, was: was };
+      var step = { log: log, was: was, ops: ops };
+      miTold(ops);
       MI.undo.push(step);
       if (MI.undo.length > 40) MI.undo.shift();
       toastUndo(msg || label + '.', function () {
@@ -145,13 +163,21 @@ function miUndo(step) {
     s0 = MI.undo[i];
   if (!s0) return Promise.resolve();
   return undoOps(s0.log).then(function () {
+    miTold(
+      s0.ops
+        .map(function (o) {
+          return o.undo;
+        })
+        .reverse(),
+    );
     MI.undo.splice(MI.undo.indexOf(s0), 1);
     miAt(s0.was, 'next');
     toast('Undone.');
   });
 }
 /* the notes that belong to a question go with it */
-function miQuestionOps(q) {
+function miQuestionOps(shown) {
+  var q = recNow('missions', shown.id);
   return arr(S.els)
     .filter(function (e) {
       return e.mq === q.id;
@@ -181,7 +207,7 @@ function miKeep() {
   } catch (e) {}
 }
 function miAt(to, how) {
-  Object.assign(MI, to, { how: how || '', focus: true });
+  Object.assign(MI, to, { how: how || '', focus: true, show: false, big: false });
   miKeep();
   render();
 }
@@ -231,6 +257,7 @@ function miOnward(m, from) {
   miAt(next ? { q: next.id, part: next.part, lv: 2 } : { lv: 0 }, next ? 'next' : 'out');
 }
 function miSetState(m, q, f, label, msg) {
+  if (MI.sc && f.state === 'answered') return miScPick(m, q, f);
   return miRun([opUpd('missions', q, f)], label, msg).then(function (ok) {
     if (ok) miOnward(m, q);
   });
@@ -280,6 +307,7 @@ function miGo(m, to) {
     pick();
   }
   if (MI.id !== m.id) MI.undo = [];
+  MI.sc = '';
   Object.assign(MI, { id: m.id, q: '', part: '', lv: 2, how: '', focus: true }, to || {});
   miKeep();
   go('mission');

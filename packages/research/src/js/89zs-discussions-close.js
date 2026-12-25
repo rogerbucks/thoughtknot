@@ -270,9 +270,10 @@ function dsCatchBox(all, fill) {
 }
 
 /* ---------- talks with Claude about a choice (18a) ---------- */
-/* One that names something in another workspace is not kept, as this workspace must not hold that name. */
+/* One that names something in another workspace is not kept, as this workspace must not hold that name.
+   One about a mission is not kept either: a mission is private, and this workspace can be shared. */
 function talkKept(spec) {
-  return !!T && canChange(T) && !spec.keepAs;
+  return !!T && canChange(T) && !spec.keepAs && !spec.mission;
 }
 function talkMark(key) {
   return trHash(key);

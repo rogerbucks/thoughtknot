@@ -26,7 +26,8 @@ function heldOut(fn, self, args) {
       return !ids[o.from] && !ids[o.to];
     },
     els: function (o) {
-      return !vpHeldRec('boardels', o, ids);
+      /* what is attached to a mission is private too (spec/65) */
+      return !o.mq && !vpHeldRec('boardels', o, ids);
     },
     cms: function (o) {
       return !vpHeldRec('comments', o, ids);
@@ -77,7 +78,7 @@ function heldSteps(steps) {
   var names = heldNames().concat(HELD_GONE),
     ids = vpHeldIds();
   EL.forEach(function (e) {
-    if (vpHeldRec('boardels', e, ids)) names.push(e.id);
+    if (e.mq || vpHeldRec('boardels', e, ids)) names.push(e.id);
   });
   names = names.concat(Object.keys(ids));
   return steps.filter(function (s) {

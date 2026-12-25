@@ -99,6 +99,32 @@ function miNoteBtn(q, role, opt, name) {
     label,
   );
 }
+function miHeldName(e) {
+  var q = recNow('missions', e.mq);
+  return 'What is attached to “' + trunc(q ? q.text : 'a question', 80) + '”';
+}
+/* an attached note as the check on every Claude request needs it (83a): its words and those of its pieces */
+function miHeldAs(e) {
+  return {
+    id: e.id,
+    name: miHeldName(e),
+    names: [],
+    mission: true,
+    texts: [str(e.text)]
+      .concat(
+        pzBody(e.id).map(function (b) {
+          return pzPlain(e.id, b);
+        }),
+      )
+      .filter(Boolean),
+  };
+}
+/* the notes attached to a question, its choices and its answer */
+function miAttached(q) {
+  return arr(S.els).filter(function (e) {
+    return e.mq === q.id && miHolds(e);
+  });
+}
 (function () {
   /* a note of a mission has no pages, kind or tags of its own, and no copies */
   var parts = npParts;

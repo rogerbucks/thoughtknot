@@ -1,0 +1,6 @@
+- The picture names every part, question and answer, and no words fall outside it. It saves as a PNG file.
+- Trying a choice opens a what if and marks what differs. The real answers stay as they are, and nothing else is offered to change.
+- An answer in a what if has Undo. "Use these answers" changes the real ones, and one Undo takes them back.
+- What Claude says follows is a draft, and is kept as not checked. A choice that is not there is dropped.
+- A what if can be made by hand, and deleted with Undo.
+- On a phone the picture fits the screen, and every control is at least 44 pixels high.

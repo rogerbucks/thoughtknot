@@ -81,11 +81,14 @@ function miWhole(at) {
     m.parts.length
       ? null
       : h('p', { class: 'tk-mimute', text: 'Split the goal into a few parts. Each part holds questions.' }),
+    m.parts.length ? null : miTools([miAskBtn('plan', 'Let Claude suggest a plan', 'primary')]),
     m.parts.map(function (p) {
       return miCard(m, p);
     }),
-    miTools([
-      tbtn('Add a part', m.parts.length ? 'quiet' : 'primary', function () {
+    miIfs(m),
+    MI.sc ? null : miTools([
+      m.parts.length ? miAskBtn('plan', 'Let Claude suggest more') : null,
+      tbtn('Add a part', m.parts.length || S.sample ? 'quiet' : 'primary', function () {
         miPartForm(m);
       }),
       tbtn('Change', 'quiet', function () {
@@ -98,6 +101,7 @@ function miWhole(at) {
           return miDrop(m);
         }),
       ),
+      tbtn('What Claude may read', 'quiet', mayList),
     ]),
   ];
 }
@@ -127,7 +131,8 @@ function miPartView(at) {
         h('span', null, h('b', { text: q.text }), h('span', { class: 'tk-mimute', text: miAnswer(q) || st })),
       );
     }),
-    miTools([
+    MI.sc ? null : miTools([
+      miAskBtn('questions', 'Let Claude suggest questions'),
       tbtn('Add a question', qs.length ? 'quiet' : 'primary', function () {
         miQuestionForm(m, p.id);
       }),
@@ -144,9 +149,13 @@ function miPartView(at) {
     ]),
   ];
 }
+function miYours() {
+  return MI.sc ? 'In this what if' : 'Your answer';
+}
 function miOption(m, q, o) {
   var was = q.state === 'answered' && q.pick === o.id,
-    rec = q.state !== 'answered' && q.sug === o.id;
+    rec = q.state !== 'answered' && q.sug === o.id,
+    real = MI.sc && recNow('missions', q.id).pick === o.id;
   return h(
     'div',
     { class: 'tk-miopt' + (was ? ' was' : rec ? ' rec' : '') },
@@ -159,9 +168,10 @@ function miOption(m, q, o) {
           return miChoose(m, q, o);
         }),
       },
-      was || rec ? h('small', { text: was ? 'Your answer' : 'Suggested' }) : null,
+      was || rec ? h('small', { text: was ? miYours() : 'Suggested' }) : null,
       h('b', { text: o.name }),
       o.says ? h('span', { text: o.says }) : null,
+      real && !was ? h('span', { text: 'Your real answer' }) : null,
     ),
     miNoteShow(q, 'choice', o.id),
   );
@@ -174,7 +184,7 @@ function miOwn(q) {
     h(
       'button',
       { type: 'button', id: 'tkMiElse', onclick: miDiscuss },
-      own ? h('small', { text: 'Your answer' }) : null,
+      own ? h('small', { text: miYours() }) : null,
       h('b', { text: own ? miAnswer(q) : arr(q.opts).length ? 'Something else' : 'Answer' }),
       own ? null : h('span', { text: 'In your own words, or with a picture, voice, file or drawing.' }),
     ),
@@ -187,7 +197,7 @@ function miQuestion(at) {
     part = m.parts.find(function (p) {
       return p.id === q.part;
     }),
-    mine = miNoteShow(q, 'answer');
+    mine = MI.sc ? null : miNoteShow(q, 'answer');
   return [
     h('p', { class: 'tk-miwhere', text: part.name + ', question ' + (list.indexOf(q) + 1) + ' of ' + list.length }),
     miHead(q.text),
@@ -234,7 +244,7 @@ function miDetail(at) {
   return [
     h('p', { class: 'tk-miwhere', text: 'Behind the question' }),
     miHead(q.text),
-    miAnswer(q) ? h('p', { class: 'tk-miwhy', text: 'Your answer: ' + miAnswer(q) }) : null,
+    miAnswer(q) ? h('p', { class: 'tk-miwhy', text: miYours() + ': ' + miAnswer(q) }) : null,
     arr(q.opts).length ? h('h3', { text: 'What if you choose' }) : null,
     h(
       'div',
@@ -247,7 +257,7 @@ function miDetail(at) {
           o.good ? h('p', { text: o.good }) : null,
           o.risk ? h('p', { class: 'tk-mimute', text: 'But: ' + o.risk }) : null,
           miNoteShow(q, 'choice', o.id),
-          miTools([
+          MI.sc ? null : miTools([
             h('button', {
               type: 'button',
               class: 'tk-btn tk-quiet',
@@ -256,6 +266,15 @@ function miDetail(at) {
               onclick: function () {
                 miChoiceForm(q, o);
               },
+            }),
+            h('button', {
+              type: 'button',
+              class: 'tk-btn tk-quiet',
+              'aria-label': 'Try it: ' + o.name,
+              text: 'Try it',
+              onclick: guard(function () {
+                return miTry(m, q, o);
+              }),
             }),
             miNoteBtn(q, 'choice', o.id, o.name),
           ]),
@@ -267,14 +286,14 @@ function miDetail(at) {
       ? h(
           'ul',
           { class: 'tk-miknown' },
-          known.map(function (k) {
-            return h('li', { text: k });
-          }),
+          known.map(miFact),
         )
       : h('p', { class: 'tk-mimute', text: 'Nothing is noted yet.' }),
     miNoteShow(q, 'ask'),
-    miTools([
+    MI.sc ? null : miTools([
       miNoteBtn(q, 'ask'),
+      miAskBtn('choices', 'Let Claude suggest choices'),
+      miAskBtn('facts', 'Look it up on the web'),
       tbtn('Change question', 'quiet', function () {
         miQuestionForm(m, q.part, q);
       }),
@@ -337,7 +356,9 @@ function miView() {
             text: left ? left + (left === 1 ? ' question' : ' questions') + ' left' : 'No question waits',
           })
         : null,
-      [miWhole, miPartView, miQuestion, miDetail][MI.lv](at),
+      miScBar(at.m),
+      miWaits(at.m),
+      (MI.show && miMine(at.m) ? miDraftView : MI.big ? miPicView : [miWhole, miPartView, miQuestion, miDetail][MI.lv])(at),
     ),
     miBar(at),
   );

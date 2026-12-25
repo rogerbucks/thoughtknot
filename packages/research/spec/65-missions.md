@@ -27,7 +27,60 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 - An answered question can be opened and answered again.
 - **Undo.** Every change has it, in the message and on the bar. It also goes back to the question the change was made on.
 - **Ask Claude.** Discuss can ask Claude about the question first, as for any choice ([42](42-talk-it-over.md)). The talk
-  changes nothing.
+  changes nothing. It is not kept in Discussions, because a mission is private and a workspace can be shared.
+
+## Claude suggests
+
+- Claude can suggest a plan of parts and questions, more questions for a part, or choices for a question. It can also look
+  a question up on the web.
+- **Must: a suggestion is a draft.** It shows on a screen of its own that says nothing is saved. Each line has a tick, and
+  one press adds what is ticked. That is one change, with one Undo.
+- A draft that is left stays until the person adds it, drops it or closes the app. "Ask for something else" takes a few
+  words and asks again. Stop ends the wait, and a late answer is ignored.
+- A question from Claude says why it comes now. Its choices say what each means, its gain and its risk. The suggested
+  choice says who suggested it, how sure that is and why.
+- **Must: a known fact names its source.** A fact from a note stays only when Claude was given that note. A fact from the
+  web stays only when its page is one that the search itself returned, and the page is kept as a link.
+- Claude is given the mission, its answers, and up to 12 notes of the workspace that share words with it. A web search is
+  given the mission's name and the question alone: no goal, notes, attachments or known facts.
+
+## What Claude may read
+
+- Private content is a note from Obsidian that is not cleared ([19](19-obsidian-sync.md)), and what is attached to a
+  question. A mission names each one and asks before anything goes.
+- The person can go on without it, allow it, or close the question, which sends nothing.
+- The answer can be remembered for that note or for its folder: Ask each time, Allow or Never. What is attached to a
+  mission counts as one folder.
+- A note's own answer beats its folder's. The nearest folder's answer beats one further up.
+- "What Claude may read" lists every folder and note with its answer, and changes it. It is on the mission and in Settings.
+- **Must: Never is never sent.** Such a note is not offered again. Words that name or quote it stop the request.
+- What is left out is also masked where the mission itself names it.
+- **Must:** only a person sets an answer. The answers are in the person's own private settings, one field each.
+- **Must:** what is attached to a mission is left out of all that Claude reads by itself. That covers the canvas watch, a
+  review and its tools. A button elsewhere that would send its words asks first.
+- They count in missions only. Everywhere else the app asks each time and remembers nothing.
+- A note that is renamed or moved in the vault comes in as a new one. It goes by its folder until it has an answer.
+- A picture or a drawing that is allowed is looked at first, and the question gets its description. Claude cannot see a
+  film, and is told so.
+
+## What if
+
+- A what if is another set of answers, such as a halved budget. The real answers stay as they are.
+- "Try it" on a choice starts one with that answer. One can be made by hand too, with a name and what happens.
+- While one is open, a bar over every level names it. The screen shows its answers, an answer goes into it, and the tools
+  that change the mission are not offered. Leave closes it.
+- It opens on the picture below, which marks each answer that differs, with the real one. A list under it gives the gain and
+  the risk of each.
+- **Must:** the real answers change only by "Use these answers", as one change with one Undo.
+- Claude can suggest what could happen, and what follows from an open what if. Both are drafts. A change that names a
+  question or a choice that is not there is dropped. What Claude says follows is marked as not checked.
+- A mission holds up to 12.
+
+## The mission in one picture
+
+- One press shows the goal, each part and every answer in one picture. It also shows what is parked and what is to decide.
+- Parts stand side by side where there is room, and under each other on a phone. The same is there in words.
+- It can be saved as a PNG file, in light colours. The file goes only where the person sends it.
 
 ## Pictures, voice, video, files and drawings
 
@@ -37,8 +90,8 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
   and a file has its own Read or Open. A film or sound file plays in place, where the store took it.
 - An answer can be a note alone. It counts as the answer once the person presses "Use as my answer".
 - Such a note is on no canvas or page. Search finds it, and opens its question.
-- **Must:** when Claude is asked, it is told that something is attached, but not what it is. The buttons that send
-  a note to Claude are not offered in such a note.
+- **Must:** Claude is given an attachment only when the person allows it. Otherwise it is told that something is attached,
+  but not what it is. The buttons that send a note to Claude are not offered in such a note.
 
 ## Making and changing
 
@@ -55,7 +108,8 @@ opens it at that question, from any workspace. The device remembers the place in
 ## What is stored
 
 - The collection `missions` holds both kinds of record. A mission has `topic`, `name`, `goal` and `parts`, a list of
-  {id, name, about}.
+  {id, name, about}. `ifs` lists its what ifs: {id, name, about, note, who, picks}. `picks` has a question's id with `pick`
+  or `own`.
 - A question has `mission`, `part`, `at` (its order), `text`, `why`, `known` (a list of lines) and `opts`, a list of
   {id, name, says, good, risk}. `state` is open, parked or answered. `pick` is the choice, or `own` the person's words.
   `sug` names the suggested choice, with `who` suggested it, how sure (`sure`) and the reason (`from`).

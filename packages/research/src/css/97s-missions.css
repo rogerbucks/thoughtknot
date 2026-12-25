@@ -433,3 +433,138 @@ body.tk-phone .tk-mimain {
     animation: none;
   }
 }
+/* Claude's draft, and what Claude may read */
+.tk-midraft ul,
+.tk-may ul,
+.tk-mayask ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tk-midraft li {
+  padding: var(--tk-s2) 0;
+  border-top: 1px solid var(--tk-border);
+  overflow-wrap: anywhere;
+}
+.tk-midraft label {
+  display: flex;
+  gap: var(--tk-s3);
+  align-items: center;
+  min-height: 44px;
+  font: var(--tk-t3)/1.4 var(--tk-font);
+  cursor: pointer;
+}
+.tk-midraft input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--tk-accent);
+}
+.tk-midraft :is(p, details) {
+  margin: 0 0 var(--tk-s1) 34px;
+}
+.tk-midraft > p {
+  margin-left: 0;
+}
+.tk-midraft details p {
+  margin: var(--tk-s1) 0;
+}
+.tk-midraft summary,
+.tk-may summary {
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--tk-seltext);
+  cursor: pointer;
+}
+.tk-miwaits {
+  display: flex;
+  gap: var(--tk-s3);
+  align-items: center;
+  justify-content: space-between;
+  clear: both;
+  margin: 0 0 var(--tk-s3);
+  padding: var(--tk-s1) var(--tk-s1) var(--tk-s1) var(--tk-s3);
+  border-radius: 12px;
+  background: var(--tk-sel);
+}
+.tk-may li,
+.tk-mayask li {
+  padding: var(--tk-s2) 0;
+  border-top: 1px solid var(--tk-border);
+  overflow-wrap: anywhere;
+}
+.tk-mayask li {
+  display: grid;
+  gap: 2px;
+}
+.tk-mayrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 190px);
+  gap: var(--tk-s3);
+  align-items: center;
+}
+:is(.tk-midraft, .tk-may) details {
+  border: 0;
+}
+.tk-may details {
+  padding-left: var(--tk-s4);
+}
+:is(.tk-mayrow, .tk-mayask) select {
+  width: 100%;
+  min-height: 44px;
+}
+/* What if, and the mission in one picture */
+.tk-miifs {
+  margin-top: var(--tk-s4);
+}
+.tk-miifs .tk-mirow {
+  align-items: center;
+}
+.tk-misc {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  padding: var(--tk-s2) var(--tk-s3);
+  border: 1.5px solid var(--tk-accent);
+}
+.tk-misc > span {
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tk-mi:has(.tk-mipicbox) .tk-mimain {
+  max-width: none;
+}
+.tk-mipicbox svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--tk-border);
+  border-radius: 14px;
+}
+body.tk-phone .tk-mipicbox svg {
+  width: 100%;
+}
+.tk-midiff {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tk-midiff li {
+  padding: var(--tk-s3) 0;
+  border-top: 1px solid var(--tk-border);
+  overflow-wrap: anywhere;
+}
+.tk-midiff p {
+  margin: var(--tk-s1) 0 0;
+}
+.tk-miwords {
+  margin-top: var(--tk-s4);
+  border: 0;
+}
+.tk-miwords summary {
+  min-height: 44px;
+  line-height: 44px;
+  color: var(--tk-seltext);
+  cursor: pointer;
+}
