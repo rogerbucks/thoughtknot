@@ -227,3 +227,16 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - Open: the page's gate, not the core, still tells Claude's writes from the person's own.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.
+
+### Writing an import
+
+- The core writes a plan into the store on the device: every record of the plan, or none.
+- **Must: a plan made before the store changed is refused,** and nothing is written. The person plans again.
+- **Must: every record passes the checks again, as a restore.** A plan built by hand gains nothing by it.
+- A shared record is left out and counted. A native app has no shared store, and files nothing shared as the
+  person's own.
+- A record the file holds twice is kept as its later copy, as the web app keeps it.
+- A second import of the same file puts each record back again. The web app does the same.
+- Listeners hear of an import once it is written. No message from a page starts one.
+- Still to do: the screen for it. The person picks a file, reads the plan and presses a button of the app's own.
+- It has only ever run on made-up data.
