@@ -1,0 +1,14 @@
+kept: ["q1 ask  ~mission  image","q1 choice q1o1 ~mission  image"]
+shown: [["ask",1],["choice",1]]
+pieces: ["Recording, 0:04, words not checked: It must be seen from the gate. / Play / walk.mp4 / 9 KB / Open",true]
+plays in its note: About this question
+offered there: 0
+opens: Your answer
+answer kept: ["q2 answer  ~mission Above the door sketch"]
+not yet the answer: open
+answered: ["answered","The whole picture"]
+opened from its note: Where does the sign go?
+on the canvas: false
+left: 2
+back: 4
+errors: []

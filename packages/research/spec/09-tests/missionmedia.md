@@ -1,0 +1,5 @@
+- A picture can be put on a question and on one of its choices, and shows with it.
+- A recording shows its words and plays in its note. A film has a player, and a file has Open.
+- An answer can be a sketch with words. It counts only once the person says so.
+- Such a note opens its question, and is on no canvas.
+- A deleted question takes its notes with it, and Undo brings them back.

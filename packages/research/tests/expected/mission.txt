@@ -1,0 +1,30 @@
+started: Mission | The whole picture |
+part: Part | Beds |
+question: Question | What should the front bed hold? | 1 question left
+choices: ["Herbs / near the kitchen","Roses","Something else / In your own words, or with a picture, voice, file or drawing."]
+detail: Detail | Which spade? | 3 questions left
+keys: Part | Tools | 3 questions left
+into a part: Part | Beds | 3 questions left
+answered: Question | Who waters it? | 2 questions left
+undone: ["Question | What should the front bed hold? | 3 questions left","What should the front bed hold? > open > "]
+parked: Question | Which spade? | 1 question left
+empty answer: Write your answer first, or add something to it.
+own words: Mission | The whole picture | No question waits
+left: Only parked questions are left1 parked. Bring them back when you are ready.Bring them back
+back: Question | Who waters it? | 1 question left
+Claude was told: [true,true,0]
+asking changed nothing: Who waters it? > open >
+chosen after asking: Mission | The whole picture | No question waits
+saved: ["What should the front bed hold? > answered > Herbs","Who waters it? > answered > A timer","Which spade? > answered > Borrow one from next door"]
+Claude: Only a person can change a mission.
+shared: 0
+deleted: ["Who waters it? > answered > A timer","Which spade? > answered > Borrow one from next door"]
+and back: 3
+home: Mission / Plan the garden / No question waits
+opened again: Mission | The whole picture | No question waits
+gone: 0
+phone Mission: {"wide":false,"small":0,"under":true}
+phone Part: {"wide":false,"small":0,"under":true}
+phone Question: {"wide":false,"small":0,"under":true}
+phone Detail: {"wide":false,"small":0,"under":true}
+errors: []
