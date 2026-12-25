@@ -138,4 +138,69 @@ extension StoreBridge: WKUIDelegate {
         decisionHandler(own && microphoneState() != "unavailable" ? .grant : .deny)
     }
 }
+
+/// Hands a picture or file kept in the store back to the page, at `tkfile://f/<id>`. Nothing else is at that
+/// address. A kept file is never run as a page: it comes back sandboxed, under its own kind or as plain bytes.
+@MainActor
+final class FileServer: NSObject, WKURLSchemeHandler {
+    static let scheme = "tkfile"
+    private let host: BridgeHost
+
+    init(host: BridgeHost) { self.host = host }
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url, url.host == "f", let file = host.file(id: String(url.path.dropFirst())),
+            let response = HTTPURLResponse(
+                url: url, statusCode: 200, httpVersion: "HTTP/1.1",
+                headerFields: [
+                    "Content-Type": file.type, "Content-Length": String(file.data.count),
+                    "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'",
+                    // the page reads a kept document again to show it, from its own file address
+                    "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store",
+                ])
+        else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        task.didReceive(response)
+        task.didReceive(file.data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+
+extension StoreBridge: WKNavigationDelegate {
+    /// The window shows the app's own page and nothing else. A link to the web opens in the person's browser.
+    /// So no other page is ever in the frame the bridge answers.
+    @objc(webView:decidePolicyForNavigationAction:decisionHandler:)
+    public func webView(
+        _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+        decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+    ) {
+        guard let url = action.request.url else {
+            decisionHandler(.cancel)
+            return
+        }
+        if let frame = action.targetFrame, !frame.isMainFrame {
+            // a frame inside the page shows an embed. It gets no bridge, and never a file of the device
+            decisionHandler(url.isFileURL ? .cancel : .allow)
+            return
+        }
+        if action.targetFrame != nil, url.isFileURL, let folder = pageFolder,
+            url.standardizedFileURL.path.hasPrefix(folder.standardizedFileURL.path)
+        {
+            decisionHandler(.allow)
+            return
+        }
+        if ["https", "http", "mailto"].contains(url.scheme?.lowercased() ?? "") {
+            #if os(macOS)
+            NSWorkspace.shared.open(url)
+            #else
+            UIApplication.shared.open(url)
+            #endif
+        }
+        decisionHandler(.cancel)
+    }
+}
 #endif

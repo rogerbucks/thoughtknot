@@ -72,6 +72,7 @@ instead. It carries each call to the native side as one message, and carries the
 | `models` | the names of the models that run on this device |
 | `save` | hands a file to the person: the app shows its panel, and answers once it is saved or declined |
 | `mic` | what the app may do with the microphone: granted, prompt, denied or unavailable |
+| `upload`, with a new id, a name, a kind and the bytes | keeps a picture or file in the store, and says how many bytes |
 | `ask` that names one of those models | as for Claude, but the request goes to that model |
 | `tool`, with what that function gave, or why it failed | nothing |
 
@@ -456,7 +457,19 @@ Store use. The owner chose it and made the update key.
 - **Must: the microphone is given to the app's own page alone.** The camera, and any other page, is refused.
   macOS still asks the person the first time, with the reason the app states.
 - A recording is kept in the store as records, so it is encrypted and backed up with the rest.
-- Still to do: a store on the device for uploaded pictures and files, dictation, connected sources and embeds.
+- Still to do: dictation, connected sources and embeds.
+
+### Pictures and files kept on the device
+
+- **Must: a picture or file the page hands over is kept in the store on the device.** It is a record like any
+  other, so it is encrypted when the store is. The page gives it a new id, and one file may hold 25 MB.
+- A kept file is never written over. Its id is in the notes that show it.
+- The page shows it again at an address only the app answers. Nothing else is at that address.
+- **Must: a kept file is never run as a page.** It comes back sandboxed, under a kind the app knows or as plain bytes.
+- **Must: the window shows the app's own page and no other.** A link to the web opens in the person's browser. So no
+  other page is ever in the frame the bridge answers, and a message from one would not be answered.
+- A backup file does not hold kept pictures and files yet. The sheet says how many it leaves out.
+- Still to do: kept files in a backup, and a way to remove one that no note shows.
 
 ### The restore screen
 

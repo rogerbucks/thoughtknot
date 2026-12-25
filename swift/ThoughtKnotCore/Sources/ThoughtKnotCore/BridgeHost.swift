@@ -278,6 +278,7 @@ public final class BridgeHost {
         }
         if let answers = claude.handle(op, id, m) { return answers }
         if let answers = files.handle(op, id, m) { return answers }
+        if op == "upload" { return keep(file: m, id) }
         guard let path = m["path"]?.string, !path.isEmpty else { return no("invalid_argument", "A path is missing.") }
         switch op {
         case "watch":

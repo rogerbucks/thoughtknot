@@ -318,6 +318,32 @@
       });
     },
   };
+  /* a new id for a kept file: 20 letters and digits the page cannot guess */
+  function fileId() {
+    var a = new Uint8Array(20),
+      s = 'f';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'[a[i] % 36];
+    return s;
+  }
+  /* pictures and files the page keeps. The app keeps each in its store, and shows it again at tkfile://f/<id>. */
+  var assets = {
+    upload: function (file) {
+      var id = fileId();
+      return bytesOf(file)
+        .then(function (bytes) {
+          return ask('upload', {
+            file: id,
+            name: String((file && file.name) || '').slice(0, 200),
+            type: String((file && file.type) || '').toLowerCase(),
+            data: b64(bytes),
+          });
+        })
+        .then(function (m) {
+          return { id: id, url: 'tkfile://f/' + id, sizeBytes: Number(m.bytes) };
+        });
+    },
+  };
   /* what the app may use of the device. Only the microphone is asked about. */
   var permissions = {
     state: function (name) {
@@ -358,7 +384,7 @@
   };
   /* what the page asks the runtime for. The store and the person are here, and Claude where the app can
    ask it. The page already copes when the rest is missing, as it does in a plain browser. */
-  var parts = { db: db, user: user, models: models, downloads: downloads, permissions: permissions };
+  var parts = { db: db, user: user, models: models, downloads: downloads, permissions: permissions, assets: assets };
   window.claude = {
     use: function (name) {
       if (name === 'sample' && out()) return findClaude();

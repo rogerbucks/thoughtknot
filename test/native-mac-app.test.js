@@ -323,4 +323,27 @@ describe('the Mac app of the research app', () => {
     const bridge = read('../packages/research/native/store-bridge.js');
     assert.match(bridge, /ask\('save', \{ name: String\(o\.filename \|\| 'file'\), data: b64\(bytes\) \}\)/);
   });
+
+  // test_research_app_kept_files proves research_app_kept_files.
+  test('the app shows a kept file to its page sandboxed, and its window shows no page but its own', () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Files.swift');
+    assert.match(shell, /url\.host == "f", let file = host\.file\(id: String\(url\.path\.dropFirst\(\)\)\)/);
+    assert.match(
+      shell,
+      /"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'"/,
+    );
+    // a link to the web opens in the browser, and the frame the bridge answers stays the app's own page
+    assert.match(shell, /url\.standardizedFileURL\.path\.hasPrefix\(folder\.standardizedFileURL\.path\)/);
+    assert.match(
+      shell,
+      /NSWorkspace\.shared\.open\(url\)\s+#else\s+UIApplication\.shared\.open\(url\)\s+#endif\s+\}\s+decisionHandler\(\.cancel\)/,
+    );
+    assert.match(shell, /decisionHandler\(url\.isFileURL \? \.cancel : \.allow\)/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /setURLSchemeHandler\(FileServer\(host: bridge\.host\), forURLScheme: FileServer\.scheme\)/);
+    assert.match(page, /view\.navigationDelegate = bridge/);
+    assert.match(page, /if let shown = message\.webView\?\.url, !shown\.isFileURL \{ return \}/);
+    // the bridge script still runs in the page's own frame alone
+    assert.match(page, /injectionTime: \.atDocumentStart, forMainFrameOnly: true/);
+  });
 });

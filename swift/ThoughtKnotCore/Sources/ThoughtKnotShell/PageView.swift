@@ -17,6 +17,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
     let host: BridgeHost
     weak var webView: WKWebView?
+    /// The folder of the app's own page. The window shows nothing from anywhere else.
+    var pageFolder: URL?
 
     /// The saves waiting for the Confirm button, oldest first.
     @Published public private(set) var asks: [ConfirmAsk] = []
@@ -89,6 +91,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         // only the page's own frame may speak, and only in JSON text
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
+        // and only the app's own page: the window shows no other, and one that got there is not answered
+        if let shown = message.webView?.url, !shown.isFileURL { return }
         for answer in host.handle(json: text) { send(answer) }
         asks = host.asks
     }
@@ -127,10 +131,14 @@ public struct PageView {
         let script = WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         configuration.userContentController.addUserScript(script)
         configuration.userContentController.add(bridge, name: StoreBridge.handlerName)
+        // pictures and files kept in the store come back to the page at tkfile://f/<id>
+        configuration.setURLSchemeHandler(FileServer(host: bridge.host), forURLScheme: FileServer.scheme)
         let view = WKWebView(frame: .zero, configuration: configuration)
         bridge.webView = view
         // the app's own panels for the page's files, and its answer about the microphone
         view.uiDelegate = bridge
+        bridge.pageFolder = readAccess
+        view.navigationDelegate = bridge
         view.loadFileURL(page, allowingReadAccessTo: readAccess)
         return view
     }

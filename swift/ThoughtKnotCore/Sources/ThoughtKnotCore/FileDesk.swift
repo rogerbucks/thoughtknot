@@ -66,3 +66,87 @@ public final class FileDesk {
         return [.object(["id": id, "ok": .bool(false), "error": error])]
     }
 }
+
+/// The most bytes one picture or file kept in the store may hold.
+public let fileKeepLimit = 25 * 1024 * 1024
+
+/// Whether `id` can name a kept file: 8 to 64 letters, digits, `_` and `-`.
+public func isFileId(_ id: String) -> Bool {
+    guard (8...64).contains(id.utf8.count) else { return false }
+    return id.unicodeScalars.allSatisfy { c in
+        c.isASCII && (c == "_" || c == "-" || ("0"..."9").contains(c) || ("a"..."z").contains(c) || ("A"..."Z").contains(c))
+    }
+}
+
+/// Whether `type` reads as a kind of file, such as `image/png`. An empty one is allowed: the kind is not known.
+func isFileType(_ type: String) -> Bool {
+    if type.isEmpty { return true }
+    let parts = type.split(separator: "/", omittingEmptySubsequences: false)
+    guard type.utf8.count <= 100, parts.count == 2 else { return false }
+    return parts.allSatisfy { part in
+        !part.isEmpty
+            && part.unicodeScalars.allSatisfy { c in
+                c.isASCII && (c == "." || c == "+" || c == "-" || ("0"..."9").contains(c) || ("a"..."z").contains(c))
+            }
+    }
+}
+
+/// The kinds of file the app hands back to its page under their own name. Any other is handed back as plain
+/// bytes, so a kept file is never opened as a page of the app.
+public let servedFileTypes: Set<String> = [
+    "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml", "application/pdf", "audio/webm",
+    "audio/mp4", "audio/mpeg", "audio/wav", "video/mp4", "video/webm", "text/plain",
+]
+
+/// A picture or file kept in the store, as the app hands it back to its page.
+public struct KeptFile: Equatable, Sendable {
+    public let type: String
+    public let data: Data
+}
+
+extension BridgeHost {
+    private var filesHome: String { "data/users/\(personId)/rb/files" }
+
+    /// Keeps a picture or file the page hands over, under the id the page gives. Returns the answer for the page.
+    /// The file is a record of the store, so it is sealed with the rest when the store is.
+    func keep(file m: Record, _ id: Value?) -> [Value] {
+        guard let id else { return [] }
+        func no(_ code: String, _ text: String) -> [Value] {
+            let error: Value = .object(["code": .string(code), "message": .string(text)])
+            return [.object(["id": id, "ok": .bool(false), "error": error])]
+        }
+        guard let file = m["file"]?.string, isFileId(file) else {
+            return no("invalid_argument", "That file has no id it can be kept under.")
+        }
+        guard let name = m["name"]?.string, name.utf16.count <= 200, let type = m["type"]?.string, isFileType(type)
+        else { return no("invalid_argument", "That file's name or kind cannot be kept.") }
+        guard let text = m["data"]?.string, text.utf8.count <= fileKeepLimit / 3 * 4 + 4,
+            let data = Data(base64Encoded: text)
+        else { return no("invalid_argument", "That file cannot be kept: it is too big or is not a file.") }
+        let path = "\(filesHome)/\(file)"
+        do {
+            // a kept file is never written over: its id is in the notes that show it
+            guard try store.record(at: path) == nil else { return no("already_exists", "A file is kept under that id.") }
+            let record: Record = [
+                "name": .string(name), "type": .string(type), "bytes": .number(Double(data.count)),
+                "b64": .string(text),
+            ]
+            try store.save(record, at: path)
+        } catch {
+            return no("unavailable", "The store on this device could not keep the file.")
+        }
+        return [.object(["id": id, "ok": .bool(true), "bytes": .number(Double(data.count))])]
+    }
+
+    /// A kept file, for the app to hand back to its own page. Nil when there is none, or it cannot be read.
+    public func file(id: String) -> KeptFile? {
+        guard isFileId(id), let record = try? store.record(at: "\(filesHome)/\(id)"),
+            let text = record["b64"]?.string, let data = Data(base64Encoded: text)
+        else { return nil }
+        let type = record["type"]?.string ?? ""
+        return KeptFile(type: servedFileTypes.contains(type) ? type : "application/octet-stream", data: data)
+    }
+
+    /// How many pictures and files the store keeps for this person.
+    public func keptFiles() throws -> Int { try store.records(in: filesHome).count }
+}

@@ -8,7 +8,8 @@ MINW.image=40;MINH.image=30;
 function isImg(e){return !!e&&e.type==='image'}
 function imgById(id){return EL.find(function(e){return e.id===id&&isImg(e)})}
 function imgsIn(c){c=c||MAIN;return EL.filter(function(e){return isImg(e)&&inC(e,c)})}
-function imgSafeUrl(u){u=String(u||'');return /^https:\/\//.test(u)||/^\/_blob\//.test(u)||/^blob:/.test(u)?u:''}
+/* tkfile://f/<id> is a file the native app keeps in its own store on the device: only that app answers the address */
+function imgSafeUrl(u){u=String(u||'');return /^https:\/\//.test(u)||/^\/_blob\//.test(u)||/^blob:/.test(u)||/^tkfile:\/\/f\/[A-Za-z0-9_-]{8,64}$/.test(u)?u:''}
 /* stored SVG text may come from another person's copy: it is cleaned again before it is shown */
 var SVG_CLEAN={};function imgSvgClean(t){if(SVG_CLEAN[t]!=null)return SVG_CLEAN[t];var out='';try{out=new XMLSerializer().serializeToString(imgSvgParse(t))}catch(e){out='<svg xmlns="http://www.w3.org/2000/svg"/>'}if(Object.keys(SVG_CLEAN).length>200)SVG_CLEAN={};SVG_CLEAN[t]=out;return out}
 function imgSrc(m){if(m.svg)return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(imgSvgClean(String(m.svg)));if(m.asset)return imgSafeUrl(m.src)||'/_blob/'+encodeURIComponent(m.asset);return imgBlocked(m)?'':imgSafeUrl(m.url)}

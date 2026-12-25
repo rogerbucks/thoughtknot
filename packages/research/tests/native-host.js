@@ -185,7 +185,8 @@
   };
   /* files the page hands to the person: one waits at a time, until the app's own panel is answered */
   var saving = [],
-    SAVE_LIMIT = (60 * 1024 * 1024 * 4) / 3 + 4;
+    SAVE_LIMIT = (60 * 1024 * 1024 * 4) / 3 + 4,
+    KEEP_LIMIT = Math.floor((25 * 1024 * 1024) / 3) * 4 + 4;
   function fileName(n) {
     return typeof n === 'string' && n.length > 0 && n.length <= 200 && n[0] !== '.' && !/[\u0000-\u001f/\\:]/.test(n);
   }
@@ -215,6 +216,23 @@
       if (m.op === 'unwatch') return void delete watches[m.watch];
       if (m.op === 'models') return back({ id: m.id, ok: true, models: window.__tkModels || [] });
       if (m.op === 'mic') return ok({ state: window.__tkMic || 'unavailable' });
+      if (m.op === 'upload') {
+        var held = (store[home + 'files'] = store[home + 'files'] || {});
+        if (typeof m.file !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(m.file)) return no('invalid_argument', 'no id');
+        if (typeof m.name !== 'string' || m.name.length > 200) return no('invalid_argument', 'name');
+        if (
+          typeof m.type !== 'string' ||
+          !(m.type === '' || (m.type.length <= 100 && /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(m.type)))
+        )
+          return no('invalid_argument', 'kind');
+        if (typeof m.data !== 'string' || m.data.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(m.data))
+          return no('invalid_argument', 'not a file');
+        if (m.data.length > KEEP_LIMIT) return no('invalid_argument', 'too big');
+        if (held[m.file]) return no('already_exists', 'kept already');
+        var n = (m.data.length / 4) * 3 - (/==$/.test(m.data) ? 2 : /=$/.test(m.data) ? 1 : 0);
+        held[m.file] = { name: m.name, type: m.type, bytes: n, b64: m.data };
+        return ok({ bytes: n });
+      }
       if (m.op === 'save') {
         if (!fileName(m.name)) return no('invalid_argument', 'not a file name');
         if (typeof m.data !== 'string' || m.data.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(m.data))

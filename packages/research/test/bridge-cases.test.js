@@ -170,6 +170,7 @@ describe('the native store bridge, as the shared cases write it', () => {
       'tool',
       'unwatch',
       'update',
+      'upload',
       'watch',
       'whoami',
     ]);
@@ -381,5 +382,63 @@ describe('the native store bridge, as the shared cases write it', () => {
       assert.deepEqual(host.handle({ v: 1, id: 2, op, saved: true, token: 1, path: 'x' }).map(byCode).length, 1);
     assert.equal(host.window.__tkSaving.length, 1);
     assert.deepEqual(host.saved(true), [{ id: 1, ok: true, status: 'saved' }]);
+  });
+
+  // test_research_app_kept_files proves research_app_kept_files: the Swift core answers the same cases.
+  test("the page hands a picture to the app under a new id, and shows it again at the app's own address", async () => {
+    const posted = [];
+    const window = { __tkHost: { post: (m) => posted.push(m) } };
+    const crypto = { getRandomValues: (a) => a.fill(7) };
+    const world = {
+      window,
+      JSON,
+      Object,
+      Promise,
+      String,
+      Number,
+      Array,
+      ArrayBuffer,
+      Uint8Array,
+      TextEncoder,
+      btoa,
+      crypto,
+    };
+    vm.runInNewContext(read('../native/store-bridge.js'), world);
+    const A = await window.claude.use('assets');
+    const kept = A.upload(new File([new Uint8Array([137, 80, 78, 71])], 'Diagram.PNG', { type: 'IMAGE/PNG' }));
+    for (let turn = 0; !posted.length; turn++) {
+      assert.ok(turn < 1000);
+      await new Promise((ok) => setImmediate(ok));
+    }
+    const m = plain(posted[0]);
+    assert.match(m.file, /^f[a-z0-9]{20}$/);
+    assert.deepEqual(m, {
+      id: 1,
+      op: 'upload',
+      file: m.file,
+      name: 'Diagram.PNG',
+      type: 'image/png',
+      data: 'iVBORw==',
+      v: 1,
+    });
+    window.__tkNative.receive({ id: 1, ok: true, bytes: 4 });
+    assert.deepEqual(plain(await kept), { id: m.file, url: 'tkfile://f/' + m.file, sizeBytes: 4 });
+    // the stand-in keeps what the script sends, so the page's own upload meets the rules of the core
+    const host = standIn();
+    assert.deepEqual(host.handle(m), [{ id: 1, ok: true, bytes: 4 }]);
+    // the page takes that address for a picture's, and no other address of that kind
+    const safe = /function imgSafeUrl\(u\)\{[^\n]*\}/.exec(read('../src/js/42-images.js'))[0];
+    const imgSafeUrl = vm.runInNewContext('(' + safe + ')');
+    assert.equal(imgSafeUrl('tkfile://f/' + m.file), 'tkfile://f/' + m.file);
+    for (const u of [
+      'tkfile://f/../x',
+      'tkfile://g/' + m.file,
+      'tkfile://f/' + m.file + '/x',
+      'tkfile://f/short',
+      'file:///etc/hosts',
+      'javascript:1',
+    ])
+      assert.equal(imgSafeUrl(u), '', u);
+    assert.equal(imgSafeUrl('https://example.org/a.png'), 'https://example.org/a.png');
   });
 });
