@@ -40,6 +40,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     @Published var fileToSave: FileSave?
     /// Encryption's own sheet, while it is on screen.
     @Published var sealing: SealStage?
+    /// What listens for dictation, kept while the bridge lives. Nil where the device cannot listen.
+    var listener: AnyObject?
     /// The sheet of the workspaces' own keys, while it is on screen.
     @Published var keys: KeysStage?
     /// Removes the copies of the store kept before a new version, and keeps a new one. Set for the person's own store.
@@ -51,6 +53,7 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
         // with this set, the core holds a save that would make something official, and waits for `press`
         host.onAsk = { _ in }
         takeFiles()
+        takeDictation()
     }
 
     /// The person pressed Confirm or Cancel on the app's own sheet. Nothing in the page can call this.

@@ -28,6 +28,7 @@ import {
   assemble,
   infoPlist,
   MICROPHONE_WHY,
+  SPEECH_WHY,
 } from '../scripts/native-mac-app.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -123,6 +124,9 @@ describe('the Mac app of the research app', () => {
     // the app says why it wants the microphone: without the line macOS gives it none
     assert.equal(pairs.NSMicrophoneUsageDescription, MICROPHONE_WHY);
     assert.match(MICROPHONE_WHY, /only while you record/);
+    // and why it recognises speech: the sound stays on the Mac
+    assert.equal(pairs.NSSpeechRecognitionUsageDescription, SPEECH_WHY);
+    assert.match(SPEECH_WHY, /does not leave it/);
     assert.equal(
       (plist.match(/<key>/g) || []).length,
       (plist.match(/<string>|<true\/>|<\/key>\s*<dict>/g) || []).length,
@@ -384,5 +388,38 @@ describe('the Mac app of the research app', () => {
     assert.doesNotMatch(host, /case "(lock|unlock|key|keys)"/);
     const draw = read('../packages/research/src/js/90-shell.js');
     assert.match(draw, /if\(T&&T\.locked\)notes\.push\('This workspace is locked\./);
+  });
+
+  // test_research_app_dictation_listener proves research_app_dictation.
+  test('the app turns speech into words on the device alone, and listens only where it can and may', () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Dictation.swift');
+    // the sound never goes to a server: the request says so, and a device that cannot do that does not listen
+    assert.match(shell, /request\.requiresOnDeviceRecognition = true/);
+    assert.match(shell, /return SFSpeechRecognizer\(\)\?\.supportsOnDeviceRecognition == true/);
+    assert.match(
+      shell,
+      /recogniser\.isAvailable, recogniser\.supportsOnDeviceRecognition\s+else \{ return end\("unavailable"\) \}/,
+    );
+    // an app that does not say why it listens offers no dictation
+    assert.match(
+      shell,
+      /guard says\("NSSpeechRecognitionUsageDescription"\), says\("NSMicrophoneUsageDescription"\) else \{ return false \}/,
+    );
+    // the person is asked before anything is heard, and a no ends it
+    assert.match(
+      shell,
+      /guard await speechAllowed\(\), await AVCaptureDevice\.requestAccess\(for: \.audio\) else \{ return end\("not_granted"\) \}/,
+    );
+    // a stop takes no more sound, and the end always stops the microphone
+    assert.match(
+      shell,
+      /func stop\(\) \{\s+guard request != nil else \{ return \}\s+quiet\(\)\s+request\?\.endAudio\(\)/,
+    );
+    assert.match(shell, /private func end\(_ reason: String\) \{\s+quiet\(\)\s+task\?\.cancel\(\)/);
+    // words heard before a failure still reach the page
+    assert.match(shell, /if !last\.isEmpty \{ tell\(bridge\?\.host\.dictation\.heard\(final: last\)\) \}/);
+    assert.match(shell, /guard Listener\.can else \{ return \}/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /takeDictation\(\)/);
   });
 });

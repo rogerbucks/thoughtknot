@@ -216,6 +216,13 @@
       if (m.op === 'unwatch') return void delete watches[m.watch];
       if (m.op === 'models') return back({ id: m.id, ok: true, models: window.__tkModels || [] });
       if (m.op === 'mic') return ok({ state: window.__tkMic || 'unavailable' });
+      /* no test listens: the stand-in answers as an app that cannot */
+      if (m.op === 'dictate') {
+        if (m.do === 'can') return ok({ can: false });
+        if (m.do === 'stop') return ok();
+        if (m.do === 'start') return no('unavailable', 'cannot listen');
+        return no('invalid_argument', 'unknown call');
+      }
       if (m.op === 'upload') {
         var held = (store[home + 'files'] = store[home + 'files'] || {});
         if (typeof m.file !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(m.file)) return no('invalid_argument', 'no id');

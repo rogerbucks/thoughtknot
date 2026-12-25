@@ -1,6 +1,6 @@
 --- the page starts over the bridge and shows the workspace the native side holds
 Sample workspace | Checked 0 of 1 items, 1 not checked.
-claude, list, mic, set, watch doc, watch list, whoami
+claude, dictate, list, mic, set, watch doc, watch list, whoami
 --- a change made on the native side shows on the page
 Sample workspace | Checked 0 of 2 items, 2 not checked.
 --- a save the native side refuses changes nothing, and the page says so

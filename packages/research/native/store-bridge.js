@@ -353,6 +353,52 @@
       });
     },
   };
+  /* speech turned into words, where the app can listen. The app says what it heard: the page gets no sound. */
+  var hearing = { partial: [], final: [], state: [] },
+    dictState = 'idle';
+  function hears(kind) {
+    return function (cb) {
+      hearing[kind].push(cb);
+      return function () {
+        hearing[kind] = hearing[kind].filter(function (x) {
+          return x !== cb;
+        });
+      };
+    };
+  }
+  function heard(kind, e) {
+    hearing[kind].slice().forEach(function (cb) {
+      try {
+        cb(e);
+      } catch (x) {}
+    });
+  }
+  var dictation = {
+    start: function () {
+      return ask('dictate', { do: 'start' }).then(function () {});
+    },
+    stop: function () {
+      return ask('dictate', { do: 'stop' }).then(function () {});
+    },
+    active: function () {
+      return dictState !== 'idle';
+    },
+    onPartial: hears('partial'),
+    onFinal: hears('final'),
+    onState: hears('state'),
+  };
+  function dictated(d) {
+    if (!d || typeof d !== 'object') return;
+    if (typeof d.partial === 'string') heard('partial', { text: d.partial });
+    if (typeof d.final === 'string') heard('final', { text: d.final });
+    if (d.state === 'idle' || d.state === 'listening' || d.state === 'finishing') {
+      dictState = d.state;
+      heard(
+        'state',
+        d.state === 'idle' ? { state: 'idle', reason: String(d.reason || 'stopped') } : { state: d.state },
+      );
+    }
+  }
   window.__tkNative = {
     version: VERSION,
     /* the native app calls this with each answer and each change. Anything it cannot place is dropped. */
@@ -370,6 +416,7 @@
         if (w) w(m);
         return;
       }
+      if (m.dictation !== undefined) return void dictated(m.dictation);
       if (m.ask !== undefined) {
         var n = Object.prototype.hasOwnProperty.call(asked, m.ask) && asked[m.ask];
         if (n && n[2]) n[2](m);
@@ -388,6 +435,16 @@
   window.claude = {
     use: function (name) {
       if (name === 'sample' && out()) return findClaude();
+      /* the page shows a microphone for dictation only when the app says it can listen */
+      if (name === 'dictation' && out())
+        return ask('dictate', { do: 'can' }).then(
+          function (m) {
+            return m.can === true ? dictation : null;
+          },
+          function () {
+            return null;
+          },
+        );
       return Promise.resolve(Object.prototype.hasOwnProperty.call(parts, name) && out() ? parts[name] : null);
     },
   };

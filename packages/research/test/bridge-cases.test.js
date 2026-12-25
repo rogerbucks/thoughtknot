@@ -161,6 +161,7 @@ describe('the native store bridge, as the shared cases write it', () => {
       'ask',
       'claude',
       'delete',
+      'dictate',
       'get',
       'list',
       'mic',
@@ -440,5 +441,67 @@ describe('the native store bridge, as the shared cases write it', () => {
     ])
       assert.equal(imgSafeUrl(u), '', u);
     assert.equal(imgSafeUrl('https://example.org/a.png'), 'https://example.org/a.png');
+  });
+
+  // test_research_app_dictation_bridge proves research_app_dictation.
+  test('the bridge script gives the page dictation only where the app can listen, and passes on what the app heard', async () => {
+    const page = () => {
+      const posted = [];
+      const window = { __tkHost: { post: (m) => posted.push(m) } };
+      vm.runInNewContext(read('../native/store-bridge.js'), {
+        window,
+        setTimeout,
+        JSON,
+        Object,
+        Promise,
+        String,
+        Array,
+      });
+      const answer = (more, ok = true) => window.__tkNative.receive({ id: posted.at(-1).id, ok, ...more });
+      return { window, posted, answer };
+    };
+    // an app that cannot listen: the page gets nothing, and so shows no microphone for dictation
+    const none = page();
+    const asked = none.window.claude.use('dictation');
+    assert.deepEqual({ ...none.posted[0], id: 0 }, { id: 0, op: 'dictate', do: 'can', v: 1 });
+    none.answer({ can: false });
+    assert.equal(await asked, null);
+
+    const p = page();
+    const wanted = p.window.claude.use('dictation');
+    p.answer({ can: true });
+    const d = await wanted;
+    const got = [];
+    const offPartial = d.onPartial((e) => got.push(['partial', e.text]));
+    d.onFinal((e) => got.push(['final', e.text]));
+    d.onState((e) => got.push(['state', e.state, e.reason]));
+    assert.equal(d.active(), false);
+    const started = d.start();
+    assert.deepEqual({ ...p.posted.at(-1), id: 0 }, { id: 0, op: 'dictate', do: 'start', v: 1 });
+    p.answer({});
+    await started;
+    const tell = (dictation) => p.window.__tkNative.receive(JSON.stringify({ dictation }));
+    tell({ state: 'listening' });
+    assert.equal(d.active(), true);
+    tell({ partial: 'Made up' });
+    offPartial();
+    tell({ partial: 'Made up words' });
+    tell({ final: 'Made up words.' });
+    tell({ state: 'idle', reason: 'stopped' });
+    assert.equal(d.active(), false);
+    // a state the page does not know, and anything that is not an object, changes nothing
+    tell({ state: 'recording' });
+    tell('listening');
+    assert.equal(d.active(), false);
+    assert.deepEqual(got, [
+      ['state', 'listening', undefined],
+      ['partial', 'Made up'],
+      ['final', 'Made up words.'],
+      ['state', 'idle', 'stopped'],
+    ]);
+    // a start the app refuses reaches the page with its code, as the page's own words for it need
+    const refused = d.start();
+    p.answer({ error: { code: 'rate_limited', message: 'busy' } }, false);
+    await assert.rejects(refused, (e) => e.code === 'rate_limited');
   });
 });

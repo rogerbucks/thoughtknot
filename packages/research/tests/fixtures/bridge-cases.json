@@ -4525,6 +4525,74 @@
           ]
         }
       ]
+    },
+    {
+      "name": "an app that cannot listen says so, and starts no dictation",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "dictate",
+            "do": "can"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "can": false
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "dictate",
+            "do": "start"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "unavailable"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "dictate",
+            "do": "stop"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "dictate",
+            "do": "listen"
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }
