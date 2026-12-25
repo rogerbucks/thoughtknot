@@ -45,7 +45,7 @@ extension StoreBridge {
     func restorePressed() {
         guard case .offered(let offer, _)? = restore else { return }
         do {
-            let done = try host.write(import: offer.plan)
+            let done = try host.write(restore: offer)
             for message in done.messages {
                 guard let data = try? JSONEncoder().encode(message) else { continue }
                 send(String(decoding: data, as: UTF8.self))
