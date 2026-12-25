@@ -116,7 +116,7 @@ function miGather(m, q, text, web, who) {
     check = q || text ? heldCheck() : null,
     /* what the mission's own words already name */
     named = check ? check(web ? JSON.stringify(miWebBrief(m, q)) : miWords(m, q)) : [],
-    held = near.filter(shareBlocked).concat(named),
+    held = near.filter(shareBlocked).concat(named, q || text ? miFromAll(m, q, !web && !!text) : []),
     ask_ = held.concat(
       mine.map(function (e) {
         return { id: e.id, name: miHeldName(e) };
@@ -183,11 +183,11 @@ function miBrief(m, got, job) {
   var d = {
     mission: m.name,
     goal: m.goal,
-    parts: m.parts.map(function (p) {
+    parts: miLet(m.parts, got.may).map(function (p) {
       return {
         name: p.name,
         about: p.about,
-        questions: miOf(m, p.id).map(function (q) {
+        questions: miLet(miOf(m, p.id), got.may).map(function (q) {
           return {
             text: q.text,
             answer: miAnswer(q) || (q.state === 'parked' ? 'parked' : ''),
@@ -206,7 +206,7 @@ function miBrief(m, got, job) {
     notes: got.notes,
     attached: got.attached,
     asked: job.steer || '',
-    what_if: job.sc ? miScBrief(m, job.sc) : '',
+    what_if: job.sc ? miScBrief(m, job.sc, got.may) : '',
   };
   /* what may not go is masked wherever the mission's own words name it */
   return heldMask(d, talkHeldNames(I, got.may));
@@ -224,6 +224,7 @@ function miSuggest(m, job) {
   var web = job.kind === 'facts';
   return miGather(m, job.q, web ? '' : miWords(m, job.q) + ' ' + (job.steer || ''), web, who)
     .then(function (got) {
+      miMust([job.q, job.part, job.sc], got.may, who.name);
       return ask(
         MI_RULES + MI_JOBS[job.kind] + JSON.stringify(miBrief(m, got, job)),
         Object.assign({ modelTier: 'default', cache: false }, web ? { webSearch: true } : {}, who.model ? { model: who.model, json: true } : {}, got.send),
@@ -234,6 +235,8 @@ function miSuggest(m, job) {
           throw new Error(
             (web && d.say) || (web ? 'No page confirms anything about this.' : (MI_MORE[job.kind] || {}).none || who.name + ' had nothing to add.'),
           );
+        /* what a model on this Mac read stays with what it wrote (89zzzr) */
+        d.priv = who.model ? got.may : [];
         MI.draft = d;
         MI.wait = '';
         if (S.view === 'mission' && at === [MI.id, MI.lv, MI.part, MI.q].join()) miShowDraft();

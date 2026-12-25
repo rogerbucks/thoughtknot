@@ -100,15 +100,20 @@ function miBar(at) {
 }
 
 /* ---------- Discuss ---------- */
-/* Claude sees the question and its choices. What is attached is asked about first, and Claude is told what stays out. */
+/* The AI sees the question and its choices. What is attached is asked about first, and it is told what stays out. What a
+   model on this Mac was told is never passed on to Claude, so each has its own conversation. */
 function miTalk(m, q, text) {
-  return miGather(m, q, '').then(function (got) {
-    miTalkWith(m, q, text, got);
+  var who = miWho('discuss');
+  return miGather(m, q, '', false, who).then(function (got) {
+    miMust([q, MI.sc && miSc(m, MI.sc)], got.may, who.name);
+    miTalkWith(m, q, text, got, who);
   });
 }
-function miTalkWith(m, q, text, got) {
+function miTalkWith(m, q, text, got, who) {
   talkOver({
-    key: 'mission' + q.id,
+    key: 'mission' + q.id + who.model,
+    who: who.name,
+    model: who.model,
     mission: m.id,
     may: got.may,
     title: q.text,
@@ -177,7 +182,7 @@ function miDiscuss() {
         h('button', { type: 'submit', class: 'tk-btn tk-primary', text: 'Use as my answer' }),
         S.sample
           ? tbtn(
-              'Ask Claude',
+              'Ask ' + miWho('discuss').name,
               'secondary',
               function () {
                 var text = box.value.trim();
