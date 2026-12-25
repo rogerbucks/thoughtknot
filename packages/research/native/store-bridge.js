@@ -203,7 +203,10 @@
       o = o || {};
       if (o.tools && o.tools.length)
         return Promise.reject(
-          refusal('tools_unavailable', 'In this app Claude cannot use the tools of the page yet, so this does not work.'),
+          refusal(
+            'tools_unavailable',
+            'In this app Claude cannot use the tools of the page yet, so this does not work.',
+          ),
         );
       var blobs = !o.images ? [] : typeof o.images.length === 'number' ? [].slice.call(o.images) : [o.images];
       return Promise.all(blobs.map(picture))
