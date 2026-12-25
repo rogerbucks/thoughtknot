@@ -10,6 +10,7 @@
         private let limit: TimeInterval
         /// Two at once. The rest wait their turn.
         private let queue: OperationQueue
+        private let plan = PlanGuard()
 
         /// - Parameters:
         ///   - places: where the program may be. The first one found is used.
@@ -49,11 +50,16 @@
                 let status = try run(program, ["auth", "status"], Data(), in: folder, limit: min(limit, 30))
                 if status.stopped { throw ClaudeRefusal("upstream_error", "Claude Code did not start. Try again.") }
                 if let why = checkClaudeSignIn(status.output) { throw why }
+                if plan.paused { throw claudePastPlanRefusal }
+                let used = try run(program, claudeUsageArguments, claudeUsageInput, in: folder, limit: min(limit, 30))
+                if let why = checkClaudeUsage(used.output, tier: ask.tier) { throw why }
                 let ran = try run(program, ask.arguments, try ask.input(), in: folder, limit: limit)
                 if ran.stopped {
                     throw ClaudeRefusal("upstream_error", "Claude took too long, so the request was stopped.")
                 }
-                return readClaudeOutput(ran.output)
+                let answer = readClaudeOutput(ran.output)
+                if case .success(let a) = answer, let until = a.pastPlanUntil { plan.pause(until: until) }
+                return answer
             } catch let why as ClaudeRefusal {
                 return .failure(why)
             } catch {
@@ -104,6 +110,15 @@
             timer.cancel()
             return (output, clock.stopped)
         }
+    }
+
+    /// Until when nothing is asked, because the last answer was paid for by credits.
+    private final class PlanGuard: @unchecked Sendable {
+        private let lock = NSLock()
+        private var until = Date.distantPast
+
+        func pause(until date: Date) { lock.withLock { until = max(until, date) } }
+        var paused: Bool { lock.withLock { until > Date() } }
     }
 
     /// Whether the time ran out, set on one thread and read on another.

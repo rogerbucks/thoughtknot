@@ -16,6 +16,8 @@
         @Published private(set) var waiting: [ClaudeCall] = []
         /// The person's choice, kept on this Mac. Nil until they have made one.
         @Published private(set) var allowed: Bool?
+        /// Set when an answer was paid for by usage credits, until the person has read it: when the plan's limit resets.
+        @Published var pastPlanUntil: Date?
 
         init(bridge: StoreBridge) {
             self.bridge = bridge
@@ -47,8 +49,11 @@
 
         private func send(_ call: ClaudeCall) {
             let bridge = self.bridge
-            program.ask(call.ask) { answer in
-                Task { @MainActor in bridge.answer(call, answer) }
+            program.ask(call.ask) { [weak self] answer in
+                Task { @MainActor in
+                    bridge.answer(call, answer)
+                    if case .success(let a) = answer, let until = a.pastPlanUntil { self?.pastPlanUntil = until }
+                }
             }
         }
     }
@@ -67,9 +72,26 @@
             } message: {
                 Text(
                     "What you ask, and the notes that go with it, are sent to Claude through Claude Code on this Mac. "
-                        + "It uses your Claude plan and never a paid key. You can turn this off in the ThoughtKnot menu."
-                )
+                        + "It uses your Claude plan and never a paid key.\n\n"
+                        + "If usage credits are on in your Claude account, the app stops when your plan's limit is "
+                        + "reached. A request that crosses the limit midway may still cost credits. To rule that out, "
+                        + "turn usage credits off at claude.ai/settings/usage.\n\n"
+                        + "You can turn this off in the ThoughtKnot menu.")
             }
+            // a view of its own: one view shows one alert
+            .background(
+                Color.clear.alert(
+                    "That answer went past your plan",
+                    isPresented: Binding(
+                        get: { help.pastPlanUntil != nil }, set: { if !$0 { help.pastPlanUntil = nil } }),
+                    presenting: help.pastPlanUntil
+                ) { _ in
+                    Button("OK") { help.pastPlanUntil = nil }
+                } message: { until in
+                    Text(
+                        "Usage credits are on in your Claude account, and that request may have cost some. ThoughtKnot "
+                            + "asks nothing more until \(until.formatted(date: .abbreviated, time: .shortened)).")
+                })
         }
     }
 

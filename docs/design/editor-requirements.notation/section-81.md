@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 24 rules and 23 tests, with 48 links. A test shared by two sections is listed
+This section holds 25 rules and 24 tests, with 50 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -85,6 +85,10 @@ research app mac claude is a Requirement with section: "81", slice: 10, level: m
 research app mac claude -> section 81 : part of
 research app mac claude -> test research app mac claude : proved by
 
+research app mac claude plan is a Requirement with section: "81", slice: 10, level: must, rule: "Once the limit of the person's Claude plan is reached, the Mac app must send no request that usage credits would pay for, and it must tell the person when an answer went past the plan (packages/research/spec/64-native-apps.md)."
+research app mac claude plan -> section 81 : part of
+research app mac claude plan -> test research app mac claude plan : proved by
+
 research app history write is a Requirement with section: "81", slice: 10, level: must, rule: "A restore in a native app must keep the copy it replaces as an earlier version unless the history already holds it, must add the planned copies of the file's recycle bin and earlier versions in the same all-or-nothing save as the records, must never write over a copy the store holds, and must say on its screen how many copies it adds and how many it leaves out (packages/research/spec/64-native-apps.md)."
 research app history write -> section 81 : part of
 research app history write -> test research app history write : proved by
@@ -126,6 +130,7 @@ test research app mac app is a Test with proves: "the app is put together whole 
 test research app ios app is a Test with proves: "the project names only objects and files that are there, has the id of the Mac app and no key, its scheme builds its target, the page is packed whole or not at all, and the Mac job builds it unsigned", file: "test/native-ios-app.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift", where: repo, status: written
 test research app history plan is a Test with proves: "the page and the Swift core plan the copies of every shared restore case alike, with the same counts, the same rows and the same lists left", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app mac claude is a Test with proves: "the Swift core and the browser stand-in give every shared answer about Claude; the request is never among the words of the command; a script in the place of Claude Code gets no key and is asked nothing without a Claude plan; and a mission gets its plan over the bridge in Chrome", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/test/bridge-cases.test.js, packages/research/tests/ (the nativeclaude scenario)", where: repo, status: written
+test research app mac claude plan is a Test with proves: "a report of a reached limit with credits on refuses the request, and one with room left does not; a script in the place of Claude Code is asked nothing once credits would pay, and after an answer that went past the plan", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, where: repo, status: written
 test research app history write is a Test with proves: "a restore keeps the replaced copy and the restored copy as versions and leaves a kept one alone; the copies of a file are added once and never replace a held copy; a place filled since the offer is left; a note kept with the items counts as a note; a list that cannot be read is left whole and said; listeners of the history hear of it", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import screen is a Test with proves: "an offer says every count in plain words and writes nothing; Restore writes exactly what the offer said; an offer made before an edit is refused and a new one works; a file of someone else, a file that is not a backup and a store that cannot be read each stop the offer", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import write is a Test with proves: "every plan of the shared backup cases is written whole on both stores and nothing else changes; a stale plan, a plan built by hand and a save that fails midway write nothing; and listeners hear of an import once", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, packages/research/test/backup-cases.test.js", where: repo, status: written
