@@ -301,9 +301,14 @@ public final class BridgeHost {
 
     /// Writes a planned import into this person's store, and returns what the listeners are told.
     /// Only the app's own control may call this, after the person has seen the plan. No message from a page reaches it.
-    public func write(import plan: ImportPlan) throws -> (result: ImportResult, messages: [Value]) {
-        let result = try writeImport(plan, me: personId, into: store)
-        let changed = Set(result.paths.compactMap { splitPath($0)?.collection })
+    public func write(
+        import plan: ImportPlan, history: HistoryPlan? = nil
+    ) throws -> (result: ImportResult, messages: [Value]) {
+        let result = try writeImport(plan, history: history, me: personId, into: store)
+        var changed = Set(result.paths.compactMap { splitPath($0)?.collection })
+        if result.versionsKept + result.historyAdded > 0 {
+            changed.formUnion(["bin", "versions"].map { "data/users/\(personId)/rb/\($0)" })
+        }
         let messages = watches.keys.sorted().compactMap { n -> Value? in
             let w = watches[n]!
             let collection = w.kind == "doc" ? splitPath(w.path)?.collection : w.path

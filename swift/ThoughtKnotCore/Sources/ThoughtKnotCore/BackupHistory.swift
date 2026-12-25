@@ -17,7 +17,7 @@ let versionsKept = 50.0
 
 /// The bin keeps no copy of these collections, and the history none of those.
 private let notInBin: Set<String> = ["presence", "provenance", "journal"]
-private let notInHistory: Set<String> = ["layout", "presence", "provenance", "journal"]
+let notInHistory: Set<String> = ["layout", "presence", "provenance", "journal"]
 
 private let binFields = ["inBin", "batch", "label", "at", "by", "src", "c", "rid", "home", "topic", "topicName"]
 private let versionFields = ["ver", "key", "c", "rid", "topic", "rev", "at", "by", "src", "act", "fields", "restore"]

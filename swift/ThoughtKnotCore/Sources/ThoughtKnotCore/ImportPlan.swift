@@ -110,6 +110,85 @@ public struct ImportResult: Equatable, Sendable {
     /// Records of the shared store that were left out. A native app has no shared store, and never files a shared
     /// record among the person's own.
     public let leftShared: Int
+    /// Earlier versions the restore kept of its own accord: the copy each record had before, and the restored one.
+    public let versionsKept: Int
+    /// Copies of the file's recycle bin and earlier versions that were added.
+    public let historyAdded: Int
+}
+
+/// Fields whose change alone is not worth a line in a version's list of changes.
+private let quietFields: Set<String> = [
+    "x", "y", "w", "h", "z", "updatedAt", "rev", "_home", "id", "restoredAt",
+]
+
+/// A value the page counts as nothing: no value, empty text, false, an empty list or an empty object.
+private func isEmptyValue(_ v: Value?) -> Bool {
+    switch v {
+    case nil, .null?, .bool(false)?: return true
+    case .string(let s)?: return s.isEmpty
+    case .array(let a)?: return a.isEmpty
+    case .object(let o)?: return o.isEmpty
+    default: return false
+    }
+}
+
+/// The fields that differ between two copies of a record, in order of name.
+func changedFields(_ before: Record?, _ after: Record) -> [String] {
+    Set((before ?? [:]).keys).union(after.keys).filter { key in
+        if quietFields.contains(key) { return false }
+        let a = before?[key]
+        let b = after[key]
+        return isEmptyValue(a) ? !isEmptyValue(b) : a != b
+    }.sorted()
+}
+
+/// The versions a restore keeps of one record: the copy it replaces, unless that is already kept, and the restored
+/// copy. The page keeps the same two through its history of versions when it restores.
+private func ownVersions(
+    of step: ImportStep, before: Record?, me: String, store: RecordStore
+) throws -> [(path: String, record: Record)] {
+    let c = step.collection == "items" && isNoteAmongItems(step.data) ? "boardels" : step.collection
+    guard !notInHistory.contains(c) else { return [] }
+    let key = "\(c)~\(step.id)"
+    var topic = step.data["topic"]?.string ?? ""
+    if topic.isEmpty && c == "topics" { topic = step.id }
+    let base: Record = [
+        "ver": .bool(true), "key": .string(key), "c": .string(c), "rid": .string(step.id), "topic": .string(topic),
+    ]
+    let place = { (rev: Double) -> String? in
+        let slot = jsNumberText(rev.truncatingRemainder(dividingBy: versionsKept))
+        let id = "\(key)~\(slot)"
+        return isRecordId(.string(id)) ? "data/users/\(me)/rb/versions/\(id)" : nil
+    }
+    let clean = { (r: Record) -> Value in .object(r.filter { $0.key != "_home" && $0.key != "id" }) }
+    var out: [(path: String, record: Record)] = []
+    if let before {
+        let rev = numberOrZero(before["rev"])
+        if let path = place(rev), try store.record(at: path)?["rev"] != .number(rev) {
+            var row = base
+            row["rev"] = .number(rev)
+            row["at"] = before["updatedAt"].flatMap { $0.counts ? $0 : nil } ?? step.data["updatedAt"] ?? .number(0)
+            row["by"] = .string("")
+            row["src"] = .string("")
+            row["act"] = .string("Earlier version")
+            row["fields"] = .array([])
+            row["data"] = clean(before)
+            out.append((path, row))
+        }
+    }
+    let rev = numberOrZero(step.data["rev"])
+    if let path = place(rev) {
+        var row = base
+        row["rev"] = .number(rev)
+        row["at"] = step.data["updatedAt"] ?? .number(0)
+        row["by"] = .string(me)
+        row["src"] = .string("restore")
+        row["act"] = .string("restore from a backup file")
+        row["fields"] = .array(changedFields(before, step.data).map { .string($0) })
+        row["data"] = clean(step.data)
+        out.append((path, row))
+    }
+    return out
 }
 
 /// Writes a planned import into a store: every record of the plan, or none.
@@ -124,11 +203,15 @@ public struct ImportResult: Equatable, Sendable {
 ///   - plan: the plan, as `planImport` made it.
 ///   - me: the id of the person the store belongs to.
 ///   - store: the store to write into.
-public func writeImport(_ plan: ImportPlan, me: String, into store: RecordStore) throws -> ImportResult {
+///   - history: the copies of the file's recycle bin and earlier versions to add, as `planHistory` chose them.
+public func writeImport(
+    _ plan: ImportPlan, history: HistoryPlan? = nil, me: String, into store: RecordStore
+) throws -> ImportResult {
     guard isRecordId(.string(me)) else { throw Refusal(.schema, "That id cannot name a person.") }
     var records: [(path: String, record: Record)] = []
     var leftShared = 0
     var at: [String: Int] = [:]
+    var kept: [String: [(path: String, record: Record)]] = [:]
     for step in plan.steps {
         guard step.home == "p" else {
             leftShared += 1
@@ -148,6 +231,7 @@ public func writeImport(_ plan: ImportPlan, me: String, into store: RecordStore)
         try checkRecord(
             collection: step.collection, record: .object(whole), partial: step.collection == "provenance",
             source: .restore, stored: current)
+        kept[path] = try ownVersions(of: step, before: current, me: me, store: store)
         // a file may hold one record twice: the later copy is the one kept, as the web app keeps it
         if let earlier = at[path] {
             records[earlier] = (path, step.data)
@@ -156,6 +240,30 @@ public func writeImport(_ plan: ImportPlan, me: String, into store: RecordStore)
             records.append((path, step.data))
         }
     }
+    let restored = records.count
+    var filled = Set(records.map(\.path))
+    var versionsKept = 0
+    for path in records.map(\.path) {
+        for version in kept[path] ?? [] where filled.insert(version.path).inserted {
+            records.append(version)
+            versionsKept += 1
+        }
+    }
+    // The file's own copies are only ever added. A place that was filled since the plan was made is left as it is.
+    var historyAdded = 0
+    for row in history?.rows ?? [] {
+        guard row.home == "p" else {
+            leftShared += 1
+            continue
+        }
+        guard row.set == "bin" || row.set == "versions", isRecordId(.string(row.id)) else { continue }
+        let path = "data/users/\(me)/rb/\(row.set)/\(row.id)"
+        guard try store.record(at: path) == nil, filled.insert(path).inserted else { continue }
+        records.append((path, row.data))
+        historyAdded += 1
+    }
     try store.saveAll(records)
-    return ImportResult(paths: records.map(\.path), leftShared: leftShared)
+    return ImportResult(
+        paths: records.prefix(restored).map(\.path), leftShared: leftShared, versionsKept: versionsKept,
+        historyAdded: historyAdded)
 }
