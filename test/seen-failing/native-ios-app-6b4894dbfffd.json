@@ -1,0 +1,6 @@
+{
+  "file": "test/native-ios-app.test.js",
+  "test": "the iPhone and iPad app of the research app > the app is for iPhone and iPad, has the id of the Mac app, and names one team to sign it",
+  "seen_failing_first": false,
+  "evidence": "An older test, edited to stop reading the retired app's settings file. It still holds one team id in both configurations, which the project already had, so it passes on the old code."
+}

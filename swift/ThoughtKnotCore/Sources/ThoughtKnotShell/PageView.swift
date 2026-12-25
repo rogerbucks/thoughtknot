@@ -197,7 +197,7 @@ public final class BundledApp: ObservableObject {
             failure = "The page is not packed inside this app."
         } else {
             do {
-                bridge = try OwnStore.open().bridge
+                bridge = try OwnStore.open().bridge()
             } catch {
                 failure = "The store file could not be opened. \(String(describing: error))"
             }
@@ -212,7 +212,7 @@ public final class BundledApp: ObservableObject {
 /// The store an app opens when it starts: the person's own workspace when the device has one, else the sample.
 public enum OwnStore {
     /// The name a new workspace gives its person. The Mac knows the name of who is signed in.
-    private static var deviceName: String {
+    fileprivate static var deviceName: String {
         #if os(macOS)
         let name = NSFullUserName()
         return name.isEmpty ? "Me" : name
@@ -221,22 +221,50 @@ public enum OwnStore {
         #endif
     }
 
+    /// A store that was opened, before any screen is made for it.
+    public struct Opened {
+        public let host: BridgeHost
+        /// True when the store holds the sample, not the person's own workspace.
+        public let sample: Bool
+        /// Where a workspace would be made, when the device has none.
+        let starts: URL?
+
+        /// A store of the sample that starts no workspace: one named on the command line, or one in memory.
+        public init(sample host: BridgeHost) {
+            self.host = host
+            self.sample = true
+            self.starts = nil
+        }
+
+        init(host: BridgeHost, sample: Bool, starts: URL?) {
+            self.host = host
+            self.sample = sample
+            self.starts = starts
+        }
+
+        /// The bridge a web view speaks to, for this store.
+        @MainActor public func bridge() -> StoreBridge {
+            let bridge = StoreBridge(host: host)
+            bridge.starts = starts
+            bridge.startName = OwnStore.deviceName
+            return bridge
+        }
+    }
+
     /// Opens the store. A workspace that is there and cannot be opened is an error: the sample is never shown in
     /// its place, where the person would take their data for lost.
-    public static func open() throws -> (bridge: StoreBridge, sample: Bool) {
+    public static func open() throws -> Opened {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let own = support.appendingPathComponent(Workspace.folderName, isDirectory: true)
         if let open = try Workspace.open(inFolder: own) {
             let host = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
-            return (StoreBridge(host: host), false)
+            return Opened(host: host, sample: false, starts: nil)
         }
         let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
         let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
-        let bridge = StoreBridge(host: BridgeHost(personId: "n1", personName: "Sample Person", store: store))
-        bridge.starts = own
-        bridge.startName = deviceName
-        return (bridge, true)
+        let host = BridgeHost(personId: "n1", personName: "Sample Person", store: store)
+        return Opened(host: host, sample: true, starts: own)
     }
 }
 

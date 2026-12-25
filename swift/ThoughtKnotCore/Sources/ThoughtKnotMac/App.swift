@@ -18,8 +18,7 @@ struct ThoughtKnotMacApp: App {
     /// is, it is the person's own workspace when this Mac has one, else the sample in the app's own folder.
     /// A store that cannot be opened is an error that is shown. The app never falls back to memory or to the
     /// sample, where the person's changes would be lost unseen.
-    private static let opened: Result<(bridge: StoreBridge, sample: Bool), Error> = Result(catching: {
-        () throws -> (bridge: StoreBridge, sample: Bool) in
+    private static let opened: Result<OwnStore.Opened, Error> = Result(catching: { () throws -> OwnStore.Opened in
         let args = CommandLine.arguments
         if args.count < 3 { return try OwnStore.open() }
         let store: RecordStore
@@ -28,10 +27,10 @@ struct ThoughtKnotMacApp: App {
         } else {
             store = MemoryStore.sample(personId: "n1")
         }
-        return (StoreBridge(host: BridgeHost(personId: "n1", personName: "Sample Person", store: store)), true)
+        return OwnStore.Opened(sample: BridgeHost(personId: "n1", personName: "Sample Person", store: store))
     })
 
-    @MainActor private static func makeBridge() -> StoreBridge? { try? opened.get().bridge }
+    @MainActor private static func makeBridge() -> StoreBridge? { try? opened.get().bridge() }
     private static var title: String {
         (try? opened.get().sample) == false ? "ThoughtKnot" : "ThoughtKnot (sample data)"
     }

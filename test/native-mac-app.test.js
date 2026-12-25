@@ -135,7 +135,7 @@ describe('the Mac app of the research app', () => {
     const open = shell.slice(shell.indexOf('public static func open()'));
     assert.ok(open.indexOf('Workspace.open(inFolder: own)') > 0);
     assert.ok(open.indexOf('Workspace.open(inFolder: own)') < open.indexOf('SQLiteStore.sample('));
-    assert.match(open, /bridge\.starts = own/);
+    assert.match(open, /Opened\(host: host, sample: true, starts: own\)/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // on the sample the file is planned as a new workspace, and the sample's own store is not offered a restore
     assert.match(sheet, /if starts != nil \{[^}]*Workspace\.firstOffer\(of: text, now: now\)[^}]*\} else \{/);
@@ -143,7 +143,7 @@ describe('the Mac app of the research app', () => {
     // both apps open their store the one way
     const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
     assert.match(mac, /if args\.count < 3 \{ return try OwnStore\.open\(\) \}/);
-    assert.match(shell, /bridge = try OwnStore\.open\(\)\.bridge/);
+    assert.match(shell, /bridge = try OwnStore\.open\(\)\.bridge\(\)/);
   });
 
   test('the Mac job builds the app unsigned and keeps it as a download', () => {
