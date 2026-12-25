@@ -25,6 +25,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     @Published public var pickingBackup = false
     /// The restore of a backup file that is on screen now, if any.
     @Published var restore: RestoreStage?
+    /// A backup of the store that waits for the person to say where it is saved.
+    @Published var backupMade: BackupExport?
     /// Where the person's own workspace would be made. It is set only while the app shows the sample and the
     /// device has no workspace. Then a backup file starts the workspace and is never restored over the sample.
     public var starts: URL?

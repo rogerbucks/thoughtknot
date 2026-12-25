@@ -85,6 +85,7 @@ struct ThoughtKnotMacApp: App {
             // the app's own control: the page cannot reach a menu
             CommandGroup(after: .importExport) {
                 Button("Restore from a Backup File…") { bridge?.pickingBackup = true }.disabled(bridge == nil)
+                Button("Save a Backup File…") { bridge?.saveBackup() }.disabled(bridge == nil)
             }
             CommandGroup(after: .appSettings) {
                 if let claude { ClaudeSwitch(help: claude) }

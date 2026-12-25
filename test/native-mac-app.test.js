@@ -192,4 +192,20 @@ describe('the Mac app of the research app', () => {
     // and the bridge the page speaks through has no word for it
     assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /import|restore|backup/i);
   });
+
+  // test_research_app_backup_export proves research_app_backup_export.
+  test('the Mac app saves a backup from its own File menu, and the core makes the file', () => {
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(mac, /Button\("Save a Backup File…"\) \{ bridge\?\.saveBackup\(\) \}/);
+    const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
+    // the shell only asks the core for the file and shows what the core says it holds
+    assert.match(sheet, /backupMade = try host\.backup\(createdAt: /);
+    assert.match(sheet, /case \.success: bridge\.restore = \.saved\(made\?\.line \?\? ""\)/);
+    // the page has no message that makes a backup
+    assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /saveBackup|backupMade/);
+    const core = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotCore/BackupExport.swift');
+    assert.match(core, /for collection in restoredCollections \{/);
+    assert.match(core, /let bin = try rows\("bin"\)/);
+    assert.match(core, /let versions = try rows\("versions"\)/);
+  });
 });
