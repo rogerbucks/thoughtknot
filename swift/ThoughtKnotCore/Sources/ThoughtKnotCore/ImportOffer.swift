@@ -23,9 +23,11 @@ public struct ImportOffer: Equatable, Sendable {
     public let versionRows: Int
     /// The copies of those two lists that a restore would add. It only adds: no copy the store holds is replaced.
     public let history: HistoryPlan
+    /// The pictures and files a restore would add. It only adds: no kept file is written over.
+    public var files = KeptFilePlan.none
 
     /// True when pressing Restore would write nothing.
-    public var nothingToRestore: Bool { add + change + history.rows.count == 0 }
+    public var nothingToRestore: Bool { add + change + history.rows.count + files.add.count == 0 }
 
     /// The plan in plain words, one line for each count that is not zero. Counts that mean something is left
     /// out are always said, so the plan never looks complete when it is not.
@@ -35,6 +37,10 @@ public struct ImportOffer: Equatable, Sendable {
         if add > 0 { out.append("\(records(add)) will be added.") }
         if change > 0 { out.append("\(records(change)) will replace the copy stored here.") }
         if same > 0 { out.append("\(records(same)) \(same == 1 ? "is" : "are") already here, unchanged.") }
+        func kept(_ n: Int) -> String { n == 1 ? "1 picture or file" : "\(n) pictures and files" }
+        if !files.add.isEmpty { out.append("\(kept(files.add.count)) will be added.") }
+        if files.here > 0 { out.append("\(kept(files.here)) \(files.here == 1 ? "is" : "are") already here.") }
+        if files.bad > 0 { out.append("\(kept(files.bad)) failed the checks and will be left out.") }
         if nothingToRestore { out.append("There is nothing to restore.") }
         if bad > 0 { out.append("\(records(bad)) failed the checks and will be left out.") }
         if leftShared > 0 { out.append("\(records(leftShared)) from the shared store will be left out.") }
@@ -89,11 +95,13 @@ extension BridgeHost {
         let history = try planHistory(of: backup, steps: own, now: now)
         let add = own.filter { !$0.replaces }.count
         let change = own.count - add
-        return ImportOffer(
+        var offer = ImportOffer(
             plan: ImportPlan(steps: own, add: add, change: change, same: whole.same, bad: whole.bad),
             createdAt: backup.createdAt, add: add, change: change, same: whole.same, bad: whole.bad,
             leftShared: whole.steps.count - own.count,
             binRows: backup.binRows, versionRows: backup.versionRows, history: history)
+        offer.files = try planKeptFiles(of: backup)
+        return offer
     }
 
     /// Plans the copies of the file's recycle bin and earlier versions against this person's store.
@@ -135,6 +143,8 @@ extension BridgeHost {
     /// Writes what an offer said, when the person presses Restore: the records, and the copies of the file's
     /// recycle bin and earlier versions. Only the app's own control may call this.
     public func write(restore offer: ImportOffer) throws -> (result: ImportResult, messages: [Value]) {
-        try write(import: offer.plan, history: offer.history)
+        // the files first: they are only added, so a restore of the records that then fails has lost nothing
+        try write(files: offer.files)
+        return try write(import: offer.plan, history: offer.history)
     }
 }

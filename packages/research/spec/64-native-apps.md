@@ -468,8 +468,14 @@ Store use. The owner chose it and made the update key.
 - **Must: a kept file is never run as a page.** It comes back sandboxed, under a kind the app knows or as plain bytes.
 - **Must: the window shows the app's own page and no other.** A link to the web opens in the person's browser. So no
   other page is ever in the frame the bridge answers, and a message from one would not be answered.
-- A backup file does not hold kept pictures and files yet. The sheet says how many it leaves out.
-- Still to do: kept files in a backup, and a way to remove one that no note shows.
+- **Must: a backup file holds the kept pictures and files.** They go in after the records, in the order of their
+  ids, for as long as the file stays within its limit. The records always go in whole.
+- A picture or file that does not fit is left out, and the sheet says how many were.
+- **Must: a restore puts back the files the store does not keep, and never writes over one it does.** The plan
+  says how many are added, how many are already here and how many failed the checks.
+- A row is kept only when the app could have written it. The count of bytes is taken from the bytes.
+- The files are written before the records. They are only added, so a restore that then fails has lost nothing.
+- Still to do: a way to remove a kept file that no note shows, and a backup in parts for a very large workspace.
 
 ### The restore screen
 

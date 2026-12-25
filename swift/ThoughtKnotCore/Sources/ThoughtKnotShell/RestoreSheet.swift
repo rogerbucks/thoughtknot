@@ -102,7 +102,10 @@ extension StoreBridge {
                 send(String(decoding: data, as: UTF8.self))
             }
             let n = done.result.paths.count
-            restore = .done(n == 1 ? "1 record was restored." : "\(n) records were restored.")
+            let records = n == 1 ? "1 record was restored." : "\(n) records were restored."
+            let f = offer.files.add.count
+            let files = f == 0 ? "" : f == 1 ? " 1 picture or file was added." : " \(f) pictures and files were added."
+            restore = .done(records + files)
         } catch {
             restore = .failed(words(for: error))
         }

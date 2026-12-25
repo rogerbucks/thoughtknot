@@ -14,6 +14,8 @@ public struct BackupExport: Equatable, Sendable {
     public private(set) var isSealed = false
     /// How many pictures and files the store keeps that are not in this file.
     public fileprivate(set) var filesLeftOut = 0
+    /// How many pictures and files are in this file.
+    public fileprivate(set) var files = 0
 
     /// What was saved, in words for the person.
     public var line: String {
@@ -21,9 +23,10 @@ public struct BackupExport: Equatable, Sendable {
         let b = binRows == 1 ? "1 deleted record" : "\(binRows) deleted records"
         let v = versionRows == 1 ? "1 earlier version" : "\(versionRows) earlier versions"
         var whole = "The backup holds \(r), \(b) and \(v)."
+        if files > 0 { whole += files == 1 ? " It holds 1 picture or file." : " It holds \(files) pictures and files." }
         if filesLeftOut > 0 {
             let f = filesLeftOut == 1 ? "1 picture or file is" : "\(filesLeftOut) pictures and files are"
-            whole += " \(f) kept on this device only, and not in this file."
+            whole += " \(f) too big to fit, kept on this device only, and not in this file."
         }
         return isSealed ? whole + " It is encrypted, and opens only with your key or your recovery key." : whole
     }
@@ -35,6 +38,7 @@ public struct BackupExport: Equatable, Sendable {
             versionRows: versionRows)
         out.isSealed = true
         out.filesLeftOut = filesLeftOut
+        out.files = files
         return out
     }
 }
@@ -65,20 +69,39 @@ extension BridgeHost {
         }
         let bin = try rows("bin")
         let versions = try rows("versions")
-        let file: Record = [
+        var file: Record = [
             "format": .string("thoughtknot-backup"), "version": .number(1), "user": .string(personId),
             "createdAt": .string(createdAt), "count": .number(Double(count)), "collections": .object(collections),
             "bin": .array(bin), "versions": .array(versions),
         ]
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
-        let text = String(decoding: try encoder.encode(Value.object(file)), as: UTF8.self)
-        if text.utf16.count > backupLimit {
+        let records = String(decoding: try encoder.encode(Value.object(file)), as: UTF8.self)
+        if records.utf16.count > backupLimit {
             throw Refusal(.schema, "This workspace is too big for one backup file.")
+        }
+        // the pictures and files go in, in the order of their ids, for as long as the file stays within its limit.
+        // The records always go in whole: a file that does not fit is counted and said, never a record
+        var room = backupLimit - records.utf16.count
+        var held: [Value] = []
+        let kept = try keptFileRows()
+        for file in kept where file.size <= room {
+            held.append(file.row)
+            room -= file.size
+        }
+        var text = records
+        if !held.isEmpty {
+            file["files"] = .array(held)
+            text = String(decoding: try encoder.encode(Value.object(file)), as: UTF8.self)
+            if text.utf16.count > backupLimit {
+                text = records
+                held = []
+            }
         }
         var made = BackupExport(text: text, records: count, binRows: bin.count, versionRows: versions.count)
         // a picture or file is not in the file yet, and the person is told how many are not
-        made.filesLeftOut = try keptFiles()
+        made.filesLeftOut = kept.count - held.count
+        made.files = held.count
         return made
     }
 }
