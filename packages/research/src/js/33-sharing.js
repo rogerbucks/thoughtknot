@@ -42,7 +42,7 @@ function mirrorStub(c,id,f){if(c!=='topics'||!f||!f.name)return;var st=(SH.s.top
  counts them. Past the budget, or when the store refuses one, the data is read once instead. So it is still
  complete, and the collection is marked not live (SH.still) until the page is reloaded. fell() tells the caller,
  so it can try a live listener again later. */
-var SUB_MAX=56;SH.subs=0;SH.still={};
+var SUB_MAX=57;SH.subs=0;SH.still={};
 function watch(ref,label,next,fail,fell){
  function once(){if(fell)fell();return ref.get().then(function(snap){SH.still[label]=1;next(snap);render()},function(e){if(fail)fail(e)})}
  if(SH.subs>=SUB_MAX){once();return function(){}}
@@ -74,13 +74,15 @@ SH.wait=[];function whenReady(fn){if(SH.ready)fn();else SH.wait.push(fn)}
 function takeP(k,snap,done){var was=S[k];SH.p[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'p'})});mergeStores(k);raceLook(k);
  if(!S.loaded[k]){S.loaded[k]=1;done(k)}else if(echoOnly(k,was))return;render()}
 function takeS(k,snap){SH.s[k]=snap.docs.map(function(d){return Object.assign({},d.data()||{},{id:d.id,_home:'s'})});mergeStores(k);raceLook(k);render()}
+/* collections that are never in the shared store, so nothing there is followed for them */
+var OWN_ONLY={};
 /* The app-wide shared area is read by the owner and the app's Editors only (spec/37). Every shared record belongs
  to a shared workspace or its stub, so the other shared collections are followed only once one exists. */
 function watchShared(db){
  var on=false;
  watch(db.collection(sPath('topics')),'shared workspaces',function(snap){takeS('topics',snap);
   if(on||!snap.docs.length)return;on=true;
-  Object.keys(COLL).forEach(function(k){if(k!=='topics')watch(db.collection(sPath(COLL[k])),'shared '+COLL[k],function(sn){takeS(k,sn)})})});
+  Object.keys(COLL).forEach(function(k){if(k==='topics')return;if(OWN_ONLY[COLL[k]]){SH.s[k]=SH.s[k]||[];return}watch(db.collection(sPath(COLL[k])),'shared '+COLL[k],function(sn){takeS(k,sn)})})});
 }
 /* data saved before private storage: read once for the owner's offer to move it, and again after a move */
 function readLegacy(){if(!SH.owner||!SH.raw)return Promise.resolve();

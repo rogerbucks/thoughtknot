@@ -40,6 +40,7 @@ what Claude may write.
 | feeds | Data sources the app pulls in: Obsidian, web or a connector |
 | provenance | Each record's change log until a person signs it off: who, when, sources, before and after; written by the app only |
 | highlights | Words kept from a document in the reader: source, page, quote, note and the claim made from them |
+| missions | Missions (name, goal, parts) and their questions (choices, state, answer). Only the person changes them; never write one |
 
 Every record carries `topic` (the workspace id), `createdAt` and `updatedAt`, both in epoch milliseconds.
 

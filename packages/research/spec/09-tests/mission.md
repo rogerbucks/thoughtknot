@@ -1,0 +1,8 @@
+- A mission, its parts and questions are made by hand, and a question's choices keep their explanation.
+- Zoom works by button and by key, and keeps the question in view.
+- An answer or a park opens the next open question; with none left, the whole picture says so.
+- Undo takes the answer back and returns to its question. An empty answer is refused.
+- Asking Claude sends the question and its choices, gives no tools and changes nothing.
+- Claude cannot save a mission, and a mission is not in what is shared.
+- Deleting a question or a whole mission has Undo. Home names the mission and opens it.
+- On a phone nothing scrolls sideways, and every control is at least 44 pixels high.
