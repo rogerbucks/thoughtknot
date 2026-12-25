@@ -346,4 +346,43 @@ describe('the Mac app of the research app', () => {
     // the bridge script still runs in the page's own frame alone
     assert.match(page, /injectionTime: \.atDocumentStart, forMainFrameOnly: true/);
   });
+
+  // test_research_app_workspace_key_screens proves research_app_workspace_key.
+  test('a workspace gets, locks and opens its own key from the app alone, and the page says a workspace is locked', () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/WorkspaceKeys.swift');
+    // the key is kept before anything is sealed, and is forgotten again when the sealing fails
+    assert.match(
+      shell,
+      /try WorkspaceKey\.keep\(key, for: row\.id\)\s+do \{\s+let sealed = try host\.locks\.add\(key: try AESCipher\(key: key\), to: row\.id\)/,
+    );
+    assert.match(shell, /\} catch \{\s+WorkspaceKey\.forget\(row\.id\)/);
+    // the device checks who is there before a kept key is used or shown
+    assert.match(
+      shell,
+      /guard await personIsThere\(reason: "unlock the workspace \\\(row\.name\)"\) else \{\s+self\.list\("\\\(row\.name\) stays locked\."\)\s+return/,
+    );
+    assert.match(
+      shell,
+      /guard await personIsThere\(reason: "show the recovery key of \\\(row\.name\)"\) else \{ return \}/,
+    );
+    assert.match(shell, /context\.evaluatePolicy\(\.deviceOwnerAuthentication, localizedReason: reason\)/);
+    // a typed recovery key is kept only once it has opened the workspace
+    assert.match(
+      shell,
+      /try host\.locks\.unlock\(row\.id, with: try AESCipher\(key: key\)\)\s+try WorkspaceKey\.keep\(key, for: row\.id\)/,
+    );
+    // after a lock or an unlock every listener of the page is told again
+    assert.match(shell, /func lockPressed\(_ row: WorkspaceKeyRow\) \{\s+host\.locks\.lock\(row\.id\)\s+retell\(\)/);
+    assert.match(shell, /public func lockAllPressed\(\) \{\s+host\.locks\.lockAll\(\)\s+retell\(\)/);
+    const app = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(app, /Button\("Workspace Keys…"\) \{ bridge\?\.keysPressed\(\) \}/);
+    assert.match(app, /Button\("Lock All Workspaces"\) \{ bridge\?\.lockAllPressed\(\) \}/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /\.keysWorkspaces\(bridge\)/);
+    // no message from the page reaches a key: the bridge's routes name none of these
+    const host = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotCore/BridgeHost.swift');
+    assert.doesNotMatch(host, /case "(lock|unlock|key|keys)"/);
+    const draw = read('../packages/research/src/js/90-shell.js');
+    assert.match(draw, /if\(T&&T\.locked\)notes\.push\('This workspace is locked\./);
+  });
 });

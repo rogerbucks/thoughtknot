@@ -477,6 +477,37 @@ Store use. The owner chose it and made the update key.
 - The files are written before the records. They are only added, so a restore that then fails has lost nothing.
 - Still to do: a way to remove a kept file that no note shows, and a backup in parts for a very large workspace.
 
+### A key for one workspace
+
+- **Must: a workspace may have a key of its own.** Its records are sealed with that key before they reach the store.
+- That is on top of the key of the whole store. The ciphers are Apple's own, as for the store.
+- The key seals every kind of record a backup holds, the recycle bin and the earlier versions.
+- It does not seal the workspace's own record, nor a deleted or earlier copy of that record.
+- **Must: a locked workspace shows its name and nothing else.** Its key is not in memory while it is locked.
+- No record of a locked workspace is read, changed, added or removed, by a page or by the app.
+- A locked workspace is not removed: its records would stay behind without a name.
+- The page is told a workspace is locked, and says so. That word is never kept with the workspace.
+- **Must: only the app's own screens give, lock and open a key.** No message from a page reaches one.
+- The list of keyed workspaces is kept outside the person's own data, where a page cannot write.
+- A page cannot keep a record shaped like a sealed one.
+- Giving a key seals all the workspace's records or none. Each is opened again and compared first.
+### The screens of a workspace's key
+
+- The key is kept in the Keychain under the workspace's id, and is shown once as a recovery key.
+- The device checks who is there before a kept key opens a workspace or is shown: Touch ID or the password.
+- A device that keeps no key for a workspace asks for its recovery key. A key that fits is then kept.
+- Every keyed workspace starts locked when the app opens. "Lock All Workspaces" is in the File menu.
+- The copies kept before a new version are removed when a key is given, and a new one is kept.
+### A keyed workspace in a backup
+
+- **Must: a backup holds a keyed workspace's records as the store keeps them, sealed, locked or not.** So the
+  file never holds them under another key, and a locked workspace is never left out.
+- A restore adds each sealed record the store does not keep, still sealed. It never writes over one.
+- A sealed record of a workspace that has another key here is left out, and the plan says how many.
+- Not sealed by a workspace's key yet: pictures and files kept on the device, and what other workspaces say of it.
+- Still to do: locking by itself after a while, hiding a locked workspace's name, and the same screens on iPhone.
+- Never run on a Mac yet: the Keychain, the check of who is there, and the sheet.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.

@@ -77,6 +77,17 @@ public enum Workspace {
         return OpenWorkspace(person: person, store: store)
     }
 
+    /// Removes every copy kept before a new version, and keeps one of the store as it is now.
+    ///
+    /// The app calls this after a workspace is given a key of its own. An older copy holds that workspace's
+    /// records without that key.
+    public static func renewCopies(of store: SQLiteStore, inFolder folder: URL, build: String?) throws {
+        let copies = folder.appendingPathComponent(copiesFolder)
+        if FileManager.default.fileExists(atPath: copies.path) { try FileManager.default.removeItem(at: copies) }
+        try store.run("PRAGMA wal_checkpoint(TRUNCATE)")
+        if let build { try keepCopy(of: folder.appendingPathComponent(storeFile), inFolder: folder, build: build) }
+    }
+
     /// Copies the store file as it stands into `copies/<build>`, unless that build already has its copy.
     /// A copy that cannot be made is an error: the new build then opens nothing, and the store is as it was.
     static func keepCopy(of file: URL, inFolder folder: URL, build: String) throws {
