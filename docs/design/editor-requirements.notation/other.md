@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 48 in all, with 12 links.
+These are the things no section holds: 49 in all, with 12 links.
 
 ```text
 // graph: spec · format 2
@@ -121,4 +121,6 @@ q 46 obsidian first is a Question with num: Q-46, slice: 10, text: "With graphs 
 q 47 lenses screen is a Question with num: Q-47, slice: 10, text: "What is a lens to the person, and what is the first slice of a screen for lenses?", answer: "A lens is a way of looking at information: a saved question over the whole vault and a view of its answer. The first slice is a full-screen Lenses view in Obsidian with a Now lens as its home, filter chips, a list and a board, a status changed on a card and lenses saved as notes. The fisheye and its kin are renamed bends with it. Graph-block items, AI and other views come later.", answered: "2026-12-08"
 
 q 48 gate notes only is a Question with num: Q-48, slice: 10, text: "The classification guard refused ordinary calls that only named the word, such as JSON written to a temporary folder. Should it judge only what may change a note?", answer: "Yes. It judges only a file that may be a note: a .md file, a file whose front matter holds a classification, a gate settings file, or a file with another hard link. Bash that names the word keeps the strict rule unless it is plainly bound for other files. A real change to a note is still refused.", answered: "2026-12-09"
+
+q 49 old editors is a Question with num: Q-49, slice: 10, text: What happens to the old editors now that the Mac and iPhone apps replace them?, answer: "They are removed: the Obsidian plugin, the VS Code extension, the Claude Code editor, the Cowork skill, sync, web and sharing, the old desktop and phone app, and the drawing screens they shared. Their rules and tests go too, by one closed list (old_editors_retired). The core stays.", answered: "2026-12-25"
 ```

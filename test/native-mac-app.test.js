@@ -108,6 +108,44 @@ describe('the Mac app of the research app', () => {
     );
   });
 
+  test('the app is named ThoughtKnot on the Mac and the iPhone, with one id for both', () => {
+    // Roger chose both on 25 Dec 2026. The old editor app is retired, so the new app takes its name.
+    assert.equal(APP_NAME, 'ThoughtKnot');
+    assert.equal(APP_ID, 'app.thoughtknot');
+    const project = read('../swift/ThoughtKnotApp/ThoughtKnotApp.xcodeproj/project.pbxproj');
+    assert.deepEqual(
+      [...new Set(project.match(/PRODUCT_BUNDLE_IDENTIFIER = [^;]+/g))],
+      [`PRODUCT_BUNDLE_IDENTIFIER = ${APP_ID}`],
+    );
+    assert.deepEqual(
+      [...new Set(project.match(/CFBundleDisplayName = [^;]+/g))],
+      [`CFBundleDisplayName = ${APP_NAME}`],
+    );
+    // the sample data folder keeps its first name, so a note confirmed in an earlier build is still there
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(shell, /"ThoughtKnot Research \(sample data\)"/);
+    // the app carries an icon of its own, and reads nothing from the retired editor app
+    assert.ok(existsSync(new URL('../swift/icons/ThoughtKnot.icns', import.meta.url)));
+    assert.doesNotMatch(read('../scripts/native-mac-app.mjs'), /packages\/app\//);
+  });
+
+  // test_research_app_own_workspace proves research_app_own_workspace. The Swift tests hold the workspace itself.
+  test('an app opens the workspace before the sample, and a backup on the sample starts a workspace', () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    const open = shell.slice(shell.indexOf('public static func open()'));
+    assert.ok(open.indexOf('Workspace.open(inFolder: own)') > 0);
+    assert.ok(open.indexOf('Workspace.open(inFolder: own)') < open.indexOf('SQLiteStore.sample('));
+    assert.match(open, /Opened\(host: host, sample: true, starts: own\)/);
+    const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
+    // on the sample the file is planned as a new workspace, and the sample's own store is not offered a restore
+    assert.match(sheet, /if starts != nil \{[^}]*Workspace\.firstOffer\(of: text, now: now\)[^}]*\} else \{/);
+    assert.match(sheet, /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now\)/);
+    // both apps open their store the one way
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(mac, /if args\.count < 3 \{ return try OwnStore\.open\(\) \}/);
+    assert.match(shell, /bridge = try OwnStore\.open\(\)\.bridge\(\)/);
+  });
+
   test('the Mac job builds the app unsigned and keeps it as a download', () => {
     const ci = read('../.github/workflows/ci.yml');
     const swift = ci.slice(ci.indexOf('\n  swift:'), ci.indexOf('\n  examples:'));

@@ -16,6 +16,8 @@ every copy of the app must keep them.
 - **A save made from an older copy:** `mergeStale`. Edits to different fields are both kept. A field both sides
   changed differently is refused and named, and a Confirm never lands on a newer copy with other content.
 - **Refusals:** `Refusal` has the web page's kind (`schema`, `trust` or `stale`) and its words.
+## Backup files and the workspace
+
 - **A backup file:** `readBackup` checks a file's shape, and `planImport` says what importing it would do. A plan
   writes nothing.
 - **The bin and versions of a backup file:** `readHistory` checks the two lists as the web page does.
@@ -23,6 +25,9 @@ every copy of the app must keep them.
   the copy each record had before as an earlier version.
 - **Writing an import:** `writeImport` saves a plan's records, all or none. A plan made before the store changed is
   refused as stale. `BridgeHost.write(import:)` does it for a person's store and tells the listeners.
+- **The person's own workspace:** `Workspace.start(from:name:inFolder:now:)` makes it from a backup file, whole or
+  not at all, and `Workspace.open(inFolder:)` opens it. `OwnStore.open()` in the shell opens it, or the sample when
+  the device has none.
 - **The restore screen:** `BridgeHost.offer(importOf:now:)` reads a file and returns an `ImportOffer`: the plan and
   its counts in plain words. `RestoreSheet` in the shell shows it, and writes only on its own Restore button.
 - **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
@@ -49,7 +54,7 @@ swift run --package-path swift/ThoughtKnotCore ThoughtKnotMac packages/research/
 
 Nothing is saved when the window closes. Add a third path, such as `/tmp/thoughtknot-sample.sqlite`, and the
 made-up data is kept in that store file. 
-On a Mac, `node scripts/native-mac-app.mjs` makes `dist/native/ThoughtKnot Research.app`. It opens with a double
+On a Mac, `node scripts/native-mac-app.mjs` makes `dist/native/ThoughtKnot.app`. It opens with a double
 click, and keeps its made-up data in a store file of its own under Application Support. It has a local signature
 only. Signing with a certificate is not here yet.
 

@@ -1,0 +1,119 @@
+// The person's own workspace on a device: one folder with who it belongs to and the store file.
+// It is apart from the sample, which every app can open before any real data is on the device.
+// A workspace is started once, from the person's own backup file, and belongs to the person that file names.
+import Foundation
+
+/// The person a workspace belongs to.
+public struct Person: Codable, Equatable, Sendable {
+    /// The person's id, the same as in the web app. Their records and their Confirm stamps carry it.
+    public let id: String
+    public let name: String
+
+    public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+    }
+}
+
+/// A workspace that is open: its person and its store.
+public struct OpenWorkspace {
+    public let person: Person
+    public let store: SQLiteStore
+}
+
+public enum Workspace {
+    /// The folder's name, under the app's own Application Support folder.
+    public static let folderName = "ThoughtKnot"
+    static let personFile = "person.json"
+    static let storeFile = "workspace.sqlite"
+
+    /// Who the workspace in `folder` belongs to, or nil when no workspace was started there.
+    /// A file that is there and cannot be read is an error. The app then says so, and opens nothing in its place.
+    public static func person(inFolder folder: URL) throws -> Person? {
+        let file = folder.appendingPathComponent(personFile)
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        guard let data = try? Data(contentsOf: file), let person = try? JSONDecoder().decode(Person.self, from: data),
+            isRecordId(.string(person.id))
+        else {
+            throw StoreFailure(what: "The workspace on this device does not say who it belongs to.")
+        }
+        return person
+    }
+
+    /// Opens the workspace in `folder`, or answers nil when none was started there.
+    public static func open(inFolder folder: URL) throws -> OpenWorkspace? {
+        guard let person = try person(inFolder: folder) else { return nil }
+        let file = folder.appendingPathComponent(storeFile)
+        // the store file is made only when a workspace starts. One that has gone is an error, never a new empty one
+        guard FileManager.default.fileExists(atPath: file.path) else {
+            throw StoreFailure(what: "The workspace's store file is not where it was kept.")
+        }
+        return OpenWorkspace(person: person, store: try SQLiteStore(path: file.path))
+    }
+
+    /// What starting a workspace from a backup file would restore. Nothing is written and no folder is made.
+    ///
+    /// - Returns: the id of the person the file belongs to, and the plan against an empty store.
+    public static func firstOffer(of text: String, now: Double) throws -> (personId: String, offer: ImportOffer) {
+        let id = try owner(of: text)
+        let host = BridgeHost(personId: id, personName: "", store: MemoryStore())
+        return (id, try host.offer(importOf: text, now: now))
+    }
+
+    /// Starts the workspace in `folder` from a backup file: the whole file is restored and kept, or nothing is made.
+    ///
+    /// The workspace is built in a folder beside `folder` and moved into place only after the restore was written.
+    /// A workspace that is already there is never replaced.
+    ///
+    /// - Parameters:
+    ///   - text: the text of the backup file.
+    ///   - name: the person's name, as the app shows it.
+    ///   - folder: where the workspace will be kept. It must not hold a workspace yet.
+    ///   - now: the time, in milliseconds.
+    @discardableResult
+    public static func start(
+        from text: String, name: String, inFolder folder: URL, now: Double
+    ) throws -> ImportResult {
+        let files = FileManager.default
+        if files.fileExists(atPath: folder.path) {
+            throw Refusal(.stale, "This device already has a workspace. Restore the backup into it instead.")
+        }
+        let person = Person(id: try owner(of: text), name: name)
+        let building = folder.deletingLastPathComponent().appendingPathComponent(folder.lastPathComponent + ".starting")
+        // a folder left by a start that was cut short holds nothing that was ever shown as kept
+        try? files.removeItem(at: building)
+        do {
+            try files.createDirectory(at: building, withIntermediateDirectories: true)
+            try JSONEncoder().encode(person).write(to: building.appendingPathComponent(personFile), options: .atomic)
+            let file = building.appendingPathComponent(storeFile).path
+            let result = try writeFirst(text, person: person, at: file, now: now)
+            try files.moveItem(at: building, to: folder)
+            return result
+        } catch {
+            try? files.removeItem(at: building)
+            if error is Refusal || error is StoreFailure { throw error }
+            throw StoreFailure(what: "The workspace could not be made: \(error.localizedDescription)")
+        }
+    }
+
+    /// Writes the restore into a new store file, and closes the file before it answers.
+    private static func writeFirst(
+        _ text: String, person: Person, at path: String, now: Double
+    ) throws -> ImportResult {
+        let store = try SQLiteStore(path: path)
+        let host = BridgeHost(personId: person.id, personName: person.name, store: store)
+        let done = try host.write(restore: try host.offer(importOf: text, now: now))
+        // everything is moved into the one file, so the folder can be moved whole
+        try store.run("PRAGMA wal_checkpoint(TRUNCATE)")
+        return done.result
+    }
+
+    /// The id of the person a backup file belongs to. A file that names nobody cannot start a workspace.
+    static func owner(of text: String) throws -> String {
+        let id = try readBackup(text).user
+        guard isRecordId(.string(id)) else {
+            throw Refusal(.schema, "That backup does not say who it belongs to, so it cannot start a workspace.")
+        }
+        return id
+    }
+}

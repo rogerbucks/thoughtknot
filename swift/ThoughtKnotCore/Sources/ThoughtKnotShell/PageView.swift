@@ -25,6 +25,11 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     @Published public var pickingBackup = false
     /// The restore of a backup file that is on screen now, if any.
     @Published var restore: RestoreStage?
+    /// Where the person's own workspace would be made. It is set only while the app shows the sample and the
+    /// device has no workspace. Then a backup file starts the workspace and is never restored over the sample.
+    public var starts: URL?
+    /// The person's name for a workspace that starts here.
+    public var startName = ""
 
     public init(host: BridgeHost) {
         self.host = host
@@ -37,6 +42,14 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public func press(_ ask: ConfirmAsk, confirm: Bool) {
         for answer in host.press(json: ask.token, confirm: confirm) { send(answer) }
         asks = host.asks
+    }
+
+    /// Hands the page's requests to Claude to the app. Where an app does not call this, the page has no Claude.
+    public func takeClaudeCalls(_ take: @escaping (ClaudeCall) -> Void) { host.claude.onAsk = take }
+
+    /// Brings Claude's answer to the page.
+    public func answer(_ call: ClaudeCall, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) {
+        for message in host.claude.answer(json: call.token, answer) { send(message) }
     }
 
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -184,11 +197,7 @@ public final class BundledApp: ObservableObject {
             failure = "The page is not packed inside this app."
         } else {
             do {
-                let support = try FileManager.default.url(
-                    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-                let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
-                let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
-                bridge = StoreBridge(host: BridgeHost(personId: "n1", personName: "Sample Person", store: store))
+                bridge = try OwnStore.open().bridge()
             } catch {
                 failure = "The store file could not be opened. \(String(describing: error))"
             }
@@ -197,6 +206,65 @@ public final class BundledApp: ObservableObject {
         self.script = script
         self.bridge = bridge
         self.failure = failure
+    }
+}
+
+/// The store an app opens when it starts: the person's own workspace when the device has one, else the sample.
+public enum OwnStore {
+    /// The name a new workspace gives its person. The Mac knows the name of who is signed in.
+    fileprivate static var deviceName: String {
+        #if os(macOS)
+        let name = NSFullUserName()
+        return name.isEmpty ? "Me" : name
+        #else
+        return "Me"
+        #endif
+    }
+
+    /// A store that was opened, before any screen is made for it.
+    public struct Opened {
+        public let host: BridgeHost
+        /// True when the store holds the sample, not the person's own workspace.
+        public let sample: Bool
+        /// Where a workspace would be made, when the device has none.
+        let starts: URL?
+
+        /// A store of the sample that starts no workspace: one named on the command line, or one in memory.
+        public init(sample host: BridgeHost) {
+            self.host = host
+            self.sample = true
+            self.starts = nil
+        }
+
+        init(host: BridgeHost, sample: Bool, starts: URL?) {
+            self.host = host
+            self.sample = sample
+            self.starts = starts
+        }
+
+        /// The bridge a web view speaks to, for this store.
+        @MainActor public func bridge() -> StoreBridge {
+            let bridge = StoreBridge(host: host)
+            bridge.starts = starts
+            bridge.startName = OwnStore.deviceName
+            return bridge
+        }
+    }
+
+    /// Opens the store. A workspace that is there and cannot be opened is an error: the sample is never shown in
+    /// its place, where the person would take their data for lost.
+    public static func open() throws -> Opened {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let own = support.appendingPathComponent(Workspace.folderName, isDirectory: true)
+        if let open = try Workspace.open(inFolder: own) {
+            let host = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
+            return Opened(host: host, sample: false, starts: nil)
+        }
+        let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
+        let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
+        let host = BridgeHost(personId: "n1", personName: "Sample Person", store: store)
+        return Opened(host: host, sample: true, starts: own)
     }
 }
 

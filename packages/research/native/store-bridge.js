@@ -182,6 +182,71 @@
       });
     },
   };
+  /* Claude, where the native app can ask it: the page's request and its pictures go out, and one answer comes back.
+   The answer comes whole, so onText is called once. Functions of the page cannot be offered to Claude here yet. */
+  function picture(blob) {
+    /* no longer than Claude reads well, so a photo stays small enough to send */
+    return createImageBitmap(blob).then(function (b) {
+      var k = Math.min(1, 1568 / Math.max(b.width, b.height)),
+        c = document.createElement('canvas'),
+        g = c.getContext('2d');
+      c.width = Math.max(1, Math.round(b.width * k));
+      c.height = Math.max(1, Math.round(b.height * k));
+      g.fillStyle = '#fff';
+      g.fillRect(0, 0, c.width, c.height);
+      g.drawImage(b, 0, 0, c.width, c.height);
+      return { type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.9).split(',')[1] };
+    });
+  }
+  function claudeWith(limits) {
+    function sample(input, o) {
+      o = o || {};
+      if (o.tools && o.tools.length)
+        return Promise.reject(
+          refusal(
+            'tools_unavailable',
+            'In this app Claude cannot use the tools of the page yet, so this does not work.',
+          ),
+        );
+      var blobs = !o.images ? [] : typeof o.images.length === 'number' ? [].slice.call(o.images) : [o.images];
+      return Promise.all(blobs.map(picture))
+        .catch(function () {
+          throw refusal('image_rejected', 'That picture cannot be sent to Claude.');
+        })
+        .then(function (images) {
+          return ask('ask', {
+            turns: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
+            tier: o.modelTier || 'default',
+            web: !!o.webSearch,
+            images: images,
+          });
+        })
+        .then(function (m) {
+          var r = { text: String(m.text), truncated: m.truncated === true, modelTierApplied: m.tier };
+          if (o.webSearch) r.sources = Array.isArray(m.sources) ? m.sources : [];
+          if (typeof o.onText === 'function') o.onText({ text: r.text, delta: r.text });
+          return r;
+        });
+    }
+    sample.limits = function () {
+      return Promise.resolve(plain(limits));
+    };
+    return sample;
+  }
+  var claude = null;
+  function findClaude() {
+    claude =
+      claude ||
+      ask('claude', {}).then(
+        function (m) {
+          return m.limits ? claudeWith(m.limits) : null;
+        },
+        function () {
+          return null;
+        },
+      );
+    return claude;
+  }
   window.__tkNative = {
     version: VERSION,
     /* the native app calls this with each answer and each change. Anything it cannot place is dropped. */
@@ -206,11 +271,12 @@
       else a[1](refusal(String((m.error && m.error.code) || 'unknown'), String((m.error && m.error.message) || '')));
     },
   };
-  /* what the page asks the runtime for. Only the store and the person are here; the page already copes when the rest
-   is missing, as it does in a plain browser. */
+  /* what the page asks the runtime for. The store and the person are here, and Claude where the app can
+   ask it. The page already copes when the rest is missing, as it does in a plain browser. */
   var parts = { db: db, user: user };
   window.claude = {
     use: function (name) {
+      if (name === 'sample' && out()) return findClaude();
       return Promise.resolve(Object.prototype.hasOwnProperty.call(parts, name) && out() ? parts[name] : null);
     },
   };

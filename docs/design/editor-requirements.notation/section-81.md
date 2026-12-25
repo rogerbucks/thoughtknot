@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 22 rules and 21 tests, with 44 links. A test shared by two sections is listed
+This section holds 24 rules and 23 tests, with 48 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -81,6 +81,10 @@ research app history plan is a Requirement with section: "81", slice: 10, level:
 research app history plan -> section 81 : part of
 research app history plan -> test research app history plan : proved by
 
+research app mac claude is a Requirement with section: "81", slice: 10, level: must, rule: "In the Mac app a request of the page to Claude must go only through Claude Code on the person's own Claude plan, only after they said yes to the app itself, with no tools but a web search the request asks for and never on a key paid for by use; a failure must reach the page as an error in plain words, and an app that cannot ask Claude must say so (packages/research/spec/64-native-apps.md)."
+research app mac claude -> section 81 : part of
+research app mac claude -> test research app mac claude : proved by
+
 research app history write is a Requirement with section: "81", slice: 10, level: must, rule: "A restore in a native app must keep the copy it replaces as an earlier version unless the history already holds it, must add the planned copies of the file's recycle bin and earlier versions in the same all-or-nothing save as the records, must never write over a copy the store holds, and must say on its screen how many copies it adds and how many it leaves out (packages/research/spec/64-native-apps.md)."
 research app history write -> section 81 : part of
 research app history write -> test research app history write : proved by
@@ -92,6 +96,10 @@ research app import screen -> test research app import screen : proved by
 research app import write is a Requirement with section: "81", slice: 10, level: must, rule: "The Swift core must write a planned import into the store on the device as every record or none, must refuse a plan made before the store changed, must check every record again as a restore, and must never file a shared record as the person's own; no message from a page may start an import (packages/research/spec/64-native-apps.md)."
 research app import write -> section 81 : part of
 research app import write -> test research app import write : proved by
+
+research app own workspace is a Requirement with section: "81", slice: 10, level: must, rule: "A native app must keep the person's own workspace apart from the sample: it must open the workspace when the device has one and the sample only when it has none, must start a workspace only from the person's own backup file as the whole restore or nothing, must give it the id of the person the file names, must never replace a workspace that is there, and must show an error in place of the sample or an empty store when the workspace cannot be opened (packages/research/spec/64-native-apps.md)."
+research app own workspace -> section 81 : part of
+research app own workspace -> test research app own workspace : proved by
 
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
@@ -117,9 +125,11 @@ test research app native confirm is a Test with proves: "the Swift core and the 
 test research app mac app is a Test with proves: "the app is put together whole or not at all, its Info.plist names its program and version, the program reads the page from the names the app packs, and the Mac job builds it with no key", file: test/native-mac-app.test.js, where: repo, status: written
 test research app ios app is a Test with proves: "the project names only objects and files that are there, has the id of the Mac app and no key, its scheme builds its target, the page is packed whole or not at all, and the Mac job builds it unsigned", file: "test/native-ios-app.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift", where: repo, status: written
 test research app history plan is a Test with proves: "the page and the Swift core plan the copies of every shared restore case alike, with the same counts, the same rows and the same lists left", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
+test research app mac claude is a Test with proves: "the Swift core and the browser stand-in give every shared answer about Claude; the request is never among the words of the command; a script in the place of Claude Code gets no key and is asked nothing without a Claude plan; and a mission gets its plan over the bridge in Chrome", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ClaudeTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/test/bridge-cases.test.js, packages/research/tests/ (the nativeclaude scenario)", where: repo, status: written
 test research app history write is a Test with proves: "a restore keeps the replaced copy and the restored copy as versions and leaves a kept one alone; the copies of a file are added once and never replace a held copy; a place filled since the offer is left; a note kept with the items counts as a note; a list that cannot be read is left whole and said; listeners of the history hear of it", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import screen is a Test with proves: "an offer says every count in plain words and writes nothing; Restore writes exactly what the offer said; an offer made before an edit is refused and a new one works; a file of someone else, a file that is not a backup and a store that cannot be read each stop the offer", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import write is a Test with proves: "every plan of the shared backup cases is written whole on both stores and nothing else changes; a stale plan, a plan built by hand and a save that fails midway write nothing; and listeners hear of an import once", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, packages/research/test/backup-cases.test.js", where: repo, status: written
+test research app own workspace is a Test with proves: "a device with no workspace says so and makes nothing; an offer to start writes nothing; a workspace starts whole from a backup and belongs to the person the file names; one that is there is never replaced; a file that names nobody starts nothing; a failed start leaves nothing behind; a damaged or half-made workspace is an error and never an empty one; the app is named ThoughtKnot with one id and its own icon", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written

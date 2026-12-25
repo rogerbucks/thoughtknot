@@ -45,11 +45,17 @@ public struct ImportOffer: Equatable, Sendable {
                 history.versions == 1
                     ? "1 earlier version will be added." : "\(history.versions) earlier versions will be added.")
         }
-        // what the file holds of the two lists and the restore does not add is said, with the reason when there is one
-        let leftOut = binRows + versionRows - history.rows.count
-        if !history.left.isEmpty {
-            out.append("The recycle bin or the earlier versions here could not be read, so none of them is added.")
-        } else if leftOut > 0 {
+        // a list of the store that could not be read is named, and nothing of the file's same list is added
+        if history.left.contains("bin") {
+            out.append("The recycle bin here could not be read, so none of the file's deleted records is added.")
+        }
+        if history.left.contains("versions") {
+            out.append("The earlier versions here could not be read, so none of the file's earlier versions is added.")
+        }
+        // what the file holds of a list that was read and the restore does not add is said too
+        let read = (history.left.contains("bin") ? 0 : binRows) + (history.left.contains("versions") ? 0 : versionRows)
+        let leftOut = read - history.rows.count
+        if leftOut > 0 {
             out.append(
                 "\(leftOut) of the file's deleted records and earlier versions \(leftOut == 1 ? "is" : "are") not "
                     + "added: already here, too old, without a record, shared, or refused by the checks.")

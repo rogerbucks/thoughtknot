@@ -57,7 +57,7 @@ instead. It carries each call to the native side as one message, and carries the
 - **Must: an answer nobody asked for is dropped.** So is anything that is not a message.
 - A listener gets the whole list, or the one record, now and again after each change. The page can let go of it.
 - To a native app each message goes as JSON text. An answer may come back as JSON text or as an object.
-- In a native app the person holding the device is the owner. Only the store and the person are bridged so far.
+- In a native app the person holding the device is the owner. The store, the person and Claude are bridged so far.
 
 | Message from the page | The native side answers |
 | --- | --- |
@@ -67,6 +67,8 @@ instead. It carries each call to the native side as one message, and carries the
 | `set`, `update`, `delete`, with a record's path | done, or a refusal |
 | `watch`, with a number, a path and `doc` or `list` | the record or the list, now and after each change |
 | `unwatch`, with that number | nothing |
+| `claude` | what Claude can be asked, or none where the app cannot ask it |
+| `ask`, with the turns, the size of model, whether to search the web, and pictures | Claude's whole answer and the pages it found, or why there is none |
 
 ### A save must follow the stored copy
 
@@ -164,7 +166,7 @@ More rules:
 
 | Route | Where | Used for |
 | --- | --- | --- |
-| A local connector | Mac | Research with web search, review, Ask Claude, anything that proposes records |
+| Claude Code on the owner's plan | Mac | Research with web search, review, Ask Claude, anything that proposes records |
 | Tools on the device | iPhone, iPad, Mac | Dictation, reading handwriting and scanned pages, translation, small tidying jobs |
 | Ask later | iPhone, iPad | A request saved now and run by the Mac when it is next on. The results wait as proposals |
 | The owner's own key | Any device | Research away from the Mac, at once |
@@ -173,6 +175,39 @@ More rules:
   deletes for good.
 - **Must:** content held back from sharing ([19](19-obsidian-sync.md)) is held back on every route.
 - The smallest models are not used for research.
+
+### Claude in the Mac app
+
+The page asks Claude as it does inside Claude. On a Mac the app puts the request to Claude Code, Anthropic's own
+program, on the owner's own sign-in.
+
+```text
+page  ->  bridge  ->  core checks it  ->  the owner said yes  ->  Claude Code  ->  Claude
+page  <-  bridge  <-  one whole answer, or why there is none  <-  Claude Code
+```
+
+- **Must: the owner is asked before the first request,** by the app and not by the page. The answer is kept on that
+  Mac, and a switch in the app's menu changes it.
+- **Must: only a Claude plan is used.** The app asks Claude Code how it is signed in. With a key that is paid for by
+  use, nothing is sent.
+- **Must: the app never reads, keeps or passes on the sign-in.** Claude Code holds it.
+- **Must: Claude gets no tools of the computer.** It cannot read files, run commands or reach a connector. It can
+  search the web only for a request that asks for that, and the page asks the person first, as before.
+- **Must: a request is never among the words of the command,** where other programs could read it.
+- Claude Code starts in an empty folder, with none of the person's settings, and keeps no history of the request.
+- Two requests run at once and the rest wait. Past eight they are refused. One request may take five minutes.
+- A picture is made smaller before it is sent.
+- **Must: a failure reaches the person in words.** With no sign-in, they are told how to sign in.
+- An answer is a proposal, as everywhere. Nothing is saved until the person adds it.
+- An iPhone cannot start another program. There the page is told that Claude is not available, and offers no button.
+
+Still to do:
+
+- The chat with Claude, the watch on a canvas and the check of test questions let Claude use tools of the page. The
+  bridge does not carry those yet, and the page says so.
+- The answer comes whole. It is not shown as it is written.
+- Another person's use of this route needs a new look at Anthropic's terms first.
+- No answer from Claude has come through it on a Mac yet. The tests put a small script in the place of Claude Code.
 
 ## What each device leads with
 
@@ -275,6 +310,25 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - An import with nothing to add and nothing to put back cannot be started.
 - Listeners hear of an import once it is written. No message from a page starts one.
 - It has only ever run on made-up data.
+
+### The person's own workspace
+
+The apps are named ThoughtKnot, with the id `app.thoughtknot` on the Mac and the iPhone (the owner, 25 Dec 2026).
+The older editor app of that name is retired.
+
+- **Must:** the person's own data is kept apart from the sample. It is in a folder named `ThoughtKnot` under the
+  app's own folder. The folder holds one store file and a small file that says who it belongs to.
+- **Must:** an app opens the workspace when the device has one. It opens the sample only when the device has none.
+- **Must:** a workspace starts only from the person's own backup file. The app shows the plan first. Then the whole
+  file is restored and kept, or no workspace is made. It is built beside its place and moved there when it is whole.
+- **Must:** the workspace belongs to the person the file names. The id is the one the web app used, so each
+  Confirm stamp still names its person.
+- **Must:** a workspace that is there is never replaced. A later backup file is restored into it, by the same rules.
+- **Must:** a workspace that cannot be opened is shown as an error. The app shows neither the sample nor an empty
+  store in its place, where the person would take their data for lost.
+- A backup file picked while the sample is shown starts the workspace. It is never restored over the sample.
+- The window shows the sample until the app is opened again. The sample keeps its own folder and is not deleted.
+- On a Mac the person's name is the name of who is signed in. It can be changed later.
 
 ### The restore screen
 
