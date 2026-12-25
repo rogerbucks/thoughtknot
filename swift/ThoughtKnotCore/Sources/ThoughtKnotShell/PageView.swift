@@ -240,6 +240,10 @@ public final class BundledApp: ObservableObject {
     /// Why the page cannot be shown, in words for the person. A store that cannot be opened is shown, never
     /// swapped for memory, where the person's changes would be lost unseen.
     public let failure: String?
+    /// Set when the workspace is encrypted and this device cannot open it. The app then asks for the recovery key.
+    public let locked: StoreLocked?
+    /// True when the store holds the sample, not the person's own workspace.
+    public let sample: Bool
 
     public init(bundle: Bundle = .main) {
         let page = bundle.url(forResource: "index", withExtension: "html", subdirectory: "web")
@@ -247,11 +251,17 @@ public final class BundledApp: ObservableObject {
         let script = scriptFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
         var bridge: StoreBridge?
         var failure: String?
+        var locked: StoreLocked?
+        var sample = true
         if page == nil || script == nil {
             failure = "The page is not packed inside this app."
         } else {
             do {
-                bridge = try OwnStore.open().bridge()
+                let opened = try OwnStore.open()
+                bridge = opened.bridge()
+                sample = opened.sample
+            } catch let why as StoreLocked {
+                locked = why
             } catch {
                 failure = "The store file could not be opened. \(String(describing: error))"
             }
@@ -260,6 +270,8 @@ public final class BundledApp: ObservableObject {
         self.script = script
         self.bridge = bridge
         self.failure = failure
+        self.locked = locked
+        self.sample = sample
     }
 }
 
@@ -357,13 +369,18 @@ public struct BundledPage: View {
     public init() {}
 
     public var body: some View {
-        if let failure = app.failure {
+        if let locked = app.locked {
+            // the sample is never shown in place of a workspace that is there and locked
+            UnlockView(why: locked)
+        } else if let failure = app.failure {
             Text(failure).padding()
         } else if let bridge = app.bridge, let page = app.page, let script = app.script {
             ConfirmingPage(
                 page: PageView(
                     page: page, readAccess: page.deletingLastPathComponent(), bridgeScript: script, bridge: bridge),
-                bridge: bridge)
+                bridge: bridge
+            )
+            .safeAreaInset(edge: .top, spacing: 0) { AppBar(bridge: bridge, sample: app.sample) }
         }
     }
 }

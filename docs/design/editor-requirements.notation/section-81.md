@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 38 rules and 40 tests, with 79 links. A test shared by two sections is listed
+This section holds 39 rules and 41 tests, with 81 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -160,6 +160,10 @@ research app dictation -> test research app dictation : proved by
 research app dictation -> test research app dictation bridge : proved by
 research app dictation -> test research app dictation listener : proved by
 
+research app ios controls is a Requirement with section: "81", slice: 10, level: must, rule: "The iPhone and iPad app must offer the same controls of its own as the Mac app, for restoring and saving a backup, encrypting, the workspaces' keys and locking them, outside the web view and without covering the page; and it must show the unlock screen, never the sample, when the workspace is encrypted and cannot be opened"
+research app ios controls -> section 81 : part of
+research app ios controls -> test research app ios controls : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -206,6 +210,7 @@ test research app workspace key screens is a Test with proves: "the app keeps a 
 test research app dictation is a Test with proves: "the page starts and stops dictation and hears only while it asked; a second start is refused and the app is not asked twice; what was heard before a stop still arrives, then the end; nothing is told after the end; an end with no known reason is an error; and heard words are cut at the limit", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/DictationTests.swift, where: repo, status: written
 test research app dictation bridge is a Test with proves: "the bridge script gives the page dictation only where the app says it can listen, passes on partial and final words and each state, drops a state it does not know, and hands a refused start to the page with its code", file: packages/research/test/bridge-cases.test.js, where: repo, status: written
 test research app dictation listener is a Test with proves: "the listener asks for recognition on the device only, offers nothing where the device cannot or the app does not say why it listens, asks the person first, stops the microphone on a stop and at every end, and keeps words heard before a failure", file: test/native-mac-app.test.js, where: repo, status: written
+test research app ios controls is a Test with proves: "the iPhone app names the same five controls as the Mac's File menu and each calls the same function; the menu is large enough for a finger and sits on a bar that takes its own room; a locked workspace shows the unlock screen; and the project says why the app uses the microphone and recognises speech", file: test/native-ios-app.test.js, where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written

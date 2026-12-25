@@ -175,6 +175,8 @@
 				DEVELOPMENT_TEAM = 498L23FMB2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = ThoughtKnot;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "ThoughtKnot listens only while you record a note or speak your words to it.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "ThoughtKnot turns your speech into words on this device. The sound does not leave it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
@@ -195,6 +197,8 @@
 				DEVELOPMENT_TEAM = 498L23FMB2;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = ThoughtKnot;
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "ThoughtKnot listens only while you record a note or speak your words to it.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "ThoughtKnot turns your speech into words on this device. The sound does not leave it.";
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
