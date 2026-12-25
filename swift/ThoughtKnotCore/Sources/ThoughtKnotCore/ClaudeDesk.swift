@@ -14,12 +14,22 @@ public final class ClaudeDesk {
     public var onAsk: ((ClaudeCall) -> Void)?
     private var open: [Int: (id: Value, tier: String)] = [:]
     private var nextToken = 1
+    /// Functions of the page that are running, by their number.
+    private var running: [Int: (token: Int, done: (Result<String, ClaudeRefusal>) -> Void)] = [:]
+    private var nextRun = 1
 
     /// The answer to a message about Claude, or nil when the message is about something else.
     func handle(_ op: String, _ id: Value?, _ m: Record) -> [Value]? {
-        guard op == "claude" || op == "ask" else { return nil }
+        guard op == "claude" || op == "ask" || op == "tool" else { return nil }
+        if op == "tool" {
+            ran(m)
+            return []
+        }
         guard let id else { return [] }
         if op == "claude" {
+            // a page asks this once, as it starts. What an earlier page asked has nobody left to answer
+            open = [:]
+            for n in running.keys { finish(n, .failure(pageGone)) }
             return [.object(["id": id, "ok": .bool(true), "limits": onAsk == nil ? .null : ClaudeLimits.told])]
         }
         do {
@@ -38,9 +48,43 @@ public final class ClaudeDesk {
         }
     }
 
+    private let pageGone = ClaudeRefusal("cancelled", "The page was closed.")
+
+    /// The answer so far, for a page that shows it as it is written. Returns the messages to send to the page.
+    public func hear(_ token: Int, _ text: String) -> [Value] {
+        guard let asked = open[token] else { return [] }
+        return [.object(["ask": asked.id, "text": .string(text)])]
+    }
+
+    /// Asks the page to run one of its functions for a request. `done` is called once, with what it gave.
+    public func run(
+        _ token: Int, _ name: String, _ input: Value, done: @escaping (Result<String, ClaudeRefusal>) -> Void
+    ) -> [Value] {
+        guard let asked = open[token] else {
+            done(.failure(pageGone))
+            return []
+        }
+        let n = nextRun
+        nextRun += 1
+        running[n] = (token, done)
+        return [.object(["ask": asked.id, "run": .number(Double(n)), "name": .string(name), "input": input])]
+    }
+
+    /// The page says what a function gave.
+    private func ran(_ m: Record) {
+        guard case .number(let d)? = m["run"], let n = Int(exactly: d) else { return }
+        if let text = m["result"]?.string { return finish(n, .success(text)) }
+        finish(n, .failure(ClaudeRefusal("failed", m["error"]?.string ?? "That did not work.")))
+    }
+
+    private func finish(_ n: Int, _ given: Result<String, ClaudeRefusal>) {
+        running.removeValue(forKey: n)?.done(given)
+    }
+
     /// Takes the answer to a request, and returns the messages to send to the page. A request is answered once.
     public func answer(_ token: Int, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) -> [Value] {
         guard let asked = open.removeValue(forKey: token) else { return [] }
+        for (n, r) in running where r.token == token { finish(n, .failure(pageGone)) }
         switch answer {
         case .failure(let why):
             return [refused(asked.id, why)]
@@ -52,13 +96,6 @@ public final class ClaudeDesk {
                     "tier": .string(asked.tier), "sources": .array(sources),
                 ])
             ]
-        }
-    }
-
-    /// The same, as JSON text for a web view.
-    public func answer(json token: Int, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) -> [String] {
-        self.answer(token, answer).compactMap { message in
-            (try? JSONEncoder().encode(message)).map { String(decoding: $0, as: UTF8.self) }
         }
     }
 

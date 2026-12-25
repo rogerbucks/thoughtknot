@@ -2580,7 +2580,10 @@
                 "webSearch": {
                   "maxSearches": 10
                 },
-                "modelTiers": ["quick", "default", "complex"]
+                "modelTiers": ["quick", "default", "complex"],
+                "tools": {
+                  "maxCount": 40
+                }
               }
             }
           ]
@@ -3162,6 +3165,321 @@
               "ok": false,
               "error": {
                 "code": "rate_limited"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an answer is heard as it is written, then comes whole",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Tell me"
+              }
+            ],
+            "live": true
+          },
+          "expect": []
+        },
+        {
+          "hear": "Made",
+          "expect": [
+            {
+              "ask": 3,
+              "text": "Made"
+            }
+          ]
+        },
+        {
+          "hear": "Made up",
+          "expect": [
+            {
+              "ask": 3,
+              "text": "Made up"
+            }
+          ]
+        },
+        {
+          "answer": {
+            "text": "Made up."
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "text": "Made up.",
+              "truncated": false,
+              "tier": "default",
+              "sources": []
+            }
+          ]
+        },
+        {
+          "hear": "Late",
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "Claude runs a function of the page, and the request goes on",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "What is there?"
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_board",
+                "description": "Reads the canvas",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "run": {
+            "name": "get_board",
+            "input": {
+              "part": "all"
+            }
+          },
+          "expect": [
+            {
+              "ask": 3,
+              "run": 1,
+              "name": "get_board",
+              "input": {
+                "part": "all"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "op": "tool",
+            "run": 1,
+            "result": "One note"
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "text": "One note."
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "text": "One note.",
+              "truncated": false,
+              "tier": "default",
+              "sources": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the result of a function nobody asked for is dropped",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "op": "tool",
+            "run": 7,
+            "result": "Planted"
+          },
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a page that starts again hears nothing of an earlier page's request",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Old"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "claude"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "limits": {
+                "maxPromptBytes": 262144,
+                "images": {
+                  "maxCount": 8,
+                  "maxInputBytes": 5000000,
+                  "mediaTypes": ["image/jpeg", "image/png", "image/webp", "image/gif"]
+                },
+                "webSearch": {
+                  "maxSearches": 10
+                },
+                "modelTiers": ["quick", "default", "complex"],
+                "tools": {
+                  "maxCount": 40
+                }
+              }
+            }
+          ]
+        },
+        {
+          "answer": {
+            "text": "Late"
+          },
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "two functions with one name are refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_board",
+                "description": "Reads the canvas",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              },
+              {
+                "name": "get_board",
+                "description": "Reads the canvas",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a function with an unsafe name is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "tools": [
+              {
+                "name": "a b",
+                "description": "Reads the canvas",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "functions and a web search together are refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "tools": [
+              {
+                "name": "get_board",
+                "description": "Reads the canvas",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {}
+                }
+              }
+            ],
+            "web": true
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
               }
             }
           ]

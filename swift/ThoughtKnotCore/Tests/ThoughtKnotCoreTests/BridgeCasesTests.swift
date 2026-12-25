@@ -11,6 +11,10 @@ private struct Step: Decodable {
     let press: Bool?
     /// Claude's answer to the oldest request that waits, or why there is none.
     let answer: Value?
+    /// The oldest request's answer so far.
+    let hear: String?
+    /// A function of the page that Claude wants run for the oldest request.
+    let run: Value?
     let expect: [Value]
 }
 
@@ -104,6 +108,11 @@ final class BridgeCasesTests: XCTestCase {
                     let got: [Value]
                     if let send = s.send {
                         got = h.handle(send)
+                    } else if let text = s.hear {
+                        got = h.claude.hear(calls.first?.token ?? 1, text)
+                    } else if let run = s.run?.object {
+                        let name = try XCTUnwrap(run["name"]?.string)
+                        got = h.claude.run(calls.first?.token ?? 1, name, run["input"] ?? .null) { _ in }
                     } else if let answer = s.answer {
                         // with no request waiting, a number nobody has asked under
                         let token = calls.isEmpty ? 1 : calls.removeFirst().token

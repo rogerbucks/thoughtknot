@@ -9,16 +9,20 @@ public enum ClaudeLimits {
     public static let images = 8
     public static let imageBytes = 5_000_000
     public static let imageTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"]
+    /// Functions of the page that one request may offer to Claude, and how much text one of them may answer with.
+    public static let tools = 40
+    public static let toolBytes = 32_768
     /// Requests that may be open at once. More are refused, so a fault in the page cannot use up the person's plan.
     public static let open = 8
 
-    /// The same, as the page reads them. Tools of the page are not offered yet, so they are not named.
+    /// The same, as the page reads them.
     static let told: Value = .object([
         "maxPromptBytes": .number(Double(promptBytes)),
         "images": .object([
             "maxCount": .number(Double(images)), "maxInputBytes": .number(Double(imageBytes)),
             "mediaTypes": .array(imageTypes.map { .string($0) }),
         ]),
+        "tools": .object(["maxCount": .number(Double(tools))]),
         "webSearch": .object(["maxSearches": .number(10)]),
         "modelTiers": .array(["quick", "default", "complex"].map { .string($0) }),
     ])
@@ -52,11 +56,14 @@ public struct ClaudeAnswer: Equatable, Sendable {
     public let truncated: Bool
     /// The pages a web search found.
     public let sources: [Source]
+    /// Set when the account's usage credits, and not the plan, were paying: when the plan's own limit resets.
+    public let pastPlanUntil: Date?
 
-    public init(text: String, truncated: Bool = false, sources: [Source] = []) {
+    public init(text: String, truncated: Bool = false, sources: [Source] = [], pastPlanUntil: Date? = nil) {
         self.text = text
         self.truncated = truncated
         self.sources = sources
+        self.pastPlanUntil = pastPlanUntil
     }
 }
 
@@ -68,10 +75,21 @@ public struct ClaudeAsk: Equatable, Sendable {
         public let data: String
     }
 
+    /// A function of the page that Claude may call while it works out the answer. It runs in the page.
+    public struct Tool: Equatable, Sendable {
+        public let name: String
+        public let about: String
+        /// What it takes, as a JSON schema.
+        public let schema: Value
+    }
+
     public let prompt: String
     public let tier: String
     public let web: Bool
     public let images: [Image]
+    public let tools: [Tool]
+    /// Whether the page shows the answer as it is written.
+    public let live: Bool
 
     /// Reads a request from a message. It throws a `ClaudeRefusal` for one that is not whole.
     public init(message m: Record) throws {
@@ -113,6 +131,23 @@ public struct ClaudeAsk: Equatable, Sendable {
                 images.append(Image(type: type, data: data))
             }
         }
+        var tools: [Tool] = []
+        if case .array(let given)? = m["tools"] {
+            for row in given {
+                guard let name = row.object?["name"]?.string, let about = row.object?["description"]?.string,
+                    (1...100).contains(name.count), name.allSatisfy(isToolLetter),
+                    !tools.contains(where: { $0.name == name })
+                else { throw ClaudeRefusal("invalid_request", "A tool needs a name of its own and a description.") }
+                let empty: Value = .object(["type": .string("object"), "properties": .object([:])])
+                let schema = row.object?["inputSchema"].flatMap { $0.object == nil ? nil : $0 } ?? empty
+                tools.append(Tool(name: name, about: about, schema: schema))
+            }
+        }
+        guard tools.count <= ClaudeLimits.tools, tools.isEmpty || m["web"] != .bool(true) else {
+            throw ClaudeRefusal("invalid_request", "One request takes the page's tools or a web search, not both.")
+        }
+        self.tools = tools
+        live = m["live"] == .bool(true)
         self.tier = tier
         self.images = images
         web = m["web"] == .bool(true)
@@ -125,10 +160,14 @@ public struct ClaudeAsk: Equatable, Sendable {
     }
 
     /// The words after the program's name. The request itself is never among them: other programs can read those.
-    /// The program gets no tools, no settings, no connectors and no memory. With `web` it gets web search alone.
+    /// The program gets no tools of the computer, no settings, no connectors and no memory. With `web` it gets web
+    /// search alone. With `tools` it gets those functions of the page, and asks this app to run each one.
     public var arguments: [String] {
         let search = web ? ["--tools", "WebSearch", "--allowedTools", "WebSearch"] : ["--tools", ""]
-        return ["-p", "--safe-mode", "--restricted"] + search + [
+        let page =
+            tools.isEmpty
+            ? [] : ["--allowedTools", "mcp__page__*", "--mcp-config", claudePageTools, "--max-turns", "16"]
+        return ["-p", "--safe-mode", "--restricted"] + search + page + (live ? ["--include-partial-messages"] : []) + [
             "--permission-prompts", "none", "--strict-mcp-config", "--setting-sources", "",
             "--no-session-persistence", "--disable-slash-commands", "--system-prompt", claudeFrame,
             "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
@@ -153,6 +192,11 @@ public struct ClaudeAsk: Equatable, Sendable {
     }
 }
 
+private func isToolLetter(_ c: Character) -> Bool { c.isASCII && (c.isLetter || c.isNumber || c == "_" || c == "-") }
+
+/// It says that the tools called "page" are kept by the program that started Claude Code. ClaudeTalk answers for them.
+private let claudePageTools = #"{"mcpServers":{"page":{"type":"sdk","name":"page"}}}"#
+
 /// The names the program gives the newest model of each size.
 private let claudeModels = ["quick": "haiku", "default": "sonnet", "complex": "opus"]
 
@@ -167,7 +211,7 @@ private func claudeRefusal(_ name: String?) -> ClaudeRefusal {
     case "authentication_failed", "oauth_org_not_allowed":
         return claudeSignedOut
     case "rate_limit":
-        return ClaudeRefusal("rate_limited", "Your Claude plan has reached its limit for now. Try again later.")
+        return ClaudeRefusal("usage_limit", "Your Claude plan has reached its limit for now. Try again later.")
     case "billing_error", "account_on_hold":
         return ClaudeRefusal("sampling_disabled", "Claude cannot answer on your account just now.")
     default:
@@ -184,11 +228,13 @@ public func readClaudeOutput(_ output: Data) -> Result<ClaudeAnswer, ClaudeRefus
     var failed: String?
     var sources: [ClaudeAnswer.Source] = []
     var last: Record?
+    var pastPlan: Date?
     for line in output.split(separator: UInt8(ascii: "\n")) {
         guard let row = (try? JSONDecoder().decode(Value.self, from: Data(line)))?.object else { continue }
         switch row["type"]?.string {
         case "assistant": failed = row["error"]?.string ?? failed
         case "user": sources += claudeSources(row)
+        case "rate_limit_event": pastPlan = claudePastPlan(row) ?? pastPlan
         case "result": last = row
         default: break
         }
@@ -201,6 +247,9 @@ public func readClaudeOutput(_ output: Data) -> Result<ClaudeAnswer, ClaudeRefus
     let text = last["result"]?.string ?? ""
     let stop = last["stop_reason"]?.string
     if stop == "refusal" { return .failure(ClaudeRefusal("refused", "Claude declined that request.")) }
+    if last["subtype"]?.string == "error_max_turns" {
+        return .failure(ClaudeRefusal("upstream_error", "Claude took too many steps, so it was stopped. Ask for less."))
+    }
     guard last["is_error"] != .bool(true), last["subtype"]?.string == "success" else {
         return .failure(claudeRefusal(failed))
     }
@@ -209,7 +258,7 @@ public func readClaudeOutput(_ output: Data) -> Result<ClaudeAnswer, ClaudeRefus
     }
     var seen = Set<String>()
     let once = sources.filter { seen.insert($0.url).inserted }
-    return .success(ClaudeAnswer(text: text, truncated: stop == "max_tokens", sources: once))
+    return .success(ClaudeAnswer(text: text, truncated: stop == "max_tokens", sources: once, pastPlanUntil: pastPlan))
 }
 
 /// The pages of one search result: the program writes them as a list after the word "Links:".
@@ -239,4 +288,55 @@ public func checkClaudeSignIn(_ status: Data) -> ClaudeRefusal? {
         "sampling_disabled",
         "Claude Code on this Mac is not signed in with a Claude plan, so nothing was sent. The app uses your plan only."
     )
+}
+
+// Usage credits. When they are on in the person's Claude account, Claude Code goes on past the plan's limit and the
+// account is charged. The app is to use the plan alone, so it looks at the plan's use before each request.
+
+/// When the plan's limit resets, if a line says that credits are paying. An hour from now when it names no time.
+private func claudePastPlan(_ row: Record) -> Date? {
+    guard let info = row["rate_limit_info"]?.object,
+        info["overageInUse"] == .bool(true) || info["isUsingOverage"] == .bool(true)
+    else { return nil }
+    if case .number(let seconds)? = info["resetsAt"] { return Date(timeIntervalSince1970: seconds) }
+    return Date(timeIntervalSinceNow: 3600)
+}
+
+/// What the person is told when a request would be paid for by credits.
+public let claudePastPlanRefusal = ClaudeRefusal(
+    "usage_limit",
+    "Your Claude plan has reached its limit. Going on would cost usage credits, so nothing was sent. Try again later.")
+
+/// The words and the line that ask Claude Code how much of the plan is used. Claude itself is asked nothing.
+public let claudeUsageArguments = [
+    "-p", "--safe-mode", "--restricted", "--tools", "", "--permission-prompts", "none", "--strict-mcp-config",
+    "--setting-sources", "", "--no-session-persistence", "--disable-slash-commands", "--input-format", "stream-json",
+    "--output-format", "stream-json", "--verbose",
+]
+public let claudeUsageInput =
+    Data(
+        #"{"type":"control_request","request_id":"usage","request":{"subtype":"get_usage","skip_behaviors":true}}"#.utf8
+    )
+    + Data("\n".utf8)
+
+/// Whether a request of this size of model would be paid for by credits, from what Claude Code said of the plan.
+/// Claude Code cannot always say. Then this returns nil, and the answer's own lines are the guard.
+public func checkClaudeUsage(_ output: Data, tier: String) -> ClaudeRefusal? {
+    for line in output.split(separator: UInt8(ascii: "\n")) {
+        guard let row = (try? JSONDecoder().decode(Value.self, from: Data(line)))?.object,
+            row["type"]?.string == "control_response",
+            let plan = row["response"]?.object?["response"]?.object?["rate_limits"]?.object,
+            plan["extra_usage"]?.object?["is_enabled"] == .bool(true), case .array(let limits)? = plan["limits"]
+        else { continue }
+        let reached = limits.contains { limit in
+            guard case .number(let percent)? = limit.object?["percent"], percent >= 100 else { return false }
+            // a limit on one model holds back requests to that model only
+            guard let model = limit.object?["scope"]?.object?["model"]?.object?["display_name"]?.string else {
+                return true
+            }
+            return model.lowercased().contains(claudeModels[tier] ?? "sonnet")
+        }
+        return reached ? claudePastPlanRefusal : nil
+    }
+    return nil
 }
