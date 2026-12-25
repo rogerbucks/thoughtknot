@@ -49,10 +49,11 @@ function draw(){
   var b=v==='research'&&oq?h('span',{class:'bd',text:oq}):(v==='review'&&fails?h('span',{class:'bd red',text:fails}):(v==='plan'&&P.length?h('span',{class:'bd',text:P.length}):viewBadge(v)));
   return h('a',{href:'#'+v,'aria-current':S.view===v?'page':null},viewLabel(v),b)}));
  var ban=$('#banner'),notes=[];
- if(S.dbNull)notes.push(S.noUser?'Your private storage needs you signed in to Claude. Sign in and reopen.':'Storage is not available in this view, so nothing can be saved. Sign in to Claude and reopen.');
+ if(S.dbNull)notes.push(S.noStart?startNote():'Storage is not available in this view, so nothing can be saved. Sign in to Claude and reopen.');
  else if(storeNote())notes.push(storeNote());
  if(!S.dbNull&&stillNote())notes.push(stillNote());
  ban.replaceChildren.apply(ban,notes.map(function(n){return h('div',{class:'banner',text:n,style:'margin-bottom:12px'})}));
+ if(S.dbNull&&S.noStart&&S.noStart.step==='user')ban.append(h('button',{class:'btn small primary',type:'button',style:'margin-bottom:12px;min-height:44px',onclick:openStores,text:'Try again'}));
  shareBanner(ban);shareLabel();
  var ae=document.activeElement;
  beat();var hn=$('#hereNow');if(hn){var hp=hereNow();hn.textContent=hp.length?'Here now: '+hp.map(function(p){return S.names[p.id]||'Someone'}).join(', '):''}
@@ -70,6 +71,15 @@ $('#newTopic').addEventListener('click',newTopic);
 window.addEventListener('hashchange',function(){if((location.hash||'').slice(1)===S.ownHash){S.ownHash='';return}S.ownHash='';readHash();S.fromHash=true;S.focus='';if(dlg.open)dlg.close();render();window.scrollTo(0,0)});
 dlg.addEventListener('close',function(){render()});
 
+/* what the person can do, and the reason in brackets, so a screenshot says what failed */
+function startNote(){var n=S.noStart;
+ return n.step==='user'?'Claude has not told ThoughtKnot who you are, so your private storage is not open. Your saved work is not touched. Press Try again. If that does not help, close the Claude app fully and open it again. ('+n.why+')'
+  :'Your private storage could not be opened. Your saved work is not touched. Close ThoughtKnot and open it again. ('+n.why+')'}
+/* the rest starts only once, after your storage opened: a second press while one try is running does nothing */
+function openStores(){
+ if(S.opening||S.db)return Promise.resolve();S.opening=true;
+ return startStores(S.rawDb).then(function(ok){S.opening=false;if(!ok)return;render();recoverJournals();startSettings();return startPeople()});
+}
 function start(prev){
  var back=!location.hash&&prev&&VIEWNAMES.indexOf(prev.view)>=0,fv=location.hash||back?'':firstView();
  if(back)S.view=prev.view;else if(fv)S.view=fv;else readHash();
@@ -79,7 +89,7 @@ function start(prev){
  if(!C||!C.use){S.dbNull=true;draw();return}
  C.use('db').then(function(db){
   if(!db){S.dbNull=true;draw();return}
-  return startStores(db).then(function(){recoverJournals();startSettings();return startPeople()});
+  S.rawDb=db;return openStores();
  }).catch(function(){S.dbNull=true;draw()});
  C.use('sample').then(function(sm){
   S.sample=sm?aiSample(sm):null;

@@ -87,13 +87,14 @@ function watchShared(db){
 /* data saved before private storage: read once for the owner's offer to move it, and again after a move */
 function readLegacy(){if(!SH.owner||!SH.raw)return Promise.resolve();
  return Promise.all(Object.keys(COLL).map(function(k){return SH.raw.collection(COLL[k]).get().then(function(snap){SH.legacy[k]=snap.docs},function(){})})).then(function(){render()})}
+/* resolves to true once your storage is being read. When it is not, S.noStart says which step failed and why */
 function startStores(db){
- var C=window.claude;
+ var C=window.claude,step='user';S.dbNull=false;S.noStart=null;
  return C.use('user').then(function(u){
-  if(!u)throw new Error('no user');S.user=S.user||u;
+  if(!u)throw new Error('no viewer');S.user=S.user||u;
   return Promise.all([Promise.resolve(u.id()),Promise.resolve(u.isOwner?u.isOwner():false).catch(function(){return false}),Promise.resolve(u.canEdit?u.canEdit():false).catch(function(){return false})]);
  }).then(function(r){
-  S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');
+  S.me=r[0]||'';SH.owner=!!r[1];SH.editor=!!r[2];if(!S.me)throw new Error('no id');step='stores';
   SH.raw=db;S.db=scopedDb(db);
   /* after 10 s the banner and the console name each collection still unread, for a check of the live app */
   var slow=setTimeout(function(){S.slow=Object.keys(COLL).filter(function(k){return !S.loaded[k]});storeLog('no answer yet from',S.slow);render()},10000),n=0,total=Object.keys(COLL).length;
@@ -102,8 +103,8 @@ function startStores(db){
   Object.keys(COLL).forEach(function(k){watch(db.collection(pPath(COLL[k])),COLL[k],function(snap){takeP(k,snap,done)},function(e){S.storeErr=S.storeErr||{};S.storeErr[k]=1;storeLog('could not read',[k],e);toast('Could not read your '+COLL[k]+'.');render()})});
   if(SH.owner||SH.editor)watchShared(db);
   readLegacy();
-  listenInput();nsStart();
- }).catch(function(){S.dbNull=true;S.noUser=true;draw()});
+  listenInput();nsStart();return true;
+ }).catch(function(e){S.dbNull=true;S.noStart={step:step,why:String((e&&(e.message||e.code))||e||'unknown').slice(0,120)};draw();return false});
 }
 function legacyCount(){var n=0;for(var k in SH.legacy)n+=SH.legacy[k].length;return n}
 function shareBanner(ban){

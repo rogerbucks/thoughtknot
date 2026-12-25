@@ -1,0 +1,9 @@
+says: Claude has not told ThoughtKnot who you are, so your private storage is not open. Your saved work is not touched. Press Try again. If that does not help, close the Claude app fully and open it again. (no id)
+listening to: 0
+button is 44 high: true
+still not told: Claude has not told ThoughtKnot who you are,
+after it is told: none
+button left: 0
+workspaces shown: true
+same listeners each time: true
+page errors: []
