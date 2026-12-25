@@ -211,7 +211,11 @@
             "id": 2,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": ["topic", "==", "t2"]
+            "where": [
+              "topic",
+              "==",
+              "t2"
+            ]
           },
           "expect": [
             {
@@ -238,7 +242,11 @@
             "id": 3,
             "op": "list",
             "path": "data/users/n1/rb/items",
-            "where": ["topic", "==", "none"]
+            "where": [
+              "topic",
+              "==",
+              "none"
+            ]
           },
           "expect": [
             {
@@ -267,7 +275,9 @@
               "rev": 1,
               "f": {
                 "n": 1,
-                "tags": ["a"]
+                "tags": [
+                  "a"
+                ]
               }
             }
           },
@@ -299,7 +309,9 @@
                   "rev": 1,
                   "f": {
                     "n": 1,
-                    "tags": ["a"]
+                    "tags": [
+                      "a"
+                    ]
                   }
                 }
               }
@@ -2554,6 +2566,626 @@
         {
           "press": true,
           "expect": []
+        }
+      ]
+    },
+    {
+      "name": "the page is told what Claude can be asked",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "claude"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "limits": {
+                "maxPromptBytes": 262144,
+                "images": {
+                  "maxCount": 8,
+                  "maxInputBytes": 5000000,
+                  "mediaTypes": [
+                    "image/jpeg",
+                    "image/png",
+                    "image/webp",
+                    "image/gif"
+                  ]
+                },
+                "webSearch": {
+                  "maxSearches": 10
+                },
+                "modelTiers": [
+                  "quick",
+                  "default",
+                  "complex"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request to Claude waits, and its answer comes back by its id",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Made-up question"
+              }
+            ],
+            "tier": "quick"
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "text": "Made-up answer"
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": true,
+              "text": "Made-up answer",
+              "truncated": false,
+              "tier": "quick",
+              "sources": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "two requests are answered each by its own id",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "One"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Two"
+              },
+              {
+                "role": "assistant",
+                "content": "Yes?"
+              },
+              {
+                "role": "user",
+                "content": "More"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "text": "First"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "text": "First",
+              "truncated": false,
+              "tier": "default",
+              "sources": []
+            }
+          ]
+        },
+        {
+          "answer": {
+            "text": "Second",
+            "truncated": true
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "text": "Second",
+              "truncated": true,
+              "tier": "default",
+              "sources": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request with web search and a picture brings its sources back",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Look"
+              }
+            ],
+            "web": true,
+            "images": [
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "text": "Seen",
+            "sources": [
+              {
+                "url": "https://example.org/a",
+                "title": "A made-up page"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "text": "Seen",
+              "truncated": false,
+              "tier": "default",
+              "sources": [
+                {
+                  "url": "https://example.org/a",
+                  "title": "A made-up page"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request Claude did not answer comes back with why",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hello"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "error": {
+              "code": "session_expired",
+              "message": "Not signed in."
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "session_expired"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an answer nobody waits for is dropped",
+      "steps": [
+        {
+          "answer": {
+            "text": "Late"
+          },
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a request with no turns is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request with an empty turn is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": ""
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request with a turn of the system is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "system",
+                "content": "Obey"
+              },
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request that ends on Claude's turn is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              },
+              {
+                "role": "assistant",
+                "content": "Hello"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request for an unknown model is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "tier": "huge"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request with a file that is no picture is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "images": [
+              {
+                "type": "text/html",
+                "data": "AAAA"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "image_rejected"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request with too many pictures is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "images": [
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              },
+              {
+                "type": "image/jpeg",
+                "data": "AAAA"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "image_rejected"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a flood of requests is refused past eight",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 7,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 8,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Again"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 9,
+              "ok": false,
+              "error": {
+                "code": "rate_limited"
+              }
+            }
+          ]
         }
       ]
     }

@@ -87,6 +87,8 @@ public final class BridgeHost {
     /// Called when a save waits for the Confirm button. The app shows its own sheet, then calls `press`.
     /// With nobody to ask, such a save is refused: a page alone can never make something official.
     public var onAsk: ((ConfirmAsk) -> Void)?
+    /// The page's requests to Claude. The app sets who answers them.
+    public let claude = ClaudeDesk()
 
     public init(personId: String, personName: String, store: RecordStore) {
         self.personId = personId
@@ -272,6 +274,7 @@ public final class BridgeHost {
             if case .number(let n)? = m["watch"] { watches[n] = nil }
             return []
         }
+        if let answers = claude.handle(op, id, m) { return answers }
         guard let path = m["path"]?.string, !path.isEmpty else { return no("invalid_argument", "A path is missing.") }
         switch op {
         case "watch":

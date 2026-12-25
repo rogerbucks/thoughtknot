@@ -39,6 +39,14 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
         asks = host.asks
     }
 
+    /// Hands the page's requests to Claude to the app. Where an app does not call this, the page has no Claude.
+    public func takeClaudeCalls(_ take: @escaping (ClaudeCall) -> Void) { host.claude.onAsk = take }
+
+    /// Brings Claude's answer to the page.
+    public func answer(_ call: ClaudeCall, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) {
+        for message in host.claude.answer(json: call.token, answer) { send(message) }
+    }
+
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         // only the page's own frame may speak, and only in JSON text
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
