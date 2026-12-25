@@ -14,6 +14,8 @@ public protocol RecordStore: AnyObject {
     func save(_ record: Record, at path: String) throws
     /// Removes a record. It throws when that could not be done, and then nothing has changed.
     func remove(at path: String) throws
+    /// Keeps every one of these records, or none of them. It throws when they could not all be kept.
+    func saveAll(_ records: [(path: String, record: Record)]) throws
 }
 
 /// A store in memory, for tests and for the first run of the web views. Nothing in it outlives the app.
@@ -32,6 +34,13 @@ public final class MemoryStore: RecordStore {
     public func save(_ record: Record, at path: String) {
         guard let p = splitPath(path) else { return }
         held[p.collection, default: [:]][p.id] = record
+    }
+
+    public func saveAll(_ records: [(path: String, record: Record)]) throws {
+        guard records.allSatisfy({ splitPath($0.path) != nil }) else {
+            throw StoreFailure(what: "That is not a record's place.")
+        }
+        for r in records { save(r.record, at: r.path) }
     }
 
     public func remove(at path: String) {
@@ -288,6 +297,19 @@ public final class BridgeHost {
         default:
             return no("invalid_argument", "This app does not know that call.")
         }
+    }
+
+    /// Writes a planned import into this person's store, and returns what the listeners are told.
+    /// Only the app's own control may call this, after the person has seen the plan. No message from a page reaches it.
+    public func write(import plan: ImportPlan) throws -> (result: ImportResult, messages: [Value]) {
+        let result = try writeImport(plan, me: personId, into: store)
+        let changed = Set(result.paths.compactMap { splitPath($0)?.collection })
+        let messages = watches.keys.sorted().compactMap { n -> Value? in
+            let w = watches[n]!
+            let collection = w.kind == "doc" ? splitPath(w.path)?.collection : w.path
+            return collection.map(changed.contains) == true ? push(n) : nil
+        }
+        return (result, messages)
     }
 
     /// The same, for a message that arrives as JSON text, as a web view sends it. Text that is not JSON returns nothing.

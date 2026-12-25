@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 17 rules and 16 tests, with 34 links. A test shared by two sections is listed
+This section holds 18 rules and 17 tests, with 36 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -77,6 +77,10 @@ research app ios app is a Requirement with section: "81", slice: 10, level: must
 research app ios app -> section 81 : part of
 research app ios app -> test research app ios app : proved by
 
+research app import write is a Requirement with section: "81", slice: 10, level: must, rule: "The Swift core must write a planned import into the store on the device as every record or none, must refuse a plan made before the store changed, must check every record again as a restore, and must never file a shared record as the person's own; no message from a page may start an import (packages/research/spec/64-native-apps.md)."
+research app import write -> section 81 : part of
+research app import write -> test research app import write : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -95,6 +99,7 @@ test research app device store is a Test with proves: "the store on the device a
 test research app native confirm is a Test with proves: "the Swift core and the browser stand-in hold, confirm, cancel and refuse as the shared cases say; no page message presses the button; and the page's own Confirm form waits for it in Chrome", file: "packages/research/test/bridge-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ConfirmTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BridgeCasesTests.swift, packages/research/tests/ (the nativestore scenario)", where: repo, status: written
 test research app mac app is a Test with proves: "the app is put together whole or not at all, its Info.plist names its program and version, the program reads the page from the names the app packs, and the Mac job builds it with no key", file: test/native-mac-app.test.js, where: repo, status: written
 test research app ios app is a Test with proves: "the project names only objects and files that are there, has the id of the Mac app and no key, its scheme builds its target, the page is packed whole or not at all, and the Mac job builds it unsigned", file: "test/native-ios-app.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SQLiteStoreTests.swift", where: repo, status: written
+test research app import write is a Test with proves: "every plan of the shared backup cases is written whole on both stores and nothing else changes; a stale plan, a plan built by hand and a save that fails midway write nothing; and listeners hear of an import once", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, packages/research/test/backup-cases.test.js", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial
