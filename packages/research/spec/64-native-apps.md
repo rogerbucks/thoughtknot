@@ -388,9 +388,9 @@ missions. A restore that left them out looked whole and was not (found on the ow
 - **Must: the file is whole or it is not made.** A list the store cannot read stops the backup.
 - Making a backup changes nothing in the store. The same store gives the same file.
 - The person chooses where the file is saved. A sheet then says how much it holds.
-- The file is not encrypted yet. It is as private as the folder it is saved in.
+- The file is encrypted when the store is ("Encryption" below). Until then it is as private as its folder.
 - A file saved here and restored gives back the same records, with each Confirm as it was.
-- Still to do: the same control on the iPhone and iPad, and a copy of the store before a new version first opens.
+- Still to do: the same control on the iPhone and iPad.
 
 ### Updates
 
@@ -415,6 +415,32 @@ Store use. The owner chose it and made the update key.
 - The first signed build is installed by hand, once. After that the app keeps itself up to date.
 - It has not yet run: the first run of the workflow is the first test of the certificate and the keys together.
 - Still to do: a copy of the store before a new version first opens it.
+
+### Encryption
+
+- The Mac app has "Encrypt My Data…" in its File menu. The page cannot reach it, and never sees a key.
+- **Must: each record is encrypted before it is written to the store on the device.** The cipher is AES-256 in GCM
+  mode, from Apple's own library. Nothing here is a cipher of our own making.
+- The key is 32 random bytes from the system. It is kept in the device's Keychain, and in no file or log.
+- **Must: the person saves a recovery key before anything is encrypted.** The app shows it once the person asks,
+  and they type its last five characters back. It is the key itself, written out with a check for mistyping.
+- **Must: a store kept in plain is converted whole or not at all.** Each record is encrypted, opened again and
+  compared before it takes the plain one's place, in one transaction. A failure leaves the store as it was.
+- After the conversion the file is rewritten, so the plain text is gone from its pages too.
+- **Must: an encrypted store opens only with its own key.** With no key, or another, the app shows its own screen
+  that asks for the recovery key. It never shows the sample or an empty workspace in its place.
+- A record's seal names where the record belongs. One moved to another id, or put in as plain text, is refused.
+- A backup saved from an encrypted store is encrypted too. It opens where the same key is.
+- A workspace started on a device that holds a key is encrypted from its first record.
+- What stays readable in the file: which kind each record is, its id, and how long it is. What it says does not.
+- Still to do: a key of its own for one workspace, a lock, and the same screens on the iPhone and iPad.
+
+### A copy before a new version
+
+- **Must: the first time a build opens the workspace, the store is copied as it stands, before that build touches
+  it.** A copy that cannot be made stops the app from opening the store.
+- The three newest copies are kept, under the workspace's own folder.
+- When a plain store is encrypted, the copies made in plain are removed. One of the encrypted store takes their place.
 
 ### The restore screen
 

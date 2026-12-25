@@ -32,6 +32,10 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public var starts: URL?
     /// The person's name for a workspace that starts here.
     public var startName = ""
+    /// The key of this device, when it holds one. Backups are then sealed, and a sealed backup opens.
+    public var cipher: RecordCipher?
+    /// Encryption's own sheet, while it is on screen.
+    @Published var sealing: SealStage?
 
     public init(host: BridgeHost) {
         self.host = host
@@ -201,6 +205,7 @@ public struct ConfirmingPage: View {
             }
         }
         .restoresBackups(bridge)
+        .sealsData(bridge)
     }
 }
 /// What an app that packs the page inside itself needs to show it: the page, the bridge script and the store.
@@ -255,6 +260,7 @@ public enum OwnStore {
         public let sample: Bool
         /// Where a workspace would be made, when the device has none.
         let starts: URL?
+        var cipher: RecordCipher?
 
         /// A store of the sample that starts no workspace: one named on the command line, or one in memory.
         public init(sample host: BridgeHost) {
@@ -274,6 +280,7 @@ public enum OwnStore {
             let bridge = StoreBridge(host: host)
             bridge.starts = starts
             bridge.startName = OwnStore.deviceName
+            bridge.cipher = cipher
             return bridge
         }
     }
@@ -284,14 +291,35 @@ public enum OwnStore {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let own = support.appendingPathComponent(Workspace.folderName, isDirectory: true)
-        if let open = try Workspace.open(inFolder: own) {
+        let cipher = try DeviceKey.cipher()
+        if let open = try Workspace.open(inFolder: own, cipher: cipher, build: build) {
             let host = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
-            return Opened(host: host, sample: false, starts: nil)
+            var opened = Opened(host: host, sample: false, starts: nil)
+            opened.cipher = cipher
+            return opened
         }
+        // the sample is made-up data and is kept as it is; a workspace started later is sealed from the start
         let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
         let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
         let host = BridgeHost(personId: "n1", personName: "Sample Person", store: store)
-        return Opened(host: host, sample: true, starts: own)
+        var opened = Opened(host: host, sample: true, starts: own)
+        opened.cipher = cipher
+        return opened
+    }
+
+    /// The store file of the person's own workspace, whether or not it is there.
+    static func storeFile() throws -> URL {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return support.appendingPathComponent(Workspace.folderName, isDirectory: true)
+            .appendingPathComponent("workspace.sqlite")
+    }
+
+    /// The number of this build, as a copy of the store is named after it. Nil when the app names none.
+    private static var build: String? {
+        let named = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let safe = named.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        return safe.isEmpty ? nil : safe
     }
 }
 

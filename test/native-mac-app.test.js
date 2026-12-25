@@ -162,8 +162,8 @@ describe('the Mac app of the research app', () => {
   test('an app opens the workspace before the sample, and a backup on the sample starts a workspace', () => {
     const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
     const open = shell.slice(shell.indexOf('public static func open()'));
-    assert.ok(open.indexOf('Workspace.open(inFolder: own)') > 0);
-    assert.ok(open.indexOf('Workspace.open(inFolder: own)') < open.indexOf('SQLiteStore.sample('));
+    assert.ok(open.indexOf('Workspace.open(inFolder: own,') > 0);
+    assert.ok(open.indexOf('Workspace.open(inFolder: own,') < open.indexOf('SQLiteStore.sample('));
     assert.match(open, /Opened\(host: host, sample: true, starts: own\)/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // on the sample the file is planned as a new workspace, and the sample's own store is not offered a restore
@@ -173,7 +173,10 @@ describe('the Mac app of the research app', () => {
     );
     // a second file after the start is answered by the workspace, never measured against the sample's person
     assert.doesNotMatch(sheet, /starts = nil/);
-    assert.match(sheet, /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now\)/);
+    assert.match(
+      sheet,
+      /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now, cipher: cipher\)/,
+    );
     // both apps open their store the one way
     const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
     assert.match(mac, /if args\.count < 3 \{ return try OwnStore\.open\(\) \}/);
@@ -220,7 +223,7 @@ describe('the Mac app of the research app', () => {
     assert.match(mac, /Button\("Save a Backup File…"\) \{ bridge\?\.saveBackup\(\) \}/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // the shell only asks the core for the file and shows what the core says it holds
-    assert.match(sheet, /backupMade = try host\.backup\(createdAt: /);
+    assert.match(sheet, /let made = try host\.backup\(createdAt: /);
     assert.match(sheet, /case \.success: bridge\.restore = \.saved\(made\?\.line \?\? ""\)/);
     // the page has no message that makes a backup
     assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /saveBackup|backupMade/);
@@ -268,5 +271,34 @@ describe('the Mac app of the research app', () => {
     const pkg = read('../swift/ThoughtKnotCore/Package.swift');
     assert.match(pkg, /\.package\(url: "https:\/\/github\.com\/sparkle-project\/Sparkle", exact: "2\.11\.1"\)/);
     assert.match(pkg, /\.product\(name: "Sparkle", package: "Sparkle", condition: \.when\(platforms: \[\.macOS\]\)\)/);
+  });
+
+  // test_research_app_sealed_store proves research_app_sealed_store.
+  test('the Mac app encrypts from its own File menu, keeps the key in the Keychain and asks for it when locked', () => {
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(mac, /Button\("Encrypt My Data…"\) \{ bridge\?\.sealPressed\(\) \}/);
+    // a locked workspace gets the app's own screen, never the sample
+    assert.match(mac, /let locked = why as\? StoreLocked \{\s+\/\/[^\n]*\n\s+UnlockView\(why: locked\)/);
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Sealing.swift');
+    // the key is kept only once the person typed the end of the recovery key back
+    assert.match(shell, /Button\("Encrypt"\) \{ keep\(key\) \}\.disabled\(!same\(typed, lastGroup\(of: text\)\)\)/);
+    assert.match(shell, /kSecClass as String: kSecClassGenericPassword/);
+    // a recovery key is kept at unlock only when it is the one the workspace is sealed with
+    assert.match(shell, /guard try AESCipher\(key: key\)\.keyId == sealedBy else \{/);
+    // no key is written to a file, a log or the page
+    assert.doesNotMatch(shell, /print\(|NSLog|write\(to|send\(/);
+    assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /sealPressed|recovery|DeviceKey/i);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /Workspace\.open\(inFolder: own, cipher: cipher, build: build\)/);
+    const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
+    assert.match(
+      sheet,
+      /backupMade = try cipher\.map \{ try made\.sealed\(for: host\.personId, with: \$0\) \} \?\? made/,
+    );
+    assert.match(sheet, /let text = try openBackup\(try String\(contentsOf: url, encoding: \.utf8\), cipher: cipher\)/);
+    const core = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotCore/Sealing.swift');
+    // the cipher is the platform's own
+    assert.match(core, /AES\.GCM\.seal\(plain, using: key, authenticating: Data\(place\.utf8\)\)/);
+    assert.doesNotMatch(read('../swift/ThoughtKnotCore/Package.swift'), /swift-crypto|CryptoSwift/);
   });
 });

@@ -10,13 +10,25 @@ public struct BackupExport: Equatable, Sendable {
     public let records: Int
     public let binRows: Int
     public let versionRows: Int
+    /// True when the text is sealed with the device's key, and so opens only where that key is.
+    public private(set) var isSealed = false
 
     /// What was saved, in words for the person.
     public var line: String {
         let r = records == 1 ? "1 record" : "\(records) records"
         let b = binRows == 1 ? "1 deleted record" : "\(binRows) deleted records"
         let v = versionRows == 1 ? "1 earlier version" : "\(versionRows) earlier versions"
-        return "The backup holds \(r), \(b) and \(v)."
+        let whole = "The backup holds \(r), \(b) and \(v)."
+        return isSealed ? whole + " It is encrypted, and opens only with your key or your recovery key." : whole
+    }
+
+    /// The same backup with its text sealed for the person it belongs to.
+    public func sealed(for user: String, with cipher: RecordCipher) throws -> BackupExport {
+        var out = BackupExport(
+            text: try sealBackup(text, user: user, cipher: cipher), records: records, binRows: binRows,
+            versionRows: versionRows)
+        out.isSealed = true
+        return out
     }
 }
 

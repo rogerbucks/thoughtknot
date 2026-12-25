@@ -40,15 +40,78 @@ public enum Workspace {
         return person
     }
 
+    static let copiesFolder = "copies"
+    /// How many copies of the store are kept, the newest ones.
+    static let copiesKept = 3
+
     /// Opens the workspace in `folder`, or answers nil when none was started there.
-    public static func open(inFolder folder: URL) throws -> OpenWorkspace? {
+    ///
+    /// - Parameters:
+    ///   - cipher: the key of this device, when it holds one. A store that is not sealed yet is then sealed.
+    ///   - build: the number of the app's build. The first time a build opens the workspace, the store is copied
+    ///     as it stands, before that build touches it.
+    /// - Throws: `StoreLocked` when the store is sealed and the key is missing or another.
+    public static func open(
+        inFolder folder: URL, cipher: RecordCipher? = nil, build: String? = nil
+    ) throws -> OpenWorkspace? {
         guard let person = try person(inFolder: folder) else { return nil }
         let file = folder.appendingPathComponent(storeFile)
         // the store file is made only when a workspace starts. One that has gone is an error, never a new empty one
         guard FileManager.default.fileExists(atPath: file.path) else {
             throw StoreFailure(what: "The workspace's store file is not where it was kept.")
         }
-        return OpenWorkspace(person: person, store: try SQLiteStore(path: file.path))
+        let sealedBy = try SQLiteStore.sealedBy(path: file.path)
+        let plainBefore = cipher != nil && sealedBy == nil
+        if let build { try keepCopy(of: file, inFolder: folder, build: build) }
+        let store = try SQLiteStore(path: file.path, cipher: cipher)
+        if plainBefore {
+            // the store was sealed just now, whole. A copy from before holds the same records in plain, so each
+            // is removed, and one of the sealed store takes their place
+            let copies = folder.appendingPathComponent(copiesFolder)
+            if FileManager.default.fileExists(atPath: copies.path) { try FileManager.default.removeItem(at: copies) }
+            if let build {
+                try store.run("PRAGMA wal_checkpoint(TRUNCATE)")
+                try keepCopy(of: file, inFolder: folder, build: build)
+            }
+        }
+        return OpenWorkspace(person: person, store: store)
+    }
+
+    /// Copies the store file as it stands into `copies/<build>`, unless that build already has its copy.
+    /// A copy that cannot be made is an error: the new build then opens nothing, and the store is as it was.
+    static func keepCopy(of file: URL, inFolder folder: URL, build: String) throws {
+        let files = FileManager.default
+        guard !build.isEmpty, build.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }) else {
+            throw StoreFailure(what: "The build has no number a copy can be kept under.")
+        }
+        let copies = folder.appendingPathComponent(copiesFolder, isDirectory: true)
+        let mine = copies.appendingPathComponent(build, isDirectory: true)
+        if files.fileExists(atPath: mine.path) { return }
+        let making = copies.appendingPathComponent(build + ".making", isDirectory: true)
+        try? files.removeItem(at: making)
+        do {
+            try files.createDirectory(at: making, withIntermediateDirectories: true)
+            // the file and the changes not yet moved into it are the whole store, while no app has it open
+            for end in ["", "-wal"] {
+                let from = URL(fileURLWithPath: file.path + end)
+                if files.fileExists(atPath: from.path) {
+                    try files.copyItem(at: from, to: making.appendingPathComponent(from.lastPathComponent))
+                }
+            }
+            try files.moveItem(at: making, to: mine)
+        } catch {
+            try? files.removeItem(at: making)
+            throw StoreFailure(what: "The store could not be copied before this version opened it.")
+        }
+        // the oldest copies go once there are more than are kept
+        let made = try files.contentsOfDirectory(
+            at: copies, includingPropertiesForKeys: [.creationDateKey], options: [.skipsHiddenFiles])
+        let dated = made.map { url in
+            (url, (try? url.resourceValues(forKeys: [.creationDateKey]).creationDate) ?? .distantPast)
+        }
+        for (old, _) in dated.sorted(by: { $0.1 > $1.1 }).dropFirst(copiesKept) where old != mine {
+            try? files.removeItem(at: old)
+        }
     }
 
     /// What starting a workspace from a backup file would restore. Nothing is written and no folder is made.
@@ -87,7 +150,7 @@ public enum Workspace {
     ///   - now: the time, in milliseconds.
     @discardableResult
     public static func start(
-        from text: String, name: String, inFolder folder: URL, now: Double
+        from text: String, name: String, inFolder folder: URL, now: Double, cipher: RecordCipher? = nil
     ) throws -> ImportResult {
         let files = FileManager.default
         if files.fileExists(atPath: folder.path) {
@@ -101,7 +164,7 @@ public enum Workspace {
             try files.createDirectory(at: building, withIntermediateDirectories: true)
             try JSONEncoder().encode(person).write(to: building.appendingPathComponent(personFile), options: .atomic)
             let file = building.appendingPathComponent(storeFile).path
-            let result = try writeFirst(text, person: person, at: file, now: now)
+            let result = try writeFirst(text, person: person, at: file, now: now, cipher: cipher)
             try files.moveItem(at: building, to: folder)
             return result
         } catch {
@@ -113,9 +176,9 @@ public enum Workspace {
 
     /// Writes the restore into a new store file, and closes the file before it answers.
     private static func writeFirst(
-        _ text: String, person: Person, at path: String, now: Double
+        _ text: String, person: Person, at path: String, now: Double, cipher: RecordCipher?
     ) throws -> ImportResult {
-        let store = try SQLiteStore(path: path)
+        let store = try SQLiteStore(path: path, cipher: cipher)
         let host = BridgeHost(personId: person.id, personName: person.name, store: store)
         let done = try host.write(restore: try host.offer(importOf: text, now: now))
         // everything is moved into the one file, so the folder can be moved whole
