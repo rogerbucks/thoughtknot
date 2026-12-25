@@ -35,7 +35,7 @@ private func fileText(
 
 private func all(_ store: RecordStore) throws -> [String: Record] {
     var out: [String: Record] = [:]
-    for collection in workspaceCollections {
+    for collection in restoredCollections {
         for (id, record) in try store.records(in: "data/users/\(me)/rb/\(collection)") {
             out[place(collection, id)] = record
         }

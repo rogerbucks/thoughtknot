@@ -53,7 +53,7 @@ function miTakeOps(m, d) {
         )
         .slice(0, 12),
       f = { opts: opts };
-    return [opUpd('missions', q, Object.assign(f, miSug(opts, d.pick)))];
+    return [opUpd('missions', q, Object.assign(f, miSug(opts, d.pick, d.who)))];
   }
   d.groups.forEach(function (g) {
     var rows = on(g),
@@ -69,22 +69,22 @@ function miTakeOps(m, d) {
       at = last ? last.at || 0 : 0;
     rows.forEach(function (r) {
       var rec = { mission: m.id, part: p.id, at: ++at, state: 'open', text: r.text, why: r.why, known: r.known };
-      ops.push(miNew(uid(), Object.assign(rec, { opts: r.opts }, miSug(r.opts, r))));
+      ops.push(miNew(uid(), Object.assign(rec, { opts: r.opts }, miSug(r.opts, r, d.who))));
     });
   });
   return parts.length === m.parts.length ? ops : [opUpd('missions', m, { parts: parts })].concat(ops);
 }
 /* the suggested choice, when it is one of those that are there */
-function miSug(opts, x) {
+function miSug(opts, x, who) {
   var o = opts.find(function (o2) {
     return o2.name === x.suggest;
   });
-  return o ? { sug: o.id, who: MI_WHO, sure: x.sure, from: x.from } : {};
+  return o ? { sug: o.id, who: who, sure: x.sure, from: x.from } : {};
 }
 function miTake(m, d) {
   var n = miTicked(d);
   if (!n) throw new Error('Tick what you want to add.');
-  return miRun(miTakeOps(m, d), 'Add what Claude suggested', 'Added ' + miCount(n, d) + '.').then(function (ok) {
+  return miRun(miTakeOps(m, d), 'Add what ' + d.who + ' suggested', 'Added ' + miCount(n, d) + '.').then(function (ok) {
     if (!ok) return;
     MI.draft = null;
     if (MI_MORE[d.kind]) return MI_MORE[d.kind].then(m, d);
@@ -154,7 +154,7 @@ function miDraftView(at) {
     };
   say();
   return [
-    h('p', { class: 'tk-miwhere', text: MI_WHO + ' suggests. Nothing is saved yet' }),
+    h('p', { class: 'tk-miwhere', text: d.who + ' suggests. Nothing is saved yet' }),
     miHead(miCount(d.n, d) + (d.kind === 'plan' ? ' in ' + d.groups.length + (d.groups.length === 1 ? ' part' : ' parts') : '')),
     d.say ? h('p', { class: 'tk-miwhy', text: d.say }) : null,
     d.groups.map(function (g) {
@@ -184,7 +184,7 @@ function miDraftView(at) {
 function miSteer(m, d) {
   openForm(
     'What should be different?',
-    [{ id: 'steer', label: 'Tell Claude, such as “fewer parts” or “think about cost”', type: 'textarea' }],
+    [{ id: 'steer', label: 'Say it in your own words, such as “fewer parts” or “think about cost”', type: 'textarea' }],
     'Ask again',
     function (v) {
       if (!v.steer) throw new Error('Say what should be different.');
@@ -207,7 +207,8 @@ function miAskFor(kind, steer, d) {
     kind: kind,
     steer: steer,
     sc: miSc(at.m, d ? d.sc : MI.sc),
-    q: kind === 'choices' || kind === 'facts' ? q : null,
+    q: ['choices', 'facts', 'challenge'].indexOf(kind) >= 0 ? q : null,
+    of: kind === 'challenge' ? (d ? d.of : miClaim(q)) : '',
     part:
       kind === 'questions'
         ? at.m.parts.find(function (p) {
@@ -219,7 +220,7 @@ function miAskFor(kind, steer, d) {
 function miAskBtn(kind, label, style) {
   if (!S.sample || MI.wait) return null;
   var b = tbtn(
-    label,
+    label.replace(MI_WHO, miWho(kind).name),
     style || 'quiet',
     guard(function () {
       return miAskFor(kind);
@@ -237,7 +238,7 @@ function miWaits(m) {
   return h(
     'p',
     { class: 'tk-miwaits' },
-    h('span', { text: MI_WHO + ' suggests ' + miCount(d.n, d) + '.' }),
+    h('span', { text: d.who + ' suggests ' + miCount(d.n, d) + '.' }),
     tbtn('Look', 'secondary', miShowDraft, 'tkMiLook'),
   );
 }

@@ -44,6 +44,26 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 - Claude is given the mission, its answers, and up to 12 notes of the workspace that share words with it. A web search is
   given the mission's name and the question alone: no goal, notes, attachments or known facts.
 
+## A challenge
+
+- An AI can argue against an answer, or against a suggested choice. It gives up to four points, the strongest first, with
+  what would settle each. It can name another of the choices that it would pick.
+- The points are a draft, as every suggestion. Those the person keeps stand behind the question as "What speaks against it".
+  Each says who made it and that it is not checked.
+- **Must: a challenge never changes the answer.** After another answer the points stay, and say which one they are about.
+- When nothing strong speaks against the answer, it says so.
+
+## Which AI does which job
+
+- In the Mac app, "Which AI helps" gives a job to Claude or to a model that runs on that Mac
+  ([64](64-native-apps.md)). The jobs are suggesting and challenging. A web search and Discuss stay with Claude.
+- The choice is kept on the device, since the models are. Every button, draft and suggestion names who did it.
+- **Must: a job given to a model on this Mac never falls back to Claude.** When the model is gone, the request stops and
+  says so.
+- A private note is still asked about first. That answer is for the one request. An answer that is remembered is about
+  Claude, and Never holds for every AI.
+- A model on this Mac is told that a picture is there, but does not see it.
+
 ## What Claude may read
 
 - Private content is a note from Obsidian that is not cleared ([19](19-obsidian-sync.md)), and what is attached to a
@@ -112,6 +132,7 @@ opens it at that question, from any workspace. The device remembers the place in
   or `own`.
 - A question has `mission`, `part`, `at` (its order), `text`, `why`, `known` (a list of lines) and `opts`, a list of
   {id, name, says, good, risk}. `state` is open, parked or answered. `pick` is the choice, or `own` the person's words.
+  `against` is a list of points {of, text, why, who}, where `of` is the answer they are about.
   `sug` names the suggested choice, with `who` suggested it, how sure (`sure`) and the reason (`from`).
 - Each question is a record of its own, so two devices can answer different questions at the same time.
 - A note of a mission has `mq`, the question, and `mqr`: ask, choice (with the choice in `mqo`) or answer.

@@ -156,6 +156,7 @@ describe('the native store bridge, as the shared cases write it', () => {
       'delete',
       'get',
       'list',
+      'models',
       'set',
       'tool',
       'unwatch',
@@ -242,6 +243,7 @@ describe('the native store bridge, as the shared cases write it', () => {
       tier: 'quick',
       web: false,
       images: [],
+      json: false,
       live: true,
       tools: [],
       v: 1,
@@ -249,6 +251,28 @@ describe('the native store bridge, as the shared cases write it', () => {
     answer({ text: 'Yes', truncated: false, tier: 'quick', sources: [] });
     assert.deepEqual(plain(await asked), { text: 'Yes', truncated: false, modelTierApplied: 'quick' });
     assert.deepEqual(heard, [{ text: 'Yes', delta: 'Yes' }]);
+  });
+
+  // test_research_app_local_ai proves research_app_local_ai
+  test('the bridge script lists the models of this Mac, and names the one that a request is for', async () => {
+    const posted = [];
+    const window = { __tkHost: { post: (m) => posted.push(m) } };
+    const world = { window, setTimeout, JSON, Object, Promise, String, Array, AbortController };
+    vm.runInNewContext(read('../native/store-bridge.js'), world);
+    const tell = (m) => window.__tkNative.receive(m);
+    const listed = (await window.claude.use('models')).list();
+    assert.equal(posted.at(-1).op, 'models');
+    tell({ id: posted.at(-1).id, ok: true, models: ['small:1b'] });
+    assert.deepEqual(plain(await listed), ['small:1b']);
+    const found = window.claude.use('sample');
+    tell({ id: posted.at(-1).id, ok: true, limits: {} });
+    const asked = (await found)('Hi', { model: 'small:1b', json: true });
+    asked.catch(() => {});
+    for (let turn = 0; posted.at(-1).op !== 'ask'; turn++) {
+      assert.ok(turn < 1000);
+      await new Promise((ok) => setImmediate(ok));
+    }
+    assert.deepEqual([posted.at(-1).model, posted.at(-1).json], ['small:1b', true]);
   });
 
   // test_research_app_mac_claude_tools proves research_app_mac_claude_tools

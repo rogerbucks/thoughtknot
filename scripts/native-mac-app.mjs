@@ -48,6 +48,8 @@ export function infoPlist(version) {
     '<dict>',
     ...rows.map(([key, value]) => `  <key>${key}</key>\n  <string>${xml(value)}</string>`),
     '  <key>NSHighResolutionCapable</key>\n  <true/>',
+    // an AI model on this Mac answers without https. This opens the machine and its own network only, not the internet
+    '  <key>NSAppTransportSecurity</key>\n  <dict>\n    <key>NSAllowsLocalNetworking</key>\n    <true/>\n  </dict>',
     '</dict>',
     '</plist>',
     '',

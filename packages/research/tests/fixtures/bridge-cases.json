@@ -3485,6 +3485,152 @@
           ]
         }
       ]
+    },
+    {
+      "name": "an app with no model of its own lists none",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "models"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "models": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a request to a model on this Mac is answered as any other",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "model": "small:1b",
+            "json": true
+          },
+          "expect": []
+        },
+        {
+          "answer": {
+            "text": "{}"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "text": "{}",
+              "truncated": false,
+              "tier": "default",
+              "sources": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a model on this Mac cannot search the web",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "model": "small:1b",
+            "web": true
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a model on this Mac gets no functions of the page",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "model": "small:1b",
+            "tools": [
+              {
+                "name": "get_board",
+                "description": "Reads the canvas"
+              }
+            ]
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a model with no readable name is refused, and never read as Claude",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "ask",
+            "turns": [
+              {
+                "role": "user",
+                "content": "Hi"
+              }
+            ],
+            "model": ""
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_request"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

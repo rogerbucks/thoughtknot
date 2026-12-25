@@ -7,6 +7,17 @@ public let workspaceCollections: [String] = [
     "containers", "comments", "outputs", "decisions", "feedback", "feeds", "provenance",
 ]
 
+/// The collections later parts of the page add to a workspace, in the order the page adds them.
+/// A backup file holds them, with their copies in the recycle bin and the earlier versions, and a restore brings
+/// them back. The rule on a record's `rev` is not yet held for them: the page saves them by its own rules.
+public let laterCollections: [String] = [
+    "placements", "sections", "livelists", "recipes", "layouts", "templates", "captures", "highlights", "copies",
+    "missions",
+]
+
+/// Every collection of a workspace that a backup file holds and a restore brings back.
+public let restoredCollections: [String] = workspaceCollections + laterCollections
+
 /// The trust labels of an item or a link, weakest first.
 public let trustLabels = ["not checked", "my link", "official"]
 
@@ -71,7 +82,7 @@ public func checkRecord(
         throw Refusal(.schema, "That \(collection) record is too big to save.")
     }
     for (k, v) in o { try checkValue(k, v, "") }
-    let known = workspaceCollections.contains(collection)
+    let known = restoredCollections.contains(collection)
     if collection != "topics" && !partial && known && !isText(o["topic"]) {
         throw Refusal(.schema, "A \(collection) record must belong to a workspace.")
     }

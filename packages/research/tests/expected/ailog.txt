@@ -1,0 +1,9 @@
+at first: Nothing was asked yet.
+kept: [["Claude","mission",false,false,[],"ok"],["Claude","mission",false,false,["Garden diary"],"ok"]]
+failed: ["Claude","mission",false,false,[],"The line was busy."]
+holds the words: false
+shown: ["Claude: 3 today, 3 in 7 days","Claude from Mission, Dec 25, (a time) Sent a short text. The line was busy.","Claude from Mission, Dec 25, (a time) Sent a short text. Private, and you allowed it: Garden diary","Claude from Mission, Dec 25, (a time) Sent a short text."]
+sideways: false
+cleared: 0
+undone: 3
+errors: []

@@ -1,0 +1,13 @@
+with no answer and no suggestion: [0,0]
+with a suggestion: 1
+draft: No question waits / Claude suggests. Nothing is saved yet / 2 points / It is dearer than it looks. It would pick “Level” instead. / The wood rots. / It stands in wet clay. To settle it: The price of stone. / It takes a weekend. / Six boxes have to be built. / Add 2 points / Ask for something else / Drop it
+given: true
+saved yet: ["answered","a",[]]
+kept: ["answered","a",["Raised > The wood rots. > Claude"]]
+shown: What speaks against it / The wood rots. It stands in wet clay. To settle it: The price of stone. From Claude, not checked. / Clear these points
+after a change: What speaks against it / The wood rots. It stands in wet clay. To settle it: The price of stone. About “Raised”. From Claude, not checked. / Clear these points
+cleared: ["answered","b",[]]
+undone: 1
+nothing strong: Nothing strong was found against it.
+phone: {"wide":false,"small":0}
+errors: []

@@ -10,6 +10,7 @@ sections [
   'Interface on this device',
   'Workspace settings: Test topic',
   'App settings',
+  'What each AI was asked',
   'Outside services',
   'Languages',
   'What Claude may read in missions'

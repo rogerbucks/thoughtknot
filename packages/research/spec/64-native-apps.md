@@ -69,6 +69,8 @@ instead. It carries each call to the native side as one message, and carries the
 | `unwatch`, with that number | nothing |
 | `claude` | what Claude can be asked, or none where the app cannot ask it |
 | `ask`, with the turns, the size of model, whether to search the web, pictures, and the functions of the page Claude may use | Claude's whole answer and the pages it found, or why there is none. On the way: the answer so far, and each function to run |
+| `models` | the names of the models that run on this device |
+| `ask` that names one of those models | as for Claude, but the request goes to that model |
 | `tool`, with what that function gave, or why it failed | nothing |
 
 ### A save must follow the stored copy
@@ -214,6 +216,21 @@ canvas with one and add a question with another.
 - A request with functions cannot search the web itself. A function of the page may ask Claude for a search.
 - Such a request may take ten minutes. It waits in a queue of its own, so a search it asks for never waits behind it.
 
+#### A model on this Mac
+
+A mission can be helped by a model that runs on the Mac itself, through Ollama, a program the person installs.
+
+- **Must: nothing the request holds leaves the Mac.** The app speaks to one address, which is this machine. It uses no
+  proxy and follows no answer that points elsewhere.
+- **Must: a model that Ollama runs on a server is left out.** Ollama lists those beside the others. The app reads the list
+  again before each request, since a name can come to stand for another model.
+- A request that names such a model never goes to Claude. When the model does not answer, the person is told.
+- Such a model answers in words alone. It gets no web search, pictures or functions of the page.
+- Ollama silently drops the start of a request that is too long. So the app asks for room by the length of each one, and
+  refuses more than 84,000 bytes.
+- One request runs at a time, for at most ten minutes.
+- The app does not ask before the first request, because nothing is sent away. The person chose the model for the job.
+
 #### Staying inside the plan
 
 An account with usage credits on goes on past the plan's limit, and is charged for it.
@@ -348,6 +365,20 @@ The older editor app of that name is retired.
 - A backup file picked while the sample is shown starts the workspace. It is never restored over the sample.
 - The window shows the sample until the app is opened again. The sample keeps its own folder and is not deleted.
 - On a Mac the person's name is the name of who is signed in. It can be changed later.
+
+### Every kind of record is restored
+
+The page keeps more kinds of record than the first build of the core knew. Later parts of the page add them: a
+note's place on a page, sections, live lists, recipes, layouts, templates, captures, highlights, linked copies and
+missions. A restore that left them out looked whole and was not (found on the owner's own data, 25 Dec 2026).
+
+- **Must: a restore brings back every kind of record the page keeps in a workspace,** the later ones too.
+- Their copies in the recycle bin and their earlier versions come back by the same rules as any other.
+- **Must: the shared cases name every kind.** The test fails when a part of the page adds a kind they do not name.
+- A record of a later kind passes the same checks: it is an object, it belongs to a workspace, it is not too big.
+- The rule that a save must follow the stored copy is not yet held for the later kinds.
+- **Must: a file picked after a workspace started is told so.** The window still shows the sample then. The file
+  is never measured against the sample's person, and never called someone else's.
 
 ### The restore screen
 
