@@ -1,6 +1,6 @@
 // Each layer imports only the layers below it (editor spec §43, layers_checked). The layers, the parts in each and what
 // each layer uses come from requirements/architecture.gql. A file belongs to the part whose folder holds it most
-// closely, so the display layer's folder inside the core is the display layer's. A layer may use itself and every layer
+// closely. A layer may use itself and every layer
 // it USES, directly or through others. Test folders and built files are left out: they are not the shipped code.
 //
 // A package is used by its name, never reached into by a relative path (risk ARCH-3).
@@ -19,7 +19,7 @@ const gs = require('../packages/graph-spec/src/graph-spec-check.js');
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 // files that are not the shipped code: tests and their support, and what a build writes
-const LEFT_OUT = /(^|\/)tests?\/|(^|\/)dist\/|^main\.js$|^packages\/claude-code\/mod\/(hooks\/graph\.js|bin\/)/;
+const LEFT_OUT = /(^|\/)tests?\/|(^|\/)dist\//;
 
 /** The layers of `architecture` (the text of architecture.gql): each part's folder and layer, and what each layer may use. */
 export function layersOf(architecture) {
@@ -73,7 +73,7 @@ const packageOf = (file) => /^packages\/[^/]+/.exec(file)?.[0] ?? null;
 
 /**
  * The imports among `files` that reach into another package by a relative path, each read through `read`: {file,
- * imports}. A package is used by its name (risk ARCH-3), such as `@thoughtknot/core` or `@thoughtknot/core/display/…`,
+ * imports}. A package is used by its name (risk ARCH-3), such as `@thoughtknot/core`,
  * so it keeps to what that package exports, never its insides.
  */
 export function deepImports(files, read) {

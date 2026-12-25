@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 36 rules and 35 tests, with 72 links. A test shared by two sections is listed
+This section holds 35 rules and 34 tests, with 70 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -44,10 +44,6 @@ research app claude skill -> test research app claude skill : proved by
 research app own requirements is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must show its own requirements, from this file at build time, each with the tests that prove it and their status, and link to where a change is proposed (packages/research/SPEC.md)."
 research app own requirements -> section 81 : part of
 research app own requirements -> test research app own requirements : proved by
-
-research app obsidian plugin is a Requirement with section: "81", slice: 10, level: must, rule: "The Obsidian plugin must bring a zip the research app wrote into the vault, with the app's own sync rules: never over a note the person edited, never outside the ThoughtKnot folder, and never from a zip the app did not write (packages/research/spec/19-obsidian-sync.md)."
-research app obsidian plugin -> section 81 : part of
-research app obsidian plugin -> test research app obsidian plugin : proved by
 
 research app text links is a Requirement with section: "81", slice: 10, level: must, rule: "The research app must turn lines a person types, with arrows, with a verb between two names, or as check items, into notes, links and checklists. It must show what they make before anything is saved, add them as one change with one Undo, and read arrows, labels and groups as the plain notation does (packages/research/spec/59-type-as-text.md)."
 research app text links -> section 81 : part of
@@ -196,5 +192,4 @@ test research app desktop is a Test with proves: "the research app page asks for
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: "packages/research/test/scenarios-a-c.test.js, packages/research/test/scenarios-d-i.test.js, packages/research/test/scenarios-j-m.test.js, packages/research/test/scenarios-n-n.test.js, packages/research/test/scenarios-o-s.test.js, packages/research/test/scenarios-t-z.test.js", where: repo, status: written
 test research app claude skill is a Test with proves: "the research app Claude skill names every collection the app saves, the private store path and every field of a capture", file: packages/research/test/app.test.js, where: repo, status: written
 test research app own requirements is a Test with proves: "the research app embeds every section 81 requirement with its tests, their status and a link to propose a change", file: packages/research/test/app.test.js, where: repo, status: written
-test research app obsidian plugin is a Test with proves: "the plugin brings in new and unedited notes from an app zip, keeps a note the person edited, and writes nothing from a zip with a file outside the ThoughtKnot folder or a damaged one", file: packages/obsidian/test/research-sync.test.js, where: repo, status: written
 ```

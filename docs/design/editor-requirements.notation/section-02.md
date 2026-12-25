@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 12 rules and 9 tests, with 27 links. A test shared by two sections is listed
+This section holds 12 rules and 10 tests, with 27 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -69,6 +69,7 @@ layout drag saves -> section 2 : part of
 layout drag saves -> test layout drag saves : proved by
 
 // the tests that prove them
+test device is a Test with proves: the scripted check run in Obsidian on the Mac and the iPhone, file: "packages/core/test/view-write.test.js, packages/core/test/views.test.js", where: repo, status: written
 test round trip is a Test with proves: every graphic action round-trips and undoes to the original bytes, file: packages/core/test/edits.test.js, where: repo, status: written
 test abuse is a Test with proves: random edits and random text never crash or blank the viewer, file: packages/core/test/abuse.test.js, where: repo, status: written
 test view parity is a Test with proves: every view returns the same things in the core as in Grafeo, file: "packages/core/test/view-parity.test.js, python/graph_spec/tests/test_view_parity.py, python/graph_spec/tests/view_cases.json", where: repo, status: written

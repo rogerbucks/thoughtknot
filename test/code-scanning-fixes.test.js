@@ -12,7 +12,6 @@ import { cutAtFirst, removeAll, trimChars } from '../packages/core/src/text-cuts
 import { withSuggestion } from '../packages/core/src/type-suggestion.ts';
 import { darkScheme, rootBlocks, withVariables } from './repository/wcag.js';
 import { fromJunit } from '../scripts/tests-first-run.mjs';
-import { jsText } from '../scripts/targets-reflow.mjs';
 import { between, cssRules, inOrder, pieces, withoutBlocks, withoutOpenings } from '../packages/core/test/text-find.js';
 
 const require = createRequire(import.meta.url);
@@ -108,14 +107,6 @@ describe('a name in a graph never reaches an object’s prototype (js/prototype-
     assert.equal(Object.getOwnPropertyDescriptor(blocks.b, '__proto__')?.value, 'x');
     assert.equal(Object.getPrototypeOf(blocks.a), Object.prototype);
     assert.equal({}.push, undefined);
-  });
-});
-
-describe('text put into code for a page is escaped (js/bad-code-sanitization)', () => {
-  test('a label cannot end the script it is put in, or break its line', () => {
-    const text = jsText('a</script><script>x()</script>\u2028b');
-    assert.doesNotMatch(text, /[<>/\u2028\u2029]/);
-    assert.equal(JSON.parse(text), 'a</script><script>x()</script>\u2028b');
   });
 });
 

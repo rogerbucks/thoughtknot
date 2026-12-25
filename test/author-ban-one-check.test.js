@@ -21,7 +21,6 @@ import { boardAnswerIn } from '../packages/core/src/board-ai.ts';
 import { kindNamesOf } from '../packages/core/src/kind-names.ts';
 import { changesIn } from '../packages/core/src/ai-request.ts';
 import { textGraphIn } from '../packages/core/src/text-to-graph.ts';
-import { apply, propose } from '../packages/cowork/src/cowork.ts';
 import { confirmExport, fromCode, planExport } from '../packages/core/src/export-code.ts';
 import { CONFIRM, graphOf } from '../packages/core/test/export-code-fixtures.js';
 
@@ -108,12 +107,6 @@ describe('a kind declared under an author kind is refused, through the kind tree
       { text: TEXT, graph: 'notes', known: [], texts: [] },
     );
     assert.ok('unread' in asked, JSON.stringify(asked));
-    const note =
-      "---\nclassification: Public\n---\n```gql\n// graph: g\n(employee:Thing {name: 'E'}),\n(person:Thing {name: 'P'})\n```\n";
-    const ask = { do: 'link', from: 'employee', to: 'person', type: 'SUBKIND_OF' };
-    const made = propose(note, ask);
-    const done = 'approve' in made ? apply(note, ask, made.approve) : made;
-    assert.ok(!('write' in done), JSON.stringify(done));
   });
 });
 
@@ -174,19 +167,6 @@ describe('every path a model writes through uses it (author_ban_one_check)', () 
     for (const kind of AUTHORS) assert.ok('unread' in textGraph(kind), kind);
     for (const type of PROVENANCE) assert.ok('unread' in textGraph('Employee', type), type);
     assert.ok(!('unread' in textGraph('Employee', 'KNOWS')));
-  });
-
-  test('an edit through the Cowork script that adds one is never written', () => {
-    const note =
-      "---\nclassification: Public\n---\n```gql\n// graph: g\n(a:Thing {name: 'A'}),\n(b:Thing {name: 'B'})\n```\n";
-    for (const ask of [
-      { do: 'new', text: 'Someone', kind: 'Per_son' },
-      { do: 'link', from: 'a', to: 'b', type: 'Had_Plan' },
-    ]) {
-      const made = propose(note, ask);
-      const done = 'approve' in made ? apply(note, ask, made.approve) : made;
-      assert.ok(!('write' in done), `${JSON.stringify(ask)}: ${JSON.stringify(done)}`);
-    }
   });
 
   test('changes that code made from an export sends back are refused when one declares an author', () => {
@@ -322,16 +302,6 @@ describe('a kind is judged by its ElementType name, not its id (author_ban_one_c
     assert.ok('unread' in board(two), 'one named Person');
     two[1].name = 'Staff';
     assert.ok(!('unread' in board(two, [{ from: 's1', to: 's2', type: 'SUBKIND_OF', ...basis }])), 'neither is one');
-  });
-
-  test('the Cowork script writes no ElementType named as an author kind, and no link under one', () => {
-    const done = (note, ask) => {
-      const made = propose(note, ask);
-      return 'approve' in made ? apply(note, ask, made.approve) : made;
-    };
-    assert.ok(!('write' in done(GRAPH, { do: 'link', from: 't_emp', to: 't_person', type: 'SUBKIND_OF' })));
-    assert.ok(!('write' in done(GRAPH, { do: 'link', from: 't_person', to: 't_emp', type: 'SUBKIND_OF' })));
-    assert.ok(!('write' in done(GRAPH, { do: 'new', text: 'Person', kind: 'ElementType' })));
   });
 
   test('changes that code sends back are refused when they declare an author kind by its ElementType name', () => {

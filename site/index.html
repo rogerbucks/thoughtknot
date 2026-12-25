@@ -16,7 +16,6 @@
     <meta property="og:description" content="{{page.description}}" />
     <meta property="og:url" content="{{@url}}" />
     <meta property="og:locale" content="{{@locale}}" />
-    {{@image-meta}}
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">
       {{@structured-data}}
@@ -40,11 +39,9 @@
         <p class="lede">{{hero.lede}}</p>
         <p class="actions">
           <a class="button primary" href="{{@repo}}/releases/latest">{{hero.get}}</a>
-          <a class="button" href="demo.html">{{hero.try}}</a>
-          <a class="button" href="{{@wiki}}/How-to-use-ThoughtKnot">{{hero.read}}</a>
+          <a class="button" href="notation.html">{{hero.read}}</a>
         </p>
         <p class="version">{{hero.version}}</p>
-        {{@image-figure}}
       </section>
       <section aria-labelledby="features-title">
         <h2 id="features-title">{{features.title}}</h2>
@@ -77,17 +74,11 @@
       </section>
       <section aria-labelledby="start-title">
         <h2 id="start-title">{{start.title}}</h2>
-        <ol class="steps">
-          <li>{{start.download}}</li>
-          <li>{{start.copy}}</li>
-          <li>{{start.enable}}</li>
-        </ol>
         <p class="note">{{start.status}}</p>
       </section>
       <section aria-labelledby="more-title">
         <h2 id="more-title">{{more.title}}</h2>
         <ul class="links">
-          <li><a href="{{@wiki}}/How-to-use-ThoughtKnot">{{more.guide}}</a></li>
           <li><a href="notation.html">{{more.notation}}</a></li>
           <li><a href="{{@wiki}}/Roadmap">{{more.roadmap}}</a></li>
           <li><a href="{{@repo}}/discussions">{{more.help}}</a></li>

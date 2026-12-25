@@ -31,7 +31,6 @@ describe('release:prepare', () => {
       prepare(dir, '98.7.6');
       assert.equal(json(dir, 'manifest.json').version, '98.7.6');
       assert.equal(json(dir, 'versions.json')['98.7.6'], minAppVersion);
-      assert.equal(json(dir, 'packages/claude-code/mod/.claude-plugin/plugin.json').version, '98.7.6');
       const lock = json(dir, 'package-lock.json');
       assert.equal(lock.version, '98.7.6');
       for (const f of VERSION_FILES.filter((f) => f.endsWith('package.json'))) {
@@ -43,13 +42,6 @@ describe('release:prepare', () => {
           for (const [dep, wanted] of Object.entries({ ...deps.dependencies, ...deps.devDependencies }))
             if (dep.startsWith('@thoughtknot/')) assert.equal(wanted, '98.7.6', `${f} asks for ${dep}`);
       }
-      const tauri = 'packages/app/src-tauri';
-      assert.match(text(dir, `${tauri}/Cargo.toml`), /^version = "98\.7\.6"$/m);
-      assert.match(text(dir, `${tauri}/Cargo.toml`), /tauri-plugin-keeper = \{ version = "=98\.7\.6"/);
-      assert.match(text(dir, `${tauri}/keeper/Cargo.toml`), /^version = "98\.7\.6"$/m);
-      assert.equal(json(dir, `${tauri}/tauri.conf.json`).version, '98.7.6');
-      for (const name of ['thoughtknot-app', 'tauri-plugin-keeper'])
-        assert.match(text(dir, `${tauri}/Cargo.lock`), new RegExp(`\\nname = "${name}"\\nversion = "98\\.7\\.6"\\n`));
       assert.match(text(dir, 'python/graph_spec/pyproject.toml'), /^version = "98\.7\.6"$/m);
       assert.match(text(dir, 'python/graph_spec/uv.lock'), /\nname = "graph-spec"\nversion = "98\.7\.6"\n/);
     } finally {

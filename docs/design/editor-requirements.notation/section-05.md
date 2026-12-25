@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 10 rules and 1 tests, with 24 links. A test shared by two sections is listed
+This section holds 5 rules and 1 tests, with 12 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -30,10 +30,6 @@ remove lists links is a Requirement with section: "5", slice: 2, level: must, ru
 remove lists links -> section 5 : part of
 remove lists links -> test round trip : proved by
 
-highlight written line is a Requirement with section: "5", slice: 2, level: must, rule: "After a graphic edit, the line written must be highlighted in the text."
-highlight written line -> section 5 : part of
-highlight written line -> test device : proved by
-
 park for later is a Requirement with section: "5", slice: 2, level: must, rule: Marking a thing for later must write a Deferred saying what is needed and why it waits.
 park for later -> section 5 : part of
 park for later -> test deferred : proved by
@@ -42,24 +38,6 @@ deferred drawn is a Requirement with section: "5", slice: 2, level: must, rule: 
 deferred drawn -> section 5 : part of
 deferred drawn -> test deferred : proved by
 deferred drawn -> test device : proved by
-
-quick to note is a Requirement with section: "5", slice: 1, level: should, rule: A change should reach the note within about a third of a second.
-quick to note -> section 5 : part of
-quick to note -> test device : proved by
-quick to note -> test pane : proved by
-
-touch targets is a Requirement with section: "5", slice: 1, level: must, rule: "Touch targets must be at least 44 points, and no action may depend on hover."
-touch targets -> section 5 : part of
-touch targets -> test accessibility : proved by
-touch targets -> test pane : proved by
-
-not dragging alone is a Requirement with section: "5", slice: 2, level: must, rule: "Every action done by dragging must also be possible without dragging, from a menu or a form."
-not dragging alone -> section 5 : part of
-not dragging alone -> test accessibility : proved by
-
-long press drag is a Requirement with section: "5", slice: 2, level: must, rule: "On a phone, moving a box must start with a long press, so scrolling the drawing and moving a box never clash."
-long press drag -> section 5 : part of
-long press drag -> test device : proved by
 
 // the tests that prove them
 test deferred is a Test with proves: "parking writes a Deferred, drawn dashed, counted apart from problems", file: packages/core/test/deferred.test.js, where: repo, status: written

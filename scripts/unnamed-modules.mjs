@@ -3,8 +3,7 @@
 // through other modules' tests has its lines run, but its answers never asserted, so a wrong branch in it can pass.
 //
 // A module of the core (packages/core/src) has a test of its own when a test file is named after it. CONTRIBUTING.md
-// names them so: `zoom.ts` by `zoom.test.js` or `zoom-limits.test.js`. The test sits in the core's tests. For a module
-// of the display layer it may sit in the Obsidian plugin's tests, which draw with it.
+// names them so: `zoom.ts` by `zoom.test.js` or `zoom-limits.test.js`. The test sits in the core's tests.
 //
 // Those of more than 100 lines with none are held in test/unnamed-modules.json, a ratchet. Any other module of more than
 // 100 lines with no test of its own fails: a new one, or one that grew. One on the list that gains its test, or goes,
@@ -30,18 +29,13 @@ const namedFor = (m, tests) => tests.some((t) => t === m || t.startsWith(`${m}-`
 
 /**
  * The core modules with no test of their own, as {file, lines}. They are read from the core's files ({file: text}) and
- * the test files of the core and of the plugin.
+ * the core's test files.
  */
-export function unnamedModules(modules, { core, plugin }) {
-  const coreTests = core.map(name),
-    pluginTests = plugin.map(name);
+export function unnamedModules(modules, { core }) {
+  const coreTests = core.map(name);
   return Object.entries(modules)
     .filter(([file]) => /\.(ts|tsx)$/.test(file) && !file.endsWith('.d.ts'))
-    .filter(([file]) => {
-      const m = name(file);
-      if (namedFor(m, coreTests)) return false;
-      return !(file.startsWith('packages/core/src/display/') && namedFor(m, pluginTests));
-    })
+    .filter(([file]) => !namedFor(name(file), coreTests))
     .map(([file, text]) => ({ file, lines: text.split('\n').length - (text.endsWith('\n') ? 1 : 0) }))
     .sort((a, b) => a.file.localeCompare(b.file));
 }
@@ -72,7 +66,6 @@ export function repositoryModules() {
   const modules = files.filter((f) => f.startsWith('packages/core/src/'));
   return unnamedModules(Object.fromEntries(modules.map((f) => [f, read(f)])), {
     core: tests('packages/core/test/'),
-    plugin: tests('packages/obsidian/test/'),
   });
 }
 

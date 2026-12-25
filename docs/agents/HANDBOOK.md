@@ -85,34 +85,24 @@ to a commit or a pull request.
 - [CONTRIBUTING.md](../../CONTRIBUTING.md) — how a change is made (spec, then test, then code), the conventions, the naming.
 - [packages/core/GUIDE.md](../../packages/core/GUIDE.md) — the host-free core: reading, drawing, edits.
 - [packages/graph-spec/GUIDE.md](../../packages/graph-spec/GUIDE.md) — the graph format library in plain JavaScript.
-- [packages/sync/GUIDE.md](../../packages/sync/GUIDE.md) — sync between devices: the five layers and the keys.
-- [packages/boundary/GUIDE.md](../../packages/boundary/GUIDE.md) and [packages/web/GUIDE.md](../../packages/web/GUIDE.md)
-  — what crosses to work, and the web layer.
-- The hosts: [packages/obsidian/GUIDE.md](../../packages/obsidian/GUIDE.md),
-  [packages/claude-code/GUIDE.md](../../packages/claude-code/GUIDE.md), [packages/app/GUIDE.md](../../packages/app/GUIDE.md),
-  [packages/vscode/GUIDE.md](../../packages/vscode/GUIDE.md).
-- [packages/cowork/GUIDE.md](../../packages/cowork/GUIDE.md) — the Copilot Cowork skill.
 - [packages/research/GUIDE.md](../../packages/research/GUIDE.md) — the research app, a single-file Claude artifact.
 - [python/graph_spec/GUIDE.md](../../python/graph_spec/GUIDE.md) — the Python library.
 - Tests mirror the code: `src/zoom.ts` is tested in `test/zoom.test.js`. Tests that span modules sit in the root `test/`
   and are listed in [docs/tests-that-span-modules.md](tests-that-span-modules.md).
 - `scripts/` — tools that run from the command line: the quiet runners, `tests-first.mjs`, `check-classification.mjs`, `check-parse.mjs` (the pre-commit parse check).
-- `test-vault/` — run `scripts/reset-test-vault.mjs` before and after any session in it, to restore it.
 
 ## Files never to read
 
 A search skips these (`.ignore`); do not open them either. They are generated or bulky, and reading one costs thousands
 of tokens for nothing. Change them only by running the command that makes them.
 
-- `packages/graph-spec/dist/`, `dist/`, `packages/app/src-tauri/target/` — build output; `npm run build`, `cargo build`.
+- `packages/graph-spec/dist/`, `dist/` — build output; `npm run build`.
 - `main.js` — the built plugin; CI builds it from a tag.
-- `packages/claude-code/mod/hooks/graph.js` and `packages/claude-code/mod/bin/` — the built mod; `npm run build`.
-- `package-lock.json`, `python/graph_spec/uv.lock`, `packages/app/src-tauri/Cargo.lock` — lock files.
+- `package-lock.json`, `python/graph_spec/uv.lock` — lock files.
 - `test/tests-first/` — the record of tests seen failing first, a file per commit; `node scripts/tests-first.mjs --update` writes it.
 - `THIRD_PARTY_NOTICES.md` — made by `node scripts/notices.mjs`. `public-api.json` is no longer committed: the code is the declaration (a local copy: `node scripts/public-api.mjs --update`).
 - `licences/texts/` — the licence texts those notices quote.
 - `packages/research/tests/fixtures/pdf-pack.json` — the PDF scenario's small fonts; `node packages/research/pdf-pack.mjs --fixture`.
 - `packages/research/src/fonts/` — the app's screen fonts, Latin subsets of the pins in `ui-fonts.json`; `node packages/research/ui-font-pack.mjs`.
-- `test-vault/.obsidian/` — the test vault's settings and plugin copies.
 
 Search one on purpose with `rg --no-ignore PATTERN path`.

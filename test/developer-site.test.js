@@ -125,13 +125,11 @@ describe('the nightly pages are kept out of search engines', () => {
     const root = renderSite({
       template: read('site/index.html'),
       privacy: read('site/privacy.html'),
-      demo: read('site/demo.html'),
       notation: read('site/notation.html'),
       catalogue: readJSON('site/words.json'),
       version: '0.8.0',
       sha: 'abc1234',
       today: '2026-11-06',
-      minApp: readJSON('manifest.json').minAppVersion,
     });
     assert.match(root['robots.txt'], new RegExp(`^Disallow: /dev/${NIGHTLY.replace('.', '\\.')}$`, 'm'));
     assert.doesNotMatch(root['sitemap.xml'], /nightly/);

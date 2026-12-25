@@ -23,7 +23,9 @@ import { loadEngine } from '../src/engine.ts';
 const NOTES = [
   ['ethos.gql', 'project_ethos'],
   ['graph-spec.gql', 'requirements'],
-  ['architecture.gql', 'project_architecture'],
+  // the architecture as it stood on 25 Dec 2026, kept as a fixture. The old editors then left the real one, and a
+  // graph a third of the size scores nothing of what these floors hold
+  ['architecture.gql', 'project_architecture', './fixtures/layout-gate/'],
 ];
 
 // the least each drawing may score: its scores on 28 Oct 2026, less about 0.1, so the notes may grow a little. Raise a
@@ -50,8 +52,8 @@ const CALM_MOST = 0.3;
 const engine = await loadEngine();
 
 /** Each drawing our engine makes of `file`'s graph `graph`, folded and in full, each way its rows may run. */
-function drawingsOf(file, graph) {
-  const text = readFileSync(new URL(`../../../requirements/${file}`, import.meta.url), 'utf8');
+function drawingsOf(file, graph, folder = '../../../requirements/') {
+  const text = readFileSync(new URL(`${folder}${file}`, import.meta.url), 'utf8');
   const note = readNote([text]);
   const style = readStyle([text], graph, note);
   const drawing = { ...styledDrawing(note.graphs.get(graph), style.style, note.world[graph]), diagram: undefined };
@@ -81,8 +83,8 @@ function moved(a, b) {
 describe('an optimised layout, on the real notes', () => {
   // proves: layout_checks_gated
   test('reads, means and fits a screen at least as well as it did', () => {
-    for (const [file, graph] of NOTES)
-      for (const { level, d, kindOf } of drawingsOf(file, graph)) {
+    for (const [file, graph, folder] of NOTES)
+      for (const { level, d, kindOf } of drawingsOf(file, graph, folder)) {
         const name = `${file} ${level} ${d.rankdir}`;
         const floor = FLOORS[name];
         assert.ok(floor, `${name} has a row of floors`);

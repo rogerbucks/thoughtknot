@@ -64,10 +64,7 @@ test('a note read in parts gives the same graphs as read whole', () => {
 });
 
 test('the huge graph of device check V-10 read in parts is the same as read whole', () => {
-  const note = readFileSync(
-    new URL('../../../test-vault/Device checks/01 Viewing/V-10 Huge graph shows text.md', import.meta.url),
-    'utf8',
-  );
+  const note = readFileSync(new URL('./fixtures/huge-graph.md', import.meta.url), 'utf8');
   const blocks = gqlBlocks(note);
   const limits = { bytes: 40_000, lines: 800 };
   assert.ok(noteParts(blocks, limits).parts.length > 3);

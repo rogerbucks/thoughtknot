@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 19 rules and 19 tests, with 40 links. A test shared by two sections is listed
+This section holds 18 rules and 17 tests, with 36 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -56,12 +56,10 @@ mesh text canonical -> test mesh text canonical : proved by
 standard schemas is a Requirement with section: "27", slice: 5, level: must, rule: "The library must ship standard schemas, each a shared schema named with its version (decision@1 first), so that a graph whose graph line names one is typed by it with no schema in its note or its vault; a vault schema of the same name and version must be used in its place, and a standard schema must never be copied into a note."
 standard schemas -> section 27 : part of
 standard schemas -> test standard schemas : proved by
-standard schemas -> test standard schemas plugin : proved by
 
 schema named found is a Requirement with section: "27", slice: 5, level: must, rule: "A graph whose graph line names a shared schema that neither the vault nor the standard schemas hold must be warned of on its graph line, naming the schema, saying its types are not checked, and offering each version of that schema there is as the fix; a host that cannot see the vault must not warn."
 schema named found -> section 27 : part of
 schema named found -> test standard schemas : proved by
-schema named found -> test standard schemas plugin : proved by
 
 mesh index rebuilds is a Requirement with section: "27", slice: 6, level: must, rule: "The engine must watch the notes, read them into the graph and keep a derived, queryable store, such as SQLite, that is always rebuildable, and moving to another backend must be a rebuild from the text, never a rewrite."
 mesh index rebuilds -> section 27 : part of
@@ -74,10 +72,6 @@ mesh work in engine -> test mesh work in engine : proved by
 mesh engine parity is a Requirement with section: "27", slice: 6, level: must, rule: "The JavaScript and Python engines must give identical results for the same query on the same data, joins included, proved by shared parity cases."
 mesh engine parity -> section 27 : part of
 mesh engine parity -> test mesh engine parity : proved by
-
-mesh surfaces share data is a Requirement with section: "27", slice: 6, level: must, rule: "Obsidian, Visual Studio Code and the web view must all read the same underlying data, so an edit made in one shows in the others."
-mesh surfaces share data -> section 27 : part of
-mesh surfaces share data -> test mesh surfaces share data : proved by
 
 mesh rebuilt alike is a Requirement with section: "27", slice: 6, level: must, rule: "Every derived store, whether an index, a view, a current-state link or a centroid, must rebuild from the canonical text with identical results."
 mesh rebuilt alike -> section 27 : part of
@@ -108,10 +102,8 @@ test mesh text canonical is a Test with proves: deleting every derived store and
 test mesh index rebuilds is a Test with proves: "an index rebuilt from scratch gives the same query results as the one it replaces, on either backend", file: packages/core/test/mesh-index.test.js, where: repo, status: written
 test mesh work in engine is a Test with proves: "pathfinding, centroids, altitude projection and transitions run through the engine's interface and nothing in the host plugin computes them", file: packages/core/test/mesh-work-in-engine.test.js, where: repo, status: written
 test mesh engine parity is a Test with proves: "every shared parity case, joins included, gives byte-identical results in the JavaScript and Python engines", file: "packages/graph-spec/test/mesh-parity.test.mjs, python/graph_spec/tests/test_mesh_parity.py, packages/graph-spec/test/mesh-parity-cases.json", where: repo, status: written
-test mesh surfaces share data is a Test with proves: an edit made through one host shows in the other two from the same data, file: packages/core/test/mesh-surfaces.test.js, where: repo, status: written
 test mesh rebuilt alike is a Test with proves: "each derived store is dropped and rebuilt from the text and compares equal to the original, centroid ids included", file: packages/core/test/mesh-index-rebuild.test.js, where: repo, status: written
 test standard schemas is a Test with proves: "each standard schema reads cleanly under its versioned name, a graph naming decision@1 is typed by it with or without a vault, a vault schema of the same name is used in its place, and a named schema there is none of is warned of once with the versions there are, but not by a caller with no vault", file: packages/core/test/standard-schemas.test.js, where: repo, status: written
-test standard schemas plugin is a Test with proves: "in the plugin a graph naming decision@1 is drawn in its words with nothing in the vault, and a graph naming a schema there is none of is still drawn and warned of", file: packages/obsidian/test/main-standard-schemas.test.js, where: repo, status: written
 test source versioned is a Test with proves: "a versioned source stays put when a newer one arrives, the same version changed is offered as a move, a bare one keeps the last accepted content and offers a pin, and an address in use is never fetched", file: test/source-versioned.test.js, where: repo, status: planned
 test notation format named is a Test with proves: "a block names its format version on its first line, tk, the phrase list, the card and the schema carry one version, and an older reader shows a newer format plainly", file: test/notation-format-named.test.js, where: repo, status: written
 test use line is a Test with proves: "a use line reaches every block of its graph in every note, a graph line schema reads as a use, a graph declaration beats a source, a name two sources define is a problem until prefixed, an unnamed prefix is not a source, a model proposes a use line only for a source on hand, and both readers run the cases", file: "packages/graph-spec/test/use-line.test.mjs, python/graph_spec/tests/test_use_line.py", where: repo, status: planned

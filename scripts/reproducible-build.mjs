@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// The store assets are the same however often they are built (SEC-6). Only then can anyone confirm the store's main.js
+// The libraries' archive is the same however often it is built (SEC-6). Only then can anyone confirm that a release
 // matches the source. So the release and its dry run build twice, in two clean checkouts of one commit. They fail when
-// main.js, styles.css or the libraries' archive differ by a byte.
+// the archive differs by a byte.
 // The archive is made by the release's own step, read from release.yml, so the two can never drift apart.
 //
 // Usage:
@@ -17,8 +17,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The name the archive is given here, in place of the release's version. */
 export const VERSION = 'reproducible';
-/** The files compared: the store assets and the libraries' archive. */
-export const ASSETS = ['main.js', 'styles.css', `graph-spec-libraries-${VERSION}.tar.gz`];
+/** What is compared: the libraries' archive. */
+export const ASSETS = [`graph-spec-libraries-${VERSION}.tar.gz`];
 
 /** The release's command that archives the graph-spec libraries, read from the text of release.yml. */
 export function archiveCommand(workflow) {

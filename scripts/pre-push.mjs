@@ -3,12 +3,8 @@
 // pre-push hook (.githooks/pre-push) once `git config core.hooksPath .githooks` is set, as the README says.
 //
 // It runs what CI's lint and test jobs run, on the change alone. That is the build, the lint, the type check and the
-// tests the change reaches (scripts/changed-tests.mjs). On a Mac, a change the desktop app's workflow would build also builds the
-// macOS app, unsigned. Pull requests no longer build macOS on GitHub; main and the nightly still do, so CI stays the
-// gate for main. A check that fails stops the push.
-//
-// The macOS build needs Rust and the Tauri tool. Where they are missing it says so, loudly, and does not stop the push:
-// main's run builds macOS either way.
+// tests the change reaches (scripts/changed-tests.mjs).
+// A check that fails stops the push.
 //
 // In an emergency, skip it: `git push --no-verify`, or THOUGHTKNOT_SKIP_PRE_PUSH=1 for a tool that cannot pass the flag.
 //
@@ -19,7 +15,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KEYS } from './desktop-build.mjs';
 import { withoutGitHookEnv } from './git-env.mjs';
 import { LockWaitTimeout, withLock } from './machine-lock.mjs';
 
@@ -49,23 +44,6 @@ export const SUITE_MINUTES = '60';
  */
 export const TOGETHER = 4;
 
-/** The paths that wake the desktop app's workflow, read from it, so the two never drift apart. */
-export function desktopPaths(workflow = readFileSync(join(ROOT, '.github/workflows/desktop-app.yml'), 'utf8')) {
-  const pr = workflow.split(/\n {2}pull_request:\n/)[1] ?? '';
-  // the list under the pull request's `paths:`, up to the first line that is not one of its items
-  const block = (pr.match(/^ {4}paths:\n((?: {6}- .*\n)+)/m) ?? [])[1] ?? '';
-  return [...block.matchAll(/^ {6}- '([^']+)'$/gm)].map((m) => m[1]);
-}
-
-/** True when `file` matches the glob `pattern`, as GitHub reads a paths filter: `**` crosses folders, `*` does not. */
-export function matches(pattern, file) {
-  const re = pattern
-    .split('**')
-    .map((part) => part.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*'))
-    .join('.*');
-  return new RegExp(`^${re}$`).test(file);
-}
-
 /** The commands of the type check: each `tsc` of package.json's `typecheck`, in its order, as [label, ...command]. */
 export function typecheckSteps(
   script = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).scripts.typecheck,
@@ -88,12 +66,11 @@ const SWIFT_CASES = [
 const readBySwift = (f) => f.startsWith('swift/') || SWIFT_CASES.includes(f);
 
 /**
- * What the hook runs for a change to `files`, pushed from `platform` (as process.platform names it), measured from
- * `base`. Each step is [label, command, ...args]. `stages` holds them in the order they run. The steps of one stage do
- * not depend on each other, so they run at once, TOGETHER at most. `steps` is every step, in that order. `cargo` says
- * whether Rust and the Tauri tool are installed.
+ * What the hook runs for a change to `files`, measured from `base`. Each step is [label, command, ...args]. `stages`
+ * holds them in the order they run. The steps of one stage do not depend on each other, so they run at once, TOGETHER at
+ * most. `steps` is every step, in that order.
  */
-export function prePushPlan({ files, platform, base, cargo, whole = false, paths = desktopPaths(), typecheck }) {
+export function prePushPlan({ files, base, whole = false, typecheck }) {
   const stages = [
     [['build', 'npm', 'run', 'build']],
     [['lint', 'npm', 'run', 'lint'], ...typecheckSteps(typecheck)],
@@ -103,33 +80,16 @@ export function prePushPlan({ files, platform, base, cargo, whole = false, paths
   ];
   if (whole && files.some((f) => f.startsWith('python/'))) stages.push([['Python tests', 'npm', 'run', 'test:ai:py']]);
   if (whole && files.some(readBySwift)) stages.push([['Swift tests', 'npm', 'run', 'test:swift']]);
-  const warnings = [];
-  const desktop = files.some((f) => paths.some((p) => matches(p, f)));
-  if (desktop && platform === 'darwin') {
-    if (cargo) {
-      stages.push(
-        [['macOS app: compile', 'node', 'scripts/desktop-build.mjs', 'compile']],
-        // the .app alone: a disk image needs Finder scripted, and that waits on a prompt
-        [['macOS app: bundle, unsigned', 'node', 'scripts/desktop-build.mjs', 'bundle', 'app']],
-      );
-    } else {
-      warnings.push(
-        'The macOS app was not built: Rust or the Tauri tool is missing (`cargo tauri --version`). ' +
-          'Main still builds it on GitHub. docs/app-signing.md and the desktop workflow name the versions.',
-      );
-    }
-  }
-  return { stages, steps: stages.flat(), warnings };
+  return { stages, steps: stages.flat() };
 }
 
 /**
  * The environment of the step `label`. git's hook variables are taken out (scripts/git-env.mjs): GIT_DIR from a
  * worktree's push let a test's `git config` in a folder of its own write to the real .git/config (8 Nov 2026). The
- * hook's own git calls keep them. A local build never signs, whatever keys the shell holds.
+ * hook's own git calls keep them.
  */
 export function stepEnv(label, env = process.env) {
   const out = withoutGitHookEnv(env);
-  for (const k of Object.values(KEYS).flat()) delete out[k];
   if (label === SUITE_STEP) {
     out.THOUGHTKNOT_TEST_MEMORY_MB = SUITE_MEMORY_MB;
     out.THOUGHTKNOT_TEST_MINUTES = SUITE_MINUTES;
@@ -159,10 +119,6 @@ function pushed(stdin) {
     for (const f of git('diff', '--name-only', base, tip).split('\n').filter(Boolean)) files.add(f);
   }
   return { base, files: [...files], any: tips.length > 0 };
-}
-
-function hasCargoTauri() {
-  return spawnSync('cargo', ['tauri', '--version'], { stdio: 'ignore' }).status === 0;
 }
 
 /** Whether changed-tests.mjs would run the whole suite for this change. */
@@ -243,13 +199,10 @@ async function main() {
 
   const plan = prePushPlan({
     ...change,
-    platform: process.platform,
-    cargo: hasCargoTauri(),
     whole: reachesEverything(change.base),
   });
   if (list) {
     for (const [label, ...cmd] of plan.steps) console.log(`${label}: ${cmd.join(' ')}`);
-    for (const w of plan.warnings) console.log(`warning: ${w}`);
     return 0;
   }
   // the same steps already passed on this very tree, here: nothing in it, nor in them, has changed since
@@ -261,7 +214,6 @@ async function main() {
   const passed = key && join(commonDir(), 'thoughtknot-pre-push', 'passed', key);
   if (passed && process.env.THOUGHTKNOT_PRE_PUSH_AGAIN !== '1' && existsSync(passed)) {
     console.error(`pre-push: every check already passed on this tree (${key.slice(0, 12)}), so it is not run again.`);
-    for (const w of plan.warnings) console.error(`pre-push: WARNING: ${w}`);
     return 0;
   }
   const lock = suiteLock();
@@ -282,7 +234,6 @@ async function main() {
       return 1;
     }
   }
-  for (const w of plan.warnings) console.error(`pre-push: WARNING: ${w}`);
   if (passed) {
     mkdirSync(dirname(passed), { recursive: true });
     writeFileSync(passed, `${new Date().toISOString()}\n`);

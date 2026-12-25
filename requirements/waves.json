@@ -22,30 +22,11 @@
       ]
     },
     {
-      "title": "Wave 3 · Slice 4 viewer aids",
-      "start": "2026-10-02",
-      "end": "2026-10-15",
-      "estimate": true,
-      "workstreams": [
-        "W15"
-      ]
-    },
-    {
       "title": "Wave 4 · Slice 4 finish and slice 5",
       "start": "2026-10-16",
       "end": "2026-10-20",
       "estimate": true,
       "workstreams": [
-        "C0",
-        "C2",
-        "C3",
-        "C4",
-        "C5",
-        "C6",
-        "C7",
-        "C8",
-        "W34",
-        "W35",
         "W36",
         "W7",
         "W10"
@@ -121,8 +102,7 @@
       "estimate": true,
       "workstreams": [
         "V3",
-        "V2",
-        "H2"
+        "V2"
       ],
       "earlier_plan": {
         "start": "2026-12-11",
@@ -211,9 +191,7 @@
         "GS8",
         "TS1",
         "W30",
-        "W31",
         "CN1",
-        "CN3",
         "LE1"
       ],
       "earlier_plan": {
@@ -244,15 +222,13 @@
       "estimate": true,
       "workstreams": [
         "W33",
-        "W32",
         "SR1",
         "LE2",
         "PJ1",
         "VP1",
         "VP2",
         "MM1",
-        "ED1",
-        "IA1"
+        "ED1"
       ],
       "earlier_plan": {
         "start": "2027-03-15",
@@ -508,22 +484,6 @@
       "earlier_plan": {
         "start": "2027-07-19",
         "end": "2027-08-01",
-        "replaced": "2026-10-19",
-        "why": "re-baselined to the measured rate"
-      }
-    },
-    {
-      "title": "Wave 29 · Held: graphs and decisions in Claude chat",
-      "held": true,
-      "start": "2027-01-08",
-      "end": "2027-01-09",
-      "estimate": true,
-      "workstreams": [
-        "Y2"
-      ],
-      "earlier_plan": {
-        "start": "2027-08-02",
-        "end": "2027-08-15",
         "replaced": "2026-10-19",
         "why": "re-baselined to the measured rate"
       }

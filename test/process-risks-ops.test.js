@@ -1,5 +1,5 @@
 // Requirement: security_policy (spec §13).
-// OPS-9, OPS-11 and OPS-12. What Dependabot watches, and the release's SBOM. The wiki that survives a missing Chrome.
+// OPS-9, OPS-11 and OPS-12. What Dependabot watches, and the release's SBOM. The wiki that keeps its pictures.
 // The docs that tell the truth about schedules and write access. Read as text, by indentation, as policy.test.js does.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,15 +34,7 @@ describe('dependencies nobody bumped (OPS-9)', () => {
   });
 });
 
-describe('the wiki without Chrome (OPS-11)', () => {
-  test('a screenshot that cannot be taken is a warning, as it is for Pages, and never fails the job', () => {
-    for (const file of ['wiki', 'pages']) {
-      const text = read(`.github/workflows/${file}.yml`);
-      const step = /node scripts\/wiki-screens\.mjs[^\n]*\n[^\n]*\|\| echo "::warning::[^\n]*"/.exec(text);
-      assert.ok(step, `${file} warns when the screenshots fail`);
-    }
-  });
-
+describe('the wiki’s pictures (OPS-11)', () => {
   test('the wiki is pushed without deleting the pictures it already has', () => {
     const publish = (jobs(read('.github/workflows/wiki.yml')).publish ?? []).join('\n');
     assert.match(publish, /rsync -a --exclude/);

@@ -3,17 +3,14 @@
 **ThoughtKnot turns what you know into a map you can see, change and share.**
 
 You write things and the links between them as plain text. ThoughtKnot draws them, checks them and keeps them safe. It
-works across your notes, your devices and your team.
+works across your notes and your devices. The earlier Obsidian plugin and the other editors are retired.
 
 ## One product, many ways in
 
-The same core sits under every way in, so a graph looks and behaves the same everywhere.
-
 | Way in | For whom | State |
 |---|---|---|
-| **Obsidian plugin** | People who keep notes in Obsidian | In testing |
-| **Standalone app** (desktop and iPhone) | Anyone, with no other tool needed | Planned |
-| **VS Code plugin** | Developers, beside their code | Planned |
+| **Mac app** | Anyone with a Mac | Being built |
+| **iPhone and iPad app** | The same features, on the move | Next |
 | **JavaScript library** | Builders who want graphs in their own tools | Included in each release |
 | **Plug-ins** | Anyone adding new views, checks or stores | Planned |
 
@@ -33,7 +30,6 @@ The [Roadmap](Roadmap) shows when each part lands.
 
 ## Start here
 
-- **New to ThoughtKnot?** Read [How to use ThoughtKnot](How-to-use-ThoughtKnot).
 - **Ready to write a graph by hand?** Read the [Notation starter](Notation-starter): the layers, the forms to use and a
   worked example.
 - **Following the project?** See the [Status](Status), the [Roadmap](Roadmap) and the [Decisions](Decisions) made so far.

@@ -65,7 +65,6 @@ describe('the instructions fit the limit and say what the assistant needs', () =
     assert.match(page, /8,000/);
     assert.match(page, /Gemini/);
     assert.match(page, /ChatGPT/);
-    assert.match(page, /Cowork/);
   });
 });
 

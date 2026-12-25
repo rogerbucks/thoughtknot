@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 48 in all, with 17 links.
+These are the things no section holds: 49 in all, with 12 links.
 
 ```text
 // graph: spec · format 2
@@ -37,20 +37,15 @@ q 09 instance vote is a Question with num: Q-09, slice: 6, text: "Should instanc
 q 09 instance vote -> type suggestion bundle : blocks
 
 q 10 cross device is a Question with num: Q-10, slice: 9, text: Which ready-made or custom tooling gives access across devices?
-q 10 cross device -> mesh vpn sync : blocks
-q 10 cross device -> local encrypted store : blocks
 
 q 11 crdt mapping is a Question with num: Q-11, slice: 9, text: "How is the CRDT interface designed for several editors on desktop and phone, and how does the canonical text map to the Automerge document?", answer: "Each note is one Automerge text, with stable anchors on its blocks and statements (option C). Every editor, desktop, phone or AI, opens, edits, follows and anchors a note through one interface, and each device writes only its own change file.", answered: "2026-10-28"
-q 11 crdt mapping -> crdt transport : blocks
 
 q 12 stack themes views is a Question with num: Q-12, slice: 8, text: "The owner's open points on the five-layer stack, theming and the list of views: which parts stay?", answer: "All stay (option B): the five layers, the theme graph and all 12 views. The view picker shows six by default, force, timeline, matrix, tree map, radial and ego, and the rest under More views.", answered: "2026-10-28"
-q 12 stack themes views -> five layer stack : blocks
 q 12 stack themes views -> theme graph : blocks
 q 12 stack themes views -> view types offered : blocks
 
 q 13 unrecovered decisions is a Question with num: Q-13, slice: 7, text: "Some original design decisions were not recovered and others survive only as paraphrase: do the requirements resting on them stand?", answer: "Review each of the four requirements before slice 7 starts, and until then they stand as written.", answered: "2026-10-16"
 q 13 unrecovered decisions -> sibling drafts : blocks
-q 13 unrecovered decisions -> corporate filtered views : blocks
 q 13 unrecovered decisions -> lens freshness : blocks
 q 13 unrecovered decisions -> theme graph : blocks
 
@@ -126,4 +121,6 @@ q 46 obsidian first is a Question with num: Q-46, slice: 10, text: "With graphs 
 q 47 lenses screen is a Question with num: Q-47, slice: 10, text: "What is a lens to the person, and what is the first slice of a screen for lenses?", answer: "A lens is a way of looking at information: a saved question over the whole vault and a view of its answer. The first slice is a full-screen Lenses view in Obsidian with a Now lens as its home, filter chips, a list and a board, a status changed on a card and lenses saved as notes. The fisheye and its kin are renamed bends with it. Graph-block items, AI and other views come later.", answered: "2026-12-08"
 
 q 48 gate notes only is a Question with num: Q-48, slice: 10, text: "The classification guard refused ordinary calls that only named the word, such as JSON written to a temporary folder. Should it judge only what may change a note?", answer: "Yes. It judges only a file that may be a note: a .md file, a file whose front matter holds a classification, a gate settings file, or a file with another hard link. Bash that names the word keeps the strict rule unless it is plainly bound for other files. A real change to a note is still refused.", answered: "2026-12-09"
+
+q 49 old editors is a Question with num: Q-49, slice: 10, text: What happens to the old editors now that the Mac and iPhone apps replace them?, answer: "They are removed: the Obsidian plugin, the VS Code extension, the Claude Code editor, the Cowork skill, sync, web and sharing, the old desktop and phone app, and the drawing screens they shared. Their rules and tests go too, by one closed list (old_editors_retired). The core stays.", answered: "2026-12-25"
 ```

@@ -143,16 +143,6 @@ describe('the structure graph', () => {
     const structure = withClaims(readStructure(ARCHITECTURE, CYCLES), files, read);
     assert.deepEqual(cycleProblems(structure, structureFacts(structure, files, read)), []);
   });
-
-  test('the display shell imports no other area of the display layer: the panels build on it, never the other way', () => {
-    const files = repoFiles();
-    const facts = structureFacts(readStructure(ARCHITECTURE, CYCLES), files, read);
-    const display = facts.find((f) => f.part === 'display_part');
-    assert.deepEqual(
-      display.edges.filter((e) => e.from === 'display_shell').map((e) => e.to),
-      [],
-    );
-  });
 });
 
 // The research app's modules are many and new ones come in nearly every pull request. Each names its area in its own

@@ -10,7 +10,6 @@ import { inReadingDirection } from '../src/drawing-direction.ts';
 import { pickShownOf } from '../src/layouts/fingerprint.ts';
 import { ViewState, startingSwitches } from '../src/view-switches.ts';
 import { DEFAULT_SETTINGS } from '../src/settings.ts';
-import { LiveHold } from '../src/display/graph-view/live-hold.ts';
 
 const CLOCK = { setTimeout: (run, ms) => setTimeout(run, ms), clearTimeout: (t) => clearTimeout(t) };
 
@@ -115,57 +114,5 @@ describe('a big drawing shown as it improves (layout_live_loop)', () => {
     assert.equal(new ViewState(startingSwitches(DEFAULT_SETTINGS)).folded(chain(3)).live, true);
     const switchedOff = new ViewState({ ...startingSwitches(DEFAULT_SETTINGS), hubs: true, groups: true });
     assert.equal(switchedOff.folded(chain(3)).live, true, 'no switch takes the card off our engine');
-  });
-});
-
-/** A card's viewport and its page, each keeping the listeners added to it, and a way to press and let go. */
-function viewport() {
-  const on = (bag) => ({
-    addEventListener: (t, f) => (bag[t] ??= new Set()).add(f),
-    removeEventListener: (t, f) => bag[t]?.delete(f),
-  });
-  const docBag = {},
-    elBag = {};
-  const el = { ...on(elBag), ownerDocument: on(docBag) };
-  const fire = (bag, type, pointerId) => [...(bag[type] ?? [])].forEach((f) => f({ pointerId }));
-  return {
-    el,
-    press: (id = 1) => fire(elBag, 'pointerdown', id),
-    letGo: (id = 1, type = 'pointerup') => fire(docBag, type, id),
-    heard: () => (docBag.pointerup?.size ?? 0) + (docBag.pointercancel?.size ?? 0),
-  };
-}
-
-describe('while the drawing is held (layout_live_loop)', () => {
-  const settled = { svg: '<svg/>', rankdir: 'LR', width: 1, height: 1 };
-  const later = () => new Promise((r) => setTimeout(r, 0));
-
-  // proves: layout_live_loop
-  test('the settled layout waits until the person lets go, then goes in once', async () => {
-    const v = viewport(),
-      hold = new LiveHold(() => v.el),
-      put = [];
-    hold.follow({ ...settled, better: Promise.resolve(settled) }, (d) => put.push(d));
-    v.press(1);
-    v.press(2); // two fingers
-    await later();
-    assert.deepEqual(put, [], 'nothing moves under their hand');
-    v.letGo(1);
-    assert.deepEqual(put, [], 'one finger still holds it');
-    v.letGo(2, 'pointercancel');
-    assert.deepEqual(put, [settled]);
-    assert.equal(v.heard(), 0, 'letting go is no longer listened for');
-  });
-
-  // proves: layout_live_loop
-  test('with nothing held it goes in as it comes; one no longer wanted never does', async () => {
-    const v = viewport(),
-      hold = new LiveHold(() => v.el),
-      put = [];
-    hold.follow({ ...settled, better: Promise.resolve(settled) }, (d) => put.push(d));
-    hold.follow({ ...settled, better: Promise.resolve(null) }, (d) => put.push(d));
-    hold.follow(settled, (d) => put.push(d));
-    await later();
-    assert.deepEqual(put, [settled]);
   });
 });

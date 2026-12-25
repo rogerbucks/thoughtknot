@@ -16,10 +16,10 @@ It is a folder, not one file. One file would be close to a megabyte: too large t
 ## What it holds
 
 - **79 sections**, one page each.
-- **1469 rules**, each with its level, section, slice and words.
-- **1207 tests**, each with its file, place and status.
-- **3115 links**, written under the thing they leave.
-- **48 open questions**, on the [other things](other.md) page.
+- **1171 rules**, each with its level, section, slice and words.
+- **965 tests**, each with its file, place and status.
+- **2433 links**, written under the thing they leave.
+- **49 open questions**, on the [other things](other.md) page.
 
 ## The forms used
 
@@ -37,64 +37,64 @@ value and link with the spec, and stops if one differs. That reader covers only 
 
 ### ES§1 to ES§20
 
-- [ES§1 Purpose and scope](section-01.md): 1 rule, 1 test
-- [ES§2 One store, three layers](section-02.md): 12 rules, 9 tests
-- [ES§3 Viewing — the default](section-03.md): 39 rules, 22 tests
-- [ES§4 The edit pane — text](section-04.md): 26 rules, 11 tests
-- [ES§5 The edit pane — drawing](section-05.md): 10 rules, 1 test
+- [ES§1 Purpose and scope](section-01.md): 0 rules, 0 tests
+- [ES§2 One store, three layers](section-02.md): 12 rules, 10 tests
+- [ES§3 Viewing — the default](section-03.md): 32 rules, 16 tests
+- [ES§4 The edit pane — text](section-04.md): 13 rules, 7 tests
+- [ES§5 The edit pane — drawing](section-05.md): 5 rules, 1 test
 - [ES§6 Nudges](section-06.md): 12 rules, 7 tests
-- [ES§7 Views and paths](section-07.md): 23 rules, 7 tests
-- [ES§8 Help that finds and fixes problems](section-08.md): 12 rules, 3 tests
+- [ES§7 Views and paths](section-07.md): 20 rules, 6 tests
+- [ES§8 Help that finds and fixes problems](section-08.md): 7 rules, 1 test
 - [ES§9 Resilience](section-09.md): 11 rules, 6 tests
 - [ES§10 Hosts — one core, Obsidian first, VS Code later](section-10.md): 4 rules, 2 tests
-- [ES§11 Speed and accessibility](section-11.md): 15 rules, 8 tests
-- [ES§12 Testing](section-12.md): 11 rules, 6 tests
-- [ES§13 Delivery](section-13.md): 58 rules, 30 tests
-- [ES§14 Properties — shown inline and inspected](section-14.md): 13 rules, 1 test
-- [ES§15 Diagram types](section-15.md): 39 rules, 15 tests
-- [ES§16 Export](section-16.md): 15 rules, 2 tests
+- [ES§11 Speed and accessibility](section-11.md): 7 rules, 4 tests
+- [ES§12 Testing](section-12.md): 9 rules, 5 tests
+- [ES§13 Delivery](section-13.md): 59 rules, 31 tests
+- [ES§14 Properties — shown inline and inspected](section-14.md): 11 rules, 1 test
+- [ES§15 Diagram types](section-15.md): 27 rules, 6 tests
+- [ES§16 Export](section-16.md): 14 rules, 2 tests
 - [ES§17 AI proposals — accepted or rejected in the editor](section-17.md): 11 rules, 2 tests
 - [ES§18 Links and attachments](section-18.md): 20 rules, 5 tests
-- [ES§19 Working with an AI — the user in charge](section-19.md): 31 rules, 18 tests
-- [ES§20 Graph sources and graph steps](section-20.md): 12 rules, 10 tests
+- [ES§19 Working with an AI — the user in charge](section-19.md): 24 rules, 12 tests
+- [ES§20 Graph sources and graph steps](section-20.md): 9 rules, 5 tests
 
 ### ES§21 to ES§42
 
-- [ES§21 Settings — strictness and the other options](section-21.md): 7 rules, 1 test
-- [ES§24 Viewer aids and notes on things](section-24.md): 21 rules, 9 tests
-- [ES§25 Finding your way round a large graph](section-25.md): 88 rules, 54 tests
-- [ES§26 The full editor in Claude Code's browser pane](section-26.md): 41 rules, 8 tests
-- [ES§27 Type, instance and the store underneath](section-27.md): 19 rules, 19 tests
+- [ES§21 Settings — strictness and the other options](section-21.md): 4 rules, 1 test
+- [ES§24 Viewer aids and notes on things](section-24.md): 10 rules, 4 tests
+- [ES§25 Finding your way round a large graph](section-25.md): 52 rules, 25 tests
+- [ES§26 The full editor in Claude Code's browser pane](section-26.md): 0 rules, 0 tests
+- [ES§27 Type, instance and the store underneath](section-27.md): 18 rules, 17 tests
 - [ES§28 Certainty and contested links](section-28.md): 6 rules, 6 tests
 - [ES§29 Time and provenance](section-29.md): 3 rules, 3 tests
 - [ES§30 Joining the mesh](section-30.md): 3 rules, 3 tests
 - [ES§31 Clusters and centroids](section-31.md): 10 rules, 10 tests
 - [ES§32 Altitude and audience profiles](section-32.md): 9 rules, 9 tests
-- [ES§33 Lenses as graph data](section-33.md): 11 rules, 11 tests
+- [ES§33 Lenses as graph data](section-33.md): 8 rules, 8 tests
 - [ES§34 The process core and its views](section-34.md): 12 rules, 12 tests
-- [ES§35 Runs, tests and the process debugger](section-35.md): 8 rules, 8 tests
-- [ES§36 Certainty in the drawing, and the theme graph](section-36.md): 19 rules, 19 tests
+- [ES§35 Runs, tests and the process debugger](section-35.md): 6 rules, 6 tests
+- [ES§36 Certainty in the drawing, and the theme graph](section-36.md): 18 rules, 18 tests
 - [ES§37 The AI query contract and write scoring](section-37.md): 7 rules, 7 tests
 - [ES§38 Export, gaps and secrets](section-38.md): 6 rules, 6 tests
-- [ES§39 Permissions and personal profiles](section-39.md): 15 rules, 15 tests
-- [ES§40 Sync, devices and the corporate boundary](section-40.md): 23 rules, 20 tests
-- [ES§41 Every surface, released and checked automatically](section-41.md): 43 rules, 44 tests
-- [ES§42 Language, culture and direction](section-42.md): 11 rules, 11 tests
+- [ES§39 Permissions and personal profiles](section-39.md): 12 rules, 12 tests
+- [ES§40 Sync, devices and the corporate boundary](section-40.md): 3 rules, 3 tests
+- [ES§41 Every surface, released and checked automatically](section-41.md): 29 rules, 27 tests
+- [ES§42 Language, culture and direction](section-42.md): 10 rules, 10 tests
 
 ### ES§43 to ES§62
 
-- [ES§43 Plug-ins, layers and their contracts](section-43.md): 9 rules, 9 tests
-- [ES§44 Theming and the standard interface needs](section-44.md): 10 rules, 11 tests
-- [ES§45 Whiteboard: brainstorm on a board that knows the graph](section-45.md): 44 rules, 62 tests
-- [ES§46 A Copilot Cowork skill: graph notes in Microsoft 365](section-46.md): 7 rules, 7 tests
-- [ES§47 Text to graph: an AI breaks prose into a graph](section-47.md): 12 rules, 12 tests
+- [ES§43 Plug-ins, layers and their contracts](section-43.md): 8 rules, 8 tests
+- [ES§44 Theming and the standard interface needs](section-44.md): 6 rules, 6 tests
+- [ES§45 Whiteboard: brainstorm on a board that knows the graph](section-45.md): 41 rules, 46 tests
+- [ES§46 A Copilot Cowork skill: graph notes in Microsoft 365](section-46.md): 0 rules, 0 tests
+- [ES§47 Text to graph: an AI breaks prose into a graph](section-47.md): 8 rules, 8 tests
 - [ES§48 Graphs kept in a GitHub repository](section-48.md): 4 rules, 4 tests
-- [ES§49 Claude presents a graph and takes decisions](section-49.md): 12 rules, 12 tests
+- [ES§49 Claude presents a graph and takes decisions](section-49.md): 2 rules, 2 tests
 - [ES§50 Known risks: the register the release waits on](section-50.md): 9 rules, 6 tests
 - [ES§51 The graph spec: checked, versioned and complete](section-51.md): 30 rules, 30 tests
 - [ES§52 Data tables and cubes, from outside sources too](section-52.md): 6 rules, 6 tests
-- [ES§53 Massive graphs on your own machine](section-53.md): 76 rules, 80 tests
-- [ES§54 The trust model: who and what each part trusts](section-54.md): 10 rules, 11 tests
+- [ES§53 Massive graphs on your own machine](section-53.md): 62 rules, 65 tests
+- [ES§54 The trust model: who and what each part trusts](section-54.md): 9 rules, 9 tests
 - [ES§55 Storage of your choice: where your graphs are kept](section-55.md): 3 rules, 3 tests
 - [ES§56 Rules and looks: formatting by rule](section-56.md): 12 rules, 12 tests
 - [ES§57 Calculated values and the table view](section-57.md): 9 rules, 9 tests
@@ -102,33 +102,33 @@ value and link with the spec, and stops if one differs. That reader covers only 
 - [ES§59 AI suggestions for categories and intents](section-59.md): 5 rules, 5 tests
 - [ES§60 Discovery in large graphs](section-60.md): 10 rules, 10 tests
 - [ES§61 Contexts: where links may join](section-61.md): 6 rules, 6 tests
-- [ES§62 A picture for readers without ThoughtKnot](section-62.md): 11 rules, 11 tests
+- [ES§62 A picture for readers without ThoughtKnot](section-62.md): 9 rules, 9 tests
 
 ### ES§63 to ES§81
 
-- [ES§63 Connectors: one graph from many sources](section-63.md): 16 rules, 16 tests
+- [ES§63 Connectors: one graph from many sources](section-63.md): 11 rules, 11 tests
 - [ES§64 Axioms: the few laws every graph obeys](section-64.md): 8 rules, 8 tests
 - [ES§65 Temporal security: what time can undo](section-65.md): 4 rules, 4 tests
 - [ES§66 Security response: spotting and dealing with problems](section-66.md): 5 rules, 5 tests
 - [ES§67 Data formats: files as sources, content and parallel views](section-67.md): 11 rules, 11 tests
-- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 74 rules, 82 tests
-- [ES§69 View presets: by need, saved and safe](section-69.md): 15 rules, 15 tests
-- [ES§70 Drawings on the graph: ink, shapes and notes](section-70.md): 12 rules, 12 tests
-- [ES§71 Exploring from one thing: mind maps in every view](section-71.md): 21 rules, 21 tests
-- [ES§72 Editing in every view](section-72.md): 16 rules, 16 tests
-- [ES§73 Rendering: one way down, built to a spec](section-73.md): 27 rules, 33 tests
-- [ES§74 Ethos rules from the neurodivergence report](section-74.md): 10 rules, 10 tests
+- [ES§68 Layout engine: strategies, the live loop and projections](section-68.md): 62 rules, 66 tests
+- [ES§69 View presets: by need, saved and safe](section-69.md): 14 rules, 14 tests
+- [ES§70 Drawings on the graph: ink, shapes and notes](section-70.md): 10 rules, 10 tests
+- [ES§71 Exploring from one thing: mind maps in every view](section-71.md): 18 rules, 18 tests
+- [ES§72 Editing in every view](section-72.md): 7 rules, 7 tests
+- [ES§73 Rendering: one way down, built to a spec](section-73.md): 23 rules, 26 tests
+- [ES§74 Ethos rules from the neurodivergence report](section-74.md): 9 rules, 9 tests
 - [ES§75 Ask the graph: filters and highlights from plain words](section-75.md): 11 rules, 11 tests
 - [ES§76 The whiteboard first: build a graph from nothing](section-76.md): 5 rules, 5 tests
-- [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 133 rules, 133 tests
+- [ES§77 Semantic layers: one name for each layer of meaning](section-77.md): 123 rules, 123 tests
 - [ES§78 Logic models: statements that facts are checked against](section-78.md): 12 rules, 12 tests
 - [ES§79 Libraries for other programs: ThoughtKnot reused in outside code](section-79.md): 20 rules, 20 tests
 - [ES§80 A prompt pack for assistants that cannot run code](section-80.md): 3 rules, 3 tests
-- [ES§81 The research app: ThoughtKnot inside Claude](section-81.md): 36 rules, 35 tests
+- [ES§81 The research app: ThoughtKnot inside Claude](section-81.md): 35 rules, 34 tests
 
 ### Other
 
-- [Other things](other.md): 48 things no section holds
+- [Other things](other.md): 49 things no section holds
 
 ## Kinds
 

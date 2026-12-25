@@ -12,26 +12,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { THEMES, audit, openWindow, pageStyleFor } from './repository/wcag.js';
 import { path, read, readJSON } from './repository/repo.js';
-import { SITE_URL, fillPages, fillTemplate, latestVersion, pngSize, renderSite } from '../scripts/site.mjs';
+import { SITE_URL, fillPages, fillTemplate, latestVersion, renderSite } from '../scripts/site.mjs';
 
 const template = read('site/index.html');
 const privacy = read('site/privacy.html');
-const demo = read('site/demo.html');
 const notation = read('site/notation.html');
 const catalogue = readJSON('site/words.json');
-const IMAGE = { file: 'card.png', alt: 'A graph drawn in a note, with its toolbar above it', width: 800, height: 500 };
 const made = (more = {}) =>
   renderSite({
     template,
     privacy,
-    demo,
     notation,
     catalogue,
     version: '0.6.0',
     sha: 'abc1234',
     today: '2026-10-18',
-    minApp: readJSON('manifest.json').minAppVersion,
-    image: IMAGE,
     ...more,
   });
 const pageOf = (html) => openWindow(html).window.document;
@@ -81,8 +76,6 @@ describe('search engines and AI assistants can find and read it', () => {
     assert.equal(doc.querySelector('link[rel="canonical"]').href, SITE_URL);
     assert.equal(meta('meta[property="og:url"]'), SITE_URL);
     assert.equal(meta('meta[property="og:title"]'), doc.title);
-    assert.equal(meta('meta[property="og:image"]'), `${SITE_URL}card.png`);
-    assert.equal(meta('meta[property="og:image:alt"]'), IMAGE.alt);
     assert.equal(doc.querySelectorAll('h1').length, 1);
   });
 
@@ -112,10 +105,7 @@ describe('search engines and AI assistants can find and read it', () => {
     assert.ok(files['sitemap.xml'].includes(`<loc>${SITE_URL}</loc>\n    <lastmod>2026-10-18</lastmod>`));
     const llms = files['llms.txt'];
     assert.match(llms, /^# ThoughtKnot\n\n> Free, open-source tool that draws what you know/);
-    assert.match(
-      llms,
-      /\n## Docs\n\n- \[How to use ThoughtKnot\]\(https:\/\/github\.com\/rogerbucks\/thoughtknot\/wiki\/How-to-use-ThoughtKnot\)/,
-    );
+    assert.match(llms, /\n## Docs\n\n- \[Notation starter\]\(https:\/\/thoughtknot\.app\/notation\.html\)/);
     assert.equal(files['.nojekyll'], '');
   });
 
@@ -126,25 +116,15 @@ describe('search engines and AI assistants can find and read it', () => {
     assert.match(files['robots.txt'], /Sitemap: https:\/\/thoughtknot\.example\.org\/sitemap\.xml/);
     assert.doesNotMatch(Object.values(files).join('\n'), /rogerbucks\.github\.io/);
   });
-
-  test('shows the picture only when there is one', () => {
-    const doc2 = pageOf(made({ image: null })['index.html']);
-    assert.equal(doc2.querySelector('figure'), null);
-    assert.equal(doc2.querySelector('meta[property="og:image"]'), null);
-    const img = doc.querySelector('figure img');
-    assert.equal(img.getAttribute('alt'), IMAGE.alt);
-    assert.equal(img.getAttribute('width'), '800');
-  });
 });
 
 describe('what it needs and what leaves the device', () => {
   // proves: landing_page
-  test('names the Obsidian version it needs, from the manifest, and says when an AI model is sent anything', () => {
-    const { minAppVersion } = readJSON('manifest.json');
+  test('says the new app is not out yet, that the old plugin is retired, and when an AI model is sent anything', () => {
     const text = pageOf(made()['index.html']).body.textContent.replace(/\s+/g, ' ');
-    assert.ok(text.includes(`Needs Obsidian ${minAppVersion} or newer, on desktop or mobile`), text);
+    assert.match(text, /The new app is not out yet/);
+    assert.match(text, /The earlier Obsidian plugin is retired/);
     assert.match(text, /only what you have seen and approved, and only when you ask/);
-    assert.doesNotMatch(text, /\{minApp\}/);
   });
 });
 
@@ -167,7 +147,7 @@ describe('the version it names', () => {
 describe('everyone can use it', () => {
   const sheet = read('site/site.css');
 
-  for (const page of ['index.html', 'privacy.html', 'demo.html', 'notation.html'])
+  for (const page of ['index.html', 'privacy.html', 'notation.html'])
     for (const theme of THEMES)
       test(`${page} meets WCAG 2.2 AA in the ${theme} scheme`, async () => {
         const { style, variables } = pageStyleFor(sheet, theme);
@@ -181,7 +161,7 @@ describe('everyone can use it', () => {
     const { style, variables } = pageStyleFor(sheet, 'light');
     const html = made()
       ['index.html'].replace('<link rel="stylesheet" href="site.css" />', `<style>${style}</style>`)
-      .replace(/ alt="A graph[^"]*"/, '');
+      .replace(/ alt=""/, '');
     const r = await audit(openWindow(html), 'light', variables['--page']);
     assert.match(r.problems.join('\n'), /image-alt/);
   });
@@ -206,47 +186,15 @@ describe('everyone can use it', () => {
   });
 });
 
-/** The start of a PNG file: its signature and the header that gives its size. */
-function aPng(width, height) {
-  const head = Buffer.alloc(24);
-  Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).copy(head, 0);
-  head.writeUInt32BE(13, 8);
-  head.write('IHDR', 12, 'latin1');
-  head.writeUInt32BE(width, 16);
-  head.writeUInt32BE(height, 20);
-  return head;
-}
-
 describe('the command', () => {
-  test('reads a picture’s size from its header, and refuses a file that is not a PNG', () => {
-    assert.deepEqual(pngSize(aPng(1322, 894)), { width: 1322, height: 894 });
-    assert.throws(() => pngSize(Buffer.from('not a picture at all, not even close')), /not a PNG/);
-  });
-
-  test('writes the page, its files and the picture it is given', () => {
+  test('writes the page and its files', () => {
     const out = mkdtempSync(join(tmpdir(), 'site-'));
-    const images = mkdtempSync(join(tmpdir(), 'site-images-'));
     try {
-      writeFileSync(join(images, 'card.png'), aPng(640, 400));
-      const releases = join(images, 'releases.json');
+      const releases = join(out, 'releases.json');
       writeFileSync(releases, JSON.stringify([{ tagName: '1.2.3', publishedAt: '2026-10-17T00:00:00Z' }]));
       const r = spawnSync(
         process.execPath,
-        [
-          path('scripts/site.mjs'),
-          '--out',
-          out,
-          '--sha',
-          'abc1234',
-          '--date',
-          '2026-10-18',
-          '--releases',
-          releases,
-          '--images',
-          images,
-          // the demo's bundle is built and checked in test/site-demo.test.js
-          '--no-demo',
-        ],
+        [path('scripts/site.mjs'), '--out', out, '--sha', 'abc1234', '--date', '2026-10-18', '--releases', releases],
         { encoding: 'utf8' },
       );
       assert.equal(r.status, 0, r.stderr);
@@ -255,7 +203,6 @@ describe('the command', () => {
         'privacy.html',
         'site.css',
         'icon.svg',
-        'card.png',
         'robots.txt',
         'sitemap.xml',
         'llms.txt',
@@ -264,10 +211,8 @@ describe('the command', () => {
         assert.ok(existsSync(join(out, f)), f);
       const page = readFileSync(join(out, 'index.html'), 'utf8');
       assert.match(page, /Latest release: 1\.2\.3/);
-      assert.match(page, /<img src="card\.png" alt="A graph drawn in a note[^"]*" width="640" height="400" \/>/);
     } finally {
       rmSync(out, { recursive: true, force: true });
-      rmSync(images, { recursive: true, force: true });
     }
   });
 });

@@ -20,19 +20,18 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MADE_PAGES } from './wiki.mjs';
-import { SHOTS } from './wiki-screens.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = 'https://github.com/rogerbucks/thoughtknot';
 /** The account the wiki workflow commits as: a page whose last change is by anyone else was edited by a person. */
 export const BOT_EMAIL = '41898282+github-actions[bot]@users.noreply.github.com';
-/** The longest sentence a page should have, in words, as the user guide is held to (test/wiki-guide.test.js). */
+/** The longest sentence a page should have, in words. */
 export const LONGEST_SENTENCE = 40;
 
-/** Every page and picture the wiki workflow writes, by its path in the wiki. */
+/** Every page the wiki workflow writes, by its path in the wiki. */
 export function madePaths(root = ROOT) {
   const copied = readdirSync(join(root, 'wiki')).filter((f) => f.endsWith('.md'));
-  return new Set([...MADE_PAGES, ...copied, ...SHOTS.map((s) => `images/${s.name}.png`)]);
+  return new Set([...MADE_PAGES, ...copied]);
 }
 
 /** Text safe to put in the issue: no mention or reference pings anyone, and no line can break out of its code span. */

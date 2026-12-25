@@ -3,7 +3,6 @@
 // such as a file behind the desktop app's commands. A store whose rows outlast the session needs no other copy.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { MeshIndex, memoryBackend } from '../src/mesh-index.ts';
 import { partsStoreOf, storeOver } from '../src/parts-store.ts';
 import { storedGraphs } from '../src/store-drawing.ts';
@@ -61,10 +60,4 @@ test('a lasting store keeps no other copy of the rows, and one that is not uses 
   assert.deepEqual(asked, [], 'rows on disk are their own lasting copy');
   await storedGraphs(storeOver(memoryBackend()), 'big.md', text, now, place);
   assert.equal(asked.length, 2, 'rows in memory are kept, as before (scale_parts_kept)');
-});
-
-test('the edit pane reads a huge block into the store its host hands it, else into memory', () => {
-  const pane = readFileSync(new URL('../src/display/editor/pane-drawing.ts', import.meta.url), 'utf8');
-  assert.match(pane, /this\.host\.store\?\.\(\) \?\? storeOver\(memoryBackend\(\)\)/);
-  assert.match(pane, /store\?: \(\) => PartsStore;/);
 });

@@ -52,24 +52,12 @@ const OPENS = [
   /^import subprocess\b/m,
   /\burllib\b/,
 ];
-const CODE = [
-  'packages/claude-code/src',
-  'packages/claude-code/server',
-  'packages/claude-code/page',
-  'packages/claude-code/bin',
-  'packages/claude-code/mod/hooks',
-  'packages/core/src',
-  'packages/graph-spec/src',
-  'packages/obsidian/src',
-  'python/graph_spec/src',
-];
-/** The built files, never read (AGENTS.md). */
-const BUILT = new Set(['packages/claude-code/mod/hooks/graph.js']);
+const CODE = ['packages/core/src', 'packages/graph-spec/src', 'python/graph_spec/src'];
 const walk = (dir) =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name).replaceAll('\\', '/');
     if (statSync(path).isDirectory()) return walk(path);
-    return /\.(ts|tsx|js|mjs|py)$/.test(name) && !BUILT.has(path) ? [path] : [];
+    return /\.(ts|tsx|js|mjs|py)$/.test(name) ? [path] : [];
   });
 const openingFiles = () =>
   CODE.filter((dir) => exists(dir))

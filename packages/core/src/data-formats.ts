@@ -74,7 +74,7 @@ export const FORMAT_CATALOGUE: readonly DataFormatEntry[] = [
     name: 'Images',
     extensions: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg'],
     reader: 'text',
-    ...roles(planned, { built: 'display/graph-view/image-views.ts' }, planned, null),
+    ...roles(planned, planned, planned, null),
   },
   {
     name: 'GraphML',

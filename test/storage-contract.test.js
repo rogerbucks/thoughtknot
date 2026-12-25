@@ -1,12 +1,9 @@
-// Every note storage backend passes the one storage contract (editor spec §41, storage_contract). The backends are an
-// Obsidian vault, a plain folder and a VS Code workspace, each run against its real code. Memory is one too. A backend
-// with layers on is still a backend: encryption and history each plug in, and the contract still holds. So is a GitHub
-// repository, its notes plain files beside its code (github_repo_store).
+// Every note storage backend passes the one storage contract (editor spec §41, storage_contract). One
+// backend is memory, and one is a workspace read through the file system calls it is given. One is a GitHub repository,
+// its notes plain files beside its code (github_repo_store). A backend with layers on is still a backend: encryption and history each plug in, and the
+// contract still holds.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import {
   changeNote,
   historyLayer,
@@ -16,20 +13,17 @@ import {
   storageContract,
   workspaceStorage,
 } from '../packages/core/src/index.ts';
-import { folderStorage } from '../packages/claude-code/server/folder-storage.ts';
-import { vaultStorage } from '../packages/obsidian/src/storage/vault-storage.ts';
-import { fakeObsidian } from '../packages/obsidian/test/host/fake-obsidian.js';
 import { githubRepoStorage } from '../packages/core/src/index.ts';
 import { fakeGitHub, repoOptions } from '../packages/core/test/fake-github.js';
 
-/** A stand-in for `vscode.workspace.fs` over files in memory, each by its path; folders are kept as made. */
+/** A stand-in for a workspace's file system calls, over files in memory, each by its path; folders are kept as made. */
 function fakeWorkspace() {
   const files = new Map(),
     folders = new Set(['']);
   const missing = () => Object.assign(new Error('file not found'), { code: 'FileNotFound' });
   const parentsOf = (path) => path.split('/').map((_, i, parts) => parts.slice(0, i).join('/'));
   return {
-    // the bytes kept as VS Code keeps them, read and written as UTF-8 as the plugin hands them in
+    // the bytes kept as a disk keeps them, read and written as UTF-8
     readText: async (path) => {
       if (!files.has(path)) throw missing();
       return new TextDecoder('utf-8', { ignoreBOM: true }).decode(files.get(path));
@@ -76,26 +70,16 @@ const reversing = (inner) => {
   };
 };
 
-const folders = [];
-/** A new, empty folder with no link along its path. */
-function emptyFolder() {
-  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'thoughtknot-store-')));
-  folders.push(dir);
-  return dir;
-}
-
 const BACKENDS = {
   memory: () => memoryStorage(),
-  'a plain folder': () => folderStorage(emptyFolder()),
-  'an Obsidian vault': () => vaultStorage(fakeObsidian({}).app),
-  'a VS Code workspace': () => workspaceStorage(fakeWorkspace()),
+  'a workspace of files': () => workspaceStorage(fakeWorkspace()),
   'memory, encrypted': () => layered(memoryStorage(), reversing),
   // the repository's other files sit beside the notes, and none of them is listed as a note (github_repo_store)
   'a GitHub repository': () =>
     githubRepoStorage(repoOptions(fakeGitHub({ 'src/app.ts': 'code', 'data/x.csv': 'a,b', '.github/ci.md': '#' }))),
   'a GitHub repository, in a folder of it': () =>
     githubRepoStorage(repoOptions(fakeGitHub({ 'README.md': '# Read me' }), { folder: '/docs/graphs//' })),
-  'a plain folder, with its history kept': () => layered(folderStorage(emptyFolder()), historyLayer({ record() {} })),
+  'a workspace, with its history kept': () => layered(workspaceStorage(fakeWorkspace()), historyLayer({ record() {} })),
 };
 
 for (const [name, make] of Object.entries(BACKENDS)) {
@@ -103,10 +87,6 @@ for (const [name, make] of Object.entries(BACKENDS)) {
     for (const check of storageContract(make, { windows: process.platform === 'win32' })) test(check.name, check.run);
   });
 }
-
-test.after(() => {
-  for (const dir of folders) rmSync(dir, { recursive: true, force: true });
-});
 
 describe('the layers plug in at the storage interface', () => {
   test('an encryption layer keeps no text in the clear in the store below it', async () => {
@@ -177,13 +157,5 @@ describe('a note is changed against the note as it is when written (changeNote)'
     const done = await changeNote(store, 'n.md', (text) => text);
     assert.equal(done.ok && done.text, 'one');
     assert.equal((await store.read('n.md')).text, 'one');
-  });
-
-  test('in an Obsidian vault the edit runs once, inside the vault’s own one-step change', async () => {
-    const { app } = fakeObsidian({ files: new Map([['n.md', 'one']]) });
-    let runs = 0;
-    const done = await changeNote(vaultStorage(app), 'n.md', (text) => (runs++, `${text}, mine`));
-    assert.equal(runs, 1);
-    assert.equal(done.ok && done.version, (await vaultStorage(app).read('n.md')).version);
   });
 });

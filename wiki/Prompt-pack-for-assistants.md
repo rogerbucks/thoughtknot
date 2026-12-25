@@ -50,17 +50,11 @@ paste it into the document yourself.
 
 ## What it cannot do
 
-- **It cannot check its work.** The assistant has no checker, and it says so. Open the note in ThoughtKnot in Obsidian.
-  ThoughtKnot flags any problem lines when you open it.
+- **It cannot check its work.** The assistant has no checker, and it says so. Check
+  the block with the graph format library.
 - **It cannot draw.** It can give a plain outline. The drawing comes from ThoughtKnot.
 - **It can still get things wrong.** It follows the rules, but a model is not a checker. Read what it proposes.
 - **It writes drafts only.** It does not write a locked schema.
-
-## When to use the Cowork skill instead
-
-Where code can run, use the [Copilot Cowork skill](Copilot-Cowork-skill-design) instead. It reads, checks, draws and
-edits the blocks with the same library ThoughtKnot uses. It gives the real problems and a real drawing, so nothing
-rests on the model's reading. Use the pack where the assistant has no code access.
 
 ## The limits it was sized to
 

@@ -1,4 +1,4 @@
-// The wiki's pages for developers (spec §41, developer_wiki): the architecture, writing a plug-in, adding a host and the
+// The wiki's pages for developers (spec §41, developer_wiki): the architecture, writing a plug-in and the
 // reference. Each list is made from the code and requirements/architecture.gql. Each requirement is marked against the
 // latest release. The plug-in example installs. Pure: the real files are read, nothing is fetched.
 import { test, describe } from 'node:test';
@@ -8,13 +8,7 @@ import { pluginRegistry, PLUGIN_API, exporterContract } from '../packages/core/s
 import { readBoard } from '../scripts/slice-board.mjs';
 import { renderWiki } from '../scripts/wiki.mjs';
 import { architectureChart, architectureProblems, readArchitecture } from '../scripts/wiki-architecture.mjs';
-import {
-  developerFacts,
-  editionNote,
-  hostMembers,
-  pointsTable,
-  requirementStates,
-} from '../scripts/wiki-developers.mjs';
+import { developerFacts, editionNote, pointsTable, requirementStates } from '../scripts/wiki-developers.mjs';
 import { checkPage } from '../scripts/wiki-review.mjs';
 import { exists, read, readJSON } from './repository/repo.js';
 import { readRequirements } from '../scripts/requirements-files.mjs';
@@ -22,7 +16,7 @@ import { readRequirements } from '../scripts/requirements-files.mjs';
 const requirementsText = readRequirements();
 const { requirements } = readBoard(requirementsText);
 const architectureText = read('requirements/architecture.gql');
-const DEVELOPER_PAGES = ['For-developers.md', 'Architecture.md', 'Writing-a-plug-in.md', 'Adding-a-host.md'];
+const DEVELOPER_PAGES = ['For-developers.md', 'Architecture.md', 'Writing-a-plug-in.md'];
 const handPages = Object.fromEntries(
   readdirSync('wiki')
     .filter((f) => f.endsWith('.md'))
@@ -149,16 +143,6 @@ describe('the developer pages', () => {
 
   test('refuse an extension point the page has no words for', () => {
     assert.throws(() => pointsTable(['exports', 'diagram-types']), /"diagram-types" has no words/);
-  });
-
-  test('list every member of the host interface and every check of the host contract', () => {
-    const host = pages['Adding-a-host.md'];
-    const members = hostMembers(facts.hostSource);
-    const declared = /export interface DisplayHost \{([\s\S]*?)\n\}/.exec(facts.hostSource)[1].match(/^ {2}\w+\??:/gm);
-    assert.equal(members.length, declared.length);
-    for (const m of members)
-      assert.ok(host.includes(`| \`${m.name}\` | ${m.optional ? 'Optional' : 'Required'} |`), m.name);
-    for (const c of facts.hostChecks) assert.ok(host.includes(`- ☑ ${c}`), c);
   });
 
   test('list every problem code and standard schema in the reference', () => {

@@ -198,13 +198,11 @@ describe('the website page is made from the guide', () => {
     const files = renderSite({
       template: read('site/index.html'),
       privacy: read('site/privacy.html'),
-      demo: read('site/demo.html'),
       notation: page,
       catalogue: readJSON('site/words.json'),
       version: '0.6.0',
       sha: 'abc1234',
       today: '2026-11-30',
-      minApp: readJSON('manifest.json').minAppVersion,
     });
     const html = files['notation.html'];
     assert.doesNotMatch(html, /\{\{|\}\}/);

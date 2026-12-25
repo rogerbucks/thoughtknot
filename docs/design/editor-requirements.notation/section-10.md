@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 4 rules and 2 tests, with 11 links. A test shared by two sections is listed
+This section holds 4 rules and 2 tests, with 10 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -33,7 +33,6 @@ lsp shapes -> test help shapes : proved by
 
 one colour map is a Requirement with section: "10", slice: 1, level: should, rule: Theme colours should reach each host through one mapping table.
 one colour map -> section 10 : part of
-one colour map -> test accessibility : proved by
 one colour map -> test theme : proved by
 
 // the tests that prove them

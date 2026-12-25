@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 58 rules and 30 tests, with 125 links. A test shared by two sections is listed
+This section holds 59 rules and 31 tests, with 127 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -258,6 +258,10 @@ installed as files is a Requirement with section: "13", slice: 1, level: must, r
 installed as files -> section 13 : part of
 installed as files -> test install : proved by
 
+old editors retired is a Requirement with section: "13", slice: 10, level: must, rule: "The retired editors must stay out of the repository: the Obsidian plugin, the VS Code extension, the Claude Code editor, the Cowork skill, sync, web and sharing, the old desktop and phone app, and the drawing screens they shared. Nothing left may import, build or publish them (Roger, 25 Dec 2026)."
+old editors retired -> section 13 : part of
+old editors retired -> test old editors retired : proved by
+
 // the tests that prove them
 test cheap checks is a Test with proves: "the quiet test mode prints one line on a pass and only file, line, name, a short expected and actual and the first own stack line on a failure; a change runs only its mirrored tests; the AI guide exists; generated files are kept out of searches", file: test/cheap-checks.test.js, where: repo, status: written
 test ci plan is a Test with proves: "a pull request and a merge to main run only the tests their change reaches, unless labelled ci:full, and anything else runs everything; jobs that can skip still run when the plan fails; test file names reach the shell only as data", file: test/ci-plan.test.js, where: repo, status: partial
@@ -278,7 +282,7 @@ test licences is a Test with proves: "every bundled library and what is compiled
 test dependency updates is a Test with proves: security updates are raised at once and version updates wait seven days, file: ".github/dependabot.yml, checked by test/policy.test.js", where: repo, status: written
 test conventions is a Test with proves: "the formatter, the strict compiler, the linters and the naming and layout checks pass in CI, and the contributing guide states each convention", file: test/conventions.test.js, where: repo, status: written
 test graph spec in repo is a Test with proves: "the graph spec is in the repository with its sections and each rule's words, every section either library cites is in it, and the library guide and the developers' page link to it", file: test/graph-spec-text.test.js, where: repo, status: written
-test nightly prerelease is a Test with proves: "the nightly workflow publishes a pre-release only from a passing main that moved, with no code of the repository in the job that writes, and pre-releases are left out of the build status and the wiki; its .vsix holds what VS Code reads to install the extension", file: "test/nightly-workflow.test.js, test/vscode-release.test.js", where: repo, status: written
+test nightly prerelease is a Test with proves: "the nightly workflow publishes a pre-release only from a passing main that moved, with no code of the repository in the job that writes, and pre-releases are left out of the build status and the wiki; its .vsix holds what VS Code reads to install the extension", file: test/nightly-workflow.test.js, where: repo, status: written
 test community files is a Test with proves: "the code of conduct says how to report in private, the trademark note keeps the name for the original, and the contributing guide and the pull request template ask for a signed-off commit", file: test/community-files.test.js, where: repo, status: written
 test security policy is a Test with proves: "SECURITY.md names the supported versions, sends reports to GitHub's private reporting and not to public issues, and says how soon a reply comes", file: test/community-files.test.js, where: repo, status: written
 test dco checked is a Test with proves: "public-readiness --history refuses a commit since the cut-off whose sign-off is missing or names only a bot or an AI, and passes a person's sign-off, a merge, a Dependabot update and an older commit", file: test/public-readiness.test.js, where: repo, status: written
@@ -289,4 +293,5 @@ test agents read asks is a Test with proves: "AGENTS.md, near its top, tells eac
 test roles from to is a Test with proves: "ROLES.md gives the From [writer] and To [name] lines and no signature", file: test/community-files.test.js, where: repo, status: written
 test working group reply is a Test with proves: "the reply workflow is started by hand only, checks the reply with the watcher's checker from the default branch, and posts from a job that may write only to discussions and runs no repository code", file: test/working-group-workflow.test.js, where: repo, status: written
 test contribution by invitation is a Test with proves: "CONTRIBUTING.md opens with the invitation-only rule, the Discussions link and how to ask to join, and the README never says anyone may send a pull request while the settings keep pull requests to collaborators", file: test/community-files.test.js, where: repo, status: written
+test old editors retired is a Test with proves: "no file of the old editors is in the repository, the two workflows that built the old app are gone and none calls them, and no code left imports one of the old packages", file: test/old-editors-gone.test.js, where: repo, status: written
 ```

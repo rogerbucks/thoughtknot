@@ -42,7 +42,7 @@ export function statusLine(copy, options = {}) {
   const total = slices(copy);
   let done = 0;
   while (done < total && sliceDone(copy, done + 1, options).done) done += 1;
-  const head = `**Status: in development.** It is not in the community plugin directory yet. It is built in ${count(total)} slices.`;
+  const head = `**Status: in development.** It is built in ${count(total)} slices.`;
   if (done === 0) return `${head} Slice 1 is in progress.`;
   if (done === total) return `${head} All ${count(total)} are done.`;
   const finished = done === 1 ? 'Slice 1 is done' : `Slices 1 to ${done} are done`;

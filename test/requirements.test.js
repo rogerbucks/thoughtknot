@@ -95,16 +95,14 @@ describe('a tampered copy fails the check', () => {
 
   test('every file a test names is checked: lists, notes in brackets, and a path after a repository name', () => {
     const missing = new Set([
-      'packages/obsidian/test/pane-help.test.js',
+      'packages/core/test/help.test.js',
       '.github/workflows/ci.yml',
       'packages/core/test/layout-bin.test.js',
     ]);
     const problems = auditRequirements(real(), { exists: (rel) => !missing.has(rel) && exists(rel) });
     assert.deepEqual(kinds(problems, 'missing-file').sort(), [
-      'test_accessibility',
+      'test_help_shapes',
       'test_layout_bin',
-      'test_pane',
-      'test_problem_shown_once',
       'test_problems',
       'test_store_lint',
     ]);

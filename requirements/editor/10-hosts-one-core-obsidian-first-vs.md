@@ -18,7 +18,6 @@ Part of the editor requirements: [README.md](README.md) says how they are kept.
 (lsp_shapes)-[:PART_OF]->(section_10),
 (lsp_shapes)-[:PROVED_BY]->(test_help_shapes),
 (one_colour_map)-[:PART_OF]->(section_10),
-(one_colour_map)-[:PROVED_BY]->(test_accessibility),
 (one_colour_map)-[:PROVED_BY]->(test_theme),
 (format_as_library)-[:PROVED_BY]->(test_layout_bin),
 ```

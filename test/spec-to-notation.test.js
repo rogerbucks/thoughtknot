@@ -51,7 +51,7 @@ describe('notation_read_directly > the whole spec in the plain notation', () => 
     assert.deepEqual(all.diffs, []);
     assert.equal(all.counts.sections, [...spec.nodes.values()].filter((n) => n.kind === 'Section').length);
     assert.equal(all.counts.links, spec.links.length);
-    assert.ok(all.counts.rules > 1000 && all.counts.tests > 1000 && all.counts.sections > 70);
+    assert.ok(all.counts.rules > 1000 && all.counts.tests > 900 && all.counts.sections > 70);
   });
 
   test('it is a folder with an index page, a page for each section, and the counts and contents up front', () => {
@@ -74,7 +74,7 @@ describe('notation_read_directly > the whole spec in the plain notation', () => 
 
   test('things are written in the taught forms, is a, is an and with, never in curly brackets', () => {
     const lines = all.files.flatMap((f) => fencedBlocks(f.text).flat()).filter((l) => / is an? \w+/.test(l));
-    assert.ok(lines.length > 2500);
+    assert.ok(lines.length > 2000);
     assert.ok(lines.some((l) => /^[^"]+ is a Requirement with section: "\d+", slice: \d+, level: must/.test(l)));
     assert.ok(lines.some((l) => / is a Test with proves: /.test(l)));
     assert.ok(

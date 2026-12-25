@@ -3,8 +3,7 @@
 //
 // The library is the reader, checker and layout (@thoughtknot/graph-spec) and the core (@thoughtknot/core).
 // Its public interface is what each package's entry points export. The core's `hosts/*` paths are for hosts, not for
-// library users, so they are left out. Two `display/*` paths are in: the host interface and its contract. A host
-// built by someone else relies on them. So a change to `DisplayHost` needs a new major version (risk API-3).
+// library users, so they are left out.
 //
 // Each export is written as lines of text: one for a function or a value, one per member for a type or a class.
 // A change is breaking when an export goes or one of its lines goes or changes. A new export or a new line is not.
@@ -36,11 +35,7 @@ export const DECLARATION = 'public-api.json';
 export const LIBRARY = {
   '@thoughtknot/core': {
     folder: 'packages/core',
-    entries: {
-      '.': 'src/index.ts',
-      './display/host': 'src/display/host.ts',
-      './display/host-contract': 'src/display/host-contract.ts',
-    },
+    entries: { '.': 'src/index.ts' },
   },
   '@thoughtknot/graph-spec': {
     folder: 'packages/graph-spec',

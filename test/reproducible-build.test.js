@@ -1,5 +1,5 @@
-// SEC-6 (security_fix_rule): the store assets are the same however often they are built. The release and its dry run
-// build twice, in clean checkouts. They fail when main.js, styles.css or the libraries' archive differ. The archive is
+// SEC-6 (security_fix_rule): the libraries' archive is the same however often it is built. The release and its dry run
+// build twice, in clean checkouts. They fail when the archive differs. The archive is
 // the release's own step. The builds themselves run in the workflows, with the network npm ci needs.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,13 +7,13 @@ import { ASSETS, archiveCommand, differing } from '../scripts/reproducible-build
 import { block, jobs, read, runCommands } from './repository/repo.js';
 
 describe('a reproducible build', () => {
-  test('compares the store assets and the libraries’ archive, and names each that differs or is missing', () => {
-    assert.deepEqual(ASSETS.slice(0, 2), ['main.js', 'styles.css']);
-    assert.match(ASSETS[2], /^graph-spec-libraries-.*\.tar\.gz$/);
-    const same = Object.fromEntries(ASSETS.map((f) => [f, 'a']));
+  test('compares the libraries’ archive, and names it when it differs or is missing', () => {
+    assert.equal(ASSETS.length, 1);
+    assert.match(ASSETS[0], /^graph-spec-libraries-.*\.tar\.gz$/);
+    const same = { [ASSETS[0]]: 'a' };
     assert.deepEqual(differing(same, { ...same }), []);
-    assert.deepEqual(differing(same, { ...same, 'main.js': 'b' }), ['main.js']);
-    assert.deepEqual(differing(same, { 'main.js': 'a', 'styles.css': 'a' }), [ASSETS[2]]);
+    assert.deepEqual(differing(same, { [ASSETS[0]]: 'b' }), ASSETS);
+    assert.deepEqual(differing(same, {}), ASSETS);
   });
 
   test('archives the libraries with the release’s own command, read from release.yml', () => {

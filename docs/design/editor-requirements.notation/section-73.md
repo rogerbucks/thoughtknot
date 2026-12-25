@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 27 rules and 33 tests, with 60 links. A test shared by two sections is listed
+This section holds 23 rules and 26 tests, with 49 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -20,10 +20,6 @@ section 73 is a Section with num: "73", title: "Rendering: one way down, built t
 render spec written is a Requirement with section: "73", slice: 10, level: must, rule: "Rendering must follow a versioned spec page, wiki/Rendering-spec.md, that names each layer, what it takes and gives, and the rules every layer keeps. A rule changes only in a pull request that raises the version and logs the change (Roger, 6 Nov 2026)."
 render spec written -> section 73 : part of
 render spec written -> test render spec written : proved by
-
-render scoreboard is a Requirement with section: "73", slice: 10, level: must, rule: "A scoreboard must render fixed scenes in a real browser, put each screenshot beside its mockup on one sheet, and count label overlaps, cut or tiny words, controls over the drawing, things moved by a zoom and frame times. Its first run measures today's drawing, and each rendering phase must pass it before it ships (Roger, 6 Nov 2026)."
-render scoreboard -> section 73 : part of
-render scoreboard -> test render scoreboard : proved by
 
 render one way is a Requirement with section: "73", slice: 10, level: must, rule: "Data must flow one way down the layers: store, scene, layout, detail, marks, painters. No layer may read the page or a painter's output, so no view reads its marks back off a drawn SVG (render_spec_written; D1, Roger 6 Nov 2026)."
 render one way -> section 73 : part of
@@ -44,10 +40,6 @@ render one camera -> test render one camera : proved by
 render one label placer is a Requirement with section: "73", slice: 10, level: must, rule: "One label placer must place every label in every view: no label overlaps another, no word is cut, and every label shows at least 11 pixels high and inside the part of the screen left for the drawing."
 render one label placer -> section 73 : part of
 render one label placer -> test render one label placer : proved by
-
-render chrome slots is a Requirement with section: "73", slice: 10, level: must, rule: "Controls, panels, the legend and the mini-map must sit in fixed places that leave a safe area for the drawing. The camera fits the drawing to the safe area, so no control covers it, and an icon must never show as its name."
-render chrome slots -> section 73 : part of
-render chrome slots -> test render chrome slots : proved by
 
 render big graph first is a Requirement with section: "73", slice: 10, level: should, rule: "The big-graph view should be rebuilt first, from the 2D, 3D and globe mockups Roger approved on 3 and 4 Nov 2026, and match each at all four levels before the other views move over (D2, Roger 6 Nov 2026)."
 render big graph first -> section 73 : part of
@@ -77,10 +69,6 @@ render pick shown is a Requirement with section: "73", slice: 10, level: must, r
 render pick shown -> section 73 : part of
 render pick shown -> test render pick shown : proved by
 
-hover calm is a Requirement with section: "73", slice: 10, level: must, rule: "A thing the pointer only crosses must be marked faintly, with nothing else changed. Its links must show only once the pointer slows and rests on it (Roger, 8 Nov 2026)."
-hover calm -> section 73 : part of
-hover calm -> test hover calm : proved by
-
 render ego is a Requirement with section: "73", slice: 10, level: must, rule: "The ego view must be drawn by the new rendering: the busiest thing in the middle, things one link away on a ring round it, two away on a ring outside. Each keeps its subject's colour. Names wrap and show as the reader zooms in, and words on a road show only where they fit (Roger, 8 Nov 2026)."
 render ego -> section 73 : part of
 render ego -> test render ego : proved by
@@ -98,10 +86,6 @@ render lanes is a Requirement with section: "73", slice: 10, level: must, rule: 
 render lanes -> section 73 : part of
 render lanes -> test render lanes : proved by
 
-type change keeps size is a Requirement with section: "73", slice: 10, level: must, rule: "A card drawn again, as when its diagram type changes, must keep its height until its things have glided to their new places. Only then may it change size (Roger, 8 Nov 2026)."
-type change keeps size -> section 73 : part of
-type change keeps size -> test type change keeps size : proved by
-
 render type morph is a Requirement with section: "73", slice: 10, level: must, rule: "When the diagram type changes, the view must stay where it was. Each thing must glide from where the old type drew it to its new place, and a thing new to the view grows in (Roger, 8 Nov 2026)."
 render type morph -> section 73 : part of
 render type morph -> test render type morph : proved by
@@ -109,9 +93,6 @@ render type morph -> test render type morph : proved by
 render cards is a Requirement with section: "73", slice: 10, level: must, rule: "With Cards on, each thing must be drawn as a card showing its whole note: its name and kind, its own note, below it the body of the note it stands for, and up to three properties. A card must show up to about 12 lines, the rest behind Show all. Each layout must keep its shape, spread only so no card covers another, the same each time. Every arrow must leave and reach a card at its edge, never its middle, and go round every other card (Roger, 13 Nov 2026)."
 render cards -> section 73 : part of
 render cards -> test render cards : proved by
-render cards -> test render cards stage : proved by
-render cards -> test render cards words : proved by
-render cards -> test render cards clear : proved by
 render cards -> test render cards rooms : proved by
 render cards -> test render cards fit : proved by
 
@@ -133,13 +114,11 @@ render switch -> test render switch : proved by
 
 // the tests that prove them
 test render spec written is a Test with proves: "the spec page has a version line, names the eight layers with what each takes and gives, lists the rules and the scoreboard checks, and its change log has a line for its version", file: test/rendering-spec.test.js, where: repo, status: written
-test render scoreboard is a Test with proves: "the scoreboard renders the fixed scenes, writes a side-by-side sheet, and reports each count; a scene with an overlap, a cut word, a covered drawing or a moved thing fails", file: test/render-scoreboard.test.js, where: repo, status: partial
 test render one way is a Test with proves: "no source outside the SVG painter reads a drawn SVG or a computed style to find marks, and the 3D and big-graph views take the same marks as 2D", file: packages/core/test/render-one-way.test.js, where: repo, status: planned
 test render look in marks is a Test with proves: "every mark carries a style token from the look file, both themes have every token, and no painter reads a computed style", file: packages/core/test/render-look.test.js, where: repo, status: partial
 test render painters agree is a Test with proves: each painter paints the scoreboard scenes and no pair differs in more than 2% of pixels, file: test/render-painters-agree.test.js, where: repo, status: planned
 test render one camera is a Test with proves: "switching space keeps the focused thing on screen at the same place, glides unless motion is reduced, and every space reads the same camera", file: packages/core/test/render-camera.test.js, where: repo, status: partial
 test render one label placer is a Test with proves: "on every scoreboard scene and zoom, label boxes never overlap, never leave the safe area and are never under 11 pixels", file: packages/core/test/render-labels.test.js, where: repo, status: planned
-test render chrome slots is a Test with proves: "on laptop and phone, no control box enters the safe area after a fit, and no control shows an icon name as text", file: test/render-chrome.test.js, where: repo, status: written
 test render big graph first is a Test with proves: "the 430-item sample, at each of four levels, matches its mockup on the scoreboard sheet in 2D, 3D and the globe", file: test/render-big-graph.test.js, where: repo, status: planned
 test render scene is a Test with proves: "a graph naming subjects and areas becomes that tree, links are rolled up and counted each way, order does not matter, and a handful of things is one level", file: packages/core/test/render-scene.test.js, where: repo, status: written
 test render rooms is a Test with proves: "every child sits inside its room, siblings never overlap, items keep a gap, order does not matter, and the most linked keys sit side by side", file: packages/core/test/render-rooms.test.js, where: repo, status: written
@@ -147,21 +126,16 @@ test render detail is a Test with proves: "far out only the top level shows and 
 test render marks is a Test with proves: "labels stay between 11 and 16 px, inside the view and apart at every zoom, subjects and roads show far out and items close in, and the heavier name wins", file: packages/core/test/render-marks.test.js, where: repo, status: written
 test render focus is a Test with proves: "a chosen or hovered thing is ringed with its links bold and the rest faded, signposts point to linked things off screen, a hover waits and a choice does not, and a click on a road chooses it", file: packages/core/test/render-focus.test.js, where: repo, status: written
 test render pick shown is a Test with proves: "only what the level being read shows can be picked: far out the subjects, close in the items", file: packages/core/test/render-marks.test.js, where: repo, status: written
-test hover calm is a Test with proves: "a crossed thing is ringed faintly at once with every other mark unchanged; its links show once the pointer rests", file: packages/core/test/stage-focus.test.js, where: repo, status: written
 test render ego is a Test with proves: "the busiest thing sits in the middle, its links on a ring round it, those two away outside; the rest are left out", file: packages/core/test/render-ego.test.js, where: repo, status: written
 test render every type is a Test with proves: "force, radial, tree, flow, chord, centroid and pole place every thing apart, the same each time; radial rings round the busiest thing; tree rows under parents", file: packages/core/test/render-laid.test.js, where: repo, status: written
 test render cells timeline is a Test with proves: "a timeline runs left to right by day and names each day; things on one day stack; a long one folds into rows", file: packages/core/test/render-timeline.test.js, where: repo, status: written
 test render cells laid is a Test with proves: "matrix puts things on the diagonal; density puts each thing in a shaded square; plan puts things on their bars", file: packages/core/test/render-laid.test.js, where: repo, status: written
 test render lanes is a Test with proves: "each kind has a lane of its own in the order the kinds link; things in a lane stand apart; each lane is drawn round its things and named", file: packages/core/test/render-lanes.test.js, where: repo, status: written
-test type change keeps size is a Test with proves: "a card drawn again holds its height until the glide is over, and is handed what the last card showed", file: packages/obsidian/test/kept-view.test.js, where: repo, status: written
 test render type morph is a Test with proves: "things glide from their old places on the screen to their new ones, eased; a new thing grows in", file: packages/core/test/render-morph.test.js, where: repo, status: written
 test render cards is a Test with proves: "a card is as tall as its note up to a cap; cards spread apart keeping the layout shape; every arrow runs edge to edge round the other cards", file: packages/core/test/render-cards.test.js, where: repo, status: written
-test render cards stage is a Test with proves: "the Cards button spreads the drawing and lays a card over each item, a click on a card picks it, off draws every place back; a press mid-glide or an unload brings the glide to rest; tilted, each card faces the reader at its place and a click there picks it; on a treemap nothing moves and only the chosen thing opens its card", file: packages/core/test/stage-cards-switch.test.js, where: repo, status: written
-test render cards words is a Test with proves: "a card embeds the note its thing is below its own note, the host renders both once the card is near enough to read, and Show all opens the card in place, where its words scroll", file: packages/core/test/stage-cards.test.js, where: repo, status: written
-test render cards clear is a Test with proves: "tilted, a card a nearer one would cover hides and its dot and name show instead, the chosen card never hides, and no arrow runs to a hidden card", file: packages/core/test/stage-cards.test.js, where: repo, status: written
 test render cards rooms is a Test with proves: "with Cards on, each card lies inside its own group cloud and out of every other, clouds fit round their cards and keep apart, and a group in a group grows round the inner one", file: packages/core/test/render-cards-rooms.test.js, where: repo, status: written
 test render cards fit is a Test with proves: "each card shrinks to its name or grows to all it holds on its own; the card sized keeps its top edge and the cards it would cover move aside; each card keeps its size when Cards is turned off and on", file: packages/core/test/stage-cards-fit.test.js, where: repo, status: written
-test render room folders is a Test with proves: "the first click picks a room and lists it by name, the second or Enter opens it named, the badge says the way in, Back goes up, a zoom keeps the room open, Fit shuts it, and it works alike in 2.5D, 3D and on the globe", file: packages/core/test/stage-rooms.test.js, where: repo, status: written
+test render room folders is a Test with proves: "the first click picks a room and lists it by name, the second or Enter opens it named, the badge says the way in, Back goes up, a zoom keeps the room open, Fit shuts it, and it works alike in 2.5D, 3D and on the globe", file: packages/core/test/render-scene.test.js, where: repo, status: written
 test render road ways is a Test with proves: "chevrons run each way along a road and clear of its chip, a road between items names its kind of link, and a road that crosses another is dashed in its other colour", file: packages/core/test/render-roads.test.js, where: repo, status: written
 test render faint roads is a Test with proves: "zoomed into a room the road between subjects is gone unless Faint roads keeps it faint, and the View panel has the switch, off to start", file: packages/core/test/render-faint.test.js, where: repo, status: written
 test render switch is a Test with proves: "the switch picks the old or new rendering, the default flips only with a green scoreboard record, and after the flip no code reads marks off a drawn SVG", file: packages/core/test/render-switch.test.js, where: repo, status: planned

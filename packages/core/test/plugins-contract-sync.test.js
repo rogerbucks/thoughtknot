@@ -1,4 +1,4 @@
-// A plug-in adds a place the sealed records of a shared vault are kept (editor spec ES§40, five_layer_stack). The
+// A plug-in adds a place the sealed records of a shared vault are kept (editor spec ES§43, plugin_contract_suites). The
 // registry holds it under its word, and the contract refuses a store that does not give every record back as it was.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';

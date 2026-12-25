@@ -21,7 +21,6 @@ More on each layer is on the [Architecture](Architecture) page.
 |---|---|
 | Understand how it fits together | [Architecture](Architecture) |
 | Add an export, colours or, later, a diagram type | [Writing a plug-in](Writing-a-plug-in) |
-| Put the editor inside another app | [Adding a host](Adding-a-host) |
 | Look up a problem code, a version or a schema | [Developer reference](Developer-reference) |
 | Read the graph format's rules, the § numbers the code cites | [`requirements/graph-spec.gql`](https://github.com/rogerbucks/thoughtknot/blob/main/requirements/graph-spec.gql) |
 | Change ThoughtKnot itself | [CONTRIBUTING](https://github.com/rogerbucks/thoughtknot/blob/main/CONTRIBUTING.md) |
@@ -36,7 +35,7 @@ cd thoughtknot
 npm ci
 npm run test:ai        # every JavaScript test, quietly
 npm run test:changed   # only the tests your change reaches
-npm run build          # the Obsidian plugin and the libraries
+npm run build          # the libraries
 ```
 
 Before a pull request, run the full gate: `npm test`, `npm run typecheck`, `npm run lint` and `npm run format:check`.

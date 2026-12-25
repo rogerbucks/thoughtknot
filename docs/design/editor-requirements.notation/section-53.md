@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 76 rules and 80 tests, with 161 links. A test shared by two sections is listed
+This section holds 62 rules and 65 tests, with 132 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -42,14 +42,6 @@ scale overview -> section 53 : part of
 scale overview -> test scale overview : proved by
 scale overview -> test scale overview index : proved by
 
-scale painters is a Requirement with section: "53", slice: 10, level: must, rule: "Marks of a massive graph must be painted on a canvas, never as SVG, by the best painter the device can make: WebGPU, then WebGL 2, then the 2D canvas, picked by trying each, never by the platform name, a painter that fails being passed over. Text is always painted by the 2D canvas, and every colour comes from the drawing palette by style token (Roger, 22 Oct 2026)."
-scale painters -> section 53 : part of
-scale painters -> test scale painters : proved by
-
-scale gpu painters is a Requirement with section: "53", slice: 10, level: must, rule: "The WebGPU and the WebGL 2 painters must paint marks as the 2D canvas painter does, checked in a real browser: WebGL 2 as pictures compared part by part, and WebGPU by its shaders building and a frame of every kind of mark painting with no error. Each box is one copy of one square, so thousands of boxes take one call (Roger, targets both, 22 Oct 2026)."
-scale gpu painters -> section 53 : part of
-scale gpu painters -> test scale gpu painters : proved by
-
 scale space view is a Requirement with section: "53", slice: 10, level: must, rule: "A drawing must offer a 3D view from its bar, never as the default. It first lays the things out in space (space_spread), and can instead lift the marks on screen into blocks, with height by groups or by links. The person turns, zooms and flies to a thing by pointer or keyboard, and Back to 2D or Escape returns. It never edits (Roger, 22 Oct 2026). The view turns right round any way, over the top and under the floor, with nothing locked. After a redraw it stays centred on the thing selected. That thing has a ring round it, seen from any side, in either theme. No arrowhead is bigger than the block it points to (Roger, 24 Oct 2026)."
 scale space view -> section 53 : part of
 scale space view -> test scale space view : proved by
@@ -65,10 +57,6 @@ space two finger tilt -> test space two finger tilt : proved by
 scale space labels is a Requirement with section: "53", slice: 10, level: must, rule: "Words floating in the 3D view, as a link's words, a group's name and a picked name with no face to hold it, must face the camera at a readable size and never be dropped for being small. The picked thing's name shows first, then those nearest where the person looks; none covers another, and more show as they zoom in (Roger, 23 Oct 2026)."
 scale space labels -> section 53 : part of
 scale space labels -> test scale space labels : proved by
-
-scale space painters is a Requirement with section: "53", slice: 10, level: must, rule: "The 3D view must be painted by the best painter the device can make, WebGPU, then WebGL 2, then the 2D canvas, each block one copy of one cube, checked in a real browser (Roger, 22 Oct 2026)."
-scale space painters -> section 53 : part of
-scale space painters -> test scale space painters : proved by
 
 layout contract is a Requirement with section: "53", slice: 10, level: must, rule: "Every way of placing a graph's things must be a layout behind one contract: given the shape and last time's spots, it gives each thing a spot in two or three dimensions, the same each time, moving little on a warm start, so a new layout is one file and one line (Roger, 24 Oct 2026)."
 layout contract -> section 53 : part of
@@ -114,29 +102,9 @@ space pick opens is a Requirement with section: "53", slice: 10, level: must, ru
 space pick opens -> section 53 : part of
 space pick opens -> test space pick opens : proved by
 
-space one bar is a Requirement with section: "53", slice: 10, level: must, rule: "The side rail's four ways must show the drawing flat (2D), as cards in space (2.5D), as balls in space (3D) or on the globe, each one press away (type_rail, 8 Nov 2026). The view in space must open inside the drawing's frame, under the card's bar, so every control works there as in 2D: the types, the View menu, Find, filter, full screen and the details. Fit and zoom move its camera, and a thing the card selects is picked in space too. It stays in space as the type changes (Roger, 24 Oct 2026: ""The move between 2d/2.5d and 3d should just be another toolbar button. All of the toolbar/options in the 2d view now should also be in the other views"")."
-space one bar -> section 53 : part of
-space one bar -> test space one bar : proved by
-
-rail turn knob is a Requirement with section: "53", slice: 10, level: must, rule: "While the drawing is seen from an angle (2.5D, 3D or the globe), a turn knob must show in the side rail under the four ways, and be gone while flat. Its tooltip must name every way to turn and tilt in the view shown now: two fingers on a trackpad, the mouse and the keys. Dragging it must turn and tilt the view, and with it focused the arrows must too, going no further. A press must open a pad beside the rail with turn left, turn right, tilt up and tilt down, and the same words; Escape, a press outside or its Got it button must close it. The first time ever, the pad must open by itself, once (Roger, 13 Nov 2026: ""I don't understand in 3D view how to change the viewing angle"")."
-rail turn knob -> section 53 : part of
-rail turn knob -> test rail turn knob : proved by
-
-space bare names is a Requirement with section: "53", slice: 10, level: must, rule: "A thing a view draws as its name alone, as a matrix or a plan draws its rows, must show in 2.5D, 3D and on the globe too. It shows as a pale box round its name, in its words colour, named once. Before, such a view was blank in space."
-space bare names -> section 53 : part of
-space bare names -> test space bare names : proved by
-
-space density tiles is a Requirement with section: "53", slice: 10, level: must, rule: "The view in space must lift a drawing of no things, as the density view draws its shaded squares, as it lies, each square a block of its own solid shade, never a blank view (adversarial review, 1 Nov 2026)."
-space density tiles -> section 53 : part of
-space density tiles -> test space density tiles : proved by
-
 space room as drawn is a Requirement with section: "53", slice: 10, level: must, rule: "A view that keeps its places in space, such as a force, a chord, a hive or an arc, must not pile its cards or balls on one another. Space shows each thing larger than the view drew it, so its places are spread out evenly from the middle until most things stand clear. The view keeps its shape."
 space room as drawn -> section 53 : part of
 space room as drawn -> test space room as drawn : proved by
-
-space press kept is a Requirement with section: "53", slice: 10, level: must, rule: "The 2D, 2.5D and 3D button must always say how the drawing is shown. Escape closes the view in space whichever way it was shown last, and the button then says 2D. Presses made while a view is still opening wait for it: the drawing ends as the last press said, with one view in its frame."
-space press kept -> section 53 : part of
-space press kept -> test space press kept : proved by
 
 space follows type is a Requirement with section: "53", slice: 10, level: must, rule: "In 2.5D and 3D, each thing must stay where the diagram type drawn put it, across and down, with only its depth laid out in space, so choosing a type changes the view in space as it does in 2D. A network alone is laid out afresh in space, by the 3D force layout (Roger, 25 Oct 2026: ""the 3d/2.5d change diagram types don't seem to do anything when selected. It should change the view"")."
 space follows type -> section 53 : part of
@@ -149,14 +117,6 @@ space glide -> test space glide : proved by
 space fit whole is a Requirement with section: "53", slice: 10, level: must, rule: "A view in space must open with the whole drawing in its frame, in 2.5D, 3D and the globe. In 2.5D each card counts as painted, flat to the screen and as big as its name makes it, not by its spot on the floor."
 space fit whole -> section 53 : part of
 space fit whole -> test space fit whole : proved by
-
-space frame kept is a Requirement with section: "53", slice: 10, level: must, rule: "Going into 2.5D, 3D or the globe and back must move nothing on the page. The view in space takes the flat drawing's frame as it is, never taller, and the bar's 2D and 3D button keeps its width as it names each way."
-space frame kept -> section 53 : part of
-space frame kept -> test space frame kept : proved by
-
-space help clear is a Requirement with section: "53", slice: 10, level: should, rule: "In 2.5D and 3D the help line must not lie under the mini-map or the pad. The view says how big each is, and the help line sits beside the mini-map, or above it in a narrow view, and stops short of the pad."
-space help clear -> section 53 : part of
-space help clear -> test space help clear : proved by
 
 space phone readable is a Requirement with section: "53", slice: 10, level: must, rule: "In 3D the names must read on any screen: each edged in the colour painted behind the view, never the system page colour where the theme differs, smaller on a narrow view such as a phone, painted smaller to fit across it before being cut, and each arrowhead no longer than the ball it points at is wide (Roger, 25 Oct 2026: ""the text on iPhone is all white"")."
 space phone readable -> section 53 : part of
@@ -194,10 +154,6 @@ cluster planes is a Requirement with section: "53", slice: 10, level: must, rule
 cluster planes -> section 53 : part of
 cluster planes -> test cluster planes : proved by
 
-cluster menu plain is a Requirement with section: "53", slice: 10, level: must, rule: "The View menu must open plain: the ladder of detail first, then every switch and Group by, in sight. The layout sliders and lists must wait in one Layout section, shut until opened (Roger chose the ladder of detail, 26 Oct 2026; Roger, 8 Nov 2026: the View panel ""seems really chunky"")."
-cluster menu plain -> section 53 : part of
-cluster menu plain -> test cluster menu plain : proved by
-
 cluster detail ladder is a Requirement with section: "53", slice: 10, level: must, rule: "The View menu must offer one Detail control with three steps in every view: Overview (each group one box, links between groups bundled), Groups (each thing in its group) and All (every link). A big grouped graph must open on Overview (Roger chose the ladder of detail, 26 Oct 2026)."
 cluster detail ladder -> section 53 : part of
 cluster detail ladder -> test cluster detail ladder : proved by
@@ -230,13 +186,8 @@ space names fit is a Requirement with section: "53", slice: 10, level: must, rul
 space names fit -> section 53 : part of
 space names fit -> test space names fit : proved by
 
-full keeps space is a Requirement with section: "53", slice: 10, level: must, rule: "Full screen must show the drawing as its card shows it, flat, as cards or in 3D, and the card must be shown as full screen was left when it closes (Roger, 24 Oct 2026: full screen keeps 3D)."
-full keeps space -> section 53 : part of
-full keeps space -> test full keeps space : proved by
-
 focus space is a Requirement with section: "53", slice: 10, level: must, rule: "What the card hides, fades or brings forward, from a thing's details or its focus, the 3D view must show too, once the card marks its drawing: a hidden thing or link is not drawn, and a faded one is painted see-through (Roger, 24 Oct 2026)."
 focus space -> section 53 : part of
-focus space -> test focus space : proved by
 focus space -> test focus space colour : proved by
 
 space turn round pick is a Requirement with section: "53", slice: 10, level: must, rule: "What is picked in the 3D view must become the point the view turns round and zooms to, the camera staying where it is and turning to face it, gliding unless motion is to be still (Roger, 24 Oct 2026)."
@@ -305,17 +256,9 @@ scale parts budget is a Requirement with section: "53", slice: 10, level: must, 
 scale parts budget -> section 53 : part of
 scale parts budget -> test scale parts budget : proved by
 
-scale parts every view is a Requirement with section: "53", slice: 10, level: must, rule: "A note read in parts must open the same way in every host (the Obsidian card and the edit pane of the desktop app, VS Code and the editor page), in 2D and in 3D. A group that opens, or rows that arrive, must never move what is already drawn (Roger: never disorient, nodes stay put)."
-scale parts every view -> section 53 : part of
-scale parts every view -> test scale parts every view : proved by
-
 scale parts store swap is a Requirement with section: "53", slice: 10, level: must, rule: "The store a note read in parts is kept in must be a part a host can replace: in memory, SQLite in the page, or a file on disk. Every store must give the same answers to the same reads, in the same order, and pass one contract that checks it. The drawing must wait on each read, a page at a time, so no store has to answer in the page's own turn or give the whole graph (scale_in_parts; Roger: any component swappable, 9 Nov 2026)."
 scale parts store swap -> section 53 : part of
 scale parts store swap -> test scale parts store swap : proved by
-
-scale parts on disk is a Requirement with section: "53", slice: 10, level: should, rule: "The desktop app should keep the rows of a note read in parts in a SQLite file in its own data folder on the device, never in the notes folder, so the window holds only what is on screen and the rows outlast the session. The file must keep the store contract. A file of an older shape, or one that is broken, is thrown away and the note read again (scale_parts_store_swap, text_is_the_store)."
-scale parts on disk -> section 53 : part of
-scale parts on disk -> test scale parts on disk : proved by
 
 space names readable is a Requirement with section: "53", slice: 10, level: must, rule: "A name too small to read on its thing in 3D must float beside it at a readable size where it has room, and stay tiny on its thing where it has none. No name covers another. (Roger, 5 Nov 2026: names on small balls shrink too much)"
 space names readable -> section 53 : part of
@@ -338,16 +281,13 @@ test scale groups is a Test with proves: "style groups come first, then kinds, t
 test scale layout cache is a Test with proves: "a layout seen before is given back without laying out, the host store keeps it between sessions, a changed or broken saved layout is a miss, a failing store costs only a layout, and memory keeps the newest up to its size", file: packages/core/test/layout-cache.test.js, where: repo, status: written
 test scale overview is a Test with proves: "each group is a box sized by its things and named with its count, the boxes fill a square near square and never overlap, groups that link sit side by side, and the marks pass the marks check", file: packages/core/test/overview.test.js, where: repo, status: written
 test scale overview index is a Test with proves: "a view gives back only the marks it touches, once each and in drawing order, a long link is found from any view it crosses, and text too small to read is left out", file: packages/core/test/mark-index.test.js, where: repo, status: written
-test scale painters is a Test with proves: "the first painter the device can make is picked, one that fails or throws is passed over, the 2D canvas painter paints every kind of mark as the camera sees it at the device pixel ratio, only text over a graphics chip painter, and each style token takes its colour from the palette", file: packages/core/test/mark-painter.test.js, where: repo, status: written
-test scale gpu painters is a Test with proves: "in headless Chrome, WebGL 2 paints the overview as the 2D canvas painter does, each 20 by 20 part within a little, and WebGPU builds its shaders and paints every kind of mark with no error", file: test/gpu-painters.test.js, where: repo, status: written
 test scale space view is a Test with proves: "marks lift into blocks with floors by group or heights by size, links rise in arcs between block tops, the fitted camera keeps the page the right way up, a drag turns right round with no way locked, the thing picked has a ring round it from any side and stays the centre after a redraw, no arrowhead is bigger than its block, and a click picks the nearest block, by its top or its side", file: packages/core/test/space-view.test.js, where: repo, status: written
 test scale space controls is a Test with proves: "a drag across moves the view over the floor with what was under the pointer following it, a drag down brings the drawing nearer, every move has a key, and two fingers move and pinch to zoom", file: packages/core/test/space-controls.test.js, where: repo, status: written
 test space two finger tilt is a Test with proves: "two fingers moving up together tilt the view and leave its target and distance, while fingers that spread or move sideways still zoom and move across, and tilt runs on past straight down", file: packages/core/test/space-controls.test.js, where: repo, status: written
 test scale space labels is a Test with proves: "with the whole graph in view names still show at a readable size, none covers another, zooming in shows more, those nearest the middle come first, the picked name always shows first, and a long name ends in an ellipsis", file: packages/core/test/space-labels.test.js, where: repo, status: written
-test scale space painters is a Test with proves: "in headless Chrome, WebGL 2 paints the city with no error where the 2D canvas paints it, the drawing on screen is read as marks with its theme colours, each thing named by its name and its data-key and each untitled link joined to the things it touches, and WebGPU builds its shaders and paints with no error", file: test/space-painters.test.js, where: repo, status: written
 test layout contract is a Test with proves: "each layout has its own id per dimension and is found by it, gives every key back once with a finite spot of its dimensions, gives the same spots each time, keeps linked things nearest, and on a warm start barely moves with nothing new and moves less than half as far as starting cold", file: packages/core/test/layouts.test.js, where: repo, status: written
 test layout options is a Test with proves: "the options are kept in range; rows and things move apart as asked, a group box holds its things more tightly as its pull grows, the force layouts in 2D and 3D draw links longer as asked, and the options travel with our engine's source", file: packages/core/test/layout-options.test.js, where: repo, status: written
-"test layout saved with view" is a Test with proves: "the View menu has the three sliders, starting as alone; more spacing lays things further apart; Save as shown writes them, the view opens so again, one out of range is a problem or refused, and the 3D spread follows them", file: "packages/core/test/view-switches-layout.test.js, packages/obsidian/test/view-switches-spaced.test.js", where: repo, status: written
+"test layout saved with view" is a Test with proves: "the View menu has the three sliders, starting as alone; more spacing lays things further apart; Save as shown writes them, the view opens so again, one out of range is a problem or refused, and the 3D spread follows them", file: packages/core/test/view-switches-layout.test.js, where: repo, status: written
 test layout force 3d is a Test with proves: the 3D force layout spreads a ring with spokes in depth at least half as much as across, file: packages/core/test/layouts.test.js, where: repo, status: written
 test space groups is a Test with proves: "two teams with as many links across as within sit apart in 3D when grouped, far more than ungrouped, each team named above its own things, the same each time", file: packages/core/test/space-spread.test.js, where: repo, status: written
 test layout own engine is a Test with proves: "a tree and a flow are picked for rows, a network and a dense graph for stress, boxes on each other are pushed apart, Graphviz is given every box at a spot and straight links, groups drawn as boxes stay with Graphviz, and a graph with the switch on is laid out once and drawn with every thing", file: packages/core/test/own-engine.test.js, where: repo, status: written
@@ -360,28 +300,19 @@ test layout layered is a Test with proves: "rows run every link forward left to 
 test space spread is a Test with proves: "every thing becomes one ball centred on its spot, a ball with more links is larger, each link starts and ends on its balls' surfaces with an arrowhead touching the ball it points to, a link and its reverse bow apart, link words and names are labels, the arrowheads face the way their link runs on the screen, an arrowhead a nearer ball hides is left out, and a ball is picked inside its circle", file: packages/core/test/space-spread.test.js, where: repo, status: written
 test space cards is a Test with proves: "laid out as cards, each thing keeps its box size, holds its whole name wrapped to fit, far off still shows it where it covers no nearer name, far cards come first, a click picks the nearest card, each arrowhead tip is on the edge of its card, and only link words float beside the lines", file: packages/core/test/space-cards.test.js, where: repo, status: written
 test space pick opens is a Test with proves: "a link is picked within a fingertip of where it is painted with the point picked on it, never from afar, a ball is picked where it covers a link, and each link keeps the key a tap opens it by", file: packages/core/test/space-pick.test.js, where: repo, status: written
-test focus space is a Test with proves: "a thing the card hides is gone from the 3D view once it marks its drawing again, with its link, and what the focus fades is read see-through", file: test/space-painters.test.js, where: repo, status: written
-test space one bar is a Test with proves: "one button on the bar goes from 2D to 2.5D to 3D and back to 2D, the view inside the drawing's frame; a click on a card reaches the card past the frame, the flat drawing under the view takes none of its presses, and the bar's zoom moves the camera while in space", file: test/space-painters.test.js, where: repo, status: written
-test rail turn knob is a Test with proves: "the knob shows only from an angle and names every way to turn; in space it names the plain drag and arrows; a drag turns and opens no pad; focused, the arrows turn and go no further; its pad turns and tilts, says how, and closes by Escape or Got it; the first time ever it opens by itself, once", file: packages/obsidian/test/space-turn-knob.test.js, where: repo, status: written
-test space bare names is a Test with proves: "a thing drawn as its name alone is read as a pale box round its name, named once, and a boxed thing as before", file: test/svg-marks.test.js, where: repo, status: written
-test space density tiles is a Test with proves: "a shaded square of the drawing is read as a box of its own solid shade, mixed with the page, and no thing; the frame round the drawing is not read", file: test/svg-marks.test.js, where: repo, status: written
 test space room as drawn is a Test with proves: "a ring of small dots lifted as cards is spread until its cards stand clear and stays a ring, balls spread by their own size, and things already clear spread no further", file: packages/core/test/space-room.test.js, where: repo, status: written
-test space press kept is a Test with proves: "Escape after a change from 2.5D to 3D leaves the button saying 2D, its next press opens the view again, and five fast presses end as the last one said, with one view", file: test/space-switch.test.js, where: repo, status: written
 test space follows type is a Test with proves: "kept as drawn, each ball or card is centred where its box was drawn, so a flow and a radial drawing give different views in space where laid out afresh they gave the same; only a network is laid out afresh", file: packages/core/test/space-spread.test.js, where: repo, status: written
-test space glide is a Test with proves: "the camera starts from above with the drawing as on the page and eases to its slant, stopping at a move; the view fades out then goes; with motion to be still, neither glides", file: "packages/core/test/space-controls.test.js, packages/core/test/space-view-pad-glide.test.js", where: repo, status: written
+test space glide is a Test with proves: "the camera starts from above with the drawing as on the page and eases to its slant, stopping at a move; the view fades out then goes; with motion to be still, neither glides", file: packages/core/test/space-controls.test.js, where: repo, status: written
 test space fit whole is a Test with proves: "a fitted view in 2.5D shows each card whole, for a tall drawing and a wide one, on a wide, square and tall screen", file: packages/core/test/space-view.test.js, where: repo, status: written
-test space frame kept is a Test with proves: "a short drawing's frame is as tall in 2.5D, 3D and the globe as in 2D, the note below it stays put, and the 2D and 3D button keeps its width", file: test/space-switch.test.js, where: repo, status: written
-test space help clear is a Test with proves: "the view says how wide the mini-map and the pad are, and the style sheet keeps the help line beside or above the mini-map and short of the pad", file: "packages/core/test/space-mini-map.test.js, packages/obsidian/test/mini-map.test.js", where: repo, status: written
-test space phone readable is a Test with proves: "names are edged in the first colour painted behind the view; on a phone they are smaller and fit across it; an arrowhead is never longer than its ball is wide", file: "packages/core/test/space-canvas-painter.test.js, packages/core/test/space-labels.test.js, packages/core/test/space-spread.test.js", where: repo, status: written
+test space phone readable is a Test with proves: "names are edged in the first colour painted behind the view; on a phone they are smaller and fit across it; an arrowhead is never longer than its ball is wide", file: "packages/core/test/space-labels.test.js, packages/core/test/space-spread.test.js", where: repo, status: written
 test space link shafts is a Test with proves: "each link in 2.5D and 3D is drawn as a line at least 1.5 pixels thick, thinner far off, with an arrowhead at least three quarters as wide as long and no longer than its card; in 2D a link and its arrowhead are heavier, under the focus rules", file: packages/core/test/space-cards.test.js, where: repo, status: written
 test space room is a Test with proves: "balls and cards laid out afresh keep clear room round each, a lone pair sits beside the rest, and two things in one place are pushed apart the same way each time", file: packages/core/test/space-spread.test.js, where: repo, status: written
 test cluster named everywhere is a Test with proves: "a group's name is read from the layout source as written, with no entity such as &#x27; left in it; a folded group keeps its count with its name, and in 3D is a named card among balls, its arrowheads at its edge; an open group is outlined round its things with its name on the outline in 2.5D and 3D", file: packages/core/test/readability.test.js, where: repo, status: written
 test cluster opens is a Test with proves: "zooming in on a folded group until its box fills the view opens it, in 2D and in 3D, and zooming out leaves it folded; in 3D a folded group clicked again opens, the card finding the fold by its box on screen", file: packages/core/test/space-cards.test.js, where: repo, status: written
 test cluster in place is a Test with proves: "laid out again in space, a group just opened starts round where its box was and one just folded at the middle of its things, while the rest keep their places", file: packages/core/test/space-cards.test.js, where: repo, status: written
-test cluster fold back is a Test with proves: "an opened group has a button that folds it back, named for a screen reader and reached by the keyboard, and its name zooms to it; open by the View menu it has none; in 3D a tap on the button folds it back and one on its name fits the view to its things", file: packages/obsidian/test/cluster-fold-back.test.js, where: repo, status: written
+test cluster fold back is a Test with proves: "an opened group has a button that folds it back, named for a screen reader and reached by the keyboard, and its name zooms to it; open by the View menu it has none; in 3D a tap on the button folds it back and one on its name fits the view to its things", file: packages/core/test/space-cards.test.js, where: repo, status: written
 test space trunks clear is a Test with proves: "a trunk's joints sit between the groups it joins, nearer their own things, as balls and as cards, and the lines with no arrowhead in 2D (a merged link's line to its trunk, the trunk) have none in space while the links' own ends keep theirs", file: packages/core/test/space-spread.test.js, where: repo, status: written
 test cluster planes is a Test with proves: "in 2.5D and 3D a plane of overview floats above the things: one named card for each open group with its count, a stalk down to its things, and the links between two groups as one counted line between their cards; one group or none has no plane", file: packages/core/test/space-planes.test.js, where: repo, status: written
-test cluster menu plain is a Test with proves: "the View menu shows the ladder of detail first, then Fold busy things, Fold groups and Bundle links in sight, the layout sliders in a shut Layout section, and they follow the ladder", file: packages/obsidian/test/detail-ladder.test.js, where: repo, status: written
 test cluster detail ladder is a Test with proves: "the View menu has one Detail control with three steps, Overview, Groups and All; Overview folds the groups and bundles their links, Groups opens them, All shows every link; a grouped graph of more than 80 things opens on Overview until someone picks a step", file: packages/core/test/view-switches.test.js, where: repo, status: written
 test space turns round pick is a Test with proves: a drag turns the view round a pivot that stays still on the screen, file: packages/core/test/space-controls.test.js, where: repo, status: written
 test space right way up is a Test with proves: "kept as drawn, the top of a flow shows at the top of the view", file: packages/core/test/space-spread.test.js, where: repo, status: written
@@ -390,25 +321,22 @@ test space colours any form is a Test with proves: "oklab, oklch, lab, lch, disp
 test space names always is a Test with proves: "a small ball far off still wears its name, tiny, and a picked one floats readable instead; a name too long for its ball floats beside it, picked or not; a card behind another wears its whole name tiny inside it, ungrown and painted first; balls in 3D are larger than on the globe", file: "packages/core/test/space-faces.test.js, packages/core/test/space-cards.test.js, packages/core/test/space-spread.test.js", where: repo, status: written
 test space switch fits is a Test with proves: "changing from a wider way to a smaller one fits the smaller one, not the wider frame, and with a thing picked the camera stays as near and looks at it", file: packages/core/test/space-controls.test.js, where: repo, status: written
 test space names fit is a Test with proves: "a fitted view of balls, and one fitted again on a switch, keeps each thing half a name wide clear of the sides and a name high clear of the top and bottom; cards and blocks fill it all", file: packages/core/test/space-controls.test.js, where: repo, status: written
-test full keeps space is a Test with proves: "the full-screen card is handed the space its card is shown in, and the card hears how full screen was left when it closes", file: packages/core/test/full-screen.test.js, where: repo, status: written
 test focus space colour is a Test with proves: "a colour faded for the 3D view keeps its red, green and blue and is a part as opaque as it was", file: packages/core/test/colour-numbers.test.js, where: repo, status: written
 test space turn round pick is a Test with proves: "a picked point becomes the target with the camera unmoved and the point in the middle of the screen, zooming goes toward it keeping it in the middle, and part of the way keeps the camera put for a glide", file: packages/core/test/space-controls.test.js, where: repo, status: written
-test scale progressive is a Test with proves: "the overview paints before any detail, detail on screen and near the chosen thing comes next, and each later step adds to the frame without clearing it", file: "packages/core/test/progressive-draw.test.js, test/massive-view.test.js", where: repo, status: written
-test scale layout static is a Test with proves: "an edit inside one group re-lays out that group only, every other group keeps its place exactly, and panning, zooming or choosing lays out nothing", file: "packages/core/test/layout-static.test.js, test/massive-view.test.js", where: repo, status: written
+test scale progressive is a Test with proves: "the overview paints before any detail, detail on screen and near the chosen thing comes next, and each later step adds to the frame without clearing it", file: packages/core/test/progressive-draw.test.js, where: repo, status: written
+test scale layout static is a Test with proves: "an edit inside one group re-lays out that group only, every other group keeps its place exactly, and panning, zooming or choosing lays out nothing", file: packages/core/test/layout-static.test.js, where: repo, status: written
 test scale filter live is a Test with proves: "a filter keeps the groups in the whole graph order and closes the gaps, and the groups glide from their old places to their new ones, a group left empty shrinking away; the scale benchmark holds 2,000 and 10,000 kept things to its budget", file: packages/core/test/filter-live.test.js, where: repo, status: written
 test scale filter saved is a Test with proves: "a filter chosen in reading view is only tried, and one chosen where the note is edited is saved in the note and comes back when it is drawn again", file: packages/core/test/filter-saved.test.js, where: repo, status: written
-test scale massive card is a Test with proves: "in headless Chrome, a graph of 3,000 things shows its overview painted and named, typing lists matches from every group, and choosing one lays out only its group and flies to the thing", file: test/massive-view.test.js, where: repo, status: written
+test scale massive card is a Test with proves: "in headless Chrome, a graph of 3,000 things shows its overview painted and named, typing lists matches from every group, and choosing one lays out only its group and flies to the thing", file: packages/core/test/overview-svg.test.js, where: repo, status: written
 test scale search fly is a Test with proves: "a search lists matches by name across closed groups, choosing one opens its group and brings it into view, animated unless reduced motion asks otherwise", file: packages/core/test/search-fly.test.js, where: repo, status: written
 test scale expand on demand is a Test with proves: "expanding a thing adds its neighbours one step out and nothing else, a second step adds the next ring, and opening a group shows its things in place", file: packages/core/test/expand-on-demand.test.js, where: repo, status: written
 test scale facet counts is a Test with proves: "each filter value shows its count, choosing one filter updates the counts of the others, and a value with no things left shows zero", file: packages/core/test/facet-counts.test.js, where: repo, status: written
 test scale explore trail is a Test with proves: "each search, expand and filter adds a step, back and forward return to the exact earlier picture, and a new step after going back drops the steps ahead", file: packages/core/test/explore-trail.test.js, where: repo, status: written
-test scale level of detail is a Test with proves: "a massive graph opens as clusters within its time budget, zooming in or opening a cluster shows its things, and no more is drawn than is on screen", file: "packages/core/test/level-of-detail.test.js, test/massive-view.test.js", where: repo, status: written
+test scale level of detail is a Test with proves: "a massive graph opens as clusters within its time budget, zooming in or opening a cluster shows its things, and no more is drawn than is on screen", file: packages/core/test/level-of-detail.test.js, where: repo, status: written
 test scale in parts is a Test with proves: "a graph larger than the memory budget opens and is edited in parts, and every edit is written to the note text first", file: packages/core/test/store-drawing-edit.test.js, where: repo, status: written
 test scale parts overview is a Test with proves: "a note read in parts draws its overview from group rows alone, an opened group reads only its own things and links, a group that leaves the screen is let go, and the rows held stay within a budget however big the note", file: packages/core/test/parts-source.test.js, where: repo, status: partial
 test scale parts find filter is a Test with proves: "the filters and search over a note read in parts give the same answers as the note read whole, the filters read each group once, and a thing chosen reads only its own group", file: packages/core/test/parts-find.test.js, where: repo, status: written
 test scale parts kept is a Test with proves: "a note seen before opens from the kept rows without a reading, changed text or broken rows are read again and never drawn, and throwing the store away costs only a reading", file: packages/core/test/parts-kept.test.js, where: repo, status: written
 test scale parts budget is a Test with proves: "a note at ten times V-10 opens in parts and is filtered within its time budget, the parts steps have budgets at ten and one hundred times V-10 (which CI's lint run holds, memory too), and a note past the in-parts limit is refused before it is read, with the limit it is over", file: test/massive-graphs-parts.test.js, where: repo, status: written
-test scale parts every view is a Test with proves: "every host opens a note read in parts through the same core path, its overview from the store is the one a whole reading gives in 2D and lifted in 3D, groups already drawn keep their places when another group opens, and past the in-parts limit every host says why", file: packages/core/test/parts-every-view.test.js, where: repo, status: written
 test scale parts store swap is a Test with proves: "the memory store and SQLite in the page both keep the store contract, a store that answers out of order or keeps a dropped note breaks it, a store that answers later draws the same overview, and a lasting store keeps no other copy of the rows", file: "packages/core/test/parts-store.test.js, packages/core/test/parts-store-contract.test.js", where: repo, status: written
-test scale parts on disk is a Test with proves: "the desktop app's file on disk keeps the store contract, in Rust and through the window's commands, outlasts the app being closed, lives in the app's own data folder, and is thrown away and built again when its shape is old or it is broken", file: "packages/app/test/tauri-parts-store.test.js, packages/app/src-tauri/store/src/tests.rs", where: repo, status: written
 ```

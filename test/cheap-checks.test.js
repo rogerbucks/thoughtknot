@@ -354,7 +354,6 @@ describe('running only the tests a change touches', () => {
     'test/requirements.test.js',
     'packages/core/test/layout-gate.test.js',
     'test/github-project.test.js',
-    'test/test-vault.test.js',
     'CONTRIBUTING.md',
     'README.md',
     'packages/core/GUIDE.md',
@@ -362,7 +361,6 @@ describe('running only the tests a change touches', () => {
   ];
   const plan = (...changed) => testsForChanges(changed, tracked);
   const ZOOM = ['packages/core/test/zoom-limits.test.js', 'packages/core/test/zoom.test.js'];
-  const VIEW = ['packages/obsidian/test/graph-view-bar.test.js', 'packages/obsidian/test/graph-view.test.js'];
   const PY = ['python/graph_spec/tests/test_graph_svg_entry_point.py'];
 
   test('changes to several modules run each module’s tests once', () => {
@@ -384,10 +382,6 @@ describe('running only the tests a change touches', () => {
     only('packages/core/test/pane.test.js', ['packages/core/test/pane.test.js']);
   });
 
-  test('a changed module of the plugin runs the plugin’s tests named after it', () => {
-    only('packages/obsidian/src/graph-view.ts', VIEW);
-  });
-
   test('a changed Python module runs the Python tests named after it', () => {
     only('python/graph_spec/src/graph_svg.py', PY);
   });
@@ -404,9 +398,6 @@ describe('running only the tests a change touches', () => {
       ['README.md', ['test/conventions.test.js', 'test/policy.test.js']],
       ['AGENTS.md', ['test/agents-guide.test.js', 'test/cheap-checks.test.js']],
       ['CLAUDE.md', ['test/agents-guide.test.js', 'test/cheap-checks.test.js']],
-      ['test-vault/Long note.md', ['test/test-vault.test.js']],
-      ['test-vault/GUIDE.md', ['test/test-vault.test.js']],
-      ['scripts/reset-test-vault.mjs', ['test/test-vault.test.js']],
       ['requirements/editor/81-the-research-app-thoughtknot-inside-claude.md', ['test/requirements.test.js']],
       ['scripts/check-requirements.mjs', ['test/requirements.test.js']],
       ['requirements/workstreams.json', ['test/github-project.test.js']],
@@ -462,15 +453,14 @@ describe('running only the tests a change touches', () => {
   test('the command lists the plan for paths it is given, and says when it runs the whole suite', () => {
     const list = run(
       process.execPath,
-      ['scripts/changed-tests.mjs', '--list', 'packages/obsidian/src/pane.ts'],
+      ['scripts/changed-tests.mjs', '--list', 'packages/core/src/links.ts'],
       path('.'),
     );
     assert.equal(list.status, 0);
-    // the tests named after it, and the tests that reach it through the import graph, such as the browser page's
+    // the tests named after it, and the tests that reach it through the import graph
     const listed = list.stdout.split('\n').filter(Boolean);
-    for (const f of ['pane-added-for-you.test.js', 'pane-help.test.js', 'pane-writing.test.js', 'pane.test.js'])
-      assert.ok(listed.includes(`packages/obsidian/test/${f}`), f);
-    assert.ok(listed.includes('packages/claude-code/test/editor-page.test.js'), 'reached through its imports');
+    assert.ok(listed.includes('packages/core/test/links.test.js'));
+    assert.ok(listed.includes('packages/core/test/index.test.js'), 'reached through its imports');
     const all = run(process.execPath, ['scripts/changed-tests.mjs', '--list', 'package.json'], path('.'));
     assert.match(all.stdout, /^whole suite: package\.json is shared\n$/);
     assert.match(readJSON('package.json').scripts['test:changed'], / scripts\/changed-tests\.mjs$/);
@@ -544,7 +534,6 @@ describe('generated and bulky files kept out of code searches', () => {
       'test/tests-first/',
       'THIRD_PARTY_NOTICES.md',
       'licences/texts/',
-      'test-vault/.obsidian/',
     ])
       assert.ok(entries.includes(e), e);
   });

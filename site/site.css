@@ -245,12 +245,6 @@ h3 {
   font-size: 0.95rem;
 }
 
-/* The live demo (site_demo): wide enough for the note and the edit pane side by side. */
-.demo-page .top,
-main.demo {
-  max-inline-size: 110rem;
-}
-
 /* Tables, on the developer site (spec §41, developer_site): a table scrolls by itself and never widens the page. */
 table {
   width: 100%;

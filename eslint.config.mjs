@@ -10,8 +10,6 @@ export default defineConfig([
   {
     ignores: [
       'main.js',
-      // the test vault's own files, and the build linked into it
-      'test-vault/',
       '.claude/',
       '**/node_modules/',
       '**/dist/',
@@ -27,11 +25,6 @@ export default defineConfig([
       'spikes/',
       // the sample plug-in is plain JavaScript a person writes, run in a worker; test/sample-plugin.test.js checks it
       'examples/',
-      // the Claude Code mod runs in its own environment, typed by Claude Code's API. `claude plugin validate`, its own
-      // type check and `claude plugin test` check it (packages/claude-code/GUIDE.md)
-      'packages/claude-code/mod/',
-      // the desktop app's Rust build, with the scripts Tauri writes into it
-      'packages/app/src-tauri/',
       // the research app's modules are joined into one closure by its build, so none parses alone as a module. They are
       // linted once each is converted to TypeScript (packages/research/GUIDE.md); its tests and build run in Node
       'packages/research/',
@@ -56,38 +49,8 @@ export default defineConfig([
     },
   },
   {
-    // The Claude Code editor's local server runs in Node, as a process of its own, never in Obsidian or a page
-    // (packages/claude-code/GUIDE.md): Node's built-ins and globals are what it is written in, and a popout window's
-    // timers mean nothing there. Every other rule holds.
-    files: ['packages/claude-code/server/**/*.ts', 'packages/cowork/src/**/*.ts', 'packages/cowork/bin/**/*.ts'],
-    languageOptions: { globals: { process: 'readonly', Buffer: 'readonly' } },
-    rules: { 'obsidianmd/no-nodejs-modules': 'off', 'obsidianmd/prefer-window-timers': 'off' },
-  },
-  {
-    // The browser editor's page is an ordinary web page in Claude Code's pane, not an Obsidian view. It has one window
-    // and none of Obsidian's DOM helpers. So the rules that exist for Obsidian's popout windows and its `createEl`
-    // family mean nothing there (packages/claude-code/GUIDE.md). Every other rule holds, the ones against HTML strings
-    // among them.
-    // The desktop app's pages are the same kind of page, in the app's own window (packages/app/GUIDE.md).
-    // The VS Code editor's page is one too: a web view with one window. Obsidian's `activeDocument` is not there, and a
-    // pop-out window means nothing, so the rule that points to it is off.
-    files: ['packages/claude-code/page/**/*.ts', 'packages/app/src/**/*.ts', 'packages/vscode/src/**/*.ts'],
-    rules: {
-      'obsidianmd/prefer-create-el': 'off',
-      'obsidianmd/no-global-this': 'off',
-      'obsidianmd/prefer-active-doc': 'off',
-      'obsidianmd/prefer-instanceof': 'off',
-    },
-  },
-  {
-    // The sync package runs in every host: Node, a page and Obsidian alike (packages/sync/GUIDE.md). So it reaches Web
-    // Crypto through globalThis, the one name all of them share.
-    files: ['packages/sync/src/**/*.ts'],
-    rules: { 'obsidianmd/no-global-this': 'off' },
-  },
-  {
     // The graph-spec library is plain CommonJS modules, gathered by its entry point and bundled into one file for pages
-    // (packages/graph-spec/GUIDE.md). The plugin's esbuild bundles them too. require() is how its modules import.
+    // (packages/graph-spec/GUIDE.md). require() is how its modules import.
     // (graph-layout.js stays one UMD file, page global and module.exports, so it is left as it was.)
     files: ['packages/graph-spec/src/**/*.js'],
     ignores: ['packages/graph-spec/src/graph-layout.js'],

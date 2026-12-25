@@ -49,11 +49,6 @@ test('the name page says Apple names are Apple trademarks and that Apple does no
   assert.match(marks, /never .*Apple logo/i);
 });
 
-test('the app id sits under thoughtknot.app, a domain the project owns, so the store listing never has to move (Roger, 23 Oct 2026)', () => {
-  const conf = readJSON('packages/app/src-tauri/tauri.conf.json');
-  assert.match(conf.identifier, /^app\.thoughtknot\.[a-z]+$/);
-});
-
 test("no workflow holds a key for App Store or TestFlight uploads: those stay on Roger's Mac (Roger, 23 Oct 2026)", () => {
   const storeKey = /secrets\.([A-Z0-9_]*(?:DISTRIBUTION|APP_STORE|APPSTORE|PROVISION|TESTFLIGHT)[A-Z0-9_]*)/g;
   const found = walk('.github/workflows')

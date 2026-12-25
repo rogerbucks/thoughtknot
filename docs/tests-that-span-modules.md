@@ -5,39 +5,17 @@ modules, or the repository itself. They are named after their subject and listed
 proves. A new one goes in the group of its subject. `test/conventions.test.js` fails on a test file that is neither named
 after a module nor listed here, and on a listed file that is missing.
 
-## Sync between devices
+## Open and portable
 
-- `packages/sync/test/kept-store.test.js` — a store over any place that keeps lists by name, as the window's database
-  does. It keeps its records across runs and loses none when several are added at once. It sends and takes in
-  records as a shelf does.
-- `packages/sync/test/local-encrypted-store.test.js` — devices apart then together agree, and what each keeps is sealed
-  (editor spec §40, local_encrypted_store). It spans the stores, the keys and the CRDT.
-- `packages/sync/test/five-layers.test.js` — each layer holds only the one below. An unreadable line is kept and shown
-  as a problem, and a store is swapped with no change above it (five_layer_stack).
-- `packages/sync/test/five-layers-unread.test.js` — two devices each type a line the engine cannot read. It is shown as
-  a problem on both, never refused, and both lines replicate (five_layer_stack, D-13).
-- `packages/sync/test/encrypted-everywhere.test.js` — no key in any file, log or sealed copy, and a device's private key
-  cannot be exported (encrypted_everywhere).
-- `packages/sync/test/mesh-vpn.test.js` — two devices sync through a real TCP relay, which carries ciphertext only. A
-  device that is not the owner's gets nothing (mesh_vpn_sync). It spans the peer, the keys and the stores.
-- `packages/sync/test/connector-sync.test.js` — a graph from a file, a note and a plug-in's place, kept in step between
-  devices (§63, CN3). It spans the core's connectors and the sync layers.
-
-## The work and personal boundary, and the web layer
-
-- `packages/boundary/test/boundary-contract.test.js` — what crosses to a corporate setting holds no key, and AI-made
-  content is labelled, left out or held (editor spec §40, boundary_contract). It spans the setting, the key check and
-  the parcel, with the sync package's keys.
-- `packages/boundary/test/layers.test.js` — the personal layer works with downloads blocked, and draws the same in both
-  layers (corporate_personal_split). It spans the core's drawing and the parcel.
-- `packages/boundary/test/platform-security.test.js` — a SharePoint item the person cannot read is never shown, and the
-  policy only narrows (platform_security_first). It spans the platform's rights and the setting's policy.
-- `packages/web/test/web-layer.test.js` — the site is built from a parcel alone, with no store behind it
-  (web_layer_separate). It spans the sync stores, the parcel and the site.
 - `test/open-no-lock-in.test.js` — the library is open source, with no vendor's SDK, and builds on each platform
   (open_no_lock_in). It reads the repository.
 - `test/portability.test.js` — the app works offline, and a corporate install starts no server (portable_no_servers).
-  It spans the core, the boundary and the web layer, and reads the repository.
+  It draws with the core and reads the repository.
+
+## The repository
+
+- `test/old-editors-gone.test.js` — the retired editors stay out: no file, workflow, import or workspace of them is left
+  (ES§13, old_editors_retired).
 
 ## The core: test runs
 
@@ -60,8 +38,6 @@ after a module nor listed here, and on a listed file that is missing.
 - `packages/core/test/level-of-detail.test.js` — a massive graph opens as one box for each group. A group shows its
   things only when zoomed in on. The screen is never given more than it holds (scale_level_of_detail).
 - `packages/core/test/mesh-work-in-engine.test.js` — pathfinding, centroids, altitude and transitions are the engine's.
-- `packages/core/test/mesh-surfaces.test.js` — Obsidian, VS Code and the web view read the same notes, so an edit shows in all three.
-  No host computes them itself (editor spec §27, mesh_work_in_engine).
 - `packages/core/test/no-upkeep.test.js` — an edit refreshes a note's clusters, centroids, groups and lens lists. The
   person takes no step (editor spec §31, derivations_need_no_upkeep).
 - `packages/core/test/bidi-labels.test.js` — each element of the display layer that shows the person's own names,
@@ -77,6 +53,14 @@ after a module nor listed here, and on a listed file that is missing.
   from the catalogue by key (editor spec §42, words_catalogue). The few kept are listed, each with why.
 - `packages/core/test/locale-bytes.test.js` — the editor writes the same bytes in every setting. No language, locale
   or direction changes an edit, an export's data or the layout source (editor spec §42, locale_never_changes_bytes).
+
+## Core tests kept from the old drawing screens
+
+- `packages/core/test/level-space.test.js` — each thing in space has its box on the screen (ES§68, level_space).
+- `packages/core/test/space-mini-map.test.js` — the plan of the view in space and what the camera sees of it (ES§24).
+- `packages/core/test/stage-cards-fit.test.js` — cards make room for one that grows (ES§73, render_cards).
+- `packages/core/test/view-types/table-view.test.js` — the table view's rows and columns.
+- `packages/core/test/viewport-size.test.js` — the setting for how tall a drawing may be (ES§24).
 
 ## The core: connectors
 
@@ -143,204 +127,6 @@ after a module nor listed here, and on a listed file that is missing.
 - `packages/core/test/hosts-boundary.test.js` — the host-side modules of the core (`src/hosts/`, reached as
   `@thoughtknot/core/hosts/<module>`) are imported by no gate or other core module. They are not exported by the entry,
   and import only types from the core (editor spec §19, model_ceiling).
-
-## The desktop app
-
-- `packages/app/test/app-deck-import.test.js` — a PowerPoint deck imported in the desktop app's window: the page, the document worker and the app's folder calls together keep its picture.
-
-## The Claude Code editor: build, server and page
-
-- `packages/claude-code/test/board-draw.test.js` — drawing with the Pen and Eraser and the Format bar on the page's board, tried through the page and its server.
-- `packages/claude-code/test/build.test.mjs` — the build writes the mod's hooks bundle, with no WebAssembly engine, and a render script that draws.
-- `packages/claude-code/test/editor-threats.test.js` — the browser editor's server against its threat model, each
-  threat tried on the running server (editor spec §26, test_cc_threats). The threats are:
-  - loopback only, wrong Host, wrong Origin, no token or a wrong one, a token in the address, and a stale write;
-  - an oversized body, the content security policy, no CORS, and a path escape on the test-only note route;
-  - the server's own limits, no outgoing request, and the idle stop.
-- `packages/claude-code/test/editor-threats-process.test.js` — the same threat model tried on the server's process: no
-  argument taken, and the token handed over once and kept nowhere. There is no start when orphaned, and every way the
-  process stops is tried (editor spec §26, test_cc_threats).
-- `packages/claude-code/test/reader-picture-markdown.test.js` — the picture's image line, in a note, shown by a plain Markdown
-  renderer (editor spec ES§62, picture_for_readers).
-- `packages/claude-code/test/editor-export.test.js` — the browser editor's export written by the server (editor spec
-  §26, test_cc_export). Only new files go in the export folder, never over a file or through a link. A name is only a
-  name, and an export is written whole or not at all. Every change checks the token, Host, Origin and body limit.
-
-## The Claude Code editor: its page
-
-- `packages/claude-code/test/editor-page.test.js` — the browser editor's page (editor spec §26; test_cc_page). It
-  covers cc_core_only (C4), accessibility and motion (C8), the host shell (C5) and editing (C9).
-  - Accessibility and motion (C8, `editor-page-access.js`): the skip link, and menus walked by the arrow keys. It checks
-    an accessible name on every control, the keyboard kept in place across a redraw, and a visible focus. Reduced
-    motion stills the page, and the text version is present and kept in step with the note.
-  - The host shell (C5): one Markdown renderer with raw HTML off, and text shown as text. Layout runs in a same-origin
-    worker. It covers the theme, icons as image files, offline, and settings read only.
-  - The page takes everything from the core and the display layer shared with the Obsidian host
-    (`packages/core/src/display/`), and imports no Obsidian code. This is tried on the layer's imports and on a bundle
-    of the page's side. It is also tried on the layer run through a plain host with no Obsidian in the process.
-  - Editing (C9, `editor-page-editing.js`, over `editor-page-live.js`): the page as built is run in a DOM against the
-    real server and a vault on disk. The page opens the note with the drawing inline, its details and the edit pane of
-    the Obsidian host. That pane is the layer's `display/editor/`, and the plugin keeps only its vault note.
-  - The drawing's colours are set through the CSSOM, so no style attribute or sheet reaches the parser under the policy
-    as it was. What is typed is written by the server and drawn again. Undo and Redo work.
-  - A block changed on disk meanwhile is never overwritten, and is kept as a draft. Undo never goes over another
-    program's change. Nothing is written while the note is above the gate.
-- `packages/claude-code/test/board-queries-page.test.js` — a whiteboard's queries on the page the phone app runs
-  (editor spec ES§75). With no AI there, a saved query reopens with nothing sent and marks its cards. The panel says
-  why Ask again is not offered. It spans the page's board, the core's board queries and the query panel.
-
-## The Claude Code editor: parity with Obsidian
-
-- `packages/claude-code/test/editor-parity.test.js` — the same edit writes the same bytes in the browser editor's
-  session and in Obsidian's edit pane, Undo and Redo too. So does a decision on a proposal, through the page's card
-  against Obsidian's strip. It runs over shared cases (editor spec §26, cc_same_bytes; test_cc_parity).
-  - C9 adds (`editor-parity-page.js`) every kind of edit the pane makes. Each is made on the page as built and in the
-    plugin's pane, byte for byte.
-  - The edits are typing, a fix, a suggestion, Undo and Redo, and Lock the graph. They include an estimated link's
-    quick fix from the drawing, and another block chosen. The note changed elsewhere first, and a stale write, are
-    tried too.
-
-## The Claude Code editor: the mod and its gates
-
-- `packages/claude-code/test/editor-mod.test.js` — `/graph edit` from the mod, tried on the launcher over real server
-  processes started as the host starts one. The address is handed to the pane alone and never to the conversation. A
-  start that fails is said plainly, and there is one server for each session. The server is stopped by the session
-  ending, `/graph stop` and its own end (editor spec §26; test_cc_mod, partial until C7 adds its cases; C3's gate cases
-  are in it).
-- `packages/claude-code/test/editor-mod-matrix-links.test.js` — a matrix note whose real path is outside the vault is
-  not read. That holds whether it is by a link on the note or on a folder above it. A note the host cannot place is not
-  read either, and the server is handed the same refusal. The real path is asked of a host that can only start a
-  process (editor spec §26, cc_classified_asks; §19, model_ceiling).
-- `packages/claude-code/test/editor-mod-matrix.test.js` — Claude's level from the destination matrix, in the mod and
-  the server. The mod reads the matrix note from inside the vault only. It hands the server the row, switches, class
-  names and rows. Both gates give the same answer on the same inputs. They fail closed alike when the note cannot be
-  read (editor spec §26, cc_classified_asks; §19, model_ceiling).
-
-- `test/mod-check.test.js` — CODE-4: the mod is built, validated and tested by the Claude Code CLI, and a missing CLI
-  fails the release check.
-
-## The Claude Code editor: Claude's proposals and the gates
-
-- `packages/claude-code/test/editor-mod-claude.test.js` — Claude is the only AI the browser editor offers. What it
-  changes in the note open in the pane reaches it as a proposal through the mod. That is a checked change set the user
-  accepts or rejects. The store writes it whole and in turn. It applies only on accept, and its key is good for that
-  one route. It is refused for a note above its clearance (editor spec §26; cc_claude_only,
-  cc_claude_proposes).
-- `packages/claude-code/test/editor-mod-claude-tools.test.js` — `guardOpenNote` refuses Claude's own Write, Edit,
-  NotebookEdit and Bash calls on the note open in the editor. The refusal points to the propose tool. So a change
-  to that note is never applied by Claude's own tools while `guardOpenNote` holds. A note that carries instructions
-  gets a proposal that waits on the card, never a change (cc_claude_proposes; risks AI-1, AI-3).
-- `packages/claude-code/test/editor-mod-claude-limits.test.js` — what the security review of #483 found. A proposal
-  cannot grow the note without limit: its size, a value's and a reason's length, and how many wait. The proposer's key
-  is passed on standard input and not in the environment. Claude's own text never carries the user's yes, and what it
-  says it read is one line (editor spec §26; cc_claude_proposes).
-- `packages/claude-code/test/editor-mod-gate.test.js` — the gate's hardening from the review of #475, tried on the
-  launcher. Only the person typing in the composer can say yes. The yes goes to the server for the content it was given
-  about (editor spec §26; cc_classified_asks).
-- `packages/claude-code/test/editor-mod-support.test.js` — the page the build makes is there before the editor tests
-  start a server. In a fresh checkout the suite runs before `npm run build` and beside the build's own test. A server
-  never refuses to start there for want of the page (editor spec §26).
-- `packages/claude-code/test/editor-store-gate.test.js` — the gate inside the server's note store, asked before every
-  send. It covers a read, a draft, the change stream and a stale write's answer. A yes does not carry over to changed
-  content (editor spec §26; cc_classified_asks, cc_credential_never).
-- `packages/claude-code/test/claude-layer-label.test.js` — the pane, the show, present and decide answers and the MCP
-  page say which graph and layer they read. It spans three modules (editor spec §77, view_says_layer).
-
-## The Obsidian plugin
-
-- `packages/obsidian/test/filter-query-phone.test.js` — the Filter panel and its AI queries in the phone's sheet (editor
-  spec ES§75, controls_sheet). Every send goes through the send dialog. It spans the sheet, the bar and the query panel.
-- `packages/obsidian/test/fake-dom-frames.test.js` — the stand-in page's animation frames, which end with its globals.
-- `packages/obsidian/test/accessibility.test.js` — contrast in both themes, and a keyboard path for every action.
-- `packages/obsidian/test/focus-support.test.js` — the Focus support view preset (editor spec §69). The rest is
-  blurred, not hidden, and a trail of picks is kept to go back along (view_focus_support).
-- `packages/obsidian/test/reading-support.test.js` — the Reading support view preset (editor spec §69). It gives short
-  labels, plain spaced words, the full words read aloud, and the outline on O (view_reading_support).
-- `packages/obsidian/test/easier-reading.test.js` — one setting spreads out the text of the bar and the panels, through
-  design tokens in the style sheet alone (risk NEURO-9).
-- `packages/obsidian/test/matrix-send.test.js` — the send dialog and the destination matrix note. The note is read each
-  time what will be sent is shown. A note that cannot be read refuses plainly, with nothing ready to send. A read that
-  finishes after the model or the question changed makes nothing ready (editor spec §19, model_ceiling).
-- `packages/obsidian/test/notes-shown.test.js` — a note shown in a thing's or link's details as Markdown through the
-  one renderer, raw HTML never rendered. A setting draws notes as callouts joined by a dashed line. It is off by
-  default, over a layout the same as without them. The same note's first paragraph shows in the quick-info tooltip
-  (editor spec §24, note_shown, note_callouts).
-- `packages/obsidian/test/details-open.test.js` — the details panel kept open by a setting, off by default, in a card
-  and in the pane. It shows the graph's summary while nothing is chosen. It sits beside the drawing, and below it where
-  the card is narrow (editor spec §24, details_always_visible, details_narrow).
-- `packages/obsidian/test/text-to-graph.test.js` — text to graph from the editor (spec §47, text_to_graph_in_editor).
-  The command takes the selection or the note's words through the send dialog, and a review keeps what is ticked.
-- `packages/obsidian/test/build.test.mjs` — the build writes the files the plugin is installed from.
-- `packages/obsidian/test/placed-fits.test.js` — a card drawn off the page, as Live Preview draws it, fits its frame
-  once placed. Centre here leaves no zoom or pan for the card drawn next (editor spec §15).
-
-## The Obsidian plugin: settings across updates
-
-- `test/settings-upgrade.test.js` — settings saved by the last release load with every view, preset and drawing
-  setting kept. One that cannot be kept is named at once, and the old settings are kept as saved. No command id a
-  hotkey uses is renamed or dropped (editor spec §74, routines_survive_update). It spans the core's settings and the
-  Obsidian plugin.
-
-## The Obsidian plugin: the View menu and views
-
-- `test/orientation-cues.test.js` — every projection keeps the cues to where the person is (editor spec §25,
-  orientation_cues; ethos rule r_cues). In 2D the mini-map and the marked selection, also laid out again. The rest
-  glide there round the selected thing, which stays put. In 2.5D and 3D the picked card or ball, marked and named.
-- `packages/obsidian/test/detail-ladder.test.js` — the View menu's ladder of detail, Overview, Groups and All, in the
-  built plugin. A step turns the switches under it (editor spec §53, cluster_detail_ladder).
-
-## The Obsidian plugin: Import
-
-- `packages/obsidian/test/database-document.test.js` — Import also offers the vault's .docx and .pdf files. Each is added as a linked block, read again when the note is drawn (connector_text_proposed).
-
-## The Obsidian plugin: what the View menu offers
-
-- `packages/obsidian/test/view-controls-apply.test.js` — the View menu greys what the drawing shown does not read. In
-  a drawing Graphviz lays out, our own engine's layout choices are greyed, and the menu says why.
-- `packages/obsidian/test/layout-said.test.js` — the View menu says how the drawing was laid out, and why. It says
-  where its loose things went. In the built plugin (editor spec §68, layout_pick_said).
-- `packages/obsidian/test/cluster-open.test.js` — a folded group opened by zooming in on it, or picked again in 3D, in
-  the built plugin (editor spec §53, cluster_opens).
-- `packages/obsidian/test/cluster-fold-back.test.js` — a group opened from its box folds back by its button. Its name
-  zooms to it. In the built plugin (editor spec §53, cluster_fold_back).
-- `packages/obsidian/test/view-types.test.js` — the card's Views list offers each view drawn as marks. A view chosen is
-  saved in the style graph and drawn (editor spec §36, view_types_offered).
-- `packages/obsidian/test/remote-images.test.js` — an image from outside the vault, in a thing's details or a note
-  embedded there, is a link with a Load image button. Only pressing it loads that image (editor spec §18,
-  remote_images_asked).
-- `packages/obsidian/test/database.test.js` — Import offers the vault's SQLite files, with nothing to set up. It reads
-  one only when pressed, on desktop and mobile, with no network. It writes the rows into the note as text that keeps no
-  live link (editor spec §20, db_import_on_request; §21, settings_db_connections).
-- `packages/obsidian/test/database-workbook.test.js` — Import also offers the vault's .xlsx files, each sheet as a table
-  with its first row as the columns. It writes only when pressed, and never writes the workbook (editor spec §20,
-  db_import_on_request).
-- `packages/obsidian/test/inline.test.js` — editing in place in the drawing's card.
-- `packages/obsidian/test/data-set-snapshot.test.js` — a data set's box shows its table. Its details keep a snapshot
-  beside the note or link it again (editor spec §52, data_set_linked_or_kept). No file is ever replaced.
-- `packages/obsidian/test/views-many.test.js` — several views of one graph, in one note or in several. Each is drawn
-  from the one data set where it is written, and none copies it. A view of a graph written in another note says which
-  and opens it (editor spec §7, many_views_one_data, view_of_another_note).
-- `packages/obsidian/test/views-over-one-graph.test.js` — two views of one graph, stacked, each drawn as its own type.
-  An edit to the graph shows in both. A type chosen in one is saved for it alone (editor spec §36, views_over_one_graph).
-
-## The Obsidian plugin: editing in the drawing
-
-- `packages/obsidian/test/edit-add.test.js` — Tab, Shift+Enter and Delete on a selected thing, and the editor's buttons
-  (editor spec §72, edit_quick_add, edit_delete). It spans the editor beside the thing and the core's thing edits.
-
-## The Obsidian plugin: the process debugger
-
-- `packages/obsidian/test/process-debugger.test.js` — the process debugger in a drawing's walk strip (editor spec
-  §35). It spans `process-debug.ts` and the core's `test-runs.ts`.
-- `packages/obsidian/test/playback-controller.test.js` — the player under the debugger, autoplay or by hand (§35). It
-  spans `process-debug.ts` and the core's `playback.ts`.
-
-## The Obsidian plugin: personal profiles
-
-- `packages/obsidian/test/pacing.test.js` — a path's pace worked out from the session, shown with its reason and kept
-  as usual in one tap. The profile itself changes only on approval (editor spec §39, pacing_automatic).
-- `packages/obsidian/test/adapted-view.test.js` — a shared view adapted for its viewer alone, its label, and show as
-  shared for the session (editor spec §39, adapted_for_viewer).
 
 ## The graph format library
 
@@ -507,11 +293,6 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## Colours and direction
 
-- `test/print.test.js` — a printed note (editor spec §44, print_ready). Each graph is drawn whole, in the host's
-  light print colours, with its legends and without the card's controls.
-- `test/colour-alone.test.js` — no meaning is carried by colour alone (editor spec §44, colour_never_alone). An error
-  is told from a warning by its sign and its line as well as its colour. Each colour of a view's looks has a numbered
-  tag. It is on its boxes, its links and the legend, on the card and in an export.
 - `test/forced-colours.test.js` — every view in forced colours and with more contrast asked for (editor spec §44,
   forced_colours).
   - Each sheet gives every colour token its system colour (`FORCED_TOKEN_COLOURS`). For more contrast, secondary text
@@ -519,21 +300,13 @@ after a module nor listed here, and on a listed file that is missing.
   - The drawing draws each box, line and word in the system's colours, in the plugin and as the page's image.
   - Nothing is shown by a shadow alone, and no focus ring is hidden without another way of showing focus. Only the
     rules listed keep their own colours.
-- `test/host-adapters.test.js` — every host's real adapter passes the one host contract of
-  `packages/core/src/display/host-contract.ts` (editor spec §43, hosts_pass_contract). Obsidian's is built as the plugin
-  builds it, and the browser page's runs in a DOM. It is partial until the standalone app and VS Code join it.
 - `test/storage-contract.test.js` — every note storage backend passes the one storage contract of
-  `packages/core/src/storage-contract.ts` (editor spec §41, storage_contract). The backends are an Obsidian vault, a
-  plain folder and a VS Code workspace, and memory. A new backend joins the list in this file. Encryption, sync and
+  `packages/core/src/storage-contract.ts` (editor spec §41, storage_contract). The backends are memory, a
+  workspace of files and a GitHub repository. A new backend joins the list in this file. Encryption, sync and
   history plug in as layers (`layered` in `note-storage.ts`), and a backend with layers on passes too.
 - `test/sample-plugin.test.js` — the sample plug-in outside the packages, `examples/sample-plugin`, runs as a host
   runs one it did not ship (API-10). It loads in a real thread with no network, and each thing it adds passes its
   point's contract over the port.
-- `test/rtl.test.js` — the style sheets say sides by reading direction (`margin-inline-start`, `inset-inline-end`,
-  `text-align: start`), so the interface mirrors in a right-to-left language. The only rules on a physical side are
-  those placed at a point measured on the screen, each listed with why. Each view's root reads in the host's direction
-  (`readInHostDirection`), and the drawing keeps the screen's (editor spec §42, rtl_mirrors).
-### The board's look and direction
 
 - `test/board-theme.test.js` — the board follows the tokens, both themes, forced colours and reading direction, as
   every other view does (editor spec §45, board_look_and_direction).
@@ -543,13 +316,6 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## Languages, tokens and text size
 
-- `test/pseudo-locales.test.js` — every view of every host, drawn in the test languages `en-XA` and `ar-XB`.
-  - `en-XA` is accented and 40 per cent longer, and `ar-XB` is read right to left.
-  - No catalogue word is left in UK English, and each view reads in the language's direction. No part is set on a
-    physical side but those placed at a measured point.
-  - The words the code still says itself, not yet in the catalogue, may not grow in number.
-  - No box that holds words has a fixed width or clips them, unless listed with why.
-  - Editor spec §42, pseudo_locales_checked. It is partial, as overlap needs a layout: RELEASING.md, AX-20 and AX-21.
 - `test/theme-tokens.test.js` — the interface is styled through the design tokens alone (editor spec §44,
   ui_theme_tokens).
   - Every rule of `styles.css` and the browser page's `page.css` reads a `--gn-*` token (`THEME_TOKENS`) or an
@@ -558,10 +324,6 @@ after a module nor listed here, and on a listed file that is missing.
     (`obsidianTokenValue`), and the page's from the theme it is built with.
   - Every animation takes its time and easing from a motion token.
   - No token takes a name the drawing's own colours use.
-- `test/text-scaling.test.js` — text scales to 200 per cent with nothing lost (editor spec §44, text_scaling). Every
-  text of the interface is sized by a token or its parent's size, never in pixels or points. The drawing's own marks
-  are aside, as they scale with its zoom. No line height is fixed, and no box that holds text has a fixed height. The
-  browser page's theme sizes its text in rem.
 
 ## The architecture's layers and areas
 
@@ -629,44 +391,14 @@ after a module nor listed here, and on a listed file that is missing.
   request, a push to main and a release. The project secret is given only to the script on main. No event text goes in
   a command line, and they hold least privilege.
 
-## The VS Code extension's nightly file
-
-- `test/vscode-release.test.js` — each nightly attaches the VS Code extension as a `.vsix` to install (spec §41,
-  nightly_prerelease). `scripts/vscode-release.mjs` packs it, and the test reads a real one back.
-
 ## The Copilot Cowork skill
 
-- `test/cowork-skill.test.js` — the skill works through the library alone (spec §46, cowork_skill, cowork_core_only,
-  cowork_same_bytes, cowork_drawing, cowork_ceiling, cowork_no_server). It reads, checks, draws and edits. It spans
-  `packages/cowork`, the core's edits and gate, and the skill's own files.
-- `test/cowork-release.test.js` — the release and the nightly attach the `.skill` file. `scripts/cowork-release.mjs`
-  builds it from the library. The same SKILL.md reads as a Claude skill (cowork_released).
-- `test/text-to-graph-skill.test.js` — the skill makes a graph of a text through the library, and writes only after
-  approval (spec §47, text_to_graph_skill). It spans `packages/cowork` and the core's text to graph.
-- `test/text-to-graph-contract.test.js` — the editor and the skill take one prompt and one reader from the library
-  (spec §47, text_to_graph_one_contract). It spans the core, `packages/obsidian` and `packages/cowork`.
 - `test/prompt-pack.test.js` — the prompt pack for assistants with no code access (ES§80, prompt_pack_current). It is
   made from the format guide and fits the smallest instruction limit. Every example reads through the core. It spans
   `scripts/prompt-pack.mjs`, `docs/prompt-pack` and the core.
-- `test/mcp-app.test.js` — the MCP App: the local server's show, present and decide, its page, the folder it may read
-  and the gate (spec §49, workstream Y2). It spans the Claude Code host's tools, its page and the core.
-- `test/mcp-board.test.js` — the MCP App's board tool: a note's whiteboard drawn as laid out. It spans the
-  server, its page and the core (mcp_app_board).
 
 ## The outside hosts' gates
 
-- `test/gate-settings-per-device.test.js` — the settings that gate an outside host are this device's own, never the
-  vault's (ES§77, gate_settings_per_device). It spans the browser page's plug-ins, the MCP process and the Cowork
-  script.
-- `test/outside-write-needs-press.test.js` — a host that cannot prove a person's press writes only a waiting proposal.
-  The person-only tools go only to a client that shows the page (ES§77, outside_write_needs_press). It spans the MCP
-  server and the Cowork script.
-- `packages/claude-code/test/mcp-hidden-note.test.js` — the MCP server never opens a note in a hidden folder (ES§77,
-  host_opens_no_hidden_note). It spans the server and the folder's links.
-- `packages/claude-code/test/mcp-read.test.js` — a folder swapped for a link after the MCP server's check
-  is refused, never read (ES§77, host_opens_no_hidden_note). It spans the server, its process and the file system.
-- `packages/claude-code/test/tool-result-is-data.test.js` — text from a note reaches a model fenced as data, and a
-  failed read names no real path (ES§77, tool_result_is_data). It spans the tools, the MCP server and its process.
 - `test/author-ban-one-check.test.js` — one core check refuses an author kind or a provenance link, however it is
   written (ES§77, author_ban_one_check). It spans the AI answer, text to graph and the Cowork script.
 - `packages/core/test/proposer-set-by-core.test.js` — changes from the code side are proposed under the core's own
@@ -674,8 +406,6 @@ after a module nor listed here, and on a listed file that is missing.
 
 - `test/outside-graph-limited.test.js` — a graph from outside is read with no source and no named place. It brings things
   and links only (ES§77, outside_graph_limited). It spans the core's sources and the repository extract.
-- `test/allowed-places-setting.test.js` — each host keeps its allowed places on its own device. A refused place offers
-  Allow without its path (ES§77, allowed_places_setting). It spans the core, Obsidian and Claude Code.
 
 ## The library's release
 
@@ -741,16 +471,10 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/conventions.test.js` — the conventions on this page.
 - `test/history-blobs.test.js` — the history check reads only blobs, a bounded group at a time, so its memory stays
   bounded however long the history grows.
-- `test/walkthrough-record.test.js` — each stable release keeps a record of the accessibility walk-through (spec §11,
-  walkthrough_recorded; UX-1). `scripts/walkthrough-record.mjs --new` writes an empty one to fill in. The release and
-  its dry run fail until every check is ticked, or given its reason, in every host and theme.
 - `test/community-files.test.js` — the code of conduct says how to report a problem in private. `TRADEMARKS.md` keeps
   the name for the original. CONTRIBUTING.md and the pull request template ask for every commit to be signed off
   (editor spec §13, community_files). `SECURITY.md` names the supported versions, a private way to report and a
   reply time (security_policy).
-- `test/community-listing.test.js` — the plug-in follows Obsidian's community review rules (editor spec §41,
-  community_listing). It reads the manifest, `versions.json`, the release assets, the README and the licence. It holds
-  that the review lint rules run in CI. RELEASING.md holds the entry Roger files with Obsidian, held to the manifest.
 ## Community rules, Apple's terms and the working group
 
 - `test/apple-terms.test.js` — the rules we keep for Apple's developer terms (spec §41, apple_terms;
@@ -758,19 +482,6 @@ after a module nor listed here, and on a listed file that is missing.
   marks as Apple's. The app id stays under thoughtknot.app, and no workflow holds an App Store key.
 - `test/working-group.test.js` — `docs/agents/ROLES.md` gives Roger, Claude, Antigravity and Grok their work,
   labels and branches, and repeats the rules each keeps. `AGENTS.md` points to it.
-- `test/desktop-build.test.js` — the desktop installers are signed only where every key is set. A pull request build
-  never gets a key (editor spec §41, app_signed).
-- `test/device-check-notes.test.js` — the device checklist numbers every item (editor spec §3, tried first in a test
-  vault).
-  - The test vault holds one note for each item after Before in `Device checks/`. The note's checklist line is the
-    item's words.
-  - Each note's graph blocks read as it says they do, by the repository's reader and checker, and `parseView` for a
-    view.
-  - The index lists the notes in order.
-- `test/device-check-quotes.test.js` — what a device check note quotes from Obsidian's screen is computed from the
-  note's own graph blocks with the real functions, and matches exactly. The quotes are a read-back, a label, the tap
-  text of an estimate and a box's details. They are also an export's footer and file name, and the conversion notice.
-  The notes' generator scripts and filler set up the case they describe (editor spec §3).
 - `test/ethos.test.js` — the project's ethos (`requirements/ethos.gql`). Every rule names the requirements that check
   it, or says a person checks it or nothing does yet, and only requirements that exist. Each fault is named. The wiki's
   Ethos page shows each principle and each rule's state (editor spec §41, ethos_checked).
@@ -902,8 +613,6 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/policy.test.js` — the plugin-store files, supply-chain pins and least-privilege CI. It also covers the one
   module that may reach the network, reached only from the send dialog. Nothing in the AI's folder runs on a timer or
   an event.
-- `test/app-ai-policy.test.js` — the phone app reaches a model only through its AI plug-in's commands, and one module
-  alone calls them. No command reads a key back (ES§19, app_ai_host). It reads the repository's source.
 ## Failure reports and process docs
 
 - `test/report-failure-workflow.test.js` — four workflows report a failed job through one reusable workflow. It writes
@@ -922,36 +631,14 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## The desktop and phone apps
 
-- `packages/app/test/app-config.test.js` — the desktop app is shut by default. Its window loads only its own pages,
-  reaches no other origin, and calls only the app's eight folder commands (spec §41, standalone_app). The phone app
-  builds with no key, and its vault key is kept in the phone's secure store (spec §40, android_app, ios_app).
-- `test/mobile-checked.test.js` — the plug-in loads and draws a graph as on Obsidian mobile, asking for nothing from
-  Node or Electron. The nightly builds the Android app and the iPhone and iPad app (spec §40, mobile_checked).
-- `packages/app/test/ios-app.test.js` — the iPhone app's vault key is made at first launch and kept in the Keychain,
-  and the built app holds no key. It spans the keeper's Swift code and `scripts/ios-app-check.mjs` (ES§40, ios_app).
-- `packages/app/test/android-app.test.js` — the Android app's vault key is made at first launch. A key in the
-  Android Keystore seals it, and the built app holds no key. It spans the keeper's Kotlin code, `scripts/android-app-check.mjs`
-  and the iPhone check's look for keys (ES§40, android_app).
 ### The iPhone build and upload
 
-- `test/ios-prepare.test.js` — the iPhone build's App Store icons have no alpha channel. Its build number only grows
-  along main (ES§40, ios_app).
-- `test/ios-upload.test.js` — `ios-prepare.mjs --upload` sends the built iPhone app to TestFlight with no click. The
-  key is read from 1Password at run time and kept in a 0600 temp file only while altool runs. It is never on a command
-  line. A missing setting stops before the build (ES§40, ios_app).
-- `test/standalone-app.test.js` — the built desktop app, driven through tauri-driver. It lists, draws and writes
-  notes. Its window refuses any other address (spec §41, standalone_app).
-- `test/vscode-plugin.test.js` — the built VS Code extension, against a stand-in for VS Code. Its tab draws a note
-  and writes an edit to it in a real browser. It reaches the folder only through checked calls, and loads only its own
-  files (spec §41, vscode_plugin).
 - `test/releasing.test.js` — RELEASING.md lists the steps of a release in order and how to go back. It names every
   secret a workflow uses (editor spec §13, release_steps_written).
 - `test/release-prepare.test.js` — one command bumps every file that carries the version, both lockfiles included
   (editor spec §13, release_steps_written).
 - `test/release-from-main.test.js` — a stable release is built only from a tag on main. The release's first job checks
   the tag before anything is installed, and every other job waits for it (editor spec §13, release_from_main).
-- `test/ai-disclosed.test.js` — the AI use disclosed in the README. Content goes only to models the user sets up, only
-  when the user sends it. The one exception to no network use is stated precisely (spec §19, ai_disclosed).
 - `test/private-model-docs.test.js` — the docs page on reaching a private model from a phone. It covers LM Studio,
   Ollama, `tailscale serve` and the https rule. It names no real machine (ES§19, ai_reach_explained).
 
@@ -1073,9 +760,6 @@ after a module nor listed here, and on a listed file that is missing.
   - Every extension point, contract check, design token, host member and problem code is listed from the code.
   - Each requirement is marked released, nightly only, being built or planned against the latest release.
   - The plug-in example installs and passes its contract.
-- `test/wiki-guide.test.js` — the wiki's user guide. Every screenshot taken is shown once, and no other is asked for.
-  Every setting is listed from the editor's own options, in plain words. A new button of the drawing is reported when
-  the guide does not explain it.
 - `test/wiki-review.test.js` — the review of the wiki pages people write or edit. Each is checked and never changed.
   There is a suggestion for each broken link or picture, old version and long sentence. A person's edit to a made page
   is reported, and an issue text pings no one.
@@ -1112,16 +796,13 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/nightly-workflow.test.js` — the nightly pre-release, run each night and by hand. It is built only when main
   moved, and published only after the full suite passes. The one job that writes runs no code of the repository. The
   last seven are kept, with the version `scripts/nightly-version.mjs` gives it.
-## The home page and its live demo
+## The home page
 
 - `test/site.test.js` — the project's home page, made from `site/index.html` and `site/words.json`.
   - Every word is used and none is missing.
   - It has the search and AI basics: title, description, canonical address, structured data, sitemap, robots and
     llms.txt.
   - It meets WCAG 2.2 AA in both schemes, and no side is said by left or right.
-- `test/site-demo.test.js` — the home page's live demo, built by `scripts/site-demo.mjs` and drawn by the plugin.
-  - Its note holds the project's own graph files whole, and its page loads its own files only.
-  - In Chrome it draws every graph, an edit in the pane redraws its card, and no request leaves the page.
 - `test/site-workflow.test.js` — the workflow that publishes the home page. It is woken by a push to main, each morning
   or by hand. The page is made with read access only. The one job that writes to GitHub Pages runs no code of the
   repository.
@@ -1130,10 +811,6 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/timed-assertions.test.js` — a test asserts the work done, never the time taken. No JavaScript test or its
   support asserts a span of elapsed time. A polling deadline, mock timers and a clock handed to the code tested are
   allowed.
-- `test/test-files.test.js` — every file a test or a device-check note names is made by `scripts/make-test-files.mjs`
-  (editor spec §12, tests_self_contained, test_files_generated). The images it makes decode and move: the GIF's
-  compressed data, the APNG's frames, the WebP's lossless frames, the SVG and the PDF.
-- `test/test-vault.test.js` — the test vault: dummy notes tied to requirements, nothing Obsidian writes committed, each session clean.
 - `test/security-response.test.js` — the security response page (editor spec §66): sources, ranks, owners, release gate.
 - `test/trust-model.test.js` — the trust model (editor spec §54). The wiki page names every actor and boundary. Each gap
   is a risk in the register, and every file that opens a boundary is on the page.
@@ -1178,60 +855,6 @@ after a module nor listed here, and on a listed file that is missing.
 - `test/tests-first-unfinished.test.js` — that replay when a run of a test file does not finish: stopped at the time limit, it proves nothing.
 - `test/tests-first-run.test.js` — one run of one test file in that replay: what its report shows, and why it did not finish.
 
-## Accessibility: WCAG and meaning
-
-- `test/wcag.test.js` — every view and page of every host passes axe-core's WCAG 2.2 A and AA rules and the 4.5:1 text
-  contrast.
-  - It checks the light and the dark theme (editor spec §11, wcag_aa, wcag_new_hosts, wcag_checked).
-  - Obsidian's views are its card in each state, its details, edit pane, export form, AI send dialog, proposal and
-    quick-info tooltip.
-  - They also include its style, step and view blocks, table, Live Preview card, settings and the menus it gives
-    Obsidian.
-  - The browser editor's page is checked in each state.
-  - The check is tried on planted faults first, and a host with no entry fails.
-- `test/a11y-semantics.test.js` — every control of every view and page of every host, as axe-core reads the
-  accessibility tree (editor spec §41, a11y_semantics_auto).
-  - The views are those `test/wcag.test.js` checks, kept in `test/repository/views-obsidian.js` and `views-page.js`.
-  - Each control has an accessible name, is read as a control and says its state (checked, selected, expanded).
-  - Each drawing's text version counts the things drawn, and says each as its box is labelled.
-  - The check is tried on planted faults first.
-
-## Accessibility: the keyboard
-
-- `test/a11y-keyboard.test.js` — a keyboard-only run of every view and page of every host, the views
-  `test/wcag.test.js` checks (editor spec §41, a11y_keyboard_auto).
-  - Tab and Shift+Tab reach every element of the tab order, with the page's own key handlers live.
-  - No element keeps the focus. A field that takes Tab is left with Escape then Tab.
-  - An action out of the order is in a widget whose arrow keys reach it. One of each kind of action the page draws
-    itself is operated with Enter or Space.
-  - A dialog of ours keeps the focus in it, and is left with Escape from every control.
-  - The check is tried on planted faults first. The browser editor's page is run in the four files below. Each of its
-    states is checked to be in one of them.
-
-## Accessibility: the keyboard on pages and devices
-
-- `test/a11y-keyboard-page-1.test.js` — part 1 of the keyboard-only run of the browser editor's page. It runs the
-  states `test/repository/keyboard-page.js` gives part 1. They are split over four files so they run side by side
-  (editor spec §41, a11y_keyboard_auto).
-- `test/a11y-keyboard-page-2.test.js` — part 2 of the keyboard-only run of the browser editor's page. It runs the
-  states `test/repository/keyboard-page.js` gives part 2. They are split over four files so they run side by side
-  (editor spec §41, a11y_keyboard_auto).
-- `test/a11y-keyboard-page-3.test.js` — part 3 of the keyboard-only run of the browser editor's page. It runs the
-  states `test/repository/keyboard-page.js` gives part 3. They are split over four files so they run side by side
-  (editor spec §41, a11y_keyboard_auto).
-- `test/a11y-keyboard-page-4.test.js` — part 4 of the keyboard-only run of the browser editor's page. It runs the
-  states `test/repository/keyboard-page.js` gives part 4. They are split over four files so they run side by side
-  (editor spec §41, a11y_keyboard_auto).
-- `test/a11y-keyboard-devices.test.js` — the keyboard-only run of every view of the Obsidian host again. It runs on a
-  phone and on a tablet with a keyboard attached, where the layout differs. There are tabs and a bottom sheet in the
-  pane, and a sheet for the details (editor spec §11, keyboard_any_device).
-- `test/a11y-keyboard-devices-page-1.test.js` — half 1 of the keyboard-only run of the browser editor's page in a
-  phone's width, its phone layout. It runs the states `test/repository/keyboard-page.js` gives half 1 (editor spec
-  §11, keyboard_any_device).
-- `test/a11y-keyboard-devices-page-2.test.js` — half 2 of the keyboard-only run of the browser editor's page in a
-  phone's width, its phone layout. It runs the states `test/repository/keyboard-page.js` gives half 2 (editor spec
-  §11, keyboard_any_device).
-
 ## Speed and plain words
 
 - `packages/core/test/slow-notes.test.js` — the slowest real notes are kept as fixtures. Each is laid out within a work
@@ -1242,22 +865,6 @@ after a module nor listed here, and on a listed file that is missing.
   - Every budget is set in `scripts/benchmarks/budgets.mjs`, with where its number comes from.
   - Each is a benchmark's claim in the quality ratchet, and each case does its work. A count over its budget breaks
     the claim.
-- `test/ux-copy.test.js` — every message the user reads in every view of every host (editor spec §41, ux_copy_auto).
-  - The views are those `test/wcag.test.js` checks, with the notices and menu items the host shows. The person's own
-    words are left out.
-  - Each message reads at grade 9 or lower, keeps its sentences to 25 words and uses none of the listed jargon. It is
-    scored by `scripts/plain-english.mjs`.
-  - A message that misses for a reason is recorded in `quality/copy.json`. It may never score worse without the record
-    raised.
-  - The check is tried first.
-- `test/ux-journey.test.js` — the first-run journey in every host (editor spec §41, ux_journey_auto).
-  - A person opens a note, reads its graph, edits it, fixes a problem and exports it. Each host's journey is in
-    `test/repository/journey-obsidian.js` and `journey-page.js`, and each stage checks what it left.
-  - Every action goes through `scripts/ux-journey.mjs`, which counts it. An interaction is one action. A step is a run
-    of interactions on one control. Each control is found by the name a screen reader says.
-  - The counts are metrics of the quality ratchet, held by `quality/baseline.json` with no room. One more step or
-    interaction fails unless `quality/accepted.json` records why.
-  - The counting and the ratchet's hold are tried first, and a host with no journey fails.
 - `test/plain-docs.test.js` — every document and code comment is plain language for a reader with ADHD (editor spec §41, plain_docs_auto). Sentences keep to 25 words and paragraphs to 80. A heading comes at least every 400 words, and no filler words are used. The reader pages read at grade 9 or lower. `quality/plain-docs.json` counts the misses each file had when the check came in, and a count may only fall.
 
 ## Pointer targets, reflow and whitespace
@@ -1266,53 +873,8 @@ after a module nor listed here, and on a listed file that is missing.
   first page again while the list is empty, as Chrome answers before that page opens.
 - `test/chrome-end.test.js` — no check leaves that Chrome open (`scripts/chrome-end.mjs`, capped_test_run). It makes
   a real one hang, die, time out and lose its process, then looks for anything left running.
-- `test/a11y-targets-reflow.test.js` — pointer targets and reflow in a real Chrome (spec §41,
-  a11y_targets_reflow_auto; SC 2.5.8, 1.4.10).
-  - It runs every view of every host. That is the Obsidian harness in the user guide's states, and the browser page
-    served over a vault, with each of its phone tabs.
-  - Each view is run as wide as a desktop and at 320 CSS pixels. Every control is 24 by 24 at least. The drawing's
-    boxes and a link in a sentence are aside.
-  - There is no sideways scroll at 320. Every control seen wide is still there and in reach.
-  - The judging is tried first on made-up measures and planted faults.
-  - Chrome is `THOUGHTKNOT_CHROME` or the first on the PATH (`scripts/chrome.mjs`). With none it skips in one line,
-    except in CI.
-- `test/panels-stack.test.js` — the cards over the drawing never overlap, in a real Chrome (ES§25, panels_stack).
-  - It opens the browser page over the graph spec's own graph, every panel open and a thing picked.
-  - It runs a tablet's, a laptop's and a large screen's size, in the page and full screen, in 2D, 2.5D and 3D.
-  - No two cards may overlap, and none may run past the drawing (`scripts/panels-overlap.mjs`). The judging is tried
-    first on made-up measures.
-- `packages/obsidian/test/panels-compact.test.js` — where a pointer hovers, the panels are compact (panels_compact).
-  Their hints are tooltips, still heard by a screen reader. It spans the style sheet, the View menu and the docks.
-- `packages/obsidian/test/view-key.test.js` — the colour key waits in a Key section of the View panel (panels_key).
-  It spans the legend of subjects and the View panel.
-## Languages laid out in a browser
-
-- `test/pseudo-layout.test.js` — the test languages laid out in a real Chrome (editor spec §42,
-  pseudo_locales_checked; `scripts/pseudo-layout.mjs`).
-  - It runs every view of both hosts, as the reflow check does, in `en-XA` and then in `ar-XB`.
-  - No words may be cut off by their box, or drawn over other words in the same layer. A menu or sheet over the page
-    is a layer of its own.
-  - The judging is tried first on made-up measures and planted faults.
-  - Chrome is `THOUGHTKNOT_CHROME` or the first on the PATH (`scripts/chrome.mjs`). With none it skips in one line,
-    except in CI.
-- `test/label-fit.test.js` — right-to-left labels fit their boxes in a real Chrome (editor spec §42, bidi_labels;
-  `scripts/label-fit.mjs`).
-  - The Claude Code host's page draws a note named in Arabic, Hebrew, and both mixed with English and numbers.
-  - Each thing's words must sit inside its box. The judging is tried first on made-up measures and a planted fault.
-  - Chrome is `THOUGHTKNOT_CHROME` or the first on the PATH (`scripts/chrome.mjs`). With none it skips in one line,
-    except in CI.
-
 ## Drawings against their references
 
-- `test/visual-regression.test.js` — every view's drawing against its committed reference, in the light and the dark
-  theme (spec §41, visual_regression_auto).
-  - The views are each view of each host that draws, the views `test/wcag.test.js` checks.
-  - Each drawing is written as a picture by `test/repository/visual.js`. It holds each shape's geometry and words, and
-    its paint as the theme's stylesheet works it out. Classes and ids are left out, and numbers are cut to a hundredth.
-  - The pictures are held against `test/visual/`. Each reference is recorded in `quality/visual.json` with its hash, a
-    reason and the day.
-  - A drawing that changes fails until it is accepted. To accept it, run
-    `THOUGHTKNOT_VISUAL_ACCEPT="why" npm run -s test:ai -- test/visual-regression.test.js`. CI never accepts.
 - `test/whitespace.test.js` — the three copies of the one whitespace set are the same, and the set is openGQL's.
 
 ## Massive graphs
@@ -1323,8 +885,6 @@ after a module nor listed here, and on a listed file that is missing.
   It is in the wiki, compares the ways to link, keep and cache a data set, and keeps a place for Roger's pick.
 - `test/massive-graphs-benchmark.test.js` — the scale benchmark (editor spec §53, scale_benchmark). It grows the
   V-10 graph up to 100 times and records each step's time and memory. It names a step over its budget.
-- `test/motion-budget-bench.test.js` — the motion budget bench (editor spec §77, motion_budget). It tests the bench's
-  percentiles and verdicts, and that the design records the Mac figures and says the phone is not yet measured.
 - `test/board-speed-bench.test.js` — the board speed benchmark (editor spec §45, board_speed). It tests its sums and a
   small run, and that the design records the Mac figures and says the phone is not yet measured.
 - `test/developer-site.test.js` — the developer site, with its nightly page kept out of search engines.
@@ -1332,35 +892,11 @@ after a module nor listed here, and on a listed file that is missing.
   design note gives each limit before and after. A hostile graph past a new limit is still refused, saying why.
 - `test/massive-graphs-parts.test.js` — a huge note read in parts within budget (editor spec ES§53, scale_parts_budget).
   Ten times V-10 opens in parts within its time budget. A note past the in-parts limit is refused before it is read.
-- `test/gpu-painters.test.js` — the WebGL 2 and WebGPU painters in headless Chrome (editor spec §53,
-  scale_gpu_painters). WebGL 2 must paint the overview as the 2D canvas does. WebGPU's shaders must build, and a frame
-  must paint with no error.
-- `test/space-painters.test.js` — the 3D view's painters in headless Chrome (editor spec §53, scale_space_painters).
-  WebGL 2 must paint the city where the 2D canvas does. The drawing on screen must read as marks with its colours.
-  The view's mini-map must copy each thing and move the view when pressed (space_mini_map). A thing moved by a new
-  layout must glide there, a frame at a time (layout_glide).
 
 ### The 2D, 2.5D and 3D button
 
-- `test/space-switch.test.js` — the 2D, 2.5D and 3D button in headless Chrome (editor spec §53, space_press_kept).
-  Escape must leave it saying 2D, and fast presses must end as the last one said.
-- `test/space-sketch.test.js` — the drawings over a graph in the view in space, in headless Chrome (editor spec §70,
-  sketch_toggle, sketch_click_rule). It spans `space-sketch.ts`, the view in space and its painter.
-- `test/space-xr-view.test.js` — the view in space in a stand-in headset, in headless Chrome (editor spec §68,
-  projection_spatial). It spans the view in space, its painter and `space-xr-view.ts`.
-- `test/space-edit.test.js` — editing by double click and drag in 2.5D, 3D and on the globe, in headless Chrome
-  (editor spec §72, edit_gestures). It spans `space-edit.ts`, the view in space and its painter.
-
 ### More checks in headless Chrome
 
-- `test/svg-marks.test.js` — the marks the view in space reads from the drawing, in headless Chrome (editor spec §53,
-  space_bare_names). A thing drawn as its name alone must be a pale box round its name.
-- `test/massive-view.test.js` — a graph too large to draw, shown as its overview, in headless Chrome (editor spec §53,
-  scale_massive_card). Its search must find a thing in any group and fly there.
-- `packages/obsidian/test/style-undo.test.js` — a box dragged in the editing view is one undo step (editor spec §41).
-  It spans the block editor, the note writer and the drag.
-- `test/a11y-states.test.js` — the states a person once checked by hand, in headless Chrome (editor spec §41,
-  a11y_states_auto). It spans the harness page, the focus ring, the export form and the bar.
 - `test/colour-alone-rules.test.js` — no colour carries a meaning alone, across the whole style sheet (editor spec §44,
   colour_never_alone). It spans `styles.css` and the files that give each state its word or icon.
 
@@ -1376,40 +912,17 @@ after a module nor listed here, and on a listed file that is missing.
 - `packages/core/test/rule-bands.test.js` — a bands rule shades a number in steps. It spans `rule-looks.ts`, which
   runs each step as a lens query, and `rule-words.ts`, which gives the colours in order (rule_look_bands).
 
-## Keeping the place as a drawing is redrawn
-
-- `packages/obsidian/test/redraw-keeps-place.test.js` — a drawing redrawn as its block is typed keeps its zoom and
-  boxes. That holds in the edit pane and in the card edited in place. It spans `type-place.ts`, `pane-drawing.ts`, `block.ts` and
-  `typing-rests.ts`, and the setting Redraw while typing (redraw_keeps_place, redraw_while_typing).
-
-## Saving an exploration
-
-- `packages/obsidian/test/explore-saved.test.js` — a note opens on the exploration its style block saved, and the
-  sidebar's Save writes it again in edit mode only. It spans `explore-saved.ts`, `explore-sidebar.ts`, `untangle.ts`,
-  `view-block.ts` and `block.ts` (explore_saved).
-
 ## Exploring
 
 - `packages/core/test/explore-glide.test.js` — a new box glides out of its parent. It spans `explore-session.ts` and
   `regroup.ts` (explore_stays_put).
 - `packages/core/test/explore-fold.test.js` — a closed branch glides into its parent, and the zoom holds its view. It
   spans `regroup.ts` and `zoom.ts` (explore_stays_put).
-- `packages/core/test/explore-camera.test.js` — the camera holds its view while a map changes. It spans `regroup.ts`
-  and `zoom.ts` (explore_recentre, explore_stays_put).
-- `packages/obsidian/test/explore-phone.test.js` — on a phone the explore controls sit in the sheet, with named dials.
-  It spans `explore-sidebar.ts`, `explore-controls.ts` and the styles (explore_controls_on_screen).
-- `packages/obsidian/test/explore-view.test.js` — every view draws only what an exploration has open. It spans the
-  views, `untangle.ts` and `explore-sidebar.ts` (explore_every_view).
 
 ## Release files
 
 - `test/versions-json.test.js` — `versions.json` lists only released versions, and its newest equals `manifest.json`.
   It spans `versions.json`, `manifest.json` and the git tags (community_listing, OPS-14).
-
-## Styles
-
-- `test/calm-hover.test.js` — a highlight waits, then fades, and a link is 2 px at rest and 3.2 px highlighted. It
-  reads `styles.css`, whose highlight classes `hover.ts` and `level-clouds-svg.ts` set (calm_hover).
 
 ## Levels of detail
 
@@ -1420,30 +933,8 @@ after a module nor listed here, and on a listed file that is missing.
 
 - `test/rendering-spec.test.js` — the rendering spec (editor spec §73): its version, the eight layers, the rules, the
   scoreboard checks and a change log line for its version.
-- `test/render-scoreboard.test.js` — the rendering scoreboard (editor spec §73). Its fixed scenes, the counts it takes of
-  each picture from plain boxes, and the sheet that puts each picture beside its mockup.
 - `test/board-together.test.js` — boards worked on together (editor spec §45). The change log with its authors and undo of
   one's own changes, from `board-history.ts` and `board-edit.ts`.
-- `test/board-access.test.js` — who may do what on a board (editor spec §45). Rights from the permission rules in
-  `board-access.ts`, and an invitation sealed for one device in `board-invite.ts`.
-- `test/board-live.test.js` — boards edited together at once (editor spec §45). Two and five people converge on one board
-  text through the note's CRDT, with `live-board.ts` checking each change against the person's role.
-- `test/board-seat.test.js` — a person's seat at a shared board (editor spec §45). Two seats share a board through the
-  note's CRDT in `live-board.ts`. `board-seat.ts` tells each where the other is, never writes it to the note, and checks
-  what arrives from outside.
-- `test/shared-board.test.js` — a shared board across devices (editor spec §45). `shared-board.ts` joins a seat to a link. A
-  change reaches the other person at once, presence passes on and is never written to the note, and a refused change sends
-  nothing.
-- `packages/sync/test/mesh-link.test.js` — the live link between two devices (editor spec ES§45 and ES§40). Presence and
-  records cross channels in memory that keep every byte. Both arrive, the wire holds nothing readable, and a device that
-  is not trusted is turned away.
-- `packages/sync/test/shared-notes-layer.test.js` — notes shared through the storage layer (editor spec ES§41 and
-  ES§40). A write on one device reaches the other's file. A note that is not shared is left alone. A write made
-  against an older text is refused with the note as it now is.
-- `test/render-chrome.test.js` — the controls beside the new rendering in headless Chrome (editor spec §73,
-  render_chrome_slots). On a laptop and a phone, no control covers the fitted drawing and no icon shows as its name.
-- `test/globe-probe.test.js` — the globe driven in a real browser (editor spec §73, globe_view). It opens the harness on
-  forty places and turns the wheel and pinches. Then it clicks a place, to check the click rule.
 
 ## No hooks, no guessing
 
@@ -1456,25 +947,13 @@ after a module nor listed here, and on a listed file that is missing.
 
 ## The phone app
 
-- `test/phone-touch.test.js` — the phone app's window, opened as a phone in Chrome. Every interactive element is at least 44 by 44. That holds on the start
-  page and in each of the shell's four views: board, graph, note and more. Every miss is listed with its selector, view
-  and size. The board's tool buttons do not touch. Its fields are 16 pixels or more. The notch is left clear
-  (ES§40, phone_touch_ready).
-- `test/phone-gestures.test.js` — the phone app's window, opened as a phone in Chrome and driven by real touches. A tap on a
-  tab changes the view. One finger drags and two fingers pinch the board and the graph's drawing, and the page neither
-  scrolls nor zooms. A tap on a board item or a graph node selects it (ES§40, phone_gestures).
-- `test/phone-shell.test.js` — the phone app's window, opened as a phone in Chrome. A bar names four views and one shows at
-  a time, and the header names the note. The board and the graph's drawing fill the screen to the bar. The More view is
-  whole rows (ES§40, phone_shell, phone_board_canvas, phone_graph_view, phone_more).
-- `test/phone-shots.test.js` — the phone app's screens pictured in WebKit, the engine an iPhone uses. CI takes them on
-  macOS, off pull requests. Where WebKit is installed, each picture is the phone shell (ES§40, phone_webkit_shots).
 - `test/notation-starter.test.js` — the notation starter guide in the wiki and its page on the website. Every example in
   the guide reads through the notation reader with no problem. The cheat sheet is the grammar's table of taught forms.
   The website page is what the script makes from the guide. It draws its diagram inline and loads nothing from the network
   (ES§41, landing_page, user_guide_wiki).
 - `test/unread-line-stays.test.js` — a line a reader cannot read stays as typed and shows as a problem. The notation
-  reader still reads the lines after it. A note holding one syncs to another device, and the edit that brought it is never
-  refused (ES§77, unread_line_stays). The Python engine's side is `python/graph_spec/tests/test_unread_line_stays.py`.
+  reader still reads the lines after it.
+  (ES§77, unread_line_stays). The Python engine's side is `python/graph_spec/tests/test_unread_line_stays.py`.
 - `python/graph_spec/tests/test_unread_line_stays.py` — the Python engine reads the lines of a block that read and gives
   the rest as problems. The engine is given only the lines read, and a block whose header is refused still raises
   (ES§77, unread_line_stays).

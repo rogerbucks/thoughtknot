@@ -1,6 +1,6 @@
 // The rows of a card's View menu, as data (editor spec §25, view_switches; §68, view_options_everywhere): the line
-// under each switch, the layout sliders and lists, and the option each row is. The menu itself is drawn by
-// display/graph-view/view-switches.ts. Each row names its option (view-support.ts) by `data-option`, so a view that
+// under each switch, the layout sliders and lists, and the option each row is. A host draws the menu
+// itself. Each row names its option (view-support.ts) by `data-option`, so a view that
 // cannot take it greys that row out and says why. Host-free and pure.
 import type { ViewSwitch } from './view-switches.ts';
 import { LAYOUT_CHOICES, type LayoutChoice, type LayoutOptions } from './layouts/layout-options.ts';

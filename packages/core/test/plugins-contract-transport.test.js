@@ -1,4 +1,4 @@
-// A plug-in adds a way between devices (editor spec ES§40, five_layer_stack). The registry holds it under its word,
+// A plug-in adds a way between devices (editor spec ES§43, plugin_contract_suites). The registry holds it under its word,
 // and the contract refuses a transport that does not carry every message whole and in order, both ways.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
