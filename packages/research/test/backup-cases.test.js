@@ -59,6 +59,48 @@ const history = (env) =>
      return bkhParse;`,
   )(env);
 
+/** The page's reader and planner with the recycle bin and earlier versions of a file, all lifted from its modules. */
+const restoring = (env) =>
+  new Function(
+    'env',
+    `var window={},S=env.S,SH=env.SH,render=function(){},toast=function(){},now=function(){return env.now};
+     ${line('../src/js/02-state.js', 'var COLL=')}
+     ${line('../src/js/33-sharing.js', 'var KEYOF=')}
+     ${line('../src/js/33-sharing.js', 'function pPath')}
+     ${line('../src/js/33-sharing.js', 'function sPath')}
+     ${line('../src/js/35-workspaces.js', 'function storePath')}
+     ${read('../src/js/48-integrity.js')};
+     ${lines('../src/js/21za-one-store.js', 'function oneIsNote', 3)}
+     ${line('../src/js/72a-bin.js', 'var BIN=')}
+     ${line('../src/js/72a-bin.js', 'function binOn')}
+     ${lines('../src/js/72a-bin.js', 'function binPathParts', 3)}
+     ${lines('../src/js/72b-versions.js', 'var VER=', 2)}
+     ${line('../src/js/72b-versions.js', 'function verOn')}
+     ${line('../src/js/72b-versions.js', 'function verKey')}
+     ${line('../src/js/72b-versions.js', 'function verStore')}
+     ${line('../src/js/72b-versions.js', 'function verPath')}
+     ${line('../src/js/72b-versions.js', 'function verClean')}
+     var BKH={sets:['bin','versions']};
+     ${lines('../src/js/85c-backup-history.js', 'function bkhPath', 3)}
+     ${
+       read('../src/js/85c-backup-history.js')
+         .split('/* ---------- reading them back ---------- */')[1]
+         .split('/* The ids the store holds now.')[0]
+     };
+     ${'/* What a restore adds' + read('../src/js/85c-backup-history.js').split('/* What a restore adds')[1].split('/* Adds the rows.')[0]};
+     ${read('../src/js/85-backup.js').split('/* ---------- daily snapshots')[0]};
+     return {parse:bkParse,plan:bkPlan,COLL:COLL,KEYOF:KEYOF,path:bkhPath};`,
+  )(env);
+
+/** A copy of the page's history plan, in the words the case file uses. */
+const historyRow = (x) => {
+  const parts = x.path.split('/');
+  const id = parts.pop();
+  const last = parts.pop();
+  const shared = last.startsWith('shared_');
+  return { set: shared ? last.slice(7) : last, home: shared ? 's' : 'p', id, data: x.data };
+};
+
 /** A case's value with its stand-in written out: a long text. */
 const expand = (v) => {
   if (Array.isArray(v)) return v.map(expand);
@@ -88,8 +130,13 @@ const answer = (c) => {
     const out = history({ now: file.now })(expand(c.file), { bad: 0 });
     return JSON.parse(JSON.stringify({ bin: out.bin, versions: out.versions, bad: out.bad }));
   }
-  const env = { S: { me: file.me, srcRuns: [] }, SH: { ready: true, owner: true, p: {}, s: {} }, now: file.now };
-  const r = page(env);
+  const seen = !c.sharedHidden;
+  const env = {
+    S: { me: file.me, srcRuns: [] },
+    SH: { ready: true, owner: seen, p: {}, s: {} },
+    now: c.now ?? file.now,
+  };
+  const r = (c.call === 'restore' ? restoring : page)(env);
   for (const k of Object.keys(r.COLL)) {
     env.S[k] = [];
     env.SH.p[k] = [];
@@ -106,10 +153,19 @@ const answer = (c) => {
       const rows = Object.entries(b.collections).map(([k, v]) => [k, v.map((x) => `${x.home}:${x.id}`)]);
       return { createdAt: b.createdAt, user: b.user, bad: b.bad, rows: Object.fromEntries(rows) };
     }
+    if (c.call === 'restore') {
+      b.have = { bin: {}, versions: {} };
+      for (const h of c.held || []) b.have[h.set][r.path(h.set, h.home, h.id)] = 1;
+      for (const set of c.unread || []) b.have[set] = null;
+    }
     const p = r.plan(b, false);
     const order = Object.values(r.COLL);
     const steps = p.ops.map(step).sort((a, z) => order.indexOf(a.collection) - order.indexOf(z.collection));
-    return { add: p.add, change: p.chg, same: p.same, bad: p.bad, steps };
+    const planned = { add: p.add, change: p.chg, same: p.same, bad: p.bad, steps };
+    if (c.call !== 'restore') return planned;
+    const h = p.hist;
+    const history = { bin: h.bin, versions: h.versions, bad: h.bad, left: h.left, rows: h.rows.map(historyRow) };
+    return JSON.parse(JSON.stringify({ ...planned, history }));
   } catch (e) {
     if (!e.integrity) throw e;
     return { refused: e.integrity };
@@ -147,6 +203,12 @@ describe('a backup file, as the shared cases write it', () => {
     assert.deepEqual(wrong('history'), []);
   });
 
+  // test_research_app_history_plan proves research_app_history_plan.
+  test('the page plans what a restore adds to the recycle bin and the versions as every case says', () => {
+    assert.ok(file.cases.filter((c) => c.call === 'restore').length >= 15, 'the restore cases were not read');
+    assert.deepEqual(wrong('restore'), []);
+  });
+
   test('the backup cases name the collections the page keeps', () => {
     assert.deepEqual(file.collections, Object.values(page({ S: {}, SH: {}, now: 0 }).COLL));
   });
@@ -177,7 +239,7 @@ describe('a backup file, as the shared cases write it', () => {
   test('every backup case has its own name, and a refusal, a skipped row and lost trust are each covered', () => {
     const names = file.cases.map((c) => `${c.call}: ${c.name}`);
     assert.equal(new Set(names).size, names.length);
-    assert.deepEqual([...new Set(file.cases.map((c) => c.call))].sort(), ['history', 'plan', 'read']);
+    assert.deepEqual([...new Set(file.cases.map((c) => c.call))].sort(), ['history', 'plan', 'read', 'restore']);
     for (const call of ['read', 'plan']) {
       const of = file.cases.filter((c) => c.call === call);
       assert.ok(

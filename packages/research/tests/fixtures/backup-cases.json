@@ -3972,6 +3972,2340 @@
         "versions": [],
         "bad": 3
       }
+    },
+    {
+      "name": "into an empty store, a deleted record goes to the bin and its versions follow",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i2",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i2~1",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i2",
+              "c": "items",
+              "rid": "i2",
+              "topic": "t1",
+              "rev": 1,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Beta before",
+                "status": "not checked",
+                "rev": 1,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i2",
+            "data": {
+              "topic": "t1",
+              "name": "Beta",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 1,
+          "versions": 2,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i1",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i1",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~3",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i2~1",
+              "data": {
+                "ver": true,
+                "key": "items~i2",
+                "c": "items",
+                "rid": "i2",
+                "topic": "t1",
+                "rev": 1,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Beta before",
+                  "status": "not checked",
+                  "rev": 1,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a deleted record stays out of the bin while its record is here",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": []
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha",
+            "status": "not checked",
+            "rev": 2,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "a deleted record stays out of the bin when the file brings its record back",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": []
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "a version comes back only for a record that is here, in the bin or restored",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i2",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Beta",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i2~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i2",
+              "c": "items",
+              "rid": "i2",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i3~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i3",
+              "c": "items",
+              "rid": "i3",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i3",
+          "data": {
+            "topic": "t1",
+            "name": "Gamma",
+            "status": "not checked",
+            "rev": 2,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i2",
+            "data": {
+              "topic": "t1",
+              "name": "Beta",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i3~3",
+              "data": {
+                "ver": true,
+                "key": "items~i3",
+                "c": "items",
+                "rid": "i3",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a version follows a deleted record the bin already holds",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "held": [
+        {
+          "set": "bin",
+          "home": "p",
+          "id": "b1.items~i1"
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 0,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~3",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a copy the store holds is never replaced",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i5",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i5",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "b1.items~i6",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i6",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i3~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i3",
+              "c": "items",
+              "rid": "i3",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i3~4",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i3",
+              "c": "items",
+              "rid": "i3",
+              "topic": "t1",
+              "rev": 4,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Gamma",
+                "status": "not checked",
+                "rev": 4,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i3",
+          "data": {
+            "topic": "t1",
+            "name": "Gamma",
+            "status": "not checked",
+            "rev": 2,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "held": [
+        {
+          "set": "bin",
+          "home": "p",
+          "id": "b1.items~i5"
+        },
+        {
+          "set": "versions",
+          "home": "p",
+          "id": "items~i3~3"
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i6",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i6",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i3~4",
+              "data": {
+                "ver": true,
+                "key": "items~i3",
+                "c": "items",
+                "rid": "i3",
+                "topic": "t1",
+                "rev": 4,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Gamma",
+                  "status": "not checked",
+                  "rev": 4,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a version gives way to the one the restore itself is about to write",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i1~7",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 7,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 7,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 53,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 53,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i1~2",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 2,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "stored": [
+        {
+          "collection": "items",
+          "home": "p",
+          "id": "i1",
+          "data": {
+            "topic": "t1",
+            "name": "Alpha changed",
+            "status": "not checked",
+            "rev": 7,
+            "updatedAt": 500
+          }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 1,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 8,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": true
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 3,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~3",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~3",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 53,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 53,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~2",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 2,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a deleted record kept past thirty days does not come back",
+      "call": "restore",
+      "now": 3000000000,
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 407999999,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "b1.items~i2",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 408000000,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i2",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 5,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i2",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 408000000,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i2",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a list the store could not read is left, and said",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "unread": ["versions"],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 0,
+          "bad": 0,
+          "left": ["versions"],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i1",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i1",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "both lists unread leaves both",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "unread": ["bin", "versions"],
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": ["bin", "versions"],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "copies of the shared store are left out by a person who cannot see it",
+      "call": "restore",
+      "sharedHidden": true,
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i8",
+            "home": "s",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i8",
+              "home": "s",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "b1.items~i9",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i9",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i9~3",
+            "home": "s",
+            "data": {
+              "ver": true,
+              "key": "items~i9",
+              "c": "items",
+              "rid": "i9",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i9~4",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i9",
+              "c": "items",
+              "rid": "i9",
+              "topic": "t1",
+              "rev": 4,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "x",
+                "status": "not checked",
+                "rev": 4,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i9",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i9",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i9~4",
+              "data": {
+                "ver": true,
+                "key": "items~i9",
+                "c": "items",
+                "rid": "i9",
+                "topic": "t1",
+                "rev": 4,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "x",
+                  "status": "not checked",
+                  "rev": 4,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "copies of the shared store are planned by a person who can see it",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i8",
+            "home": "s",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i8",
+              "home": "s",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i8~3",
+            "home": "s",
+            "data": {
+              "ver": true,
+              "key": "items~i8",
+              "c": "items",
+              "rid": "i8",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "s",
+              "id": "b1.items~i8",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i8",
+                "home": "s",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "s",
+              "id": "items~i8~3",
+              "data": {
+                "ver": true,
+                "key": "items~i8",
+                "c": "items",
+                "rid": "i8",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "not checked",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a copy whose record fails the checks is left out and counted",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "name": "No workspace"
+              }
+            }
+          },
+          {
+            "id": "b1.items~i2",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i2",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Bad link",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500,
+                "url": "javascript:alert(1)"
+              }
+            }
+          },
+          {
+            "id": "b1.items~i3",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": {
+                "$repeat": ["a", 900001]
+              },
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i3",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": []
+      },
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 3,
+        "steps": [],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 3,
+          "left": [],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "an earlier version may be a part of a record, a deleted record may not",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "name": "Only a name",
+                "rev": 3
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "a copy marked official without the stamp is still kept as a copy",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "official",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "official",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 0,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [],
+        "history": {
+          "bin": 1,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.items~i1",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Alpha",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "items",
+                "rid": "i1",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "official",
+                  "rev": 2,
+                  "updatedAt": 500
+                }
+              }
+            },
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "items~i1~3",
+              "data": {
+                "ver": true,
+                "key": "items~i1",
+                "c": "items",
+                "rid": "i1",
+                "topic": "t1",
+                "rev": 3,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "name": "Alpha",
+                  "status": "official",
+                  "rev": 3,
+                  "updatedAt": 500
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "rows the reader left out are counted with the plan",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        },
+        "bin": [
+          {
+            "id": "b1.items~i1",
+            "home": "p",
+            "data": {
+              "inBin": false,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "items",
+              "rid": "i1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          },
+          null
+        ],
+        "versions": [
+          {
+            "id": "items~i1~-1",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": -1,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          },
+          {
+            "id": "items~i1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~i1",
+              "c": "items",
+              "rid": "i1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 3,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 3,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": []
+        }
+      }
+    },
+    {
+      "name": "a note kept with the items is known to the history as a note",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "n1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "type": "note",
+                "text": "A note",
+                "rev": 2
+              }
+            }
+          ]
+        },
+        "bin": [
+          {
+            "id": "b1.boardels~n1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Alpha",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "boardels",
+              "rid": "n1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": {
+                "topic": "t1",
+                "type": "note",
+                "text": "A note"
+              }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "boardels~n1~1",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "boardels~n1",
+              "c": "boardels",
+              "rid": "n1",
+              "topic": "t1",
+              "rev": 1,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "type": "note",
+                "text": "Before",
+                "rev": 1
+              }
+            }
+          },
+          {
+            "id": "items~n1~1",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "items~n1",
+              "c": "items",
+              "rid": "n1",
+              "topic": "t1",
+              "rev": 1,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": {
+                "topic": "t1",
+                "name": "As an item",
+                "status": "not checked",
+                "rev": 1,
+                "updatedAt": 500
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "n1",
+            "data": {
+              "topic": "t1",
+              "type": "note",
+              "text": "A note",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 1,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "versions",
+              "home": "p",
+              "id": "boardels~n1~1",
+              "data": {
+                "ver": true,
+                "key": "boardels~n1",
+                "c": "boardels",
+                "rid": "n1",
+                "topic": "t1",
+                "rev": 1,
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "act": "change",
+                "fields": ["name"],
+                "data": {
+                  "topic": "t1",
+                  "type": "note",
+                  "text": "Before",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "with no lists in the file nothing of the history is planned",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "items": [
+            {
+              "id": "i1",
+              "home": "p",
+              "data": {
+                "topic": "t1",
+                "name": "Alpha",
+                "status": "not checked",
+                "rev": 2,
+                "updatedAt": 500
+              }
+            }
+          ]
+        }
+      },
+      "unread": ["bin"],
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "items",
+            "home": "p",
+            "id": "i1",
+            "data": {
+              "topic": "t1",
+              "name": "Alpha",
+              "status": "not checked",
+              "rev": 3,
+              "updatedAt": 1000,
+              "restoredAt": 1000
+            },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 0,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": []
+        }
+      }
     }
   ]
 }
