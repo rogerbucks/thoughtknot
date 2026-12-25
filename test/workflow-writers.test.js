@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { block, jobs, permissionValues, read, stripComment, workflowFiles } from './repository/repo.js';
 
 describe('GitHub Actions writers', () => {
-  test('only these jobs may write: the failure reports and the token watch, the release, the nightly, its draft check, its run of everything and its wave-end call, the lock, the stuck pull request flag, the main guard, Dependabot’s auto-merge, the build status comment, the mirror’s issues, the review, Sara’s two working group replies, the wiki, its review issue, the risk panel’s issue, the home page, the security issue and the security fixes', () => {
+  test('only these jobs may write: the failure reports and the token watch, the release, the nightly, its draft check, its run of everything and its wave-end call, the lock, the stuck pull request flag, the main guard, Dependabot’s auto-merge, the build status comment, the mirror’s issues, the review, Sara’s two working group replies, the wiki, its review issue, the risk panel’s issue, the home page, the Mac app’s pre-release, the security issue and the security fixes', () => {
     for (const f of workflowFiles()) {
       for (const [name, lines] of Object.entries(jobs(read(f)))) {
         const perms = block(lines, 'permissions', 4);
@@ -62,6 +62,8 @@ describe('GitHub Actions writers', () => {
         // the risk panel's issue, the security issue and Claude's security branches: security-workflow.test.js
         const panel = only('/risk-panel.yml', 'report', 'issues: write');
         const pages = only('/pages.yml', 'publish', 'id-token: write,pages: write');
+        // the Mac app's rolling pre-release: the job runs no repository code (test/mac-app-workflow.test.js)
+        const macApp = only('/mac-app.yml', 'publish', 'contents: write');
         // a failed scheduled workflow opens or updates one issue (test/report-failure-workflow.test.js)
         const failure =
           (name === 'report-failure' && given.join() === 'issues: write') ||
@@ -81,6 +83,7 @@ describe('GitHub Actions writers', () => {
             nightly ||
             panel ||
             pages ||
+            macApp ||
             security ||
             failure,
           f,

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 32 rules and 31 tests, with 64 links. A test shared by two sections is listed
+This section holds 33 rules and 32 tests, with 66 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -133,6 +133,10 @@ research app backup export is a Requirement with section: "81", slice: 10, level
 research app backup export -> section 81 : part of
 research app backup export -> test research app backup export : proved by
 
+research app mac updates is a Requirement with section: "81", slice: 10, level: must, rule: "A published Mac app must update itself only from a build signed with the owner's update key: the app must name its feed and the public key only when it is published, and a build to try out must never look for updates; the workflow must sign with the Developer ID certificate, have Apple notarise the app and sign the build for the updater in a job that has the keys and runs no code of the repository; the feed must be written only after the signature is checked against the public key inside that app, and uploaded after the build it names; and nothing unsigned may be published"
+research app mac updates -> section 81 : part of
+research app mac updates -> test research app mac updates : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -169,6 +173,7 @@ test research app import write is a Test with proves: "every plan of the shared 
 test research app own workspace is a Test with proves: "a device with no workspace says so and makes nothing; an offer to start writes nothing; a workspace starts whole from a backup and belongs to the person the file names; one that is there is never replaced; a file that names nobody starts nothing; a failed start leaves nothing behind; a damaged or half-made workspace is an error and never an empty one; the app is named ThoughtKnot with one id and its own icon", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app restore every kind is a Test with proves: "the page and the Swift core read, plan and write a record of every collection a later part of the page adds, with its copies in the bin and the versions; the cases name every collection the page's modules add; and a second file after a start is told the workspace is there", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceTests.swift", where: repo, status: written
 test research app backup export is a Test with proves: "a backup of a store holds every record of the person with the bin and the versions and nobody else's; the shared reader takes every row; the same store gives the same file; the file restored into an empty store gives the same records and keeps each Confirm; offered to its own store it has nothing to restore; a store that cannot be read gives no backup; and the Mac app has the control in its File menu", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupExportTests.swift, test/native-mac-app.test.js", where: repo, status: written
+test research app mac updates is a Test with proves: "a signature is taken only for its file and its key; a feed is written only for a build signed for the key inside its own app; a published app names its feed and key and a build to try out names neither; an updating app holds the updater whole; the workflow keeps every key in a job with no checkout, stops on a missing key, signs each part in order, notarises, and uploads the feed last from a job that runs no repository code", file: "test/mac-appcast.test.js, test/mac-app-workflow.test.js, test/native-mac-app.test.js", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written

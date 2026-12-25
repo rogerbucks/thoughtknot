@@ -393,7 +393,7 @@ jobs:
   # The Swift libraries. swift/GraphSpec is held to the same shared process-core cases as the JavaScript and Python
   # ones. swift/ThoughtKnotCore is held to the save cases the research app's own rules pass. They run on macOS, where
   # the libraries are used. A pull request or a merge that leaves the libraries and their cases alone skips the steps;
-  # the nightly's run of everything runs them. Neither has an outside dependency, so there is nothing to install.
+  # the nightly's run of everything runs them. Neither library has an outside dependency. The Mac program links the updater, which the package manager fetches.
   swift:
     runs-on: macos-latest
     timeout-minutes: 20
