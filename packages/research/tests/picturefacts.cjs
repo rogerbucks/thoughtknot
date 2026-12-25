@@ -82,12 +82,18 @@ const fs = require('fs');
           placed: Object.values(__store.layout || {}).filter((l) => l.item === id).length,
         })),
     );
+  // An Undo takes several saves, one after the other, and settle does not wait for a save. The page says "Undone."
+  // only once the last one is kept, so the scenario waits for that before it reads the store.
+  const undone = async () => {
+    await p.click('.iaundo button');
+    await p.waitForFunction(() => /Undone\./.test(document.querySelector('#toast').textContent));
+    await settle(p);
+  };
   await open();
   await p.click('.iaprop[data-k="text"] button:text-is("Use as description")');
   await settle(p);
   console.log('described', await alt(), '| shown', await box());
-  await p.click('.iaundo button');
-  await settle(p);
+  await undone();
   console.log('undo', JSON.stringify(await alt()), JSON.stringify(await box()));
   await p.fill('.imgfocus textarea[aria-label="Description (alt text)"]', 'My own words');
   await p.click('.iaprop[data-k="text"] button:text-matches("description$")');
@@ -103,8 +109,7 @@ const fs = require('fs');
   await p.click('.iaprop[data-k="data"] button:text-is("Make notes")');
   await settle(p);
   console.log('again', (await made()).length, await p.textContent('#toast'));
-  await p.click('.iaundo button');
-  await settle(p);
+  await undone();
   console.log(
     'undo leaves',
     (await made()).length,
