@@ -1,5 +1,6 @@
 // swift-tools-version: 6.0
-// ThoughtKnotCore: the save rules of the research app, for the iPhone, iPad and Mac apps. No outside dependencies.
+// ThoughtKnotCore: the save rules of the research app, for the iPhone, iPad and Mac apps. The libraries have no
+// outside dependencies. The Mac program alone links one: the updater.
 // Licence: MPL-2.0, as the rest of ThoughtKnot.
 import PackageDescription
 
@@ -9,6 +10,10 @@ let package = Package(
     products: [
         .library(name: "ThoughtKnotCore", targets: ["ThoughtKnotCore"]),
         .library(name: "ThoughtKnotShell", targets: ["ThoughtKnotShell"]),
+    ],
+    dependencies: [
+        // The updater of the Mac app. The iPhone, iPad and Linux builds never link it.
+        .package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")
     ],
     targets: [
         // SQLite is part of the system on every platform. Linux reaches it through this map; Apple has its own module.
@@ -24,7 +29,11 @@ let package = Package(
         .target(name: "ThoughtKnotClaude", dependencies: ["ThoughtKnotCore"]),
         // A Mac window around that web view, on made-up data, to try the page outside Claude.
         .executableTarget(
-            name: "ThoughtKnotMac", dependencies: ["ThoughtKnotCore", "ThoughtKnotShell", "ThoughtKnotClaude"],
+            name: "ThoughtKnotMac",
+            dependencies: [
+                "ThoughtKnotCore", "ThoughtKnotShell", "ThoughtKnotClaude",
+                .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
+            ],
             swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "ThoughtKnotCoreTests", dependencies: ["ThoughtKnotCore", "ThoughtKnotClaude"]),
     ]

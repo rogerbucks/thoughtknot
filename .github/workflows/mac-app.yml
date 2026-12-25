@@ -1,0 +1,263 @@
+name: Mac app
+
+# The Mac app of ThoughtKnot, signed, notarised and published so that an installed app updates itself
+# (packages/research/spec/64-native-apps.md, "Updates"; docs/app-signing.md). It runs at 18:30 UTC (4:30 am in
+# Brisbane), and by hand for a fix that cannot wait. A night on which nothing the app is made of has changed
+# publishes nothing.
+#
+# Five jobs, so no key is ever beside code of the repository (SEC-17). `check` asks GitHub, read only, what changed
+# since the last build. `build` checks out main and builds the app with no key at all. `sign` has the keys and no
+# checkout: it runs Apple's tools and the updater's signing tool on the file `build` made, and nothing else.
+# `feed` checks out main again, with no key, and checks the signature against the public key inside the app before
+# it writes the feed: a build signed with the wrong key stops here and is never published. `publish` may write the
+# repository's contents, which a release needs, and so runs no code of the repository: it uploads with gh alone.
+# The build goes to one rolling pre-release, `mac-nightly`. The feed is uploaded last, so it never names a file
+# that is not there.
+on:
+  schedule:
+    - cron: '30 18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One build at a time, none cancelled.
+concurrency:
+  group: mac-app
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      moved: ${{ steps.moved.outputs.moved }}
+      sha: ${{ steps.moved.outputs.sha }}
+      build: ${{ steps.moved.outputs.build }}
+    steps:
+      - name: Has the Mac app changed since the last build?
+        id: moved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          # the build's number is the time, so it grows with every build: the updater compares it
+          echo "build=$(date -u +%Y%m%d%H%M)" >> "$GITHUB_OUTPUT"
+          last=$(gh release view mac-nightly --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null | sed -n 's/^Commit: \([0-9a-f]\{40\}\)$/\1/p' | head -n 1 || true)
+          moved=true
+          if [ "$BY_HAND" != "true" ] && [ -n "$last" ]; then
+            if [ "$last" = "$sha" ]; then
+              moved=false
+            else
+              files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$last...$sha" --jq '.files[].filename' || echo unknown)
+              # a comparison GitHub cuts short, or cannot make, counts as a change
+              if [ "$files" != "unknown" ] && [ "$(printf '%s\n' "$files" | wc -l)" -lt 300 ] && ! printf '%s\n' "$files" | grep -qE '^(swift/|packages/research/|scripts/(native-mac-app|mac-appcast)\.mjs|\.github/workflows/mac-app\.yml|package\.json)'; then
+                moved=false
+              fi
+            fi
+          fi
+          echo "moved=$moved" >> "$GITHUB_OUTPUT"
+          echo "Last build: ${last:-none}. Main: $sha. Building: $moved." >> "$GITHUB_STEP_SUMMARY"
+
+  # The app, built with no key. A local signature only: the next job replaces it.
+  build:
+    needs: check
+    if: needs.check.outputs.moved == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+      - name: Build the app, with the updater and its feed
+        env:
+          BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          set -euo pipefail
+          node scripts/native-mac-app.mjs --out "$RUNNER_TEMP/mac" --build "$BUILD" --feed
+          # the updater's own signing tool, for the next job
+          cp swift/ThoughtKnotCore/.build/artifacts/sparkle/Sparkle/bin/sign_update "$RUNNER_TEMP/mac/sign_update"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app-unsigned
+          path: |
+            ${{ runner.temp }}/mac/ThoughtKnot.app.zip
+            ${{ runner.temp }}/mac/sign_update
+          if-no-files-found: error
+          retention-days: 3
+
+  # The keys, and no code of the repository: no checkout. Each key goes to the one step that needs it.
+  sign:
+    needs: [check, build]
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-app-unsigned
+          path: ${{ runner.temp }}/mac
+      - name: Every key is set
+        env:
+          HAS_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE != '' && secrets.APPLE_CERTIFICATE_PASSWORD != '' && secrets.APPLE_SIGNING_IDENTITY != '' }}
+          HAS_NOTARY: ${{ secrets.APPLE_API_ISSUER != '' && secrets.APPLE_API_KEY != '' && secrets.APPLE_API_PRIVATE_KEY != '' }}
+          HAS_UPDATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY != '' }}
+        run: |
+          missing=""
+          [ "$HAS_CERTIFICATE" = "true" ] || missing="$missing the Developer ID certificate (APPLE_CERTIFICATE, APPLE_CERTIFICATE_PASSWORD, APPLE_SIGNING_IDENTITY);"
+          [ "$HAS_NOTARY" = "true" ] || missing="$missing the notarising key (APPLE_API_ISSUER, APPLE_API_KEY, APPLE_API_PRIVATE_KEY);"
+          [ "$HAS_UPDATE_KEY" = "true" ] || missing="$missing the update key (SPARKLE_PRIVATE_KEY);"
+          if [ -n "$missing" ]; then echo "::error::Not set, so nothing is published:$missing docs/app-signing.md says how to add each."; exit 1; fi
+      - name: Sign with the Developer ID certificate
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mac"
+          ditto -x -k ThoughtKnot.app.zip .
+          rm ThoughtKnot.app.zip
+          keychain="$RUNNER_TEMP/sign.keychain-db"
+          pass=$(openssl rand -hex 24)
+          printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          sign() { codesign --force --timestamp --options runtime --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@"; }
+          # from the inside out, each part on its own: the updater's makers say never to sign it all in one go
+          updater="ThoughtKnot.app/Contents/Frameworks/Sparkle.framework"
+          sign "$updater/Versions/B/XPCServices/Installer.xpc"
+          sign --preserve-metadata=entitlements "$updater/Versions/B/XPCServices/Downloader.xpc"
+          sign "$updater/Versions/B/Autoupdate"
+          sign "$updater/Versions/B/Updater.app"
+          sign "$updater"
+          sign ThoughtKnot.app
+          codesign --verify --deep --strict --verbose=2 ThoughtKnot.app
+          ditto -c -k --sequesterRsrc --keepParent ThoughtKnot.app notarise.zip
+      - name: Have Apple notarise it
+        env:
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_PRIVATE_KEY: ${{ secrets.APPLE_API_PRIVATE_KEY }}
+          BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mac"
+          printf '%s\n' "$APPLE_API_PRIVATE_KEY" > "$RUNNER_TEMP/notary.p8"
+          trap 'rm -f "$RUNNER_TEMP/notary.p8"' EXIT
+          xcrun notarytool submit notarise.zip --key "$RUNNER_TEMP/notary.p8" --key-id "$APPLE_API_KEY" --issuer "$APPLE_API_ISSUER" --wait --timeout 30m | tee notary.log
+          grep -q 'status: Accepted' notary.log || { echo "::error::Apple did not accept the app for notarising."; exit 1; }
+          rm notarise.zip notary.log
+          # the ticket goes into the app, so a Mac that is offline opens it too
+          xcrun stapler staple ThoughtKnot.app
+          spctl --assess --type execute --verbose=2 ThoughtKnot.app
+          ditto -c -k --sequesterRsrc --keepParent ThoughtKnot.app "ThoughtKnot-$BUILD.zip"
+          cp ThoughtKnot.app/Contents/Info.plist Info.plist
+      - name: Sign the build for the updater
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mac"
+          chmod +x sign_update
+          # the key goes in on standard input: never in a file, an argument or the log
+          printf '%s' "$SPARKLE_PRIVATE_KEY" | ./sign_update --ed-key-file - "ThoughtKnot-$BUILD.zip" > signed.txt
+          sed -n 's/.*sparkle:edSignature="\([^"]*\)".*/\1/p' signed.txt > signature.txt
+          rm signed.txt
+          [ -s signature.txt ] || { echo "::error::The updater's tool gave no signature."; exit 1; }
+      - name: Remove the keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/sign.keychain-db" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app-signed
+          path: |
+            ${{ runner.temp }}/mac/ThoughtKnot-${{ needs.check.outputs.build }}.zip
+            ${{ runner.temp }}/mac/signature.txt
+            ${{ runner.temp }}/mac/Info.plist
+          if-no-files-found: error
+          retention-days: 3
+
+  # No key. The repository's own script checks the signature against the public key inside the app, then writes
+  # the feed. A build signed with any other key fails here, before anything is published.
+  feed:
+    needs: [check, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-app-signed
+          path: ${{ runner.temp }}/mac
+      - name: Check the signature against the app's own key, and write the feed
+        env:
+          BUILD: ${{ needs.check.outputs.build }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mac"
+          node "$GITHUB_WORKSPACE/scripts/mac-appcast.mjs" --zip "ThoughtKnot-$BUILD.zip" --signature "$(cat signature.txt)" --plist Info.plist \
+            --url "https://github.com/$GITHUB_REPOSITORY/releases/download/mac-nightly/ThoughtKnot-$BUILD.zip" --out appcast.xml
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-app-published
+          path: |
+            ${{ runner.temp }}/mac/ThoughtKnot-${{ needs.check.outputs.build }}.zip
+            ${{ runner.temp }}/mac/appcast.xml
+          if-no-files-found: error
+          retention-days: 3
+
+  # The only job that may write, and it runs no code of the repository: no checkout, no Node.
+  publish:
+    needs: [check, feed]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mac-app-published
+          path: ${{ runner.temp }}/mac
+      - name: Publish to the rolling pre-release, the feed last, and keep the last three builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ needs.check.outputs.build }}
+          SHA: ${{ needs.check.outputs.sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/mac"
+          [[ "$BUILD" =~ ^[0-9]{12}$ ]] || { echo "::error::$BUILD is not a build number"; exit 1; }
+          notes=$(printf 'The Mac app of ThoughtKnot, signed and notarised. An installed app updates itself from here.\n\nTo install it the first time, download ThoughtKnot.zip, open it and move ThoughtKnot to Applications.\n\nBuild: %s\nCommit: %s\n' "$BUILD" "$SHA")
+          if ! gh release view mac-nightly --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release create mac-nightly --repo "$GITHUB_REPOSITORY" --prerelease --target "$SHA" --title "ThoughtKnot for Mac (nightly)" --notes "$notes"
+          fi
+          gh release upload mac-nightly "ThoughtKnot-$BUILD.zip" --repo "$GITHUB_REPOSITORY" --clobber
+          # the same build under a name that does not change, for a first install
+          cp "ThoughtKnot-$BUILD.zip" ThoughtKnot.zip
+          gh release upload mac-nightly ThoughtKnot.zip --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload mac-nightly appcast.xml --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit mac-nightly --repo "$GITHUB_REPOSITORY" --prerelease --notes "$notes"
+          gh release view mac-nightly --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -E '^ThoughtKnot-[0-9]{12}\.zip$' | sort | head -n -3 |
+            while read -r old; do gh release delete-asset mac-nightly "$old" --repo "$GITHUB_REPOSITORY" --yes; done
+          echo "Published build $BUILD of $SHA." >> "$GITHUB_STEP_SUMMARY"
+
+  # A failure here tells nobody otherwise (OPS-6): this keeps one open issue, labelled workflow-failure.
+  report-failure:
+    needs: [check, build, sign, feed, publish]
+    if: failure()
+    permissions:
+      issues: write
+    uses: ./.github/workflows/report-failure.yml

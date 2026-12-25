@@ -3,10 +3,31 @@
 // is put together, which needs no Mac. Spec section 81: test_research_app_mac_app proves research_app_mac_app.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { APP_ID, APP_NAME, PROGRAM, assemble, infoPlist } from '../scripts/native-mac-app.mjs';
+import {
+  APP_ID,
+  APP_NAME,
+  PROGRAM,
+  UPDATER,
+  UPDATE_FEED,
+  UPDATE_KEY,
+  assemble,
+  infoPlist,
+} from '../scripts/native-mac-app.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -207,5 +228,45 @@ describe('the Mac app of the research app', () => {
     assert.match(core, /for collection in restoredCollections \{/);
     assert.match(core, /let bin = try rows\("bin"\)/);
     assert.match(core, /let versions = try rows\("versions"\)/);
+  });
+
+  // test_research_app_mac_updates proves research_app_mac_updates.
+  test('an app that looks for updates holds the updater whole, and one with no updater never looks', () => {
+    const p = parts();
+    try {
+      // a made-up framework, held together by a link as a real one is
+      const framework = join(p.dir, 'Sparkle.framework');
+      mkdirSync(join(framework, 'Versions', 'B'), { recursive: true });
+      writeFileSync(join(framework, 'Versions', 'B', 'Sparkle'), 'made-up updater');
+      symlinkSync('B', join(framework, 'Versions', 'Current'));
+      const update = { build: '202612251800', feed: UPDATE_FEED, key: UPDATE_KEY };
+      const app = assemble({ ...p, updater: framework, update });
+      const held = join(app, 'Contents', 'Frameworks', UPDATER);
+      assert.equal(readFileSync(join(held, 'Versions', 'B', 'Sparkle'), 'utf8'), 'made-up updater');
+      // the link is still a link: a copy in its place would break the framework's signature
+      assert.ok(lstatSync(join(held, 'Versions', 'Current')).isSymbolicLink());
+      assert.equal(readlinkSync(join(held, 'Versions', 'Current')), 'B');
+      const plist = readFileSync(join(app, 'Contents', 'Info.plist'), 'utf8');
+      assert.match(plist, /<key>SUFeedURL<\/key>/);
+      assert.match(plist, /<key>CFBundleVersion<\/key>\n {2}<string>202612251800<\/string>/);
+      // an app told to look for updates, with no updater to do it, is never made
+      assert.throws(() => assemble({ ...p, out: join(p.dir, 'out2'), update }), /must hold the updater/);
+      assert.equal(existsSync(join(p.dir, 'out2')), false);
+      assert.throws(() => assemble({ ...p, out: join(p.dir, 'out3'), updater: join(p.dir, 'nowhere') }), /missing/);
+      assert.equal(existsSync(join(p.dir, 'out3')), false);
+    } finally {
+      rmSync(p.dir, { recursive: true, force: true });
+    }
+    // the program starts the updater only when its Info.plist names a feed, and the menu item is the updater's own
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(
+      mac,
+      /guard Bundle\.main\.object\(forInfoDictionaryKey: "SUFeedURL"\) is String else \{ return nil \}/,
+    );
+    assert.match(mac, /Button\("Check for Updates…", action: updater\.checkForUpdates\)/);
+    // the updater is pinned to one version, for the Mac alone
+    const pkg = read('../swift/ThoughtKnotCore/Package.swift');
+    assert.match(pkg, /\.package\(url: "https:\/\/github\.com\/sparkle-project\/Sparkle", exact: "2\.11\.1"\)/);
+    assert.match(pkg, /\.product\(name: "Sparkle", package: "Sparkle", condition: \.when\(platforms: \[\.macOS\]\)\)/);
   });
 });

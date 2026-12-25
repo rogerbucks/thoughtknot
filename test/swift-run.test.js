@@ -41,11 +41,24 @@ describe('the Swift check', () => {
     assert.match(job, /packages\/research\/tests\/fixtures\/\(save\|backup\|bridge\)-cases\\\.json/);
   });
 
-  test('every Swift package has no outside dependency and builds for macOS and iOS', () => {
+  test('no Swift library has an outside dependency, only the Mac program links the updater, and each builds for macOS and iOS', () => {
     assert.deepEqual(SWIFT_PACKAGES, ['GraphSpec', 'ThoughtKnotCore']);
     for (const name of SWIFT_PACKAGES) {
       const pkg = readFileSync(new URL(`../swift/${name}/Package.swift`, import.meta.url), 'utf8');
-      assert.doesNotMatch(pkg, /\.package\(/, name);
+      // One dependency in all: the updater of the Mac app, which the owner chose (25 Dec 2026). It is pinned to one
+      // version, and only the Mac program links it. Neither library, and nothing on the iPhone or Linux, does.
+      const named = pkg.match(/\.package\([^)]*\)/g) ?? [];
+      const allowed =
+        name === 'ThoughtKnotCore'
+          ? ['.package(url: "https://github.com/sparkle-project/Sparkle", exact: "2.11.1")']
+          : [];
+      assert.deepEqual(named, allowed, name);
+      const uses = pkg.match(/\.product\([^)]*\)\)?/g) ?? [];
+      const linked =
+        name === 'ThoughtKnotCore'
+          ? ['.product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS]))']
+          : [];
+      assert.deepEqual(uses, linked, name);
       assert.match(pkg, /platforms: \[[^\]]*\.macOS\([^\]]*\.iOS\(/, name);
     }
   });

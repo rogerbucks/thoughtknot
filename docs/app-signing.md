@@ -130,6 +130,83 @@ gpg --verify ThoughtKnot_*.deb.asc ThoughtKnot_*.deb
 
 It should say "Good signature from ThoughtKnot releases". Check that the fingerprint it shows matches the one above.
 
+## The Mac app: its update key and nightly build
+
+This part is for the Mac app of the research app, named ThoughtKnot (`swift/ThoughtKnotCore`). It updates itself with
+[Sparkle](https://sparkle-project.org), the updater most Mac apps outside the App Store use. Roger chose it on 25 Dec
+2026.
+
+### What is set up
+
+| Secret                 | What it is                                         | Set       |
+| ---------------------- | -------------------------------------------------- | --------- |
+| The six `APPLE_` ones  | The Developer ID certificate and the notarising key, as above | 25 Dec 2026 |
+| `SPARKLE_PRIVATE_KEY`  | The private half of the update key                 | 25 Dec 2026 |
+
+The public half of the update key is in `scripts/native-mac-app.mjs`, as `UPDATE_KEY`. A public key is safe to
+publish. Each published app holds it, and installs only a build signed with the private half.
+
+### Make the update key (done once)
+
+Do this only for a new key. Changing the key strands every installed app: each must then be installed by hand again.
+
+1. In Chrome, open https://github.com/sparkle-project/Sparkle/releases and download `Sparkle-2.11.1.tar.xz`.
+2. Open it. In Terminal, go to its `bin` folder and run the tool:
+
+```sh
+cd ~/Downloads/Sparkle-2.11.1/bin && ./generate_keys
+```
+
+3. It keeps the private key in your Mac's keychain and prints the public key, between `<string>` and `</string>`.
+   Send the public key in the project. It goes into `UPDATE_KEY`.
+4. Save the private key to a file, set the secret from it, and delete the file:
+
+```sh
+cd ~/Downloads/Sparkle-2.11.1/bin && ./generate_keys -x ~/Desktop/thoughtknot-update.key
+cd ~/Dev/thoughtknot && gh secret set SPARKLE_PRIVATE_KEY < ~/Desktop/thoughtknot-update.key
+```
+
+5. Put a copy of `thoughtknot-update.key` in your password manager. Then run `rm ~/Desktop/thoughtknot-update.key`.
+
+Never paste the private key into a chat, an issue or a file in the repository.
+
+### How a build is published
+
+`.github/workflows/mac-app.yml` runs at 18:30 UTC, which is 4:30 am in Brisbane. It builds only when the app changed.
+
+- One job builds the app with no key.
+- One job has the keys and no code of the repository. It signs the app, has Apple notarise it, and signs the build
+  for the updater.
+- One job checks that signature against the public key inside the app, then writes the feed.
+- One job uploads the build and the feed to the pre-release named `mac-nightly`.
+
+A key that is missing stops the run and names the key. Nothing unsigned is published.
+
+### A fix that cannot wait
+
+In Chrome, open https://github.com/rogerbucks/thoughtknot/actions/workflows/mac-app.yml and press "Run workflow". Or
+in Terminal:
+
+```sh
+cd ~/Dev/thoughtknot && gh workflow run mac-app.yml
+```
+
+Installed apps take the new build within a day, or at once from "Check for Updates…" in the app's menu.
+
+### Install the app the first time
+
+1. In Chrome, open https://github.com/rogerbucks/thoughtknot/releases/tag/mac-nightly and download `ThoughtKnot.zip`.
+2. Open it, and move ThoughtKnot into Applications. Open it from there.
+
+After that the app keeps itself up to date. Your data is not in the app: it is in a folder of its own, and an update
+leaves it alone.
+
+### If the certificate or a key runs out
+
+- The Developer ID certificate lasts five years. Make a new one as above and set the three certificate secrets again.
+- The notarising key does not run out. If you revoke it, make a new one and set its three secrets again.
+- The update key does not run out. Keep its copy safe: without it no installed app can be updated.
+
 ## The app updater key
 
 The app has no in-app updater yet. When it does, each update must carry a signature made with this key, or the app

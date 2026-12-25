@@ -1,7 +1,7 @@
 # ThoughtKnotCore for Swift
 
-The save rules of the research app, for the iPhone, iPad and Mac apps. It has no outside dependencies and builds for
-macOS 14 and iOS 17. Licence: MPL-2.0, as the rest of ThoughtKnot.
+The save rules of the research app, for the iPhone, iPad and Mac apps. Its libraries have no outside dependencies and build for
+macOS 14 and iOS 17. The Mac program alone links one: Sparkle, the updater. Licence: MPL-2.0, as the rest of ThoughtKnot.
 
 The rules are the research app's own: [the native apps spec](../../packages/research/spec/64-native-apps.md) says why
 every copy of the app must keep them.

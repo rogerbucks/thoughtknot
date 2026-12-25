@@ -392,6 +392,30 @@ missions. A restore that left them out looked whole and was not (found on the ow
 - A file saved here and restored gives back the same records, with each Confirm as it was.
 - Still to do: the same control on the iPhone and iPad, and a copy of the store before a new version first opens.
 
+### Updates
+
+The Mac app updates itself (the owner, 25 Dec 2026). It uses Sparkle, the updater most Mac apps outside the App
+Store use. The owner chose it and made the update key.
+
+- A build is published each night that the app has changed, and by hand for a fix that cannot wait.
+- **Must: an app installs only a build signed with the owner's update key.** The app holds the public half. The
+  private half is a secret of the repository, and a safe copy is with the owner.
+- **Must: a published build is signed with the owner's Developer ID and notarised by Apple.** Nothing unsigned is
+  published. A key that is not set stops the run and names the key.
+- **Must: no key is ever beside code of the repository.** One job has the keys. It has no checkout, and runs only
+  Apple's tools and the updater's signing tool on the file an earlier job built.
+- **Must: the feed is written only after the signature is checked against the key inside the app.** A build signed
+  with another key would be refused by every installed app, so it is never published.
+- The feed is uploaded after the build it names. It never names a file that is not there.
+- An installed app looks once a day. It downloads a newer build and installs it when the app is next closed.
+  "Check for Updates…" in the app's menu looks at once.
+- Each build has a number made from its time, so a later build always has a higher one.
+- **Must: a build to try out never looks for updates.** It names no feed, and has no such menu item.
+- The whole app is downloaded each time. Nothing is patched in place.
+- The first signed build is installed by hand, once. After that the app keeps itself up to date.
+- It has not yet run: the first run of the workflow is the first test of the certificate and the keys together.
+- Still to do: a copy of the store before a new version first opens it.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.
