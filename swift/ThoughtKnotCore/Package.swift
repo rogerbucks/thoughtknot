@@ -20,10 +20,12 @@ let package = Package(
         .target(
             name: "ThoughtKnotShell", dependencies: ["ThoughtKnotCore"],
             swiftSettings: [.swiftLanguageMode(.v5)]),
+        // Asks Claude through Claude Code on a Mac. On iPhone and iPad it builds to nothing.
+        .target(name: "ThoughtKnotClaude", dependencies: ["ThoughtKnotCore"]),
         // A Mac window around that web view, on made-up data, to try the page outside Claude.
         .executableTarget(
-            name: "ThoughtKnotMac", dependencies: ["ThoughtKnotCore", "ThoughtKnotShell"],
+            name: "ThoughtKnotMac", dependencies: ["ThoughtKnotCore", "ThoughtKnotShell", "ThoughtKnotClaude"],
             swiftSettings: [.swiftLanguageMode(.v5)]),
-        .testTarget(name: "ThoughtKnotCoreTests", dependencies: ["ThoughtKnotCore"]),
+        .testTarget(name: "ThoughtKnotCoreTests", dependencies: ["ThoughtKnotCore", "ThoughtKnotClaude"]),
     ]
 )

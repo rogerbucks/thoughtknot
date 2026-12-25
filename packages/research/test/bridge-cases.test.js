@@ -24,6 +24,11 @@ const standIn = () => {
       while (later.length) later.shift()();
       return sent.splice(0);
     },
+    answer(a) {
+      window.__tkAnswer(a);
+      while (later.length) later.shift()();
+      return sent.splice(0);
+    },
     handle(message) {
       window.__tkHost.post(message);
       while (later.length) later.shift()();
@@ -31,6 +36,9 @@ const standIn = () => {
     },
   };
 };
+
+/** A copy as plain data: the script makes its objects in a world of its own. */
+const plain = (x) => JSON.parse(JSON.stringify(x));
 
 /** An answer with its error kept by code alone: each side words its own sentence. */
 const byCode = (m) => (m.error ? { ...m, error: { code: m.error.code } } : m);
@@ -42,7 +50,7 @@ describe('the native store bridge, as the shared cases write it', () => {
     for (const c of file.cases) {
       const host = standIn();
       c.steps.forEach((s, i) => {
-        const got = (s.press === undefined ? host.handle(s.send) : host.press(s.press)).map(byCode);
+        const got = (s.send ? host.handle(s.send) : s.answer ? host.answer(s.answer) : host.press(s.press)).map(byCode);
         try {
           assert.deepEqual(got, s.expect);
         } catch {
@@ -129,6 +137,8 @@ describe('the native store bridge, as the shared cases write it', () => {
     const sends = file.cases.flatMap((c) => c.steps.filter((s) => s.send).map((s) => s.send));
     const made = [...read('../native/store-bridge.js').matchAll(/(?:ask\(|op: )'(\w+)'/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(made)].sort(), [
+      'ask',
+      'claude',
       'delete',
       'get',
       'list',
@@ -147,6 +157,19 @@ describe('the native store bridge, as the shared cases write it', () => {
     assert.ok(answers.some((a) => a.ok === false));
     assert.ok(answers.some((a) => a.watch !== undefined && a.docs));
     assert.ok(answers.some((a) => a.watch !== undefined && 'doc' in a));
+    // requests to Claude: answered, failed and refused, and an app that cannot ask it
+    const steps = file.cases.flatMap((c) => c.steps);
+    assert.ok(steps.some((s) => s.answer?.text && s.expect[0]?.text === s.answer.text));
+    assert.ok(steps.some((s) => s.answer?.error && s.expect[0]?.ok === false));
+    const refused = steps.filter((s) => s.send?.op === 'ask' && s.expect[0]?.ok === false);
+    assert.deepEqual([...new Set(refused.map((s) => s.expect[0].error.code))].sort(), [
+      'image_rejected',
+      'invalid_request',
+      'rate_limited',
+    ]);
+    const host = standIn();
+    host.window.__tkNoClaude = true;
+    assert.deepEqual(host.handle({ v: 1, id: 1, op: 'claude' }), [{ id: 1, ok: true, limits: null }]);
   });
 
   // with test/swift-run.test.js, test_research_app_native_shell proves research_app_native_shell
@@ -164,5 +187,52 @@ describe('the native store bridge, as the shared cases write it', () => {
     const snap = await asked;
     assert.equal(snap.exists, true);
     assert.deepEqual(snap.data(), { name: 'Made up' });
+  });
+
+  // test_research_app_mac_claude proves research_app_mac_claude
+  test('the bridge script asks Claude in one message and gives the page one whole answer, or none where the app has no Claude', async () => {
+    const page = () => {
+      const posted = [];
+      const window = { __tkHost: { post: (m) => posted.push(m) } };
+      vm.runInNewContext(read('../native/store-bridge.js'), {
+        window,
+        setTimeout,
+        JSON,
+        Object,
+        Promise,
+        String,
+        Array,
+      });
+      const answer = (more) => window.__tkNative.receive({ id: posted.at(-1).id, ok: true, ...more });
+      return { window, posted, answer };
+    };
+    const without = page();
+    const none = without.window.claude.use('sample');
+    without.answer({ limits: null });
+    assert.equal(await none, null);
+
+    const { window, posted, answer } = page();
+    const found = window.claude.use('sample');
+    answer({ limits: { maxPromptBytes: 10 } });
+    const sample = await found;
+    assert.deepEqual(plain(await sample.limits()), { maxPromptBytes: 10 });
+    const heard = [];
+    const asked = sample('Made up?', { modelTier: 'quick', onText: (t) => heard.push(plain(t)) });
+    while (posted.at(-1).op !== 'ask') await Promise.resolve();
+    assert.deepEqual(plain({ ...posted.at(-1), id: 0 }), {
+      id: 0,
+      op: 'ask',
+      turns: [{ role: 'user', content: 'Made up?' }],
+      tier: 'quick',
+      web: false,
+      images: [],
+      v: 1,
+    });
+    answer({ text: 'Yes', truncated: false, tier: 'quick', sources: [] });
+    assert.deepEqual(plain(await asked), { text: 'Yes', truncated: false, modelTierApplied: 'quick' });
+    assert.deepEqual(heard, [{ text: 'Yes', delta: 'Yes' }]);
+    const before = posted.length;
+    await assert.rejects(sample('Hi', { tools: [{ name: 't' }] }), (e) => e.code === 'tools_unavailable');
+    assert.equal(posted.length, before);
   });
 });

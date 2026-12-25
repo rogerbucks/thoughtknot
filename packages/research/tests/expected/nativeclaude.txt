@@ -1,0 +1,16 @@
+--- a mission asks Claude for a plan, and the request reaches the native side
+default, web false, 0 pictures, true
+--- the answer comes back as a draft, and nothing is saved yet
+m1 with 0 parts
+--- a Claude Code with no sign-in says what to do, and the mission stays as it was
+toast: Open Terminal and sign in.
+still offered: true
+m1 with 0 parts
+--- a big picture is made small enough, and what a web search found comes back
+{"type":"image/jpeg","size":"1568 x 500","answer":{"text":"Seen","truncated":false,"modelTierApplied":"quick","sources":[{"url":"https://example.org/a","title":"A"}]},"heard":[{"text":"Seen","delta":"Seen"}]}
+--- a request that needs the page's own tools, or holds a file that is no picture, is not sent
+tools_unavailable, image_rejected, invalid_request, 0 waiting
+--- an app that cannot ask Claude, as on an iPhone, offers no such button
+null
+buttons: 0
+errors []
