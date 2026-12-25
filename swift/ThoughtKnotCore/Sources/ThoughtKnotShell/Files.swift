@@ -126,8 +126,8 @@ extension StoreBridge: WKUIDelegate {
 
     /// The microphone is for the app's own page, in its own frame. A camera, and any other page, is refused.
     public func webView(
-        _ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin,
-        initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType
+        _ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin,
+        initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType
     ) async -> WKPermissionDecision {
         let own = frame.isMainFrame && origin.`protocol` == "file" && type == .microphone
         return own && microphoneState() != "unavailable" ? .grant : .deny
@@ -171,6 +171,11 @@ extension StoreBridge: WKNavigationDelegate {
     public func webView(
         _ webView: WKWebView, decidePolicyFor action: WKNavigationAction
     ) async -> WKNavigationActionPolicy {
+        policy(for: action)
+    }
+
+    /// Where the window may go, and what opens in the browser.
+    private func policy(for action: WKNavigationAction) -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
         if let frame = action.targetFrame, !frame.isMainFrame {
             // a frame inside the page shows an embed. It gets no bridge, and never a file of the device
