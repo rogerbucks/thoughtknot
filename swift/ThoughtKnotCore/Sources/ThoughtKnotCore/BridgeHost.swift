@@ -77,7 +77,7 @@ private let trustFields = ["status", "fstatus"]
 public final class BridgeHost {
     public let personId: String
     public let personName: String
-    private let store: RecordStore
+    let store: RecordStore
     private var watches: [Double: (kind: String, path: String)] = [:]
     private var held: [Int: (id: Value?, op: String, data: Value?)] = [:]
     private var nextToken = 1

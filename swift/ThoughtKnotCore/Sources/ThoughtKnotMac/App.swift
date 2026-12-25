@@ -71,6 +71,12 @@ struct ThoughtKnotMacApp: App {
                 Text("The page was not found. Start with two paths: the built page, then store-bridge.js.").padding()
             }
         }
+        .commands {
+            // the app's own control: the page cannot reach a menu
+            CommandGroup(after: .importExport) {
+                Button("Restore from a Backup File…") { bridge?.pickingBackup = true }.disabled(bridge == nil)
+            }
+        }
     }
 }
 #else

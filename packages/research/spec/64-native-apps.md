@@ -238,5 +238,17 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - A record the file holds twice is kept as its later copy, as the web app keeps it.
 - A second import of the same file puts each record back again. The web app does the same.
 - Listeners hear of an import once it is written. No message from a page starts one.
-- Still to do: the screen for it. The person picks a file, reads the plan and presses a button of the app's own.
 - It has only ever run on made-up data.
+
+### The restore screen
+
+- The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.
+- The person picks a file. The app reads it and shows the plan on a sheet of its own. Nothing is written yet.
+- The plan is said in counts: added, replaced, already here, failed the checks, and left out as shared.
+- **Must: a count of what is left out is always said.** The plan never looks complete when it is not.
+- Restore writes the plan, all or none. Cancel drops it. With nothing to restore, Restore cannot be pressed.
+- **Must: a store that cannot be read stops the plan.** A record that could not be read is never taken as absent.
+- A plan made before an edit is refused on Restore. The sheet says so, and the person picks the file again.
+- The core makes the plan and its words, so they are tested without a screen. The sheet only shows them.
+- Still to do: a way to open the picker on the iPhone and iPad. The sheet itself is shared.
+- The sheet has compiled only in the Mac job. Nobody has yet opened it on a Mac.

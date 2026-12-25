@@ -119,4 +119,24 @@ describe('the Mac app of the research app', () => {
     assert.match(script, /'--sign', '-'/, 'a local signature only');
     assert.doesNotMatch(script, /process\.env/, 'the script reads no key');
   });
+
+  // test_research_app_import_screen proves research_app_import_screen. The Swift tests hold the plan and its words
+  // (ImportOfferTests.swift). This holds that only the app's own controls reach them.
+  test('a backup is restored only from the menu of the app and the Restore button of its own sheet', () => {
+    const shell = (name) => read(`../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/${name}`);
+    const sheet = shell('RestoreSheet.swift');
+    const all = sheet + shell('PageView.swift') + read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    // one place writes an import, and it is the Restore button's
+    assert.equal(all.split('.write(import:').length - 1, 1);
+    const pressed = sheet.slice(sheet.indexOf('func restorePressed()'), sheet.indexOf('func closeRestore()'));
+    assert.match(pressed, /host\.write\(import: offer\.plan\)/);
+    assert.match(sheet, /Button\("Restore", action: restore\)\.disabled\(offer\.nothingToRestore\)/);
+    // the message handler of the page starts neither the picker nor a restore
+    const page = shell('PageView.swift');
+    const handler = page.slice(page.indexOf('public func userContentController('), page.indexOf('func send('));
+    assert.doesNotMatch(handler, /pickingBackup|restore|offer/i);
+    assert.match(read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift'), /pickingBackup = true/);
+    // and the bridge the page speaks through has no word for it
+    assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /import|restore|backup/i);
+  });
 });
