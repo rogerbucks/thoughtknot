@@ -187,6 +187,9 @@ Wave 6.
   wave one reads the project board with the project token, then calls the nightly. The idea one uses the project
   token to add a labelled issue to the board, and checks out nothing.
 
+  The Mac app one, `.github/workflows/mac-app.yml`, is one more. It holds the signing certificate, the notarising
+  key and the update key in one job. That job checks out nothing and runs no code of the repository.
+
   The token watch, `.github/workflows/token-watch.yml`, asks once a day if the project token works.
 - **Gaps:**
   - The stable release built and published in one job that held the signing permissions. Fixed in #1535 (TRUST-3).

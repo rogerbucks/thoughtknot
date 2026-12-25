@@ -11,6 +11,43 @@ import SwiftUI
 import ThoughtKnotCore
 import ThoughtKnotShell
 
+#if canImport(Sparkle)
+import Sparkle
+
+/// The updater of a published app. A build to try out names no feed, and then there is no updater at all:
+/// nothing looks for updates and the menu has no such item.
+@MainActor
+enum Updates {
+    static let controller: SPUStandardUpdaterController? = {
+        guard Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") is String else { return nil }
+        return SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    }()
+}
+
+/// "Check for Updates…" in the app's own menu. It is greyed while a check is already running.
+private final class UpdateCheck: ObservableObject {
+    @Published var canCheck = false
+
+    init(updater: SPUUpdater) {
+        updater.publisher(for: \.canCheckForUpdates).assign(to: &$canCheck)
+    }
+}
+
+private struct CheckForUpdates: View {
+    @ObservedObject private var check: UpdateCheck
+    private let updater: SPUUpdater
+
+    init(updater: SPUUpdater) {
+        self.updater = updater
+        check = UpdateCheck(updater: updater)
+    }
+
+    var body: some View {
+        Button("Check for Updates…", action: updater.checkForUpdates).disabled(!check.canCheck)
+    }
+}
+#endif
+
 @main
 struct ThoughtKnotMacApp: App {
     /// The store and whether it is the sample. With a store file named third on the command line it is that
@@ -45,6 +82,10 @@ struct ThoughtKnotMacApp: App {
     @MainActor init() {
         bridge = Self.made?.bridge
         claude = Self.made?.claude
+        #if canImport(Sparkle)
+        // a published app starts looking for a newer build as it opens
+        _ = Updates.controller
+        #endif
     }
 
     /// The page and the bridge script: the two named on the command line, or else the two packed inside the app.
@@ -85,7 +126,13 @@ struct ThoughtKnotMacApp: App {
             // the app's own control: the page cannot reach a menu
             CommandGroup(after: .importExport) {
                 Button("Restore from a Backup File…") { bridge?.pickingBackup = true }.disabled(bridge == nil)
+                Button("Save a Backup File…") { bridge?.saveBackup() }.disabled(bridge == nil)
             }
+            #if canImport(Sparkle)
+            CommandGroup(after: .appInfo) {
+                if let updater = Updates.controller?.updater { CheckForUpdates(updater: updater) }
+            }
+            #endif
             CommandGroup(after: .appSettings) {
                 if let claude { ClaudeSwitch(help: claude) }
             }

@@ -706,6 +706,10 @@ after a module nor listed here, and on a listed file that is missing.
   the package it names. The Mac job must build it with nothing signed (research_app_ios_app).
 - `test/native-mac-app.test.js` — the research app's Mac app. It holds how `scripts/native-mac-app.mjs` puts the app
   together, and that the Mac job builds it with no key (research_app_mac_app).
+- `test/mac-appcast.test.js` — the update feed of the research app's Mac app. A feed is written only for a build
+  signed for the key inside its own app. A build to try out names no feed (`research_app_mac_updates`).
+- `test/mac-app-workflow.test.js` — the workflow that signs, notarises and publishes the Mac app. It holds that no key
+  is beside code of the repository, and that the feed is uploaded last (`research_app_mac_updates`).
 - `test/swift-run.test.js` — the Swift library's check. A missing Swift toolchain fails with a plain message and is never
   skipped. `npm run test:swift` runs it under the ceiling, and CI runs it on macOS.
 

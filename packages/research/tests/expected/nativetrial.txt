@@ -1,0 +1,5 @@
+asked: ["small:1b",{"questions":[{"n":1,"mission":"Plan the garden","goal":"A garden that needs an hour a week.","text":"Raised or level beds?","choices":[{"name":"Raised"},{"name":"Level"}]},{"n":2,"mission":"Plan the garden","goal":"A garden that needs an hour a week.","text":"Bark or straw?","choices":[{"name":"Bark"},{"name":"Straw"}]}]}]
+compared: ["small:1b picked your answer on 1 of 2. Guessing would give about 1.","Raised or level beds?Same: Raised","Bark or straw?You: Straw. small:1b: no usable answer.","Another answer is not always a wrong one. This only shows how close it is to you."]
+failed: ["small:1b does not answer on this Mac.",0]
+phone: {"wide":false}
+errors: []

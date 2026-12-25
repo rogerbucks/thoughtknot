@@ -87,7 +87,8 @@ function talkClose() {
 }
 /* spec: title, about, details (lines Claude also gets), choices [{label, run}], key (what the conversation belongs to).
    Optional: items the choice is about, so held ones are masked, and held, to keep every detail out. A mission (spec/65)
-   gives its id, and in may the held items that the person lets Claude read. Its talk is private, so it is not kept. */
+   gives its id, and in may the held items that the person lets Claude read. Its talk is private, so it is not kept.
+   There who and model can name a model on this Mac (89zzzq). */
 function talkOver(spec) {
   if (!S.sample) {
     toast('Claude is not available here. Open the app in Claude to discuss this.');
@@ -108,7 +109,10 @@ function talkSend(text) {
   th.draft = '';
   th.busy = run;
   talkDraw();
-  S.sample(talkPrompt(spec, th.said), { modelTier: 'default', cache: false, mission: spec.mission, may: spec.may })
+  S.sample(
+    talkPrompt(spec, th.said),
+    Object.assign({ modelTier: 'default', cache: false, mission: spec.mission, may: spec.may }, spec.model ? { model: spec.model } : {}),
+  )
     .then(function (res) {
       if (th.busy !== run) return;
       var reply = str(res && res.text).trim();
@@ -169,7 +173,7 @@ function talkRow(th) {
   var q = h('input', {
     type: 'text',
     id: 'tkTalkQ',
-    'aria-label': 'Discuss it with Claude',
+    'aria-label': 'Discuss it with ' + (TALK.spec.who || 'Claude'),
     placeholder: 'Say what is on your mind\u2026',
     autocomplete: 'off',
     value: th.draft,
@@ -208,7 +212,8 @@ function talkChoices(spec) {
         talkEnd(th, c.label);
       });
     }),
-    T && !(spec.mission && T._home === 's') ? pick('None fit: add a to-do', 'tkTalkPlan', guard(talkPlan)) : null,
+    /* a to-do is read by Claude, so words from a model on this Mac do not go into one */
+    T && !spec.model && !(spec.mission && T._home === 's') ? pick('None fit: add a to-do', 'tkTalkPlan', guard(talkPlan)) : null,
   );
 }
 function talkDraw() {
@@ -243,7 +248,7 @@ function talkDraw() {
       ? h('p', {
           class: 'small mute',
           id: 'tkTalkHeld',
-          text: 'Part of this came from Obsidian, so its details were not sent to Claude. Say in your own words what matters.',
+          text: 'Part of this came from Obsidian, so its details were not sent to ' + (spec.who || 'Claude') + '. Say in your own words what matters.',
         })
       : null,
     log,

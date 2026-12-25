@@ -600,6 +600,8 @@ in this table.
 | build-status | `update` | pull requests | Posts the comment on each pull request that says which requirements it proves. |
 | claude-review | `review` | pull requests | Posts the Claude review's comments. |
 | dependabot-merge | `merge` | contents, pull requests | Turns auto-merge on for a Dependabot pull request, so it merges once CI is green. |
+| mac-app | `publish` | contents | Uploads the signed Mac app and its update feed to the rolling pre-release. It runs no code of the repository. |
+| mac-app | `report-failure` | issues | Opens an issue when the Mac app's build fails. |
 | main-guard | `guard` | actions, contents, pull requests | Starts CI on main after a bot merge, and holds auto-merge while main fails. |
 | lock-conversations | `lock` | pull requests | Locks each pull request's conversation, as only a collaborator contributes. |
 | nightly | `publish` | contents, id-token, attestations | Makes the nightly pre-release, attests it and removes old ones. |

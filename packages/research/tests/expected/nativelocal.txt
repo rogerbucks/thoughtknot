@@ -1,4 +1,4 @@
-none: [["Claude","Claude"],1]
+none: [["Claude","Claude","Claude"],1]
 one: ["Claude","small:1b, on this Mac"]
 private: ["Let small:1b read this?","This is private and may help here. It stays on this Mac. Nothing was sent yet.","0 lasting answers"]
 asked: ["small:1b",true,false]

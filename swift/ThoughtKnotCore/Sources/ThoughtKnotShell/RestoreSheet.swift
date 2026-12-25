@@ -20,6 +20,34 @@ enum RestoreStage {
     case done(String)
     /// Nothing was written. The text says why.
     case failed(String)
+    /// A backup file was saved where the person chose. The text says what it holds.
+    case saved(String)
+    /// No backup file was saved. The text says why.
+    case notSaved(String)
+}
+
+/// A backup, as a file the person saves where they choose.
+struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let text: String
+
+    init(text: String) { self.text = text }
+
+    init(configuration: ReadConfiguration) throws {
+        text = String(decoding: configuration.file.regularFileContents ?? Data(), as: UTF8.self)
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: Data(text.utf8))
+    }
+}
+
+/// Today, as a backup file's name says it.
+private func today() -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: Date())
 }
 
 /// An error in words for the person.
@@ -89,6 +117,18 @@ extension StoreBridge {
         }
     }
 
+    /// Makes a backup of everything in the store and asks the person where to save it. The store is not changed.
+    /// An app's menu or button calls this: the page cannot.
+    public func saveBackup() {
+        do {
+            let stamp = ISO8601DateFormatter()
+            stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            backupMade = try host.backup(createdAt: stamp.string(from: Date()))
+        } catch {
+            restore = .notSaved(words(for: error))
+        }
+    }
+
     /// Closes the sheet. A plan left on it is dropped unwritten.
     func closeRestore() { restore = nil }
 }
@@ -148,6 +188,20 @@ struct RestoreSheet: View {
                     Spacer()
                     Button("Close", action: close)
                 }
+            case .saved(let text):
+                Text("Backup saved").font(.headline)
+                Text(text)
+                HStack {
+                    Spacer()
+                    Button("Close", action: close)
+                }
+            case .notSaved(let text):
+                Text("No backup was saved").font(.headline)
+                Text(text)
+                HStack {
+                    Spacer()
+                    Button("Close", action: close)
+                }
             }
         }
         .padding(20)
@@ -160,8 +214,26 @@ struct RestoreSheet: View {
 private struct RestoresBackups: ViewModifier {
     @ObservedObject var bridge: StoreBridge
 
+    /// The panel that asks where a backup is saved. It sits on a view of its own: two file panels on one view
+    /// can leave only the last of them working.
+    private var saving: some View {
+        let made = bridge.backupMade
+        return Color.clear.fileExporter(
+            isPresented: Binding(get: { bridge.backupMade != nil }, set: { if !$0 { bridge.backupMade = nil } }),
+            document: BackupDocument(text: made?.text ?? ""), contentType: .json,
+            defaultFilename: backupFileName(day: today())
+        ) { result in
+            bridge.backupMade = nil
+            switch result {
+            case .success: bridge.restore = .saved(made?.line ?? "")
+            case .failure(let error): bridge.restore = .notSaved(error.localizedDescription)
+            }
+        }
+    }
+
     func body(content: Content) -> some View {
         content
+            .background(saving)
             .fileImporter(isPresented: $bridge.pickingBackup, allowedContentTypes: [.json]) { picked in
                 switch picked {
                 case .success(let url): bridge.open(backup: url)

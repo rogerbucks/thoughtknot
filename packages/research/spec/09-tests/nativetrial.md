@@ -1,0 +1,2 @@
+- A model on the Mac is tried on questions that have an answer. It is not told the answer, and a private, open or free-text one stays out
+- both picks stand side by side, with what guessing would give. A model that does not answer leaves no result. It fits a phone
