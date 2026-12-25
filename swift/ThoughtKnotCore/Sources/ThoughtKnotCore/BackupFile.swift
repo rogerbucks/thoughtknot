@@ -26,6 +26,9 @@ public struct BackupFile: Equatable, Sendable {
     /// Rows of the recycle bin and of earlier versions that the file holds. This library does not read them yet.
     public let binRows: Int
     public let versionRows: Int
+    /// The two lists as the file has them, unchecked. `readHistory` checks them.
+    let binList: [Value]
+    let versionList: [Value]
 }
 
 /// Whether a text can be a record's id: letters, digits and `_ ~ . -`, at most 160 of them.
@@ -98,8 +101,9 @@ public func readBackup(_ text: String) throws -> BackupFile {
     default:
         throw Refusal(.schema, "That file is not a ThoughtKnot backup.")
     }
-    let rows = { (key: String) -> Int in if case .array(let a)? = b[key] { return a.count } else { return 0 } }
+    let rows = { (key: String) -> [Value] in if case .array(let a)? = b[key] { return a } else { return [] } }
     return BackupFile(
         createdAt: headerText(b["createdAt"]), user: headerText(b["user"]), collections: collections, bad: bad,
-        binRows: rows("bin"), versionRows: rows("versions"))
+        binRows: rows("bin").count, versionRows: rows("versions").count, binList: rows("bin"),
+        versionList: rows("versions"))
 }

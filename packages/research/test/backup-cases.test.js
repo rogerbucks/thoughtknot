@@ -29,6 +29,36 @@ const page = (env) =>
      return {parse:bkParse,plan:bkPlan,COLL:COLL,KEYOF:KEYOF};`,
   )(env);
 
+/** Some lines of a module, from the one that starts so. */
+const lines = (path, start, count) => {
+  const all = read(path).split('\n');
+  const at = all.findIndex((l) => l.startsWith(start));
+  return all.slice(at, at + count).join('\n');
+};
+
+/** The page's own reader of the recycle bin and earlier versions of a file, lifted out of its modules. */
+const history = (env) =>
+  new Function(
+    'env',
+    `var now=function(){return env.now};
+     ${line('../src/js/02-state.js', 'var COLL=')}
+     ${line('../src/js/33-sharing.js', 'var KEYOF=')}
+     ${line('../src/js/85-backup.js', 'function bkId')}
+     ${line('../src/js/72a-bin.js', 'var BIN=')}
+     ${line('../src/js/72a-bin.js', 'function binOn')}
+     ${lines('../src/js/72b-versions.js', 'var VER=', 2)}
+     ${line('../src/js/72b-versions.js', 'function verOn')}
+     ${line('../src/js/72b-versions.js', 'function verKey')}
+     ${line('../src/js/72b-versions.js', 'function verClean')}
+     var BKH={sets:['bin','versions']};
+     ${
+       read('../src/js/85c-backup-history.js')
+         .split('/* ---------- reading them back ---------- */')[1]
+         .split('/* The ids the store holds now.')[0]
+     };
+     return bkhParse;`,
+  )(env);
+
 /** A case's value with its stand-in written out: a long text. */
 const expand = (v) => {
   if (Array.isArray(v)) return v.map(expand);
@@ -54,6 +84,10 @@ const step = (op) => {
 
 /** What the page answers for one case, in the words the case file uses. */
 const answer = (c) => {
+  if (c.call === 'history') {
+    const out = history({ now: file.now })(expand(c.file), { bad: 0 });
+    return JSON.parse(JSON.stringify({ bin: out.bin, versions: out.versions, bad: out.bad }));
+  }
   const env = { S: { me: file.me, srcRuns: [] }, SH: { ready: true, owner: true, p: {}, s: {} }, now: file.now };
   const r = page(env);
   for (const k of Object.keys(r.COLL)) {
@@ -107,6 +141,12 @@ describe('a backup file, as the shared cases write it', () => {
     assert.deepEqual(wrong('plan'), []);
   });
 
+  // test_research_app_backup_history proves research_app_backup_history.
+  test('the page reads the recycle bin and the earlier versions of every case as they say', () => {
+    assert.ok(file.cases.filter((c) => c.call === 'history').length >= 15, 'the history cases were not read');
+    assert.deepEqual(wrong('history'), []);
+  });
+
   test('the backup cases name the collections the page keeps', () => {
     assert.deepEqual(file.collections, Object.values(page({ S: {}, SH: {}, now: 0 }).COLL));
   });
@@ -137,7 +177,7 @@ describe('a backup file, as the shared cases write it', () => {
   test('every backup case has its own name, and a refusal, a skipped row and lost trust are each covered', () => {
     const names = file.cases.map((c) => `${c.call}: ${c.name}`);
     assert.equal(new Set(names).size, names.length);
-    assert.deepEqual([...new Set(file.cases.map((c) => c.call))].sort(), ['plan', 'read']);
+    assert.deepEqual([...new Set(file.cases.map((c) => c.call))].sort(), ['history', 'plan', 'read']);
     for (const call of ['read', 'plan']) {
       const of = file.cases.filter((c) => c.call === call);
       assert.ok(
