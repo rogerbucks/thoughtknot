@@ -9,7 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WEB_FOLDER, packWeb } from '../scripts/native-app-web.mjs';
-import { APP_ID } from '../scripts/native-mac-app.mjs';
+import { APP_ID, MICROPHONE_WHY } from '../scripts/native-mac-app.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const project = read('../swift/ThoughtKnotApp/ThoughtKnotApp.xcodeproj/project.pbxproj');
@@ -110,5 +110,43 @@ describe('the iPhone and iPad app of the research app', () => {
     assert.match(line, /-destination 'generic\/platform=iOS Simulator'/);
     assert.match(line, /CODE_SIGNING_ALLOWED=NO/);
     assert.doesNotMatch(swift, /secrets\./);
+  });
+
+  // test_research_app_ios_controls proves research_app_ios_controls.
+  test("the iPhone app has the Mac's five controls in a bar of its own, and asks for the key when it is locked", () => {
+    const controls = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/AppControls.swift');
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    const named = (source) =>
+      [...source.matchAll(/Button\("([^"]+)"\) \{ bridge\??\.([A-Za-z]+)/g)].map((m) => m[1] + ' ' + m[2]);
+    // the same words do the same thing on both, so a feature of the Mac is not left off the iPhone
+    const ios = named(controls);
+    assert.deepEqual(ios, [
+      'Restore from a Backup File… pickingBackup',
+      'Save a Backup File… saveBackup',
+      'Encrypt My Data… sealPressed',
+      'Workspace Keys… keysPressed',
+      'Lock All Workspaces lockAllPressed',
+    ]);
+    assert.deepEqual(
+      named(mac).filter((n) => !/Check for Updates/.test(n)),
+      ios,
+    );
+    assert.match(controls, /frame\(minWidth: 44, minHeight: 44\)/);
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    // the bar takes its own room over the page, and a locked workspace shows the unlock screen, never the sample
+    assert.match(
+      shell,
+      /\.safeAreaInset\(edge: \.top, spacing: 0\) \{ AppBar\(bridge: bridge, sample: app\.sample\) \}/,
+    );
+    assert.match(shell, /\} catch let why as StoreLocked \{\s+locked = why/);
+    assert.match(shell, /if let locked = app\.locked \{[^}]*UnlockView\(why: locked\)/);
+    // the app says why it listens, in the Mac's words for the microphone: without the lines iOS stops it
+    assert.deepEqual(setting('INFOPLIST_KEY_NSMicrophoneUsageDescription'), [
+      `"${MICROPHONE_WHY}"`,
+      `"${MICROPHONE_WHY}"`,
+    ]);
+    const speech = setting('INFOPLIST_KEY_NSSpeechRecognitionUsageDescription');
+    assert.equal(speech.length, 2);
+    assert.match(speech[0], /on this device\. The sound does not leave it\./);
   });
 });

@@ -188,7 +188,7 @@ describe('the Mac app of the research app', () => {
     // both apps open their store the one way
     const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
     assert.match(mac, /if args\.count < 3 \{ return try OwnStore\.open\(\) \}/);
-    assert.match(shell, /bridge = try OwnStore\.open\(\)\.bridge\(\)/);
+    assert.match(shell, /let opened = try OwnStore\.open\(\)\s+bridge = opened\.bridge\(\)/);
   });
 
   test('the Mac job builds the app unsigned and keeps it as a download', () => {

@@ -521,6 +521,15 @@ Store use. The owner chose it and made the update key.
 - Connected sources and embeds need Claude's own connectors and chat. A native app has neither, so they stay off.
 - Never run on a Mac yet: the recogniser, the two questions to the person, and the sound's path.
 
+### The app's own controls on iPhone and iPad
+
+- **Must: the iPhone and iPad app has the Mac's five controls.** They are restore, backup, encrypt, keys and lock.
+- They are in a menu on a thin bar over the page. The bar takes its own room and never covers the page.
+- The same words do the same thing on both. A test holds the two lists together.
+- A workspace that is encrypted and cannot be opened shows the unlock screen. The sample is never shown in its place.
+- The app says why it listens, for the microphone and for speech, as the Mac does.
+- Never run on an iPhone or in a simulator yet. Signing the iPhone app still needs a profile from the owner.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.
