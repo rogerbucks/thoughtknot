@@ -18,12 +18,14 @@ public struct ImportOffer: Equatable, Sendable {
     public let bad: Int
     /// Records of the shared store, which a native app leaves out.
     public let leftShared: Int
-    /// Rows of the recycle bin and of earlier versions, which are not restored yet.
+    /// Rows of the recycle bin and of earlier versions that the file holds.
     public let binRows: Int
     public let versionRows: Int
+    /// The copies of those two lists that a restore would add. It only adds: no copy the store holds is replaced.
+    public let history: HistoryPlan
 
     /// True when pressing Restore would write nothing.
-    public var nothingToRestore: Bool { add + change == 0 }
+    public var nothingToRestore: Bool { add + change + history.rows.count == 0 }
 
     /// The plan in plain words, one line for each count that is not zero. Counts that mean something is left
     /// out are always said, so the plan never looks complete when it is not.
@@ -36,8 +38,21 @@ public struct ImportOffer: Equatable, Sendable {
         if nothingToRestore { out.append("There is nothing to restore.") }
         if bad > 0 { out.append("\(records(bad)) failed the checks and will be left out.") }
         if leftShared > 0 { out.append("\(records(leftShared)) from the shared store will be left out.") }
-        if binRows + versionRows > 0 {
-            out.append("The recycle bin and earlier versions in this file are not restored yet.")
+        func copies(_ n: Int) -> String { n == 1 ? "1 deleted record" : "\(n) deleted records" }
+        if history.bin > 0 { out.append("\(copies(history.bin)) will go back to the recycle bin.") }
+        if history.versions > 0 {
+            out.append(
+                history.versions == 1
+                    ? "1 earlier version will be added." : "\(history.versions) earlier versions will be added.")
+        }
+        // what the file holds of the two lists and the restore does not add is said, with the reason when there is one
+        let leftOut = binRows + versionRows - history.rows.count
+        if !history.left.isEmpty {
+            out.append("The recycle bin or the earlier versions here could not be read, so none of them is added.")
+        } else if leftOut > 0 {
+            out.append(
+                "\(leftOut) of the file's deleted records and earlier versions \(leftOut == 1 ? "is" : "are") not "
+                    + "added: already here, too old, without a record, shared, or refused by the checks.")
         }
         return out
     }
@@ -65,12 +80,55 @@ extension BridgeHost {
         }
         if let failure { throw failure }
         let own = whole.steps.filter { $0.home == "p" }
+        let history = try planHistory(of: backup, steps: own, now: now)
         let add = own.filter { !$0.replaces }.count
         let change = own.count - add
         return ImportOffer(
             plan: ImportPlan(steps: own, add: add, change: change, same: whole.same, bad: whole.bad),
             createdAt: backup.createdAt, add: add, change: change, same: whole.same, bad: whole.bad,
             leftShared: whole.steps.count - own.count,
-            binRows: backup.binRows, versionRows: backup.versionRows)
+            binRows: backup.binRows, versionRows: backup.versionRows, history: history)
+    }
+
+    /// Plans the copies of the file's recycle bin and earlier versions against this person's store.
+    private func planHistory(of backup: BackupFile, steps: [ImportStep], now: Double) throws -> HistoryPlan {
+        let read = readHistory(backup, now: now)
+        if read.bin.isEmpty && read.versions.isEmpty {
+            return HistoryPlan(rows: [], bin: 0, versions: 0, bad: 0, left: [])
+        }
+        let home = "data/users/\(personId)/rb/"
+        // a list that cannot be read is left whole: nothing of it is added
+        var held: [String: Set<String>?] = [:]
+        for set in ["bin", "versions"] {
+            held[set] = (try? store.records(in: home + set)).map { Set($0.keys.map { "p:\($0)" }) }
+        }
+        var failure: Error?
+        let record = { (collection: String, id: String) -> Record? in
+            guard failure == nil else { return nil }
+            do { return try self.store.record(at: "\(home)\(collection)/\(id)") } catch {
+                failure = error
+                return nil
+            }
+        }
+        let plan = ThoughtKnotCore.planHistory(
+            read, steps: steps, replaced: { collection, _, id in record(collection, id) }, now: now,
+            seesShared: false, held: held
+        ) { collection, id in
+            // a note kept with the items is known to the bin and the history as a note
+            let among = record("items", id)
+            switch collection {
+            case "boardels": return record("boardels", id) != nil || among.map(isNoteAmongItems) == true
+            case "items": return among.map { !isNoteAmongItems($0) } == true
+            default: return record(collection, id) != nil
+            }
+        }
+        if let failure { throw failure }
+        return plan
+    }
+
+    /// Writes what an offer said, when the person presses Restore: the records, and the copies of the file's
+    /// recycle bin and earlier versions. Only the app's own control may call this.
+    public func write(restore offer: ImportOffer) throws -> (result: ImportResult, messages: [Value]) {
+        try write(import: offer.plan, history: offer.history)
     }
 }

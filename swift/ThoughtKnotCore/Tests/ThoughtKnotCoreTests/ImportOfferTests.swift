@@ -43,6 +43,46 @@ private func all(_ store: RecordStore) throws -> [String: Record] {
     return out
 }
 
+private func versions(_ store: RecordStore) throws -> [String: Record] {
+    try store.records(in: "data/users/\(me)/rb/versions")
+}
+
+/// A deleted record as the bin keeps it, and an earlier version as the history keeps it.
+private func gone(_ id: String, _ name: String, c: String = "items", at: Double = 4000) -> Value {
+    .object([
+        "id": .string("b1.\(c)~\(id)"), "home": .string("p"),
+        "data": .object([
+            "inBin": .bool(true), "batch": .string("b1"), "label": .string(name), "at": .number(at),
+            "c": .string(c), "rid": .string(id), "home": .string("p"), "topic": .string("t1"),
+            "data": .object(item(name)),
+        ]),
+    ])
+}
+
+private func earlier(_ id: String, _ name: String, rev: Double, c: String = "items") -> Value {
+    .object([
+        "id": .string("\(c)~\(id)~\(Int(rev) % 50)"), "home": .string("p"),
+        "data": .object([
+            "ver": .bool(true), "key": .string("\(c)~\(id)"), "c": .string(c), "rid": .string(id),
+            "topic": .string("t1"), "rev": .number(rev), "at": .number(3000), "act": .string("change"),
+            "fields": .array([.string("name")]), "data": .object(item(name, ["rev": .number(rev)])),
+        ]),
+    ])
+}
+
+/// A store whose list of earlier versions cannot be read.
+private final class NoVersionList: RecordStore {
+    let under = MemoryStore()
+    func record(at path: String) throws -> Record? { under.record(at: path) }
+    func records(in collection: String) throws -> [String: Record] {
+        if collection.hasSuffix("/versions") { throw StoreFailure(what: "The list could not be read.") }
+        return under.records(in: collection)
+    }
+    func save(_ record: Record, at path: String) throws { under.save(record, at: path) }
+    func remove(at path: String) throws { under.remove(at: path) }
+    func saveAll(_ records: [(path: String, record: Record)]) throws { try under.saveAll(records) }
+}
+
 /// A store whose reads fail, as a damaged file's do.
 private final class Unreadable: RecordStore {
     func record(at path: String) throws -> Record? { throw StoreFailure(what: "The store file is damaged.") }
@@ -81,7 +121,8 @@ final class ImportOfferTests: XCTestCase {
                     "1 record will be added.", "1 record will replace the copy stored here.",
                     "1 record is already here, unchanged.", "1 record failed the checks and will be left out.",
                     "1 record from the shared store will be left out.",
-                    "The recycle bin and earlier versions in this file are not restored yet.",
+                    "3 of the file's deleted records and earlier versions are not added: already here, too old, "
+                        + "without a record, shared, or refused by the checks.",
                 ])
             // the plan holds the person's own records only, and making it wrote nothing
             XCTAssertEqual(offer.plan.steps.map(\.id), ["i1", "i2"])
@@ -150,5 +191,134 @@ final class ImportOfferTests: XCTestCase {
         XCTAssertTrue(offer.nothingToRestore)
         XCTAssertEqual(offer.lines, ["1 record is already here, unchanged.", "There is nothing to restore."])
         XCTAssertEqual(try h.write(import: offer.plan).result.paths, [])
+    }
+
+    // Requirement research_app_history_write, from here on.
+    func testARestoreKeepsTheCopyItReplacesAndTheCopyItRestoresAsVersions() throws {
+        for make in [{ MemoryStore() as RecordStore }, { try SQLiteStore(path: ":memory:") as RecordStore }] {
+            let store = try make()
+            let before = item("Stored", ["rev": .number(3), "updatedAt": .number(700), "note": .string("Mine")])
+            try store.save(before, at: place("items", "i1"))
+            let h = host(store)
+            let text = try fileText([
+                ("items", "p", "i1", item("From the file")), ("items", "p", "i2", item("New")),
+                ("layout", "p", "t1_i2", ["topic": .string("t1"), "item": .string("i2"), "x": .number(1)]),
+            ])
+            let done = try h.write(restore: try h.offer(importOf: text, now: 5000))
+            XCTAssertEqual(done.result.versionsKept, 3)
+            let kept = try versions(store)
+            XCTAssertEqual(Set(kept.keys), ["items~i1~3", "items~i1~4", "items~i2~2"], "the layout has no history")
+            let old = kept["items~i1~3"] ?? [:]
+            XCTAssertEqual(old["act"], .string("Earlier version"))
+            XCTAssertEqual(old["data"], .object(before))
+            XCTAssertEqual([old["rev"], old["at"]], [.number(3), .number(700)])
+            let new = kept["items~i1~4"] ?? [:]
+            XCTAssertEqual([new["src"], new["by"], new["rev"], new["at"]], [
+                .string("restore"), .string(me), .number(4), .number(5000),
+            ])
+            XCTAssertEqual(new["fields"], .array([.string("name"), .string("note")]))
+            XCTAssertEqual(new["data"], .object(try store.record(at: place("items", "i1")) ?? [:]))
+            XCTAssertEqual(new["key"], .string("items~i1"))
+        }
+    }
+
+    func testAnEarlierCopyAlreadyKeptIsNotWrittenOver() throws {
+        let store = MemoryStore()
+        try store.save(item("Stored", ["rev": .number(3)]), at: place("items", "i1"))
+        let held: Record = ["ver": .bool(true), "rev": .number(3), "act": .string("edit"), "data": .object([:])]
+        try store.save(held, at: "data/users/\(me)/rb/versions/items~i1~3")
+        let h = host(store)
+        let offer = try h.offer(importOf: try fileText([("items", "p", "i1", item("From the file"))]), now: 5000)
+        XCTAssertEqual(try h.write(restore: offer).result.versionsKept, 1)
+        XCTAssertEqual(try versions(store)["items~i1~3"], held)
+    }
+
+    func testTheBinAndTheVersionsOfAFileAreAddedOnceAndNeverReplaceACopy() throws {
+        for make in [{ MemoryStore() as RecordStore }, { try SQLiteStore(path: ":memory:") as RecordStore }] {
+            let store = try make()
+            let mine: Record = ["ver": .bool(true), "rev": .number(57), "act": .string("mine")]
+            try store.save(mine, at: "data/users/\(me)/rb/versions/items~i1~7")
+            let h = host(store)
+            let text = try fileText(
+                [("items", "p", "i1", item("Alpha", ["rev": .number(9)]))],
+                more: [
+                    "bin": .array([gone("i5", "Deleted"), gone("i1", "Back already")]),
+                    "versions": .array([
+                        earlier("i1", "Older", rev: 4), earlier("i1", "Held here", rev: 7),
+                        earlier("i5", "Of the deleted one", rev: 2), earlier("i8", "Of nothing", rev: 2),
+                    ]),
+                ])
+            let offer = try h.offer(importOf: text, now: 5000)
+            XCTAssertEqual([offer.history.bin, offer.history.versions], [1, 2])
+            XCTAssertEqual(
+                offer.lines,
+                [
+                    "1 record will be added.", "1 deleted record will go back to the recycle bin.",
+                    "2 earlier versions will be added.",
+                    "3 of the file's deleted records and earlier versions are not added: already here, too old, "
+                        + "without a record, shared, or refused by the checks.",
+                ])
+            let done = try h.write(restore: offer)
+            XCTAssertEqual([done.result.historyAdded, done.result.versionsKept], [3, 1])
+            let kept = try versions(store)
+            XCTAssertEqual(Set(kept.keys), ["items~i1~7", "items~i1~4", "items~i5~2", "items~i1~10"])
+            XCTAssertEqual(kept["items~i1~7"], mine, "a copy the store holds is never replaced")
+            XCTAssertEqual(try store.records(in: "data/users/\(me)/rb/bin").keys.sorted(), ["b1.items~i5"])
+            XCTAssertNil(try store.record(at: place("items", "i5")), "a deleted record stays deleted")
+            // the same file again adds nothing more to the bin or the history of the file
+            let again = try h.offer(importOf: text, now: 6000)
+            XCTAssertEqual([again.history.bin, again.history.versions], [0, 0])
+        }
+    }
+
+    func testAPlaceFilledSinceTheOfferIsLeftAsItIs() throws {
+        let store = MemoryStore()
+        let h = host(store)
+        let text = try fileText([], more: ["bin": .array([gone("i5", "Deleted")])])
+        let offer = try h.offer(importOf: text, now: 5000)
+        XCTAssertFalse(offer.nothingToRestore)
+        let since: Record = ["inBin": .bool(true), "label": .string("Deleted here meanwhile")]
+        try store.save(since, at: "data/users/\(me)/rb/bin/b1.items~i5")
+        XCTAssertEqual(try h.write(restore: offer).result.historyAdded, 0)
+        XCTAssertEqual(try store.record(at: "data/users/\(me)/rb/bin/b1.items~i5"), since)
+    }
+
+    func testANoteKeptWithTheItemsCountsAsANoteForTheBinAndTheHistory() throws {
+        let store = MemoryStore()
+        let note: Record = ["topic": .string("t1"), "type": .string("note"), "text": .string("A note")]
+        try store.save(note, at: place("items", "n1"))
+        let h = host(store)
+        let text = try fileText(
+            [],
+            more: [
+                "bin": .array([gone("n1", "The note", c: "boardels"), gone("n1", "As an item", c: "items")]),
+                "versions": .array([earlier("n1", "Note before", rev: 2, c: "boardels")]),
+            ])
+        let offer = try h.offer(importOf: text, now: 5000)
+        // the note is here, so it does not go to the bin as a note; no item of that id is here, so that copy does
+        XCTAssertEqual(offer.history.rows.map(\.id), ["b1.items~n1", "boardels~n1~2"])
+    }
+
+    func testAListThatCannotBeReadIsLeftWholeAndTheOfferSaysSo() throws {
+        let store = NoVersionList()
+        try store.save(item("Alpha"), at: place("items", "i1"))
+        let h = host(store)
+        let text = try fileText(
+            [], more: ["bin": .array([gone("i5", "Deleted")]), "versions": .array([earlier("i1", "Older", rev: 4)])])
+        let offer = try h.offer(importOf: text, now: 5000)
+        XCTAssertEqual(offer.history.left, ["versions"])
+        XCTAssertEqual(offer.history.rows.map(\.id), ["b1.items~i5"])
+        XCTAssertTrue(offer.lines.contains { $0.contains("could not be read") }, "\(offer.lines)")
+    }
+
+    func testListenersOfTheBinAndTheHistoryHearOfARestore() throws {
+        let h = host(MemoryStore())
+        let watch: Value = .object([
+            "v": .number(1), "op": .string("watch"), "watch": .number(3), "kind": .string("list"),
+            "path": .string("data/users/\(me)/rb/versions"),
+        ])
+        XCTAssertEqual(h.handle(watch).count, 1)
+        let offer = try h.offer(importOf: try fileText([("items", "p", "i1", item("One"))]), now: 5000)
+        XCTAssertEqual(try h.write(restore: offer).messages.count, 1)
     }
 }

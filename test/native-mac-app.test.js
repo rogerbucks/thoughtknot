@@ -120,16 +120,19 @@ describe('the Mac app of the research app', () => {
     assert.doesNotMatch(script, /process\.env/, 'the script reads no key');
   });
 
-  // test_research_app_import_screen proves research_app_import_screen. The Swift tests hold the plan and its words
+  // test_research_app_import_screen proves research_app_import_screen. This test is also a part of
+  // test_research_app_history_write, which proves research_app_history_write. The one button writes the records and
+  // the copies of the file together.
   // (ImportOfferTests.swift). This holds that only the app's own controls reach them.
   test('a backup is restored only from the menu of the app and the Restore button of its own sheet', () => {
     const shell = (name) => read(`../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/${name}`);
     const sheet = shell('RestoreSheet.swift');
     const all = sheet + shell('PageView.swift') + read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
     // one place writes an import, and it is the Restore button's
-    assert.equal(all.split('.write(import:').length - 1, 1);
+    assert.equal(all.split('.write(restore:').length - 1, 1);
+    assert.equal(all.split('.write(import:').length - 1, 0);
     const pressed = sheet.slice(sheet.indexOf('func restorePressed()'), sheet.indexOf('func closeRestore()'));
-    assert.match(pressed, /host\.write\(import: offer\.plan\)/);
+    assert.match(pressed, /host\.write\(restore: offer\)/);
     assert.match(sheet, /Button\("Restore", action: restore\)\.disabled\(offer\.nothingToRestore\)/);
     // the message handler of the page starts neither the picker nor a restore
     const page = shell('PageView.swift');

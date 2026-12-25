@@ -286,8 +286,17 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - A copy whose record fails the checks is left out and counted.
 - A list the store could not read is left whole, and the plan says so.
 - A note kept with the items is known to the bin and the history as a note.
-- Still to do: writing them, and keeping the copy a restore replaces as an earlier version. The restore screen
-  still says that the file's bin and versions are not restored.
+- Restore writes them in the same save as the records: all of it is kept, or none.
+- A place that was filled since the plan was made is left as it is. The copy there is never written over.
+- The restore screen says how many deleted records and earlier versions it will add. It also says how many of the
+  file's it will not add.
+
+### What a restore keeps of its own
+
+- **Must: the copy a restore replaces is kept as an earlier version,** unless the history already holds it. So a
+  restore can be taken back by hand, record by record. There is no Undo of a whole restore in a native app yet.
+- The restored copy is kept as a version too, marked as a restore, with the fields that changed.
+- The page keeps the same two when it restores. Records with no history, such as a note's place, keep none.
 
 ### Writing an import
 
@@ -298,6 +307,7 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
   person's own.
 - A record the file holds twice is kept as its later copy, as the web app keeps it.
 - A second import of the same file puts each record back again. The web app does the same.
+- An import with nothing to add and nothing to put back cannot be started.
 - Listeners hear of an import once it is written. No message from a page starts one.
 - It has only ever run on made-up data.
 
