@@ -3,6 +3,7 @@
 - a delete keeps the newest stored copy in the recycle bin
 - two quick drags of the same notes both land
 - a place moved by hand in another window is not replaced by the app's own first place
+- an item deleted together with its place gets no new place, also when the page hears of the place first
 - a setting changed on another device stays when one is changed here
 - an Undo is refused when the stored copy has an edit the page has not seen yet
 - the Undo of a move keeps the words saved just before it

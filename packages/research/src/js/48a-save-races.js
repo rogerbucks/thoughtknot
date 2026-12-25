@@ -247,7 +247,8 @@ function raceUnconfirm(w) {
   });
 }
 /* First places are made by every open window at once. One that is stored already, perhaps moved by hand, stays. So does
-   one the person moves here while the store is being read. */
+   one the person moves here while the store is being read. An item that is gone gets no place. An Undo or a delete takes
+   away an item and its place together, and the canvas can hear that the place is gone first. */
 function placesFree(list) {
   var t0 = now(),
     topics = {},
@@ -255,9 +256,21 @@ function placesFree(list) {
       var p = (topicHome(x[1].topic) === 's' ? sPath('layout') : pPath('layout')) + '/' + x[0];
       topics[p] = x[1].topic;
       return p;
+    }),
+    holds = list.map(function (x) {
+      var it = recNow('items', x[1].item),
+        p = it && storePath('items', it._home) + '/' + it.id;
+      if (p) topics[p] = it.topic;
+      return p;
     });
-  return freshRead(paths, topics).then(function (got) {
+  return freshRead(paths.concat(holds.filter(Boolean)), topics).then(function (got) {
     return list.filter(function (x, i) {
+      if (!recNow('items', x[1].item) || got[holds[i]] === null) {
+        /* if the item is only on its way to the store, the next draw gives it a place */
+        delete PLQ.echo[x[0]];
+        delete S.tmpPos[x[0]];
+        return false;
+      }
       var key = 'layout/' + x[0],
         own = OWNW[key],
         there = got[paths[i]] || recNow('layout', x[0]) || TURN.tail[key] || (own && own.at >= t0);

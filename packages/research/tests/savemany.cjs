@@ -130,9 +130,25 @@ const fs = require('fs');
   await p.evaluate(() => {
     __store.layout = { t1_i1: { topic: 't1', item: 'i1', container: 'main', x: 777, y: 7, by: 'you', rev: 2 } };
   });
-  await p.goto('file://' + OUT + '/index.html#board');
+  await p.goto('file://' + OUT + '/index.html#map');
   await settle(p);
   console.log('a place moved by hand elsewhere stays:', await p.evaluate(() => __store.layout.t1_i1.x));
+  // an item and its place are deleted together, and this page hears of the place first
+  await p.evaluate(() => {
+    __store.items.i9 = { topic: 't1', kind: 'term', name: 'Short-lived', status: 'not checked' };
+    __store.layout.t1_i9 = { topic: 't1', item: 'i9', container: 'main', x: 300, y: 300, by: 'you', rev: 1 };
+    ['layout', 'items'].forEach(__emit);
+  });
+  await settle(p);
+  await p.evaluate(() => {
+    delete __store.items.i9;
+    delete __store.layout.t1_i9;
+    __emit('layout');
+  });
+  await settle(p);
+  console.log('a deleted item gets no new place:', await p.evaluate(() => !__store.layout.t1_i9));
+  await p.evaluate(() => __emit('items'));
+  await settle(p);
   // settings changed on another device stay when one is changed here
   await p.evaluate(() => {
     __store['data/users/u1'].settings = { theme: 'dark', spacing: 'wide', updatedAt: 5 };
