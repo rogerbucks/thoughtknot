@@ -11,6 +11,11 @@ import UniformTypeIdentifiers
 enum RestoreStage {
     /// The plan of the file named `file`, waiting for the person.
     case offered(ImportOffer, file: String)
+    /// The app shows the sample and the device has no workspace yet. The plan is what starting one from this
+    /// file would restore. `text` is the file's text, kept so that what is written is what was planned.
+    case offeredStart(ImportOffer, file: String, text: String)
+    /// The person's own workspace was started. The text says how much it holds.
+    case started(String)
     /// The restore was written. The text says how much.
     case done(String)
     /// Nothing was written. The text says why.
@@ -35,7 +40,13 @@ extension StoreBridge {
             guard size <= backupLimit else { throw Refusal(.schema, "That file is too big to be a backup.") }
             let text = try String(contentsOf: url, encoding: .utf8)
             let now = (Date().timeIntervalSince1970 * 1000).rounded()
-            restore = .offered(try host.offer(importOf: text, now: now), file: url.lastPathComponent)
+            if starts != nil {
+                // the sample is never restored over: the person's own data starts a workspace of its own
+                let first = try Workspace.firstOffer(of: text, now: now)
+                restore = .offeredStart(first.offer, file: url.lastPathComponent, text: text)
+            } else {
+                restore = .offered(try host.offer(importOf: text, now: now), file: url.lastPathComponent)
+            }
         } catch {
             restore = .failed(words(for: error))
         }
@@ -43,6 +54,10 @@ extension StoreBridge {
 
     /// The person pressed Restore on the app's own sheet. Every record of the plan is written, or none.
     func restorePressed() {
+        if case .offeredStart(_, _, let text)? = restore {
+            startPressed(text)
+            return
+        }
         guard case .offered(let offer, _)? = restore else { return }
         do {
             let done = try host.write(restore: offer)
@@ -52,6 +67,22 @@ extension StoreBridge {
             }
             let n = done.result.paths.count
             restore = .done(n == 1 ? "1 record was restored." : "\(n) records were restored.")
+        } catch {
+            restore = .failed(words(for: error))
+        }
+    }
+
+    /// The person pressed Start on the app's own sheet. The workspace is made whole from the file, or not at all.
+    /// The window goes on showing the sample: the workspace opens the next time the app starts.
+    private func startPressed(_ text: String) {
+        guard let folder = starts else { return }
+        do {
+            let now = (Date().timeIntervalSince1970 * 1000).rounded()
+            let n = try Workspace.start(from: text, name: startName, inFolder: folder, now: now).paths.count
+            starts = nil
+            let count = n == 1 ? "1 record is" : "\(n) records are"
+            restore = .started(
+                "\(count) in your own workspace on this device. Quit the app and open it again to work there.")
         } catch {
             restore = .failed(words(for: error))
         }
@@ -81,6 +112,26 @@ struct RestoreSheet: View {
                     Button("Cancel", role: .cancel, action: close)
                     Spacer()
                     Button("Restore", action: restore).disabled(offer.nothingToRestore)
+                }
+            case .offeredStart(let offer, let file, _):
+                Text("Start your own workspace from this backup?").font(.headline)
+                Text(file).font(.caption).foregroundColor(.secondary)
+                if !offer.createdAt.isEmpty {
+                    Text("Made \(offer.createdAt)").font(.caption).foregroundColor(.secondary)
+                }
+                Text("Your workspace is kept on this device, apart from the sample. The sample stays as it is.")
+                ForEach(offer.lines, id: \.self) { Text($0) }
+                HStack {
+                    Button("Cancel", role: .cancel, action: close)
+                    Spacer()
+                    Button("Start and Restore", action: restore).disabled(offer.nothingToRestore)
+                }
+            case .started(let text):
+                Text("Your workspace is ready").font(.headline)
+                Text(text)
+                HStack {
+                    Spacer()
+                    Button("Close", action: close)
                 }
             case .done(let text):
                 Text("Restored").font(.headline)

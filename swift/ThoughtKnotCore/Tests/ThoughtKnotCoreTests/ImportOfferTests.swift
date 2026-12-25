@@ -308,7 +308,26 @@ final class ImportOfferTests: XCTestCase {
         let offer = try h.offer(importOf: text, now: 5000)
         XCTAssertEqual(offer.history.left, ["versions"])
         XCTAssertEqual(offer.history.rows.map(\.id), ["b1.items~i5"])
-        XCTAssertTrue(offer.lines.contains { $0.contains("could not be read") }, "\(offer.lines)")
+        // the list that failed is named, and the line never speaks for the list that was read
+        XCTAssertEqual(
+            offer.lines,
+            [
+                "1 deleted record will go back to the recycle bin.",
+                "The earlier versions here could not be read, so none of the file's earlier versions is added.",
+            ])
+        // a row of the list that was read and is left out is still counted
+        let now = 40 * 86_400_000.0
+        let old = gone("i6", "Too old", at: now - 31 * 86_400_000.0)
+        let more = try fileText(
+            [],
+            more: [
+                "bin": .array([gone("i5", "Deleted", at: now - 1000), old]),
+                "versions": .array([earlier("i1", "Older", rev: 4)]),
+            ])
+        XCTAssertEqual(
+            try h.offer(importOf: more, now: now).lines.last,
+            "1 of the file's deleted records and earlier versions is not added: already here, too old, without a "
+                + "record, shared, or refused by the checks.")
     }
 
     func testListenersOfTheBinAndTheHistoryHearOfARestore() throws {
