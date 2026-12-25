@@ -40,9 +40,9 @@ extension StoreBridge {
             guard size <= backupLimit else { throw Refusal(.schema, "That file is too big to be a backup.") }
             let text = try String(contentsOf: url, encoding: .utf8)
             let now = (Date().timeIntervalSince1970 * 1000).rounded()
-            if starts != nil {
+            if let folder = starts {
                 // the sample is never restored over: the person's own data starts a workspace of its own
-                let first = try Workspace.firstOffer(of: text, now: now)
+                let first = try Workspace.offer(of: text, inFolder: folder, now: now)
                 restore = .offeredStart(first.offer, file: url.lastPathComponent, text: text)
             } else {
                 restore = .offered(try host.offer(importOf: text, now: now), file: url.lastPathComponent)
@@ -79,7 +79,8 @@ extension StoreBridge {
         do {
             let now = (Date().timeIntervalSince1970 * 1000).rounded()
             let n = try Workspace.start(from: text, name: startName, inFolder: folder, now: now).paths.count
-            starts = nil
+            // `starts` stays: this window shows the sample until the app is opened again, and a second file
+            // is then answered by the workspace's own refusal, never measured against the sample's person
             let count = n == 1 ? "1 record is" : "\(n) records are"
             restore = .started(
                 "\(count) in your own workspace on this device. Quit the app and open it again to work there.")

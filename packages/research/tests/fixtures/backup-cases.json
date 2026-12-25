@@ -21,6 +21,18 @@
     "feeds",
     "provenance"
   ],
+  "later": [
+    "placements",
+    "sections",
+    "livelists",
+    "recipes",
+    "layouts",
+    "templates",
+    "captures",
+    "highlights",
+    "copies",
+    "missions"
+  ],
   "cases": [
     {
       "name": "a backup with two collections is read",
@@ -6304,6 +6316,469 @@
           "bad": 0,
           "left": [],
           "rows": []
+        }
+      }
+    },
+    {
+      "name": "a record of each collection a later part of the page adds is read",
+      "call": "read",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "placements": [
+            { "id": "pla1", "home": "p", "data": { "topic": "t1", "name": "Later pla1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "sections": [
+            { "id": "sec1", "home": "p", "data": { "topic": "t1", "name": "Later sec1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "livelists": [
+            { "id": "liv1", "home": "p", "data": { "topic": "t1", "name": "Later liv1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "recipes": [
+            { "id": "rec1", "home": "p", "data": { "topic": "t1", "name": "Later rec1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "layouts": [
+            { "id": "lay1", "home": "p", "data": { "topic": "t1", "name": "Later lay1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "templates": [
+            { "id": "tem1", "home": "p", "data": { "topic": "t1", "name": "Later tem1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "captures": [
+            { "id": "cap1", "home": "p", "data": { "topic": "t1", "name": "Later cap1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "highlights": [
+            { "id": "hig1", "home": "p", "data": { "topic": "t1", "name": "Later hig1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "copies": [
+            { "id": "cop1", "home": "p", "data": { "topic": "t1", "name": "Later cop1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "missions": [
+            { "id": "mis1", "home": "p", "data": { "topic": "t1", "name": "Later mis1", "rev": 2, "updatedAt": 500 } }
+          ]
+        }
+      },
+      "expected": {
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "user": "u1",
+        "bad": 0,
+        "rows": {
+          "placements": ["p:pla1"],
+          "sections": ["p:sec1"],
+          "livelists": ["p:liv1"],
+          "recipes": ["p:rec1"],
+          "layouts": ["p:lay1"],
+          "templates": ["p:tem1"],
+          "captures": ["p:cap1"],
+          "highlights": ["p:hig1"],
+          "copies": ["p:cop1"],
+          "missions": ["p:mis1"]
+        }
+      }
+    },
+    {
+      "name": "a record of each collection a later part of the page adds is added",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "placements": [
+            { "id": "pla1", "home": "p", "data": { "topic": "t1", "name": "Later pla1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "sections": [
+            { "id": "sec1", "home": "p", "data": { "topic": "t1", "name": "Later sec1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "livelists": [
+            { "id": "liv1", "home": "p", "data": { "topic": "t1", "name": "Later liv1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "recipes": [
+            { "id": "rec1", "home": "p", "data": { "topic": "t1", "name": "Later rec1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "layouts": [
+            { "id": "lay1", "home": "p", "data": { "topic": "t1", "name": "Later lay1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "templates": [
+            { "id": "tem1", "home": "p", "data": { "topic": "t1", "name": "Later tem1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "captures": [
+            { "id": "cap1", "home": "p", "data": { "topic": "t1", "name": "Later cap1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "highlights": [
+            { "id": "hig1", "home": "p", "data": { "topic": "t1", "name": "Later hig1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "copies": [
+            { "id": "cop1", "home": "p", "data": { "topic": "t1", "name": "Later cop1", "rev": 2, "updatedAt": 500 } }
+          ],
+          "missions": [
+            { "id": "mis1", "home": "p", "data": { "topic": "t1", "name": "Later mis1", "rev": 2, "updatedAt": 500 } }
+          ]
+        }
+      },
+      "expected": {
+        "add": 10,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "placements",
+            "home": "p",
+            "id": "pla1",
+            "data": { "topic": "t1", "name": "Later pla1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "sections",
+            "home": "p",
+            "id": "sec1",
+            "data": { "topic": "t1", "name": "Later sec1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "livelists",
+            "home": "p",
+            "id": "liv1",
+            "data": { "topic": "t1", "name": "Later liv1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "recipes",
+            "home": "p",
+            "id": "rec1",
+            "data": { "topic": "t1", "name": "Later rec1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "layouts",
+            "home": "p",
+            "id": "lay1",
+            "data": { "topic": "t1", "name": "Later lay1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "templates",
+            "home": "p",
+            "id": "tem1",
+            "data": { "topic": "t1", "name": "Later tem1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "captures",
+            "home": "p",
+            "id": "cap1",
+            "data": { "topic": "t1", "name": "Later cap1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "highlights",
+            "home": "p",
+            "id": "hig1",
+            "data": { "topic": "t1", "name": "Later hig1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "copies",
+            "home": "p",
+            "id": "cop1",
+            "data": { "topic": "t1", "name": "Later cop1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          },
+          {
+            "collection": "missions",
+            "home": "p",
+            "id": "mis1",
+            "data": { "topic": "t1", "name": "Later mis1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "a placement the store holds unchanged is left alone, and a changed recipe is replaced",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "placements": [
+            {
+              "id": "pl1",
+              "home": "p",
+              "data": { "topic": "t1", "name": "Later pl1", "rev": 2, "updatedAt": 500, "page": "pg1", "note": "i1" }
+            }
+          ],
+          "recipes": [
+            {
+              "id": "rc1",
+              "home": "p",
+              "data": { "topic": "t1", "name": "Later rc1", "rev": 2, "updatedAt": 500, "steps": ["a", "b"] }
+            }
+          ]
+        }
+      },
+      "stored": [
+        {
+          "collection": "placements",
+          "home": "p",
+          "id": "pl1",
+          "data": { "topic": "t1", "name": "Later pl1", "rev": 7, "updatedAt": 900, "page": "pg1", "note": "i1" }
+        },
+        {
+          "collection": "recipes",
+          "home": "p",
+          "id": "rc1",
+          "data": { "topic": "t1", "name": "Later rc1", "rev": 4, "updatedAt": 900, "steps": ["a"] }
+        }
+      ],
+      "expected": {
+        "add": 0,
+        "change": 1,
+        "same": 1,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "recipes",
+            "home": "p",
+            "id": "rc1",
+            "data": {
+              "topic": "t1",
+              "name": "Later rc1",
+              "rev": 5,
+              "updatedAt": 1000,
+              "steps": ["a", "b"],
+              "restoredAt": 1000
+            },
+            "replaces": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "a placement that belongs to no workspace is left out and counted",
+      "call": "plan",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "placements": [
+            { "id": "pl1", "home": "p", "data": { "name": "Loose", "rev": 1 } },
+            { "id": "pl2", "home": "p", "data": { "topic": "t1", "name": "Later pl2", "rev": 2, "updatedAt": 500 } }
+          ]
+        }
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 1,
+        "steps": [
+          {
+            "collection": "placements",
+            "home": "p",
+            "id": "pl2",
+            "data": { "topic": "t1", "name": "Later pl2", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "copies of a placement and of a recipe in the bin and the versions are read",
+      "call": "history",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {},
+        "bin": [
+          {
+            "id": "b1.placements~pl1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Later pl1",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "placements",
+              "rid": "pl1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": { "topic": "t1", "name": "Later pl1", "rev": 2, "updatedAt": 500 }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "recipes~rc1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "recipes~rc1",
+              "c": "recipes",
+              "rid": "rc1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": { "topic": "t1", "name": "Later rc1", "rev": 2, "updatedAt": 500 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "bin": [
+          {
+            "id": "b1.placements~pl1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Later pl1",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "placements",
+              "rid": "pl1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": { "topic": "t1", "name": "Later pl1", "rev": 2, "updatedAt": 500 }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "recipes~rc1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "recipes~rc1",
+              "c": "recipes",
+              "rid": "rc1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": { "topic": "t1", "name": "Later rc1", "rev": 2, "updatedAt": 500 }
+            }
+          }
+        ],
+        "bad": 0
+      }
+    },
+    {
+      "name": "a restore brings back a recipe with its earlier version, and a deleted placement goes to the bin",
+      "call": "restore",
+      "file": {
+        "format": "thoughtknot-backup",
+        "version": 1,
+        "user": "u1",
+        "createdAt": "2026-01-05T02:00:00.000Z",
+        "collections": {
+          "recipes": [
+            { "id": "rc1", "home": "p", "data": { "topic": "t1", "name": "Later rc1", "rev": 2, "updatedAt": 500 } }
+          ]
+        },
+        "bin": [
+          {
+            "id": "b1.placements~pl1",
+            "home": "p",
+            "data": {
+              "inBin": true,
+              "batch": "b1",
+              "label": "Later pl1",
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "c": "placements",
+              "rid": "pl1",
+              "home": "p",
+              "topic": "t1",
+              "topicName": "Sample",
+              "data": { "topic": "t1", "name": "Later pl1", "rev": 2, "updatedAt": 500 }
+            }
+          }
+        ],
+        "versions": [
+          {
+            "id": "recipes~rc1~3",
+            "home": "p",
+            "data": {
+              "ver": true,
+              "key": "recipes~rc1",
+              "c": "recipes",
+              "rid": "rc1",
+              "topic": "t1",
+              "rev": 3,
+              "at": 900,
+              "by": "u1",
+              "src": "you",
+              "act": "change",
+              "fields": ["name"],
+              "data": { "topic": "t1", "name": "Earlier rc1", "rev": 1, "updatedAt": 400 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "add": 1,
+        "change": 0,
+        "same": 0,
+        "bad": 0,
+        "steps": [
+          {
+            "collection": "recipes",
+            "home": "p",
+            "id": "rc1",
+            "data": { "topic": "t1", "name": "Later rc1", "rev": 3, "updatedAt": 1000, "restoredAt": 1000 },
+            "replaces": false
+          }
+        ],
+        "history": {
+          "bin": 1,
+          "versions": 0,
+          "bad": 0,
+          "left": [],
+          "rows": [
+            {
+              "set": "bin",
+              "home": "p",
+              "id": "b1.placements~pl1",
+              "data": {
+                "inBin": true,
+                "batch": "b1",
+                "label": "Later pl1",
+                "at": 900,
+                "by": "u1",
+                "src": "you",
+                "c": "placements",
+                "rid": "pl1",
+                "home": "p",
+                "topic": "t1",
+                "topicName": "Sample",
+                "data": { "topic": "t1", "name": "Later pl1", "rev": 2, "updatedAt": 500 }
+              }
+            }
+          ]
         }
       }
     }

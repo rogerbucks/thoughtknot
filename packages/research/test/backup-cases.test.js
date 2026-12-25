@@ -3,7 +3,7 @@
 // cannot drift apart unseen. Spec section 81: test_research_app_backup_cases proves research_app_backup_cases.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const file = JSON.parse(read('../tests/fixtures/backup-cases.json'));
@@ -12,6 +12,14 @@ const line = (path, start) =>
     .split('\n')
     .find((l) => l.startsWith(start));
 
+/** The collections later modules add to the page's list, each as the module's own statement, in the order the page
+ * loads them. The page's list is whole only with them: a backup file holds their records too. */
+const laterLines = readdirSync(new URL('../src/js/', import.meta.url))
+  .filter((name) => name.endsWith('.js'))
+  .sort()
+  .flatMap((name) => read(`../src/js/${name}`).match(/^COLL\.\w+ ?= ?'\w+';/gm) || []);
+const later = laterLines.join('');
+
 /** The page's own reader and planner, lifted out of its modules. Nothing here is a copy of them. The recycle bin and
  * earlier versions of a file are left to a later step, so their two readers stand empty here. */
 const page = (env) =>
@@ -19,7 +27,7 @@ const page = (env) =>
     'env',
     `var window={},S=env.S,SH=env.SH,render=function(){},toast=function(){},now=function(){return env.now};
      var bkhParse=function(b,out){return out},bkhPlan=function(){return {bad:0,rows:[],left:[]}};
-     ${line('../src/js/02-state.js', 'var COLL=')}
+     ${line('../src/js/02-state.js', 'var COLL=')}${later}
      ${line('../src/js/33-sharing.js', 'var KEYOF=')}
      ${line('../src/js/33-sharing.js', 'function pPath')}
      ${line('../src/js/33-sharing.js', 'function sPath')}
@@ -41,7 +49,7 @@ const history = (env) =>
   new Function(
     'env',
     `var now=function(){return env.now};
-     ${line('../src/js/02-state.js', 'var COLL=')}
+     ${line('../src/js/02-state.js', 'var COLL=')}${later}
      ${line('../src/js/33-sharing.js', 'var KEYOF=')}
      ${line('../src/js/85-backup.js', 'function bkId')}
      ${line('../src/js/72a-bin.js', 'var BIN=')}
@@ -64,7 +72,7 @@ const restoring = (env) =>
   new Function(
     'env',
     `var window={},S=env.S,SH=env.SH,render=function(){},toast=function(){},now=function(){return env.now};
-     ${line('../src/js/02-state.js', 'var COLL=')}
+     ${line('../src/js/02-state.js', 'var COLL=')}${later}
      ${line('../src/js/33-sharing.js', 'var KEYOF=')}
      ${line('../src/js/33-sharing.js', 'function pPath')}
      ${line('../src/js/33-sharing.js', 'function sPath')}
@@ -209,8 +217,10 @@ describe('a backup file, as the shared cases write it', () => {
     assert.deepEqual(wrong('restore'), []);
   });
 
+  // test_research_app_restore_every_kind proves research_app_restore_every_kind.
   test('the backup cases name the collections the page keeps', () => {
-    assert.deepEqual(file.collections, Object.values(page({ S: {}, SH: {}, now: 0 }).COLL));
+    assert.equal(laterLines.length, file.later.length, 'a module adds a collection the cases do not name');
+    assert.deepEqual([...file.collections, ...file.later], Object.values(page({ S: {}, SH: {}, now: 0 }).COLL));
   });
 
   // test_research_app_import_write proves research_app_import_write. The Swift core writes a plan into its store

@@ -79,7 +79,7 @@ public func readBackup(_ text: String) throws -> BackupFile {
     switch held {
     case .object(let o):
         for (name, rows) in o {
-            guard workspaceCollections.contains(name), case .array(let list) = rows else {
+            guard restoredCollections.contains(name), case .array(let list) = rows else {
                 bad += count(rows)
                 continue
             }
