@@ -54,6 +54,13 @@ private func today() -> String {
 private func words(for error: Error) -> String {
     if let refusal = error as? Refusal { return refusal.message }
     if let failure = error as? StoreFailure { return "The store on this device failed. \(failure.what)" }
+    if let locked = error as? StoreLocked {
+        switch locked.why {
+        case .noKey:
+            return "That backup is encrypted, and this device holds no key. It opens where your data is encrypted."
+        case .otherKey: return "That backup is encrypted with another key than the one this device holds."
+        }
+    }
     return "That file could not be read. \(error.localizedDescription)"
 }
 
@@ -65,8 +72,9 @@ extension StoreBridge {
         do {
             // the size is checked before the file is read into memory
             let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-            guard size <= backupLimit else { throw Refusal(.schema, "That file is too big to be a backup.") }
-            let text = try String(contentsOf: url, encoding: .utf8)
+            // an encrypted backup is about a third longer than what it holds; its own size is checked once open
+            guard size <= backupLimit * 2 else { throw Refusal(.schema, "That file is too big to be a backup.") }
+            let text = try openBackup(try String(contentsOf: url, encoding: .utf8), cipher: cipher)
             let now = (Date().timeIntervalSince1970 * 1000).rounded()
             if let folder = starts {
                 // the sample is never restored over: the person's own data starts a workspace of its own
@@ -106,7 +114,8 @@ extension StoreBridge {
         guard let folder = starts else { return }
         do {
             let now = (Date().timeIntervalSince1970 * 1000).rounded()
-            let n = try Workspace.start(from: text, name: startName, inFolder: folder, now: now).paths.count
+            let n = try Workspace.start(from: text, name: startName, inFolder: folder, now: now, cipher: cipher)
+                .paths.count
             // `starts` stays: this window shows the sample until the app is opened again, and a second file
             // is then answered by the workspace's own refusal, never measured against the sample's person
             let count = n == 1 ? "1 record is" : "\(n) records are"
@@ -123,7 +132,9 @@ extension StoreBridge {
         do {
             let stamp = ISO8601DateFormatter()
             stamp.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            backupMade = try host.backup(createdAt: stamp.string(from: Date()))
+            let made = try host.backup(createdAt: stamp.string(from: Date()))
+            // where the store is encrypted, what leaves it is too
+            backupMade = try cipher.map { try made.sealed(for: host.personId, with: $0) } ?? made
         } catch {
             restore = .notSaved(words(for: error))
         }

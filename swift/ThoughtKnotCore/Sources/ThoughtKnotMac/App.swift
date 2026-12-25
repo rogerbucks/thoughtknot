@@ -108,7 +108,10 @@ struct ThoughtKnotMacApp: App {
 
     var body: some Scene {
         WindowGroup(Self.title) {
-            if case .failure(let why) = Self.opened {
+            if case .failure(let why) = Self.opened, let locked = why as? StoreLocked {
+                // the app's own screen: the sample is never shown in place of a workspace that is locked
+                UnlockView(why: locked)
+            } else if case .failure(let why) = Self.opened {
                 Text("The store file could not be opened. \(String(describing: why))").padding()
             } else if let files, let bridge, let claude {
                 ConfirmingPage(
@@ -127,6 +130,8 @@ struct ThoughtKnotMacApp: App {
             CommandGroup(after: .importExport) {
                 Button("Restore from a Backup File…") { bridge?.pickingBackup = true }.disabled(bridge == nil)
                 Button("Save a Backup File…") { bridge?.saveBackup() }.disabled(bridge == nil)
+                Divider()
+                Button("Encrypt My Data…") { bridge?.sealPressed() }.disabled(bridge == nil)
             }
             #if canImport(Sparkle)
             CommandGroup(after: .appInfo) {

@@ -27,6 +27,7 @@ import {
   UPDATE_KEY,
   assemble,
   infoPlist,
+  MICROPHONE_WHY,
 } from '../scripts/native-mac-app.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -119,6 +120,9 @@ describe('the Mac app of the research app', () => {
     assert.equal(pairs.CFBundleShortVersionString, '1.2.3');
     assert.equal(pairs.CFBundlePackageType, 'APPL');
     assert.equal(pairs.CFBundleIconFile, 'icon');
+    // the app says why it wants the microphone: without the line macOS gives it none
+    assert.equal(pairs.NSMicrophoneUsageDescription, MICROPHONE_WHY);
+    assert.match(MICROPHONE_WHY, /only while you record/);
     assert.equal(
       (plist.match(/<key>/g) || []).length,
       (plist.match(/<string>|<true\/>|<\/key>\s*<dict>/g) || []).length,
@@ -162,8 +166,8 @@ describe('the Mac app of the research app', () => {
   test('an app opens the workspace before the sample, and a backup on the sample starts a workspace', () => {
     const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
     const open = shell.slice(shell.indexOf('public static func open()'));
-    assert.ok(open.indexOf('Workspace.open(inFolder: own)') > 0);
-    assert.ok(open.indexOf('Workspace.open(inFolder: own)') < open.indexOf('SQLiteStore.sample('));
+    assert.ok(open.indexOf('Workspace.open(inFolder: own,') > 0);
+    assert.ok(open.indexOf('Workspace.open(inFolder: own,') < open.indexOf('SQLiteStore.sample('));
     assert.match(open, /Opened\(host: host, sample: true, starts: own\)/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // on the sample the file is planned as a new workspace, and the sample's own store is not offered a restore
@@ -173,7 +177,10 @@ describe('the Mac app of the research app', () => {
     );
     // a second file after the start is answered by the workspace, never measured against the sample's person
     assert.doesNotMatch(sheet, /starts = nil/);
-    assert.match(sheet, /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now\)/);
+    assert.match(
+      sheet,
+      /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now, cipher: cipher\)/,
+    );
     // both apps open their store the one way
     const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
     assert.match(mac, /if args\.count < 3 \{ return try OwnStore\.open\(\) \}/);
@@ -220,7 +227,7 @@ describe('the Mac app of the research app', () => {
     assert.match(mac, /Button\("Save a Backup File…"\) \{ bridge\?\.saveBackup\(\) \}/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // the shell only asks the core for the file and shows what the core says it holds
-    assert.match(sheet, /backupMade = try host\.backup\(createdAt: /);
+    assert.match(sheet, /let made = try host\.backup\(createdAt: /);
     assert.match(sheet, /case \.success: bridge\.restore = \.saved\(made\?\.line \?\? ""\)/);
     // the page has no message that makes a backup
     assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /saveBackup|backupMade/);
@@ -268,5 +275,75 @@ describe('the Mac app of the research app', () => {
     const pkg = read('../swift/ThoughtKnotCore/Package.swift');
     assert.match(pkg, /\.package\(url: "https:\/\/github\.com\/sparkle-project\/Sparkle", exact: "2\.11\.1"\)/);
     assert.match(pkg, /\.product\(name: "Sparkle", package: "Sparkle", condition: \.when\(platforms: \[\.macOS\]\)\)/);
+  });
+
+  // test_research_app_sealed_store proves research_app_sealed_store.
+  test('the Mac app encrypts from its own File menu, keeps the key in the Keychain and asks for it when locked', () => {
+    const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
+    assert.match(mac, /Button\("Encrypt My Data…"\) \{ bridge\?\.sealPressed\(\) \}/);
+    // a locked workspace gets the app's own screen, never the sample
+    assert.match(mac, /let locked = why as\? StoreLocked \{\s+\/\/[^\n]*\n\s+UnlockView\(why: locked\)/);
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Sealing.swift');
+    // the key is kept only once the person typed the end of the recovery key back
+    assert.match(shell, /Button\("Encrypt"\) \{ keep\(key\) \}\.disabled\(!same\(typed, lastGroup\(of: text\)\)\)/);
+    assert.match(shell, /kSecClass as String: kSecClassGenericPassword/);
+    // a recovery key is kept at unlock only when it is the one the workspace is sealed with
+    assert.match(shell, /guard try AESCipher\(key: key\)\.keyId == sealedBy else \{/);
+    // no key is written to a file, a log or the page
+    assert.doesNotMatch(shell, /print\(|NSLog|write\(to|send\(/);
+    assert.doesNotMatch(read('../packages/research/native/store-bridge.js'), /sealPressed|recovery|DeviceKey/i);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /Workspace\.open\(inFolder: own, cipher: cipher, build: build\)/);
+    const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
+    assert.match(
+      sheet,
+      /backupMade = try cipher\.map \{ try made\.sealed\(for: host\.personId, with: \$0\) \} \?\? made/,
+    );
+    assert.match(sheet, /let text = try openBackup\(try String\(contentsOf: url, encoding: \.utf8\), cipher: cipher\)/);
+    const core = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotCore/Sealing.swift');
+    // the cipher is the platform's own
+    assert.match(core, /AES\.GCM\.seal\(plain, using: key, authenticating: Data\(place\.utf8\)\)/);
+    assert.doesNotMatch(read('../swift/ThoughtKnotCore/Package.swift'), /swift-crypto|CryptoSwift/);
+  });
+
+  // test_research_app_native_files proves research_app_native_files.
+  test("the app shows its own panels for the page's files and gives the microphone to its own page alone", () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Files.swift');
+    // the person says where a file goes: the page names a file and the panel does the rest
+    assert.match(shell, /let panel = NSSavePanel\(\)\s+panel\.nameFieldStringValue = save\.name/);
+    assert.match(shell, /saved = \(try\? save\.data\.write\(to: url, options: \.atomic\)\) != nil/);
+    assert.match(shell, /runOpenPanelWith parameters: WKOpenPanelParameters/);
+    // only the app's own page, in its own frame, and only the microphone
+    assert.match(shell, /let own = frame\.isMainFrame && origin\.`protocol` == "file" && type == \.microphone/);
+    assert.match(shell, /return own && microphoneState\(\) != "unavailable" \? \.grant : \.deny/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /view\.uiDelegate = bridge/);
+    assert.match(page, /takeFiles\(\)/);
+    // the page cannot say where a file goes, and no message of its own answers the panel
+    const bridge = read('../packages/research/native/store-bridge.js');
+    assert.match(bridge, /ask\('save', \{ name: String\(o\.filename \|\| 'file'\), data: b64\(bytes\) \}\)/);
+  });
+
+  // test_research_app_kept_files proves research_app_kept_files.
+  test('the app shows a kept file to its page sandboxed, and its window shows no page but its own', () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Files.swift');
+    assert.match(shell, /url\.host == "f", let file = host\.file\(id: String\(url\.path\.dropFirst\(\)\)\)/);
+    assert.match(
+      shell,
+      /"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'"/,
+    );
+    // a link to the web opens in the browser, and the frame the bridge answers stays the app's own page
+    assert.match(shell, /url\.standardizedFileURL\.path\.hasPrefix\(folder\.standardizedFileURL\.path\)/);
+    assert.match(
+      shell,
+      /NSWorkspace\.shared\.open\(url\)\s+#else\s+UIApplication\.shared\.open\(url\)\s+#endif\s+\}\s+return \.cancel/,
+    );
+    assert.match(shell, /return url\.isFileURL \? \.cancel : \.allow/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /setURLSchemeHandler\(FileServer\(host: bridge\.host\), forURLScheme: FileServer\.scheme\)/);
+    assert.match(page, /view\.navigationDelegate = bridge/);
+    assert.match(page, /if let shown = message\.webView\?\.url, !shown\.isFileURL \{ return \}/);
+    // the bridge script still runs in the page's own frame alone
+    assert.match(page, /injectionTime: \.atDocumentStart, forMainFrameOnly: true/);
   });
 });

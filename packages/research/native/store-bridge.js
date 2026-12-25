@@ -289,6 +289,70 @@
       });
     },
   };
+  /* a file's bytes as base64 text: what crosses the bridge is JSON */
+  function b64(bytes) {
+    var s = '',
+      step = 0x8000;
+    for (var i = 0; i < bytes.length; i += step) s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+    return btoa(s);
+  }
+  function bytesOf(data) {
+    if (typeof data === 'string') return Promise.resolve(new TextEncoder().encode(data));
+    if (data && typeof data.arrayBuffer === 'function')
+      return data.arrayBuffer().then(function (b) {
+        return new Uint8Array(b);
+      });
+    if (data instanceof ArrayBuffer) return Promise.resolve(new Uint8Array(data));
+    if (data && data.buffer instanceof ArrayBuffer)
+      return Promise.resolve(new Uint8Array(data.buffer, data.byteOffset || 0, data.byteLength));
+    return Promise.reject(refusal('invalid_argument', 'That is not a file.'));
+  }
+  /* files the page hands to the person. The app shows its own panel, and the person says where the file goes. */
+  var downloads = {
+    save: function (o) {
+      o = o || {};
+      return bytesOf(o.data).then(function (bytes) {
+        return ask('save', { name: String(o.filename || 'file'), data: b64(bytes) }).then(function (m) {
+          return { status: String(m.status) };
+        });
+      });
+    },
+  };
+  /* a new id for a kept file: 20 letters and digits the page cannot guess */
+  function fileId() {
+    var a = new Uint8Array(20),
+      s = 'f';
+    crypto.getRandomValues(a);
+    for (var i = 0; i < a.length; i++) s += 'abcdefghijklmnopqrstuvwxyz0123456789'[a[i] % 36];
+    return s;
+  }
+  /* pictures and files the page keeps. The app keeps each in its store, and shows it again at tkfile://f/<id>. */
+  var assets = {
+    upload: function (file) {
+      var id = fileId();
+      return bytesOf(file)
+        .then(function (bytes) {
+          return ask('upload', {
+            file: id,
+            name: String((file && file.name) || '').slice(0, 200),
+            type: String((file && file.type) || '').toLowerCase(),
+            data: b64(bytes),
+          });
+        })
+        .then(function (m) {
+          return { id: id, url: 'tkfile://f/' + id, sizeBytes: Number(m.bytes) };
+        });
+    },
+  };
+  /* what the app may use of the device. Only the microphone is asked about. */
+  var permissions = {
+    state: function (name) {
+      if (name !== 'microphone') return Promise.resolve('unavailable');
+      return ask('mic', {}).then(function (m) {
+        return String(m.state);
+      });
+    },
+  };
   window.__tkNative = {
     version: VERSION,
     /* the native app calls this with each answer and each change. Anything it cannot place is dropped. */
@@ -320,7 +384,7 @@
   };
   /* what the page asks the runtime for. The store and the person are here, and Claude where the app can
    ask it. The page already copes when the rest is missing, as it does in a plain browser. */
-  var parts = { db: db, user: user, models: models };
+  var parts = { db: db, user: user, models: models, downloads: downloads, permissions: permissions, assets: assets };
   window.claude = {
     use: function (name) {
       if (name === 'sample' && out()) return findClaude();

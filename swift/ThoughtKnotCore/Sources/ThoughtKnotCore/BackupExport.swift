@@ -10,13 +10,32 @@ public struct BackupExport: Equatable, Sendable {
     public let records: Int
     public let binRows: Int
     public let versionRows: Int
+    /// True when the text is sealed with the device's key, and so opens only where that key is.
+    public private(set) var isSealed = false
+    /// How many pictures and files the store keeps that are not in this file.
+    public fileprivate(set) var filesLeftOut = 0
 
     /// What was saved, in words for the person.
     public var line: String {
         let r = records == 1 ? "1 record" : "\(records) records"
         let b = binRows == 1 ? "1 deleted record" : "\(binRows) deleted records"
         let v = versionRows == 1 ? "1 earlier version" : "\(versionRows) earlier versions"
-        return "The backup holds \(r), \(b) and \(v)."
+        var whole = "The backup holds \(r), \(b) and \(v)."
+        if filesLeftOut > 0 {
+            let f = filesLeftOut == 1 ? "1 picture or file is" : "\(filesLeftOut) pictures and files are"
+            whole += " \(f) kept on this device only, and not in this file."
+        }
+        return isSealed ? whole + " It is encrypted, and opens only with your key or your recovery key." : whole
+    }
+
+    /// The same backup with its text sealed for the person it belongs to.
+    public func sealed(for user: String, with cipher: RecordCipher) throws -> BackupExport {
+        var out = BackupExport(
+            text: try sealBackup(text, user: user, cipher: cipher), records: records, binRows: binRows,
+            versionRows: versionRows)
+        out.isSealed = true
+        out.filesLeftOut = filesLeftOut
+        return out
     }
 }
 
@@ -57,6 +76,9 @@ extension BridgeHost {
         if text.utf16.count > backupLimit {
             throw Refusal(.schema, "This workspace is too big for one backup file.")
         }
-        return BackupExport(text: text, records: count, binRows: bin.count, versionRows: versions.count)
+        var made = BackupExport(text: text, records: count, binRows: bin.count, versionRows: versions.count)
+        // a picture or file is not in the file yet, and the person is told how many are not
+        made.filesLeftOut = try keptFiles()
+        return made
     }
 }

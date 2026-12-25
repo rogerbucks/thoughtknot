@@ -3631,6 +3631,900 @@
           ]
         }
       ]
+    },
+    {
+      "name": "a file the page hands over waits for the person, and is saved once they say where",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "Notes export.md",
+            "data": "SGVsbG8="
+          },
+          "expect": []
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a file the person does not save is answered as declined",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "references.zip",
+            "data": "UEsDBA=="
+          },
+          "expect": []
+        },
+        {
+          "saved": false,
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "declined"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a second file while one waits is refused, and the first is still answered",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "one.txt",
+            "data": "YQ=="
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "two.txt",
+            "data": "Yg=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "rate_limited"
+              }
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a file's name that names a folder, a drive or a hidden file is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "../outside.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "a/b.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "save",
+            "name": "C:\\x.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "save",
+            "name": "disk:x",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "save",
+            "name": ".hidden",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "save",
+            "name": "",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 6,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 7,
+            "op": "save",
+            "name": "line\nbreak",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 7,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "save",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 9,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a file that is not base64 text is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "a.txt",
+            "data": "not base64!"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "a.txt",
+            "data": "YQ="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "save",
+            "name": "a.txt",
+            "data": "YQ"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 8,
+            "op": "save",
+            "name": "a.txt",
+            "data": 5
+          },
+          "expect": [
+            {
+              "id": 8,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "save",
+            "name": "empty.txt",
+            "data": ""
+          },
+          "expect": []
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 9,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an app that has no microphone to offer says so",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "mic"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "state": "unavailable"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a picture the page hands over is kept under its id, and read back as it was kept",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "upload",
+            "file": "fpicture0001",
+            "name": "Diagram.png",
+            "type": "image/png",
+            "data": "iVBORw0KGgo="
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "bytes": 8
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "get",
+            "path": "data/users/n1/rb/files/fpicture0001"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true,
+              "doc": {
+                "id": "fpicture0001",
+                "data": {
+                  "name": "Diagram.png",
+                  "type": "image/png",
+                  "bytes": 8,
+                  "b64": "iVBORw0KGgo="
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a kept file is never written over by another under the same id",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "upload",
+            "file": "fsameid00001",
+            "name": "One.txt",
+            "type": "text/plain",
+            "data": "b25l"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "bytes": 3
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "upload",
+            "file": "fsameid00001",
+            "name": "Two.txt",
+            "type": "text/plain",
+            "data": "dHdv"
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "already_exists"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/files/fsameid00001"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "fsameid00001",
+                "data": {
+                  "name": "One.txt",
+                  "type": "text/plain",
+                  "bytes": 3,
+                  "b64": "b25l"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a file with no id of its own, or an id that names a place, is not kept",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "upload",
+            "file": "short",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "upload",
+            "file": "../../items/i1",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "upload",
+            "file": "has space 01",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "upload",
+            "file": "dots.in.id.01",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "upload",
+            "file": "tilde~in~id1",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "upload",
+            "file": "",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 6,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 7,
+            "op": "upload",
+            "file": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 7,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "upload",
+            "name": "a.txt",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 9,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a file whose kind or name is not text of the right form is not kept",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "upload",
+            "file": "fkind0000001",
+            "name": "a",
+            "type": "text/html; charset=x",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "upload",
+            "file": "fkind0000002",
+            "name": "a",
+            "type": "IMAGE/PNG",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "upload",
+            "file": "fkind0000003",
+            "name": "a",
+            "type": "png",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "upload",
+            "file": "fkind0000004",
+            "name": "a",
+            "type": "a/b/c",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "upload",
+            "file": "fkind0000005",
+            "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "upload",
+            "file": "fkind0000006",
+            "name": 5,
+            "type": "text/plain",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 6,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 7,
+            "op": "upload",
+            "file": "fkind0000007",
+            "name": "no kind",
+            "type": "",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 7,
+              "ok": true,
+              "bytes": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a file that is not base64 text is not kept",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "upload",
+            "file": "fdata0000001",
+            "name": "a",
+            "type": "text/plain",
+            "data": "not base64!"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "upload",
+            "file": "fdata0000002",
+            "name": "a",
+            "type": "text/plain",
+            "data": "YQ="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "upload",
+            "file": "fdata0000003",
+            "name": "a",
+            "type": "text/plain",
+            "data": 7
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "upload",
+            "file": "fdata0000004",
+            "name": "empty",
+            "type": "text/plain",
+            "data": ""
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": true,
+              "bytes": 0
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "list",
+            "path": "data/users/n1/rb/files"
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": true,
+              "docs": [
+                {
+                  "id": "fdata0000004",
+                  "data": {
+                    "name": "empty",
+                    "type": "text/plain",
+                    "bytes": 0,
+                    "b64": ""
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

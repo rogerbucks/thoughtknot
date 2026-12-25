@@ -139,7 +139,18 @@ jobs:
           sign "$updater/Versions/B/Autoupdate"
           sign "$updater/Versions/B/Updater.app"
           sign "$updater"
-          sign ThoughtKnot.app
+          # the app records sound for a note. A hardened app is given the microphone only when it asks for it here
+          cat > "$RUNNER_TEMP/app.entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>com.apple.security.device.audio-input</key>
+            <true/>
+          </dict>
+          </plist>
+          PLIST
+          sign --entitlements "$RUNNER_TEMP/app.entitlements" ThoughtKnot.app
           codesign --verify --deep --strict --verbose=2 ThoughtKnot.app
           ditto -c -k --sequesterRsrc --keepParent ThoughtKnot.app notarise.zip
       - name: Have Apple notarise it

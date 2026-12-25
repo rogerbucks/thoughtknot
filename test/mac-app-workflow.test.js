@@ -56,7 +56,7 @@ describe('the Mac app workflow', () => {
       'Autoupdate"',
       'Updater.app"',
       'sign "$updater"',
-      'sign ThoughtKnot.app',
+      'sign --entitlements "$RUNNER_TEMP/app.entitlements" ThoughtKnot.app',
     ];
     const at = order.map((part) => sign.indexOf(part));
     assert.ok(
@@ -64,6 +64,11 @@ describe('the Mac app workflow', () => {
       `signed out of order: ${at}`,
     );
     assert.doesNotMatch(sign, /codesign[^\n]*--deep[^\n]*--sign/);
+    // the app asks for the microphone and for nothing else that a hardened app must ask for
+    assert.deepEqual(
+      [...sign.matchAll(/<key>(com\.apple\.security\.[\w.-]+)<\/key>/g)].map((m) => m[1]),
+      ['com.apple.security.device.audio-input'],
+    );
     assert.match(sign, /notarytool submit notarise\.zip /);
     assert.match(sign, /grep -q 'status: Accepted' notary\.log \|\| \{/);
     assert.match(sign, /xcrun stapler staple ThoughtKnot\.app/);

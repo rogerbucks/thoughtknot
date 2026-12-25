@@ -89,6 +89,8 @@ public final class BridgeHost {
     public var onAsk: ((ConfirmAsk) -> Void)?
     /// The page's requests to Claude. The app sets who answers them.
     public let claude = ClaudeDesk()
+    /// Files the page hands to the person, and the microphone.
+    public let files = FileDesk()
 
     public init(personId: String, personName: String, store: RecordStore) {
         self.personId = personId
@@ -275,6 +277,8 @@ public final class BridgeHost {
             return []
         }
         if let answers = claude.handle(op, id, m) { return answers }
+        if let answers = files.handle(op, id, m) { return answers }
+        if op == "upload" { return keep(file: m, id) }
         guard let path = m["path"]?.string, !path.isEmpty else { return no("invalid_argument", "A path is missing.") }
         switch op {
         case "watch":

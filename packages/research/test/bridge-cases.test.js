@@ -19,6 +19,11 @@ const standIn = () => {
   vm.runInNewContext(read('../tests/native-host.js'), { window, setTimeout: (f) => later.push(f), JSON, Object });
   return {
     window,
+    saved(done) {
+      window.__tkSaved(done);
+      while (later.length) later.shift()();
+      return sent.splice(0);
+    },
     press(confirm) {
       window.__tkPress(confirm);
       while (later.length) later.shift()();
@@ -63,7 +68,9 @@ describe('the native store bridge, as the shared cases write it', () => {
               ? host.handle(s.send)
               : s.answer
                 ? host.answer(s.answer)
-                : host.press(s.press);
+                : s.saved !== undefined
+                  ? host.saved(s.saved)
+                  : host.press(s.press);
         const got = did.map(byCode);
         try {
           assert.deepEqual(got, s.expect);
@@ -156,11 +163,14 @@ describe('the native store bridge, as the shared cases write it', () => {
       'delete',
       'get',
       'list',
+      'mic',
       'models',
+      'save',
       'set',
       'tool',
       'unwatch',
       'update',
+      'upload',
       'watch',
       'whoami',
     ]);
@@ -324,5 +334,111 @@ describe('the native store bridge, as the shared cases write it', () => {
       { text: 'Let me', delta: ' me' },
       { text: 'Let me see.', delta: ' see.' },
     ]);
+  });
+
+  // test_research_app_native_files proves research_app_native_files: the Swift core answers the same cases.
+  test('the page hands a file to the app as its name and bytes, and asks about the microphone alone', async () => {
+    const posted = [];
+    const window = { __tkHost: { post: (m) => posted.push(m) } };
+    const world = { window, JSON, Object, Promise, String, Array, ArrayBuffer, Uint8Array, TextEncoder, btoa };
+    vm.runInNewContext(read('../native/store-bridge.js'), world);
+    const tell = (m) => window.__tkNative.receive(m);
+    const posts = async (n) => {
+      for (let turn = 0; posted.length < n; turn++) {
+        assert.ok(turn < 1000);
+        await new Promise((ok) => setImmediate(ok));
+      }
+      return posted[n - 1];
+    };
+    const D = await window.claude.use('downloads');
+    // text, bytes and a file of the page's all cross as base64 text
+    const text = D.save({ filename: 'Notes.md', data: 'Héllo' });
+    assert.deepEqual(plain(await posts(1)), { id: 1, op: 'save', name: 'Notes.md', data: 'SMOpbGxv', v: 1 });
+    tell({ id: 1, ok: true, status: 'saved' });
+    assert.deepEqual(plain(await text), { status: 'saved' });
+    const bytes = D.save({ filename: 'a.zip', data: new Uint8Array([80, 75, 3, 4]) });
+    assert.equal((await posts(2)).data, 'UEsDBA==');
+    tell({ id: 2, ok: false, error: { code: 'declined', message: '' } });
+    await assert.rejects(bytes, (e) => e.code === 'declined');
+    const blob = D.save({ filename: 'b.bin', data: new Blob([new Uint8Array([1, 2, 3])]) });
+    assert.equal((await posts(3)).data, 'AQID');
+    tell({ id: 3, ok: true, status: 'saved' });
+    await blob;
+    // a long file is not cut where the bytes are joined
+    const long = new Uint8Array(100000).fill(65);
+    D.save({ filename: 'long.txt', data: long }).catch(() => {});
+    assert.equal(Buffer.from((await posts(4)).data, 'base64').length, 100000);
+    await assert.rejects(D.save({ filename: 'x', data: 5 }), (e) => e.code === 'invalid_argument');
+    const P = await window.claude.use('permissions');
+    assert.equal(await P.state('camera'), 'unavailable');
+    const mic = P.state('microphone');
+    assert.equal((await posts(5)).op, 'mic');
+    tell({ id: 5, ok: true, state: 'prompt' });
+    assert.equal(await mic, 'prompt');
+    // the stand-in holds a file until the app's own panel is answered: no message of a page answers it
+    const host = standIn();
+    assert.deepEqual(host.handle({ v: 1, id: 1, op: 'save', name: 'a.txt', data: 'YQ==' }), []);
+    for (const op of ['saved', 'save-done', 'panel'])
+      assert.deepEqual(host.handle({ v: 1, id: 2, op, saved: true, token: 1, path: 'x' }).map(byCode).length, 1);
+    assert.equal(host.window.__tkSaving.length, 1);
+    assert.deepEqual(host.saved(true), [{ id: 1, ok: true, status: 'saved' }]);
+  });
+
+  // test_research_app_kept_files proves research_app_kept_files: the Swift core answers the same cases.
+  test("the page hands a picture to the app under a new id, and shows it again at the app's own address", async () => {
+    const posted = [];
+    const window = { __tkHost: { post: (m) => posted.push(m) } };
+    const crypto = { getRandomValues: (a) => a.fill(7) };
+    const world = {
+      window,
+      JSON,
+      Object,
+      Promise,
+      String,
+      Number,
+      Array,
+      ArrayBuffer,
+      Uint8Array,
+      TextEncoder,
+      btoa,
+      crypto,
+    };
+    vm.runInNewContext(read('../native/store-bridge.js'), world);
+    const A = await window.claude.use('assets');
+    const kept = A.upload(new File([new Uint8Array([137, 80, 78, 71])], 'Diagram.PNG', { type: 'IMAGE/PNG' }));
+    for (let turn = 0; !posted.length; turn++) {
+      assert.ok(turn < 1000);
+      await new Promise((ok) => setImmediate(ok));
+    }
+    const m = plain(posted[0]);
+    assert.match(m.file, /^f[a-z0-9]{20}$/);
+    assert.deepEqual(m, {
+      id: 1,
+      op: 'upload',
+      file: m.file,
+      name: 'Diagram.PNG',
+      type: 'image/png',
+      data: 'iVBORw==',
+      v: 1,
+    });
+    window.__tkNative.receive({ id: 1, ok: true, bytes: 4 });
+    assert.deepEqual(plain(await kept), { id: m.file, url: 'tkfile://f/' + m.file, sizeBytes: 4 });
+    // the stand-in keeps what the script sends, so the page's own upload meets the rules of the core
+    const host = standIn();
+    assert.deepEqual(host.handle(m), [{ id: 1, ok: true, bytes: 4 }]);
+    // the page takes that address for a picture's, and no other address of that kind
+    const safe = /function imgSafeUrl\(u\)\{[^\n]*\}/.exec(read('../src/js/42-images.js'))[0];
+    const imgSafeUrl = vm.runInNewContext('(' + safe + ')');
+    assert.equal(imgSafeUrl('tkfile://f/' + m.file), 'tkfile://f/' + m.file);
+    for (const u of [
+      'tkfile://f/../x',
+      'tkfile://g/' + m.file,
+      'tkfile://f/' + m.file + '/x',
+      'tkfile://f/short',
+      'file:///etc/hosts',
+      'javascript:1',
+    ])
+      assert.equal(imgSafeUrl(u), '', u);
+    assert.equal(imgSafeUrl('https://example.org/a.png'), 'https://example.org/a.png');
   });
 });

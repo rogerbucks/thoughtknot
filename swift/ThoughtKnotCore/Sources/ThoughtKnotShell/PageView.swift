@@ -17,6 +17,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
     let host: BridgeHost
     weak var webView: WKWebView?
+    /// The folder of the app's own page. The window shows nothing from anywhere else.
+    var pageFolder: URL?
 
     /// The saves waiting for the Confirm button, oldest first.
     @Published public private(set) var asks: [ConfirmAsk] = []
@@ -32,12 +34,19 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public var starts: URL?
     /// The person's name for a workspace that starts here.
     public var startName = ""
+    /// The key of this device, when it holds one. Backups are then sealed, and a sealed backup opens.
+    public var cipher: RecordCipher?
+    /// A file of the page's that waits for the person to say where it is saved. The iPhone and iPad use this.
+    @Published var fileToSave: FileSave?
+    /// Encryption's own sheet, while it is on screen.
+    @Published var sealing: SealStage?
 
     public init(host: BridgeHost) {
         self.host = host
         super.init()
         // with this set, the core holds a save that would make something official, and waits for `press`
         host.onAsk = { _ in }
+        takeFiles()
     }
 
     /// The person pressed Confirm or Cancel on the app's own sheet. Nothing in the page can call this.
@@ -72,7 +81,7 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
         send(host.claude.run(call.token, tool.name, tool.input, done: done))
     }
 
-    private func send(_ messages: [Value]) {
+    func send(_ messages: [Value]) {
         for message in messages {
             guard let json = try? JSONEncoder().encode(message) else { continue }
             send(String(decoding: json, as: UTF8.self))
@@ -82,6 +91,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
         // only the page's own frame may speak, and only in JSON text
         guard message.frameInfo.isMainFrame, let text = message.body as? String else { return }
+        // and only the app's own page: the window shows no other, and one that got there is not answered
+        if let shown = message.webView?.url, !shown.isFileURL { return }
         for answer in host.handle(json: text) { send(answer) }
         asks = host.asks
     }
@@ -120,8 +131,14 @@ public struct PageView {
         let script = WKUserScript(source: bridgeScript, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         configuration.userContentController.addUserScript(script)
         configuration.userContentController.add(bridge, name: StoreBridge.handlerName)
+        // pictures and files kept in the store come back to the page at tkfile://f/<id>
+        configuration.setURLSchemeHandler(FileServer(host: bridge.host), forURLScheme: FileServer.scheme)
         let view = WKWebView(frame: .zero, configuration: configuration)
         bridge.webView = view
+        // the app's own panels for the page's files, and its answer about the microphone
+        view.uiDelegate = bridge
+        bridge.pageFolder = readAccess
+        view.navigationDelegate = bridge
         view.loadFileURL(page, allowingReadAccessTo: readAccess)
         return view
     }
@@ -201,6 +218,8 @@ public struct ConfirmingPage: View {
             }
         }
         .restoresBackups(bridge)
+        .sealsData(bridge)
+        .savesFiles(bridge)
     }
 }
 /// What an app that packs the page inside itself needs to show it: the page, the bridge script and the store.
@@ -255,6 +274,7 @@ public enum OwnStore {
         public let sample: Bool
         /// Where a workspace would be made, when the device has none.
         let starts: URL?
+        var cipher: RecordCipher?
 
         /// A store of the sample that starts no workspace: one named on the command line, or one in memory.
         public init(sample host: BridgeHost) {
@@ -274,6 +294,7 @@ public enum OwnStore {
             let bridge = StoreBridge(host: host)
             bridge.starts = starts
             bridge.startName = OwnStore.deviceName
+            bridge.cipher = cipher
             return bridge
         }
     }
@@ -284,14 +305,35 @@ public enum OwnStore {
         let support = try FileManager.default.url(
             for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
         let own = support.appendingPathComponent(Workspace.folderName, isDirectory: true)
-        if let open = try Workspace.open(inFolder: own) {
+        let cipher = try DeviceKey.cipher()
+        if let open = try Workspace.open(inFolder: own, cipher: cipher, build: build) {
             let host = BridgeHost(personId: open.person.id, personName: open.person.name, store: open.store)
-            return Opened(host: host, sample: false, starts: nil)
+            var opened = Opened(host: host, sample: false, starts: nil)
+            opened.cipher = cipher
+            return opened
         }
+        // the sample is made-up data and is kept as it is; a workspace started later is sealed from the start
         let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
         let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
         let host = BridgeHost(personId: "n1", personName: "Sample Person", store: store)
-        return Opened(host: host, sample: true, starts: own)
+        var opened = Opened(host: host, sample: true, starts: own)
+        opened.cipher = cipher
+        return opened
+    }
+
+    /// The store file of the person's own workspace, whether or not it is there.
+    static func storeFile() throws -> URL {
+        let support = try FileManager.default.url(
+            for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        return support.appendingPathComponent(Workspace.folderName, isDirectory: true)
+            .appendingPathComponent("workspace.sqlite")
+    }
+
+    /// The number of this build, as a copy of the store is named after it. Nil when the app names none.
+    private static var build: String? {
+        let named = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
+        let safe = named.filter { $0.isLetter || $0.isNumber || $0 == "." || $0 == "-" }
+        return safe.isEmpty ? nil : safe
     }
 }
 
