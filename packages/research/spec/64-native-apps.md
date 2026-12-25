@@ -363,6 +363,18 @@ missions. A restore that left them out looked whole and was not (found on the ow
 - **Must: a file picked after a workspace started is told so.** The window still shows the sample then. The file
   is never measured against the sample's person, and never called someone else's.
 
+### A backup from the app
+
+- The Mac app has "Save a Backup File…" in its File menu. The page cannot reach it.
+- **Must: the file holds everything the person keeps:** every kind of record, the recycle bin and the earlier
+  versions. It is in the form the web page writes, so either side can restore it.
+- **Must: the file is whole or it is not made.** A list the store cannot read stops the backup.
+- Making a backup changes nothing in the store. The same store gives the same file.
+- The person chooses where the file is saved. A sheet then says how much it holds.
+- The file is not encrypted yet. It is as private as the folder it is saved in.
+- A file saved here and restored gives back the same records, with each Confirm as it was.
+- Still to do: the same control on the iPhone and iPad, and a copy of the store before a new version first opens.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.
