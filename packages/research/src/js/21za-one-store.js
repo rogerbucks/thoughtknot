@@ -197,15 +197,20 @@ function oneList(db, path) {
     },
   });
 }
-/* the store's own object with a few calls replaced; every other call reaches the object itself, listeners included */
+/* the store's own object with a few calls replaced; every other call reaches the object itself, listeners included.
+   Claude's objects are frozen, and a Proxy over a frozen object may not answer anything but what it holds. So the
+   Proxy stands over an empty object and reads from the real one. */
 function oneOver(real, mine) {
-  return new Proxy(real, {
-    get: function (t, k) {
-      if (Object.prototype.hasOwnProperty.call(mine, k)) return mine[k];
-      var v = Reflect.get(t, k);
-      return typeof v === 'function' ? v.bind(t) : v;
+  return new Proxy(
+    {},
+    {
+      get: function (t, k) {
+        if (Object.prototype.hasOwnProperty.call(mine, k)) return mine[k];
+        var v = Reflect.get(real, k);
+        return typeof v === 'function' ? v.bind(real) : v;
+      },
     },
-  });
+  );
 }
 /* the store the app writes through: every write and read of one record passes oneRef */
 function oneDb(db) {

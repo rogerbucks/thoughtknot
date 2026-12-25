@@ -6,6 +6,7 @@ two quick drags: saved saved | n1 Note n1 70 rev 5, n2 Note n2 70 rev 5, n3 Note
 Undo over an edit not seen yet: "Edited there" has changed since, for example by an edit or a Confirm, and Undo would lose that. Nothing was undone. | Edited there
 words, then a move, then Undo: New words 1
 a place moved by hand elsewhere stays: 777
+a deleted item gets no new place: true
 settings: dark wide underline
 one store, 3 notes: saved Edited there 53 0
 one store, 22 notes: saved Edited there 53 0

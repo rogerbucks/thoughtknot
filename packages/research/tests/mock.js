@@ -270,7 +270,7 @@ try {
           return held(c) ? new Promise(function () {}) : Promise.resolve(snapOf(c));
         },
         where: function (f, op, v) {
-          return {
+          return Object.freeze({
             get: function () {
               var s = snapOf(c);
               s.docs = s.docs.filter(function (d) {
@@ -278,11 +278,17 @@ try {
               });
               return Promise.resolve(s);
             },
-          };
+          });
         },
       };
     },
   };
+  ['doc', 'collection'].forEach(function (k) {
+    var made = db[k];
+    db[k] = function (path) {
+      return Object.freeze(made(path));
+    };
+  });
   var sample = function (msgs, opts) {
     window.__calls.push({
       msgs: msgs,
@@ -878,32 +884,39 @@ try {
     sample.limits = function () {
       return Promise.resolve(window.__limits);
     };
+  // Claude hands a page frozen objects. Replacing a call on one throws, and so does a Proxy over one that answers a
+  // different function. An unfrozen mock once let such a fault reach the live app, where nothing opened.
+  function given(ns) {
+    return ns && Object.freeze(ns);
+  }
   window.claude = {
     use: function (n) {
       return Promise.resolve(
-        n === 'dictation'
-          ? window.__noDict
-            ? null
-            : dictation
-          : n === 'db'
-            ? db
-            : n === 'user'
-              ? user
-              : n === 'embed'
-                ? embed
-                : n === 'downloads'
-                  ? downloads
-                  : n === 'mcp'
-                    ? mcp
-                    : n === 'sample'
-                      ? window.__noClaude
-                        ? null
-                        : sample
-                      : n === 'assets'
-                        ? assets
-                        : n === 'desktop'
-                          ? window.__desktop || null
-                          : null,
+        given(
+          n === 'dictation'
+            ? window.__noDict
+              ? null
+              : dictation
+            : n === 'db'
+              ? db
+              : n === 'user'
+                ? user
+                : n === 'embed'
+                  ? embed
+                  : n === 'downloads'
+                    ? downloads
+                    : n === 'mcp'
+                      ? mcp
+                      : n === 'sample'
+                        ? window.__noClaude
+                          ? null
+                          : sample
+                        : n === 'assets'
+                          ? { upload: (b) => assets.upload(b) }
+                          : n === 'desktop'
+                            ? window.__desktop || null
+                            : null,
+        ),
       );
     },
   };
