@@ -154,6 +154,8 @@ const path = require('path');
     await p.evaluate(() => __tkClaude[0].live + ', ' + __tkClaude[0].tools.map((t) => t.name).includes('add_question')),
   );
   await p.evaluate(() => __tkHear('Let me look.'));
+  // the host answers in a later step, as the app does, so the words are waited for
+  await p.waitForFunction(() => [...document.querySelectorAll('.bub.a')].at(-1).textContent === 'Let me look.');
   console.log(await said());
   const ran = async (name, input) => {
     const n = await p.evaluate(() => __tkRan.length);
