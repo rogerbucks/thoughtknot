@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/backup-cases.test.js",
+  "test": "a backup file, as the shared cases write it > the page plans what a restore adds to the recycle bin and the versions as every case says",
+  "seen_failing_first": false,
+  "evidence": "The page's planner is not new: this test writes down what it already answers, as shared cases. The new code is the Swift planner, which the Swift test holds to the same cases."
+}
