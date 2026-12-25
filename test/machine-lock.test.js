@@ -43,7 +43,8 @@ describe('the machine lock', () => {
       false,
       'held by a live process',
     );
-    unlock(dir, 12345);
+    // never this process's own number, which a fixed one now and then is
+    unlock(dir, process.pid + 1);
     assert.ok(existsSync(dir), 'only its holder gives it back');
     unlock(dir);
     assert.ok(!existsSync(dir));
