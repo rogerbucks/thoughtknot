@@ -240,7 +240,7 @@ function chunksOf(b) {
     return ~c >>> 0;
   };
   const out = [];
-  for (let at = 8; at < b.length; ) {
+  for (let at = 8; at < b.length;) {
     const n = be32(b, at);
     out.push({
       type: ascii(b, at + 4, 4),
@@ -342,7 +342,7 @@ describe('the animated WebP decodes: its frames are lossless images of the pixel
     assert.ok(b[20] & 0x02, 'the animation flag');
     let frames = 0,
       sawAnim = false;
-    for (let at = 12 + 18; at < b.length; ) {
+    for (let at = 12 + 18; at < b.length;) {
       const type = ascii(b, at, 4),
         size = le32(b, at + 4);
       if (type === 'ANIM') sawAnim = true;
