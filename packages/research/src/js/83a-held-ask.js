@@ -156,7 +156,7 @@ function heldShow(list) {
           list = check ? check(typeof msgs === 'string' ? msgs : JSON.stringify(msgs), o && o.about) : [];
         if (o && o.mission) list = mayLeft(list, o.may);
         if (!list.length) return f.call(self, msgs, opts);
-        return (o && o.mission ? mayAsk(list, true) : heldAsk(list)).then(function () {
+        return (o && o.mission ? mayAsk(list, true, opts.model) : heldAsk(list)).then(function () {
           return f.call(self, msgs, opts);
         });
       };

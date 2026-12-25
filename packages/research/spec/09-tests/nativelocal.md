@@ -1,0 +1,4 @@
+- In the Mac app a job of a mission is given to a model on that Mac. The button, the question about a private note and the draft name it
+- the job that was not given to it, and a web search, go to Claude
+- when the model is gone the request still names it, the failure is said in words, and Claude is not asked
+- with no model on the Mac the list says how to get one. It fits a phone's width

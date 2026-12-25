@@ -53,6 +53,17 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 - **Must: a challenge never changes the answer.** After another answer the points stay, and say which one they are about.
 - When nothing strong speaks against the answer, it says so.
 
+## Which AI does which job
+
+- In the Mac app, "Which AI helps" gives a job to Claude or to a model that runs on that Mac
+  ([64](64-native-apps.md)). The jobs are suggesting and challenging. A web search and Discuss stay with Claude.
+- The choice is kept on the device, since the models are. Every button, draft and suggestion names who did it.
+- **Must: a job given to a model on this Mac never falls back to Claude.** When the model is gone, the request stops and
+  says so.
+- A private note is still asked about first. That answer is for the one request. An answer that is remembered is about
+  Claude, and Never holds for every AI.
+- A model on this Mac is told that a picture is there, but does not see it.
+
 ## What Claude may read
 
 - Private content is a note from Obsidian that is not cleared ([19](19-obsidian-sync.md)), and what is attached to a

@@ -98,7 +98,15 @@ describe('the Mac app of the research app', () => {
     assert.equal(pairs.CFBundleShortVersionString, '1.2.3');
     assert.equal(pairs.CFBundlePackageType, 'APPL');
     assert.equal(pairs.CFBundleIconFile, 'icon');
-    assert.equal((plist.match(/<key>/g) || []).length, (plist.match(/<string>|<true\/>/g) || []).length);
+    assert.equal(
+      (plist.match(/<key>/g) || []).length,
+      (plist.match(/<string>|<true\/>|<\/key>\s*<dict>/g) || []).length,
+    );
+    // the only door it opens without https is to this machine and its own network
+    assert.match(
+      plist,
+      /<key>NSAppTransportSecurity<\/key>\s*<dict>\s*<key>NSAllowsLocalNetworking<\/key>\s*<true\/>\s*<\/dict>/,
+    );
     assert.match(plist, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<!DOCTYPE plist /);
     assert.match(plist, /<\/dict>\n<\/plist>\n$/);
     // the program is the executable the Swift package makes

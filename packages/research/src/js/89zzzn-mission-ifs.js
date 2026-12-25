@@ -286,7 +286,7 @@ MI_MORE.ifs = {
   },
   take: function (m, d, rows) {
     var add_ = rows.map(function (r) {
-      return Object.assign({ id: uid(), name: r.text, who: MI_WHO }, r.sc);
+      return Object.assign({ id: uid(), name: r.text, who: d.who }, r.sc);
     });
     return miScOps(m, arr(miRec(m.id).ifs).concat(add_).slice(0, 12));
   },
@@ -316,7 +316,7 @@ MI_MORE.follows = {
         if (x.id !== d.sc) return x;
         var c = Object.assign({}, x, { picks: Object.assign({}, x.picks) });
         rows.forEach(function (r) {
-          if (r.note) Object.assign(c, { note: r.text, who: MI_WHO });
+          if (r.note) Object.assign(c, { note: r.text, who: d.who });
           else c.picks[r.qid] = { pick: r.pick, own: '' };
         });
         return c;

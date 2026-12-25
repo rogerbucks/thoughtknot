@@ -55,7 +55,7 @@ function mayLeft(list, may) {
 }
 /* Gives the ids of what may go. typed is true when the words themselves hold it, so nothing can be left out: then it
    all goes, or the request stops. Otherwise what is not allowed is left out, and the request goes on without it. */
-function mayAsk(list, typed) {
+function mayAsk(list, typed, model) {
   var seen = {},
     all = list.map(mayPlace).filter(function (p) {
       return !seen[p.id] && (seen[p.id] = 1);
@@ -82,7 +82,7 @@ function mayAsk(list, typed) {
       no();
       var open = by('ask');
       if (!open.length) return ids(by('allow'));
-      return mayShow(open, typed).then(function (yes) {
+      return mayShow(open, typed, model).then(function (yes) {
         no();
         return ids(by('allow')).concat(
           ids(
@@ -98,7 +98,7 @@ function mayAsk(list, typed) {
   });
 }
 /* one row for each note, with what to remember about it */
-function mayRow(p, n) {
+function mayRow(p, n, once) {
   var dir = p.dir ? 'everything in ' + p.dirName : '',
     sel = h(
       'select',
@@ -121,8 +121,8 @@ function mayRow(p, n) {
       null,
       h('b', { text: p.name }),
       p.dirName ? h('span', { class: 'small mute', text: 'In ' + p.dirName }) : null,
-      h('label', { for: sel.id, text: 'Next time' }),
-      sel,
+      once ? null : h('label', { for: sel.id, text: 'Next time' }),
+      once ? null : sel,
     ),
     save: function () {
       var v = sel.value.split(' ');
@@ -131,25 +131,29 @@ function mayRow(p, n) {
     },
   };
 }
-function mayShow(list, typed) {
+/* model names one on this Mac. Then nothing leaves it, and the answer is for this time only: a lasting one is about Claude. */
+function mayShow(list, typed, model) {
   return new Promise(function (ok, no) {
     var done = false,
       many = list.length > 1,
-      rows = list.map(mayRow),
-      d = h('dialog', { class: 'svcdlg heldask tk-mayask', 'aria-label': 'Let Claude read this?' }),
+      who = model || MI_WHO,
+      rows = list.map(function (p, n) {
+        return mayRow(p, n, !!model);
+      }),
+      d = h('dialog', { class: 'svcdlg heldask tk-mayask', 'aria-label': 'Let ' + who + ' read this?' }),
       end = function (yes, keep) {
         if (done) return;
         done = true;
         if (d.open) d.close();
         d.remove();
-        if (!keep) return no(new Error('Nothing was sent to Claude.'));
+        if (!keep) return no(new Error('Nothing was sent to ' + who + '.'));
         /* saved one after the other, and before anything goes */
         rows
           .reduce(function (p, r) {
             return p.then(r.save);
           }, Promise.resolve())
           .then(function () {
-            if (typed && !yes) throw new Error('Nothing was sent to Claude.');
+            if (typed && !yes) throw new Error('Nothing was sent to ' + who + '.');
             ok(yes);
           })
           .catch(no);
@@ -168,11 +172,11 @@ function mayShow(list, typed) {
       h(
         'div',
         { class: 'dbox' },
-        h('div', { class: 'dhead' }, h('h2', { text: 'Let Claude read ' + (many ? 'these?' : 'this?') })),
+        h('div', { class: 'dhead' }, h('h2', { text: 'Let ' + who + ' read ' + (many ? 'these?' : 'this?') })),
         h('p', {
           text: typed
             ? 'Your words name or quote ' + (many ? 'these private notes.' : 'this private note.') + ' Nothing was sent yet.'
-            : (many ? 'These are' : 'This is') + ' private and may help here. Nothing was sent yet.',
+            : (many ? 'These are' : 'This is') + ' private and may help here. ' + (model ? 'It stays on this Mac. ' : '') + 'Nothing was sent yet.',
         }),
         h(
           'ul',

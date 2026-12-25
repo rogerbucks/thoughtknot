@@ -73,14 +73,15 @@ function miNear(text) {
     });
 }
 /* What an attachment holds, as lines. A picture and a drawing are looked at. A film is only named. */
-function miSeen(q, n, send) {
+function miSeen(q, n, send, who) {
   var at =
       n.mqo &&
       arr(q.opts).find(function (o) {
         return o.id === n.mqo;
       }),
     to = n.mqr === 'answer' ? 'On the answer: ' : at ? 'On the choice ' + at.name + ': ' : 'On the question: ',
-    can = S.sample && S.limits && S.limits.images;
+    /* a picture is looked at by Claude, so not for a model on this Mac */
+    can = S.sample && S.limits && S.limits.images && !who.model;
   return Promise.all(
     pzBody(n.id).map(function (b) {
       if (!pzSeen(b))
@@ -108,7 +109,8 @@ function miSeen(q, n, send) {
 }
 /* Asks about each private thing first. Gives {may, send, notes, attached, left}: what Claude is given, and how many
    attachments stay out. */
-function miGather(m, q, text, web) {
+function miGather(m, q, text, web, who) {
+  who = who || miWho('');
   var near = text ? miNear(text) : [],
     mine = q && !web ? miAttached(q) : [],
     check = q || text ? heldCheck() : null,
@@ -120,7 +122,7 @@ function miGather(m, q, text, web) {
         return { id: e.id, name: miHeldName(e) };
       }),
     );
-  return mayAsk(ask_).then(function (may) {
+  return mayAsk(ask_, false, who.model).then(function (may) {
     var send = { mission: m.id, may: may },
       ok = function (x) {
         return may.indexOf(x.id) >= 0;
@@ -128,7 +130,7 @@ function miGather(m, q, text, web) {
       see = mine.filter(ok);
     return Promise.all(
       see.map(function (n) {
-        return miSeen(q, n, send);
+        return miSeen(q, n, send, who);
       }),
     ).then(function (lines) {
       return {
@@ -216,25 +218,26 @@ function miSuggest(m, job) {
   var run = ++MI.run,
     at = [m.id, MI.lv, MI.part, MI.q].join();
   if (!S.sample) return Promise.reject(new Error('Claude is not available here. Open the app in Claude.'));
-  MI.wait = job.kind === 'facts' ? 'Claude is looking it up…' : 'Claude is working on a suggestion…';
+  var who = miWho(job.kind);
+  MI.wait = job.kind === 'facts' ? 'Claude is looking it up…' : who.name + ' is working on a suggestion…';
   render();
   var web = job.kind === 'facts';
-  return miGather(m, job.q, web ? '' : miWords(m, job.q) + ' ' + (job.steer || ''), web)
+  return miGather(m, job.q, web ? '' : miWords(m, job.q) + ' ' + (job.steer || ''), web, who)
     .then(function (got) {
       return ask(
         MI_RULES + MI_JOBS[job.kind] + JSON.stringify(miBrief(m, got, job)),
-        Object.assign({ modelTier: 'default', cache: false }, web ? { webSearch: true } : {}, got.send),
+        Object.assign({ modelTier: 'default', cache: false }, web ? { webSearch: true } : {}, who.model ? { model: who.model, json: true } : {}, got.send),
       ).then(function (r) {
         if (run !== MI.run) return;
-        var d = miDraft(m, job, r.data, r.res, got);
+        var d = miDraft(m, Object.assign({ who: who.name }, job), r.data, r.res, got);
         if (!d.n)
           throw new Error(
-            (web && d.say) || (web ? 'No page confirms anything about this.' : (MI_MORE[job.kind] || {}).none || 'Claude had nothing to add.'),
+            (web && d.say) || (web ? 'No page confirms anything about this.' : (MI_MORE[job.kind] || {}).none || who.name + ' had nothing to add.'),
           );
         MI.draft = d;
         MI.wait = '';
         if (S.view === 'mission' && at === [MI.id, MI.lv, MI.part, MI.q].join()) miShowDraft();
-        else toast('Claude’s suggestion is ready in the mission.');
+        else toast('The suggestion is ready in the mission.');
       });
     })
     .finally(function () {
@@ -317,7 +320,7 @@ function miDraft(m, job, data, res, got) {
       q: job.q && job.q.id,
       sc: job.sc && job.sc.id,
       of: job.of,
-      who: MI_WHO,
+      who: job.who,
       say: trunc(MI_MORE[job.kind] && MI_MORE[job.kind].say ? MI_MORE[job.kind].say(job, d) : str(d.say), 400),
     };
   miQs(m).forEach(function (q) {

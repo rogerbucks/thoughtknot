@@ -102,6 +102,7 @@ function miWhole(at) {
         }),
       ),
       tbtn('What Claude may read', 'quiet', mayList),
+      miCanPick() ? tbtn('Which AI helps', 'quiet', miWhoList) : null,
     ]),
   ];
 }

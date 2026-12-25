@@ -1,0 +1,15 @@
+none: [["Claude","Claude"],1]
+one: ["Claude","small:1b, on this Mac"]
+private: ["Let small:1b read this?","This is private and may help here. It stays on this Mac. Nothing was sent yet.","0 lasting answers"]
+asked: ["small:1b",true,false]
+given the note: true
+draft: small:1b suggests. Nothing is saved yet
+private for Claude: Let Claude read this?
+asked: ["Claude",false,false]
+web: Allow Web search through Claude?
+asked: ["Claude",false,true]
+asked: ["small:1b",true,false]
+gone: ["small:1b does not answer on this Mac.",0]
+listed: ["Claude","small:1b, not running now"]
+phone width: {"wide":false,"small":0}
+errors: []
