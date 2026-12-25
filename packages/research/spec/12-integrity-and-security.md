@@ -36,7 +36,7 @@ Its only connector tools are a notes app's create_note and search_notes, for Sen
    - **Two windows in the same moment.** The store has no conditional write, so both can pass the check, and the last one wins. For a minute after a save, the page compares what the store shows with what it saved. A field that only this page changed is saved again. One that both changed keeps the other copy, and the person is told which. A runtime with conditional writes should use them instead.
    - **A Confirm covers only what was seen.** It is refused on a newer copy with other content. When an edit lands in the same moment, the record goes back to `not checked`, and the person is asked to look again.
    - **Undo and delete.** Both wait for the saves before them and read the stored copies. An Undo never writes over an edit the page has not seen, and the recycle bin keeps the newest copy.
-   - **First places.** A place the app itself gives an item never replaces one that is stored already. An item that was deleted, or taken away by an Undo, gets no place.
+   - **First places.** The app's own place never replaces a stored one. A deleted item gets none.
    - **Settings.** A changed setting is put on top of the stored settings, so changes from another device stay.
 
 ### Checks on a save
