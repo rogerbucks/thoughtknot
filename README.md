@@ -10,6 +10,20 @@ a VS Code plugin and a JavaScript library come next.
 **Status: in development.** It is not in the community plugin directory yet. It is built in ten slices. Slices 1 to 9 are done, and slice 10 is in progress.
 <!-- /readme:status -->
 
+## Mission
+
+**One place to plan and think with AI, whichever AI is doing the work.** This is where ThoughtKnot is heading. It is
+not built yet.
+
+You talk to an AI to shape a plan or a mission. Then you work through the likely scenarios and the decisions together,
+in pieces small enough to manage.
+
+- **Any model, now or later.** It works across different AI models and what each does best, in the cloud or on your own
+  machine. It works through a subscription or a pay-as-you-go API. A new model can take over without losing the mission.
+- **One question at a time.** Each question comes alone, with enough detail to understand it and dig in.
+- **Zoom out, zoom in.** From any question you can step up to the bigger picture, or down to the detail, and back.
+- **You decide.** An AI asks, suggests and explains. Only you change the plan.
+
 ## At a glance
 
 | You want to | Go to |
