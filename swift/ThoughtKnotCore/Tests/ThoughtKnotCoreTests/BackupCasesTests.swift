@@ -131,3 +131,223 @@ final class BackupCasesTests: XCTestCase {
         }
     }
 }
+
+// Writing an import, on made-up data. Spec section 81: test_research_app_import_write proves
+// research_app_import_write.
+
+private let me = "n1"
+private func place(_ collection: String, _ id: String, who: String = me) -> String {
+    "data/users/\(who)/rb/\(collection)/\(id)"
+}
+
+/// Everything a store holds for the person, by place.
+private func all(_ store: RecordStore, who: String = me) throws -> [String: Record] {
+    var out: [String: Record] = [:]
+    for c in workspaceCollections {
+        for (id, r) in try store.records(in: "data/users/\(who)/rb/\(c)") { out[place(c, id, who: who)] = r }
+    }
+    return out
+}
+
+private func plan(
+    _ backup: BackupFile, _ store: RecordStore, now: Double = 5000, who: String = me
+) throws -> ImportPlan {
+    try planImport(backup, me: who, now: now) { collection, home, id in
+        home == "p" ? try? store.record(at: place(collection, id, who: who)) : nil
+    }
+}
+
+private func backup(_ rows: [(String, String, String, Record)]) throws -> BackupFile {
+    var collections: [String: [Value]] = [:]
+    for (collection, home, id, data) in rows {
+        collections[collection, default: []].append(
+            .object(["id": .string(id), "home": .string(home), "data": .object(data)]))
+    }
+    let file: Value = .object([
+        "format": .string("thoughtknot-backup"), "version": .number(1), "user": .string(me),
+        "collections": .object(collections.mapValues { .array($0) }),
+    ])
+    return try readBackup(String(decoding: try JSONEncoder().encode(file), as: UTF8.self))
+}
+
+private func item(_ name: String, _ more: Record = [:]) -> Record {
+    let base: Record = [
+        "topic": .string("t1"), "kind": .string("term"), "name": .string(name), "status": .string("not checked"),
+        "rev": .number(1),
+    ]
+    return base.merging(more) { $1 }
+}
+
+/// Both stores, so each test holds for the one in memory and the one on the device.
+private func bothStores() -> [(String, () throws -> RecordStore)] {
+    [("memory", { MemoryStore() }), ("device", { try SQLiteStore(path: ":memory:") })]
+}
+
+final class ImportWriteTests: XCTestCase {
+    /// Every plan of the shared cases is written: each record of the plan is in the store as the plan has it, and
+    /// nothing else changed. A record the file holds twice is kept as its later copy.
+    func testEveryPlanOfTheCasesIsWrittenWholeAndNothingElseChanges() throws {
+        let file = try loadBackupCases()
+        let who = file.me
+        var written = 0
+        for (kind, make) in bothStores() {
+            for c in file.cases where c.call == "plan" && c.expected.refused == nil {
+                let store = try make()
+                for row in c.stored ?? [] where row.home == "p" {
+                    try store.save(row.data, at: place(row.collection, row.id, who: who))
+                }
+                let before = try all(store, who: who)
+                let backup = try readBackup(try text(of: c))
+                let first = try plan(backup, store, now: file.now, who: who)
+                let result = try writeImport(first, me: who, into: store)
+                let own = first.steps.filter { $0.home == "p" }
+                var places: [String] = []
+                for step in own where !places.contains(place(step.collection, step.id, who: who)) {
+                    places.append(place(step.collection, step.id, who: who))
+                }
+                XCTAssertEqual(result.paths, places, "\(kind): \(c.name)")
+                XCTAssertEqual(result.leftShared, first.steps.count - own.count, "\(kind): \(c.name)")
+                var expected = before
+                for step in own { expected[place(step.collection, step.id, who: who)] = step.data }
+                XCTAssertEqual(try all(store, who: who), expected, "\(kind): \(c.name)")
+                // written once more from a new plan, the records hold the same content, one rev on
+                let second = try plan(backup, store, now: file.now + 1, who: who)
+                let rewritten = try writeImport(second, me: who, into: store)
+                XCTAssertEqual(Set(rewritten.paths), Set(places), "\(kind): \(c.name)")
+                for path in rewritten.paths {
+                    let record = expected[path] ?? [:]
+                    let again = try store.record(at: path) ?? [:]
+                    let moves: Set<String> = ["rev", "updatedAt", "restoredAt"]
+                    XCTAssertEqual(
+                        again.filter { !moves.contains($0.key) }, record.filter { !moves.contains($0.key) },
+                        "\(kind): \(c.name)")
+                    guard case .number(let first)? = record["rev"], case .number(let next)? = again["rev"] else {
+                        XCTFail("\(kind): \(c.name): a restored record has no rev")
+                        continue
+                    }
+                    XCTAssertGreaterThan(next, first, "\(kind): \(c.name)")
+                }
+                written += own.count
+            }
+        }
+        XCTAssertGreaterThanOrEqual(written, 10, "the plan cases wrote too little to prove anything")
+    }
+
+    func testAPlanMadeBeforeTheStoreChangedIsRefusedAndNothingIsWritten() throws {
+        for (kind, make) in bothStores() {
+            let store = try make()
+            try store.save(item("Stored"), at: place("items", "i1"))
+            let file = try backup([("items", "p", "i1", item("From the file")), ("items", "p", "i2", item("New"))])
+            let made = try plan(file, store)
+            XCTAssertEqual([made.add, made.change], [1, 1])
+            // the person edits the record while the plan is on screen
+            try store.save(item("Edited since", ["rev": .number(2)]), at: place("items", "i1"))
+            let edited = try all(store)
+            XCTAssertThrowsError(try writeImport(made, me: me, into: store), kind) {
+                XCTAssertEqual(($0 as? Refusal)?.kind, .stale)
+            }
+            XCTAssertEqual(try all(store), edited, kind)
+            // a record the plan would add has appeared since
+            let other = try make()
+            let adds = try plan(file, other)
+            try other.save(item("Made since"), at: place("items", "i2"))
+            XCTAssertThrowsError(try writeImport(adds, me: me, into: other), kind) {
+                XCTAssertEqual(($0 as? Refusal)?.kind, .stale)
+            }
+            XCTAssertEqual(try all(other), [place("items", "i2"): item("Made since")], kind)
+            // and one it would put back has gone
+            let third = try make()
+            try third.save(item("Stored"), at: place("items", "i1"))
+            let puts = try plan(file, third)
+            try third.remove(at: place("items", "i1"))
+            XCTAssertThrowsError(try writeImport(puts, me: me, into: third), kind)
+            XCTAssertEqual(try all(third), [:], kind)
+            // planned again, it is written
+            XCTAssertEqual(try writeImport(try plan(file, store), me: me, into: store).paths.count, 2, kind)
+        }
+    }
+
+    func testAPlanBuiltByHandGainsNothing() throws {
+        for (kind, make) in bothStores() {
+            let store = try make()
+            try store.save(item("Stored"), at: place("items", "i1"))
+            let before = try all(store)
+            let good = ImportStep(collection: "items", home: "p", id: "i2", data: item("Fine"), replaces: false)
+            func refused(_ step: ImportStep, _ why: String) {
+                let made = ImportPlan(steps: [good, step], add: 2, change: 0, same: 0, bad: 0)
+                XCTAssertThrowsError(try writeImport(made, me: me, into: store), "\(kind): \(why)")
+                XCTAssertEqual(try? all(store), before, "\(kind): \(why) wrote something")
+            }
+            let official = item("Official", ["status": .string("official"), "rev": .number(2)])
+            refused(ImportStep(collection: "items", home: "p", id: "i1", data: official, replaces: true), "no stamp")
+            let link = item("Link", ["url": .string("javascript:alert(1)")])
+            refused(ImportStep(collection: "items", home: "p", id: "i3", data: link, replaces: false), "unsafe link")
+            refused(ImportStep(collection: "secrets", home: "p", id: "i3", data: item("x"), replaces: false), "a place")
+            refused(ImportStep(collection: "items", home: "p", id: "../x", data: item("x"), replaces: false), "an id")
+            XCTAssertThrowsError(
+                try writeImport(ImportPlan(steps: [good], add: 1, change: 0, same: 0, bad: 0), me: "a/b", into: store))
+        }
+    }
+
+    func testASharedRecordIsLeftOutAndNeverFiledAmongThePersonsOwn() throws {
+        let store = MemoryStore()
+        let file = try backup([("items", "s", "i1", item("Shared")), ("items", "p", "i2", item("Own"))])
+        let result = try writeImport(try plan(file, store), me: me, into: store)
+        XCTAssertEqual(result.leftShared, 1)
+        XCTAssertEqual(try all(store).keys.sorted(), [place("items", "i2")])
+    }
+
+    func testTrustIsKeptOnlyWithTheStampOfThePersonsConfirm() throws {
+        let store = try SQLiteStore(path: ":memory:")
+        let stamped = item("Stamped", ["status": .string("official"), "verifiedAt": .string("2026-12-01")])
+        let bare = item("Bare", ["status": .string("official")])
+        let file = try backup([("items", "p", "i1", stamped), ("items", "p", "i2", bare)])
+        _ = try writeImport(try plan(file, store), me: me, into: store)
+        XCTAssertEqual(try store.record(at: place("items", "i1"))?["status"], .string("official"))
+        XCTAssertEqual(try store.record(at: place("items", "i2"))?["status"], .string("not checked"))
+    }
+
+    func testTheStoreOnTheDeviceKeepsEveryRecordOfASaveOrNone() throws {
+        let store = try SQLiteStore(path: ":memory:")
+        try store.save(item("Stored"), at: place("items", "i1"))
+        // the second record cannot be written as JSON, so the first must not stay
+        let batch: [(path: String, record: Record)] = [
+            (place("items", "i2"), item("First of two")),
+            (place("items", "i3"), item("Not a number", ["n": .number(.nan)])),
+        ]
+        XCTAssertThrowsError(try store.saveAll(batch))
+        XCTAssertEqual(try all(store), [place("items", "i1"): item("Stored")])
+        XCTAssertThrowsError(try store.saveAll([(place("items", "i2"), item("x")), ("items", item("y"))]))
+        XCTAssertEqual(try all(store).count, 1)
+        // the store still works after a save that was undone
+        try store.saveAll([(place("items", "i2"), item("Second")), (place("items", "i1"), item("Changed"))])
+        XCTAssertEqual(try all(store).count, 2)
+        XCTAssertEqual(try store.record(at: place("items", "i1"))?["name"], .string("Changed"))
+    }
+
+    func testListenersHearOfAnImportOnceAndNoPageMessageStartsOne() throws {
+        let store = MemoryStore()
+        let h = BridgeHost(personId: me, personName: "Sample Person", store: store)
+        func watch(_ n: Double, _ collection: String) -> Value {
+            .object([
+                "v": .number(1), "op": .string("watch"), "watch": .number(n), "kind": .string("list"),
+                "path": .string("data/users/\(me)/rb/\(collection)"),
+            ])
+        }
+        XCTAssertEqual(h.handle(watch(1, "items")).count, 1)
+        XCTAssertEqual(h.handle(watch(2, "relations")).count, 1)
+        let file = try backup([("items", "p", "i1", item("One")), ("items", "p", "i2", item("Two"))])
+        let done = try h.write(import: try plan(file, store))
+        XCTAssertEqual(done.result.paths.count, 2)
+        XCTAssertEqual(done.messages.count, 1, "the list of items is told once, and the links are not told")
+        XCTAssertEqual(done.messages.first?.object?["watch"], .number(1))
+        guard case .array(let docs)? = done.messages.first?.object?["docs"] else { return XCTFail("no list") }
+        XCTAssertEqual(docs.count, 2)
+        for op in ["import", "restore", "writeImport"] {
+            let m: Value = .object([
+                "v": .number(1), "id": .number(1), "op": .string(op), "path": .string(place("items", "i9")),
+            ])
+            XCTAssertEqual(h.handle(m).first?.object?["error"]?.object?["code"], .string("invalid_argument"), op)
+        }
+    }
+}

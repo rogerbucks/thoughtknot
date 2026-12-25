@@ -122,6 +122,21 @@ public final class SQLiteStore: RecordStore {
             [p.collection, p.id, String(decoding: data, as: UTF8.self)])
     }
 
+    /// One transaction: every record is kept, or the store is left exactly as it was.
+    public func saveAll(_ records: [(path: String, record: Record)]) throws {
+        guard records.allSatisfy({ splitPath($0.path) != nil }) else {
+            throw StoreFailure(what: "That is not a record's place.")
+        }
+        try run("BEGIN IMMEDIATE")
+        do {
+            for r in records { try save(r.record, at: r.path) }
+            try run("COMMIT")
+        } catch {
+            try? run("ROLLBACK")
+            throw error
+        }
+    }
+
     public func remove(at path: String) throws {
         guard let p = splitPath(path) else { throw StoreFailure(what: "That is not a record's place.") }
         try statement("DELETE FROM records WHERE collection = ? AND id = ?", [p.collection, p.id])

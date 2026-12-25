@@ -18,6 +18,8 @@ every copy of the app must keep them.
 - **Refusals:** `Refusal` has the web page's kind (`schema`, `trust` or `stale`) and its words.
 - **A backup file:** `readBackup` checks a file's shape, and `planImport` says what importing it would do. A plan
   writes nothing.
+- **Writing an import:** `writeImport` saves a plan's records, all or none. A plan made before the store changed is
+  refused as stale. `BridgeHost.write(import:)` does it for a person's store and tells the listeners.
 - **The store bridge:** `BridgeHost` answers the messages a web view sends for its store. It checks every write and
   lets a page write only inside the person's own data. `MemoryStore` keeps records in memory.
 - **The store on the device:** `SQLiteStore` keeps records in one SQLite file, one row for each record. A read or a
@@ -54,7 +56,7 @@ in the shell is its whole screen.
 
 - Sync, the change journal, versions and the recycle bin.
 - Importing the recycle bin and the earlier versions a backup file holds. Their rows are counted, not read.
-- Writing an import to a store. A plan is made, and nothing is saved.
+- The screen for an import: picking the file, reading the plan and pressing the app's own button.
 
 ## Testing
 

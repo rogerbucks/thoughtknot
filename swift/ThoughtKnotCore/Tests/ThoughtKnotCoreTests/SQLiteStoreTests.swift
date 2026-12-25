@@ -34,6 +34,7 @@ private final class FullDisk: RecordStore {
     func records(in collection: String) -> [String: Record] { under.records(in: collection) }
     func save(_ record: Record, at path: String) throws { throw StoreFailure(what: "The disk is full.") }
     func remove(at path: String) throws { throw StoreFailure(what: "The disk is full.") }
+    func saveAll(_ records: [(path: String, record: Record)]) throws { throw StoreFailure(what: "The disk is full.") }
 }
 
 final class SQLiteStoreTests: XCTestCase {

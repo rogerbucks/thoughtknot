@@ -111,6 +111,29 @@ describe('a backup file, as the shared cases write it', () => {
     assert.deepEqual(file.collections, Object.values(page({ S: {}, SH: {}, now: 0 }).COLL));
   });
 
+  // test_research_app_import_write proves research_app_import_write. The Swift core writes a plan into its store
+  // (swift/ThoughtKnotCore, writeImport). It rests on these three facts of the page and of the shared cases.
+  test('what the import writer of the Swift core rests on still holds in the page and the cases', () => {
+    const source = read('../src/js/85-backup.js');
+    // a restored record carries the time of the restore, and that time is compared, so a second restore puts it back
+    assert.match(source, /function bkSame\(a,b\)\{.*\['rev','updatedAt','_home','id'\]\.forEach/);
+    assert.match(source, /data\.restoredAt=now\(\)/);
+    // the cases hold a file with one record twice, which the writer keeps as its later copy
+    const twice = file.cases.filter((c) => {
+      const steps = c.expected.steps || [];
+      return new Set(steps.map((s) => `${s.collection}/${s.home}/${s.id}`)).size < steps.length;
+    });
+    assert.ok(twice.length >= 1, 'no case plans one record twice');
+    // and a record of the shared store, which the writer leaves out
+    assert.ok(
+      file.cases.some((c) => (c.expected.steps || []).some((s) => s.home === 's')),
+      'no case plans a shared record',
+    );
+    const swift = read('../../../swift/ThoughtKnotCore/Sources/ThoughtKnotCore/ImportPlan.swift');
+    assert.match(swift, /public func writeImport\(/);
+    assert.match(swift, /guard step\.home == "p" else \{\s*leftShared \+= 1/);
+  });
+
   test('every backup case has its own name, and a refusal, a skipped row and lost trust are each covered', () => {
     const names = file.cases.map((c) => `${c.call}: ${c.name}`);
     assert.equal(new Set(names).size, names.length);
