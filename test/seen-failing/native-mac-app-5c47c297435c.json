@@ -1,0 +1,6 @@
+{
+  "file": "test/native-mac-app.test.js",
+  "test": "the Mac app of the research app > an app opens the workspace before the sample, and a backup on the sample starts a workspace",
+  "seen_failing_first": false,
+  "evidence": "The test reads the restore sheet's source. The sheet changed one commit earlier, with its Swift test, and this test was brought in line after it, so it passes on the commit before."
+}
