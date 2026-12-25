@@ -1,0 +1,6 @@
+{
+  "file": "packages/research/test/bridge-cases.test.js",
+  "test": "the native store bridge, as the shared cases write it > the stand-in and the mock store hold the rule on a rev to the collections the core names",
+  "seen_failing_first": false,
+  "evidence": "The rule lives in tests/native-host.js, tests/mock.js and tests/pw.cjs, which the replay takes from the commit itself. Against the stand-in of main the new shared case fails: its second save is answered aborted."
+}
