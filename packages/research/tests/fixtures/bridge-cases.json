@@ -3631,6 +3631,373 @@
           ]
         }
       ]
+    },
+    {
+      "name": "a file the page hands over waits for the person, and is saved once they say where",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "Notes export.md",
+            "data": "SGVsbG8="
+          },
+          "expect": []
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a file the person does not save is answered as declined",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "references.zip",
+            "data": "UEsDBA=="
+          },
+          "expect": []
+        },
+        {
+          "saved": false,
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "declined"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a second file while one waits is refused, and the first is still answered",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "one.txt",
+            "data": "YQ=="
+          },
+          "expect": []
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "two.txt",
+            "data": "Yg=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "rate_limited"
+              }
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a file's name that names a folder, a drive or a hidden file is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "../outside.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "a/b.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "save",
+            "name": "C:\\x.txt",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "save",
+            "name": "disk:x",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "save",
+            "name": ".hidden",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "save",
+            "name": "",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 6,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 7,
+            "op": "save",
+            "name": "line\nbreak",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 7,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "save",
+            "data": "YQ=="
+          },
+          "expect": [
+            {
+              "id": 9,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "saved": true,
+          "expect": []
+        }
+      ]
+    },
+    {
+      "name": "a file that is not base64 text is refused",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "save",
+            "name": "a.txt",
+            "data": "not base64!"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "save",
+            "name": "a.txt",
+            "data": "YQ="
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "save",
+            "name": "a.txt",
+            "data": "YQ"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 8,
+            "op": "save",
+            "name": "a.txt",
+            "data": 5
+          },
+          "expect": [
+            {
+              "id": 8,
+              "ok": false,
+              "error": {
+                "code": "invalid_argument"
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 9,
+            "op": "save",
+            "name": "empty.txt",
+            "data": ""
+          },
+          "expect": []
+        },
+        {
+          "saved": true,
+          "expect": [
+            {
+              "id": 9,
+              "ok": true,
+              "status": "saved"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an app that has no microphone to offer says so",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "mic"
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true,
+              "state": "unavailable"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

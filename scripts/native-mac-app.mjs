@@ -31,6 +31,9 @@ export const UPDATER = 'Sparkle.framework';
 
 const xml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
+/** Why the app asks for the microphone, as macOS shows it to the person the first time. */
+export const MICROPHONE_WHY = 'ThoughtKnot records sound only while you record a note, and keeps it in your workspace.';
+
 /**
  * The app's Info.plist: what macOS reads to name the app, find its program and show its icon.
  * @param {string} version the app's version, as package.json has it
@@ -60,6 +63,8 @@ export function infoPlist(version, update = {}) {
     ['CFBundleVersion', build],
     ['LSMinimumSystemVersion', '14.0'],
     ['NSPrincipalClass', 'NSApplication'],
+    // without this line macOS gives no app the microphone, and the page is told there is none
+    ['NSMicrophoneUsageDescription', MICROPHONE_WHY],
     ...(feed === undefined
       ? []
       : [

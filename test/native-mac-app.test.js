@@ -27,6 +27,7 @@ import {
   UPDATE_KEY,
   assemble,
   infoPlist,
+  MICROPHONE_WHY,
 } from '../scripts/native-mac-app.mjs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -119,6 +120,9 @@ describe('the Mac app of the research app', () => {
     assert.equal(pairs.CFBundleShortVersionString, '1.2.3');
     assert.equal(pairs.CFBundlePackageType, 'APPL');
     assert.equal(pairs.CFBundleIconFile, 'icon');
+    // the app says why it wants the microphone: without the line macOS gives it none
+    assert.equal(pairs.NSMicrophoneUsageDescription, MICROPHONE_WHY);
+    assert.match(MICROPHONE_WHY, /only while you record/);
     assert.equal(
       (plist.match(/<key>/g) || []).length,
       (plist.match(/<string>|<true\/>|<\/key>\s*<dict>/g) || []).length,
@@ -300,5 +304,23 @@ describe('the Mac app of the research app', () => {
     // the cipher is the platform's own
     assert.match(core, /AES\.GCM\.seal\(plain, using: key, authenticating: Data\(place\.utf8\)\)/);
     assert.doesNotMatch(read('../swift/ThoughtKnotCore/Package.swift'), /swift-crypto|CryptoSwift/);
+  });
+
+  // test_research_app_native_files proves research_app_native_files.
+  test("the app shows its own panels for the page's files and gives the microphone to its own page alone", () => {
+    const shell = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/Files.swift');
+    // the person says where a file goes: the page names a file and the panel does the rest
+    assert.match(shell, /let panel = NSSavePanel\(\)\s+panel\.nameFieldStringValue = save\.name/);
+    assert.match(shell, /saved = \(try\? save\.data\.write\(to: url, options: \.atomic\)\) != nil/);
+    assert.match(shell, /runOpenPanelWith parameters: WKOpenPanelParameters/);
+    // only the app's own page, in its own frame, and only the microphone
+    assert.match(shell, /let own = frame\.isMainFrame && origin\.`protocol` == "file" && type == \.microphone/);
+    assert.match(shell, /decisionHandler\(own && microphoneState\(\) != "unavailable" \? \.grant : \.deny\)/);
+    const page = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/PageView.swift');
+    assert.match(page, /view\.uiDelegate = bridge/);
+    assert.match(page, /takeFiles\(\)/);
+    // the page cannot say where a file goes, and no message of its own answers the panel
+    const bridge = read('../packages/research/native/store-bridge.js');
+    assert.match(bridge, /ask\('save', \{ name: String\(o\.filename \|\| 'file'\), data: b64\(bytes\) \}\)/);
   });
 });

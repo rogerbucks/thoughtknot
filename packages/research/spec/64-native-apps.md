@@ -70,6 +70,8 @@ instead. It carries each call to the native side as one message, and carries the
 | `claude` | what Claude can be asked, or none where the app cannot ask it |
 | `ask`, with the turns, the size of model, whether to search the web, pictures, and the functions of the page Claude may use | Claude's whole answer and the pages it found, or why there is none. On the way: the answer so far, and each function to run |
 | `models` | the names of the models that run on this device |
+| `save` | hands a file to the person: the app shows its panel, and answers once it is saved or declined |
+| `mic` | what the app may do with the microphone: granted, prompt, denied or unavailable |
 | `ask` that names one of those models | as for Claude, but the request goes to that model |
 | `tool`, with what that function gave, or why it failed | nothing |
 
@@ -441,6 +443,20 @@ Store use. The owner chose it and made the update key.
   it.** A copy that cannot be made stops the app from opening the store.
 - The three newest copies are kept, under the workspace's own folder.
 - When a plain store is encrypted, the copies made in plain are removed. One of the encrypted store takes their place.
+
+### Files and the microphone
+
+- **Must: the page names a file to save, and the person says where it goes.** The app shows its own save panel.
+  The page gives a name and the bytes. It never names a folder.
+- A name with a folder, a drive or a leading dot is refused. So is a file over 60 MB.
+- One file waits at a time. A second one is refused while the panel is open.
+- The page is told "saved" only once the file is written, and "declined" when the person closes the panel.
+- Every export of the page saves this way: Markdown, Word, PowerPoint, PDF, references, a vocabulary, a recording.
+- The page's own "choose a file" opens the Mac's panel. This is how a picture or a document is added.
+- **Must: the microphone is given to the app's own page alone.** The camera, and any other page, is refused.
+  macOS still asks the person the first time, with the reason the app states.
+- A recording is kept in the store as records, so it is encrypted and backed up with the rest.
+- Still to do: a store on the device for uploaded pictures and files, dictation, connected sources and embeds.
 
 ### The restore screen
 

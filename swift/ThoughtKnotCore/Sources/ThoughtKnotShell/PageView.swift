@@ -34,6 +34,8 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
     public var startName = ""
     /// The key of this device, when it holds one. Backups are then sealed, and a sealed backup opens.
     public var cipher: RecordCipher?
+    /// A file of the page's that waits for the person to say where it is saved. The iPhone and iPad use this.
+    @Published var fileToSave: FileSave?
     /// Encryption's own sheet, while it is on screen.
     @Published var sealing: SealStage?
 
@@ -42,6 +44,7 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
         super.init()
         // with this set, the core holds a save that would make something official, and waits for `press`
         host.onAsk = { _ in }
+        takeFiles()
     }
 
     /// The person pressed Confirm or Cancel on the app's own sheet. Nothing in the page can call this.
@@ -76,7 +79,7 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
         send(host.claude.run(call.token, tool.name, tool.input, done: done))
     }
 
-    private func send(_ messages: [Value]) {
+    func send(_ messages: [Value]) {
         for message in messages {
             guard let json = try? JSONEncoder().encode(message) else { continue }
             send(String(decoding: json, as: UTF8.self))
@@ -126,6 +129,8 @@ public struct PageView {
         configuration.userContentController.add(bridge, name: StoreBridge.handlerName)
         let view = WKWebView(frame: .zero, configuration: configuration)
         bridge.webView = view
+        // the app's own panels for the page's files, and its answer about the microphone
+        view.uiDelegate = bridge
         view.loadFileURL(page, allowingReadAccessTo: readAccess)
         return view
     }
@@ -206,6 +211,7 @@ public struct ConfirmingPage: View {
         }
         .restoresBackups(bridge)
         .sealsData(bridge)
+        .savesFiles(bridge)
     }
 }
 /// What an app that packs the page inside itself needs to show it: the page, the bridge script and the store.

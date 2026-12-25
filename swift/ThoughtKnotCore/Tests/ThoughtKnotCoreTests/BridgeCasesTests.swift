@@ -15,6 +15,8 @@ private struct Step: Decodable {
     let hear: String?
     /// A function of the page that Claude wants run for the oldest request.
     let run: Value?
+    /// The person saved the file that waits (true), or closed the panel.
+    let saved: Bool?
     let expect: [Value]
 }
 
@@ -104,6 +106,8 @@ final class BridgeCasesTests: XCTestCase {
                 h.onAsk = { _ in }
                 var calls: [ClaudeCall] = []
                 h.claude.onAsk = { calls.append($0) }
+                var saves: [FileSave] = []
+                h.files.onSave = { saves.append($0) }
                 for (i, s) in c.steps.enumerated() {
                     let got: [Value]
                     if let send = s.send {
@@ -113,6 +117,8 @@ final class BridgeCasesTests: XCTestCase {
                     } else if let run = s.run?.object {
                         let name = try XCTUnwrap(run["name"]?.string)
                         got = h.claude.run(calls.first?.token ?? 1, name, run["input"] ?? .null) { _ in }
+                    } else if let done = s.saved {
+                        got = saves.isEmpty ? [] : h.files.saved(saves.removeFirst().token, done)
                     } else if let answer = s.answer {
                         // with no request waiting, a number nobody has asked under
                         let token = calls.isEmpty ? 1 : calls.removeFirst().token
