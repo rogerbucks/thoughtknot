@@ -33,6 +33,23 @@ function miPicOne(q, diff) {
     parked: q.state === 'parked',
   };
 }
+function miPicSvg(W, H, ink, out) {
+  return s(
+    'svg',
+    {
+      class: 'tk-mipic',
+      xmlns: NS,
+      viewBox: '0 0 ' + W + ' ' + H,
+      width: W,
+      height: H,
+      role: 'img',
+      'aria-label': 'The mission in one picture. The same is below in words.',
+      'font-family': '"Noto Sans",system-ui,"Segoe UI",sans-serif',
+    },
+    s('rect', { width: W, height: H, fill: ink.ground }),
+    out,
+  );
+}
 /* The picture as SVG. cols is how many parts stand side by side. Sizes are in points of the picture. */
 function miPicture(m, cols, ink) {
   var sc = MI.sc && miSc(m, MI.sc),
@@ -123,21 +140,7 @@ function miPicture(m, cols, ink) {
       }),
     );
   var H = Math.max.apply(null, [y].concat(ends.filter(Boolean))) + PAD;
-  return s(
-    'svg',
-    {
-      class: 'tk-mipic',
-      xmlns: NS,
-      viewBox: '0 0 ' + W + ' ' + H,
-      width: W,
-      height: H,
-      role: 'img',
-      'aria-label': 'The mission in one picture. The same is below in words.',
-      'font-family': '"Noto Sans",system-ui,"Segoe UI",sans-serif',
-    },
-    s('rect', { width: W, height: H, fill: ink.ground }),
-    out,
-  );
+  return miPicSvg(W, H, ink, out);
 }
 
 /* ---------- saving it ---------- */
