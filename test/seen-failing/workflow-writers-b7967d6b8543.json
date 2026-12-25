@@ -1,0 +1,6 @@
+{
+  "file": "test/workflow-writers.test.js",
+  "test": "GitHub Actions writers > only these jobs may write: the failure reports and the token watch, the release, the nightly, its draft check, its run of everything and its wave-end call, the lock, the stuck pull request flag, the main guard, Dependabot’s auto-merge, the build status comment, the mirror’s issues, the review, Sara’s two working group replies, the wiki, its review issue, the risk panel’s issue, the home page, the Mac app’s pre-release, the security issue and the security fixes",
+  "seen_failing_first": false,
+  "evidence": "The test lists the jobs that may write. It gains an allowance for a workflow that is new in the same commit, so with that workflow absent it passes on the code before."
+}
