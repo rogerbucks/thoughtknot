@@ -1,10 +1,9 @@
-// The speed budgets (editor spec §41, speed_budgets). Each host is held to a budget in CPU instructions, never in time.
-// There is a budget for drawing 50 things and 500, a query over a 10 000-thing mesh, and a cold start. Each budget is a
+// The speed budgets (editor spec §41, speed_budgets). The work is held to a budget in CPU instructions, never in time.
+// There is a budget for drawing 50 things and 500, and for a query over a 10 000-thing mesh. Each budget is a
 // benchmark's claim in the quality ratchet (scripts/benchmarks/). It is counted by Cachegrind in the release's quality
 // job. There a claim that does not hold fails whatever the baseline says. Here: every budget has its benchmark and its
 // claim, each case does its work, and a count over its budget breaks the claim. The mesh query runs on the mesh's own
-// index (core mesh-index.ts) over 100 notes of 100 things. The desktop app and the VS Code tab draw the Claude Code
-// host's page unchanged, so its cold start is theirs too.
+// index (core mesh-index.ts) over 100 notes of 100 things.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BENCHMARKS } from '../scripts/benchmarks/index.mjs';
@@ -21,12 +20,10 @@ const BUDGETED = [
   { budget: 'draw_fifty', benchmark: 'draw_fifty', cases: ['draw', 'through-runner'] },
   { budget: 'draw_five_hundred', benchmark: 'draw_five_hundred', cases: ['draw', 'through-runner'] },
   { budget: 'mesh_query', benchmark: 'mesh_query', cases: ['by-name', 'by-property'] },
-  { budget: 'cold_start_obsidian', benchmark: 'cold_start', cases: ['obsidian'] },
-  { budget: 'cold_start_claude_code', benchmark: 'cold_start', cases: ['claude-code'] },
 ];
 
 describe('the budgets', () => {
-  test('each one the requirement names is set: 50 and 500 things, the 10 000-thing query, and each host’s cold start', () => {
+  test('each one the requirement names is set: 50 and 500 things and the 10 000-thing query', () => {
     assert.deepEqual(Object.keys(SPEED_BUDGETS).sort(), BUDGETED.map((b) => b.budget).sort());
     for (const [name, b] of Object.entries(SPEED_BUDGETS)) {
       assert.ok(Number.isInteger(b.most) && b.most > 0, `${name}: a whole number of instructions`);
@@ -49,12 +46,6 @@ describe('the budgets', () => {
       assert.equal(held.length, cases.length, `${budget}: one claim for each case`);
       for (const c of held) assert.match(c.says, /\S/);
     }
-  });
-
-  test('each host’s cold start is a claim of its own, so one host cannot hide behind the other', () => {
-    const cold = byName('cold_start');
-    assert.deepEqual(Object.keys(cold.cases).sort(), ['claude-code', 'obsidian']);
-    assert.notEqual(claimOf('cold_start', 'cold_start_obsidian'), claimOf('cold_start', 'cold_start_claude_code'));
   });
 
   test('a count within its budget holds; one over it breaks the claim, with what was counted and what is allowed', () => {
@@ -113,18 +104,5 @@ describe('the work counted', () => {
       found.map((f) => f.key),
       ['n99'],
     );
-  });
-
-  test('each host starts cold and draws: the Obsidian plugin’s route through its layout runner, and the pane’s', async () => {
-    const b = byName('cold_start');
-    const inputs = await b.setup();
-    try {
-      const obsidian = await b.cases.obsidian(inputs);
-      assert.ok(obsidian.svg.startsWith('<svg'));
-      const pane = await b.cases['claude-code'](inputs);
-      assert.ok(pane.svg?.startsWith('<svg'), pane.why);
-    } finally {
-      inputs?.close?.();
-    }
   });
 });

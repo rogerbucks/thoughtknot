@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 15 rules and 2 tests, with 31 links. A test shared by two sections is listed
+This section holds 14 rules and 2 tests, with 29 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -48,10 +48,6 @@ export fixed theme -> test export : proved by
 export png sharp is a Requirement with section: "16", slice: 2, level: must, rule: "An exported PNG must be drawn at no less than twice natural size, so its text stays sharp."
 export png sharp -> section 16 : part of
 export png sharp -> test export : proved by
-
-export share sheet is a Requirement with section: "16", slice: 2, level: must, rule: "On a phone, export must open the share sheet."
-export share sheet -> section 16 : part of
-export share sheet -> test device : proved by
 
 export companion note is a Requirement with section: "16", slice: 2, level: must, rule: "An export saved into the vault can get a companion note, as configured."
 export companion note -> section 16 : part of

@@ -25,7 +25,7 @@ describe('the repository', () => {
   test('has no long function beyond its allowance, and the allowance is as low as the code now needs', () => {
     const found = repositoryFunctions();
     assert.ok(
-      found.some((f) => f.name === 'packages/core/src/display/properties/properties.ts#renderProperties'),
+      found.some((f) => f.name.startsWith('packages/core/src/')),
       'the control: the shipped code is read',
     );
     assert.deepEqual(compareAllowance(found, readJSON(ALLOWANCE)), []);

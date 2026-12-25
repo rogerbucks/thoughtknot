@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 43 rules and 44 tests, with 90 links. A test shared by two sections is listed
+This section holds 29 rules and 27 tests, with 58 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -24,34 +24,6 @@ version promise told -> test version promise told : proved by
 help route public is a Requirement with section: "41", slice: 5, level: must, rule: "The home page and the wiki's Home page must say where anyone, not only a collaborator, can ask for help or report a problem: GitHub Discussions, which the settings keep open; neither may promise issues that only collaborators can open (Roger, 19 Oct 2026)."
 help route public -> section 41 : part of
 help route public -> test help route public : proved by
-
-a11y keyboard auto is a Requirement with section: "41", slice: 5, level: must, rule: "A scripted keyboard-only run must reach and operate every action of every view in every host in CI, and fail on any action it cannot reach or any focus it cannot leave."
-a11y keyboard auto -> section 41 : part of
-a11y keyboard auto -> test a11y keyboard auto : proved by
-
-a11y semantics auto is a Requirement with section: "41", slice: 5, level: must, rule: "Every control of every view in every host must expose an accessible name, role and state, checked in CI against the view's accessibility tree, and the graph's text version must match its drawing."
-a11y semantics auto -> section 41 : part of
-a11y semantics auto -> test a11y semantics auto : proved by
-
-a11y targets reflow auto is a Requirement with section: "41", slice: 5, level: must, rule: "Every pointer target must be at least 24 by 24 CSS pixels, and every view must reflow at 320 pixels wide with nothing lost, checked in CI in every host."
-a11y targets reflow auto -> section 41 : part of
-a11y targets reflow auto -> test a11y targets reflow auto : proved by
-
-a11y states auto is a Requirement with section: "41", slice: 5, level: must, rule: "The states a person once checked by hand must be checked in CI on a real browser: the focus ring on a box in both themes, Escape returning the focus, reduced motion, the sheet's 44-point buttons, 200% text with the allowed spacing, and the test languages en-XA and ar-XB."
-a11y states auto -> section 41 : part of
-a11y states auto -> test a11y states auto : proved by
-
-ux journey auto is a Requirement with section: "41", slice: 5, level: must, rule: "A scripted first-run journey, opening a note, reading a graph, editing it, fixing a problem and exporting it, must run in CI in every host, counting its steps and interactions, and the quality ratchet must fail when either grows without a recorded reason."
-ux journey auto -> section 41 : part of
-ux journey auto -> test ux journey auto : proved by
-
-ux copy auto is a Requirement with section: "41", slice: 5, level: must, rule: "Every message the user reads must pass an automated plain-language check of reading level, length and a list of banned jargon, and CI must fail on a worse score without a recorded reason."
-ux copy auto -> section 41 : part of
-ux copy auto -> test ux copy auto : proved by
-
-visual regression auto is a Requirement with section: "41", slice: 5, level: must, rule: "Every view's drawing must be compared in CI with a committed reference in the light and dark themes, and any difference must be accepted with a recorded reason."
-visual regression auto -> section 41 : part of
-visual regression auto -> test visual regression auto : proved by
 
 speed budgets is a Requirement with section: "41", slice: 5, level: must, rule: "The quality ratchet must hold each host to budgets, counted in CPU instructions, for drawing 50 and 500 things, a query over a 10 000-thing mesh and a cold start."
 speed budgets -> section 41 : part of
@@ -77,17 +49,9 @@ nightly prerelease is a Requirement with section: "41", slice: 5, level: must, r
 nightly prerelease -> section 41 : part of
 nightly prerelease -> test nightly prerelease : proved by
 
-community listing is a Requirement with section: "41", slice: 5, level: must, rule: The plugin must pass the Obsidian community plugin review checklist in CI and be listed in the community plugin directory.
-community listing -> section 41 : part of
-community listing -> test community listing : proved by
-
 readme status generated is a Requirement with section: "41", slice: 5, level: must, rule: "The status line of the README must be generated from the requirements graph and checked in CI, so it never drifts from how far the slices are proved."
 readme status generated -> section 41 : part of
 readme status generated -> test readme status generated : proved by
-
-host contract published is a Requirement with section: "41", slice: 5, level: must, rule: "The host interface, covering display, links, settings, secret storage and files, must be versioned with the library, and a test host built from that interface alone must pass the shared host tests with no change to the core."
-host contract published -> section 41 : part of
-host contract published -> test host contract published : proved by
 
 host version derived is a Requirement with section: "41", slice: 5, level: must, rule: "The host interface must be declared in the library's public interface, and its version recorded with a digest of that declaration, so a change to it without a new version fails CI and a break needs a new major version (risk API-3)."
 host version derived -> section 41 : part of
@@ -96,14 +60,6 @@ host version derived -> test lib public api : proved by
 storage contract is a Requirement with section: "41", slice: 5, level: must, rule: "Notes must be read and written through one storage interface, with backends for an Obsidian vault, a plain folder and a VS Code workspace that each pass one shared contract suite, and encryption and sync must plug in at this layer."
 storage contract -> section 41 : part of
 storage contract -> test storage contract : proved by
-
-standalone app is a Requirement with section: "41", slice: 5, level: must, rule: "A standalone app built with Tauri v2 on the browser host shell must open a plain folder of notes and draw and edit its graph blocks offline on macOS, Windows and Linux, and the same shell must carry the iPhone app (ios_app)."
-standalone app -> section 41 : part of
-standalone app -> test standalone app : proved by
-
-vscode plugin is a Requirement with section: "41", slice: 5, level: must, rule: "A VS Code extension must draw and edit the graph blocks of a workspace's Markdown files through the shared display layer in a webview, offering the language model API of VS Code first (host_ai_first)."
-vscode plugin -> section 41 : part of
-vscode plugin -> test vscode plugin : proved by
 
 requirements as graph note is a Requirement with section: "41", slice: 5, level: must, rule: "Once graph notes can hold it, the requirements graph must be kept as a graph note in this repository, read and checked by the same tools, and every new requirement must be captured there as it is agreed."
 requirements as graph note -> section 41 : part of
@@ -116,8 +72,6 @@ requirements split by section -> test requirements split by section : proved by
 changes view is a Requirement with section: "41", slice: 5, level: must, rule: "The graph view must offer a changes view that draws what changed between two versions of a graph, the current text and one the user picks such as the last commit or a branch, marking every thing and link added, removed or changed on the drawing, not by colour alone, and listing the same changes as text."
 changes view -> section 41 : part of
 changes view -> test changes view : proved by
-changes view -> test cc changes view : proved by
-changes view -> test cc note history : proved by
 
 changes view obsidian is a Requirement with section: "41", slice: 5, level: must, rule: "In Obsidian, a card must offer Compare with, which draws the graph as it is now with an earlier version of its note, through the same changes view: every thing and link added, removed or changed marked by its line as well as its hue, and listed as text. The earlier versions are the text each note had just before ThoughtKnot changed it, kept in the plug-in's own data, a burst of changes as one version (risk NEURO-2)."
 changes view obsidian -> section 41 : part of
@@ -126,8 +80,6 @@ changes view obsidian -> "test obsidian compare with" : proved by
 github review items is a Requirement with section: "41", slice: 5, level: must, rule: "The graph view must show the pull requests, merges and commits of the repository a note lives in as items, each opening in the changes view, so that the user and Claude can review a change together; a high level must summarise it by section, workstream and requirement, and each level down must show more, to every thing, link and line changed. GitHub must be read only, only when the user asks, with the host's own sign-in, never a stored token."
 github review items -> section 41 : part of
 github review items -> test github review items : proved by
-github review items -> test cc review items : proved by
-github review items -> test cc github reader : proved by
 
 wiki generated is a Requirement with section: "41", slice: 5, level: must, rule: "The project's GitHub wiki must be made from the repository on every push to main and every release: where the work stands, the roadmap clustered into phases (shipped, now, next, later and held) with each release marked on it and counted under its wave, the decisions, the open questions, the quality figures and the releases, each page saying which file and commit it came from, so it never drifts and nobody keeps it by hand."
 wiki generated -> section 41 : part of
@@ -136,10 +88,6 @@ wiki generated -> test wiki generated : proved by
 waves on time is a Requirement with section: "41", slice: 5, level: must, rule: "The plan must stay true to the work: a wave still behind more than one wave length after its end must fail the build unless requirements/waves.json gives its reason, so its work is moved and later dates are shifted, with the real pace read from the Plan versus actual page."
 waves on time -> section 41 : part of
 waves on time -> test waves on time : proved by
-
-user guide wiki is a Requirement with section: "41", slice: 5, level: must, rule: "The wiki must hold a guide to using ThoughtKnot in plain words for people who are not technical, with screenshots taken from the current build each time the wiki is made and a list of every setting made from the editor's own options, and a button of the drawing that the guide does not explain must be reported when the wiki is made."
-user guide wiki -> section 41 : part of
-user guide wiki -> test user guide wiki : proved by
 
 developer wiki is a Requirement with section: "41", slice: 5, level: must, rule: "The wiki must hold pages for developers, the architecture, writing a plug-in, adding a host and a reference, whose drawings, interfaces, extension points, contract checks, design tokens and problem codes are made from the code and requirements/architecture.gql each time the wiki is made, drawn as ThoughtKnot draws a graph, with each requirement marked as released, on main only (nightly), being built or planned, and a plug-in example on the page that the tests install."
 developer wiki -> section 41 : part of
@@ -173,10 +121,6 @@ plain docs auto is a Requirement with section: "41", slice: 5, level: must, rule
 plain docs auto -> section 41 : part of
 plain docs auto -> test plain docs auto : proved by
 
-app signed is a Requirement with section: "41", slice: 5, level: must, rule: "The desktop app's installers must be signed where Roger has set the keys, and built unsigned, with a warning naming any missing key, where he has not: macOS with a Developer ID certificate and notarised by Apple, and the Linux .deb with a GPG signature beside it. Keys reach no pull request build. Windows stays unsigned until Roger picks a way (23 Oct 2026)."
-app signed -> section 41 : part of
-app signed -> test app signed : proved by
-
 apple terms is a Requirement with section: "41", slice: 5, level: must, rule: "The Mac and iPhone apps must keep the rules of Apple's developer terms that apply to them, listed in plain words in docs/apple-terms.md with what is missing and what needs a lawyer: signing keys stay Roger's and reach no pull request, App Store and TestFlight keys stay on his Mac, nothing people read says Apple checked, approved or endorses ThoughtKnot, Apple's names are named as Apple's, and the app id sits under thoughtknot.app (Roger, 23 Oct 2026)."
 apple terms -> section 41 : part of
 apple terms -> test apple terms : proved by
@@ -185,44 +129,25 @@ landing page is a Requirement with section: "41", slice: 5, level: must, rule: "
 landing page -> section 41 : part of
 landing page -> test landing page : proved by
 
-site demo is a Requirement with section: "41", slice: 5, level: must, rule: "The home page must link to a live demo page (Roger, 24 Oct 2026) where a visitor tries ThoughtKnot in the browser with nothing to install: the real plugin bundle draws the project's own graph notes, read from main each time the page is made, and the first opens in the edit pane to edit. Everything must run in the page: no request leaves it, nothing typed is kept, a content security policy refuses scripts, styles and requests from elsewhere, and the page holds no secret. It must meet the same WCAG 2.2 AA and word-catalogue rules as the home page."
-site demo -> section 41 : part of
-site demo -> test site demo : proved by
-
 developer site is a Requirement with section: "41", slice: 5, level: should, rule: "The project should have a site for developers at thoughtknot.dev (Roger, 18 Oct 2026), kept apart from the home page so everyday users see stable releases only: the JavaScript and Python library docs, the graph format spec and the nightly builds, made from the repository like the home page, meeting the same WCAG 2.2 AA, right-to-left and word-catalogue rules, with the nightly pages kept out of search engines. For now it is served at thoughtknot.app/dev (Roger, 6 Nov 2026), and thoughtknot.dev redirects there, temporarily."
 developer site -> section 41 : part of
 developer site -> test developer site : proved by
 
 // the tests that prove them
-test a11y keyboard auto is a Test with proves: "every action of every view in every host is reached and operated by a scripted keyboard run, and an unreachable action or a focus trap fails it", file: test/a11y-keyboard.test.js, where: repo, status: written
-test a11y semantics auto is a Test with proves: "every control has an accessible name, role and state in each host, and the text version matches the drawing", file: test/a11y-semantics.test.js, where: repo, status: written
-test a11y targets reflow auto is a Test with proves: every pointer target is at least 24 by 24 CSS pixels and every view reflows at 320 pixels with nothing lost, file: test/a11y-targets-reflow.test.js, where: repo, status: written
-test a11y states auto is a Test with proves: "the focused box has a ring that shows in both themes, Escape returns the focus, nothing runs on for ever under reduced motion, the sheet's buttons are 44 points, 200% text overlaps nothing, and the test languages reflow, each tried on a planted fault", file: test/a11y-states.test.js, where: repo, status: written
-test ux journey auto is a Test with proves: "the first-run journey runs in every host, and more steps or interactions without a reason fail the ratchet", file: test/ux-journey.test.js, where: repo, status: written
-test ux copy auto is a Test with proves: "every user-facing message passes the plain-language check, and a worse score without a reason fails", file: test/ux-copy.test.js, where: repo, status: written
-test visual regression auto is a Test with proves: "every view matches its reference drawing in both themes, and a change without a recorded reason fails", file: test/visual-regression.test.js, where: repo, status: written
 test speed budgets is a Test with proves: "each host stays within its instruction budgets for 50 and 500 things, the 10 000-thing query and a cold start", file: test/speed-budgets.test.js, where: repo, status: written
 test thresholds named is a Test with proves: "each open number is a named setting with a default and range, and its edges behave as stated", file: packages/core/test/thresholds-named.test.js, where: repo, status: written
 test lib github release is a Test with proves: "a release carries the library as a semantically tagged GitHub release with a changelog, and nothing is published to npm", file: test/lib-release.test.js, where: repo, status: written
 test lib public api is a Test with proves: a change to the declared public interface without a major version fails, file: test/lib-public-api.test.js, where: repo, status: written
-test community listing is a Test with proves: "the manifest, versions file, release assets and repository files follow the community review rules, the review lint rules run in CI, and the entry filed with Obsidian equals the manifest", file: test/community-listing.test.js, where: repo, status: written
 test readme status generated is a Test with proves: the README status line equals the one generated from the requirements graph, file: test/readme-status.test.js, where: repo, status: written
-test host contract published is a Test with proves: "a test host built from the published interface alone passes the shared host tests: its display, links, settings, secrets and notes", file: packages/core/test/host-contract.test.js, where: repo, status: written
-test storage contract is a Test with proves: "the vault, folder and VS Code workspace backends each pass the one storage contract suite, and so does a backend with encryption or history layered on; the Obsidian plug-in and the Claude Code server read and write every note through it (packages/obsidian/test/plugin-notes.test.js, packages/claude-code/test/editor-notes.test.js), as the desktop app does", file: test/storage-contract.test.js, where: repo, status: written
+test storage contract is a Test with proves: "every backend passes the one storage contract suite, and so does one with encryption or history layered on", file: test/storage-contract.test.js, where: repo, status: written
 test drawing counts regained is a Test with proves: "the committed baseline counts draw_fifty at or under 0.94 billion and draw_five_hundred at or under 12.48 billion, on the CI runner, with the 5% each may grow by unchanged", file: test/quality-instructions.test.js, where: repo, status: written
-test standalone app is a Test with proves: "the Tauri v2 app is built and its Rust tested on Linux, macOS and Windows, and on Linux opens a folder of notes, draws and edits a graph, and its window policy refuses any other address", file: test/standalone-app.test.js, where: repo, status: written
 test requirements as graph note is a Test with proves: the requirements are read from their graph note and pass the same audit as the graph file did, file: test/requirements-note.test.js, where: repo, status: written
 test requirements split by section is a Test with proves: "the requirements are one file per section that the split script writes again unchanged, every tool reads them joined through one reader, and the one file they were kept in is gone", file: test/requirements-files.test.js, where: repo, status: written
 test changes view is a Test with proves: "between two versions the changes view marks each added, removed and changed thing and link on the drawing and lists them as text, in both themes", file: packages/core/test/changes-view.test.js, where: repo, status: written
-"test obsidian compare with" is a Test with proves: "in Obsidian, after a card is edited in place, its Compare with lists the version kept before the edit and draws it with the note now, the thing added and the property changed each listed and the drawing described by the list; a note never changed says none is kept; a burst of changes keeps one version, only so many are kept, and a renamed note keeps its versions", file: "packages/obsidian/test/compare-with.test.js, packages/core/test/note-history.test.js", where: repo, status: written
-test cc changes view is a Test with proves: "in the browser editor, Compare with lists the note's earlier versions only once pressed and draws the one picked with the note now, every change marked and listed in words", file: packages/claude-code/test/changes-section.test.js, where: repo, status: written
-test cc note history is a Test with proves: "the editor server reads only the open note's history from its git repository, at commits it listed, through the gate, running nothing the repository names and reaching no network", file: packages/claude-code/test/note-history.test.js, where: repo, status: written
+"test obsidian compare with" is a Test with proves: "in Obsidian, after a card is edited in place, its Compare with lists the version kept before the edit and draws it with the note now, the thing added and the property changed each listed and the drawing described by the list; a note never changed says none is kept; a burst of changes keeps one version, only so many are kept, and a renamed note keeps its versions", file: packages/core/test/note-history.test.js, where: repo, status: written
 test github review items is a Test with proves: "pull requests, merges and commits are listed as items, each opens in the changes view, the levels go from a summary by section, workstream and requirement down to each line, and nothing is fetched until asked", file: packages/core/test/github-review-items.test.js, where: repo, status: written
-test cc review items is a Test with proves: "in the browser editor, Review a change from GitHub lists the repository's changes only once pressed and shows the one picked in levels, from a summary by section, workstream and requirement through each graph drawn in the changes view down to every line", file: packages/claude-code/test/review-section.test.js, where: repo, status: written
-test cc github reader is a Test with proves: "the editor server reads the note's repository from GitHub only when asked, by the user's own gh, for GET alone on github.com and handed no token, opens only changes it listed, and holds every file to the gate", file: packages/claude-code/test/github-reader.test.js, where: repo, status: written
 test wiki generated is a Test with proves: "every wiki page is made from its file, says where and at which commit it came from, and counts what the requirements and waves give; the roadmap groups the waves by phase and places each release in its wave", file: "test/wiki.test.js, test/wiki-workflow.test.js", where: repo, status: written
 test waves on time is a Test with proves: "a wave behind for more than one wave length fails unless waves.json gives its reason, a wave whose work is all proved never does, and the real plan has no such wave today", file: test/waves-on-time.test.js, where: repo, status: written
-test user guide wiki is a Test with proves: "the guide shows every screenshot taken and no other, lists every setting from the editor's options, keeps to plain words, and names a new button it does not explain", file: test/wiki-guide.test.js, where: repo, status: written
 test developer wiki is a Test with proves: "the developer pages draw the architecture graph and fill every list from the code, every path and requirement the architecture names exists, each requirement is marked released, nightly only, being built or planned against the latest release, and the plug-in example installs", file: test/wiki-developers.test.js, where: repo, status: written
 test plan vs actual is a Test with proves: "a requirement is proved on the first day on main its every test is written, read through the requirements file moving from .gql to .md; each wave shows its plan, its first and last proved days, the first stable release after, and its slip; the page lists the requirements proved each day, the seven-day rate and a forecast for each remaining wave", file: test/plan-actuals.test.js, where: repo, status: written
 test plan rebaselined is a Test with proves: "a wave planned again keeps its earlier plan and the reader refuses one missing a date or a why; the page shows the first planned end and the slip from it; each forecast shows its sizes; a size other than S, M or L is refused; the capacity file's weeks are shown with what each proved; every real workstream carries a size and every real wave planned again keeps its earlier plan", file: "test/plan-actuals.test.js, test/github-project-waves.test.js", where: repo, status: written
@@ -233,9 +158,7 @@ test version promise told is a Test with proves: "the changelog holds a Library 
 test help route public is a Test with proves: "the home page and the wiki Home page link to GitHub Discussions for help, the settings keep Discussions on, and neither points a reader to issues", file: test/site.test.js, where: repo, status: written
 test ethos checked is a Test with proves: "the ethos names a check for every rule and only requirements that exist, each fault is named, and the wiki's Ethos page shows each principle and each rule's state", file: test/ethos.test.js, where: repo, status: written
 test plain docs auto is a Test with proves: "every document and comment keeps its sentences, paragraphs and headings within the limits and uses no filler words, the reader pages read at grade 9 or lower, and no file has more misses than its recorded count", file: test/plain-docs.test.js, where: repo, status: written
-test app signed is a Test with proves: "each system signs only when all its keys are set and warns naming a missing one, empty keys never reach the build, a .deb signature checks out against its key, Windows is not signed, and the workflow hands keys over only off pull requests, and the published Linux key is public only with the fingerprint the guide gives", file: test/desktop-build.test.js, where: repo, status: written
 test apple terms is a Test with proves: "no text people read says Apple checked, approved or endorses ThoughtKnot, the name page names Apple's marks as Apple's and says Apple does not make or endorse it, the app id sits under thoughtknot.app, and no workflow holds an App Store or TestFlight key", file: test/apple-terms.test.js, where: repo, status: written
-test site demo is a Test with proves: "the demo's note holds each of the project's graph files whole, its page carries a policy that refuses anything from elsewhere and names its own files only, the home page, sitemap and llms.txt link it, and in Chrome it draws every graph, opens the first in the edit pane, redraws a card edited there, paints its icons, sends no request outside the page and breaks none of its policy", file: "test/site-demo.test.js, test/site.test.js", where: repo, status: written
 test landing page is a Test with proves: "the home page is made from its template and its catalogue of words, with every word used and none missing, carries the search and AI basics, passes the WCAG 2.2 AA check in both schemes, says no side by left or right, and is published by a job that runs no code of the repository", file: "test/site.test.js, test/site-workflow.test.js", where: repo, status: written
 test developer site is a Test with proves: "the developer site is made from the repository with the library docs, the format spec and the nightly builds, passes the WCAG 2.2 AA check in both schemes, and its nightly pages tell search engines not to index them", file: test/developer-site.test.js, where: repo, status: written
 ```

@@ -66,11 +66,7 @@ adapter's and plug-in's contract suite.
 - The display layer's host interface is `DisplayHost`
   ([`packages/core/src/display/host.ts:23`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/display/host.ts#L23)):
   icon, phone test, notice, menu and the style policy.
-- Two adapters implement it: Obsidian's
-  ([`packages/obsidian/src/display-host.ts:8`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/obsidian/src/display-host.ts#L8))
-  and the browser page's
-  ([`packages/claude-code/page/browser-host.ts:87`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/claude-code/page/browser-host.ts#L87)).
-  Each is tested on its own; no one suite proves both behave the same.
+- Two adapters implemented it, Obsidian's and the browser page's. Both were retired on 25 December 2026.
 - Boundary checks exist for parts of the stack: `packages/core/test/imports.test.js` and `hosts-boundary.test.js`.
 - `host_contract_published` and `storage_contract` (Wave 6) already plan one shared suite each.
 
@@ -132,8 +128,7 @@ light and dark, at the locked contrast. The interface's style sheet uses Obsidia
 ## 5. Language (translation)
 
 **Today.** At least 230 user-facing texts are written inline in the code (notices, labels, settings, problems), across
-the core, the display layer and both hosts. The page says `lang="en"`
-([`packages/claude-code/page/index.html:2`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/claude-code/page/index.html#L2)).
+the core, the display layer and both hosts.
 Problems carry free text only
 ([`packages/core/src/note-reading.ts:107`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/note-reading.ts#L107)).
 
@@ -158,9 +153,7 @@ already keeps the reason as data and the words apart. That pattern scales.
 [`refusal-words.ts:7`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/hosts/refusal-words.ts#L7),
 [`steps.ts:100`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/steps.ts#L100),
 [`steps.ts:218`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/steps.ts#L218),
-[`github-review-items.ts:174`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/github-review-items.ts#L174)
-and the Claude Code
-[`graph-view.ts:33`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/claude-code/src/graph-view.ts#L33).
+[`github-review-items.ts:174`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/github-review-items.ts#L174).
 
 **Design.**
 - One small formatter module in the core (`locale_formats`) for counts, sizes, dates, times, lists and sorting. It is
@@ -172,8 +165,7 @@ and the Claude Code
 
 **Today.**
 - 25 style rules use left or right
-  ([`styles.css`](https://github.com/rogerbucks/thoughtknot/blob/main/styles.css), lines 374 to 1463, and 6 in
-  `packages/claude-code/page/page.css`); 11 already use logical properties.
+  ([`styles.css`](https://github.com/rogerbucks/thoughtknot/blob/main/styles.css), lines 374 to 1463); 11 already use logical properties.
 - The arrow keys move by screen direction
   ([`packages/core/src/untangle.ts:228`](https://github.com/rogerbucks/thoughtknot/blob/main/packages/core/src/untangle.ts#L228)).
 - Menus and sheets are placed by left offset (`browser-host.ts` menu, `--thoughtknot-sheet-left`).

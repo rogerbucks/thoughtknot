@@ -7,8 +7,8 @@
 // - `size`: each block is as tall as a number says, such as a group's count of things, like a city seen from the air.
 // Links run between the tops of the blocks they join, rising in an arc. Labels float above their block (space-labels.ts).
 //
-// The orbit camera lives here too, as plain numbers: where it looks, how far away, its turn and its tilt. So the
-// painters (display/graph-view/space-painter.ts) only paint, and every sum is tested without a screen. Host-free, pure.
+// The orbit camera lives here too, as plain numbers: where it looks, how far away, its turn and its tilt. So a
+// painter only paints, and every sum is tested without a screen. Host-free, pure.
 import type { DrawMark } from './drawing-marks.ts';
 import type { MarkPoint } from './plugin-diagrams.ts';
 

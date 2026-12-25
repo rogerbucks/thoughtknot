@@ -33,28 +33,6 @@ for (const f of sources) {
   });
 }
 
-// The display layer (src/display/, shared by the Obsidian plugin and the browser editor's page) is DOM code. But it too
-// imports no host: only itself, the core by its name and the graph library. The host comes in through display/host.ts.
-const displayFiles = (d = new URL('display/', dir)) =>
-  readdirSync(d, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? displayFiles(new URL(`${e.name}/`, d)) : /\.ts$/.test(e.name) ? [new URL(e.name, d)] : [],
-  );
-for (const f of displayFiles()) {
-  test(`display/${f.pathname.split('/src/display/')[1]} imports no host`, () => {
-    const found = imports(readFileSync(f, 'utf8'));
-    assert.deepEqual(
-      found.filter((m) => HOSTS.test(m)),
-      [],
-      'a host module',
-    );
-    assert.deepEqual(
-      found.filter((m) => !(ALLOWED.test(m) || /^@thoughtknot\/core(\/|$)/.test(m))),
-      [],
-      'only the layer, the core and the graph library',
-    );
-  });
-}
-
 // Graphviz is gone (layout_own_engine): our own engine, in plain code, lays out every drawing. So nothing imports it,
 // and the core runs in a host with no WebAssembly, such as a Claude Code mod.
 test('nothing in the core imports the Graphviz engine', () => {

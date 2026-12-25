@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 88 rules and 54 tests, with 184 links. A test shared by two sections is listed
+This section holds 52 rules and 25 tests, with 110 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -20,14 +20,6 @@ section 25 is a Section with num: "25", title: Finding your way round a large gr
 zoom out to fit is a Requirement with section: "25", slice: 3, level: must, rule: "Zooming out must stop where the whole drawing fits the view, or at natural size when the whole drawing fits at a larger size; from slice 3 this replaces the lower limit of a quarter in §3, and the upper limit of four times stays."
 zoom out to fit -> section 25 : part of
 zoom out to fit -> test zoom fit : proved by
-
-gestures stay in drawing is a Requirement with section: "25", slice: 3, level: must, rule: "On a phone, a touch the drawing uses (one finger panning a drawing zoomed in or in full screen, a pinch, or a finger moving a box) must not reach the host, so it never slides Obsidian's side panels in or moves the window; a swipe on a drawing that is only fitted in a note must still reach it."
-gestures stay in drawing -> section 25 : part of
-gestures stay in drawing -> test gestures stay in drawing : proved by
-
-card keeps focus from editor is a Requirement with section: "25", slice: 3, level: must, rule: "In Live Preview, pressing a button, a link or the drawing in a card must give it the focus without scrolling and never give the focus to the editor around the card, so the page never jumps to the editor's cursor; a press in a text box in the card still places its cursor there."
-card keeps focus from editor -> section 25 : part of
-card keeps focus from editor -> test card keeps focus from editor : proved by
 
 zoom fit recomputed is a Requirement with section: "25", slice: 3, level: must, rule: "The zoom-out limit must be worked out again whenever the view is resized, full-screen is entered or left, or the graph changes."
 zoom fit recomputed -> section 25 : part of
@@ -57,25 +49,9 @@ focus depth is a Requirement with section: "25", slice: 3, level: should, rule: 
 focus depth -> section 25 : part of
 focus depth -> test focus : proved by
 
-hover highlight is a Requirement with section: "25", slice: 3, level: must, rule: "Pointing at a thing or a link must highlight it, and for a link the two things it joins, for as long as the pointer stays, on top of any focus."
-hover highlight -> section 25 : part of
-hover highlight -> test hover : proved by
-
-hover not alone is a Requirement with section: "25", slice: 3, level: must, rule: "The same highlight must follow keyboard focus, and on touch the tap that selects gives it, so that nothing depends on hover (§5)."
-hover not alone -> section 25 : part of
-hover not alone -> test hover : proved by
-
-hover still is a Requirement with section: "25", slice: 3, level: must, rule: "A highlight must never move, resize or re-lay the drawing."
-hover still -> section 25 : part of
-hover still -> test hover : proved by
-
 details links listed is a Requirement with section: "25", slice: 3, level: must, rule: "The details pane and the inspector must list a thing's links grouped by relationship type and direction, read in words, with a count for each group of more than one — *reports to Ann*, *is reported to by Bob and Cy (2)*."
 details links listed -> section 25 : part of
 details links listed -> test details nav : proved by
-
-details keep view is a Requirement with section: "25", slice: 3, level: must, rule: "Opening and closing a thing's details must keep the drawing's zoom and place, in full screen and the pane too, where the details take room from the drawing. In full screen the details must take no more than part of it and scroll, so the drawing stays in sight."
-details keep view -> section 25 : part of
-details keep view -> test details keep view : proved by
 
 details choose moves is a Requirement with section: "25", slice: 3, level: must, rule: "Choosing a link or a linked thing in that list must make it the selection, bring it into view and show its details, keeping the zoom unless the thing would be too small to read."
 details choose moves -> section 25 : part of
@@ -84,15 +60,6 @@ details choose moves -> test details nav : proved by
 details said is a Requirement with section: "25", slice: 4, level: must, rule: "A thing's details must open with a sentence or two in plain words saying what is going on: what kind of thing it is, what links to it and what it links to, naming up to two things in a group and counting more, and how many properties and problems it has."
 details said -> section 25 : part of
 details said -> test details said : proved by
-details said -> test details layout : proved by
-
-details ins outs is a Requirement with section: "25", slice: 4, level: must, rule: "A thing's links must be shown in two labelled parts, links in before links out, each with its count and saying so when it has none, each link on a single line of its own, its reading and then the thing at its other end, a group of more than one counted on its first line; side by side where the panel is wide, one above the other where it is narrow."
-details ins outs -> section 25 : part of
-details ins outs -> test details layout : proved by
-
-details properties table is a Requirement with section: "25", slice: 4, level: must, rule: "The properties a thing's or link's details show to be read must be a table of name and value, read by a screen reader as name and value pairs."
-details properties table -> section 25 : part of
-details properties table -> test details layout : proved by
 
 details move motion is a Requirement with section: "25", slice: 3, level: must, rule: "The move to a chosen thing must be briefly animated, and instant when the system asks for reduced motion."
 details move motion -> section 25 : part of
@@ -106,17 +73,9 @@ selection pointer is a Requirement with section: "25", slice: 3, level: should, 
 selection pointer -> section 25 : part of
 selection pointer -> test details nav : proved by
 
-orientation cues is a Requirement with section: "25", slice: 10, level: must, rule: "Every view and projection must keep the cues to where the person is, also once the drawing is laid out again: in 2D the mini-map shows the whole drawing and outlines where the view is, and the selected thing is marked; in 2.5D the picked card is marked, named and painted over the rest; in 3D the picked ball is ringed and named, near or far. (Ethos principle 8, never disorient the user; Roger, 28 Oct 2026.)"
-orientation cues -> section 25 : part of
-orientation cues -> test orientation cues : proved by
-
 details on screen is a Requirement with section: "25", slice: 3, level: must, rule: "In view mode, choosing a thing or a link in a card must show its details within the visible part of the screen, without the user scrolling and without covering the thing chosen."
 details on screen -> section 25 : part of
 details on screen -> test details nav : proved by
-
-sheet pinned is a Requirement with section: "25", slice: 3, level: must, rule: "In view mode, a card's details must open as a sheet pinned to the bottom of the visible screen, over the card, staying in place while the note scrolls, until it is closed or the card leaves the screen."
-sheet pinned -> section 25 : part of
-sheet pinned -> test details sheet : proved by
 
 sheet keeps thing clear is a Requirement with section: "25", slice: 3, level: must, rule: "When the sheet opens or changes size, the drawing must pan so the chosen thing stays visible above it."
 sheet keeps thing clear -> section 25 : part of
@@ -125,18 +84,6 @@ sheet keeps thing clear -> test details sheet : proved by
 sheet min max is a Requirement with section: "25", slice: 3, level: must, rule: "A toggle in the sheet's header must switch it between minimised, a single bar showing the chosen thing's name and kind, and restored, a panel showing the full details, scrolling within itself, sized so the chosen thing and some of the drawing stay visible above it; it never fills the screen."
 sheet min max -> section 25 : part of
 sheet min max -> test details sheet : proved by
-
-sheet state remembered is a Requirement with section: "25", slice: 3, level: should, rule: "The sheet should open in the state last chosen, for the rest of the session."
-sheet state remembered -> section 25 : part of
-sheet state remembered -> test details sheet : proved by
-
-sheet closed is a Requirement with section: "25", slice: 3, level: must, rule: "A close button, Escape, or clearing the selection must close the sheet."
-sheet closed -> section 25 : part of
-sheet closed -> test details sheet : proved by
-
-sheet reachable is a Requirement with section: "25", slice: 3, level: must, rule: "The toggle and the close button must have accessible names, work by keyboard, and be at least 44 points on touch."
-sheet reachable -> section 25 : part of
-sheet reachable -> test details sheet : proved by
 
 sheet docked is a Requirement with section: "25", slice: 3, level: must, rule: "A button in the sheet's header must choose where the sheet sits over the note's visible part: its bottom, the default in a narrow window, its top, or either side; the chosen thing stays clear of it wherever it sits, and every sheet opened after opens there, for the rest of the session."
 sheet docked -> section 25 : part of
@@ -158,21 +105,9 @@ details scroll is a Requirement with section: "25", slice: 3, level: must, rule:
 details scroll -> section 25 : part of
 details scroll -> test details dock : proved by
 
-details in host pane is a Requirement with section: "25", slice: 3, level: should, rule: "In a host with side panes of its own, such as Obsidian's sidebars, the sheet's place button should also offer such a pane: the details then open there, to read and, while the block is edited, to change, following whatever is chosen in the card; closing the pane closes the details, and choosing a place on the screen brings them back over the card."
-details in host pane -> section 25 : part of
-details in host pane -> test details pane : proved by
-
-note open beside is a Requirement with section: "25", slice: 3, level: should, rule: "A thing that stands for a note should offer, in its details, to open that note beside the graph in a pane of the host's own, to read and edit there."
-note open beside -> section 25 : part of
-note open beside -> test details pane : proved by
-
 untangle neighbourhood is a Requirement with section: "25", slice: 3, level: should, rule: "A thing's details should offer *Show only this and its neighbours*, filtering the drawing to the thing and what lies within one to three steps, with a banner naming the filter and a step back to the whole graph."
 untangle neighbourhood -> section 25 : part of
 untangle neighbourhood -> test untangle : proved by
-
-thing controls is a Requirement with section: "25", slice: 3, level: should, rule: "A thing's details should offer what can be done with it in one rail of controls under what it is, each an icon and its words: Centre here, Show only this and its neighbours with one step fewer or more from one to three, the shortest path, Move and a hub's fold. The rail is the same in 2D and in 3D (Roger, 24 Oct 2026)."
-thing controls -> section 25 : part of
-thing controls -> test thing controls : proved by
 
 untangle toggle is a Requirement with section: "25", slice: 3, level: should, rule: "The *Show only this and its neighbours* button should be a toggle: while its thing is shown only, it should say *Show the whole graph*, and pressing it should show the whole graph again."
 untangle toggle -> section 25 : part of
@@ -268,10 +203,6 @@ untangle find is a Requirement with section: "25", slice: 3, level: should, rule
 untangle find -> section 25 : part of
 untangle find -> test untangle : proved by
 
-find shows readable is a Requirement with section: "25", slice: 3, level: must, rule: "Choosing a thing found must close the list of matches, so it covers nothing, and bring the thing into view at a size its words can be read (UX review, 25 Oct 2026)."
-find shows readable -> section 25 : part of
-find shows readable -> test find shows readable : proved by
-
 untangle keyboard is a Requirement with section: "25", slice: 3, level: should, rule: "With a thing selected, the arrow keys should move the selection along its links to the next thing, so a graph can be walked without a pointer."
 untangle keyboard -> section 25 : part of
 untangle keyboard -> test untangle : proved by
@@ -288,45 +219,9 @@ view switch defaults is a Requirement with section: "25", slice: 3, level: must,
 view switch defaults -> section 25 : part of
 view switch defaults -> test view switches : proved by
 
-view switch hints is a Requirement with section: "25", slice: 3, level: must, rule: "Each switch in the *View* menu must be named in plain words, with one line under it saying what it does: Hide labels too small to read, Fold busy things, Fold groups and Bundle links between groups. There is no engine to choose, in the menu or the settings: our own lays every graph out (UX review F9, Roger, 25 Oct 2026)."
-view switch hints -> section 25 : part of
-view switch hints -> test view switch hints : proved by
-
 view switch view only is a Requirement with section: "25", slice: 3, level: must, rule: "Turning a switch must redraw the graph at once, keep the selection and focus, and be saved with the graph only when the user saves the view (§7)."
 view switch view only -> section 25 : part of
 view switch view only -> test view switches : proved by
-
-view controls apply is a Requirement with section: "25", slice: 10, level: must, rule: "A View menu control the drawing shown does not read must be greyed, and the menu must say why, so no control seems to do nothing. A drawing Graphviz lays out reads none of our own engine's layout choices: its layout, direction, shape, what stays in place, rounds and lanes by kind (Roger, 2 Nov 2026: ""Does the View menu update the screen?"")."
-view controls apply -> section 25 : part of
-view controls apply -> test view controls apply : proved by
-
-panels over drawing is a Requirement with section: "25", slice: 10, level: must, rule: "The panels a card's bar opens (Find, the filter, Diagram type's lists, the problems and Export) must lie over the drawing, just under the bar, and never move the drawing or any other part of the card. A panel longer than the drawing scrolls inside it, so every control stays on screen (Roger, 25 Oct 2026: ""Suggest panels overlay the main view and do not move other elements around"")."
-panels over drawing -> section 25 : part of
-panels over drawing -> test panels over drawing : proved by
-
-controls dock is a Requirement with section: "25", slice: 10, level: must, rule: "A view's on-screen controls must sit in a dock: a card floating over the drawing that never shrinks it or moves it, with its key controls always shown while it is open, a More expander for the controls used less often, and a button and the [ key that fold it to a tab and open it again, the fold kept for the session."
-controls dock -> section 25 : part of
-controls dock -> test controls dock : proved by
-
-controls stay closed is a Requirement with section: "25", slice: 10, level: must, rule: "A dock closed must stay closed when its view is drawn again, after a restart too, where the browser can keep it. The 3D view's tips must close with their own button and stay closed; its help button brings them back. (Roger, 5 Nov 2026: the help panel stays on screen)"
-controls stay closed -> section 25 : part of
-controls stay closed -> test controls stay closed : proved by
-
-controls chip is a Requirement with section: "25", slice: 10, level: must, rule: "The lines that say what a drawing shows (an exploration's or a filter's banner, how it is drawn, a type only looked at or stopped, a centre picked, the legend of moving links) must sit in one chip floating over the top start corner of the drawing, never in the card's flow above it. Folded at first, the chip must keep the banner and every status or alert shown, its button opening the rest, the fold kept for the session."
-controls chip -> section 25 : part of
-controls chip -> test controls chip : proved by
-
-controls zen is a Requirement with section: "25", slice: 10, level: must, rule: "Every card must offer Zen view: full screen with every panel hidden (the bar, the chip and docks, the details and the hints), the drawing and its mini-map alone, and one button left that brings them back. From a card it closes full screen again; in full screen it shows the panels again and stays."
-controls zen -> section 25 : part of
-controls zen -> test controls zen : proved by
-
-controls sheet is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, the chip and the control docks must sit in one sheet over the foot of the drawing, never shrinking it. It must have a Controls tab and a Details tab, and three heights its handle steps through, peek, half and full, before it shuts. Choosing a thing must turn it to Details, opening at peek; closing the details must turn it back to Controls. Its targets must be 44 px."
-controls sheet -> section 25 : part of
-controls sheet -> test controls sheet : proved by
-
-phone drawing first is a Requirement with section: "25", slice: 10, level: must, rule: "On a phone, only the bar's one row may stay beside the drawing. The control sheet must start shut, opened by Controls in the More list or by a panel or details that need it, and shut again by its handle, Escape or closing what opened it. Shut, it must still show a banner, a status or an alert. The diagram types and the ways to show the drawing must sit at the top of the sheet, Draw must wait in the More list while nothing is drawn, and the mini-map must show only while the drawing is bigger than its view, even set to Always (Roger, 22 Dec 2026: chose ""Layout and text first"", from a review where 14% of a phone's card showed the drawing)."
-phone drawing first -> section 25 : part of
-phone drawing first -> test phone drawing first : proved by
 
 drawing words readable is a Requirement with section: "25", slice: 10, level: must, rule: "A drawing's smallest words, a thing's kind, a link's label and a group's name, must be drawn at 11.5 points, about 15 pixels, at natural size. A word under 12 pixels on screen counts as too small to read. On a phone, a network or lanes whose words would be smaller than that at the card's width must open fitted to its height, scrolled across, and its card may grow to keep them readable, up to the drawing height setting. Zooming out must still show the whole drawing. A name inside its box must stay in that box at the edge of the view, never over another thing (Roger, 22 Dec 2026: chose ""Layout and text first""; this reverses the 9 and 10.5 points locked on 6 Oct 2026)."
 drawing words readable -> section 25 : part of
@@ -336,69 +231,19 @@ drawing follows theme font is a Requirement with section: "25", slice: 10, level
 drawing follows theme font -> section 25 : part of
 drawing follows theme font -> test drawing font : proved by
 
-controls keys is a Requirement with section: "25", slice: 10, level: must, rule: "Each view must list its key controls as data, most used first. One shared dock must draw them: the first five as buttons in its body, the rest under More. The 3D view, the globe among its ways, must list its turns, tilts and how it is shown so, with help under More, and its [ key must fold the dock. A 2D card must list the View menu’s ladder of detail and its small-labels switch so, and the menu and the dock must agree. On a tablet, a folded dock of key controls must be a rail of their icons."
-controls keys -> section 25 : part of
-controls keys -> test controls keys : proved by
-controls keys -> test controls view : proved by
-
-controls uncover is a Requirement with section: "25", slice: 10, level: must, rule: "A thing chosen must never stay hidden behind the controls floating over the drawing. Each card (the chip and docks, the phone's sheet and the mini-map) covers a strip from the edge nearest it, added to what the details cover. The thing glides into the part left clear, as far as the drawing's edges allow."
-controls uncover -> section 25 : part of
-controls uncover -> test controls uncover : proved by
-
-panels never overlap is a Requirement with section: "25", slice: 10, level: must, rule: "No two cards over the drawing may overlap. Each claims a slot: the controls card the top start corner, a dock moved there the top end, the mini-map the bottom end, the details the end side. The level badge sits in the top middle, beside the corner cards where there is room and below them where not. In a drawing too short for that it stays across the top, inside the drawing. A card sharing a slot must say how it keeps clear. A card shown only for a moment, at a thing or a button, may lie over the others and must say why. A test fails any card that does neither (Roger, 4 Nov 2026: ""panels are overlapping. Is there a way to resolve that for all future UX/UI updates?"")."
-panels never overlap -> section 25 : part of
-panels never overlap -> test panels never overlap : proved by
-
-controls panels is a Requirement with section: "25", slice: 10, level: must, rule: "Each dock over the drawing must be a panel the user can move, dock and minimise. Its head drags it, and its grip moves it by the arrow keys. Buttons and the Home and End keys dock it at either side, and its fold minimises it. Dropped near a side, it docks there. It stays inside the drawing, where it was left is kept for the session, and moving it never moves the drawing."
-controls panels -> section 25 : part of
-controls panels -> test controls panels : proved by
-
-controls view panel is a Requirement with section: "25", slice: 10, level: must, rule: "The View menu must be a panel over the drawing, like every dock: the bar's View button opens it whole, docked at the end until the user moves it. Its head names it, moves it, docks it and minimises it (Roger, 2 Nov 2026: an easy to use control panel, not a menu)."
-controls view panel -> section 25 : part of
-controls view panel -> test controls view panel : proved by
-
-controls view panel wide is a Requirement with section: "25", slice: 10, level: must, rule: "On every screen, a large one too, the View panel must start shut, waiting for the bar's View button, and the View button must say it is shut (Roger, 6 Nov 2026: ""The side panels should be minimised by default""; it opened by itself on a screen 1600 pixels wide or more from 2 Nov)."
-controls view panel wide -> section 25 : part of
-controls view panel wide -> test controls view panel wide : proved by
-
-panels stack is a Requirement with section: "25", slice: 10, level: must, rule: "The cards down each side of the drawing must stack, never overlap, and none may run past the drawing. At the top of each side sits its corner card, at the foot the mini-map and the 3D view's pad, and a thing's details between them on the end side. Each is capped to the room left to it and scrolls inside. A check in a real browser opens every panel and picks a thing, at a tablet's, a laptop's and a large screen's size, in the page and full screen, in 2D, 2.5D and 3D, and fails any two cards that overlap (Roger, 6 Nov 2026: ""The side panels regularly overlap each other (e.g. properties/info window) and the text on screen"")."
-panels stack -> section 25 : part of
-panels stack -> test panels stack : proved by
-
-panels minimised is a Requirement with section: "25", slice: 10, level: must, rule: "Every dock must start folded to its head, on every screen, unless the person just asked for it, as Explore. Opened, it must stay open for the session; folded, it must stay folded after a restart (Roger, 6 Nov 2026: ""The side panels should be minimised by default"")."
-panels minimised -> section 25 : part of
-panels minimised -> test panels minimised : proved by
-
-panels compact is a Requirement with section: "25", slice: 10, level: must, rule: "Where a pointer hovers, the panels must be compact: rows and buttons 28 pixels high, a switch's or a choice's hint shown as its tooltip and not as lines under it, the 2D dock's key controls as one row with its name, as icons named in their tooltips, and small words. A panel's head must show its name and its fold; its grip and dock buttons only once a key brings focus to the head. A chip with nothing to say must not show. What can be done with the selected thing, and the editor's buttons, must be rows of icons named in their tooltips. A screen reader must still hear each hint. A touch screen keeps 44-point rows and its hints (Roger, 6 Nov 2026: ""a ton of text in the side panels … Use tool tips"")."
-panels compact -> section 25 : part of
-panels compact -> test panels compact : proved by
-
-panels key is a Requirement with section: "25", slice: 10, level: must, rule: "The key of subjects and their colours must wait in a Key section near the top of the View panel, shut until opened, and not over the drawing. The level badge must keep one short line: the level shown and Back. Where a view has no View panel, the key stays under the badge (Roger, 7 Nov 2026: ""1-color keyp map take a lot of space … make part of the side panels somewhere"")."
-panels key -> section 25 : part of
-panels key -> test panels key : proved by
-
 // the tests that prove them
-test view switch hints is a Test with proves: "the View menu shows the four switches by their plain names, each described by its hint, and no engine switch; the settings page still offers it", file: "packages/obsidian/test/view-switches.test.js, packages/obsidian/test/settings.test.js", where: repo, status: written
 test details said is a Test with proves: "the sentence atop a thing's details says its kind, its links in and out, its properties and its problems, in the reader's language", file: packages/core/test/details-said.test.js, where: repo, status: written
-test details layout is a Test with proves: "a thing's details open with the sentence, show links in before links out in labelled, counted parts with a row for each thing, and its properties as a table of name and value", file: packages/obsidian/test/details-panel-layout.test.js, where: repo, status: written
-test details keep view is a Test with proves: "details that squeeze full screen or the pane to no height leave the zoom as it was, so closing them gives back the zoom and place, and in full screen the details take at most 40% and scroll while the drawing keeps 30%", file: "packages/core/test/viewport-size.test.js, packages/obsidian/test/graph-view-zoom.test.js", where: repo, status: written
 test zoom fit is a Test with proves: "zooming out stops at the fit of the whole drawing, or at natural size when it fits larger, and the fit is worked out again when the drawing or view changes", file: packages/core/test/zoom-fit.test.js, where: repo, status: written
-test gestures stay in drawing is a Test with proves: "a touch that pans a zoomed drawing, pinches or moves a box goes no further than the drawing, and a swipe on a fitted drawing goes on to the host", file: packages/obsidian/test/graph-view-zoom.test.js, where: repo, status: written
-test card keeps focus from editor is a Test with proves: "a press on a card's bar in Live Preview keeps the focus off the editor and the page still, and a press in a text box is left to the box", file: packages/obsidian/test/live-preview.test.js, where: repo, status: written
 test untangle saved is a Test with proves: "the legend's choices are written to the style graph when the user saves the view, and never otherwise", file: "packages/core/test/untangle-saved.test.js, packages/core/test/untangle-saved-parity.test.js, python/graph_spec/tests/test_legend.py, python/graph_spec/tests/legend_cases.json", where: repo, status: written
-test focus is a Test with proves: "selecting a thing or a link keeps it and its neighbours at full strength and fades the rest, readable and not by colour alone, to a set depth, cleared by empty tap or Escape", file: "packages/core/test/focus.test.js, packages/obsidian/test/focus-marks.test.js", where: repo, status: written
-test select links stronger is a Test with proves: "a selected thing marks its own links, and only those, drawn heavier than the other links kept and lighter than a link selected; in 3D the picked thing or link is drawn thicker over the rest", file: "packages/obsidian/test/focus-marks.test.js, packages/core/test/space-cards.test.js", where: repo, status: written
-test hover is a Test with proves: "pointing, keyboard focus and tap highlight one thing or link with its ends, on top of focus, without moving the drawing", file: packages/obsidian/test/hover.test.js, where: repo, status: written
-test untangle is a Test with proves: "neighbourhood, legend filter, path between two, labels by zoom, folded hubs and groups, merged links, routing, search and keyboard walk each change only the drawing", file: "packages/core/test/untangle.test.js, packages/obsidian/test/untangle-view.test.js", where: repo, status: written
-test find shows readable is a Test with proves: "choosing a thing found closes the list of matches and brings the thing into view at a readable size, from zoomed far out", file: packages/obsidian/test/untangle-find.test.js, where: repo, status: written
-test view switches is a Test with proves: "labels by zoom, busy hubs folded, groups folded and parallel links merged each switch on and off from the View menu, start from the plugin settings defaults, redraw at once keeping selection and focus, and are saved only with the view", file: "packages/obsidian/test/view-switches.test.js, packages/core/test/view-switches.test.js, packages/core/test/untangle-fold.test.js, packages/core/test/fold-source.test.js, packages/core/test/style-links.test.js, python/graph_spec/tests/test_graph_svg_folds.py, python/graph_spec/tests/fold_cases.json", where: repo, status: written
-test view controls apply is a Test with proves: "in a network our own engine lays out every layout control can be used; in a radial drawing Graphviz lays out, the layout, direction, shape, keeps in place, rounds and lanes by kind are greyed, spacing is not, and the menu says why", file: packages/obsidian/test/view-controls-apply.test.js, where: repo, status: written
-test details sheet is a Test with proves: "in view mode the details open as a sheet pinned to the bottom of the screen, the chosen thing panned clear above it, minimised to a bar or restored to a panel that never fills the screen, the state remembered for the session, closed by button, Escape or clearing, and reachable by keyboard and touch", file: packages/obsidian/test/details-sheet.test.js, where: repo, status: written
-test details dock is a Test with proves: "in a wide window the details open on the right until a place is chosen or kept; the sheet's place button docks it to the bottom, top or either side of the note's visible part, the chosen thing kept clear of it, and its resize bar sizes it by pointer and keys within its bounds, both held for the session and kept in the plugin's data across restarts; details that do not fit scroll within the sheet, the card or the side pane, the header kept in sight", file: "packages/obsidian/test/details-sheet-dock.test.js, packages/core/test/details-nav-dock.test.js", where: repo, status: written
-test details pane is a Test with proves: "in Obsidian the details open in a side pane of its own, follow the card's selection, are the inspector there while the block is edited, close with the pane and come back over the card; a thing's note opens beside the graph", file: packages/obsidian/test/details-pane.test.js, where: repo, status: written
+test focus is a Test with proves: "selecting a thing or a link keeps it and its neighbours at full strength and fades the rest, readable and not by colour alone, to a set depth, cleared by empty tap or Escape", file: packages/core/test/focus.test.js, where: repo, status: written
+test select links stronger is a Test with proves: "a selected thing marks its own links, and only those, drawn heavier than the other links kept and lighter than a link selected; in 3D the picked thing or link is drawn thicker over the rest", file: packages/core/test/space-cards.test.js, where: repo, status: written
+test untangle is a Test with proves: "neighbourhood, legend filter, path between two, labels by zoom, folded hubs and groups, merged links, routing, search and keyboard walk each change only the drawing", file: packages/core/test/untangle.test.js, where: repo, status: written
+test view switches is a Test with proves: "labels by zoom, busy hubs folded, groups folded and parallel links merged each switch on and off from the View menu, start from the plugin settings defaults, redraw at once keeping selection and focus, and are saved only with the view", file: "packages/core/test/view-switches.test.js, packages/core/test/untangle-fold.test.js, packages/core/test/fold-source.test.js, packages/core/test/style-links.test.js, python/graph_spec/tests/test_graph_svg_folds.py, python/graph_spec/tests/fold_cases.json", where: repo, status: written
+test details sheet is a Test with proves: "in view mode the details open as a sheet pinned to the bottom of the screen, the chosen thing panned clear above it, minimised to a bar or restored to a panel that never fills the screen, the state remembered for the session, closed by button, Escape or clearing, and reachable by keyboard and touch", file: "packages/core/test/zoom-aim.test.js, packages/core/test/details-nav.test.js", where: repo, status: written
+test details dock is a Test with proves: "in a wide window the details open on the right until a place is chosen or kept; the sheet's place button docks it to the bottom, top or either side of the note's visible part, the chosen thing kept clear of it, and its resize bar sizes it by pointer and keys within its bounds, both held for the session and kept in the plugin's data across restarts; details that do not fit scroll within the sheet, the card or the side pane, the header kept in sight", file: packages/core/test/details-nav-dock.test.js, where: repo, status: written
 test untangle found groups is a Test with proves: "two linked teams of 16 with no groups written fall into two found groups, each named after its most-linked member, with merging turned on and every member nudged into its group; written groups win over found ones; and a bundle between two groups says how many links it holds", file: "packages/core/test/view-switches.test.js, packages/core/test/fold-source.test.js", where: repo, status: written
-test untangle open bundle is a Test with proves: "a bundle opened again draws its links apart and the host names each trunk as the source draws it; in the plug-in, tapping a bundle named with its count and groups draws its links on their own until merging is turned again; a click on a bundle in the 3D view tells the card to open it", file: "packages/core/test/fold-source.test.js, packages/obsidian/test/view-switches.test.js, test/space-painters.test.js", where: repo, status: written
-test untangle group by is a Test with proves: "kind and each property that sorts the things are offered; grouped by one, each value is a group in place of the written ones, by none there are none, and back as written; in the plug-in the View menu's Group by list does it", file: "packages/core/test/group-by-view.test.js, packages/obsidian/test/view-switches.test.js", where: repo, status: written
+test untangle open bundle is a Test with proves: "a bundle opened again draws its links apart and the host names each trunk as the source draws it; in the plug-in, tapping a bundle named with its count and groups draws its links on their own until merging is turned again; a click on a bundle in the 3D view tells the card to open it", file: packages/core/test/fold-source.test.js, where: repo, status: written
+test untangle group by is a Test with proves: "kind and each property that sorts the things are offered; grouped by one, each value is a group in place of the written ones, by none there are none, and back as written; in the plug-in the View menu's Group by list does it", file: packages/core/test/group-by-view.test.js, where: repo, status: written
 test untangle bundle ends is a Test with proves: "drawn direct, each bundle end sits just outside a group, where Graphviz placed one far from any, and no bundle runs through a group; both libraries place them alike", file: "packages/core/test/direct-links.test.js, packages/core/test/direct-links-parity.test.js", where: repo, status: written
 test untangle group hug is a Test with proves: "drawn direct, each group sits within 8px of its things on each side and below, its name just above them, and the groups take less room than Graphviz gave them; both libraries draw them alike", file: "packages/core/test/direct-links.test.js, packages/core/test/direct-links-parity.test.js", where: repo, status: written
 test direct fewest crossings is a Test with proves: "a dense graph drawn direct crosses at most 70% of the links that straight lines between the same boxes would, runs through at most 4 boxes, and bends each link only slightly; the boxes are spread further apart than Graphviz placed them, and each box stays inside the group Graphviz drew round it", file: packages/core/test/direct-links.test.js, where: repo, status: written
@@ -407,29 +252,9 @@ test untangle direct python is a Test with proves: "the Python library draws lin
 test curves not routed is a Test with proves: "links drawn direct with no routing chosen are laid out with straight links, by both libraries, and every box lands where the curved layout puts it against the others", file: "packages/core/test/direct-links.test.js, python/graph_spec/tests/test_direct_links.py", where: repo, status: written
 test links routed in rows is a Test with proves: "past 300 things, laid out across or down, no link runs over a box and every box stays where Graphviz put it, where drawn direct links ran over boxes; up to 300 things links are drawn direct as before; a link passes each row between its ends through a gap clear of the boxes, one inside a row loops out beside it, links through one gap keep their order apart, and a routed link meets its arrowhead the drawing way; both libraries route alike, byte for byte", file: "packages/core/test/rows-route.test.js, packages/core/test/direct-links-parity.test.js, python/graph_spec/tests/rows_cases.json", where: repo, status: written
 test curves routed ours is a Test with proves: "curved links a person chose are routed by our router at 60 things, not Graphviz's curves, every link clear of the boxes and no box moved; laid out radially they are Graphviz's own, by both libraries", file: "packages/core/test/rows-route.test.js, python/graph_spec/tests/test_direct_links.py", where: repo, status: written
-test panels over drawing is a Test with proves: "the bar's panels sit in one layer just above the drawing, Export too once opened, none left in the card's flow; the layer takes no room and its panels lie over the drawing, scrolling inside its height", file: packages/obsidian/test/view-bar-panels.test.js, where: repo, status: written
-test controls dock is a Test with proves: "the explore dock floats over the drawing, keeps its key controls in its body and the rest under More, and folds and opens by its button and the [ key, kept for the session", file: packages/obsidian/test/controls-dock.test.js, where: repo, status: written
-test controls stay closed is a Test with proves: "a dock closed stays closed when drawn again, after a restart too, and the 3D tips close with their own button", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
-test controls chip is a Test with proves: "the lines under the bar sit in the chip in the corner, none left in the flow; it folds and opens by its button, kept for the session; folded it keeps the banner, statuses and alerts", file: packages/obsidian/test/controls-chip.test.js, where: repo, status: written
-test controls zen is a Test with proves: "Zen view opens full screen with one button left that closes it, hides and shows the panels in full screen, and its styles hide all but the drawing and its mini-map", file: packages/obsidian/test/full-screen-zen.test.js, where: repo, status: written
-test controls sheet is a Test with proves: "On a phone the chip and docks sit in the Controls tab of one sheet; it starts shut, Controls in More opens it, and its handle steps through three heights, then shuts it; choosing a thing turns it to Details at peek and closing turns it back; off a phone there is none, and its styles lay it over the foot of the drawing", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: partial
-test phone drawing first is a Test with proves: "On a phone the sheet starts shut; Controls in More and the View button raise it, and Escape, its handle or the View button shuts it with the focus kept; the types and ways are in it, Draw waits in More, and no mini-map covers a drawing wholly in view", file: packages/obsidian/test/controls-sheet.test.js, where: repo, status: written
 test drawing words is a Test with proves: "the smallest words are 11.5 points and 12 pixels is the least that can be read; on a phone a network or lanes too wide to read when fitted scroll across instead, their card grows to keep the words readable within the height setting, zooming out still shows the whole drawing, and a name in a box stays in it", file: "packages/core/test/drawing-words.test.js, packages/core/test/viewport-size.test.js, packages/core/test/readable-words.test.js", where: repo, status: written
-test drawing font is a Test with proves: "a drawing is measured and drawn in the font its host hands over, never kept for another font, and an export stays in Helvetica; the plugin hands over the interface font, measured, and draws again when the theme changes it", file: "packages/core/test/drawing-font.test.js, packages/obsidian/test/drawing-font.test.js", where: repo, status: written
-test controls keys is a Test with proves: "Key controls show five in the dock body and the rest under More; the 3D view lists its moves in that dock with help under More and folds it with [; on a tablet a folded dock of key controls is a rail of icons", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
-test controls view is a Test with proves: "A 2D card has a View dock in the corner with less detail, more detail and small labels; its buttons step the ladder and turn the switch, and the menu agrees", file: packages/obsidian/test/controls-view.test.js, where: repo, status: written
-test controls uncover is a Test with proves: "Each floating card covers a strip from the edge nearest it; one off the drawing or hidden covers nothing, and covers add up edge by edge; a thing under the docks is aimed at the part left clear", file: packages/obsidian/test/controls-cover.test.js, where: repo, status: written
-test panels never overlap is a Test with proves: "every card the style sheet floats over the drawing claims a slot or says why it may lie over the others; no two share a slot unless the later says how it keeps clear; the level badge sits beside the corner cards where there is room and below them where not, never over them at a phone, tablet, laptop or large width", file: packages/obsidian/test/controls-slots.test.js, where: repo, status: written
-test controls panels is a Test with proves: "A dock dropped stays inside the drawing and docks near a side; its buttons and keys dock it at either side or move it free; where it was left is kept for the session", file: packages/obsidian/test/controls-place.test.js, where: repo, status: written
-test controls view panel is a Test with proves: "the bar's View button opens the View panel whole, docked in the end corner over the drawing, with a head that moves, docks and minimises it", file: packages/obsidian/test/controls-view-panel.test.js, where: repo, status: written
-test controls view panel wide is a Test with proves: "at 1600 pixels wide a card opens with its View panel shut and the View button not expanded; the View button opens it", file: packages/obsidian/test/controls-view-wide.test.js, where: repo, status: written
-test panels stack is a Test with proves: "with every panel open and a thing picked, at a tablet, laptop and large size, in the page and full screen, in 2D, 2.5D and 3D, no two cards over the drawing overlap and none runs past it, in a real browser; and the room each side leaves is measured from the corner card, the mini-map and the pad", file: "test/panels-stack.test.js, packages/obsidian/test/controls-edges.test.js", where: repo, status: written
-test panels minimised is a Test with proves: "a dock starts folded, one asked for opens, an opened dock is open for the session but folded again after a restart, and a closed one stays closed", file: packages/obsidian/test/controls-keys.test.js, where: repo, status: written
-test panels compact is a Test with proves: "where a pointer hovers, the hints and on/off words are hidden but each switch keeps its hint as its tooltip and description, rows are 28 pixels high, the 2D dock shows icons named in tooltips on one row, a head hides its grip and dock buttons until focused, an empty chip hides, and the thing's actions and the editor's buttons are rows of icons", file: packages/obsidian/test/panels-compact.test.js, where: repo, status: written
-test panels key is a Test with proves: "the Key section is made once, shut, just under the View panel head, and holds the key of subjects; a view without a View panel has none", file: packages/obsidian/test/view-key.test.js, where: repo, status: written
-test orientation cues is a Test with proves: "one check over each projection: in 2D the mini-map shows every thing and the view outlined and the selection is marked, before and after a new layout; in 2.5D the picked card is marked, holds its name and is on top; in 3D the picked ball is ringed and named, near and far", file: test/orientation-cues.test.js, where: repo, status: written
-test thing controls is a Test with proves: "a thing's details offer it in one rail, a toolbar named for the thing, with one step fewer or more under Show only, from one to three steps, shown only while it is shown alone", file: packages/obsidian/test/details-untangle.test.js, where: repo, status: written
-test untangle ask filter is a Test with proves: "a filter built by hand or filled by an AI counts what it keeps, shows nothing until Show these, fades or hides the rest, sends the filter as it stands with words that change it, refuses an answer on links, and writes nothing to the note", file: "packages/core/test/filter-ask.test.js, packages/obsidian/test/untangle-ask.test.js", where: repo, status: written
+test drawing font is a Test with proves: "a drawing is measured and drawn in the font its host hands over, never kept for another font, and an export stays in Helvetica; the plugin hands over the interface font, measured, and draws again when the theme changes it", file: packages/core/test/drawing-font.test.js, where: repo, status: written
+test untangle ask filter is a Test with proves: "a filter built by hand or filled by an AI counts what it keeps, shows nothing until Show these, fades or hides the rest, sends the filter as it stands with words that change it, refuses an answer on links, and writes nothing to the note", file: packages/core/test/filter-ask.test.js, where: repo, status: written
 test render untangle is a Test with proves: "the new rendering fades a group or item with nothing kept and drops the name of a faded item, keeps a faded group named, leaves out what is all hidden with its roads, and changes nothing when nothing is untangled", file: packages/core/test/render-untangle.test.js, where: repo, status: written
-test untangle filter saved is a Test with proves: "a filter is saved by name as one NamedFilter line and changed in place, read back as the same kind and tests, refused with no name or no test, a problem when its tests or kind cannot be read, picked to fill the rows and show on Show these, deleted with one Undo, and offered without Save or Delete in reading view", file: "packages/core/test/filter-named.test.js, packages/obsidian/test/filter-saving.test.js", where: repo, status: written
+test untangle filter saved is a Test with proves: "a filter is saved by name as one NamedFilter line and changed in place, read back as the same kind and tests, refused with no name or no test, a problem when its tests or kind cannot be read, picked to fill the rows and show on Show these, deleted with one Undo, and offered without Save or Delete in reading view", file: packages/core/test/filter-named.test.js, where: repo, status: written
 ```

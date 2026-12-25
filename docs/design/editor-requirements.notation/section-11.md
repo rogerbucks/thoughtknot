@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 15 rules and 8 tests, with 36 links. A test shared by two sections is listed
+This section holds 7 rules and 4 tests, with 17 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -44,52 +44,13 @@ curves saved is a Requirement with section: "11", slice: 5, level: must, rule: "
 curves saved -> section 11 : part of
 curves saved -> test curves saved : proved by
 
-pan measured once is a Requirement with section: "11", slice: 5, level: must, rule: "Each step of a zoom or pan must read the size of the drawing's viewport once, before it changes the page, so the browser lays the page out at most once a step, however many parts of the card need the size (Roger, 23 Oct 2026: drawing in Obsidian was slow)."
-pan measured once -> section 11 : part of
-pan measured once -> test pan measured once : proved by
-
 contrast both themes is a Requirement with section: "11", slice: 1, level: must, rule: The drawing must meet the contrast of the locked style in both themes.
 contrast both themes -> section 11 : part of
-contrast both themes -> test accessibility : proved by
 contrast both themes -> test theme : proved by
 
-keyboard reach is a Requirement with section: "11", slice: 1, level: must, rule: Every action must be reachable from the keyboard on desktop.
-keyboard reach -> section 11 : part of
-keyboard reach -> test accessibility : proved by
-keyboard reach -> test view : proved by
-
-keyboard any device is a Requirement with section: "11", slice: 5, level: must, rule: "Every function must be operable by keyboard alone on any device that has or can have a keyboard, such as a phone or tablet with one attached, in every host and every layout, with nothing that needs a pointer or touch."
-keyboard any device -> section 11 : part of
-keyboard any device -> test keyboard any device : proved by
-
-screen reader text is a Requirement with section: "11", slice: 1, level: must, rule: The plain-language reading must be available as a text version of the graph for screen readers.
-screen reader text -> section 11 : part of
-screen reader text -> test accessibility : proved by
-screen reader text -> test view : proved by
-
-wcag aa is a Requirement with section: "11", slice: 4, level: must, rule: "Every interface of the editor, in every host, must meet WCAG 2.2 at Level AA."
-wcag aa -> section 11 : part of
-wcag aa -> test wcag : proved by
-
-wcag new hosts is a Requirement with section: "11", slice: 4, level: must, rule: A new host or interface must meet WCAG 2.2 AA before its first release.
-wcag new hosts -> section 11 : part of
-wcag new hosts -> test wcag : proved by
-
-wcag checked is a Requirement with section: "11", slice: 4, level: must, rule: "Every view and page must pass an automated WCAG 2.2 AA check in the tests, in light and dark themes"
-wcag checked -> section 11 : part of
-wcag checked -> test wcag : proved by
-
-walkthrough recorded is a Requirement with section: "11", slice: 5, level: must, rule: "Each stable release must keep a dated record of the accessibility walk-through: every check, in every host and theme, ticked or with its reason. The release and its dry run must fail without one (UX-1)."
-walkthrough recorded -> section 11 : part of
-walkthrough recorded -> test walkthrough recorded : proved by
-
 // the tests that prove them
-test animated images is a Test with proves: "animated GIF, APNG, WebP and SVG images show in the details and on a box, pause and play from the keyboard, start still under reduced motion, fall back to their first frame past the size limit, and an export says what it did with each, or leaves one out when no first frame can be made", file: "packages/obsidian/test/animated-images.test.js, packages/core/test/image-facts.test.js, packages/core/test/image-links.test.js, packages/core/test/picture.test.js, packages/core/test/picture-parity.test.js, packages/core/test/image-limits.test.js, packages/core/test/export-pictures.test.js, python/graph_spec/tests/test_graph_svg_picture.py, python/graph_spec/tests/picture_cases.json", where: repo, status: written
-test pan measured once is a Test with proves: "six zoom steps on a card with its mini-map shown read the viewport's width and height once each a step, not three times", file: packages/obsidian/test/graph-view-zoom.test.js, where: repo, status: written
+test animated images is a Test with proves: "animated GIF, APNG, WebP and SVG images show in the details and on a box, pause and play from the keyboard, start still under reduced motion, fall back to their first frame past the size limit, and an export says what it did with each, or leaves one out when no first frame can be made", file: "packages/core/test/image-facts.test.js, packages/core/test/image-links.test.js, packages/core/test/picture.test.js, packages/core/test/picture-parity.test.js, packages/core/test/image-limits.test.js, packages/core/test/export-pictures.test.js, python/graph_spec/tests/test_graph_svg_picture.py, python/graph_spec/tests/picture_cases.json", where: repo, status: written
 test curves after drawing is a Test with proves: "past 300 things, curved or direct, a drawing is laid out once with no curves to come after; of 300 things or fewer, or routed straight or right-angled, it is drawn as before", file: packages/core/test/large-drawing.test.js, where: repo, status: written
 test curves saved is a Test with proves: "a large graph laid out is kept by its layout source, so the same graph asked for again comes back at once without Graphviz; a changed graph is laid out again, small graphs each time, and the oldest go past the size limit", file: packages/core/test/curves-saved.test.js, where: repo, status: written
 test large drawn quick is a Test with proves: "a graph of more than 300 things is laid out once, in one direction, with the quick settings and its links still curved, a person's routing still winning, and one of 300 as before", file: packages/core/test/large-drawing.test.js, where: repo, status: written
-test wcag is a Test with proves: "every view and page of every host passes an automated WCAG 2.2 AA check, in light and dark themes", file: test/wcag.test.js, where: repo, status: written
-test walkthrough recorded is a Test with proves: "a record with every check ticked, or unticked with a reason, in every host and theme passes, and one missing a host, a check, a reason, the day or who walked it fails; the release and its dry run check it before anything is built", file: test/walkthrough-record.test.js, where: repo, status: written
-test keyboard any device is a Test with proves: "the keyboard-only run of every view of every host passes in the phone and tablet layouts too, a keyboard attached", file: "test/a11y-keyboard-devices.test.js, test/a11y-keyboard-devices-page-1.test.js, test/a11y-keyboard-devices-page-2.test.js", where: repo, status: written
 ```

@@ -61,11 +61,11 @@ describe('the committed baseline', () => {
 
   test('a metric missing from the baseline fails the comparison, whatever was measured', () => {
     const b = baseline();
-    delete b.metrics.bundle_bytes;
+    delete b.metrics.max_source_lines;
     const r = compare(b, baseline(), []);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
+    assert.deepEqual(failed(r), ['max_source_lines']);
     assert.match(r.failures[0].message, /not in the baseline/);
-    assert.deepEqual(failed(compare(b, baseline(), [], { partial: true })), ['bundle_bytes']);
+    assert.deepEqual(failed(compare(b, baseline(), [], { partial: true })), ['max_source_lines']);
   });
 
   test('every metric but the machine’s speed must be in it, as the spec declares them', () => {
@@ -96,27 +96,31 @@ describe('a baseline committed worse than its parent’s', () => {
     git('commit', '-q', '--allow-empty', '-m', 'current');
     return { dir, before };
   };
-  const grown = () => baseline().metrics.bundle_bytes * 1.5;
+  const grown = () => baseline().metrics.max_source_lines * 1.5;
   const check = (parent, current, accepted) => {
     const r = repository(parent, current, accepted);
     return compareWithRef(r.before, r.dir);
   };
 
   test('fails, naming the metric, when no reason is recorded', () => {
-    const r = check(baseline(), changed({ bundle_bytes: grown() }));
-    assert.deepEqual(failed(r.result), ['bundle_bytes']);
-    assert.match(r.result.failures[0].message, /bundle_bytes/);
+    const r = check(baseline(), changed({ max_source_lines: grown() }));
+    assert.deepEqual(failed(r.result), ['max_source_lines']);
+    assert.match(r.result.failures[0].message, /max_source_lines/);
   });
 
   test('passes with a recorded reason for that exact change, and not for another', () => {
-    const from = baseline().metrics.bundle_bytes;
-    const ok = check(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', from, grown())]);
+    const from = baseline().metrics.max_source_lines;
+    const ok = check(baseline(), changed({ max_source_lines: grown() }), [entry('max_source_lines', from, grown())]);
     assert.deepEqual(ok.result.failures, []);
     assert.equal(ok.result.accepted.length, 1);
-    const other = check(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', from, from * 1.1)]);
-    assert.deepEqual(failed(other.result), ['bundle_bytes']);
-    const wrongFrom = check(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', 5, grown())]);
-    assert.deepEqual(failed(wrongFrom.result), ['bundle_bytes']);
+    const other = check(baseline(), changed({ max_source_lines: grown() }), [
+      entry('max_source_lines', from, from * 1.1),
+    ]);
+    assert.deepEqual(failed(other.result), ['max_source_lines']);
+    const wrongFrom = check(baseline(), changed({ max_source_lines: grown() }), [
+      entry('max_source_lines', 5, grown()),
+    ]);
+    assert.deepEqual(failed(wrongFrom.result), ['max_source_lines']);
   });
 
   test('passes when the baseline is unchanged or better; a coverage that fell fails', () => {
@@ -129,10 +133,10 @@ describe('a baseline committed worse than its parent’s', () => {
 
   test('passes for a metric the parent’s baseline did not hold yet: the baseline that adds it is its first record', () => {
     const parent = baseline();
-    delete parent.metrics.journey_steps_obsidian;
+    delete parent.metrics.coverage_percent_graph_spec;
     assert.deepEqual(check(parent, baseline()).result.failures, []);
     // and one the parent held that the baseline then drops still fails
-    assert.deepEqual(failed(compare(baseline(), parent, [], { baselines: true })), ['journey_steps_obsidian']);
+    assert.deepEqual(failed(compare(baseline(), parent, [], { baselines: true })), ['coverage_percent_graph_spec']);
   });
 
   test('a secrets count cannot be waived by a reason', () => {

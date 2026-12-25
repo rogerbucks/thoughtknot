@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 16 rules and 16 tests, with 32 links. A test shared by two sections is listed
+This section holds 11 rules and 11 tests, with 22 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -61,26 +61,6 @@ connector files on device is a Requirement with section: "63", slice: 10, level:
 connector files on device -> section 63 : part of
 connector files on device -> test connector files on device : proved by
 
-connector sync written only is a Requirement with section: "63", slice: 9, level: must, rule: "The CRDT layer (crdt_transport) must carry only what people and AI authors write, the notes, the mappings and their edits, and never a connector's output, which each device rebuilds from the same version of the place (Roger, 24 Oct 2026)."
-connector sync written only -> section 63 : part of
-connector sync written only -> test connector sync written only : proved by
-
-connector edit goes home is a Requirement with section: "63", slice: 9, level: must, rule: "An edit to something read from a place the editor writes, a .gql file or a note, must go to that place as a CRDT change to it, and one edit that reaches several places must be one bundle, applied and undone together (Roger, 24 Oct 2026)."
-connector edit goes home -> section 63 : part of
-connector edit goes home -> test connector edit goes home : proved by
-
-connector overlay for readonly is a Requirement with section: "63", slice: 9, level: must, rule: "An edit to something read from a place the editor does not write, such as a CSV, a spreadsheet, a database or a plug-in's source, must be kept as an overlay statement in the note that cites the place and its version, and never written back to the source (export_one_way) (Roger, 24 Oct 2026)."
-connector overlay for readonly -> section 63 : part of
-connector overlay for readonly -> test connector overlay for readonly : proved by
-
-connector refresh rejoins is a Requirement with section: "63", slice: 9, level: must, rule: "When a place changes, its statements must be rebuilt and joined again with the overlays on it: an overlay whose cited place changed is held as contested (§21), never overwritten either way, and an overlay whose place was removed is shown as an orphan for a person to resolve (Roger, 24 Oct 2026)."
-connector refresh rejoins -> section 63 : part of
-connector refresh rejoins -> test connector refresh rejoins : proved by
-
-connector devices agree is a Requirement with section: "63", slice: 9, level: must, rule: "Every device holding the same versions of the places and the same merged edits must draw the same graph, proved by concurrent edits from two devices and an AI author across two places (same_join_every_author) (Roger, 24 Oct 2026)."
-connector devices agree -> section 63 : part of
-connector devices agree -> test connector devices agree : proved by
-
 // the tests that prove them
 test connector many sources is a Test with proves: "a block listing a .gql file, a note and a plug-in source after FROM draws one graph holding the things of all three, and the note text is unchanged", file: packages/core/test/sources-many.test.js, where: repo, status: written
 test connector joined by mesh is a Test with proves: "two sources that give one thing different values show it contested, and two same-named things in two contexts stay two until a SAME_AS link joins them", file: packages/core/test/sources-many.test.js, where: repo, status: written
@@ -93,9 +73,4 @@ test connector mapping written is a Test with proves: "a first read proposes a m
 test connector derived kept apart is a Test with proves: "the statements from a file are rebuilt from the file and mapping, the note holds only the FROM line and the mapping, and a snapshot is written only when chosen", file: packages/core/test/connector-files.test.js, where: repo, status: written
 test connector text proposed is a Test with proves: "a prose file gives a proposal whose every statement cites its line, and nothing is drawn as fact until a person accepts it", file: packages/core/test/connector-files.test.js, where: repo, status: written
 test connector files on device is a Test with proves: "each file connector reads with the network turned off and no other program, and one asked for a place outside the vault follows data_set_access", file: packages/core/test/connector-files.test.js, where: repo, status: written
-test connector sync written only is a Test with proves: "a synced change set holds note and mapping edits and no statement a connector made, and each device rebuilds the same statements from the same source version", file: packages/sync/test/connector-sync.test.js, where: repo, status: written
-test connector edit goes home is a Test with proves: "an edit to a thing from a .gql file changes that file, and a rename across two sources is one bundle that one undo takes back", file: packages/sync/test/connector-sync.test.js, where: repo, status: written
-test connector overlay for readonly is a Test with proves: "an edit to a thing from a plug-in source is written as an overlay in the note citing the place and its version, and the place is unchanged (a CSV joins it with CN2)", file: packages/sync/test/connector-sync.test.js, where: repo, status: written
-test connector refresh rejoins is a Test with proves: "after a place changes under an overlay the two are contested, and after its thing is removed the overlay is listed as an orphan", file: packages/sync/test/connector-sync.test.js, where: repo, status: written
-test connector devices agree is a Test with proves: "concurrent edits from two devices and an AI author across two sources, merged in any order, draw the same graph on every device", file: packages/sync/test/connector-sync.test.js, where: repo, status: written
 ```

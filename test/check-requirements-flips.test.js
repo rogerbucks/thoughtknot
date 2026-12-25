@@ -4,7 +4,7 @@
 // of the real graph, compared with the real graph as the base.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { refusedChanges } from '../scripts/check-requirements-flips.mjs';
+import { REMOVED_LIST, refusedChanges } from '../scripts/check-requirements-flips.mjs';
 import { FORMER_REQUIREMENTS, REQUIREMENTS, requirementsGraph } from '../scripts/check-requirements.mjs';
 import { FORMER_NOTE } from '../scripts/requirements-files.mjs';
 import { splitFiles } from '../scripts/requirements-split.mjs';
@@ -16,10 +16,11 @@ const writeParts = (dir, text) => {
   for (const [name, body] of Object.entries(splitFiles(text))) writeFileSync(join(dir, REQUIREMENTS, name), body);
 };
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { path, read } from './repository/repo.js';
+import { path, readJSON } from './repository/repo.js';
 import { readRequirements } from '../scripts/requirements-files.mjs';
 
 const replaced = (text, from, to) => {
@@ -125,6 +126,30 @@ describe('a hand change to the requirements copy', () => {
     const problems = refused(head);
     assert.deepEqual(kinds(problems), ['removed']);
     assert.match(problems[0].message, /test_abuse.*written/);
+  });
+
+  // Roger, 25 Dec 2026: the old editors' tests may go, by name. Every other removal is still refused.
+  test('a written test on the removed list may go, and one that is not on it is still refused', () => {
+    const without = (id) =>
+      base()
+        .split('\n')
+        .filter((l) => !l.startsWith(`(${id}:Test {`) && !l.endsWith(`->(${id}),`))
+        .join('\n');
+    const options = { exists: there, retired: ['test_abuse'] };
+    assert.deepEqual(refusedChanges(base(), without('test_abuse'), options), []);
+    assert.deepEqual(kinds(refusedChanges(base(), without('test_autocomplete'), options)), ['removed']);
+  });
+
+  test('the removed list is closed: adding to it needs its own yes from Roger', () => {
+    const { approved_by, requirements, tests } = readJSON(REMOVED_LIST);
+    assert.equal(approved_by, 'Roger');
+    const digest = createHash('sha256')
+      .update([...requirements, ...tests].join('\n'))
+      .digest('hex');
+    assert.deepEqual(
+      [requirements.length, tests.length, digest],
+      [299, 239, '22cccaa02957b04950283cccbc355e2fe26495d8c819feff5efc7d248fc5be46'],
+    );
   });
 
   test('a planned test or a question removed is accepted', () => {

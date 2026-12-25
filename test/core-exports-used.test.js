@@ -13,6 +13,41 @@ const CORE = 'packages/core/src/';
 const EXPORT = /^export\s+(?:async\s+)?(?:function|const|let|class|type|interface|enum)\s+([A-Za-z_$][\w$]*)/gm;
 const WORD = /[A-Za-z_$][\w$]*/g;
 
+/**
+ * The exports only the old editors read. Those hosts, and the drawing screens they
+ * shared, were removed on 25 Dec 2026 (Roger). The rest of the core was kept whole.
+ * Take one off when something reads it or it is taken out. Never add one: a new export must have a reader.
+ */
+const LEFT_BY_OLD_EDITORS = [
+  'packages/core/src/bends.ts: FISHEYE_SHARE',
+  'packages/core/src/bends.ts: pointsBox',
+  'packages/core/src/board-access.ts: boardEditAs',
+  'packages/core/src/board-access.ts: roleFor',
+  'packages/core/src/board-keys.ts: onlyPan',
+  'packages/core/src/card-choice.ts: CardChoice',
+  'packages/core/src/card-choice.ts: fitOfStep',
+  'packages/core/src/card-choice.ts: sharedStep',
+  'packages/core/src/colour-numbers.ts: solidCss',
+  'packages/core/src/colour-numbers.ts: solidOver',
+  'packages/core/src/detail-levels.ts: levelPath',
+  'packages/core/src/detail-levels.ts: stepToward',
+  'packages/core/src/hosts/refusal-words.ts: pastPartsWords',
+  'packages/core/src/palette.ts: BALL_LIGHT',
+  'packages/core/src/render/render-cards.ts: CARD_ON_CHOICE',
+  'packages/core/src/render/render-cards.ts: cardsInPlace',
+  'packages/core/src/render/render-globe.ts: aroundAgain',
+  'packages/core/src/render/render-globe.ts: ballFitted',
+  'packages/core/src/space-globe.ts: globeOf',
+  'packages/core/src/view-menu-rows.ts: GROUP_BY_ROW',
+  'packages/core/src/view-menu-rows.ts: LAYOUT_LISTS',
+  'packages/core/src/view-menu-rows.ts: LAYOUT_SLIDERS',
+  'packages/core/src/view-menu-rows.ts: OWN_HINT_CLASS',
+  'packages/core/src/view-menu-rows.ts: ladderAttributes',
+  'packages/core/src/view-menu-rows.ts: layoutListRow',
+  'packages/core/src/view-menu-rows.ts: layoutSliderRow',
+  'packages/core/src/view-types/view-types.ts: FIRST_VIEW_TYPES',
+];
+
 /** The names exported by the core's source files that no other tracked file names, and the file names only once. */
 export function exportsUsedNowhere(files, read) {
   const counts = new Map();
@@ -50,8 +85,11 @@ describe('the exports of the core', () => {
       .split('\n')
       .filter((f) => /\.(ts|tsx|js|mjs|cjs|md|gql)$/.test(f) && !f.endsWith('.d.ts'));
     assert.deepEqual(
-      exportsUsedNowhere(files, (f) => readFileSync(path(f), 'utf8')),
-      [],
+      exportsUsedNowhere(
+        files.filter((f) => f !== 'test/core-exports-used.test.js'),
+        (f) => readFileSync(path(f), 'utf8'),
+      ).sort(),
+      [...LEFT_BY_OLD_EDITORS].sort(),
       'an export no file names: use it, or take it out',
     );
   });

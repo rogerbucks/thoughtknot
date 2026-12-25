@@ -1,5 +1,5 @@
-// Faint roads (editor spec §73, render_faint_roads): render/render-roads.ts and display/graph-view/stage-faint.ts. A
-// switch in the View panel keeps the roads of bigger groups faintly in sight as the reader zooms in.
+// Faint roads (editor spec §73, render_faint_roads): render/render-roads.ts. A
+// switch keeps the roads of bigger groups faintly in sight as the reader zooms in.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { sceneOf } from '../src/render/render-scene.ts';
@@ -44,46 +44,4 @@ test('zoomed in, the roads of bigger groups fade away, unless Faint roads keeps 
     out.every((r) => r.depth === 0),
     'only the levels in sight',
   );
-});
-
-// proves: render_faint_roads
-test('the View panel has a Faint roads switch, off unless the reader turns it on', async () => {
-  const { fakeDocument, installGlobals } = await import('../../obsidian/test/host/fake-dom.js');
-  const doc = fakeDocument(800),
-    uninstall = installGlobals(doc);
-  try {
-    const { RenderStage } = await import('../src/display/graph-view/render-stage.ts');
-    const view = doc.createElement('div');
-    view.classList.add('thoughtknot-view');
-    doc.body.appendChild(view);
-    const menu = doc.createElement('div');
-    menu.classList.add('thoughtknot-view-menu');
-    view.appendChild(menu);
-    const viewport = doc.createElement('div');
-    view.appendChild(viewport);
-    const boxes = [],
-      props = new Map();
-    for (const subject of ['Work', 'Money'])
-      for (let i = 0; i < 6; i++) {
-        boxes.push({ key: `${subject}${i}`, text: `${subject}${i}`, label: `${subject}${i}`, kinds: ['Item'] });
-        props.set(`${subject}${i}`, { name: `${subject}${i}`, subject, area: `${subject}${i % 2}` });
-      }
-    const stage = new RenderStage(
-      viewport,
-      { boxes, links: [], estimates: [] },
-      { nodes: props, p: (k) => props.get(k) },
-    );
-    const b = menu.querySelector('.thoughtknot-faint-roads');
-    assert.ok(b, 'the switch is in the View panel');
-    assert.equal(b.getAttribute('role'), 'switch');
-    assert.equal(b.getAttribute('aria-checked'), 'false', 'off to start');
-    b.click();
-    assert.equal(b.getAttribute('aria-checked'), 'true', 'a click turns it on');
-    stage.draw();
-    assert.equal(menu.querySelectorAll('.thoughtknot-faint-roads').length, 1, 'once, however often it draws');
-    stage.unload();
-    assert.equal(menu.querySelector('.thoughtknot-faint-roads'), null, 'it goes with the stage');
-  } finally {
-    uninstall();
-  }
 });

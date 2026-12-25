@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 6 tests, with 23 links. A test shared by two sections is listed
+This section holds 9 rules and 5 tests, with 19 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -38,14 +38,6 @@ done means proved is a Requirement with section: "12", slice: 3, level: must, ru
 done means proved -> section 12 : part of
 done means proved -> test slice done : proved by
 
-tests self contained is a Requirement with section: "12", slice: 4, level: must, rule: "Every test, automated or on the device checklist, must contain or generate everything it needs to run; none may depend on a file supplied by hand."
-tests self contained -> section 12 : part of
-tests self contained -> test own files : proved by
-
-test files generated is a Requirement with section: "12", slice: 4, level: must, rule: "The images and other files the tests need, including real animated GIF, APNG, WebP and SVG images and a GIF over the size limit, must be made by a script in the repo; a file too large to keep in the repo must be made when the check is set up."
-test files generated -> section 12 : part of
-test files generated -> test own files : proved by
-
 quality ratchet is a Requirement with section: "12", slice: 2, level: must, rule: "CI must measure the code's quality metrics against a committed baseline on every release and fail on any that got worse without a recorded reason: file sizes, a dependency vulnerability scan, a secrets scan, bundle size, the work a fixed set of benchmarks takes, counted in CPU instructions and never in elapsed time, flaky tests, the size of a passing quiet test run, and coverage; test duration is reported as a warning only, and a test asserts the work done, never the time taken. A benchmark whose built code, machine, Node and Valgrind are unchanged since its last count may keep that count when a baseline is measured; every release counts every benchmark."
 quality ratchet -> section 12 : part of
 quality ratchet -> test quality metrics : proved by
@@ -67,6 +59,5 @@ test requirements ci is a Test with proves: "CI reads the generated requirements
 test quality metrics is a Test with proves: the quality job measures every metric against the committed baseline and fails a release on one that got worse without a recorded reason, file: "test/quality-metrics.test.js, test/quality-instructions.test.js, test/instruction-counts.test.js, test/timed-assertions.test.js", where: repo, status: written
 test slice done is a Test with proves: a slice is done only when every one of its requirements is proved by a written test, file: test/slice-done.test.js, where: repo, status: written
 test trace is a Test with proves: "every requirement here names a test that exists, and each test was seen to fail before its code — replayed against its parent by the repo, read by the trace", where: outside the repo, status: written
-test own files is a Test with proves: "every file a test or a device-check note names is made by the generator in the repo, and the made images are real ones that decode and move", file: test/test-files.test.js, where: repo, status: written
 test requirements drift is a Test with proves: "a requirement with no test, a written test that cites none of its requirements and a test file that checks no requirement are each found; a new one fails the check; a fixed one fails until it comes off the list", file: test/requirements-drift.test.js, where: repo, status: written
 ```

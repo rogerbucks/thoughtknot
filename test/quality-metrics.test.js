@@ -47,7 +47,6 @@ describe('the metrics the requirement names', () => {
     'file sizes': ['max_source_lines', 'max_test_lines'],
     'a dependency vulnerability scan': ['audit_critical', 'audit_high', 'audit_moderate', 'audit_low'],
     'a secrets scan': ['secrets_found'],
-    'bundle size': ['bundle_bytes'],
     'the work a fixed set of benchmarks takes, counted in CPU instructions': Object.keys(METRICS).filter(
       (n) => METRICS[n].instructions,
     ),
@@ -94,23 +93,11 @@ describe('the metrics the requirement names', () => {
     assert.equal(b.metrics.flaky_tests, 0);
   });
 
-  // Graphviz left the plugin on 12 Nov 2026 (layout_own_engine). The metric that took its engine off the bundle size
-  // went with it. A figure equal to bundle_bytes measures nothing twice, and its recorded reasons were the same reasons.
+  // Graphviz left the plugin on 12 Nov 2026 (layout_own_engine), and the plugin itself on 25 Dec 2026.
   test('no metric is kept for an engine that is gone', () => {
     assert.ok(!('bundle_bytes_without_viz' in METRICS));
     assert.ok(!('bundle_bytes_without_viz' in baseline().metrics));
     assert.ok(readJSON('quality/accepted.json').accepted.every((a) => a.metric !== 'bundle_bytes_without_viz'));
-  });
-
-  test('the report says what is large in the bundle', () => {
-    const { bundle } = baseline().details;
-    assert.ok(Array.isArray(bundle) && bundle.length >= 3);
-    for (const b of bundle) assert.ok(typeof b.name === 'string' && b.bytes > 0, JSON.stringify(b));
-    assert.deepEqual(
-      bundle.map((b) => b.bytes),
-      bundle.map((b) => b.bytes).sort((a, b) => b - a),
-      'largest first',
-    );
   });
 
   test('the quick metrics are measured here, from the files', () => {
@@ -118,15 +105,6 @@ describe('the metrics the requirement names', () => {
     assert.ok(metrics.max_source_lines > 100 && metrics.max_source_lines <= 400);
     assert.ok(metrics.max_test_lines > 100 && metrics.max_test_lines <= 600);
     assert.equal(metrics.secrets_found, 0);
-  });
-});
-
-describe('the bundle is measured from the build’s own settings', () => {
-  test('the build config can be imported for them without building anything', async () => {
-    const { options } = await import('../packages/obsidian/esbuild.config.mjs');
-    assert.deepEqual(options.entryPoints, ['src/main.ts']);
-    assert.ok(options.external.includes('obsidian'));
-    assert.equal(options.write, false, 'it is written by the build’s own plugin, not by esbuild');
   });
 });
 
@@ -154,11 +132,11 @@ describe('against the committed baseline', () => {
 });
 
 describe('a metric that got worse fails, naming it', () => {
-  test('a bigger bundle', () => {
-    const r = compare(baseline(), changed({ bundle_bytes: worse('bundle_bytes') }), []);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
-    assert.match(r.failures[0].message, /bundle_bytes/);
-    assert.match(r.failures[0].message, new RegExp(String(baseline().metrics.bundle_bytes)));
+  test('a longer source file', () => {
+    const r = compare(baseline(), changed({ max_source_lines: worse('max_source_lines') }), []);
+    assert.deepEqual(failed(r), ['max_source_lines']);
+    assert.match(r.failures[0].message, /max_source_lines/);
+    assert.match(r.failures[0].message, new RegExp(String(baseline().metrics.max_source_lines)));
   });
 
   test('every metric, one at a time, fails on its own', () => {
@@ -232,8 +210,11 @@ describe('timings carry a tolerance, and a machine’s speed', () => {
   });
 
   test('a count is never stretched by the machine', () => {
-    const slow = changed({ speed_index: baseline().metrics.speed_index * 2, bundle_bytes: worse('bundle_bytes') });
-    assert.deepEqual(failed(compare(baseline(), slow, [])), ['bundle_bytes']);
+    const slow = changed({
+      speed_index: baseline().metrics.speed_index * 2,
+      max_source_lines: worse('max_source_lines'),
+    });
+    assert.deepEqual(failed(compare(baseline(), slow, [])), ['max_source_lines']);
   });
 
   test('a tiny quiet run may gain a few bytes, not a page', () => {
@@ -244,44 +225,48 @@ describe('timings carry a tolerance, and a machine’s speed', () => {
 });
 
 describe('a recorded reason lets exactly that change through', () => {
-  const grown = () => baseline().metrics.bundle_bytes * 1.5;
+  const grown = () => baseline().metrics.max_source_lines * 1.5;
 
   test('an entry for this metric, from this baseline value, to this value', () => {
-    const r = compare(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', grown())]);
+    const r = compare(baseline(), changed({ max_source_lines: grown() }), [entry('max_source_lines', grown())]);
     assert.deepEqual(r.failures, []);
     assert.deepEqual(
       r.accepted.map((a) => [a.metric, a.reason]),
-      [['bundle_bytes', 'the feature needs it']],
+      [['max_source_lines', 'the feature needs it']],
     );
   });
 
   test('an entry for a smaller value does not cover a bigger one', () => {
-    const r = compare(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', grown() * 0.9)]);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
+    const r = compare(baseline(), changed({ max_source_lines: grown() }), [entry('max_source_lines', grown() * 0.9)]);
+    assert.deepEqual(failed(r), ['max_source_lines']);
   });
 
   test('an entry written from another baseline value does not apply', () => {
-    const r = compare(baseline(), changed({ bundle_bytes: grown() }), [entry('bundle_bytes', grown(), { from: 1 })]);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
+    const r = compare(baseline(), changed({ max_source_lines: grown() }), [
+      entry('max_source_lines', grown(), { from: 1 }),
+    ]);
+    assert.deepEqual(failed(r), ['max_source_lines']);
   });
 
   test('an entry for another metric does not apply', () => {
-    const r = compare(baseline(), changed({ bundle_bytes: grown() }), [entry('max_source_lines', grown())]);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
+    const r = compare(baseline(), changed({ max_source_lines: grown() }), [entry('max_test_lines', grown())]);
+    assert.deepEqual(failed(r), ['max_source_lines']);
   });
 
   test('an entry with no reason, or no date, covers nothing, and is itself a problem', () => {
     for (const bad of [{ reason: '' }, { reason: '   ' }, { date: 'last week' }]) {
-      const accepted = [entry('bundle_bytes', grown(), bad)];
-      assert.deepEqual(failed(compare(baseline(), changed({ bundle_bytes: grown() }), accepted)), ['bundle_bytes']);
+      const accepted = [entry('max_source_lines', grown(), bad)];
+      assert.deepEqual(failed(compare(baseline(), changed({ max_source_lines: grown() }), accepted)), [
+        'max_source_lines',
+      ]);
       assert.equal(acceptedProblems(accepted).length, 1, JSON.stringify(bad));
     }
     assert.deepEqual(acceptedProblems([{ metric: 'nope', from: 1, to: 2, reason: 'x', date: '2026-10-10' }]).length, 1);
   });
 
   test('a reason covers only the metric it names: another that got worse still fails', () => {
-    const current = changed({ bundle_bytes: grown(), audit_high: 2 });
-    assert.deepEqual(failed(compare(baseline(), current, [entry('bundle_bytes', grown())])), ['audit_high']);
+    const current = changed({ max_source_lines: grown(), audit_high: 2 });
+    assert.deepEqual(failed(compare(baseline(), current, [entry('max_source_lines', grown())])), ['audit_high']);
   });
 });
 
@@ -494,7 +479,7 @@ describe('the coverage of each package (CODE-3)', () => {
 
   test('every package with code has its own metric, in the baseline, held higher-is-better', () => {
     const named = Object.keys(METRICS).filter((n) => METRICS[n].coverage);
-    for (const pkg of ['core', 'obsidian', 'claude_code', 'app', 'boundary', 'graph_spec', 'sync', 'vscode', 'web']) {
+    for (const pkg of ['core', 'graph_spec']) {
       const name = pkg === 'core' ? 'coverage_percent' : `coverage_percent_${pkg}`;
       assert.ok(named.includes(name), name);
       assert.equal(METRICS[name].better, 'higher');
@@ -502,27 +487,22 @@ describe('the coverage of each package (CODE-3)', () => {
     }
   });
 
-  test('a report gives each package its own share, the claude-code package from its source, server and page', () => {
-    const report =
-      lcov('packages/core/src/a.ts', 100, 90) +
-      lcov('packages/obsidian/src/b.ts', 100, 50) +
-      lcov('packages/claude-code/server/s.ts', 100, 20) +
-      lcov('packages/claude-code/page/p.ts', 100, 40);
+  test('a report gives each package its own share', () => {
+    const report = lcov('packages/core/src/a.ts', 100, 90) + lcov('packages/graph-spec/src/b.js', 100, 50);
     const m = coverageMetrics(report);
     assert.equal(m.coverage_percent, 90);
-    assert.equal(m.coverage_percent_obsidian, 50);
-    assert.equal(m.coverage_percent_claude_code, 30);
-    assert.equal(m.coverage_percent_web, null);
+    assert.equal(m.coverage_percent_graph_spec, 50);
+    assert.equal(coverageMetrics('').coverage_percent_graph_spec, null);
   });
 
   test('a package that drops below its baseline fails, and one that holds passes', () => {
     const b = readJSON('quality/baseline.json');
-    const was = b.metrics.coverage_percent_obsidian;
-    const at = (v) => ({ metrics: { coverage_percent_obsidian: v }, details: {} });
+    const was = b.metrics.coverage_percent_graph_spec;
+    const at = (v) => ({ metrics: { coverage_percent_graph_spec: v }, details: {} });
     assert.deepEqual(compare(b, at(was), [], { partial: true }).failures, []);
     assert.deepEqual(
       compare(b, at(was - 20), [], { partial: true }).failures.map((f) => f.metric),
-      ['coverage_percent_obsidian'],
+      ['coverage_percent_graph_spec'],
     );
   });
 });

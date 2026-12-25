@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 10 rules and 11 tests, with 21 links. A test shared by two sections is listed
+This section holds 6 rules and 6 tests, with 12 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -29,22 +29,9 @@ forced colours is a Requirement with section: "44", slice: 5, level: must, rule:
 forced colours -> section 44 : part of
 forced colours -> test forced colours : proved by
 
-text scaling is a Requirement with section: "44", slice: 5, level: must, rule: "Text must scale to 200 per cent through the host's font size or the browser's zoom with nothing clipped or lost, checked in CI."
-text scaling -> section 44 : part of
-text scaling -> test text scaling : proved by
-
 colour never alone is a Requirement with section: "44", slice: 5, level: must, rule: No meaning anywhere in the interface or the drawing may be carried by colour alone.
 colour never alone -> section 44 : part of
-colour never alone -> test colour never alone : proved by
 colour never alone -> test colour never alone sheet : proved by
-
-progress shown is a Requirement with section: "44", slice: 5, level: must, rule: "Any wait longer than one second must show its progress, and one longer than ten seconds must offer to stop it."
-progress shown -> section 44 : part of
-progress shown -> test progress shown : proved by
-
-drawing shown at once is a Requirement with section: "44", slice: 5, level: should, rule: "A long graph block should show at once, in a frame the size of a card, that it is being drawn, so the page is never blank while it waits."
-drawing shown at once -> section 44 : part of
-drawing shown at once -> test drawing shown at once : proved by
 
 first run help is a Requirement with section: "44", slice: 5, level: should, rule: "A first graph should be offered from an example, with a short tour that can be skipped and opened again."
 first run help -> section 44 : part of
@@ -54,20 +41,11 @@ shortcuts listed is a Requirement with section: "44", slice: 5, level: should, r
 shortcuts listed -> section 44 : part of
 shortcuts listed -> test shortcuts listed : proved by
 
-print ready is a Requirement with section: "44", slice: 5, level: should, rule: "Printing a note should draw each graph whole, in print colours and with its legend."
-print ready -> section 44 : part of
-print ready -> test print ready : proved by
-
 // the tests that prove them
 test ui theme tokens is a Test with proves: "the interface is styled through the tokens alone, mapped from each host's theme in one table", file: test/theme-tokens.test.js, where: repo, status: written
-test plugin theme tokens is a Test with proves: "a plug-in inherits the tokens, adds its own in light and dark, and meets the locked contrast; the hosts that run plug-ins put its tokens on the page while it runs", file: "packages/core/test/plugins-theme.test.js, packages/obsidian/test/outside-plugins.test.js, packages/claude-code/test/page-plugins.test.js", where: repo, status: written
+test plugin theme tokens is a Test with proves: "a plug-in inherits the tokens, adds its own in light and dark, and meets the locked contrast; the hosts that run plug-ins put its tokens on the page while it runs", file: packages/core/test/plugins-theme.test.js, where: repo, status: written
 test forced colours is a Test with proves: every view works in forced colours and with more contrast asked for, file: test/forced-colours.test.js, where: repo, status: written
-test text scaling is a Test with proves: every view scales its text to 200 per cent with nothing lost, file: test/text-scaling.test.js, where: repo, status: written
-test colour never alone is a Test with proves: "every meaning a colour carries is also carried by a shape, a line, a word or an icon", file: test/colour-alone.test.js, where: repo, status: written
 test colour never alone sheet is a Test with proves: "every state the style sheets colour carries a line, a weight, a sign or a word too, so a new one cannot be colour alone", file: test/colour-alone-rules.test.js, where: repo, status: written
-test drawing shown at once is a Test with proves: "a long block shows a frame before its work starts, gone once its card is drawn; a short block shows none", file: packages/obsidian/test/progress.test.js, where: repo, status: written
-test progress shown is a Test with proves: "a wait past a second shows progress, and past ten seconds can be stopped", file: packages/obsidian/test/progress.test.js, where: repo, status: written
-test first run help is a Test with proves: a first graph starts from an example with a tour that can be skipped and reopened, file: packages/obsidian/test/first-run.test.js, where: repo, status: written
-test shortcuts listed is a Test with proves: every keyboard command is listed in the help and assignable in the host, file: packages/obsidian/test/shortcuts.test.js, where: repo, status: written
-test print ready is a Test with proves: "a printed note draws each graph whole, in print colours, with its legend", file: test/print.test.js, where: repo, status: written
+test first run help is a Test with proves: a first graph starts from an example with a tour that can be skipped and reopened, file: packages/core/test/first-run.test.js, where: repo, status: written
+test shortcuts listed is a Test with proves: every keyboard command is listed in the help and assignable in the host, file: packages/core/test/shortcuts.test.js, where: repo, status: written
 ```

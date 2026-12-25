@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 9 rules and 9 tests, with 18 links. A test shared by two sections is listed
+This section holds 8 rules and 8 tests, with 16 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -28,10 +28,6 @@ plugin manifest limits -> test plugin manifest limits : proved by
 plugin contract suites is a Requirement with section: "43", slice: 5, level: must, rule: "Each extension point must ship a contract suite that any plug-in can run against itself, and every built-in must pass it in CI."
 plugin contract suites -> section 43 : part of
 plugin contract suites -> test plugin contract suites : proved by
-
-hosts pass contract is a Requirement with section: "43", slice: 5, level: must, rule: "Every host's adapter, Obsidian's, the browser page's, the standalone app's and VS Code's, must pass the one shared host contract suite in CI, run against the real adapter."
-hosts pass contract -> section 43 : part of
-hosts pass contract -> test hosts pass contract : proved by
 
 layers checked is a Requirement with section: "43", slice: 5, level: must, rule: "Each layer must import only the layers below it, from the graph format library through the core, the display layer and the plug-ins to the hosts, checked in CI on every change."
 layers checked -> section 43 : part of
@@ -58,7 +54,6 @@ test plugin interface is a Test with proves: "every extension point is reached t
 test plugin point versions is a Test with proves: "a plug-in built for an older minor loads, one for another major is refused, a plug-in built for exports@1 still loads after the theme moves to @2, and the sample plug-in outside the packages passes every contract in a worker", file: packages/core/test/plugin-versions.test.js, where: repo, status: written
 test plugin manifest limits is a Test with proves: "a plug-in gets only the extension points and host abilities its manifest declares, and one that throws or runs too long is stopped and named", file: packages/core/test/plugins-limits.test.js, where: repo, status: written
 test plugin contract suites is a Test with proves: "each extension point's contract suite passes for every built-in: the data exports, theme tokens, storage, commands, panels, graph sources, AI providers and diagram types; a step a plug-in adds passes the step contract", file: packages/core/test/plugins-contract.test.js, where: repo, status: written
-test hosts pass contract is a Test with proves: every host's real adapter passes the shared host contract suite, file: test/host-adapters.test.js, where: repo, status: written
 test layers checked is a Test with proves: each layer imports only the layers below it, file: test/layers.test.js, where: repo, status: written
 test structure checked is a Test with proves: "every shipped file of a part with areas is in exactly one area, an area over its ceiling, in no part or matching no file is reported, a cycle between areas is a fault unless recorded and a stale record is one too, the areas and their imports are drawn and listed on the Architecture page, and the repository as committed has no fault", file: test/code-structure.test.js, where: repo, status: written
 test affected tests by imports is a Test with proves: the quick run picks the tests that reach a change through the import graph, file: test/import-graph.test.js, where: repo, status: written

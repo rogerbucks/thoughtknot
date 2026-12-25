@@ -18,8 +18,8 @@ flowchart LR
 1. Your plug-in names itself, its version, the interface version it was built for and the extension points it uses.
 2. The registry gives it those points and nothing else.
 3. Everything it adds is checked as it is added. If one thing is refused, none of it is installed.
-4. Once installed, what it adds is offered in every app: Obsidian, the browser editor and, later, the standalone app
-   and VS Code.
+4. Once installed, what it adds is offered in every app that uses the core. No app does today: the old editors were
+   retired on 25 December 2026.
 5. If your code throws while running, ThoughtKnot catches it and names your plug-in. A drawing is never left blank.
 
 The interface is version <!-- wiki:plugin-api -->. It and each extension point carry a version, major.minor:

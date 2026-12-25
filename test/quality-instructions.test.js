@@ -108,9 +108,9 @@ describe('not measured', () => {
 describe('no baseline yet', () => {
   test('the counts are recorded, not held, and every other metric is still held', () => {
     const current = run(counted());
-    current.metrics.bundle_bytes *= 2;
+    current.metrics.max_source_lines *= 2;
     const r = compare(noCounts(), current, []);
-    assert.deepEqual(failed(r), ['bundle_bytes']);
+    assert.deepEqual(failed(r), ['max_source_lines']);
     assert.deepEqual(
       r.toRecord.map((t) => t.metric),
       [...COUNTS, CLAIMS],

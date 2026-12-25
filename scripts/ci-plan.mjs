@@ -36,12 +36,11 @@ const FILES_PER_SHARD = 25;
 
 /**
  * The guards that read the whole repository, so no import reaches them. They catch a new file in no area of
- * requirements/architecture.gql, a new export of the core, a colour the plugin names. A partial run with any
+ * requirements/architecture.gql, a new export of the core. A partial run with any
  * JavaScript test runs them too. They take seconds, and a merge no longer turns main red on them.
  */
 export const GUARDS = [
   'packages/core/test/index.test.js',
-  'packages/obsidian/test/accessibility.test.js',
   'test/code-structure.test.js',
   'test/core-exports-used.test.js',
   'test/plain-docs.test.js',

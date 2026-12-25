@@ -1,18 +1,12 @@
-// Fewer runner minutes (Roger, 7 Nov 2026): the laptop checks a push first, and pull requests build no macOS or Windows
-// app on GitHub. Main, the nightly and a release still build every system, so CI stays the gate for main (ES§13,
+// Fewer runner minutes (Roger, 7 Nov 2026). The laptop checks a push first, and CI stays the gate for main (ES§13,
 // ci_runs_what_changed). Checked here:
 // - The pre-push hook runs the build, the lint, the type check and the tests the change reaches.
-// - On a Mac, a change the desktop workflow builds also builds the macOS app, unsigned; elsewhere it does not.
-// - Without Rust it warns and does not stop the push. Its paths are the desktop workflow's own.
-// - The desktop workflow builds Linux alone on a pull request, and every system on main and when the nightly calls it.
-// - The phone workflow builds the iOS simulator app off pull requests only.
-// - The app builds run only for a change to what they build; a release tag builds every system.
-// - A newer push cancels a pull request's older run; a run on main or the nightly is never cancelled.
+// - A newer push cancels a pull request's older run; a run on main is never cancelled.
 // - The build status runs for a pull request's checks alone, and skips a CI run that was cancelled.
 // - The hook can be skipped in an emergency, and on a change that reaches everything it runs the whole suite once.
 // - The lint and each project of the type check run at once, after the build; the type check is package.json's own.
 // - A tree whose checks all passed here is not checked again, and any change to it, or to them, is.
-// - Its steps get none of git's hook variables, such as GIT_DIR, nor the signing keys.
+// - Its steps get none of git's hook variables, such as GIT_DIR.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -23,8 +17,6 @@ import {
   SUITE_MEMORY_MB,
   SUITE_MINUTES,
   SUITE_STEP,
-  desktopPaths,
-  matches,
   passKey,
   prePushPlan,
   stepEnv,
@@ -32,12 +24,9 @@ import {
 } from '../scripts/pre-push.mjs';
 import { ROOT, jobs, read } from './repository/repo.js';
 
-const plan = (files, platform = 'darwin', cargo = true) =>
-  prePushPlan({ files, platform, cargo, base: 'abc123' }).steps.map(([label]) => label);
-
 describe('the pre-push hook', () => {
   test('always runs the build, the lint, the type check and the tests the change reaches, from where it left main', () => {
-    const { steps, stages } = prePushPlan({ files: ['README.md'], platform: 'linux', cargo: false, base: 'abc123' });
+    const { steps, stages } = prePushPlan({ files: ['README.md'], base: 'abc123' });
     const checks = typecheckSteps().map(([, ...cmd]) => cmd.join(' '));
     assert.deepEqual(
       steps.map(([, ...cmd]) => cmd.join(' ')),
@@ -58,12 +47,12 @@ describe('the pre-push hook', () => {
       script.split(' && '),
     );
     assert.ok(steps.every(([, node, tsc]) => node === 'node' && tsc === 'node_modules/typescript/bin/tsc'));
-    assert.ok(steps.length >= 10, 'every project');
+    assert.ok(steps.length >= 2, 'every project');
     assert.throws(() => typecheckSteps('tsc -p a --noEmit && vue-tsc -p b'), /cannot read the typecheck script/);
   });
 
   test('a change that reaches everything runs the whole suite once, under CI’s memory ceiling', () => {
-    const { steps } = prePushPlan({ files: ['package.json'], platform: 'linux', cargo: false, base: 'b', whole: true });
+    const { steps } = prePushPlan({ files: ['package.json'], base: 'b', whole: true });
     const suite = steps.filter(([label]) => label === SUITE_STEP);
     assert.equal(suite.length, 1);
     assert.equal(suite[0].slice(1).join(' '), 'node scripts/run-ceiling.mjs node scripts/suite-run.mjs');
@@ -73,16 +62,12 @@ describe('the pre-push hook', () => {
     assert.equal(stepEnv(SUITE_STEP, {}).THOUGHTKNOT_TEST_MINUTES, SUITE_MINUTES);
     const py = prePushPlan({
       files: ['python/graph_spec/x.py'],
-      platform: 'linux',
-      cargo: false,
       base: 'b',
       whole: true,
     });
     assert.equal(py.steps.at(-1)[0], 'Python tests');
     const swift = prePushPlan({
       files: ['swift/GraphSpec/Package.swift'],
-      platform: 'linux',
-      cargo: false,
       base: 'b',
       whole: true,
     });
@@ -90,24 +75,18 @@ describe('the pre-push hook', () => {
     assert.equal(swift.steps.at(-1).slice(1).join(' '), 'npm run test:swift');
     const cases = prePushPlan({
       files: ['packages/graph-spec/test/process-core-cases.json'],
-      platform: 'linux',
-      cargo: false,
       base: 'b',
       whole: true,
     });
     assert.equal(cases.steps.at(-1)[0], 'Swift tests', 'the shared cases are read by Swift too');
     const saves = prePushPlan({
       files: ['packages/research/tests/fixtures/save-cases.json'],
-      platform: 'linux',
-      cargo: false,
       base: 'b',
       whole: true,
     });
     assert.equal(saves.steps.at(-1)[0], 'Swift tests', 'the research save cases are read by Swift too');
     const backups = prePushPlan({
       files: ['packages/research/tests/fixtures/backup-cases.json'],
-      platform: 'linux',
-      cargo: false,
       base: 'b',
       whole: true,
     });
@@ -143,39 +122,7 @@ describe('the pre-push hook', () => {
     assert.match(read('README.md'), /git push --no-verify/);
   });
 
-  test('builds the macOS app on a Mac when the change is one the desktop workflow builds', () => {
-    assert.ok(plan(['packages/app/src/app-start.ts']).includes('macOS app: bundle, unsigned'));
-    assert.ok(plan(['packages/core/src/render/render-tilt.ts']).includes('macOS app: compile'));
-    // the .app alone: a disk image needs Finder scripted, which waits on a prompt the laptop may never show
-    const bundle = prePushPlan({
-      files: ['packages/app/src/app-start.ts'],
-      platform: 'darwin',
-      cargo: true,
-      base: 'b',
-    }).steps.find(([l]) => l === 'macOS app: bundle, unsigned');
-    assert.deepEqual(bundle.slice(1), ['node', 'scripts/desktop-build.mjs', 'bundle', 'app']);
-    assert.match(read('scripts/desktop-build.mjs'), /'--bundles', 'app'/);
-    assert.ok(!plan(['README.md']).some((l) => l.startsWith('macOS')), 'not for words alone');
-    assert.ok(!plan(['packages/app/src/app-start.ts'], 'linux').some((l) => l.startsWith('macOS')), 'not off a Mac');
-  });
-
-  test('without Rust it warns, loudly, and does not stop the push', () => {
-    const p = prePushPlan({ files: ['packages/app/x.ts'], platform: 'darwin', cargo: false, base: 'b' });
-    assert.ok(!p.steps.some(([l]) => l.startsWith('macOS')));
-    assert.match(p.warnings.join('\n'), /macOS app was not built/);
-  });
-
-  test('reads its paths from the desktop workflow, and matches them as GitHub does', () => {
-    const paths = desktopPaths();
-    assert.ok(paths.includes('packages/app/**'));
-    assert.ok(paths.includes('.github/workflows/desktop-app.yml'));
-    assert.ok(matches('packages/core/src/**', 'packages/core/src/a/b.ts'));
-    assert.ok(!matches('packages/core/src/**', 'packages/core/test/a.js'));
-    assert.ok(matches('scripts/desktop-build.mjs', 'scripts/desktop-build.mjs'));
-    assert.ok(!matches('scripts/desktop-build.mjs', 'scripts/desktop-buildXmjs'));
-  });
-
-  test('gives its steps no GIT_DIR or other hook variable of git’s, and no signing key', () => {
+  test('gives its steps no GIT_DIR or other hook variable of git’s', () => {
     const hook = {
       GIT_DIR: '/repo/.git/worktrees/w',
       GIT_INDEX_FILE: 'i',
@@ -183,7 +130,7 @@ describe('the pre-push hook', () => {
       GIT_PREFIX: '',
       HOME: 'h',
     };
-    const env = stepEnv('tests the change reaches', { ...hook, APPLE_CERTIFICATE: 'c', GIT_EDITOR: 'vi' });
+    const env = stepEnv('tests the change reaches', { ...hook, GIT_EDITOR: 'vi' });
     assert.deepEqual(env, { HOME: 'h', GIT_EDITOR: 'vi' });
     assert.equal(stepEnv(SUITE_STEP, hook).THOUGHTKNOT_TEST_MEMORY_MB, SUITE_MEMORY_MB);
     assert.ok(!('GIT_DIR' in stepEnv(SUITE_STEP, hook)));
@@ -224,42 +171,7 @@ describe('the pre-push hook', () => {
 });
 
 describe('runner minutes on GitHub', () => {
-  const desktop = read('.github/workflows/desktop-app.yml');
-  const mobile = read('.github/workflows/mobile-app.yml');
-  // a pull request's own run: the nightly, called when a wave's pull request closes, is not one
-  const PR_RUN = /contains\(fromJSON\('\["opened","synchronize","reopened"\]'\), github\.event\.action\)/;
-
-  test('a pull request builds the desktop app on Linux alone; main and the nightly build every system', () => {
-    const build = jobs(desktop).build.join('\n');
-    const os = build.match(/^ {8}os: (.+)$/m)[1];
-    assert.match(os, PR_RUN);
-    assert.match(os, /fromJSON\('\["ubuntu-24\.04"\]'\)/);
-    assert.match(os, /fromJSON\('\["ubuntu-24\.04","macos-latest","windows-latest"\]'\)/);
-  });
-
-  test('the iOS simulator app is built off pull requests only', () => {
-    const ios = jobs(mobile)['ios-simulator'].join('\n');
-    assert.match(ios.match(/^ {4}if: (.+)$/m)[1], new RegExp(`^\\$\\{\\{ !${PR_RUN.source} \\}\\}$`));
-  });
-
-  test('the app builds run for a change to what they build, the packages manifest and lock, or their workflow', () => {
-    for (const [text, own] of [
-      [desktop, '.github/workflows/desktop-app.yml'],
-      [mobile, '.github/workflows/mobile-app.yml'],
-    ]) {
-      for (const key of ['push', 'pull_request']) {
-        const paths = text.split(new RegExp(`\\n {2}${key}:\\n`))[1].match(/^ {4}paths:\n((?: {6}- .*\n)+)/m)[1];
-        for (const p of ["'packages/app/**'", "'package.json'", "'package-lock.json'", `'${own}'`])
-          assert.ok(paths.includes(`- ${p}`), `${own} ${key}: ${p}`);
-        assert.doesNotMatch(paths, /docs|wiki|\.md'/, 'words alone build nothing');
-      }
-      assert.match(text, /^ {4}tags: \['\[0-9\]\+\.\[0-9\]\+\.\[0-9\]\+'\]$/m, 'a release tag builds every system');
-    }
-  });
-
-  test('a newer push cancels a pull request’s older app build, and nothing on main or the nightly is ever cancelled', () => {
-    for (const text of [desktop, mobile])
-      assert.match(text, /^ {2}cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/m);
+  test('a newer push cancels a pull request’s older run, and nothing on main is ever cancelled', () => {
     for (const f of ['dependency-review', 'dependabot-merge', 'lock-conversations']) {
       const text = read(`.github/workflows/${f}.yml`);
       assert.match(

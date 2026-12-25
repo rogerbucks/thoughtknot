@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 21 rules and 21 tests, with 42 links. A test shared by two sections is listed
+This section holds 18 rules and 18 tests, with 36 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -65,18 +65,6 @@ explore badges is a Requirement with section: "71", slice: 10, level: must, rule
 explore badges -> section 71 : part of
 explore badges -> test explore badges : proved by
 
-explore controls on screen is a Requirement with section: "71", slice: 10, level: must, rule: "The exploration's controls must be on screen while exploring, with no menu to open: a sidebar on wide screens and a strip under the drawing on phones, holding dials for shape, depth and things per branch, Back, Next and Centre, and its switches (Roger, 31 Oct 2026)."
-explore controls on screen -> section 71 : part of
-explore controls on screen -> test explore controls on screen : proved by
-
-explore controls accessible is a Requirement with section: "71", slice: 10, level: must, rule: "Every exploration dial must work by click, scroll wheel and keys with no dragging, announce its value, keep targets at least 24 pixels, and follow reduced motion and forced colours."
-explore controls accessible -> section 71 : part of
-explore controls accessible -> test explore controls accessible : proved by
-
-explore every view is a Requirement with section: "71", slice: 10, level: must, rule: "Every other view must show only what is open in an exploration, and lenses must work on top of it."
-explore every view -> section 71 : part of
-explore every view -> test explore every view : proved by
-
 explore saved is a Requirement with section: "71", slice: 10, level: should, rule: "In edit mode, an exploration should be saved as one line in the style graph, so the note opens on it again and the reader picture shows it."
 explore saved -> section 71 : part of
 explore saved -> test explore saved : proved by
@@ -103,21 +91,18 @@ globe explore centre -> test globe explore centre : proved by
 
 // the tests that prove them
 test globe ground is a Test with proves: "zooming in on the globe slows as it nears the surface and stops above it, never going underground", file: packages/core/test/space-globe.test.js, where: repo, status: written
-test explore from here is a Test with proves: "exploring starts from any thing in every view, shown with its direct links", file: packages/obsidian/test/explore-controls.test.js, where: repo, status: partial
+test explore from here is a Test with proves: "exploring starts from any thing in every view, shown with its direct links", file: packages/core/test/explore-session.test.js, where: repo, status: partial
 test explore branch open is a Test with proves: "opening a branch adds only that thing's hidden neighbours, a few at a time, best-linked first, and nothing else shown changes", file: packages/core/test/explore-map.test.js, where: repo, status: written
 test explore branch close is a Test with proves: "closing a branch hides all reached through it, and the thing itself stays", file: packages/core/test/explore-map.test.js, where: repo, status: written
 test explore tree from centre is a Test with proves: "each shown thing has one parent, and other links between shown things are cross-links, hidden until Other links is on", file: packages/core/test/explore-map.test.js, where: repo, status: partial
 test explore depth is a Test with proves: the depth dial opens every branch so many steps out and closes what lies further, file: packages/core/test/explore-map.test.js, where: repo, status: written
-test explore recentre is a Test with proves: recentring keeps everything shown and reads each parent again from the new centre, file: "packages/core/test/explore-map.test.js, packages/core/test/explore-camera.test.js", where: repo, status: written
+test explore recentre is a Test with proves: recentring keeps everything shown and reads each parent again from the new centre, file: packages/core/test/explore-map.test.js, where: repo, status: written
 test explore back is a Test with proves: "an exploration's state round-trips, so Back and Next give the same picture again", file: packages/core/test/explore-map.test.js, where: repo, status: written
 test explore capped is a Test with proves: an exploration never outgrows one layout, file: packages/core/test/explore-map.test.js, where: repo, status: written
 test explore shapes is a Test with proves: "each of the six shapes lays out an exploration in 2D, 2.5D and 3D, and switching keeps what is open", file: packages/core/test/explore-shapes.test.js, where: repo, status: written
-test explore stays put is a Test with proves: opening or closing a branch moves no thing already on screen, file: "packages/core/test/explore-shapes.test.js, packages/core/test/explore-glide.test.js, packages/core/test/explore-fold.test.js, packages/core/test/explore-camera.test.js", where: repo, status: written
-test explore badges is a Test with proves: "each shown thing with hidden neighbours has a + badge with their count, each open branch a − that folds it, both at its outer end, and a click on one only opens or folds", file: packages/obsidian/test/explore-controls.test.js, where: repo, status: written
-test explore controls on screen is a Test with proves: "the sidebar shows the dials and buttons while exploring, and a strip on narrow screens", file: "packages/obsidian/test/explore-sidebar.test.js, packages/obsidian/test/explore-phone.test.js", where: repo, status: written
-test explore controls accessible is a Test with proves: "every dial works by click, wheel and keys and announces its value", file: "packages/obsidian/test/explore-sidebar.test.js, packages/obsidian/test/explore-phone.test.js", where: repo, status: written
-test explore every view is a Test with proves: "every view shows only what is open, and lenses work on top", file: packages/obsidian/test/explore-view.test.js, where: repo, status: written
-test explore saved is a Test with proves: "an exploration saved in edit mode is one Explore line, changed in place; the note opens on it again, and the reader picture shows it", file: "packages/core/test/explore-saved.test.js, packages/obsidian/test/explore-saved.test.js", where: repo, status: written
+test explore stays put is a Test with proves: opening or closing a branch moves no thing already on screen, file: "packages/core/test/explore-shapes.test.js, packages/core/test/explore-glide.test.js, packages/core/test/explore-fold.test.js", where: repo, status: written
+test explore badges is a Test with proves: "each shown thing with hidden neighbours has a + badge with their count, each open branch a − that folds it, both at its outer end, and a click on one only opens or folds", file: packages/core/test/explore-session.test.js, where: repo, status: written
+test explore saved is a Test with proves: "an exploration saved in edit mode is one Explore line, changed in place; the note opens on it again, and the reader picture shows it", file: packages/core/test/explore-saved.test.js, where: repo, status: written
 test globe layout is a Test with proves: "every thing sits on the sphere, linked things nearer than unlinked, the radius grows with the count, the same graph gives the same globe, and arcs stay over the surface", file: packages/core/test/globe.test.js, where: repo, status: written
 test globe view is a Test with proves: "the globe lays each thing as a card on it, or a ball once asked, with links as arcs, and seen from outside hides its far side", file: packages/core/test/space-globe.test.js, where: repo, status: partial
 test globe dive detail is a Test with proves: "diving in shows the words of links near the camera, then the properties of a thing once near it; far out both stay hidden", file: packages/core/test/space-globe.test.js, where: repo, status: partial

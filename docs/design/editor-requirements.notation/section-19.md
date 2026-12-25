@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 31 rules and 18 tests, with 69 links. A test shared by two sections is listed
+This section holds 24 rules and 12 tests, with 55 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -84,10 +84,6 @@ ai unreachable is a Requirement with section: "19", slice: 3, level: must, rule:
 ai unreachable -> section 19 : part of
 ai unreachable -> test ai : proved by
 
-ai disclosed is a Requirement with section: "19", slice: 3, level: must, rule: "The README must say that the plugin sends content only to models the user sets up, and only when the user sends it. It must say that a model at a remote address keeps what it receives under its provider's terms and retention, and that a model at localhost keeps it on the device."
-ai disclosed -> section 19 : part of
-ai disclosed -> test ai : proved by
-
 ai two reviewers is a Requirement with section: "19", slice: 10, level: must, rule: "AI review must offer two kinds of reviewer: a private reviewer, a model the user runs themselves, slower but kept to their own machines, and a public reviewer, a cloud model, quicker but kept under its provider's terms. Each model set up must be marked one or the other, public by default (Roger, 7 Nov 2026, R7)."
 ai two reviewers -> section 19 : part of
 ai two reviewers -> test ai two reviewers : proved by
@@ -116,30 +112,6 @@ ai block not data is a Requirement with section: "19", slice: 10, level: must, r
 ai block not data -> section 19 : part of
 ai block not data -> test ai block not data : proved by
 
-app ai host is a Requirement with section: "19", slice: 10, level: must, rule: "The iPhone app (ios_app) must be a host for AI as the Obsidian plug-in is, keeping every rule of ES§19: AI off until chosen (ai_off_until_chosen), nothing above a model's ceiling (model_ceiling), what is sent seen before it is sent (seen_before_sent), every send recorded (record_every_send) and each answer a proposal (answers_are_proposals). A model the person runs may be reached from the phone by a name on their own private network, such as a Tailscale name (ai_private_is_own) (Roger, 23 Nov 2026)."
-app ai host -> section 19 : part of
-app ai host -> test app ai host : proved by
-
-app ai settings is a Requirement with section: "19", slice: 10, level: must, rule: "On a phone, AI must be set up in the More view as grouped rows (phone_more): turning AI on, adding a model by its address, marking it private or public, setting its ceiling and its purpose, and testing it with no note sent (Roger, 23 Nov 2026)."
-app ai settings -> section 19 : part of
-app ai settings -> test app ai settings : proved by
-
-app ai key keychain is a Requirement with section: "19", slice: 10, level: must, rule: "A key for an AI service on a phone must be kept in that device's Keychain (keys_kept_secret), never in the vault, the app's settings or anything that syncs, so each device is set up on its own (Roger, 23 Nov 2026)."
-app ai key keychain -> section 19 : part of
-app ai key keychain -> test app ai key keychain : proved by
-
-app ai send sheet is a Requirement with section: "19", slice: 10, level: must, rule: "On a phone, the step before a send must be a sheet that fits a hand (phone_touch_ready): it shows exactly what will be sent and to which model, and nothing is sent until the person taps Send (Roger, 23 Nov 2026)."
-app ai send sheet -> section 19 : part of
-app ai send sheet -> test app ai send sheet : proved by
-
-app ai record is a Requirement with section: "19", slice: 10, level: must, rule: "On a phone, the record of each send (record_every_send) must be kept on that device only, never in the vault or anything that syncs, because it holds what was sent; the person must be able to read it from the More view (Roger, 23 Nov 2026)."
-app ai record -> section 19 : part of
-app ai record -> test app ai record : proved by
-
-app ai on device is a Requirement with section: "19", slice: 10, level: should, rule: "Where the phone offers a model of its own that runs on the device, the app should offer it first (host_ai_first), marked private, since nothing sent to it leaves the device (Roger, 23 Nov 2026)."
-app ai on device -> section 19 : part of
-app ai on device -> test app ai on device : proved by
-
 ai private remote presets is a Requirement with section: "19", slice: 10, level: must, rule: "The model presets must include LM Studio and Ollama on another of the user's machines, each marked private and filled with an example https address the user replaces with their own, such as a Tailscale name. No address or name of any real machine may be built in, and plain http must still be refused for any address but this device (ai_private_is_own) (Roger, 8 Dec 2026)."
 ai private remote presets -> section 19 : part of
 ai private remote presets -> test ai remote presets : proved by
@@ -149,22 +121,16 @@ ai reach explained -> section 19 : part of
 ai reach explained -> test ai remote presets : proved by
 
 // the tests that prove them
-test ai is a Test with proves: "requests go only where and when the user says, within each model ceiling, and come back as proposals", file: "packages/core/test/ai.test.js, packages/core/test/ai-request.test.js, packages/obsidian/test/ai.test.js, test/ai-disclosed.test.js", where: repo, status: written
+test ai is a Test with proves: "requests go only where and when the user says, within each model ceiling, and come back as proposals", file: "packages/core/test/ai.test.js, packages/core/test/ai-request.test.js", where: repo, status: written
 test ai matrix is a Test with proves: "where the vault keeps a destination matrix, each model's ceiling defaults to it", file: packages/core/test/ai-matrix.test.js, where: repo, status: written
 test ai unlabelled is a Test with proves: "a note with no classification is sent only to a model cleared for everything, unless the settings give unlabelled notes another default", file: packages/core/test/ai-unlabelled.test.js, where: repo, status: written
-test vscode plugin is a Test with proves: "the VS Code extension draws and edits the graph blocks of a Markdown file in a webview, reaching only the note's folder through checked calls and loading only its own files, and offers the language model API of VS Code first, within each rule the core keeps", file: "test/vscode-plugin.test.js, test/host-adapters.test.js, packages/vscode/test/ask-ai.test.js, packages/core/test/ai-host.test.js", where: repo, status: written
-test ai two reviewers is a Test with proves: "each model is marked private or public, public by default, and the settings show which", file: "packages/core/test/ai-reviewers.test.js, packages/obsidian/test/ai-reviewer-setting.test.js", where: repo, status: written
+test vscode plugin is a Test with proves: "the VS Code extension draws and edits the graph blocks of a Markdown file in a webview, reaching only the note's folder through checked calls and loading only its own files, and offers the language model API of VS Code first, within each rule the core keeps", file: packages/core/test/ai-host.test.js, where: repo, status: written
+test ai two reviewers is a Test with proves: "each model is marked private or public, public by default, and the settings show which", file: packages/core/test/ai-reviewers.test.js, where: repo, status: written
 test ai private is own is a Test with proves: "only this device, a private network address or the user's own private network name over https may be marked private; any other address is refused, saying why", file: packages/core/test/ai-reviewers.test.js, where: repo, status: written
 test ai private default is a Test with proves: "a review goes to the private reviewer unless the vault allowed a public one, and with none set up the editor says so and sends nothing", file: packages/core/test/ai-reviewers.test.js, where: repo, status: written
 test ai private gets note is a Test with proves: "a private reviewer is sent the note text without a prompt, never above its ceiling, and the send is recorded", file: packages/core/test/ai-reviewers.test.js, where: repo, status: partial
 test ai public names only is a Test with proves: "a public reviewer is sent names, kinds and links only until the vault consents, after seeing what one note would send; withdrawing it stops note text at once", file: packages/core/test/ai-reviewers.test.js, where: repo, status: written
 test ai block is a Test with proves: "an AI review is saved in its own AI block beside the graph, never in the graph block, naming the reviewer and the time, and one undo takes it back", file: packages/core/test/ai-block.test.js, where: repo, status: written
 test ai block not data is a Test with proves: "AI-named levels are marked as the AI's, other findings reach the graph only through a proposal a person accepts, and an unreadable AI block still draws", file: packages/core/test/ai-block.test.js, where: repo, status: written
-test app ai host is a Test with proves: "with AI off nothing is sent, content above a model's ceiling is refused with the reason, and a send is shown before it goes, recorded, and answered as a proposal, on the app page as in Obsidian", file: packages/app/test/app-ai-host.test.js, where: repo, status: written
-test app ai settings is a Test with proves: "the More view turns AI on, adds a model by its address, marks it private or public, sets its ceiling and purpose, and tests it with no note sent, each control a row 44 or more tall", file: packages/app/test/app-ai-settings.test.js, where: repo, status: written
-test app ai key keychain is a Test with proves: "a model's key is written to the device Keychain only, and is found in no vault file, app setting or synced store", file: packages/app/test/app-ai-key.test.js, where: repo, status: written
-test app ai send sheet is a Test with proves: "the send sheet shows exactly what will be sent and to which model, its buttons are 44 by 44, and nothing is sent until Send is tapped", file: packages/app/test/app-ai-send-sheet.test.js, where: repo, status: written
-test app ai record is a Test with proves: "each send on the phone is recorded on the device only, never in the vault or a synced store, and can be read from the More view", file: packages/app/test/app-ai-record.test.js, where: repo, status: written
-test app ai on device is a Test with proves: "an on-device model, where the phone offers one, is listed first and marked private, and where none is offered nothing changes", file: packages/app/test/app-ai-on-device.test.js, where: repo, status: written
-test ai remote presets is a Test with proves: "the presets for LM Studio and Ollama on another machine are private and at an example https address, plain http to another machine is refused, and the settings and docs page say how to reach the model from a phone", file: "packages/obsidian/test/ai-presets.test.js, test/private-model-docs.test.js", where: repo, status: written
+test ai remote presets is a Test with proves: "the presets for LM Studio and Ollama on another machine are private and at an example https address, plain http to another machine is refused, and the settings and docs page say how to reach the model from a phone", file: test/private-model-docs.test.js, where: repo, status: written
 ```

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 6 tests, with 30 links. A test shared by two sections is listed
+This section holds 11 rules and 6 tests, with 26 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -24,7 +24,6 @@ check before write -> test write guard : proved by
 no blind overwrite is a Requirement with section: "9", slice: 1, level: must, rule: "If the block changed since the pane read it, a write must be refused and the pane reloaded."
 no blind overwrite -> section 9 : part of
 no blind overwrite -> test write guard : proved by
-no blind overwrite -> test pane : proved by
 
 block followed not its copy is a Requirement with section: "9", slice: 3, level: must, rule: "When the same block text appears twice in a note, the editor must keep to the block it was opened on and never switch to the copy; if it cannot tell which one that is, it must stop and say so rather than edit or undo either."
 block followed not its copy -> section 9 : part of
@@ -41,17 +40,14 @@ undo never over theirs -> test undo over theirs : proved by
 nothing typed lost is a Requirement with section: "9", slice: 1, level: must, rule: "Text typed in the pane must never be discarded: a refused write keeps it as a recoverable draft."
 nothing typed lost -> section 9 : part of
 nothing typed lost -> test write guard : proved by
-nothing typed lost -> test pane : proved by
 
 undo everything is a Requirement with section: "9", slice: 1, level: must, rule: Every edit must be undoable.
 undo everything -> section 9 : part of
 undo everything -> test round trip : proved by
-undo everything -> test pane : proved by
 
 loud fallback is a Requirement with section: "9", slice: 1, level: must, rule: "If the layout engine cannot load, the generated drawing must be shown with a banner saying it may be stale; a graph must never show as blank."
 loud fallback -> section 9 : part of
 loud fallback -> test abuse : proved by
-loud fallback -> test view : proved by
 
 plain gql kept is a Requirement with section: "9", slice: 1, level: must, rule: The graph block must stay plain GQL that readers without the editor can read.
 plain gql kept -> section 9 : part of
@@ -71,8 +67,8 @@ reading contained -> test layout contained : proved by
 
 // the tests that prove them
 test layout contained is a Test with proves: "the layout runs in a worker with time and size limits; a graph over a limit is shown as text with a banner, and the interface never freezes", file: packages/core/test/layout-worker.test.js, where: repo, status: written
-test write guard is a Test with proves: a stale write is refused and the typed text kept as a draft, file: "packages/core/test/store.test.js, packages/core/test/pane.test.js, packages/obsidian/test/block-note-moved.test.js, packages/obsidian/test/drafts.test.js, packages/obsidian/test/inline-editors.test.js", where: repo, status: written
-test undo over theirs is a Test with proves: "after another program, a sync or another pane changes the block, Undo takes back nothing of theirs: the history starts again from the note as it now is, and Undo says why it has nothing to take back", file: "packages/core/test/undo-over-theirs.test.js, packages/obsidian/test/block-editor-undo.test.js", where: repo, status: written
+test write guard is a Test with proves: a stale write is refused and the typed text kept as a draft, file: "packages/core/test/store.test.js, packages/core/test/pane.test.js", where: repo, status: written
+test undo over theirs is a Test with proves: "after another program, a sync or another pane changes the block, Undo takes back nothing of theirs: the history starts again from the note as it now is, and Undo says why it has nothing to take back", file: packages/core/test/undo-over-theirs.test.js, where: repo, status: written
 test undo one block is a Test with proves: "after the pane switches from one block to another, Undo takes back only edits made to the block now shown, and never writes another block's text into it", file: packages/core/test/undo-one-block.test.js, where: repo, status: written
 test block copy is a Test with proves: "after another program pastes a copy of the open block and then edits the original, the editor keeps to the original, so Undo never reverts the copy while their edit survives; when it cannot tell the two apart it stops and says so", file: packages/core/test/block-copy.test.js, where: repo, status: written
 test benchmarks is a Test with proves: "each benchmark claim holds as a count of CPU instructions in CI, never as elapsed time: fifty things drawn in under 2 billion instructions, half a second on a mid-range phone's big core at about 4 instructions a nanosecond; reading and layout refusals within their budgets; naming linear in the number of names; and reading a note back costing less than reading it. A keystroke's own cost has no budget: the instruction ratchet holds it, never past its tolerance", file: scripts/benchmarks/, where: repo, status: written

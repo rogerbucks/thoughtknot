@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 // Measures the code's quality metrics (spec §12, quality_ratchet and slice_end_review). They are:
-// - file sizes, a dependency vulnerability scan, a secrets scan, and the plugin's bundle size;
+// - file sizes, a dependency vulnerability scan and a secrets scan;
 // - the work a fixed set of benchmarks takes, counted in CPU instructions (scripts/instruction-counts.mjs, on Linux
 //   with Valgrind);
-// - the steps and interactions of the first-run journey in every host (scripts/ux-journey.mjs);
 // - the test suite's duration (reported only), its flaky tests and the size of a passing quiet run, and coverage.
 // The result is the metrics JSON that scripts/quality-check.mjs holds against quality/baseline.json, and that the
 // slice-end review reads.
@@ -12,7 +11,7 @@
 //   node scripts/quality-metrics.mjs                  measure everything, print the JSON.
 //   node scripts/quality-metrics.mjs --out quality/metrics.json  write it to a file instead.
 //   node scripts/quality-metrics.mjs --fast           only the quick metrics, from the files
-//                                                     (no audit, build or suite).
+//                                                     (no audit or suite).
 //   node scripts/quality-metrics.mjs --reuse <file>   keep an earlier run's instruction count for each benchmark
 //                                                     whose fingerprint is unchanged (scripts/instruction-counts.mjs).
 //
@@ -22,7 +21,7 @@
 // The audit reaches the npm registry, and the suite runs twice (a minute or so): this is the release's job, not CI's.
 import { spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { METRICS } from './quality-spec.mjs';
 import { scanRepo, scannedFiles } from './quality-secrets.mjs';
@@ -90,54 +89,6 @@ function measureAudit() {
   };
 }
 
-/** The package, or the folder of our own code, that an input of the bundle belongs to: for saying what is large in it. */
-function owner(input) {
-  const modules = input.lastIndexOf('node_modules/');
-  if (modules >= 0)
-    return input
-      .slice(modules + 13)
-      .split('/')
-      .slice(0, input[modules + 13] === '@' ? 2 : 1)
-      .join('/');
-  return dirname(relative(ROOT, resolve(ROOT, 'packages/obsidian', input))); // the build runs from the plugin's folder
-}
-
-/** The plugin's bundle, built in memory with the build's own options: its size, and what is in it. */
-export async function measureBundle() {
-  const { default: esbuild } = await import('esbuild');
-  const { options, documentWorker, layoutWorker, pluginWorker, vaultCore, workerBuild } =
-    await import('../packages/obsidian/esbuild.config.mjs');
-  // the layout worker's bundle is built with the plugin (spec §9); only the writing of main.js is left out
-  const built = await esbuild.build({
-    ...options,
-    plugins: [layoutWorker, pluginWorker, documentWorker, vaultCore],
-    metafile: true,
-    logLevel: 'silent',
-    write: false,
-  });
-  const total = built.outputFiles[0].contents.length;
-  const bytes = new Map();
-  const add = (metafile) => {
-    for (const out of Object.values(metafile.outputs))
-      for (const [input, { bytesInOutput }] of Object.entries(out.inputs))
-        if (!input.startsWith('layout-worker:') && !input.startsWith('document-worker:'))
-          bytes.set(owner(input), (bytes.get(owner(input)) ?? 0) + bytesInOutput);
-  };
-  // the worker's function is counted by what is inside it, so its share is named by its own modules
-  add(built.metafile);
-  add(workerBuild.metafile);
-  return {
-    metrics: { bundle_bytes: total },
-    details: {
-      bundle: [...bytes]
-        .filter(([, b]) => b > 0)
-        .map(([name, b]) => ({ name, bytes: b }))
-        .sort((a, b) => b.bytes - a.bytes)
-        .slice(0, 12),
-    },
-  };
-}
-
 /**
  * The benchmarks' work, counted in instructions by Cachegrind (scripts/instruction-counts.mjs), never timed; where
  * Valgrind is not installed, nothing is counted, said in one line.
@@ -149,23 +100,14 @@ async function measureWork(reuse) {
   return counted;
 }
 
-/** The first-run journey's steps and interactions in every host, from running it (test/repository/journeys.js). */
-async function measureJourney() {
-  const { measureJourneys } = await import('../test/repository/journeys.js');
-  return measureJourneys();
-}
-
 /**
- * Everything: the quick metrics, the audit, the bundle, the benchmarks' instructions, the first-run journey, the
- * machine's speed, and the suite (twice). The machine's speed is by the wall clock, as the suite's duration is.
+ * Everything: the quick metrics, the audit, the benchmarks' instructions, the machine's speed, and the suite (twice). The machine's speed is by the wall clock, as the suite's duration is.
  */
 export async function measureAll({ reuse, suiteFrom } = {}) {
   const parts = [
     measureFast(),
     measureAudit(),
-    await measureBundle(),
     await measureWork(reuse),
-    await measureJourney(),
     suiteFrom ? mergeSuiteShards(readSuiteShards(suiteFrom)) : measureSuite(ROOT),
   ];
   const metrics = Object.assign({}, ...parts.map((p) => p.metrics), { speed_index: speedIndex() });

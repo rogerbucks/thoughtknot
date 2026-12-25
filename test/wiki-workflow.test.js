@@ -33,10 +33,9 @@ describe('the workflow that makes the wiki', () => {
     assert.match(jobs(text).make.join('\n'), /ref: main\s*\n\s*persist-credentials: false/);
   });
 
-  test('takes the screenshots and writes the pages with the repository’s own scripts', () => {
+  test('writes the pages with the repository’s own scripts', () => {
     const runs = runCommands(jobs(text).make.join('\n')).join('\n');
     assert.match(runs, /^npm ci$/m);
-    assert.match(runs, /node scripts\/wiki-screens\.mjs --out wiki-out\/images/);
     assert.match(runs, /node scripts\/wiki\.mjs --out wiki-out --sha "\$GITHUB_SHA"/);
   });
 

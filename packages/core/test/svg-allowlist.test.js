@@ -98,9 +98,3 @@ test('every drawing the engine makes of the repository’s own graphs passes thr
   }
   assert.ok(drawn >= 2, 'the control: graphs were drawn');
 });
-
-test('both places a drawing enters a page pass it through the allowlist: the live page and Claude’s pane', () => {
-  const source = (file) => readFileSync(new URL(`../../../${file}`, import.meta.url), 'utf8');
-  assert.match(source('packages/core/src/display/graph-view/drawing-svg.ts'), /const clean = cleanSvg\(drawn\.svg\);/);
-  assert.match(source('packages/claude-code/mod/hooks/register.tsx'), /<Svg source=\{cleanSvg\(shown\.svg\)\}/);
-});

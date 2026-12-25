@@ -9,18 +9,11 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 1 rules and 1 tests, with 2 links. A test shared by two sections is listed
+This section holds 0 rules and 0 tests, with 0 links. A test shared by two sections is listed
 in the first.
 
 ```text
 // graph: spec · format 2
 // Things is the knowledge graph: the things and the links between them.
 section 1 is a Section with num: "1", title: Purpose and scope
-
-works offline everywhere is a Requirement with section: "1", slice: 1, level: must, rule: "The editor must work in Obsidian on desktop and on mobile, offline."
-works offline everywhere -> section 1 : part of
-works offline everywhere -> test device : proved by
-
-// the tests that prove them
-test device is a Test with proves: the scripted check run in Obsidian on the Mac and the iPhone, file: packages/obsidian/test/device-checklist.md, where: repo, status: written
 ```

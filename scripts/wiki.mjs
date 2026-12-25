@@ -1,21 +1,16 @@
 #!/usr/bin/env node
-// Writes the project's GitHub wiki from the repository (spec §41, wiki_generated and user_guide_wiki). It writes where
+// Writes the project's GitHub wiki from the repository (spec §41, wiki_generated). It writes where
 // the work stands, the roadmap, the plan set beside what happened, the decisions and open questions, the quality figures and the releases. Each page is
 // made from the file that holds it. So the wiki never drifts from the code and nobody keeps it by hand.
 //
-// The pages a person writes, the user guide among them, live in wiki/. They are copied, with each <!-- wiki:NAME -->
-// marker filled. The guide's settings come from the editor's own list of options, and its pictures from
-// scripts/wiki-screens.mjs's SHOTS. .github/workflows/wiki.yml runs it on every push to main and every release, and
+// The pages a person writes live in wiki/. They are copied, with each <!-- wiki:NAME --> marker filled. .github/workflows/wiki.yml runs it on every push to main and every release, and
 // pushes the pages to the wiki.
 //
 // Usage:
 //   node scripts/wiki.mjs --out DIR [--sha SHA] [--date YYYY-MM-DD] [--releases FILE] [--released FILE]
-//     [--labels FILE].
 // --releases is `gh release list --json tagName,name,publishedAt` saved to a file. Without it the versions come from
 // versions.json alone. --released is the requirements as it stood at the latest stable release. So
-// the developer pages tell what is released from what is only in the nightly build. --labels is the labels.json
-// scripts/wiki-screens.mjs writes. Each label of the card's buttons the guide does not name is printed as a GitHub
-// warning.
+// the developer pages tell what is released from what is only in the nightly build.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -26,7 +21,6 @@ import { readBoard } from './slice-board.mjs';
 import { planActualsPage, repositoryFacts } from './plan-actuals.mjs';
 import { developerFacts, developerFills, referencePage, requirementStates } from './wiki-developers.mjs';
 import { roadmapPage } from './wiki-roadmap.mjs';
-import { SHOTS } from './wiki-screens.mjs';
 import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -142,26 +136,12 @@ export function settingsTables(options) {
     .join('\n\n');
 }
 
-/** A hand-written page with its markers filled: settings, a picture by name, the current wave and the slices. */
+/** A hand-written page with its markers filled: settings, the current wave and the slices. */
 export function fillMarkers(text, fills) {
   return text.replace(/<!-- wiki:([a-z-]+)(?: ([a-z0-9-]+))? -->/g, (marker, name, arg) => {
-    if (name === 'shot') {
-      const shot = SHOTS.find((s) => s.name === arg);
-      if (!shot) throw new Error(`${marker}: no such screenshot in scripts/wiki-screens.mjs`);
-      return `![${shot.alt}](images/${shot.name}.png)`;
-    }
     if (!(name in fills)) throw new Error(`${marker}: nothing fills this marker`);
     return typeof fills[name] === 'function' ? fills[name](arg) : fills[name];
   });
-}
-
-/** The pictures a page asks for, by name. */
-export const shotsOf = (text) => [...text.matchAll(/<!-- wiki:shot ([a-z-]+) -->/g)].map((m) => m[1]);
-
-/** The labels of the card's buttons the guide never names (a count of problems is the one button it names as such). */
-export function unexplained(labels, guide) {
-  const words = guide.toLowerCase();
-  return labels.filter((l) => !/\bproblems?\b/i.test(l) && !words.includes(l.toLowerCase()));
 }
 
 /**
@@ -202,7 +182,6 @@ export function renderWiki({
   const open = questions.filter((q) => !q.answer);
   const fills = {
     settings: settingsTables(options),
-    needs: `Needs Obsidian ${versions[version]} or newer, on desktop or mobile.`,
     slices: slicesTable(requirements),
     now: [
       `- **Version:** ${version}`,
@@ -263,7 +242,6 @@ export function renderWiki({
     `| Flaky tests | ${m.flaky_tests} | Tests that pass and fail without a change |\n` +
     `| Known vulnerabilities in dependencies | ${audit} | From \`npm audit\` |\n` +
     `| Secrets found in the code | ${m.secrets_found} | Passwords, keys or tokens left in the code |\n` +
-    `| Plugin size | ${(m.bundle_bytes / 1e6).toFixed(1)} MB | What a user downloads |\n` +
     `| Largest source file | ${m.max_source_lines} lines | Kept under 400 so code stays readable |\n` +
     `| Test suite time | ${m.suite_seconds} s | How long every test takes to run |\n\n` +
     `Measured on ${day(baseline.measured)}.\n` +
@@ -294,7 +272,6 @@ export function renderWiki({
     '**[Home](Home)**',
     '',
     '**Using it**',
-    '- [How to use ThoughtKnot](How-to-use-ThoughtKnot)',
     '- [Notation starter](Notation-starter)',
     '',
     '**The project**',
@@ -311,7 +288,6 @@ export function renderWiki({
     '- [For developers](For-developers)',
     '- [Architecture](Architecture)',
     '- [Writing a plug-in](Writing-a-plug-in)',
-    '- [Adding a host](Adding-a-host)',
     ...(developer ? ['- [Developer reference](Developer-reference)'] : []),
     '',
     '**Designs**',
@@ -364,9 +340,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
   mkdirSync(out, { recursive: true });
   for (const [name, text] of Object.entries(made)) writeFileSync(join(out, name), text);
-  const labelsFile = flag(args, '--labels');
-  if (labelsFile && existsSync(labelsFile))
-    for (const label of unexplained(JSON.parse(readFileSync(labelsFile, 'utf8')), pages['How-to-use-ThoughtKnot.md']))
-      console.log(`::warning::The user guide (wiki/How-to-use-ThoughtKnot.md) does not explain the "${label}" button`);
   console.log(`wrote ${Object.keys(made).length} pages to ${out}`);
 }

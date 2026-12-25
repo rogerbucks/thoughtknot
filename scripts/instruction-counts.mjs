@@ -58,7 +58,7 @@ export const NODE_FLAGS = [
 /**
  * Node's flags for a benchmark's processes: the shared ones, then its own. A drawing compiles its WebAssembly with the
  * optimising compiler alone (`--no-liftoff`), in its setup's warm draw. So its count is of the code a user's drawings
- * run once the engine is warm. A cold start keeps the quick compile a first draw runs.
+ * run once the engine is warm. The rest take the shared flags alone.
  */
 export const nodeFlagsFor = (benchmark) => [...NODE_FLAGS, ...(benchmark.nodeFlags ?? [])];
 

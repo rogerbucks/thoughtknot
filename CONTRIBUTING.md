@@ -149,8 +149,8 @@ is reported in private, as [SECURITY.md](SECURITY.md) says, never in a public is
 
 ## Obsidian’s guidelines
 
-The plugin store's own linter (`eslint-plugin-obsidianmd`, run by `npm run lint` with no warnings allowed) checks most
-of Obsidian's rules, sentence case in the interface among them. These are the guidelines it does not check:
+The Obsidian plugin is retired. The core is still held to the plugin store's linter, `eslint-plugin-obsidianmd`. `npm run
+lint` runs it with no warnings allowed. It checks most of Obsidian's rules, sentence case among them. These are the guidelines it does not check:
 
 - **Styles use the theme variables**, such as `var(--text-normal)` or `var(--color-orange)`, never a fixed colour. Every
   selector in `styles.css` is scoped by one of the plugin's own classes, `thoughtknot-*` or `gql-*`.
@@ -164,9 +164,8 @@ of Obsidian's rules, sentence case in the interface among them. These are the gu
 - **The vault changes only through its API.** Never the file system or the adapter. A note is changed with
   `vault.process`, so the change is made atomically against the note as it is now.
 - **The app is `this.app`**, never the global `app`.
-- **No network requests,** with one exception (spec §13, §19). The exception is a send to an AI model the user has set
-  up, only when the user sends it. It is made by `packages/obsidian/src/ai/send.ts` alone with Obsidian's `requestUrl`,
-  never an SDK. It is reached only from the send dialog. No databases and no remote images.
+- **No network requests,** with one exception (spec §13, §19). The exception was a send to an AI model the user had
+  set up, from the retired plugin's send dialog. No databases and no remote images.
 
 ## Code style
 
@@ -195,9 +194,7 @@ of Obsidian's rules, sentence case in the interface among them. These are the gu
 ## Layout
 
 - **Each package keeps its code in `src/` and its tests in `test/`.** The Python library uses `src/` and `tests/`, as
-  Python's tools expect. Tools that run from the command line go in `bin/`, and the browser harness in `harness/`. The
-  Claude Code editor's local server runs in Node and goes in `packages/claude-code/server/`. It is held to the same
-  naming, size and comment rules as `src/`.
+  Python's tools expect. Tools that run from the command line go in `bin/`.
 - **One module, one purpose.** Each module opens with a comment saying what it is for, in a sentence of at least five
   words, and which part of the spec.
 - **The public interface is documented where it is declared:** every export has its own comment, directly above it. In
@@ -458,18 +455,13 @@ there is overwritten.
 from the files that hold them. It copies the pages written by a person from `wiki/`, filling each `<!-- wiki:NAME -->`
 marker.
 
-`wiki/How-to-use-ThoughtKnot.md` is the user guide, in plain words for people who are not technical. A change people
-will see changes it in the same pull request. Its pictures are `<!-- wiki:shot NAME -->` markers, taken from the build
-by `scripts/wiki-screens.mjs`. Each shot is a state of `packages/obsidian/harness`, listed in `SHOTS`. Its settings come
-from the core's `OPTIONS`. A button of the drawing the guide does not name is a warning on the wiki's run.
-
 People may edit the wiki too: their pages are never changed by the workflow. `scripts/wiki-review.mjs` checks each page
 a person changed last. It runs on every run and on every wiki edit. The workflow keeps the suggestions in one open issue
 labelled `wiki-review`, closed when none is left. A person's edit to a page the wiki makes is listed there before the
 next run replaces it.
 
 The developer pages are filled from the code by `scripts/wiki-developers.mjs`. They are `wiki/For-developers.md`,
-`Architecture.md`, `Writing-a-plug-in.md` and `Adding-a-host.md`. The architecture is the graph note
+`Architecture.md`, and `Writing-a-plug-in.md`. The architecture is the graph note
 `requirements/architecture.gql`: add a new package or interface there. A new extension point needs its words in
 `POINT_ABOUT`, or the wiki's make fails. They describe main, the nightly build, and mark each requirement against the
 latest stable release. To look at the wiki before a merge:

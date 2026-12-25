@@ -12,7 +12,7 @@ const requirementsText = readRequirements();
 const json = (rel) => JSON.parse(read(rel));
 const PAGES = {
   'Home.md': '# Home\n\n<!-- wiki:now -->\n',
-  'Guide.md': '<!-- wiki:shot card -->\n<!-- wiki:settings -->\n',
+  'Guide.md': '<!-- wiki:settings -->\n',
 };
 const OPTIONS = [{ key: 'indent', section: 'Formatting', name: 'Indent', sentence: 'How lines are indented.' }];
 const made = (over = {}) =>
@@ -36,9 +36,8 @@ describe('the wiki', () => {
     const pages = made();
     assert.deepEqual(Object.keys(pages).sort(), [...Object.keys(PAGES), ...GENERATED, '_Sidebar.md'].sort());
     assert.doesNotMatch(pages['Home.md'], /<!-- wiki:/);
-    assert.match(pages['Guide.md'], /!\[[^\]]+\]\(images\/card\.png\)/);
     assert.match(pages['Guide.md'], /\| \*\*Indent\*\* \| How lines are indented\. \|/);
-    for (const name of [...GENERATED, 'How-to-use-ThoughtKnot'])
+    for (const name of [...GENERATED, 'For-developers'])
       assert.match(pages['_Sidebar.md'], new RegExp(`\\(${name.replace('.md', '')}\\)`));
   });
 
@@ -224,9 +223,8 @@ describe('the settings tables', () => {
 });
 
 describe('the markers and bars', () => {
-  test('refuse a marker nothing fills and a picture that is not taken', () => {
+  test('refuse a marker nothing fills', () => {
     assert.throws(() => fillMarkers('<!-- wiki:nothing -->', {}), /nothing fills this marker/);
-    assert.throws(() => fillMarkers('<!-- wiki:shot nowhere -->', {}), /no such screenshot/);
   });
   test('draw ten blocks and the percentage, and an empty bar for nothing', () => {
     assert.equal(bar(3, 4), '▓▓▓▓▓▓▓▓░░ 75%');

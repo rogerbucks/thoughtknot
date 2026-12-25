@@ -20,8 +20,6 @@ import {
   findsNetwork,
   findsHotkeys,
   forbiddenImports,
-  reachesSendModule,
-  findsBackground,
 } from './repository/repo.js';
 
 const SEMVER = /^\d+\.\d+\.\d+$/;
@@ -29,18 +27,10 @@ const EXACT = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 // No runtime dependency is allowed in general (§13): the layout engine is our own (layout_own_engine), and SQLite is
 // read in plain JavaScript (§20).
 const RUNTIME_ALLOWED = new Set();
-// The one addition spec §13 allows, for the browser host alone (§26, cc_one_renderer): a Markdown renderer.
-const MARKDOWN_RENDERER = 'marked';
-// The one addition for the sync package alone (§40, local_encrypted_store; Roger, 28 Oct 2026): upstream Automerge.
-const CRDT = '@automerge/automerge';
-// The places that may reach the network (§13): sending to an AI, as the user sends (§19); Test beside a model's address,
-// as the user presses it, sending no note (ES§19); a plug-in link, on Add (§54).
-const AI_SEND_MODULE = 'packages/obsidian/src/ai/send.ts';
-const AI_TEST_MODULE = 'packages/obsidian/src/settings/ai-check.ts';
+// The places that may reach the network (§13).
 // the research app's PDF loader fetches its own pdf/ folder; a note's PDF view reads back only the copy it stored (86b)
 const PDF_READS = ['packages/research/src/js/34c-pdf.js', 'packages/research/src/js/89zzv-note-pdf.js'];
-const NETWORK_ALLOWED = [AI_SEND_MODULE, AI_TEST_MODULE, 'packages/obsidian/src/outside/outside-link.ts', ...PDF_READS];
-const AI_SEND_DIALOG = 'packages/obsidian/src/ai/send-dialog.ts';
+const NETWORK_ALLOWED = PDF_READS;
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
 const allDeps = (pkg) => ({
@@ -101,8 +91,8 @@ describe('the plugin-store files', () => {
     }
   });
 
-  test('README.md, LICENSE and styles.css are present', () => {
-    for (const f of ['README.md', 'LICENSE', 'styles.css']) {
+  test('README.md and LICENSE are present', () => {
+    for (const f of ['README.md', 'LICENSE']) {
       assert.ok(exists(f), `${f} exists`);
       assert.ok(read(f).trim(), `${f} is not empty`);
     }
@@ -110,13 +100,6 @@ describe('the plugin-store files', () => {
 
   test('main.js is never committed, as only CI builds it', () => {
     assert.equal(notIgnored('main.js'), false);
-  });
-
-  test('the build bundles the plugin with obsidian left external', () => {
-    const cfg = read('packages/obsidian/esbuild.config.mjs');
-    assert.match(cfg, /entryPoints:\s*\[[^\]]*src\/main\.ts/);
-    assert.match(cfg, /external:\s*\[[^\]]*['"]obsidian['"]/);
-    assert.ok(exists('packages/obsidian/src/main.ts'));
   });
 });
 
@@ -153,16 +136,12 @@ describe('the supply chain', () => {
       );
   });
 
-  test('the only runtime dependencies are one Markdown renderer for the browser host and Automerge for sync', () => {
+  test('no package has a runtime dependency beyond its siblings', () => {
     const workspaceNames = new Set(jsPackages().map((p) => readJSON(`${p}/package.json`).name));
     for (const p of jsPackages()) {
       const deps = Object.keys(readJSON(`${p}/package.json`).dependencies ?? {});
       const other = deps.filter((d) => !RUNTIME_ALLOWED.has(d) && !workspaceNames.has(d));
-      assert.deepEqual(
-        other,
-        p === 'packages/claude-code' ? [MARKDOWN_RENDERER] : p === 'packages/sync' ? [CRDT] : [],
-        `${p} has runtime dependencies beyond the allowed`,
-      );
+      assert.deepEqual(other, [], `${p} has runtime dependencies beyond the allowed`);
     }
   });
 
@@ -360,13 +339,7 @@ describe('GitHub Actions', () => {
     );
     const sums = runCommands(rel).find((r) => /sha256sum/.test(r));
     assert.ok(sums, 'a checksum step');
-    for (const asset of [
-      'main.js',
-      'manifest.json',
-      'styles.css',
-      'THIRD_PARTY_NOTICES.md',
-      'graph-spec-libraries-$GITHUB_REF_NAME.tar.gz',
-    ]) {
+    for (const asset of ['THIRD_PARTY_NOTICES.md', 'graph-spec-libraries-$GITHUB_REF_NAME.tar.gz']) {
       assert.ok(sums.includes(asset), `the checksums cover ${asset}`);
     }
     assert.match(sums, /> SHA256SUMS\b/);
@@ -377,31 +350,7 @@ describe('GitHub Actions', () => {
     );
   });
 
-  test('every library the plugin bundles is linted with the Obsidian review rules', () => {
-    const deps = (name) =>
-      Object.keys(readJSON(`packages/${name.split('/')[1]}/package.json`).dependencies ?? {}).filter((d) =>
-        d.startsWith('@thoughtknot/'),
-      );
-    const bundled = new Set();
-    for (const todo = deps('@thoughtknot/obsidian'); todo.length;) {
-      const name = todo.pop();
-      if (!bundled.has(name)) {
-        bundled.add(name);
-        todo.push(...deps(name));
-      }
-    }
-    const ignores = /ignores:\s*\[([^\]]*)\]/.exec(read('eslint.config.mjs'))[1];
-    for (const name of bundled) {
-      const dir = `packages/${name.split('/')[1]}/src`;
-      assert.doesNotMatch(
-        ignores,
-        new RegExp(`['"]${dir}/?['"]`),
-        `${dir} is bundled into the plugin, so it must be linted`,
-      );
-    }
-  });
-
-  test('releases are built by CI from a bare version tag, with provenance and the store assets', () => {
+  test('releases are built by CI from a bare version tag, with provenance and both libraries', () => {
     const rel = read('.github/workflows/release.yml');
     const on = block(rel.split('\n'), 'on', 0).join('\n');
     assert.match(on, /tags:/);
@@ -412,7 +361,7 @@ describe('GitHub Actions', () => {
     assert.match(runs, /manifest\.json/, 'the tag is checked against the manifest');
     const create = runCommands(rel).find((r) => /gh release create/.test(r));
     assert.ok(create, 'gh release create');
-    for (const asset of ['main.js', 'manifest.json', 'styles.css', 'THIRD_PARTY_NOTICES.md']) {
+    for (const asset of ['THIRD_PARTY_NOTICES.md', 'SHA256SUMS']) {
       assert.match(create, new RegExp(`\\b${asset.replace('.', '\\.')}\\b`), asset);
     }
   });
@@ -509,29 +458,9 @@ describe('the shipped source', () => {
     assert.ok(sourceFiles().length > 0);
   });
 
-  test('no source makes a network request, except the AI send module, the address test and the plug-in link', () => {
+  test('no source makes a network request, except the research app’s PDF loader reading its own files', () => {
     const offenders = sourceFiles().filter((f) => !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)));
     assert.deepEqual(offenders, []);
-  });
-
-  // never_in_background (spec §19): the send module is reached from the send dialog alone. Its Send button is the
-  // user saying yes. Nothing in the AI's folder runs on a timer or on an event, so nothing is ever sent unasked. The
-  // scans themselves are tested in test/repository-scans.test.js.
-  test('the AI send module is there, and only the send dialog reaches it', () => {
-    assert.ok(exists(AI_SEND_MODULE), AI_SEND_MODULE);
-    assert.deepEqual(
-      sourceFiles().filter((f) => f !== AI_SEND_MODULE && reachesSendModule(read(f))),
-      [AI_SEND_DIALOG],
-    );
-  });
-
-  test('nothing sends to an AI in the background: no timer and no event in the AI’s folder', () => {
-    const folder = sourceFiles().filter((f) => f.startsWith('packages/obsidian/src/ai/'));
-    assert.ok(folder.length > 1);
-    assert.deepEqual(
-      folder.filter((f) => findsBackground(read(f))),
-      [],
-    );
   });
 
   test('no command sets a default hotkey', () => {

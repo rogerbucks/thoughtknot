@@ -4,7 +4,8 @@
 // comments may be added, changed and removed. What a pull request may never do is move a test back:
 // - a test's status goes only forward, from planned to partial or written and from partial to written;
 // - a test flipped forward must have its file;
-// - a test that is partial or written is never removed;
+// - a test that is partial or written is never removed. The one exception is quality/requirements-removed.json, the
+//   closed list of the old editors' tests Roger took out on 25 Dec 2026. A test on it, and no other, may go;
 // - a proved requirement's rule is never reworded unless a commit message or the pull request names its id (FLOW-5).
 //   So no one softens a rule after its test was written without saying so.
 // - when a proved rule is reworded, each written test of the old words is marked partial in that change
@@ -38,6 +39,8 @@ import {
 } from './check-requirements.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+/** The closed list of tests Roger approved taking out, with the rules they proved. */
+export const REMOVED_LIST = 'quality/requirements-removed.json';
 const { read } = createRequire(import.meta.url)('../packages/graph-spec/src/graph-spec-check.js');
 // A test whose file the repository holds, alone or as well as somewhere else.
 const IN_REPO = new Set(['repo', 'both']);
@@ -163,7 +166,7 @@ function finishedWaves(plan, proved, levelOf) {
  * - flip-back: a test's status moved back;
  * - not-a-test: a status flipped on a record that is not a test;
  * - missing-file: a test flipped to partial or written whose file the repository does not hold;
- * - removed: a test that was partial or written taken out;
+ * - removed: a test that was partial or written taken out. One in `retired` may go;
  * - reworded: a proved requirement whose rule changed, and whose id `named` (the commit messages, the pull request body)
  *   does not hold as a word;
  * - still-proving: a test still written that proved a reworded rule's old words. It must be marked partial (or
@@ -179,7 +182,7 @@ function finishedWaves(plan, proved, levelOf) {
 export function refusedChanges(
   baseText,
   headText,
-  { exists = (rel) => existsSync(join(ROOT, rel)), named = '', changed = null, plan = null } = {},
+  { exists = (rel) => existsSync(join(ROOT, rel)), named = '', changed = null, plan = null, retired = [] } = {},
 ) {
   const base = parse(baseText, 'base');
   const head = parse(headText, 'head');
@@ -195,8 +198,9 @@ export function refusedChanges(
     return after?.rule !== undefined && (!same(before?.rule, after.rule) || !same(before?.level, after.level));
   });
   const replanned = new Set(reworded.flatMap((id) => base.graph.provers.get(id) ?? []));
+  const mayGo = new Set(retired);
   for (const [id, record] of was)
-    if (!now.has(id) && record.labels.has('Test') && HAS_FILE.includes(record.props.status))
+    if (!now.has(id) && record.labels.has('Test') && HAS_FILE.includes(record.props.status) && !mayGo.has(id))
       problems.push({
         kind: 'removed',
         id,
@@ -322,7 +326,8 @@ function main(args) {
   };
   const [waves, workstreams] = [json('requirements/waves.json'), json('requirements/workstreams.json')];
   const plan = waves?.waves && workstreams ? { waves: waves.waves, workstreams } : null;
-  const problems = refusedChanges(base, head, { named, changed, plan });
+  const retired = json(REMOVED_LIST)?.tests ?? [];
+  const problems = refusedChanges(base, head, { named, changed, plan, retired });
   for (const p of problems) console.log(`${p.kind}: ${p.message}`);
   if (!problems.length) console.log(`${REQUIREMENTS}: no test moved back or lost`);
   return problems.length ? 1 : 0;

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 11 tests, with 22 links. A test shared by two sections is listed
+This section holds 9 rules and 9 tests, with 18 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -20,10 +20,6 @@ section 62 is a Section with num: "62", title: A picture for readers without Tho
 picture for readers is a Requirement with section: "62", slice: 10, level: must, rule: "A graph block must be able to keep a picture of its drawing for readers without ThoughtKnot: an SVG file, linked by a plain Markdown image line straight after the block, so GitHub, Obsidian without the plug-in and other Markdown apps show a readable graph, not only its text (Roger, 24 Oct 2026)."
 picture for readers -> section 62 : part of
 picture for readers -> test picture for readers : proved by
-
-picture opt in is a Requirement with section: "62", slice: 10, level: must, rule: "A picture must be made only once the user turns it on, for one note by a command, or for a folder or the vault in the settings; turning it off must take away the image line and the file it made, after asking (Roger, 24 Oct 2026)."
-picture opt in -> section 62 : part of
-picture opt in -> test picture opt in : proved by
 
 picture hidden when drawn is a Requirement with section: "62", slice: 10, level: must, rule: "Wherever ThoughtKnot draws the block, in reading view, Live Preview, VS Code, the app and the browser editor, the image line must be hidden so the live graph shows once, and the bar must say whether the picture is up to date (Roger, 24 Oct 2026)."
 picture hidden when drawn -> section 62 : part of
@@ -45,10 +41,6 @@ picture self explaining is a Requirement with section: "62", slice: 10, level: m
 picture self explaining -> section 62 : part of
 picture self explaining -> test picture self explaining : proved by
 
-picture where is a Requirement with section: "62", slice: 10, level: must, rule: "A picture must be saved where the host keeps new attachments, or a folder the user sets, named after the note and the graph with the ending .thoughtknot.svg; it must follow its note when renamed or moved, go when its block goes, and only a file that names itself as made by ThoughtKnot may ever be overwritten or removed (Roger, 24 Oct 2026)."
-picture where -> section 62 : part of
-picture where -> test picture where : proved by
-
 picture big graph is a Requirement with section: "62", slice: 10, level: should, rule: "A graph too large for one readable picture should be shown by its first view or an overview, with a line saying how many things are left out, never as a blank or unreadable picture (Roger, 24 Oct 2026)."
 picture big graph -> section 62 : part of
 picture big graph -> test picture big graph : proved by
@@ -62,14 +54,12 @@ picture outside tools -> section 62 : part of
 picture outside tools -> test picture outside tools : proved by
 
 // the tests that prove them
-test picture for readers is a Test with proves: "a note with the setting on gets an SVG file and one Markdown image line after each graph block, and a Markdown renderer with no plug-in turns the line into the picture, straight after the block", file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js, packages/obsidian/test/pictures.test.js, packages/claude-code/test/reader-picture-markdown.test.js", where: repo, status: written
-test picture opt in is a Test with proves: "no picture or line is made until turned on, and turning it off asks, then takes away both", file: packages/obsidian/test/pictures.test.js, where: repo, status: written
-test picture hidden when drawn is a Test with proves: "in reading view, Live Preview and the browser editor page that VS Code and the app run, the image line after a drawn block is hidden, one after a block ThoughtKnot does not draw is not, and the bar in Obsidian and on the page says up to date or out of date", file: "packages/obsidian/test/pictures.test.js, packages/core/test/reader-picture.test.js, packages/claude-code/test/page-main-pictures.test.js, packages/claude-code/test/note-pictures.test.js", where: repo, status: written
-test picture kept in step is a Test with proves: "an edit redraws the picture, opening a note with an out-of-date picture redraws it, and an unchanged graph writes no file", file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js, packages/obsidian/test/pictures.test.js", where: repo, status: written
+test picture for readers is a Test with proves: "a note with the setting on gets an SVG file and one Markdown image line after each graph block, and a Markdown renderer with no plug-in turns the line into the picture, straight after the block", file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js", where: repo, status: written
+test picture hidden when drawn is a Test with proves: "in reading view, Live Preview and the browser editor page that VS Code and the app run, the image line after a drawn block is hidden, one after a block ThoughtKnot does not draw is not, and the bar in Obsidian and on the page says up to date or out of date", file: packages/core/test/reader-picture.test.js, where: repo, status: written
+test picture kept in step is a Test with proves: "an edit redraws the picture, opening a note with an out-of-date picture redraws it, and an unchanged graph writes no file", file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js", where: repo, status: written
 test picture same everywhere is a Test with proves: "the JavaScript and Python readers give the same names, links, fingerprints, lines, blocks and fixed light colours for every shared case, and the Python picture names itself with the shared fingerprint", file: "packages/core/test/reader-picture-note.test.js, python/graph_spec/tests/test_reader_picture.py, python/graph_spec/tests/test_reader_pictures.py", where: repo, status: written
 test picture never read is a Test with proves: deleting or changing the picture file changes nothing that is read or drawn, file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js", where: repo, status: written
 test picture self explaining is a Test with proves: "the picture holds the title, legend, source line and background, and its alt text is the plain-language reading cut to length", file: "packages/core/test/reader-picture.test.js, packages/core/test/reader-picture-note.test.js", where: repo, status: written
-test picture where is a Test with proves: "the picture lands in the attachments folder with its name, follows a rename, goes with its block, and a file not made by ThoughtKnot is never touched", file: packages/obsidian/test/pictures.test.js, where: repo, status: written
 test picture big graph is a Test with proves: a graph past the size limit gets its first view or an overview and a line counting what is left out, file: packages/core/test/reader-picture.test.js, where: repo, status: written
 test picture classified is a Test with proves: a note above the classification level gets no picture until confirmed, file: packages/core/test/reader-picture.test.js, where: repo, status: written
 test picture outside tools is a Test with proves: "the command line refreshes every out-of-date picture in a folder, and its check fails on one left out of date", file: "packages/core/test/reader-picture-folder.test.js, test/reader-pictures.test.js, python/graph_spec/tests/test_reader_picture_folder.py, python/graph_spec/tests/test_reader_pictures.py", where: repo, status: written

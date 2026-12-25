@@ -224,12 +224,11 @@ export function commentMisses(source, file) {
 const GENERATED = [
   /^(packages\/graph-spec\/)?dist\//,
   /(^|\/)main\.js$/,
-  /^packages\/claude-code\/mod\/(hooks\/graph\.js|bin\/)/,
   /(^|\/)package-lock\.json$/,
   /^test\/(tests-first|seen-failing)\//,
   /^THIRD_PARTY_NOTICES\.md$/,
   /^licences\//,
-  /^test-vault\//,
+  /^packages\/core\/test\/fixtures\//,
   /^spikes\//,
   /(^|\/)CHANGELOG\.md$/,
   /^LICENSE/,

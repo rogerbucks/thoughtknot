@@ -3,7 +3,6 @@
 // - It builds only when main moved, and publishes only after main's CI passed the full suite.
 // - The one job that may write runs no code of the repository, only gh.
 // - The version it carries.
-// - The desktop app's installers, built by the Desktop app workflow at the same commit, signed only where keys are set.
 // Read as text, by indentation, as policy.test.js reads the others.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,8 +59,6 @@ describe('the nightly workflow', () => {
       'public-readiness',
       'tests-passed',
       'build',
-      'desktop',
-      'mobile',
       'publish',
       'drafts',
       'report-failure',
@@ -77,7 +74,8 @@ describe('the nightly workflow', () => {
     const publish = jobs(text).publish.join('\n');
     const at = (re) => jobs(text).publish.findIndex((l) => re.test(l));
     assert.match(publish, /uses: actions\/attest-build-provenance@[0-9a-f]{40}/);
-    for (const file of ['main.js', 'manifest.json', 'styles.css']) assert.match(publish, new RegExp(`nightly/${file}`));
+    for (const file of ['graph-spec-libraries-*.tar.gz', 'thoughtknot-*.tgz'])
+      assert.ok(publish.includes(`nightly/${file}`), file);
     assert.ok(at(/sha256sum --check --strict SHA256SUMS/) > 0);
     assert.ok(at(/sha256sum --check/) < at(/attest-build-provenance/));
     assert.ok(at(/attest-build-provenance/) < at(/gh release create/));
@@ -115,11 +113,9 @@ describe('the nightly workflow', () => {
       false,
       'never npm install',
     );
-    // after the build, and only when it passed, whatever became of the installers
-    assert.match(
-      jobs(text).publish.join('\n'),
-      /needs: \[check, build, tests-passed, desktop\]\n\s*if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' && needs\['tests-passed'\]\.result == 'success' \}\}\n/,
-    );
+    // after the build and the tests, and only when both passed
+    assert.match(jobs(text).publish.join('\n'), /needs: \[check, build, tests-passed\]\n/);
+    assert.equal(block(jobs(text).publish, 'if', 4), null, 'no condition of its own, so a failed job stops it');
   });
 
   test('a merge to main during the run does not stop the night: the build is of the commit whose tests passed', () => {
@@ -160,7 +156,7 @@ describe('the nightly workflow', () => {
     assert.match(build, /git archive --format=tar\.gz -o "graph-spec-libraries-\$VERSION\.tar\.gz"/);
     const create = runCommands(jobs(text).publish.join('\n')).find((r) => /gh release create/.test(r));
     assert.ok(create, 'gh release create');
-    for (const asset of ['main.js', 'manifest.json', 'styles.css', 'THIRD_PARTY_NOTICES.md', 'SHA256SUMS']) {
+    for (const asset of ['THIRD_PARTY_NOTICES.md', 'SHA256SUMS']) {
       assert.match(create, new RegExp(`\\b${asset.replace('.', '\\.')}\\b`), asset);
     }
     assert.match(create, /graph-spec-libraries-\$VERSION\.tar\.gz/);
@@ -203,67 +199,6 @@ describe('the nightly workflow', () => {
     );
     const runs = jobs(text).publish.map(stripComment).join('\n');
     assert.doesNotMatch(runs, /\b(node|npm|npx)\b|scripts\/|actions\/checkout|\.\/\S+\.sh/);
-  });
-
-  // Roger, 23 Oct 2026: releases stay private for now, as nightlies, unsigned where there is no signature.
-  test('builds the app’s installers by the Desktop app workflow, at the built commit, reading only', () => {
-    const desktop = jobs(text).desktop.join('\n');
-    assert.match(desktop, /^ {4}needs: \[check, security\]$/m);
-    assert.match(desktop, /^ {4}if: needs\.check\.outputs\.moved == 'true'$/m);
-    assert.match(desktop, /^ {4}uses: \.\/\.github\/workflows\/desktop-app\.yml$/m);
-    assert.match(desktop, /^ {6}ref: \$\{\{ needs\.check\.outputs\.sha \}\}$/m);
-    assert.deepEqual(given('desktop'), ['contents: read']);
-    const called = read('.github/workflows/desktop-app.yml');
-    assert.match(block(called.split('\n'), 'on', 0).join('\n'), /workflow_call:\s*\n\s*inputs:\s*\n\s*ref:/);
-    assert.match(jobs(called).build.join('\n'), /ref: \$\{\{ inputs\.ref \}\}/);
-  });
-
-  // mobile_checked: a phone or tablet build is never first tried by a person
-  test('builds the phone and tablet app by its own workflow, reading only, with no key', () => {
-    const mobile = jobs(text).mobile.join('\n');
-    assert.match(mobile, /^ {4}needs: \[check, security\]$/m);
-    assert.match(mobile, /^ {4}if: needs\.check\.outputs\.moved == 'true'$/m);
-    assert.match(mobile, /^ {4}uses: \.\/\.github\/workflows\/mobile-app\.yml$/m);
-    assert.deepEqual(given('mobile'), ['contents: read']);
-    assert.doesNotMatch(mobile, /secrets|with:/, 'no key, and no ref handed in to check out');
-  });
-
-  test('hands the app build only its signing keys, each under its own name, never all of them', () => {
-    const desktop = jobs(text).desktop.join('\n');
-    assert.doesNotMatch(desktop, /secrets: inherit/);
-    const named = [...desktop.matchAll(/^ {6}([A-Z_]+): \$\{\{ secrets\.([A-Z_]+) \}\}$/gm)];
-    for (const [, a, b] of named) assert.equal(a, b, 'each key under its own name');
-    const declared = block(read('.github/workflows/desktop-app.yml').split('\n'), 'on', 0)
-      .join('\n')
-      .split(/\n {4}secrets:\n/)[1]
-      .match(/^ {6}([A-Z_]+):$/gm)
-      .map((l) => l.trim().slice(0, -1));
-    assert.deepEqual(named.map(([, a]) => a).sort(), declared.sort());
-    assert.ok(named.length >= 8, `${named.length} keys`);
-  });
-
-  test('carries the installers, named by the nightly, in its checksums; a night they fail still publishes the plugin', () => {
-    const publish = jobs(text).publish.join('\n');
-    assert.match(publish, /^ {4}needs: \[check, build, tests-passed, desktop\]$/m);
-    assert.match(
-      publish,
-      /^ {4}if: \$\{\{ !cancelled\(\) && needs\.build\.result == 'success' && needs\['tests-passed'\]\.result == 'success' \}\}$/m,
-    );
-    assert.match(publish, /pattern: thoughtknot-app-\*/);
-    const runs = runCommands(publish).join('\n');
-    assert.match(runs, /mv "\$f" "nightly\/thoughtknot-app-\$VERSION-\$rest"/);
-    // an artifact may keep its bundle folder, so each file is found at any depth, never a folder by a glob
-    assert.match(runs, /find app -type f -print0/);
-    assert.doesNotMatch(runs, /for f in app\//);
-    assert.match(runs, /sha256sum thoughtknot-app-\* >> SHA256SUMS/);
-    const create = runCommands(publish).find((r) => /gh release create/.test(r));
-    assert.match(create, /"\$\{installers\[@\]\}" SHA256SUMS/);
-    // the notes speak of installers only on a night that carries them
-    assert.match(
-      runs,
-      /if \(\( \$\{#installers\[@\]\} \)\); then app=" The desktop app's installers .*signed only where signing keys are set/,
-    );
-    assert.match(create, /latest stable release\.\$app"/);
   });
 
   // Risk OPS-3: a draft release tells no one it waits. GitHub lists drafts only to a token that may write contents.

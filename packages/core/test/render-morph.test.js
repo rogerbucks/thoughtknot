@@ -28,11 +28,3 @@ test('the move eases in and out and stays within its ends', () => {
   assert.equal(eased(2), 1);
   assert.ok(eased(0.25) < 0.25 && eased(0.75) > 0.75);
 });
-
-test('a stage says where each thing shows on the screen, for the stage after it', async () => {
-  const { seenOf } = await import('../src/display/graph-view/stage-morph.ts');
-  const view = { x: 10, y: 20, scale: 2, w: 400, h: 300 };
-  const seen = seenOf(view, new Map([['A', { x: 30, y: 40, r: 8 }]]));
-  assert.deepEqual(seen.from.get('A'), { x: 40, y: 40 });
-  assert.deepEqual(seen.view, { cx: 110, cy: 95, k: 2 });
-});

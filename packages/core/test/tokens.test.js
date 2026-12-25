@@ -6,8 +6,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { tokenize, TOKEN_CLASSES } from '../src/tokens.ts';
 
-const styles = readFileSync(new URL('../../../styles.css', import.meta.url), 'utf8');
-
 const expected = JSON.parse(readFileSync(new URL('./tokens.expected.json', import.meta.url), 'utf8'));
 
 for (const [name, { source, tokens }] of Object.entries(expected)) {
@@ -68,14 +66,4 @@ test('a kind after U+180E is coloured as a kind, and one after U+FEFF is not', (
   const kind = (text) => tokenize(text).find((t) => t.s === 'Person')?.c;
   assert.equal(kind('(a:\u{180e}Person)'), 'label');
   assert.equal(kind('(a:\u{feff}Person)'), 'var');
-});
-
-test('every class has a colour rule in styles.css, named as gql-highlight names it', () => {
-  const classes = new Set(
-    Object.values(expected)
-      .flatMap((c) => c.tokens.map(([k]) => k))
-      .filter((k) => k),
-  );
-  for (const c of classes) assert.ok(TOKEN_CLASSES.includes(c), c);
-  for (const c of TOKEN_CLASSES) assert.match(styles, new RegExp(`\\.gql-${c}\\s*\\{[^}]*color:`), c);
 });

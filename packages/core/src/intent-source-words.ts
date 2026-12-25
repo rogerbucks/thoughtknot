@@ -17,7 +17,7 @@ export const INTENT_SOURCE_WORDS = {
   'intent.pull.contradicts': 'Goes against: {says}',
   'intent.pull.contested': 'Pulls both ways on: {says}',
   'intent.pull.unlinked': 'Not linked to: {says}',
-  // the list beside the drawing that picks the intent shown (display/graph-view/intent-pick.ts)
+  // the list beside the drawing that picks the intent shown
   'intent.show': 'Show an intent',
   'intent.show.none': 'None',
 } as const;

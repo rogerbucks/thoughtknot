@@ -13,21 +13,11 @@ import {
   formatSize,
   setLocale,
 } from '../src/locale-formats.ts';
-import { installHost } from '../src/display/host.ts';
 import { setLanguage, SOURCE_LANGUAGE } from '../src/words.ts';
 
 afterEach(() => {
   setLocale(DEFAULT_LOCALE);
   setLanguage(SOURCE_LANGUAGE);
-});
-
-/** A host that says only its language, or none. */
-const host = (language) => ({
-  icon: () => {},
-  isPhone: () => false,
-  notice: () => {},
-  menu: () => {},
-  ...(language && { language: () => language }),
 });
 
 describe('shown in the reader’s locale', () => {
@@ -69,19 +59,5 @@ describe('shown in the reader’s locale', () => {
 
   test('a day that is not YYYY-MM-DD is shown as written', () => {
     assert.equal(formatDay('sometime'), 'sometime');
-  });
-
-  test('follows the language of the host installed, and a host that says none is UK English', () => {
-    installHost(host('de-DE'));
-    assert.equal(currentLocale(), 'de-DE');
-    assert.equal(formatCount(12345), '12.345');
-    installHost(host('ar-EG'));
-    assert.equal(currentLocale(), 'ar-EG');
-    installHost(host());
-    assert.equal(currentLocale(), 'en-GB');
-    assert.equal(formatCount(12345), '12,345');
-    installHost(host('en'));
-    assert.equal(currentLocale(), 'en-GB', 'English with no region is the source’s UK English');
-    assert.equal(formatList(['a', 'b', 'c']), 'a, b and c');
   });
 });

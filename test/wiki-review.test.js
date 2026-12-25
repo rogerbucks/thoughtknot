@@ -99,9 +99,8 @@ describe('the issue text', () => {
     assert.equal(quiet('@roger see #12\n`x`'), '@​roger see #​12 x ');
   });
 
-  test('knows every page and picture the workflow writes', () => {
+  test('knows every page the workflow writes', () => {
     const made = madePaths();
-    for (const p of ['Status.md', '_Sidebar.md', 'How-to-use-ThoughtKnot.md', 'Home.md', 'images/card.png'])
-      assert.ok(made.has(p), p);
+    for (const p of ['Status.md', '_Sidebar.md', 'For-developers.md', 'Home.md']) assert.ok(made.has(p), p);
   });
 });
