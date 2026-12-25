@@ -56,6 +56,8 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 - **Must: Never is never sent.** Such a note is not offered again. Words that name or quote it stop the request.
 - What is left out is also masked where the mission itself names it.
 - **Must:** only a person sets an answer. The answers are in the person's own private settings, one field each.
+- **Must:** what is attached to a mission is left out of all that Claude reads by itself. That covers the canvas watch, a
+  review and its tools. A button elsewhere that would send its words asks first.
 - They count in missions only. Everywhere else the app asks each time and remembers nothing.
 - A note that is renamed or moved in the vault comes in as a new one. It goes by its folder until it has an answer.
 - A picture or a drawing that is allowed is looked at first, and the question gets its description. Claude cannot see a

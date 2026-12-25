@@ -356,28 +356,3 @@ function miHome() {
     return r;
   };
 })();
-if (window.__calls && window.__store)
-  window.__missions = {
-    /* a save by Claude, which must be refused */
-    asClaude: function (c, id, f) {
-      return asSrc('ai', function () {
-        return patch(c, id, f);
-      }).then(
-        function () {
-          return 'saved';
-        },
-        function (e) {
-          return e.message;
-        },
-      );
-    },
-    shared: function () {
-      return topicDocs(T.id).map(function (x) {
-        return x.c;
-      });
-    },
-    zoom: miZoom,
-    open: function (id) {
-      openEl(id);
-    },
-  };

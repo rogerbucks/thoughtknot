@@ -16,6 +16,7 @@ now: Raised or level beds? > 3 > Both > The soil is clay. (Garden soil)
 facts: 3 questions left / Claude suggests. Nothing is saved yet / 1 fact / Clay drains slowly. / Soils / Add 1 fact / Ask for something else / Drop it
 given: Raised or level yes, an hour a week no, soil is clay no
 page: https://soil.example/clay
+read by itself: [false,true]
 asked: What is attached to “Raised or level beds?”
 told: [false,true]
 told: [true,false]

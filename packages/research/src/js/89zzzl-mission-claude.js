@@ -50,7 +50,11 @@ function miNear(text) {
     var hits = function (t) {
       var n = 0,
         seen = {};
-      (str(t).toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).forEach(function (w) {
+      (
+        str(t)
+          .toLowerCase()
+          .match(/[\p{L}\p{N}]{4,}/gu) || []
+      ).forEach(function (w) {
         if (words[w] && !seen[w]) n += seen[w] = 1;
       });
       return n;
@@ -68,26 +72,19 @@ function miNear(text) {
       return x.i;
     });
 }
-function miHeldName(e) {
-  var q = recNow('missions', e.mq);
-  return 'What is attached to “' + trunc(q ? q.text : 'a question', 80) + '”';
-}
-/* the notes attached to a question, its choices and its answer */
-function miAttached(q) {
-  return arr(S.els).filter(function (e) {
-    return e.mq === q.id && miHolds(e);
-  });
-}
 /* What an attachment holds, as lines. A picture and a drawing are looked at. A film is only named. */
 function miSeen(q, n, send) {
-  var at = n.mqo && arr(q.opts).find(function (o) {
-      return o.id === n.mqo;
-    }),
+  var at =
+      n.mqo &&
+      arr(q.opts).find(function (o) {
+        return o.id === n.mqo;
+      }),
     to = n.mqr === 'answer' ? 'On the answer: ' : at ? 'On the choice ' + at.name + ': ' : 'On the question: ',
     can = S.sample && S.limits && S.limits.images;
   return Promise.all(
     pzBody(n.id).map(function (b) {
-      if (!pzSeen(b)) return /^video\//.test(b.type || '') ? 'a film, ' + b.name + ', that you cannot see' : pzPlain(n.id, b);
+      if (!pzSeen(b))
+        return /^video\//.test(b.type || '') ? 'a film, ' + b.name + ', that you cannot see' : pzPlain(n.id, b);
       if (!can) return 'a picture that you cannot see';
       return pzLook(b, n.id, send).then(
         function (d) {
@@ -189,7 +186,9 @@ function miBrief(m, got, job) {
         name: p.name,
         about: p.about,
         questions: miOf(m, p.id).map(function (q) {
-          return { text: q.text, answer: miAnswer(q) || (q.state === 'parked' ? 'parked' : ''),
+          return {
+            text: q.text,
+            answer: miAnswer(q) || (q.state === 'parked' ? 'parked' : ''),
             choices: MI_MORE[job.kind]
               ? arr(q.opts).map(function (o) {
                   return o.name;
@@ -227,7 +226,10 @@ function miSuggest(m, job) {
       ).then(function (r) {
         if (run !== MI.run) return;
         var d = miDraft(m, job, r.data, r.res, got);
-        if (!d.n) throw new Error((web && d.say) || (web ? 'No page confirms anything about this.' : 'Claude had nothing to add.'));
+        if (!d.n)
+          throw new Error(
+            (web && d.say) || (web ? 'No page confirms anything about this.' : 'Claude had nothing to add.'),
+          );
         MI.draft = d;
         MI.wait = '';
         if (S.view === 'mission' && at === [MI.id, MI.lv, MI.part, MI.q].join()) miShowDraft();
@@ -307,8 +309,14 @@ function miDraft(m, job, data, res, got) {
           return r.text && !have(r.text);
         });
     },
-    out = { kind: job.kind, mission: m.id, part: job.part && job.part.id, q: job.q && job.q.id,
-      sc: job.sc && job.sc.id, say: trunc(str(d.say), 400) };
+    out = {
+      kind: job.kind,
+      mission: m.id,
+      part: job.part && job.part.id,
+      q: job.q && job.q.id,
+      sc: job.sc && job.sc.id,
+      say: trunc(str(d.say), 400),
+    };
   miQs(m).forEach(function (q) {
     have(q.text);
   });
@@ -316,7 +324,11 @@ function miDraft(m, job, data, res, got) {
     out.groups = arr(d.parts)
       .slice(0, 8)
       .map(function (p) {
-        return { name: trunc(str(p && p.name).trim(), 200), about: trunc(str(p && p.about), 1000), rows: rows(p && p.questions) };
+        return {
+          name: trunc(str(p && p.name).trim(), 200),
+          about: trunc(str(p && p.about), 1000),
+          rows: rows(p && p.questions),
+        };
       });
   else if (job.kind === 'questions') out.groups = [{ name: job.part.name, about: '', rows: rows(d.questions) }];
   else if (MI_MORE[job.kind]) out.groups = [{ name: '', about: '', rows: MI_MORE[job.kind].rows(m, job, d) }];

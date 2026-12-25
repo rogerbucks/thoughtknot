@@ -7,3 +7,4 @@
 - What is attached to a question goes only when it is allowed. A talk about a mission is not kept in Discussions.
 - The list shows every folder and note with its answer, changes it and keeps the keyboard in place.
 - On a phone the list and a draft do not scroll sideways, and their controls are at least 44 pixels high.
+- What is attached to a mission is in nothing that Claude reads by itself, and words quoted from it elsewhere are asked about.

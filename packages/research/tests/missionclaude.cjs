@@ -224,6 +224,13 @@ const fs = require('fs');
     __emit('boardels');
   });
   await settle(p);
+  // nothing that Claude reads by itself holds it
+  say(
+    'read by itself',
+    await p.evaluate(() =>
+      [__missions.reads(), __missions.asks('Say: Look at the lawn today')].map((x) => /look at the lawn/i.test(x)),
+    ),
+  );
   const talk = async () => {
     await press('Discuss');
     await p.fill('#tkMiOwn', 'What about the picture?');
@@ -231,7 +238,8 @@ const fs = require('fs');
   };
   const told = () =>
     p.evaluate(() => {
-      const t = JSON.stringify(__calls[__calls.length - 1].msgs);
+      const mine = __calls.map((c) => JSON.stringify(c.msgs)).filter((t) => /think through one choice/.test(t));
+      const t = mine[mine.length - 1];
       return [/Look at the lawn/.test(t), /You cannot see them/.test(t)];
     });
   await talk();

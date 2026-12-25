@@ -282,3 +282,36 @@ function miDiffList(diff) {
     }),
   );
 }
+if (window.__calls && window.__store)
+  window.__missions = {
+    /* a save by Claude, which must be refused */
+    asClaude: function (c, id, f) {
+      return asSrc('ai', function () {
+        return patch(c, id, f);
+      }).then(
+        function () {
+          return 'saved';
+        },
+        function (e) {
+          return e.message;
+        },
+      );
+    },
+    shared: function () {
+      return topicDocs(T.id).map(function (x) {
+        return x.c;
+      });
+    },
+    zoom: miZoom,
+    /* what the canvas watch, a review and the tools read */
+    reads: function () {
+      return boardJson() + reviewJson();
+    },
+    asks: function (t) {
+      var check = heldCheck();
+      return JSON.stringify(check ? check(t) : []);
+    },
+    open: function (id) {
+      openEl(id);
+    },
+  };
