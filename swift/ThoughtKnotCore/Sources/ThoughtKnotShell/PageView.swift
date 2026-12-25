@@ -49,7 +49,22 @@ public final class StoreBridge: NSObject, ObservableObject, WKScriptMessageHandl
 
     /// Brings Claude's answer to the page.
     public func answer(_ call: ClaudeCall, _ answer: Result<ClaudeAnswer, ClaudeRefusal>) {
-        for message in host.claude.answer(json: call.token, answer) { send(message) }
+        send(host.claude.answer(call.token, answer))
+    }
+
+    /// Shows the page the answer so far.
+    public func hear(_ call: ClaudeCall, _ text: String) { send(host.claude.hear(call.token, text)) }
+
+    /// Runs a function of the page that Claude asked for.
+    public func run(_ call: ClaudeCall, _ tool: ClaudeToolCall, done: @escaping (Result<String, ClaudeRefusal>) -> Void) {
+        send(host.claude.run(call.token, tool.name, tool.input, done: done))
+    }
+
+    private func send(_ messages: [Value]) {
+        for message in messages {
+            guard let json = try? JSONEncoder().encode(message) else { continue }
+            send(String(decoding: json, as: UTF8.self))
+        }
     }
 
     public func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {

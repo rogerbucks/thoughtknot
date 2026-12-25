@@ -1,5 +1,6 @@
 - A mission asks Claude for a plan over the native bridge, with no Claude runtime. The answer is a draft, and nothing is saved
 - a Claude Code with no sign-in says what to do, the mission stays as it was, and the button is still offered
 - a big picture is made small enough, and the pages a web search found come back with the answer
-- a request that needs the page's own tools, or holds a file that is no picture, is not sent
+- a request that holds a file that is no picture, or ends with no question, is not sent
+- the chat shows the answer as it is written, and Claude adds a question through a function of the page. A function that fails tells Claude why
 - an app that cannot ask Claude, as on an iPhone, offers no such button

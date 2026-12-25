@@ -8,8 +8,14 @@ still offered: true
 m1 with 0 parts
 --- a big picture is made small enough, and what a web search found comes back
 {"type":"image/jpeg","size":"1568 x 500","answer":{"text":"Seen","truncated":false,"modelTierApplied":"quick","sources":[{"url":"https://example.org/a","title":"A"}]},"heard":[{"text":"Seen","delta":"Seen"}]}
---- a request that needs the page's own tools, or holds a file that is no picture, is not sent
-tools_unavailable, image_rejected, invalid_request, 0 waiting
+--- a request that holds a file that is no picture, or ends with no question, is not sent
+image_rejected, invalid_request, 0 waiting
+--- the chat shows the answer as it is written, and Claude adds a question through the page
+true, true
+Let me look.
+added true
+a function that fails: Give why: one sentence on the reason for this link.
+Let me look. I added one question.
 --- an app that cannot ask Claude, as on an iPhone, offers no such button
 null
 buttons: 0
