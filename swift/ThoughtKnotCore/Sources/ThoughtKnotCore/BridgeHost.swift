@@ -93,6 +93,8 @@ public final class BridgeHost {
     public let claude = ClaudeDesk()
     /// Files the page hands to the person, and the microphone.
     public let files = FileDesk()
+    /// Speech turned into words for the page, where the app can listen.
+    public let dictation = DictationDesk()
 
     public init(personId: String, personName: String, store: RecordStore) {
         self.personId = personId
@@ -291,6 +293,7 @@ public final class BridgeHost {
         }
         if let answers = claude.handle(op, id, m) { return answers }
         if let answers = files.handle(op, id, m) { return answers }
+        if let answers = dictation.handle(op, id, m) { return answers }
         if op == "upload" { return keep(file: m, id) }
         guard let path = m["path"]?.string, !path.isEmpty else { return no("invalid_argument", "A path is missing.") }
         switch op {

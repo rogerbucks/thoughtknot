@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 37 rules and 37 tests, with 75 links. A test shared by two sections is listed
+This section holds 38 rules and 40 tests, with 79 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -154,6 +154,12 @@ research app workspace key -> section 81 : part of
 research app workspace key -> test research app workspace key : proved by
 research app workspace key -> test research app workspace key screens : proved by
 
+research app dictation is a Requirement with section: "81", slice: 10, level: must, rule: "A native app that offers dictation must turn the speech into words on the device alone and send the sound to no server; it must offer none where the device cannot do that or the app does not say why it listens; the page must get words and never sound, and only while it asked for them; and words heard before a failure must still reach the page"
+research app dictation -> section 81 : part of
+research app dictation -> test research app dictation : proved by
+research app dictation -> test research app dictation bridge : proved by
+research app dictation -> test research app dictation listener : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -197,6 +203,9 @@ test research app kept files is a Test with proves: "the page and the Swift core
 test research app files in backup is a Test with proves: "a backup holds the kept files and the same store gives the same file; a restore into another store puts them back and offered again has nothing to restore; a kept file is never written over, by the plan or by a file kept since the plan; a row with a wrong id, kind or bytes, or twice in the file, is counted and left out; the count of bytes is taken from the bytes; and an encrypted backup carries the files into a workspace started from it", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/FileDeskTests.swift, where: repo, status: written
 test research app workspace key is a Test with proves: "a key seals every record of its workspace and no other, and leaves the workspace's own record readable; a locked workspace shows its name and a mark that it is locked, and none of its records is listed, read, changed, added or removed; only its own key unlocks it and listeners are told again; a page can neither write the list of keys nor keep a record shaped like a sealed one; a backup holds the records still sealed whether the workspace is open or locked, and a restore adds them still locked, never writes over one and leaves out those of another key; and a store file holds no word of a keyed workspace", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceLocksTests.swift, where: repo, status: written
 test research app workspace key screens is a Test with proves: "the app keeps a new key before it seals and forgets it when the sealing fails, checks who is there before a kept key is used or shown, keeps a typed recovery key only once it has opened the workspace, tells the page again after a lock or an unlock, and the page says a workspace is locked", file: test/native-mac-app.test.js, where: repo, status: written
+test research app dictation is a Test with proves: "the page starts and stops dictation and hears only while it asked; a second start is refused and the app is not asked twice; what was heard before a stop still arrives, then the end; nothing is told after the end; an end with no known reason is an error; and heard words are cut at the limit", file: swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/DictationTests.swift, where: repo, status: written
+test research app dictation bridge is a Test with proves: "the bridge script gives the page dictation only where the app says it can listen, passes on partial and final words and each state, drops a state it does not know, and hands a refused start to the page with its code", file: packages/research/test/bridge-cases.test.js, where: repo, status: written
+test research app dictation listener is a Test with proves: "the listener asks for recognition on the device only, offers nothing where the device cannot or the app does not say why it listens, asks the person first, stops the microphone on a stop and at every end, and keeps words heard before a failure", file: test/native-mac-app.test.js, where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written

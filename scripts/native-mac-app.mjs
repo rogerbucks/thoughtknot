@@ -32,7 +32,9 @@ export const UPDATER = 'Sparkle.framework';
 const xml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Why the app asks for the microphone, as macOS shows it to the person the first time. */
-export const MICROPHONE_WHY = 'ThoughtKnot records sound only while you record a note, and keeps it in your workspace.';
+export const MICROPHONE_WHY = 'ThoughtKnot listens only while you record a note or speak your words to it.';
+/** Why the app asks to recognise speech. Shown by macOS the first time the person dictates. */
+export const SPEECH_WHY = 'ThoughtKnot turns your speech into words on this Mac. The sound does not leave it.';
 
 /**
  * The app's Info.plist: what macOS reads to name the app, find its program and show its icon.
@@ -65,6 +67,7 @@ export function infoPlist(version, update = {}) {
     ['NSPrincipalClass', 'NSApplication'],
     // without this line macOS gives no app the microphone, and the page is told there is none
     ['NSMicrophoneUsageDescription', MICROPHONE_WHY],
+    ['NSSpeechRecognitionUsageDescription', SPEECH_WHY],
     ...(feed === undefined
       ? []
       : [

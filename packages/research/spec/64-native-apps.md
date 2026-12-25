@@ -508,6 +508,19 @@ Store use. The owner chose it and made the update key.
 - Still to do: locking by itself after a while, hiding a locked workspace's name, and the same screens on iPhone.
 - Never run on a Mac yet: the Keychain, the check of who is there, and the sheet.
 
+### Dictation
+
+- **Must: the app turns speech into words on the device alone.** The sound goes to no server.
+- A device that cannot recognise speech by itself offers no dictation. The page then shows no microphone for it.
+- The person can still use the keyboard's own microphone, as in any text field.
+- The page asks to start and to stop. The app says what it heard, and the page gets words and never sound.
+- Words reach the page only while it asked for them. A second start while the app listens is refused.
+- The person is asked the first time, for speech and for the microphone. A no ends it, and the page says why.
+- Words heard before a failure still reach the page.
+- An app that does not say why it listens offers no dictation. The iPhone app does not say so yet.
+- Connected sources and embeds need Claude's own connectors and chat. A native app has neither, so they stay off.
+- Never run on a Mac yet: the recogniser, the two questions to the person, and the sound's path.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.
