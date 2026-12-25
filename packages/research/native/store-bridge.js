@@ -39,14 +39,14 @@
     post(plain(m));
   }
   /* one question to the native app; its answer comes back by id */
-  function ask(op, fields) {
+  function ask(op, fields, news) {
     return new Promise(function (ok, no) {
       var id = next++,
         m = { id: id, op: op };
       Object.keys(fields || {}).forEach(function (k) {
         m[k] = fields[k];
       });
-      asked[id] = [ok, no];
+      asked[id] = [ok, no, news];
       try {
         send(m);
       } catch (e) {
@@ -183,7 +183,7 @@
     },
   };
   /* Claude, where the native app can ask it: the page's request and its pictures go out, and one answer comes back.
-   The answer comes whole, so onText is called once. Functions of the page cannot be offered to Claude here yet. */
+   On the way there may be news of it: the answer so far, or a function of the page that Claude wants run. */
   function picture(blob) {
     /* no longer than Claude reads well, so a photo stays small enough to send */
     return createImageBitmap(blob).then(function (b) {
@@ -201,31 +201,63 @@
   function claudeWith(limits) {
     function sample(input, o) {
       o = o || {};
-      if (o.tools && o.tools.length)
-        return Promise.reject(
-          refusal(
-            'tools_unavailable',
-            'In this app Claude cannot use the tools of the page yet, so this does not work.',
-          ),
-        );
+      var tools = Array.isArray(o.tools) ? o.tools : [],
+        said = '',
+        ended = new AbortController();
+      function tell(text) {
+        if (typeof o.onText !== 'function' || text === said) return;
+        var delta = text.indexOf(said) === 0 ? text.slice(said.length) : text;
+        said = text;
+        o.onText({ text: text, delta: delta });
+      }
+      function news(m) {
+        if (m.run === undefined) return tell(String(m.text));
+        Promise.resolve()
+          .then(function () {
+            return tools
+              .filter(function (t) {
+                return t.name === m.name;
+              })[0]
+              .execute(m.input || {}, { signal: ended.signal });
+          })
+          .then(
+            function (r) {
+              send({ op: 'tool', run: m.run, result: typeof r === 'string' ? r : JSON.stringify(plain(r)) });
+            },
+            function (e) {
+              send({ op: 'tool', run: m.run, error: String((e && e.message) || 'That did not work.') });
+            },
+          );
+      }
       var blobs = !o.images ? [] : typeof o.images.length === 'number' ? [].slice.call(o.images) : [o.images];
       return Promise.all(blobs.map(picture))
         .catch(function () {
           throw refusal('image_rejected', 'That picture cannot be sent to Claude.');
         })
         .then(function (images) {
-          return ask('ask', {
-            turns: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
-            tier: o.modelTier || 'default',
-            web: !!o.webSearch,
-            images: images,
-          });
+          return ask(
+            'ask',
+            {
+              turns: typeof input === 'string' ? [{ role: 'user', content: input }] : input,
+              tier: o.modelTier || 'default',
+              web: !!o.webSearch,
+              images: images,
+              live: typeof o.onText === 'function',
+              tools: tools.map(function (t) {
+                return { name: t.name, description: t.description, inputSchema: t.inputSchema };
+              }),
+            },
+            news,
+          );
         })
         .then(function (m) {
           var r = { text: String(m.text), truncated: m.truncated === true, modelTierApplied: m.tier };
           if (o.webSearch) r.sources = Array.isArray(m.sources) ? m.sources : [];
-          if (typeof o.onText === 'function') o.onText({ text: r.text, delta: r.text });
+          tell(r.text);
           return r;
+        })
+        .finally(function () {
+          ended.abort();
         });
     }
     sample.limits = function () {
@@ -262,6 +294,11 @@
       if (m.watch !== undefined) {
         var w = Object.prototype.hasOwnProperty.call(watching, m.watch) && watching[m.watch];
         if (w) w(m);
+        return;
+      }
+      if (m.ask !== undefined) {
+        var n = Object.prototype.hasOwnProperty.call(asked, m.ask) && asked[m.ask];
+        if (n && n[2]) n[2](m);
         return;
       }
       var a = Object.prototype.hasOwnProperty.call(asked, m.id) && asked[m.id];

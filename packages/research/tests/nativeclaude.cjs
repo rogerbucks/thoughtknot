@@ -1,6 +1,8 @@
 // Claude's help in the Mac app (spec/64): the page asks through native/store-bridge.js, with no Claude runtime. A mission
-// gets its plan that way. A failure reaches the person in words, and an app that cannot ask Claude offers no button.
+// gets its plan that way, and the chat lets Claude use functions of the page. A failure reaches the person in words, and
+// an app that cannot ask Claude offers no button.
 // Spec section 81: test_research_app_mac_claude proves research_app_mac_claude.
+// test_research_app_mac_claude_tools proves research_app_mac_claude_tools.
 const OUT = require('./pw.cjs').out;
 const { chromium, loaded, settle } = require('./pw.cjs');
 const fs = require('fs');
@@ -126,7 +128,7 @@ const path = require('path');
     return { type: m.images[0].type, size: img.width + ' x ' + img.height, answer: await answer, heard };
   });
   console.log(JSON.stringify(sent));
-  console.log("--- a request that needs the page's own tools, or holds a file that is no picture, is not sent");
+  console.log('--- a request that holds a file that is no picture, or ends with no question, is not sent');
   console.log(
     await p.evaluate(async () => {
       const sample = await claude.use('sample'),
@@ -136,13 +138,41 @@ const path = require('path');
             (e) => e.code,
           );
       return [
-        await code(sample('Hi', { tools: [{ name: 't', execute() {} }] })),
         await code(sample('Hi', { images: new Blob(['x'], { type: 'image/png' }) })),
         await code(sample([{ role: 'assistant', content: 'Hi' }])),
         __tkClaude.length + ' waiting',
       ].join(', ');
     }),
   );
+  console.log('--- the chat shows the answer as it is written, and Claude adds a question through the page');
+  await p.evaluate(() => void (location.hash = '#claude'));
+  await p.locator('#chatIn').fill('What should I ask first?');
+  await p.locator('#chatSend').click();
+  await p.waitForFunction(() => __tkClaude.length === 1);
+  const said = () => p.locator('.bub.a').last().innerText();
+  console.log(
+    await p.evaluate(() => __tkClaude[0].live + ', ' + __tkClaude[0].tools.map((t) => t.name).includes('add_question')),
+  );
+  await p.evaluate(() => __tkHear('Let me look.'));
+  console.log(await said());
+  const ran = async (name, input) => {
+    const n = await p.evaluate(() => __tkRan.length);
+    await p.evaluate(([a, b]) => __tkRun(a, b), [name, input]);
+    await p.waitForFunction((n) => __tkRan.length > n, n);
+    return p.evaluate(() => __tkRan.at(-1));
+  };
+  const added = await ran('add_question', { text: 'Which way does the garden face?', why: 'Sun' });
+  console.log(
+    added.result,
+    await p.evaluate(() => Object.values(__tkStore[__tkHome + 'questions']).some((q) => /garden face/.test(q.text))),
+  );
+  console.log(
+    'a function that fails: ' + (await ran('add_relationship', { from: 'A', to: 'B', label: 'maps to' })).error,
+  );
+  await p.evaluate(() => __tkAnswer({ text: 'Let me look. I added one question.' }));
+  await p.waitForFunction(() => /added one question/.test(document.body.innerText));
+  await settle(p);
+  console.log(await said());
   console.log('--- an app that cannot ask Claude, as on an iPhone, offers no such button');
   const q = await open(() => {
     window.__tkNoClaude = true;

@@ -68,7 +68,8 @@ instead. It carries each call to the native side as one message, and carries the
 | `watch`, with a number, a path and `doc` or `list` | the record or the list, now and after each change |
 | `unwatch`, with that number | nothing |
 | `claude` | what Claude can be asked, or none where the app cannot ask it |
-| `ask`, with the turns, the size of model, whether to search the web, and pictures | Claude's whole answer and the pages it found, or why there is none |
+| `ask`, with the turns, the size of model, whether to search the web, pictures, and the functions of the page Claude may use | Claude's whole answer and the pages it found, or why there is none. On the way: the answer so far, and each function to run |
+| `tool`, with what that function gave, or why it failed | nothing |
 
 ### A save must follow the stored copy
 
@@ -183,7 +184,7 @@ program, on the owner's own sign-in.
 
 ```text
 page  ->  bridge  ->  core checks it  ->  the owner said yes  ->  Claude Code  ->  Claude
-page  <-  bridge  <-  one whole answer, or why there is none  <-  Claude Code
+page  <-  bridge  <-  the answer as it is written, or why there is none  <-  Claude Code
 ```
 
 - **Must: the owner is asked before the first request,** by the app and not by the page. The answer is kept on that
@@ -201,6 +202,18 @@ page  <-  bridge  <-  one whole answer, or why there is none  <-  Claude Code
 - An answer is a proposal, as everywhere. Nothing is saved until the person adds it.
 - An iPhone cannot start another program. There the page is told that Claude is not available, and offers no button.
 
+#### Functions of the page
+
+The chat, the watch on a canvas and the check of test questions let Claude use functions of the page. Claude can read the
+canvas with one and add a question with another.
+
+- **Must: Claude can run only what the page offered with that request.** The page runs the function itself, so its own
+  rules hold. A function that fails tells Claude why, and the request goes on.
+- **Must: a page that starts again gets nothing meant for the page before it.**
+- A request offers at most 40 functions, and one result holds at most 32 KB of text.
+- A request with functions cannot search the web itself. A function of the page may ask Claude for a search.
+- Such a request may take ten minutes. It waits in a queue of its own, so a search it asks for never waits behind it.
+
 #### Staying inside the plan
 
 An account with usage credits on goes on past the plan's limit, and is charged for it.
@@ -212,9 +225,6 @@ An account with usage credits on goes on past the plan's limit, and is charged f
 
 #### Still to do
 
-- The chat with Claude, the watch on a canvas and the check of test questions let Claude use tools of the page. The
-  bridge does not carry those yet, and the page says so.
-- The answer comes whole. It is not shown as it is written.
 - Another person's use of this route needs a new look at Anthropic's terms first.
 - No answer from Claude has come through it on a Mac yet. The tests put a small script in the place of Claude Code.
 

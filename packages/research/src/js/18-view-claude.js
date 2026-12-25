@@ -1,5 +1,6 @@
 /* ---------- Ask Claude: the chat ---------- */
-S.chat=[];S.draft='';S.busy=false;
+// S.bub is the bubble of an answer on its way. A change that Claude makes draws the view again, which takes it along.
+S.chat=[];S.draft='';S.busy=false;S.bub=null;
 var CHAT_PRE='You are the research assistant inside a research app that follows a strict trust standard. You work on one workspace. Use the tools to read the canvas and to change it: add_question, add_item, add_relationship, add_plan, add_note (a note on the canvas), and research (a live web search that records sources). get_board includes the person\'s own canvas notes and links: treat them as their working thoughts. Rules: never claim anything is official; everything you add is "not checked" or "my link" and the person confirms it at the owner\'s source. Keep the queue at or under '+CAP+' open questions. Name relationships with neutral verbs, never order words. Be brief, plain English, executive level. Use add_decision to propose a choice for the person to make, with options and arguments for and against. Use get_model to read the kinds, verbs and mapping strengths before adding items or links. Use get_standard to check what the research board standard says before advising on structure, labels, review or publishing. When you finish, say in two sentences what you changed and what is still unverified.';
 // Base tools here; other modules add theirs with regTool or change one with editTool (10a).
 function chatTools(){
@@ -23,11 +24,11 @@ function chatTools(){
 function sendChat(text,listEl){
  if(!text||S.busy||!S.sample)return;
  S.busy=true;S.chat.push({role:'user',content:text});
- var bub=h('div',{class:'bub a',text:'Thinking\u2026'});listEl.append(h('div',{class:'bub u',text:text}),bub);
+ var bub=h('div',{class:'bub a',text:'Thinking\u2026'});S.bub=bub;listEl.append(h('div',{class:'bub u',text:text}),bub);
  var msgs=[{role:'user',content:CHAT_PRE+'\nTopic: '+T.name+'. Scope: '+JSON.stringify(T.w5||{})+'. Use get_board to see the current state.'},{role:'assistant',content:'Understood.'}].concat(S.chat.slice(-12));
  S.sample(msgs,{tools:chatTools(),modelTier:'complex',cache:false,onText:function(o){bub.textContent=o.text||'Thinking\u2026'}}).then(function(res){
   var t=(res&&res.text)||'';bub.textContent=t||'(no reply)';S.chat.push({role:'assistant',content:t||'(no reply)'});
- }).catch(function(e){bub.textContent=(e&&e.message)||'That failed.';S.chat.pop();handleErr(e)}).then(function(){S.busy=false;var b=$('#chatSend');if(b)b.disabled=false});
+ }).catch(function(e){bub.textContent=(e&&e.message)||'That failed.';S.chat.pop();handleErr(e)}).then(function(){S.busy=false;S.bub=null;var b=$('#chatSend');if(b)b.disabled=false});
 }
 regView('claude',{label:'Ask Claude',rank:45});
 VIEWS.claude=function(){
@@ -35,6 +36,7 @@ VIEWS.claude=function(){
  var root=h('div',{class:'stack'});
  var list=h('div',{class:'chatlist'});
  S.chat.forEach(function(m){list.append(h('div',{class:'bub '+(m.role==='user'?'u':'a'),text:m.content}))});
+ if(S.bub)list.append(S.bub);
  var ta=h('textarea',{id:'chatIn',rows:2,placeholder:'Ask Claude to research, add items, connect them, or plan. For example: "Find the current version and add it to the canvas."'});ta.value=S.draft;
  ta.addEventListener('input',function(){S.draft=ta.value});
  var send=h('button',{class:'btn primary',id:'chatSend',type:'button',disabled:!S.sample||S.busy,text:'Send',onclick:function(){var t=ta.value.trim();if(!t)return;ta.value='';S.draft='';send.disabled=true;sendChat(t,list)}});
