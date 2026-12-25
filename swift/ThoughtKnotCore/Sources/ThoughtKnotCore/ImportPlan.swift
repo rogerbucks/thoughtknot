@@ -73,7 +73,7 @@ public func planImport(
     var change = 0
     var same = 0
     var bad = backup.bad
-    for collection in workspaceCollections {
+    for collection in restoredCollections {
         for row in backup.collections[collection] ?? [] {
             let current = stored(collection, row.home, row.id)
             if let current, sameRecord(current, row.data) {
@@ -217,7 +217,7 @@ public func writeImport(
             leftShared += 1
             continue
         }
-        guard workspaceCollections.contains(step.collection), isRecordId(.string(step.id)) else {
+        guard restoredCollections.contains(step.collection), isRecordId(.string(step.id)) else {
             throw Refusal(.schema, "The plan names a place that is not a record's.")
         }
         let path = "data/users/\(me)/rb/\(step.collection)/\(step.id)"

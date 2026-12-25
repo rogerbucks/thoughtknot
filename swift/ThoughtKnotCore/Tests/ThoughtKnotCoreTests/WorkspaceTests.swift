@@ -54,6 +54,22 @@ final class WorkspaceTests: XCTestCase {
         XCTAssertEqual(try names(in: root), [])
     }
 
+    /// The app that started a workspace shows the sample until it is opened again. A second file picked in that
+    /// time was measured against the sample's person and refused as someone else's. It is the person's own.
+    func testASecondFileAfterTheStartIsToldTheWorkspaceIsThereAndNotThatItIsSomeoneElses() throws {
+        XCTAssertEqual(try Workspace.offer(of: try backup(), inFolder: folder, now: 5000).offer.add, 2)
+        try Workspace.start(from: try backup(), name: "Sample Person", inFolder: folder, now: 5000)
+        XCTAssertThrowsError(try Workspace.offer(of: try backup(), inFolder: folder, now: 6000)) { error in
+            let refusal = error as? Refusal
+            XCTAssertEqual(refusal?.kind, .stale)
+            XCTAssertEqual(
+                refusal?.message,
+                "Your own workspace is already on this device. Quit the app and open it again, then restore there.")
+        }
+        // the workspace that started is as it was
+        XCTAssertEqual(try Workspace.open(inFolder: folder)?.person.id, me)
+    }
+
     func testAWorkspaceStartsFromTheBackupAndBelongsToThePersonTheFileNames() throws {
         let result = try Workspace.start(from: try backup(), name: "Sample Person", inFolder: folder, now: 5000)
         XCTAssertEqual(result.paths.count, 2)

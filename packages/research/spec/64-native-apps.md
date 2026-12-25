@@ -330,6 +330,20 @@ The older editor app of that name is retired.
 - The window shows the sample until the app is opened again. The sample keeps its own folder and is not deleted.
 - On a Mac the person's name is the name of who is signed in. It can be changed later.
 
+### Every kind of record is restored
+
+The page keeps more kinds of record than the first build of the core knew. Later parts of the page add them: a
+note's place on a page, sections, live lists, recipes, layouts, templates, captures, highlights, linked copies and
+missions. A restore that left them out looked whole and was not (found on the owner's own data, 25 Dec 2026).
+
+- **Must: a restore brings back every kind of record the page keeps in a workspace,** the later ones too.
+- Their copies in the recycle bin and their earlier versions come back by the same rules as any other.
+- **Must: the shared cases name every kind.** The test fails when a part of the page adds a kind they do not name.
+- A record of a later kind passes the same checks: it is an object, it belongs to a workspace, it is not too big.
+- The rule that a save must follow the stored copy is not yet held for the later kinds.
+- **Must: a file picked after a workspace started is told so.** The window still shows the sample then. The file
+  is never measured against the sample's person, and never called someone else's.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.

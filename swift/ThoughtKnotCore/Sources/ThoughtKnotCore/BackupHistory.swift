@@ -26,7 +26,7 @@ private let versionFields = ["ver", "key", "c", "rid", "topic", "rev", "at", "by
 private func historyRow(_ row: Value, bin: Bool, now: Double) -> BackupRow? {
     guard let r = row.object, let d = r["data"]?.object, let home = r["home"]?.string, home == "p" || home == "s"
     else { return nil }
-    guard let c = d["c"]?.string, workspaceCollections.contains(c), isRecordId(d["rid"]), let rid = d["rid"]?.string,
+    guard let c = d["c"]?.string, restoredCollections.contains(c), isRecordId(d["rid"]), let rid = d["rid"]?.string,
         let inner = d["data"]?.object
     else { return nil }
     // a day of grace, for a clock that runs ahead

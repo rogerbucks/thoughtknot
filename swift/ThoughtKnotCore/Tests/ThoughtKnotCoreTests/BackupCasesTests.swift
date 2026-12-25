@@ -82,6 +82,7 @@ private struct BackupCaseFile: Decodable {
     let now: Double
     let me: String
     let collections: [String]
+    let later: [String]
     let cases: [BackupCase]
 }
 
@@ -180,6 +181,10 @@ final class BackupCasesTests: XCTestCase {
 
     func testTheBackupCasesNameTheCollectionsTheCoreKeeps() throws {
         XCTAssertEqual(try loadBackupCases().collections, workspaceCollections)
+        // Requirement research_app_restore_every_kind.
+        // the collections later parts of the page add are restored too, with their copies in the bin and versions
+        XCTAssertEqual(try loadBackupCases().later, laterCollections)
+        XCTAssertEqual(restoredCollections, workspaceCollections + laterCollections)
     }
 
     /// The recycle bin and earlier versions are not imported yet. The reader says how many rows wait, so a plan
@@ -215,7 +220,7 @@ private func place(_ collection: String, _ id: String, who: String = me) -> Stri
 /// Everything a store holds for the person, by place.
 private func all(_ store: RecordStore, who: String = me) throws -> [String: Record] {
     var out: [String: Record] = [:]
-    for c in workspaceCollections {
+    for c in restoredCollections {
         for (id, r) in try store.records(in: "data/users/\(who)/rb/\(c)") { out[place(c, id, who: who)] = r }
     }
     return out

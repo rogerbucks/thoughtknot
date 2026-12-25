@@ -60,6 +60,21 @@ public enum Workspace {
         return (id, try host.offer(importOf: text, now: now))
     }
 
+    /// What starting a workspace in `folder` from a backup file would restore, while the device has none there.
+    ///
+    /// Once a workspace is there the answer is a refusal that says so. The app that started it still shows the
+    /// sample until it is opened again, and a second file must never be measured against the sample's person.
+    public static func offer(
+        of text: String, inFolder folder: URL, now: Double
+    ) throws -> (personId: String, offer: ImportOffer) {
+        if FileManager.default.fileExists(atPath: folder.path) {
+            throw Refusal(
+                .stale,
+                "Your own workspace is already on this device. Quit the app and open it again, then restore there.")
+        }
+        return try firstOffer(of: text, now: now)
+    }
+
     /// Starts the workspace in `folder` from a backup file: the whole file is restored and kept, or nothing is made.
     ///
     /// The workspace is built in a folder beside `folder` and moved into place only after the restore was written.
