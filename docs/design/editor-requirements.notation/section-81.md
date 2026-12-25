@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 20 rules and 19 tests, with 40 links. A test shared by two sections is listed
+This section holds 21 rules and 20 tests, with 42 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -93,6 +93,10 @@ research app save cases is a Requirement with section: "81", slice: 10, level: m
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
 
+research app backup history is a Requirement with section: "81", slice: 10, level: must, rule: "The Swift core must read the recycle bin and the earlier versions of a backup file as the web page reads them: a row is kept only when the app could have made it at that id, only the fields such a copy has are taken, and every other row is counted as left out (packages/research/spec/64-native-apps.md)."
+research app backup history -> section 81 : part of
+research app backup history -> test research app backup history : proved by
+
 research app backup cases is a Requirement with section: "81", slice: 10, level: must, rule: "What a backup file reads as, and what importing it would add, put back, leave alone and skip, must be written once as shared cases, and the research app's own reader and restore plan and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names, with an official label kept only with the stamp of the person's Confirm (packages/research/spec/64-native-apps.md)."
 research app backup cases -> section 81 : part of
 research app backup cases -> test research app backup cases : proved by
@@ -111,6 +115,7 @@ test research app ios app is a Test with proves: "the project names only objects
 test research app import screen is a Test with proves: "an offer says every count in plain words and writes nothing; Restore writes exactly what the offer said; an offer made before an edit is refused and a new one works; a file of someone else, a file that is not a backup and a store that cannot be read each stop the offer", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import write is a Test with proves: "every plan of the shared backup cases is written whole on both stores and nothing else changes; a stale plan, a plan built by hand and a save that fails midway write nothing; and listeners hear of an import once", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, packages/research/test/backup-cases.test.js", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
+test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app desktop is a Test with proves: "the research app page asks for only the shortcuts, menu-bar and full-access desktop permissions, and binds capture to Alt+Shift+N, a key Windows also allows", file: packages/research/test/app.test.js, where: repo, status: partial
 test research app scenarios is a Test with proves: "each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds", file: "packages/research/test/scenarios-a-c.test.js, packages/research/test/scenarios-d-i.test.js, packages/research/test/scenarios-j-m.test.js, packages/research/test/scenarios-n-n.test.js, packages/research/test/scenarios-o-s.test.js, packages/research/test/scenarios-t-z.test.js", where: repo, status: written

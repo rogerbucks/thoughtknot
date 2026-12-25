@@ -11,7 +11,16 @@ private struct Step: Decodable, Equatable {
     let replaces: Bool
 }
 
+private struct HistoryRow: Decodable, Equatable {
+    let id: String
+    let home: String
+    let data: Record
+}
+
 private struct Answer: Decodable, Equatable {
+    // the recycle bin and earlier versions of a file
+    var bin: [HistoryRow]?
+    var versions: [HistoryRow]?
     var refused: String?
     // a file that was read
     var createdAt: String?
@@ -79,6 +88,10 @@ private func answer(_ c: BackupCase, in file: BackupCaseFile) throws -> Answer {
                 steps: plan.steps.map {
                     Step(collection: $0.collection, home: $0.home, id: $0.id, data: $0.data, replaces: $0.replaces)
                 }, bad: plan.bad)
+        case "history":
+            let history = readHistory(backup, now: file.now)
+            let rows = { (list: [BackupRow]) in list.map { HistoryRow(id: $0.id, home: $0.home, data: $0.data) } }
+            return Answer(bin: rows(history.bin), versions: rows(history.versions), bad: history.bad)
         default:
             throw Unported(what: "the call \(c.call)")
         }
@@ -104,6 +117,11 @@ final class BackupCasesTests: XCTestCase {
 
     func testEveryImportOfTheCasesIsPlannedAsTheySay() throws {
         XCTAssertEqual(try wrong("plan", atLeast: 15), [])
+    }
+
+    /// Requirement research_app_backup_history.
+    func testTheBinAndTheEarlierVersionsOfEveryCaseAreReadAsTheySay() throws {
+        XCTAssertEqual(try wrong("history", atLeast: 15), [])
     }
 
     func testTheBackupCasesNameTheCollectionsTheCoreKeeps() throws {

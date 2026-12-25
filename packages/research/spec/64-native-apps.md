@@ -238,6 +238,9 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - Open: the page's gate, not the core, still tells Claude's writes from the person's own.
 - The plan does not yet take the recycle bin and earlier versions of a file. It counts their rows, so it never looks
   complete when it is not.
+- The core reads those two lists as the page reads them (`readHistory`). Each row must be a copy the app could have
+  made, at the id it would have. Only the fields such a copy has are taken. The shared backup cases hold both readers.
+- Still to do: planning and writing them. They are only ever added, never put over a copy the store holds.
 
 ### Writing an import
 

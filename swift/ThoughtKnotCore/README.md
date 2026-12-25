@@ -18,6 +18,8 @@ every copy of the app must keep them.
 - **Refusals:** `Refusal` has the web page's kind (`schema`, `trust` or `stale`) and its words.
 - **A backup file:** `readBackup` checks a file's shape, and `planImport` says what importing it would do. A plan
   writes nothing.
+- **The bin and versions of a backup file:** `readHistory` checks the two lists as the web page does. Nothing plans
+  or writes them yet.
 - **Writing an import:** `writeImport` saves a plan's records, all or none. A plan made before the store changed is
   refused as stale. `BridgeHost.write(import:)` does it for a person's store and tells the listeners.
 - **The restore screen:** `BridgeHost.offer(importOf:now:)` reads a file and returns an `ImportOffer`: the plan and
