@@ -138,7 +138,12 @@ describe('the Mac app of the research app', () => {
     assert.match(open, /Opened\(host: host, sample: true, starts: own\)/);
     const sheet = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotShell/RestoreSheet.swift');
     // on the sample the file is planned as a new workspace, and the sample's own store is not offered a restore
-    assert.match(sheet, /if starts != nil \{[^}]*Workspace\.firstOffer\(of: text, now: now\)[^}]*\} else \{/);
+    assert.match(
+      sheet,
+      /if let folder = starts \{[^}]*Workspace\.offer\(of: text, inFolder: folder, now: now\)[^}]*\} else \{/,
+    );
+    // a second file after the start is answered by the workspace, never measured against the sample's person
+    assert.doesNotMatch(sheet, /starts = nil/);
     assert.match(sheet, /try Workspace\.start\(from: text, name: startName, inFolder: folder, now: now\)/);
     // both apps open their store the one way
     const mac = read('../swift/ThoughtKnotCore/Sources/ThoughtKnotMac/App.swift');
