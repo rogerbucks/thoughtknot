@@ -44,7 +44,11 @@ Nothing is saved when the window closes. Add a third path, such as `/tmp/thought
 made-up data is kept in that store file. 
 On a Mac, `node scripts/native-mac-app.mjs` makes `dist/native/ThoughtKnot Research.app`. It opens with a double
 click, and keeps its made-up data in a store file of its own under Application Support. It has a local signature
-only. Signing with a certificate, and the app for iPhone and iPad, are not here yet.
+only. Signing with a certificate is not here yet.
+
+The app for iPhone and iPad is the Xcode project in `swift/ThoughtKnotApp`. Run `node scripts/native-app-web.mjs`
+first: it packs the page the project copies into the app. Then open the project in Xcode and press Run. `BundledPage`
+in the shell is its whole screen.
 
 ## What is not here yet
 

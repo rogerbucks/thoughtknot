@@ -157,4 +157,59 @@ public struct ConfirmingPage: View {
         }
     }
 }
+/// What an app that packs the page inside itself needs to show it: the page, the bridge script and the store.
+/// The store is a file of the app's own under Application Support, on made-up data.
+@MainActor
+public final class BundledApp: ObservableObject {
+    public let bridge: StoreBridge?
+    public let page: URL?
+    public let script: String?
+    /// Why the page cannot be shown, in words for the person. A store that cannot be opened is shown, never
+    /// swapped for memory, where the person's changes would be lost unseen.
+    public let failure: String?
+
+    public init(bundle: Bundle = .main) {
+        let page = bundle.url(forResource: "index", withExtension: "html", subdirectory: "web")
+        let scriptFile = bundle.url(forResource: "store-bridge", withExtension: "js", subdirectory: "web")
+        let script = scriptFile.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+        var bridge: StoreBridge?
+        var failure: String?
+        if page == nil || script == nil {
+            failure = "The page is not packed inside this app."
+        } else {
+            do {
+                let support = try FileManager.default.url(
+                    for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+                let folder = support.appendingPathComponent("ThoughtKnot Research (sample data)", isDirectory: true)
+                let store = try SQLiteStore.sample(inFolder: folder, personId: "n1")
+                bridge = StoreBridge(host: BridgeHost(personId: "n1", personName: "Sample Person", store: store))
+            } catch {
+                failure = "The store file could not be opened. \(String(describing: error))"
+            }
+        }
+        self.page = page
+        self.script = script
+        self.bridge = bridge
+        self.failure = failure
+    }
+}
+
+/// The page packed inside the app, with the app's own Confirm sheet. This is the whole screen of the iPhone and
+/// iPad app.
+public struct BundledPage: View {
+    @StateObject private var app = BundledApp()
+
+    public init() {}
+
+    public var body: some View {
+        if let failure = app.failure {
+            Text(failure).padding()
+        } else if let bridge = app.bridge, let page = app.page, let script = app.script {
+            ConfirmingPage(
+                page: PageView(
+                    page: page, readAccess: page.deletingLastPathComponent(), bridgeScript: script, bridge: bridge),
+                bridge: bridge)
+        }
+    }
+}
 #endif

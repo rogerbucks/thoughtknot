@@ -1,0 +1,252 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 60;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0E9AC6C1123A6A3F907CE368 /* ThoughtKnotApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A37048599336CB5925A75B4 /* ThoughtKnotApp.swift */; };
+		9382E274318FBD8EE2A4DC81 /* web in Resources */ = {isa = PBXBuildFile; fileRef = 13F7CBD98C6D9BC9F99BDACF /* web */; };
+		66F4FA1D5CA46C83C9AE00CE /* ThoughtKnotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 06B3333AD2DD296797BDB07E /* ThoughtKnotCore */; };
+		669CE20F99E88373BF90E33E /* ThoughtKnotShell in Frameworks */ = {isa = PBXBuildFile; productRef = 239E39151C8C0653DA2BC5D4 /* ThoughtKnotShell */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		5A37048599336CB5925A75B4 /* ThoughtKnotApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThoughtKnotApp.swift; sourceTree = "<group>"; };
+		13F7CBD98C6D9BC9F99BDACF /* web */ = {isa = PBXFileReference; lastKnownFileType = folder; path = web; sourceTree = "<group>"; };
+		ED9BA1B2262A05B25DB52A6A /* ThoughtKnotResearch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ThoughtKnotResearch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E02667B2CEE5FC61B1926737 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				66F4FA1D5CA46C83C9AE00CE /* ThoughtKnotCore in Frameworks */,
+				669CE20F99E88373BF90E33E /* ThoughtKnotShell in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		035972F523FC5494C9D2984B = {
+			isa = PBXGroup;
+			children = (
+				C712A1634F0A25FEA822951B /* App */,
+				13F7CBD98C6D9BC9F99BDACF /* web */,
+				8085137B9C1E9E5D0DA520C2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C712A1634F0A25FEA822951B /* App */ = {
+			isa = PBXGroup;
+			children = (
+				5A37048599336CB5925A75B4 /* ThoughtKnotApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		8085137B9C1E9E5D0DA520C2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				ED9BA1B2262A05B25DB52A6A /* ThoughtKnotResearch.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1576D4032C1AA154D95B350D /* ThoughtKnotResearch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 68B7B40551B0C6F537CB4E9D /* Build configuration list for PBXNativeTarget "ThoughtKnotResearch" */;
+			buildPhases = (
+				F5AAB843456AFDBC7C2A04BC /* Sources */,
+				E02667B2CEE5FC61B1926737 /* Frameworks */,
+				B0195D0E528AA2C429B77B01 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ThoughtKnotResearch;
+			packageProductDependencies = (
+				06B3333AD2DD296797BDB07E /* ThoughtKnotCore */,
+				239E39151C8C0653DA2BC5D4 /* ThoughtKnotShell */,
+			);
+			productName = ThoughtKnotResearch;
+			productReference = ED9BA1B2262A05B25DB52A6A /* ThoughtKnotResearch.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		962E121E4E49DCC8D8B24F94 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = 4DA6466A00F75197BFD086A1 /* Build configuration list for PBXProject "ThoughtKnotApp" */;
+			compatibilityVersion = "Xcode 15.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 035972F523FC5494C9D2984B;
+			packageReferences = (
+				48EDDA8AD88A036BC0741872 /* XCLocalSwiftPackageReference "../ThoughtKnotCore" */,
+			);
+			productRefGroup = 8085137B9C1E9E5D0DA520C2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1576D4032C1AA154D95B350D /* ThoughtKnotResearch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B0195D0E528AA2C429B77B01 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9382E274318FBD8EE2A4DC81 /* web in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		F5AAB843456AFDBC7C2A04BC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0E9AC6C1123A6A3F907CE368 /* ThoughtKnotApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1C50E85FF7344A730F9B8C3C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		FCA7410F21AC31FE6325C641 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E4132F2EA87B2C281F54AB6E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 498L23FMB2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "ThoughtKnot Research";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.thoughtknot.research;
+				PRODUCT_NAME = ThoughtKnotResearch;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		38E88A023D23F02BDD35AD20 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = 498L23FMB2;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "ThoughtKnot Research";
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = app.thoughtknot.research;
+				PRODUCT_NAME = ThoughtKnotResearch;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4DA6466A00F75197BFD086A1 /* Build configuration list for PBXProject "ThoughtKnotApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1C50E85FF7344A730F9B8C3C /* Debug */,
+				FCA7410F21AC31FE6325C641 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		68B7B40551B0C6F537CB4E9D /* Build configuration list for PBXNativeTarget "ThoughtKnotResearch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E4132F2EA87B2C281F54AB6E /* Debug */,
+				38E88A023D23F02BDD35AD20 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		48EDDA8AD88A036BC0741872 /* XCLocalSwiftPackageReference "../ThoughtKnotCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../ThoughtKnotCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		06B3333AD2DD296797BDB07E /* ThoughtKnotCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ThoughtKnotCore;
+		};
+		239E39151C8C0653DA2BC5D4 /* ThoughtKnotShell */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ThoughtKnotShell;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 962E121E4E49DCC8D8B24F94 /* Project object */;
+}
