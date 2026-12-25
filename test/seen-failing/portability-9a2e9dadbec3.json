@@ -1,0 +1,6 @@
+{
+  "file": "test/portability.test.js",
+  "test": "portable_no_servers > the app works offline: read and drawn with the network shut",
+  "seen_failing_first": false,
+  "evidence": "An older test, kept and renamed when the retired editors were removed (Roger, 25 Dec 2026). The cases that named their files were taken out, and what is left was already true of the code before."
+}

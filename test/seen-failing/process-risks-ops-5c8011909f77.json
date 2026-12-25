@@ -1,0 +1,6 @@
+{
+  "file": "test/process-risks-ops.test.js",
+  "test": "the wiki’s pictures (OPS-11) > the wiki is pushed without deleting the pictures it already has",
+  "seen_failing_first": false,
+  "evidence": "An older test, kept and renamed when the retired editors were removed (Roger, 25 Dec 2026). The cases that named their files were taken out, and what is left was already true of the code before."
+}
