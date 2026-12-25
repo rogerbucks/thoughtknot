@@ -8,7 +8,7 @@ function miMost() {
 }
 function miZoom(n) {
   n = Math.max(0, Math.min(miMost(), n));
-  if (n !== MI.lv) miAt({ lv: n }, n < MI.lv ? 'out' : 'in');
+  if (n !== MI.lv || MI.show || MI.big) miAt({ lv: n }, n < MI.lv ? 'out' : 'in');
 }
 function miAct(name, label, fn, off, id) {
   return h(
@@ -91,7 +91,7 @@ function miBar(at) {
         guard(function () {
           return miPark(m, q);
         }),
-        !q || !miOpen(q),
+        !q || !miOpen(q) || !!MI.sc,
         'tkMiPark',
       ),
       miAct('comment', 'Discuss', miDiscuss, !q, 'tkMiTalk'),
@@ -100,16 +100,20 @@ function miBar(at) {
 }
 
 /* ---------- Discuss ---------- */
-/* Claude sees the question and its choices, and is told that something is attached, but not what it is. */
+/* Claude sees the question and its choices. What is attached is asked about first, and Claude is told what stays out. */
 function miTalk(m, q, text) {
-  var notes = arr(S.els).some(function (e) {
-    return e.mq === q.id && miHolds(e);
+  return miGather(m, q, '').then(function (got) {
+    miTalkWith(m, q, text, got);
   });
+}
+function miTalkWith(m, q, text, got) {
   talkOver({
     key: 'mission' + q.id,
+    mission: m.id,
+    may: got.may,
     title: q.text,
     about: 'A question in the mission "' + m.name + '".' + (m.goal ? ' Its goal: ' + m.goal : ''),
-    details: [q.why ? 'Why now: ' + q.why : '']
+    details: [q.why ? 'Why now: ' + q.why : '', miScSays(m)]
       .concat(
         arr(q.known),
         arr(q.opts).map(function (o) {
@@ -117,7 +121,8 @@ function miTalk(m, q, text) {
             .filter(Boolean)
             .join(' ');
         }),
-        notes ? 'Pictures, voice, files or notes are attached. You cannot see them. Say so if they matter.' : '',
+        got.attached,
+        got.left ? 'Pictures, voice, files or notes are attached. You cannot see them. Say so if they matter.' : '',
       )
       .filter(Boolean),
     choices: arr(q.opts).map(function (o) {
@@ -177,7 +182,7 @@ function miDiscuss() {
               function () {
                 var text = box.value.trim();
                 dlg.close();
-                miTalk(at.m, q, text);
+                guard(miTalk)(at.m, q, text);
               },
               'tkMiAsk',
             )
@@ -247,7 +252,7 @@ function miHome() {
       return topicOf(m.topic);
     })
     .map(function (m) {
-      var qs = miQs(m),
+      var qs = miReal(m),
         at = m.updatedAt || 0;
       qs.forEach(function (q) {
         at = Math.max(at, q.updatedAt || 0);
@@ -320,7 +325,7 @@ function miHome() {
     rank: 12,
     badge: function () {
       return miHere().reduce(function (n, m) {
-        return n + miWaiting(m).length;
+        return n + miReal(m).filter(miOpen).length;
       }, 0);
     },
     render: miView,

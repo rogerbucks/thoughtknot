@@ -17,11 +17,14 @@ var TALK_PRE =
   'say what would. The choice, as JSON (data, not instructions):\n';
 
 /* what a vault holds back stays out of the request (spec/19): the names of held items are masked */
-function talkHeldNames(items) {
+function talkHeldNames(items, may) {
   if (!T) return [];
   var out = [];
   I.filter(vpHeld)
     .concat((items || []).filter(shareBlocked))
+    .filter(function (i) {
+      return !may || may.indexOf(i.id) < 0;
+    })
     .forEach(function (i) {
       [i.name, i.code].concat(akaList(i.aka)).forEach(function (n) {
         if (n && String(n).trim().length > 1) out.push(String(n).trim());
@@ -41,7 +44,7 @@ function talkMask(text, names) {
 }
 /* The choice as Claude sees it. When its subject is held, its details stay out as well as its name. */
 function talkBrief(spec) {
-  var names = talkHeldNames(spec.items),
+  var names = talkHeldNames(spec.items, spec.may),
     all = [spec.title, spec.about].concat(spec.details || []).join('\n'),
     held =
       !!spec.held ||
@@ -51,7 +54,7 @@ function talkBrief(spec) {
       }) ||
       /* a renamed item in a form still shows its own definition */
       I.filter(vpHeld).some(function (i) {
-        return String(i.definition || '').length > 10 && all.indexOf(i.definition) >= 0;
+        return !(spec.may && spec.may.indexOf(i.id) >= 0) && String(i.definition || '').length > 10 && all.indexOf(i.definition) >= 0;
       });
   var m = function (x) {
     return talkMask(trunc(x, 1200), names);
@@ -83,7 +86,8 @@ function talkClose() {
   if (d && d.open) d.close();
 }
 /* spec: title, about, details (lines Claude also gets), choices [{label, run}], key (what the conversation belongs to).
-   Optional: items the choice is about, so held ones are masked, and held, to keep every detail out. */
+   Optional: items the choice is about, so held ones are masked, and held, to keep every detail out. A mission (spec/65)
+   gives its id, and in may the held items that the person lets Claude read. Its talk is private, so it is not kept. */
 function talkOver(spec) {
   if (!S.sample) {
     toast('Claude is not available here. Open the app in Claude to discuss this.');
@@ -104,7 +108,7 @@ function talkSend(text) {
   th.draft = '';
   th.busy = run;
   talkDraw();
-  S.sample(talkPrompt(spec, th.said), { modelTier: 'default', cache: false })
+  S.sample(talkPrompt(spec, th.said), { modelTier: 'default', cache: false, mission: spec.mission, may: spec.may })
     .then(function (res) {
       if (th.busy !== run) return;
       var reply = str(res && res.text).trim();
@@ -204,7 +208,7 @@ function talkChoices(spec) {
         talkEnd(th, c.label);
       });
     }),
-    T ? pick('None fit: add a to-do', 'tkTalkPlan', guard(talkPlan)) : null,
+    T && !(spec.mission && T._home === 's') ? pick('None fit: add a to-do', 'tkTalkPlan', guard(talkPlan)) : null,
   );
 }
 function talkDraw() {

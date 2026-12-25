@@ -1,0 +1,30 @@
+asked: Garden diary, Garden budget
+closed: [0,"Nothing was sent to Claude."]
+given: The soil is clay yes, beds flood in no, Four hundred no
+draft: Claude suggests. Nothing is saved yet / 3 questions in 2 parts / Beds first, then water. / Beds / What grows where / Raised or level beds? / It decides what to buy. / 2 choices. Suggests: Raised / Which beds come first? / It decides what to buy. / 2 choices. Suggests: Raised / Water / Who waters it? / It decides what to buy. / 2 choices. Suggests: Raised / Add 3 questions / Ask for something else / Drop it
+saved yet: 1
+kept aside: Claude suggests 3 questions.Look
+added: ["Raised or level beds? > 2 > Raised > The soil is clay. (Garden soil)","Who waters it? > 2 > Raised > "]
+undone: [[],0]
+asked again: Garden budget
+given: beds flood in no, Four hundred yes
+asked a third time: no
+nothing new: Claude had nothing to add.
+suggested: 3 questions left / Beds, question 1 of 2 / Raised or level beds? / It decides what to buy. / Suggested / Raised / In boxes / Level / In the ground / Something else / In your own words, or with a picture, voice, file or drawing. / Suggested by Claude. Not fully sure. The beds flood.
+choices: 3 questions left / Claude suggests. Nothing is saved yet / 1 choice / Both / Half and half / Add 1 choice / Ask for something else / Drop it
+now: Raised or level beds? > 3 > Both > The soil is clay. (Garden soil)
+facts: 3 questions left / Claude suggests. Nothing is saved yet / 1 fact / Clay drains slowly. / Soils / Add 1 fact / Ask for something else / Drop it
+given: Raised or level yes, an hour a week no, soil is clay no
+page: https://soil.example/clay
+asked: What is attached to “Raised or level beds?”
+told: [false,true]
+told: [true,false]
+not kept: 0
+list: ["Home: Ask each time","Home / Money: As its folder: ask","Home / Money / Year: As its folder: ask","Garden budget: Allow","Home / Outside: Never","Garden diary: As its folder: never","Mission: Plan the garden: Allow","What is attached to “Raised or level beds?”: As its folder: allow"]
+focus stays: Claude may read Garden diary
+never: [0,"Nothing was sent. “Garden diary” is set to Never."]
+in Settings: See and change
+phone list: {"wide":false,"small":0}
+phone draft: {"wide":false,"small":0}
+dropped: 0
+errors: []

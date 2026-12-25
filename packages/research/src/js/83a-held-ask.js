@@ -132,7 +132,8 @@ function heldShow(list) {
     d.showModal();
   });
 }
-/* every Claude call. about names the records a picture shows, and is for this check only */
+/* Every Claude call. about names the records a picture shows, and is for this check only. A call from a mission names it.
+   Its own question, with remembered answers, takes over there (spec/65). may lists the records already asked about. */
 (function () {
   var make = aiSample;
   aiSample = function () {
@@ -141,10 +142,13 @@ function heldShow(list) {
         var self = this,
           opts = Object.assign({}, o);
         delete opts.about;
+        delete opts.mission;
+        delete opts.may;
         var check = opts.tools ? null : heldCheck(),
           list = check ? check(typeof msgs === 'string' ? msgs : JSON.stringify(msgs), o && o.about) : [];
+        if (o && o.mission) list = mayLeft(list, o.may);
         if (!list.length) return f.call(self, msgs, opts);
-        return heldAsk(list).then(function () {
+        return (o && o.mission ? mayAsk(list, true) : heldAsk(list)).then(function () {
           return f.call(self, msgs, opts);
         });
       };

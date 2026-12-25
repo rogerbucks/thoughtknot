@@ -1,0 +1,21 @@
+picture: Plan the garden / A garden that needs an hour a week. / 2 of 4 decided / Beds / Raised or level beds? / Raised / Which plants come first? / Parked / Water / Who waters it? / Me / Where does the water come from? / To decide | outside: 0
+saved: ["Plan the garden.png image/png true"]
+at once: What if: Level
+trying: ["What if: Level","Plan the garden / A garden that needs an hour a week. / What if: Level / Another answer to: Raised or level beds? / 2 of 4 decided. 1 answer differs / Beds / Raised or level beds? / Level / Now: Raised / Which plants come first? / Parked / Water / Who waters it? / Me / Where does the water come from? / To decide | outside: 0"]
+differs: ["Raised or level beds? / Now: Raised / What if: Level / Gain: Good of Level / Risk: Risk of Level"]
+marked: ["Raised / Your real answer","In this what if / Level","Something else / In your own words, or with a picture, voice, file or drawing."]
+no editing: true
+kept apart: ["raised - me -",["Level > q1=level,q2=roses >  > you"]]
+undone: ["Level > q1=level >  > you"]
+follows: ["Level beds flood, so water less.","Who waters it? A timer / It can wait for dry soil."]
+Claude was told: true
+added: [["Level > q1=level,q3=atimer > Level beds flood, so water less. > Claude"],"What followsLevel beds flood, so water less.From Claude, not checked."]
+used: ["level - atimer -",0]
+and back: raised - me -
+suggested: ["A dry summer / No rain for two months. Who waters it? A timer. Where does the water come from? A tank.","You move house / The garden is sold."]
+list: ["Level / 2 answers differ","A dry summer / 2 answers differ"]
+deleted: ["The whole picture",1]
+back: 2
+by hand: ["What if: The budget is halved",0]
+phone: {"wide":false,"small":0,"scale":true}
+errors: []

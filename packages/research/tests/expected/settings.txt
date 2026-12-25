@@ -11,7 +11,8 @@ sections [
   'Workspace settings: Test topic',
   'App settings',
   'Outside services',
-  'Languages'
+  'Languages',
+  'What Claude may read in missions'
 ]
 workspace cap saved 5
 queue says 0 of 5 open

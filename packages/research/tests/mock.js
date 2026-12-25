@@ -16,7 +16,9 @@ try {
 (function () {
   var store = {},
     subs = {};
+  // window.__late lists collections whose saves are told of only when a scenario calls __emit after clearing it.
   function emit(c) {
+    if ((window.__late || []).indexOf(c) >= 0) return;
     (subs[c] || []).forEach(function (cb) {
       cb({
         docs: Object.keys(store[c] || {}).map(function (id) {
@@ -285,7 +287,7 @@ try {
     });
     if (own)
       return Promise.resolve(typeof own[1] === 'function' ? own[1](txt) : own[1]).then(function (text) {
-        return { text: text };
+        return text && text.text ? text : { text: text };
       });
     // note translation (84a-translate): each note comes back tagged with its target language
     if (/You translate notes on a research workspace/.test(txt)) {

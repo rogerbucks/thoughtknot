@@ -103,6 +103,7 @@ information added in the app has no such limit.
 - **Asking first.** A button can still send a held item to Claude, such as Verify, Suggest tags, Translate, Analyse picture
   or writing for an audience. The app then names the held items and waits. **Send this time** sends them once.
   **Don't send** or Escape sends nothing. It asks each time, and a cleared item is never asked about.
+  A mission has a question of its own, which can remember an answer for a note or a folder ([65](65-missions.md)).
 - The check sits on the one call every Claude request goes through. It looks for a held item's name, code, other names,
   words and source link. A picture is checked by the record it belongs to.
 - Languages that a workspace fills in by itself leave held notes out, because nobody pressed anything.
