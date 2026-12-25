@@ -56,13 +56,24 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 ## Which AI does which job
 
 - In the Mac app, "Which AI helps" gives a job to Claude or to a model that runs on that Mac
-  ([64](64-native-apps.md)). The jobs are suggesting and challenging. A web search and Discuss stay with Claude.
+  ([64](64-native-apps.md)). The jobs are suggesting, challenging and discussing. A web search stays with Claude.
 - The choice is kept on the device, since the models are. Every button, draft and suggestion names who did it.
 - **Must: a job given to a model on this Mac never falls back to Claude.** When the model is gone, the request stops and
   says so.
 - A private note is still asked about first. That answer is for the one request. An answer that is remembered is about
   Claude, and Never holds for every AI.
+- "Try a model first" lets one answer up to 12 questions of this workspace that the person answered by picking a choice.
+  It gets the question, its choices and the goal. The page shows both picks side by side, and what guessing would give.
+- **Must: a trial never tells the model the person's answer, and saves nothing.** Words from a private note stay out.
 - A model on this Mac is told that a picture is there, but does not see it.
+- Each AI has its own conversation about a question, so Claude never gets what was said to the model. A to-do is not
+  offered there, since Claude reads the to-dos.
+- **Must: what a model on this Mac wrote from a private note is as private as the note.** Its questions, parts, what ifs
+  and points keep the ids of those notes. Before one of them goes to an AI, the person is asked about the notes.
+- Without a yes, the question or part stays out of the request. When the request is about that question, nothing goes.
+- The question says which notes it was written from. Its words are also found when they are used elsewhere in the app.
+- A question that takes in such a suggestion becomes private as a whole, with the person's own answer to it. That ends
+  once the notes are no longer private. A note that was deleted counts as private.
 
 ## What Claude may read
 
@@ -134,6 +145,7 @@ opens it at that question, from any workspace. The device remembers the place in
   {id, name, says, good, risk}. `state` is open, parked or answered. `pick` is the choice, or `own` the person's words.
   `against` is a list of points {of, text, why, who}, where `of` is the answer they are about.
   `sug` names the suggested choice, with `who` suggested it, how sure (`sure`) and the reason (`from`).
+- `priv` on a question, part, what if or point lists the ids of the private notes that it was written from.
 - Each question is a record of its own, so two devices can answer different questions at the same time.
 - A note of a mission has `mq`, the question, and `mqr`: ask, choice (with the choice in `mqo`) or answer.
 

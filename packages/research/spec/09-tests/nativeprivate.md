@@ -1,0 +1,4 @@
+- What a model on the Mac wrote from a private note goes to Claude only after a yes about that note. Without it, the part and the question stay out
+- a request about such a question stops when the note is refused. The question names the note, and its words are found elsewhere
+- the model talks a question over, offers no to-do, and Claude starts a conversation of its own
+- once the note is no longer private, neither are the words

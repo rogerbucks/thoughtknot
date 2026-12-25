@@ -571,3 +571,22 @@ body.tk-phone .tk-mipicbox svg {
 .tk-miwho .tk-mayrow {
   margin-bottom: var(--tk-s3);
 }
+/* A trial of a model: the picks beside the person's own */
+.tk-miwho h3 {
+  margin: var(--tk-s4) 0 var(--tk-s1);
+}
+.tk-miwho section .tk-mayrow {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.tk-mitry ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tk-mitry li {
+  display: grid;
+  gap: 2px;
+  padding: var(--tk-s2) 0;
+  border-top: 1px solid var(--tk-border);
+  overflow-wrap: anywhere;
+}

@@ -53,7 +53,7 @@ function miTakeOps(m, d) {
         )
         .slice(0, 12),
       f = { opts: opts };
-    return [opUpd('missions', q, Object.assign(f, miSug(opts, d.pick, d.who)))];
+    return [opUpd('missions', q, Object.assign(f, miSug(opts, d.pick, d.who), miPriv(d, q.priv)))];
   }
   d.groups.forEach(function (g) {
     var rows = on(g),
@@ -63,13 +63,13 @@ function miTakeOps(m, d) {
     if (!rows.length) return;
     if (!p) {
       if (d.part) throw new Error('That part is not here any more.');
-      parts.push((p = { id: uid(), name: g.name, about: g.about }));
+      parts.push((p = Object.assign({ id: uid(), name: g.name, about: g.about }, miPriv(d))));
     }
     var last = miOf(m, p.id).pop(),
       at = last ? last.at || 0 : 0;
     rows.forEach(function (r) {
       var rec = { mission: m.id, part: p.id, at: ++at, state: 'open', text: r.text, why: r.why, known: r.known };
-      ops.push(miNew(uid(), Object.assign(rec, { opts: r.opts }, miSug(r.opts, r, d.who))));
+      ops.push(miNew(uid(), Object.assign(rec, { opts: r.opts }, miSug(r.opts, r, d.who), miPriv(d))));
     });
   });
   return parts.length === m.parts.length ? ops : [opUpd('missions', m, { parts: parts })].concat(ops);
