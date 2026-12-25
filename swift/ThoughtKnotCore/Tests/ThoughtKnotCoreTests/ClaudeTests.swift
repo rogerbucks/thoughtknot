@@ -1,6 +1,7 @@
 // Claude's help in the Mac app: what is put to Claude Code, how its answer is read, and that it is asked only on a
 // Claude plan. A small script stands in for the program. No test here reaches Claude.
 // Spec section 81: test_research_app_mac_claude proves research_app_mac_claude.
+// test_research_app_mac_claude_plan proves research_app_mac_claude_plan.
 import Foundation
 import ThoughtKnotClaude
 import ThoughtKnotCore
