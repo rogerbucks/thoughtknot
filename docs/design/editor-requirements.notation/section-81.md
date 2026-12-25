@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 24 rules and 23 tests, with 48 links. A test shared by two sections is listed
+This section holds 26 rules and 25 tests, with 52 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -105,6 +105,10 @@ research app own workspace is a Requirement with section: "81", slice: 10, level
 research app own workspace -> section 81 : part of
 research app own workspace -> test research app own workspace : proved by
 
+research app restore every kind is a Requirement with section: "81", slice: 10, level: must, rule: "A restore in a native app must bring back the records of every collection the page keeps in a workspace, the ones later parts of the page add among them, with their copies in the recycle bin and the earlier versions; the shared cases must name every such collection and fail when the page adds one they do not name; and a backup file picked after a workspace started, while the app still shows the sample, must be answered that the workspace is there and never that the file is someone else's"
+research app restore every kind -> section 81 : part of
+research app restore every kind -> test research app restore every kind : proved by
+
 research app save cases is a Requirement with section: "81", slice: 10, level: must, rule: "The checks on a record before it is saved, and the merge of a save made from an older copy, must be written once as shared cases, and the research app's own rules and the Swift core for the iPhone, iPad and Mac apps must both give the answer each case names (packages/research/spec/64-native-apps.md)."
 research app save cases -> section 81 : part of
 research app save cases -> test research app save cases : proved by
@@ -134,6 +138,7 @@ test research app history write is a Test with proves: "a restore keeps the repl
 test research app import screen is a Test with proves: "an offer says every count in plain words and writes nothing; Restore writes exactly what the offer said; an offer made before an edit is refused and a new one works; a file of someone else, a file that is not a backup and a store that cannot be read each stop the offer", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/ImportOfferTests.swift, test/native-mac-app.test.js", where: repo, status: written
 test research app import write is a Test with proves: "every plan of the shared backup cases is written whole on both stores and nothing else changes; a stale plan, a plan built by hand and a save that fails midway write nothing; and listeners hear of an import once", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, packages/research/test/backup-cases.test.js", where: repo, status: written
 test research app own workspace is a Test with proves: "a device with no workspace says so and makes nothing; an offer to start writes nothing; a workspace starts whole from a backup and belongs to the person the file names; one that is there is never replaced; a file that names nobody starts nothing; a failed start leaves nothing behind; a damaged or half-made workspace is an error and never an empty one; the app is named ThoughtKnot with one id and its own icon", file: "swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceTests.swift, test/native-mac-app.test.js", where: repo, status: written
+test research app restore every kind is a Test with proves: "the page and the Swift core read, plan and write a record of every collection a later part of the page adds, with its copies in the bin and the versions; the cases name every collection the page's modules add; and a second file after a start is told the workspace is there", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/WorkspaceTests.swift", where: repo, status: written
 test research app save cases is a Test with proves: the page and the Swift core answer every shared save case, file: "packages/research/test/save-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/SaveCasesTests.swift", where: repo, status: written
 test research app backup history is a Test with proves: "the page and the Swift core read the recycle bin and earlier versions of every shared case alike, row for row and field for field", file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
 test research app backup cases is a Test with proves: the page and the Swift core answer every shared backup case, file: "packages/research/test/backup-cases.test.js, swift/ThoughtKnotCore/Tests/ThoughtKnotCoreTests/BackupCasesTests.swift", where: repo, status: written
