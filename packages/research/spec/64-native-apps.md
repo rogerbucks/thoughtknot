@@ -276,6 +276,25 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - Listeners hear of an import once it is written. No message from a page starts one.
 - It has only ever run on made-up data.
 
+### The person's own workspace
+
+The apps are named ThoughtKnot, with the id `app.thoughtknot` on the Mac and the iPhone (the owner, 25 Dec 2026).
+The older editor app of that name is retired.
+
+- **Must:** the person's own data is kept apart from the sample. It is in a folder named `ThoughtKnot` under the
+  app's own folder. The folder holds one store file and a small file that says who it belongs to.
+- **Must:** an app opens the workspace when the device has one. It opens the sample only when the device has none.
+- **Must:** a workspace starts only from the person's own backup file. The app shows the plan first. Then the whole
+  file is restored and kept, or no workspace is made. It is built beside its place and moved there when it is whole.
+- **Must:** the workspace belongs to the person the file names. The id is the one the web app used, so each
+  Confirm stamp still names its person.
+- **Must:** a workspace that is there is never replaced. A later backup file is restored into it, by the same rules.
+- **Must:** a workspace that cannot be opened is shown as an error. The app shows neither the sample nor an empty
+  store in its place, where the person would take their data for lost.
+- A backup file picked while the sample is shown starts the workspace. It is never restored over the sample.
+- The window shows the sample until the app is opened again. The sample keeps its own folder and is not deleted.
+- On a Mac the person's name is the name of who is signed in. It can be changed later.
+
 ### The restore screen
 
 - The Mac app has "Restore from a Backup File…" in its File menu. The page cannot reach a menu.

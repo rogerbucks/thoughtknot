@@ -13,9 +13,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /** The app's name, as Finder shows it. */
-export const APP_NAME = 'ThoughtKnot Research';
-/** The app's id. It is not registered with Apple yet, so it can still change. */
-export const APP_ID = 'app.thoughtknot.research';
+export const APP_NAME = 'ThoughtKnot';
+/** The app's id, the same on the iPhone. Roger chose the name and the id on 25 Dec 2026. */
+export const APP_ID = 'app.thoughtknot';
 /** The program inside the app: the executable product of swift/ThoughtKnotCore. */
 export const PROGRAM = 'ThoughtKnotMac';
 
@@ -104,7 +104,7 @@ async function main(argv) {
     program: join(bin, PROGRAM),
     page: join(ROOT, 'packages/research/app/index.html'),
     bridge: join(ROOT, 'packages/research/native/store-bridge.js'),
-    icon: join(ROOT, 'packages/app/src-tauri/icons/icon.icns'),
+    icon: join(ROOT, 'swift/icons/ThoughtKnot.icns'),
     version: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version,
     out,
   });

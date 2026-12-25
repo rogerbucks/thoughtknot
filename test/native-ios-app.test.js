@@ -38,13 +38,15 @@ describe('the iPhone and iPad app of the research app', () => {
       assert.match(pkg, new RegExp(`\\.library\\(name: "${product}"`), product);
   });
 
-  test('the app is for iPhone and iPad, has the id of the Mac app, and is signed by the team the phone app uses', () => {
+  test('the app is for iPhone and iPad, has the id of the Mac app, and names one team to sign it', () => {
     assert.deepEqual(setting('PRODUCT_BUNDLE_IDENTIFIER'), [APP_ID, APP_ID]);
     assert.deepEqual(setting('TARGETED_DEVICE_FAMILY'), ['"1,2"', '"1,2"']);
     assert.deepEqual(setting('SDKROOT'), ['iphoneos', 'iphoneos']);
-    const team = JSON.parse(read('../packages/app/src-tauri/tauri.ios.conf.json')).bundle.iOS.developmentTeam;
-    assert.ok(setting('DEVELOPMENT_TEAM').every((t) => t === team));
-    assert.equal(setting('DEVELOPMENT_TEAM').length, 2);
+    // one team in both configurations, written as Apple writes a team id. Nothing is read from the retired app
+    const teams = setting('DEVELOPMENT_TEAM');
+    assert.equal(teams.length, 2);
+    assert.equal(new Set(teams).size, 1);
+    assert.match(teams[0], /^[A-Z0-9]{10}$/);
     // the Swift package asks for the same system or an older one
     const floor = Number(setting('IPHONEOS_DEPLOYMENT_TARGET')[0]);
     const asked = Number(/\.iOS\(\.v(\d+)\)/.exec(read('../swift/ThoughtKnotCore/Package.swift'))[1]);
