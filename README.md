@@ -12,8 +12,8 @@ a VS Code plugin and a JavaScript library come next.
 
 ## Mission
 
-**One place to plan and think with AI, whichever AI is doing the work.** This is where ThoughtKnot is heading. It is
-not built yet.
+**One place to plan and think with AI, whichever AI is doing the work.** This is where ThoughtKnot is heading. The
+first part is built: mission screens in the research app, with Claude. Other AIs come next.
 
 You talk to an AI to shape a plan or a mission. Then you work through the likely scenarios and the decisions together,
 in pieces small enough to manage.
