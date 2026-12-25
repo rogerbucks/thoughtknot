@@ -750,7 +750,7 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | SEC-13 | A test checked a web address by part of its text | done | #901; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
 | SEC-14 | A name in a graph could reach an object's prototype | done | #901; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
 | SEC-15 | Page code built from text without escaping | done | #901; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
-| SEC-16 | The desktop app's Linux build carries glib 0.18, with a known unsoundness | accepted | Roger, 22 Oct 2026 (decision card on PR #905): No code in the app's dependencies calls VariantStrIter. It is the Linux build only. No fixed glib works with Tauri yet. Undo when Tauri supports GTK 4. |
+| SEC-16 | The desktop app's Linux build carries glib 0.18, with a known unsoundness | done | #3085; kept out by `test/old-editors-gone.test.js` |
 | LEGAL-1 | The iPhone app names install ways Apple keeps for testers, not the public | done | #1057 |
 | LEGAL-2 | No privacy page the apps and the App Store can link to | done | #1062 |
 | LEGAL-4 | Notarising signs in with Roger's Apple Account, not a key of its own | done | #1054; kept out by `test/old-editors-gone.test.js` |
