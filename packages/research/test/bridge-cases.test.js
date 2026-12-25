@@ -29,6 +29,12 @@ const standIn = () => {
       while (later.length) later.shift()();
       return sent.splice(0);
     },
+    news(s) {
+      if (s.hear) window.__tkHear(s.hear);
+      else window.__tkRun(s.run.name, s.run.input);
+      while (later.length) later.shift()();
+      return sent.splice(0);
+    },
     handle(message) {
       window.__tkHost.post(message);
       while (later.length) later.shift()();
@@ -50,7 +56,15 @@ describe('the native store bridge, as the shared cases write it', () => {
     for (const c of file.cases) {
       const host = standIn();
       c.steps.forEach((s, i) => {
-        const got = (s.send ? host.handle(s.send) : s.answer ? host.answer(s.answer) : host.press(s.press)).map(byCode);
+        const did =
+          s.hear || s.run
+            ? host.news(s)
+            : s.send
+              ? host.handle(s.send)
+              : s.answer
+                ? host.answer(s.answer)
+                : host.press(s.press);
+        const got = did.map(byCode);
         try {
           assert.deepEqual(got, s.expect);
         } catch {
@@ -135,7 +149,7 @@ describe('the native store bridge, as the shared cases write it', () => {
     const names = file.cases.map((c) => c.name);
     assert.equal(new Set(names).size, names.length);
     const sends = file.cases.flatMap((c) => c.steps.filter((s) => s.send).map((s) => s.send));
-    const made = [...read('../native/store-bridge.js').matchAll(/(?:ask\(|op: )'(\w+)'/g)].map((m) => m[1]);
+    const made = [...read('../native/store-bridge.js').matchAll(/(?:ask\(\s*|op: )'(\w+)'/g)].map((m) => m[1]);
     assert.deepEqual([...new Set(made)].sort(), [
       'ask',
       'claude',
@@ -143,6 +157,7 @@ describe('the native store bridge, as the shared cases write it', () => {
       'get',
       'list',
       'set',
+      'tool',
       'unwatch',
       'update',
       'watch',
@@ -202,6 +217,7 @@ describe('the native store bridge, as the shared cases write it', () => {
         Promise,
         String,
         Array,
+        AbortController,
       });
       const answer = (more) => window.__tkNative.receive({ id: posted.at(-1).id, ok: true, ...more });
       return { window, posted, answer };
@@ -226,13 +242,63 @@ describe('the native store bridge, as the shared cases write it', () => {
       tier: 'quick',
       web: false,
       images: [],
+      live: true,
+      tools: [],
       v: 1,
     });
     answer({ text: 'Yes', truncated: false, tier: 'quick', sources: [] });
     assert.deepEqual(plain(await asked), { text: 'Yes', truncated: false, modelTierApplied: 'quick' });
     assert.deepEqual(heard, [{ text: 'Yes', delta: 'Yes' }]);
-    const before = posted.length;
-    await assert.rejects(sample('Hi', { tools: [{ name: 't' }] }), (e) => e.code === 'tools_unavailable');
-    assert.equal(posted.length, before);
+  });
+
+  // test_research_app_mac_claude_tools proves research_app_mac_claude_tools
+  test('the bridge script shows an answer as it is written, and runs a function of the page for Claude', async () => {
+    const posted = [];
+    const window = { __tkHost: { post: (m) => posted.push(m) } };
+    const world = { window, setTimeout, JSON, Object, Promise, String, Array, AbortController };
+    vm.runInNewContext(read('../native/store-bridge.js'), world);
+    const tell = (m) => window.__tkNative.receive(m);
+    const until = async (op, n = 1) => {
+      for (let turn = 0; posted.filter((m) => m.op === op).length < n; turn++) {
+        assert.ok(turn < 1000, 'the script never sent ' + op);
+        await new Promise((ok) => setImmediate(ok));
+      }
+      return plain(posted.filter((m) => m.op === op).at(-1));
+    };
+    const found = window.claude.use('sample');
+    tell({ id: posted.at(-1).id, ok: true, limits: {} });
+    const sample = await found;
+    const heard = [];
+    let signal;
+    const tools = [
+      { name: 'read', description: 'Reads', execute: (x, more) => ((signal = more.signal), { got: x.part }) },
+      { name: 'fail', description: 'Fails', execute: () => Promise.reject(new Error('Not there.')) },
+    ];
+    const asked = sample('Hi', { tools, onText: (t) => heard.push(plain(t)) });
+    asked.catch(() => {});
+    const m = await until('ask');
+    assert.equal(m.live, true);
+    assert.deepEqual(m.tools, [
+      { name: 'read', description: 'Reads' },
+      { name: 'fail', description: 'Fails' },
+    ]);
+    tell({ ask: m.id, text: 'Let' });
+    tell({ ask: m.id, text: 'Let me' });
+    tell({ ask: 999, text: 'Not mine' });
+    tell({ ask: m.id, run: 1, name: 'read', input: { part: 'all' } });
+    assert.deepEqual(await until('tool'), { op: 'tool', run: 1, result: '{"got":"all"}', v: 1 });
+    tell({ ask: m.id, run: 2, name: 'fail', input: {} });
+    assert.deepEqual(await until('tool', 2), { op: 'tool', run: 2, error: 'Not there.', v: 1 });
+    tell({ ask: m.id, run: 3, name: 'nowhere', input: {} });
+    assert.equal(typeof (await until('tool', 3)).error, 'string');
+    assert.equal(signal.aborted, false);
+    tell({ id: m.id, ok: true, text: 'Let me see.', truncated: false, tier: 'default', sources: [] });
+    assert.equal((await asked).text, 'Let me see.');
+    assert.equal(signal.aborted, true);
+    assert.deepEqual(heard, [
+      { text: 'Let', delta: 'Let' },
+      { text: 'Let me', delta: ' me' },
+      { text: 'Let me see.', delta: ' see.' },
+    ]);
   });
 });

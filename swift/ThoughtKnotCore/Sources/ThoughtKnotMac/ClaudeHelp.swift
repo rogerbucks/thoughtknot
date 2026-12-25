@@ -49,7 +49,17 @@
 
         private func send(_ call: ClaudeCall) {
             let bridge = self.bridge
-            program.ask(call.ask) { [weak self] answer in
+            program.ask(call.ask) { news in
+                // one after another, in the order they came
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        switch news {
+                        case .text(let text): bridge.hear(call, text)
+                        case .run(let tool, let done): bridge.run(call, tool, done: done)
+                        }
+                    }
+                }
+            } done: { [weak self] answer in
                 Task { @MainActor in
                     bridge.answer(call, answer)
                     if case .success(let a) = answer, let until = a.pastPlanUntil { self?.pastPlanUntil = until }

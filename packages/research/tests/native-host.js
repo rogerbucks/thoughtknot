@@ -126,10 +126,21 @@
         sources: a.sources || [],
       });
   };
+  /** News of the oldest request, as the app brings it: the answer so far, or a function of the page to run. */
+  window.__tkHear = function (text) {
+    if (claude[0]) back({ ask: claude[0].id, text: text });
+  };
+  var runs = 0;
+  window.__tkRun = function (name, input) {
+    if (claude[0]) back({ ask: claude[0].id, run: ++runs, name: name, input: input });
+  };
+  /** What the page's functions gave. */
+  window.__tkRan = [];
   var TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
     LIMITS = {
       maxPromptBytes: 262144,
       images: { maxCount: 8, maxInputBytes: 5000000, mediaTypes: TYPES },
+      tools: { maxCount: 40 },
       webSearch: { maxSearches: 10 },
       modelTiers: ['quick', 'default', 'complex'],
     };
@@ -144,6 +155,12 @@
       return 'invalid_request';
     if (turns.map((t) => t.content).join('').length > LIMITS.maxPromptBytes) return 'prompt_too_large';
     if (m.tier && LIMITS.modelTiers.indexOf(m.tier) < 0) return 'invalid_request';
+    var tools = m.tools || [],
+      names = tools.map((t) => t && t.name);
+    var named = tools.every(function (t, i) {
+      return t && /^[\w-]{1,100}$/.test(t.name) && typeof t.description === 'string' && names.indexOf(t.name) === i;
+    });
+    if (!named || tools.length > LIMITS.tools.maxCount || (tools.length && m.web)) return 'invalid_request';
     var fits = images.every(function (i) {
       return i && TYPES.indexOf(i.type) >= 0 && typeof i.data === 'string' && /^[A-Za-z0-9+/]+=*$/.test(i.data);
     });
@@ -174,6 +191,8 @@
       if (m.v !== 1) return no('invalid_argument', 'unknown version');
       if (m.op === 'whoami') return ok({ person: me });
       if (m.op === 'unwatch') return void delete watches[m.watch];
+      if (m.op === 'claude') claude.length = 0;
+      if (m.op === 'tool') return void window.__tkRan.push(m);
       if (m.op === 'claude') return ok({ limits: window.__tkNoClaude ? null : LIMITS });
       if (m.op === 'ask') {
         var why = badAsk(m);

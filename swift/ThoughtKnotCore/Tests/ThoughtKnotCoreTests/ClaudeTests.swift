@@ -2,6 +2,7 @@
 // Claude plan. A small script stands in for the program. No test here reaches Claude.
 // Spec section 81: test_research_app_mac_claude proves research_app_mac_claude.
 // test_research_app_mac_claude_plan proves research_app_mac_claude_plan.
+// test_research_app_mac_claude_tools proves research_app_mac_claude_tools.
 import Foundation
 import ThoughtKnotClaude
 import ThoughtKnotCore
@@ -139,6 +140,76 @@ final class ClaudeTests: XCTestCase {
             try answer(#""status":"allowed_warning","overageEnabled":true,"overageInUse":false"#).pastPlanUntil)
     }
 
+    private func tool(_ name: String) -> Value {
+        .object(["name": .string(name), "description": .string("Made up")])
+    }
+
+    func testClaudeIsOfferedTheFunctionsOfThePageAndNoOthers() throws {
+        let ask = try request("Look", ["tools": .array([tool("get_board")])])
+        XCTAssertEqual(ask.arguments[try XCTUnwrap(ask.arguments.firstIndex(of: "--tools")) + 1], "")
+        XCTAssertEqual(ask.arguments[try XCTUnwrap(ask.arguments.firstIndex(of: "--allowedTools")) + 1], "mcp__page__*")
+        XCTAssertFalse(try request("Look").arguments.contains("--mcp-config"))
+        let talk = ClaudeTalk(ask)
+        func says(_ method: String, _ params: String = "{}") -> [ClaudeTalk.Step] {
+            let m = #"{"jsonrpc":"2.0","id":2,"method":"\#(method)","params":\#(params)}"#
+            let row =
+                #"{"type":"control_request","request_id":"r","request":{"subtype":"mcp_message","message":\#(m)}}"#
+            return talk.read(Data(row.utf8))
+        }
+        guard case .write(let list)? = says("tools/list").first else { return XCTFail("no list") }
+        XCTAssertTrue(String(decoding: list, as: UTF8.self).contains("get_board"))
+        guard case .call(let call)? = says("tools/call", #"{"name":"get_board","arguments":{"a":1}}"#).first
+        else { return XCTFail("no call") }
+        XCTAssertEqual(call.input, .object(["a": .number(1)]))
+        // a function that was not offered is never run
+        guard case .write? = says("tools/call", #"{"name":"Bash","arguments":{}}"#).first else { return XCTFail("ran") }
+        // nor is anything else the program may ask of the app that started it
+        let other = #"{"type":"control_request","request_id":"p","request":{"subtype":"can_use_tool"}}"#
+        guard case .write(let no)? = talk.read(Data(other.utf8)).first else { return XCTFail("no answer") }
+        XCTAssertTrue(String(decoding: no, as: UTF8.self).contains(#""error""#))
+        let much = claudeToolResult(call, .success(String(repeating: "a", count: ClaudeLimits.toolBytes + 1)))
+        XCTAssertLessThan(much.count, 1000)
+        XCTAssertTrue(String(decoding: much, as: UTF8.self).contains(#""isError":true"#))
+    }
+
+    func testAnAnswerIsHeardAsItIsWrittenAcrossRounds() throws {
+        let talk = ClaudeTalk(try request("Look", ["tools": .array([tool("t")]), "live": .bool(true)]))
+        func hear(_ event: String) -> [ClaudeTalk.Step] {
+            talk.read(Data(#"{"type":"stream_event","event":\#(event)}"#.utf8))
+        }
+        func words(_ text: String) -> String {
+            #"{"type":"content_block_delta","delta":{"type":"text_delta","text":"\#(text)"}}"#
+        }
+        XCTAssertEqual(hear(#"{"type":"message_start"}"#), [])
+        XCTAssertEqual(hear(words("Let me")), [.text("Let me")])
+        XCTAssertEqual(hear(words(" look.")), [.text("Let me look.")])
+        XCTAssertEqual(hear(#"{"type":"message_start"}"#), [])
+        XCTAssertEqual(hear(words("Done.")), [.text("Let me look.\n\nDone.")])
+        let end = #"{"type":"result","subtype":"success","is_error":false,"result":"Done."}"#
+        XCTAssertEqual(talk.read(Data(end.utf8)), [.ended])
+        XCTAssertEqual(try talk.answer.get().text, "Let me look.\n\nDone.")
+    }
+
+    func testAPageThatIsGoneEndsTheFunctionsItWasRunning() throws {
+        let host = BridgeHost(personId: "n1", personName: "Sample Person", store: MemoryStore())
+        var token = 0
+        host.claude.onAsk = { token = $0.token }
+        let turn: Value = .object(["role": .string("user"), "content": .string("Hi")])
+        func send(_ m: Record) { _ = host.handle(.object(m.merging(["v": .number(1)]) { $1 })) }
+        let ask: Record = ["id": .number(1), "op": .string("ask"), "turns": .array([turn])]
+        var got: [Result<String, ClaudeRefusal>] = []
+        send(ask)
+        XCTAssertEqual(host.claude.run(token, "t", .null) { got.append($0) }.count, 1)
+        send(["op": .string("tool"), "run": .number(1), "result": .string("One")])
+        send(["op": .string("tool"), "run": .number(1), "result": .string("Twice")])
+        XCTAssertEqual(got.map { try? $0.get() }, ["One"])
+        _ = host.claude.run(token, "t", .null) { got.append($0) }
+        send(["id": .number(2), "op": .string("claude")])
+        XCTAssertEqual(host.claude.run(token, "t", .null) { got.append($0) }, [])
+        XCTAssertEqual(
+            got.dropFirst().map { r in if case .failure(let e) = r { e.code } else { "" } }, ["cancelled", "cancelled"])
+    }
+
     func testAnAppWithNobodyToAskSaysSoAndARequestIsAnsweredOnce() throws {
         let host = BridgeHost(personId: "n1", personName: "Sample Person", store: MemoryStore())
         func message(_ op: String) -> Value {
@@ -152,8 +223,8 @@ final class ClaudeTests: XCTestCase {
         host.claude.onAsk = { calls.append($0) }
         XCTAssertEqual(host.handle(message("ask")), [])
         let token = try XCTUnwrap(calls.first).token
-        XCTAssertEqual(host.claude.answer(json: token, .success(ClaudeAnswer(text: "Yes"))).count, 1)
-        XCTAssertEqual(host.claude.answer(json: token, .success(ClaudeAnswer(text: "Again"))), [])
+        XCTAssertEqual(host.claude.answer(token, .success(ClaudeAnswer(text: "Yes"))).count, 1)
+        XCTAssertEqual(host.claude.answer(token, .success(ClaudeAnswer(text: "Again"))), [])
     }
 }
 
@@ -250,6 +321,32 @@ final class ClaudeTests: XCTestCase {
             XCTAssertNotNil(try ask(claude, "One").get().pastPlanUntil)
             XCTAssertEqual(code(try ask(claude, "Two")), "usage_limit")
             XCTAssertEqual(try String(contentsOfFile: sent, encoding: .utf8), "x\n")
+        }
+
+        func testAFunctionOfThePageRunsWhileTheProgramWaits() throws {
+            let call =
+                #"{"type":"control_request","request_id":"r","request":{"subtype":"mcp_message","message":"#
+                + #"{"id":2,"method":"tools/call","params":{"name":"t","arguments":{}}}}}"#
+            let program = try standIn(
+                status: plan,
+                """
+                read request
+                echo '\(call)'
+                read result
+                case "$result" in *"One note"*) echo '\(answered)';; esac
+                cat > /dev/null
+                """)
+            let turn: Value = .object(["role": .string("user"), "content": .string("Hi")])
+            let tool: Value = .object(["name": .string("t"), "description": .string("Made up")])
+            let ask = try ClaudeAsk(message: ["turns": .array([turn]), "tools": .array([tool])])
+            let done = expectation(description: "an answer")
+            ClaudeCode(home: home.path, places: [program], limit: 60).ask(ask) { news in
+                if case .run(let call, let give) = news, call.name == "t" { give(.success("One note")) }
+            } done: { answer in
+                XCTAssertEqual(try? answer.get().text, "Made up")
+                done.fulfill()
+            }
+            wait(for: [done], timeout: 90)
         }
 
         func testAMissingProgramAnEarlyEndAndALongWaitAreErrors() throws {
