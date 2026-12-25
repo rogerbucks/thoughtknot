@@ -207,7 +207,8 @@ function miAskFor(kind, steer, d) {
     kind: kind,
     steer: steer,
     sc: miSc(at.m, d ? d.sc : MI.sc),
-    q: kind === 'choices' || kind === 'facts' ? q : null,
+    q: ['choices', 'facts', 'challenge'].indexOf(kind) >= 0 ? q : null,
+    of: kind === 'challenge' ? (d ? d.of : miClaim(q)) : '',
     part:
       kind === 'questions'
         ? at.m.parts.find(function (p) {

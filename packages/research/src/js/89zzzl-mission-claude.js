@@ -36,7 +36,7 @@ var MI_JOBS = {
     'words","title":"the page","url":"https://..."}]}\n',
 };
 
-/* other kinds of draft: {kind: {one, rows(m, job, data, got), take(m, d, ticked rows)}} */
+/* other kinds of draft: {kind: {one, none, say(job, data), rows(m, job, data, got), take(m, d, ticked rows), then}} */
 var MI_MORE = {};
 
 /* ---------- what Claude is given ---------- */
@@ -200,6 +200,7 @@ function miBrief(m, got, job) {
     }),
     part: job.part ? job.part.name : '',
     question: job.q ? { text: job.q.text, why: job.q.why, choices: job.q.opts, known: job.q.known } : '',
+    answer: job.of || '',
     notes: got.notes,
     attached: got.attached,
     asked: job.steer || '',
@@ -228,7 +229,7 @@ function miSuggest(m, job) {
         var d = miDraft(m, job, r.data, r.res, got);
         if (!d.n)
           throw new Error(
-            (web && d.say) || (web ? 'No page confirms anything about this.' : 'Claude had nothing to add.'),
+            (web && d.say) || (web ? 'No page confirms anything about this.' : (MI_MORE[job.kind] || {}).none || 'Claude had nothing to add.'),
           );
         MI.draft = d;
         MI.wait = '';
@@ -315,7 +316,9 @@ function miDraft(m, job, data, res, got) {
       part: job.part && job.part.id,
       q: job.q && job.q.id,
       sc: job.sc && job.sc.id,
-      say: trunc(str(d.say), 400),
+      of: job.of,
+      who: MI_WHO,
+      say: trunc(MI_MORE[job.kind] && MI_MORE[job.kind].say ? MI_MORE[job.kind].say(job, d) : str(d.say), 400),
     };
   miQs(m).forEach(function (q) {
     have(q.text);

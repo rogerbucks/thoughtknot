@@ -44,6 +44,15 @@ do the same, and so do two fingers on a touch screen. On a wide screen the whole
 - Claude is given the mission, its answers, and up to 12 notes of the workspace that share words with it. A web search is
   given the mission's name and the question alone: no goal, notes, attachments or known facts.
 
+## A challenge
+
+- An AI can argue against an answer, or against a suggested choice. It gives up to four points, the strongest first, with
+  what would settle each. It can name another of the choices that it would pick.
+- The points are a draft, as every suggestion. Those the person keeps stand behind the question as "What speaks against it".
+  Each says who made it and that it is not checked.
+- **Must: a challenge never changes the answer.** After another answer the points stay, and say which one they are about.
+- When nothing strong speaks against the answer, it says so.
+
 ## What Claude may read
 
 - Private content is a note from Obsidian that is not cleared ([19](19-obsidian-sync.md)), and what is attached to a
@@ -112,6 +121,7 @@ opens it at that question, from any workspace. The device remembers the place in
   or `own`.
 - A question has `mission`, `part`, `at` (its order), `text`, `why`, `known` (a list of lines) and `opts`, a list of
   {id, name, says, good, risk}. `state` is open, parked or answered. `pick` is the choice, or `own` the person's words.
+  `against` is a list of points {of, text, why, who}, where `of` is the answer they are about.
   `sug` names the suggested choice, with `who` suggested it, how sure (`sure`) and the reason (`from`).
 - Each question is a record of its own, so two devices can answer different questions at the same time.
 - A note of a mission has `mq`, the question, and `mqr`: ask, choice (with the choice in `mqo`) or answer.
