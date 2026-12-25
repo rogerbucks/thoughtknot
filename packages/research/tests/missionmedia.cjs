@@ -1,6 +1,6 @@
 // spec/65 Pictures, drawings and typed pieces on a mission's question, its choices and an answer.
 const OUT = require('./pw.cjs').out;
-const { chromium, loaded, settle } = require('./pw.cjs');
+const { chromium, loaded, read, settle } = require('./pw.cjs');
 const fs = require('fs');
 (async () => {
   fs.writeFileSync(
@@ -135,8 +135,12 @@ const fs = require('fs');
   await settle(p);
   say('opens', await p.textContent('#tkNoteTitle'));
   await p.keyboard.type('Above the door');
-  await p.waitForSelector('#tkNote svg.tk-sk');
-  const box = await p.locator('#tkNote svg.tk-sk').boundingBox();
+  // the first words save the note, which draws its sketch again
+  await settle(p);
+  const box = await read(p, '#tkNote svg.tk-sk', (e) => {
+    const r = e.getBoundingClientRect();
+    return { x: r.x, y: r.y };
+  });
   await p.mouse.move(box.x + 40, box.y + 40);
   await p.mouse.down();
   await p.mouse.move(box.x + 160, box.y + 60, { steps: 5 });
