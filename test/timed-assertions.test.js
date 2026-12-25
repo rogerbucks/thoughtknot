@@ -19,7 +19,7 @@ describe('the repository', () => {
   test('no test asserts elapsed time', () => {
     const files = testFiles();
     assert.ok(files.length > 100, `the control: ${files.length} test files read`);
-    assert.ok(files.includes('packages/obsidian/test/host/load-plugin.js'), 'test support is read too');
+    assert.ok(files.includes('packages/core/test/host/fake-dom.js'), 'test support is read too');
     const found = findTimedAssertions(Object.fromEntries(files.map((f) => [f, read(f)])));
     assert.deepEqual(found, [], found.map((f) => `${f.file}:${f.line} ${f.text}`).join('\n'));
   });

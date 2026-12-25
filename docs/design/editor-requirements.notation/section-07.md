@@ -9,21 +9,13 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 23 rules and 7 tests, with 48 links. A test shared by two sections is listed
+This section holds 20 rules and 6 tests, with 42 links. A test shared by two sections is listed
 in the first.
 
 ```text
 // graph: spec · format 2
 // Things is the knowledge graph: the things and the links between them.
 section 7 is a Section with num: "7", title: Views and paths
-
-many views one data is a Requirement with section: "7", slice: 3, level: must, rule: "Several views of the same graph must be able to be shown, in one note or in several, each drawn from the one data set and none copying it."
-many views one data -> section 7 : part of
-many views one data -> test views many : proved by
-
-view of another note is a Requirement with section: "7", slice: 3, level: should, rule: "A view in one note should be able to draw a graph whose data is written in another note, read where it is written and never copied; the drawing must say which note the data comes from, and open it on tap."
-view of another note -> section 7 : part of
-view of another note -> test views many : proved by
 
 links show flow is a Requirement with section: "7", slice: 3, level: should, rule: "A link should be able to show flow by moving: dashes running along its arrow, or a dot travelling a walked path."
 links show flow -> section 7 : part of
@@ -107,16 +99,11 @@ path no steps -> section 7 : part of
 path no steps -> test paths : proved by
 path no steps -> test edge cases : proved by
 
-steps numbered is a Requirement with section: "7", slice: 2, level: should, rule: "While a path is recorded, each tapped step should show its number."
-steps numbered -> section 7 : part of
-steps numbered -> test device : proved by
-
 // the tests that prove them
 test edge cases is a Test with proves: "empty, broken and oversized inputs each give a stated result, never a blank or a crash", file: packages/core/test/edge-cases.test.js, where: repo, status: written
 test display is a Test with proves: "properties shown inline and styled paths keep the locked sizes, contrast and legend", file: packages/core/test/display.test.js, where: repo, status: written
 test paths is a Test with proves: "a recorded path is a Path node with ordered STEP edges, and plays in order", file: packages/core/test/paths.test.js, where: repo, status: written
-test link flow is a Test with proves: "moving dashes and a travelling dot are set only in the style graph, off by default, still under reduced motion, and always carry words or an icon", file: "packages/core/test/link-flow.test.js, packages/core/test/link-flow-parity.test.js, packages/obsidian/test/flow-marks.test.js, python/graph_spec/tests/test_graph_svg_flow.py, python/graph_spec/tests/flow_cases.json", where: repo, status: written
-test path play is a Test with proves: "Play steps through a walked path on its own at the set pace, pauses and stops at any step, exports as an animated SVG, and refuses an export too large for the device before it starts", file: "packages/obsidian/test/path-play.test.js, packages/core/test/path-play.test.js, packages/core/test/path-animation.test.js", where: repo, status: written
-test views many is a Test with proves: "several views draw from one data set without copying it, and a view can draw another note's graph, naming and opening that note", file: packages/obsidian/test/views-many.test.js, where: repo, status: written
+test link flow is a Test with proves: "moving dashes and a travelling dot are set only in the style graph, off by default, still under reduced motion, and always carry words or an icon", file: "packages/core/test/link-flow.test.js, packages/core/test/link-flow-parity.test.js, python/graph_spec/tests/test_graph_svg_flow.py, python/graph_spec/tests/flow_cases.json", where: repo, status: written
+test path play is a Test with proves: "Play steps through a walked path on its own at the set pace, pauses and stops at any step, exports as an animated SVG, and refuses an export too large for the device before it starts", file: "packages/core/test/path-play.test.js, packages/core/test/path-animation.test.js", where: repo, status: written
 test views across is a Test with proves: "several views draw from one data set without copying it, a view can draw another note’s graph in place saying where it comes from, and a view saved as shown reopens the same", file: packages/core/test/views-across.test.js, where: repo, status: written
 ```

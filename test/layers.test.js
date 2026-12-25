@@ -1,8 +1,8 @@
 // Each layer imports only the layers below it (editor spec §43, layers_checked). The layers come from
-// requirements/architecture.gql: the graph format library, the core, the display layer, then the plug-ins and the apps.
+// requirements/architecture.gql: the graph format library, the core, then the plug-ins and the apps.
 // scripts/layers.mjs reads every import of the shipped code and names each one that crosses a layer the wrong way. A
 // package is used by its name, never reached into by a relative path (risk ARCH-3). So a host keeps to what the core
-// exports: `@thoughtknot/core`, its `display/*` and its `hosts/*`.
+// exports: `@thoughtknot/core` and its `hosts/*`.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,28 +20,28 @@ describe('each layer imports only the layers below it', () => {
     assert.deepEqual(layerProblems(repoFiles(), read, ARCHITECTURE), []);
   });
 
-  test('the core importing the display layer is reported, and the display layer importing the core is not', () => {
+  test('the graph format library importing the core is reported, and the core importing the library is not', () => {
     const files = {
-      'packages/core/src/a.ts': "import { b } from './display/b.ts';",
-      'packages/core/src/display/b.ts': "import { c } from '../c.ts';",
-      'packages/core/src/c.ts': 'export const c = 1;',
+      'packages/graph-spec/src/a.js': "import { b } from '../../core/src/b.ts';",
+      'packages/core/src/b.ts': "import { c } from '../../graph-spec/src/c.js';",
+      'packages/graph-spec/src/c.js': 'export const c = 1;',
     };
-    assert.deepEqual(problemsOf(files), ['packages/core/src/a.ts → packages/core/src/display/b.ts']);
+    assert.deepEqual(problemsOf(files), ['packages/graph-spec/src/a.js → packages/core/src/b.ts']);
   });
 
   test('the graph format library importing an app is reported, through a package name too', () => {
     const files = {
-      'packages/obsidian/package.json': '{"name": "@thoughtknot/obsidian", "exports": {".": "./src/main.ts"}}',
-      'packages/obsidian/src/main.ts': 'export const m = 1;',
-      'packages/graph-spec/src/x.js': "const m = import('@thoughtknot/obsidian');",
+      'packages/research/package.json': '{"name": "@thoughtknot/research", "exports": {".": "./src/main.ts"}}',
+      'packages/research/src/main.ts': 'export const m = 1;',
+      'packages/graph-spec/src/x.js': "const m = import('@thoughtknot/research');",
     };
-    assert.deepEqual(problemsOf(files), ['packages/graph-spec/src/x.js → packages/obsidian/src/main.ts']);
+    assert.deepEqual(problemsOf(files), ['packages/graph-spec/src/x.js → packages/research/src/main.ts']);
   });
 
   test('tests and their support are left out: they may reach any layer', () => {
     const files = {
-      'packages/core/test/a.test.js': "import { b } from '../src/display/b.ts';",
-      'packages/core/src/display/b.ts': 'export const b = 1;',
+      'packages/core/test/a.test.js': "import { b } from '../../research/src/b.ts';",
+      'packages/research/src/b.ts': 'export const b = 1;',
     };
     assert.deepEqual(problemsOf(files), []);
   });
@@ -76,7 +76,7 @@ describe('a package is used by its name, never reached into', () => {
   test('the package name, a path inside the same package, tests and build scripts are not', () => {
     const files = {
       'packages/vscode/src/a.ts':
-        "import { t } from '@thoughtknot/core';\nimport { h } from '@thoughtknot/core/display/host';",
+        "import { t } from '@thoughtknot/core';\nimport { h } from '@thoughtknot/core/hosts/refusal-words';",
       'packages/claude-code/page/b.ts': "import { s } from '../server/start-server.ts';",
       'packages/vscode/test/c.test.js': "import { t } from '../../core/src/words.ts';",
       'packages/vscode/esbuild.config.mjs': "import page from '../claude-code/esbuild.page.mjs';",

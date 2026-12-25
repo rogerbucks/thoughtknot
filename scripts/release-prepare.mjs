@@ -3,8 +3,7 @@
 // version into every file that carries it, so none is missed:
 // - manifest.json, and a new line in versions.json with the manifest's minimum Obsidian version;
 // - every package.json of the workspace, and the version each package asks for of its siblings;
-// - the desktop and phone app's Rust crates and tauri.conf.json, with the crates' lockfile entries;
-// - the Claude Code mod's plugin.json and the Python library's pyproject.toml;
+// - the Python library's pyproject.toml;
 // - both lockfiles, edited in place, so no package is fetched.
 // It checks the version first and writes nothing if it is refused.
 //
@@ -25,28 +24,11 @@ const packageFiles = (root) => [
     .sort(),
 ];
 const PACKAGES = packageFiles(ROOT);
-const TAURI = 'packages/app/src-tauri';
-const CARGO = [`${TAURI}/Cargo.toml`, `${TAURI}/keeper/Cargo.toml`];
-const TAURI_CONF = `${TAURI}/tauri.conf.json`;
-const CARGO_LOCK = `${TAURI}/Cargo.lock`;
-const CRATES = ['thoughtknot-app', 'tauri-plugin-keeper'];
-const MOD = 'packages/claude-code/mod/.claude-plugin/plugin.json';
 const PYPROJECT = 'python/graph_spec/pyproject.toml';
 const UV_LOCK = 'python/graph_spec/uv.lock';
 
 /** Every file the bump writes, relative to the repository. */
-export const VERSION_FILES = [
-  'manifest.json',
-  'versions.json',
-  ...PACKAGES,
-  MOD,
-  PYPROJECT,
-  'package-lock.json',
-  UV_LOCK,
-  ...CARGO,
-  TAURI_CONF,
-  CARGO_LOCK,
-];
+export const VERSION_FILES = ['manifest.json', 'versions.json', ...PACKAGES, PYPROJECT, 'package-lock.json', UV_LOCK];
 
 /** Whether release version a comes after b. */
 function after(a, b) {
@@ -91,7 +73,6 @@ export function prepare(root, version) {
     siblings(pkg, version);
     out.set(f, asJSON(pkg));
   }
-  out.set(MOD, asJSON({ ...JSON.parse(read(MOD)), version }));
   const lock = JSON.parse(read('package-lock.json'));
   lock.version = version;
   for (const f of packageFiles(root)) {
@@ -103,22 +84,6 @@ export function prepare(root, version) {
   out.set('package-lock.json', asJSON(lock));
   out.set(PYPROJECT, replaceOnce(PYPROJECT, read(PYPROJECT), /^version = "[^"]*"$/m, `version = "${version}"`));
   out.set(UV_LOCK, replaceOnce(UV_LOCK, read(UV_LOCK), /(\nname = "graph-spec"\nversion = )"[^"]*"/, `$1"${version}"`));
-  for (const f of CARGO) {
-    let body = replaceOnce(f, read(f), /^version = "[^"]*"$/m, `version = "${version}"`);
-    // the app asks for the keeper crate at exactly its own version
-    if (f === CARGO[0]) body = replaceOnce(f, body, /(tauri-plugin-keeper = \{ version = )"=[^"]*"/, `$1"=${version}"`);
-    out.set(f, body);
-  }
-  out.set(TAURI_CONF, replaceOnce(TAURI_CONF, read(TAURI_CONF), /^(  "version": )"[^"]*"/m, `$1"${version}"`));
-  let cargoLock = read(CARGO_LOCK);
-  for (const name of CRATES)
-    cargoLock = replaceOnce(
-      CARGO_LOCK,
-      cargoLock,
-      new RegExp(`(\\nname = "${name}"\\nversion = )"[^"]*"`),
-      `$1"${version}"`,
-    );
-  out.set(CARGO_LOCK, cargoLock);
   for (const [f, body] of out) writeFileSync(join(root, f), body);
 }
 

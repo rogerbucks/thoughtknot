@@ -187,7 +187,7 @@ export type HostAbility = (typeof HOST_ABILITIES)[number];
 
 /**
  * What each ability is: a brief notice, the plug-in's own settings and secrets, and the host's notes. They are the
- * host's own (display/host.ts, `Host`), which the core does not import, so the shapes are said again here.
+ * host's own, which the core does not import, so the shapes are said again here.
  */
 export interface HostAbilities {
   notice: (message: string) => void;

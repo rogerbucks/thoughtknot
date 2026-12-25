@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 15 rules and 15 tests, with 30 links. A test shared by two sections is listed
+This section holds 12 rules and 12 tests, with 24 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -53,25 +53,13 @@ profiles at display is a Requirement with section: "39", slice: 8, level: must, 
 profiles at display -> section 39 : part of
 profiles at display -> test profiles at display : proved by
 
-profile settings is a Requirement with section: "39", slice: 8, level: must, rule: "A profile must set density, chunk size, visual cues, reminders and pacing."
-profile settings -> section 39 : part of
-profile settings -> test profile settings : proved by
-
 reminders sent elsewhere is a Requirement with section: "39", slice: 8, level: must, rule: "Reminders must be derived from the graph and styled by the profile but sent by an outside tool, and the engine must never send them."
 reminders sent elsewhere -> section 39 : part of
 reminders sent elsewhere -> test reminders sent elsewhere : proved by
 
-pacing automatic is a Requirement with section: "39", slice: 8, level: must, rule: "Pacing must be detected from signals in the session only, each with a visible reason, applied at once with a visible indicator and a one-tap override, overrides must feed back into detection, and a change to the profile itself must still need approval."
-pacing automatic -> section 39 : part of
-pacing automatic -> test pacing automatic : proved by
-
 profiles private is a Requirement with section: "39", slice: 8, level: must, rule: "Profiles must be private nodes in the personal layer, readable only by the owner through engine-mediated surfaces, and a corporate view must never see them, only their effect on what is shown."
 profiles private -> section 39 : part of
 profiles private -> test profiles private : proved by
-
-adapted for viewer is a Requirement with section: "39", slice: 8, level: must, rule: "A profile must adapt a shared view for its viewer only, without changing the content, a label must say the view is adapted with the original one tap away, and a one-tap show-as-shared switch must last for the session, reset itself and never be saved."
-adapted for viewer -> section 39 : part of
-adapted for viewer -> test adapted for viewer : proved by
 
 learning review lens is a Requirement with section: "39", slice: 8, level: must, rule: "A private review lens must show what has been learned, with one-tap rollback and clear-all."
 learning review lens -> section 39 : part of
@@ -87,10 +75,7 @@ test role grant rules is a Test with proves: "a role with no rules grants nothin
 test permission preview is a Test with proves: a new rule shows its affected things in the preview and applies only after the owner confirms, file: packages/core/test/permissions-preview.test.js, where: repo, status: written
 test contested grants paused is a Test with proves: "conflicting joins on a grant to another person stop access and the dispute lens lists it, while the owner's access is unaffected", file: packages/core/test/permissions-contested.test.js, where: repo, status: written
 test profiles at display is a Test with proves: a learned preference arrives as a suggestion and applies only once approved, file: packages/core/test/profiles-display.test.js, where: repo, status: written
-test profile settings is a Test with proves: changing each profile setting changes the display accordingly, file: packages/obsidian/test/profile-settings.test.js, where: repo, status: written
 test reminders sent elsewhere is a Test with proves: a due reminder is exposed by the engine and sent only by an outside tool, file: packages/core/test/reminders.test.js, where: repo, status: written
-test pacing automatic is a Test with proves: "a pacing change shows its indicator and reason, one tap overrides it, and the profile itself changes only on approval", file: packages/obsidian/test/pacing.test.js, where: repo, status: written
 test profiles private is a Test with proves: profile nodes cannot be queried from a corporate view, file: packages/core/test/profiles-private.test.js, where: repo, status: written
-test adapted for viewer is a Test with proves: "two viewers see the same facts, the label shows, and show-as-shared resets next session", file: packages/obsidian/test/adapted-view.test.js, where: repo, status: written
 test learning review lens is a Test with proves: clear-all removes every learned item and rollback removes one, file: packages/core/test/learning-review.test.js, where: repo, status: written
 ```

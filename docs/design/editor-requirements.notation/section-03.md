@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 39 rules and 22 tests, with 96 links. A test shared by two sections is listed
+This section holds 32 rules and 16 tests, with 72 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -21,42 +21,20 @@ drawn where written is a Requirement with section: "3", slice: 1, level: must, r
 drawn where written -> section 3 : part of
 drawn where written -> test device : proved by
 drawn where written -> test drawing : proved by
-drawn where written -> test view : proved by
-
-drawing bar is a Requirement with section: "3", slice: 1, level: must, rule: "The drawing must carry a problems badge, Fit, Full-screen and Edit."
-drawing bar -> section 3 : part of
-drawing bar -> test device : proved by
-drawing bar -> test view : proved by
-
-bar and details belong is a Requirement with section: "3", slice: 1, level: must, rule: "The bar and the details shown on a tap must each be seen at a glance to belong to their own drawing, in light and dark themes and with several drawings in one note."
-bar and details belong -> section 3 : part of
-bar and details belong -> test device : proved by
-bar and details belong -> test bar belongs : proved by
-
-bar kept short is a Requirement with section: "3", slice: 2, level: should, rule: "The bar should show only the buttons used most, with the rest in one More list that names each, so it stays one short row. The problems count should sit at its far end and draw the eye only for an error (UX review F5 and F10, 25 Oct 2026)."
-bar kept short -> section 3 : part of
-bar kept short -> test bar kept short : proved by
-
-bar one row phone is a Requirement with section: "3", slice: 10, level: should, rule: "On a phone, Fit should wait in the More list with the rest, so the bar stays one row. Pinching fits the drawing there too."
-bar one row phone -> section 3 : part of
-bar one row phone -> test bar one row phone : proved by
 
 tap link for details is a Requirement with section: "3", slice: 1, level: must, rule: "Tapping a link must show its reading, the things at either end, its properties, and any problem on it."
 tap link for details -> section 3 : part of
-tap link for details -> test view : proved by
 tap link for details -> test render : proved by
 
 tap for details is a Requirement with section: "3", slice: 1, level: must, rule: "Tapping a box must show its text, its kind, its links in and out, and any problem on it."
 tap for details -> section 3 : part of
 tap for details -> test device : proved by
 tap for details -> test render : proved by
-tap for details -> test view : proved by
 
 draws despite problems is a Requirement with section: "3", slice: 1, level: must, rule: "A graph with problems must still be drawn: what can be read is drawn, and the rest is listed behind the badge."
 draws despite problems -> section 3 : part of
 draws despite problems -> test abuse : proved by
 draws despite problems -> test drawing : proved by
-draws despite problems -> test view : proved by
 
 drawn in part is a Requirement with section: "3", slice: 1, level: must, rule: "A block that cannot be read must be drawn in part, what of it can be read, by the plugin and the vault Python alike, byte for byte; checking and loading stay all or nothing."
 drawn in part -> section 3 : part of
@@ -106,11 +84,6 @@ zoom limits is a Requirement with section: "3", slice: 1, level: must, rule: "Zo
 zoom limits -> section 3 : part of
 zoom limits -> test zoom : proved by
 
-one zoom is a Requirement with section: "3", slice: 1, level: must, rule: "The editor must replace the Mermaid Zoom plugin for graph drawings, so a drawing never has two sets of zoom controls."
-one zoom -> section 3 : part of
-one zoom -> test device : proved by
-one zoom -> test view : proved by
-
 note height capped is a Requirement with section: "3", slice: 4, level: must, rule: "In a note, a drawing must never be taller than the share of the window its setting allows: a taller one is fitted inside it, so its details and the rest of the note stay in reach; full screen and the pane keep their own size."
 note height capped -> section 3 : part of
 note height capped -> test viewport size : proved by
@@ -146,15 +119,6 @@ no guess between equals -> test estimates : proved by
 estimate explains is a Requirement with section: "3", slice: 1, level: must, rule: "Tapping an estimated link must explain it in a sentence: what was written, what it was taken to mean, and the fix."
 estimate explains -> section 3 : part of
 estimate explains -> test estimates : proved by
-estimate explains -> test view : proved by
-
-reading view read only is a Requirement with section: "3", slice: 1, level: must, rule: "In Reading view, the bar must carry a Source switch in place of Edit, showing the block text read-only and coloured instead of the drawing, and back; nothing in Reading view may edit the graph text of the block. Only the note's metadata may be written there (reading_view_metadata)."
-reading view read only -> section 3 : part of
-reading view read only -> test inline : proved by
-
-reading view whole note is a Requirement with section: "3", slice: 2, level: must, rule: "Nothing the plugin offers in Reading view may change a note's graph text or its prose: a command that edits them must act only on the note in the pane in front, and must refuse, saying why, while that pane is in Reading view or holds no note; a graph embedded in another note must be read-only wherever it is shown, its metadata too; and an edit pane keeps saving even while another pane shows the same note in Reading view. Only metadata may be written from Reading view (reading_view_metadata)."
-reading view whole note -> section 3 : part of
-reading view whole note -> test inline : proved by
 
 reading view metadata is a Requirement with section: "3", slice: 10, level: must, rule: "In Reading view, the plugin may write a note's metadata and nothing else: its properties, its AI block (ai_block) and its layout block (layout_block). Each write must be one edit that one undo takes back, must say what it wrote, and must never change the graph text or the note's prose. Obsidian does the same in its own Reading view, where a person may change a property or tick a task (Roger, 7 Nov 2026: ""allow edits in readonly view to add metadata"")."
 reading view metadata -> section 3 : part of
@@ -168,7 +132,6 @@ tap cycles near is a Requirement with section: "3", slice: 2, level: should, rul
 tap cycles near -> section 3 : part of
 tap cycles near -> test hits : proved by
 tap cycles near -> test zoom : proved by
-tap cycles near -> test view : proved by
 
 second tap centres is a Requirement with section: "3", slice: 2, level: must, rule: "In every view, the first tap or click on a thing or link must select it and show its details, and a second on the one selected must bring it to the middle of the view, readable (Roger, 24 Oct 2026; UX review, 25 Oct 2026)."
 second tap centres -> section 3 : part of
@@ -177,7 +140,6 @@ second tap centres -> test details nav : proved by
 schema drawn is a Requirement with section: "3", slice: 5, level: must, rule: "A block that holds only a graph's schema, its own or a shared one, must be drawn by default as the schema itself: each kind of thing a box, each relationship type an arrow from the kinds it joins in the data to the kinds it reaches, labelled with its reading, and a relationship type the data does not use yet a box of its own, said so. The card must be read-only, with Source showing the text, and drawing it must write nothing to the note."
 schema drawn -> section 3 : part of
 schema drawn -> test schema picture : proved by
-schema drawn -> test schema block : proved by
 
 shown text ranked is a Requirement with section: "3", slice: 10, level: must, rule: "A box must show the first of these that gives text: the property its kind's schema names with shown_by; name, title, text or label; statement, summary, heading, question or description; the first readable text written, with words and a space and not a link; then its id. Text over 80 characters is cut at a word and ends in …. Both libraries choose alike (Roger, 22 Oct 2026)."
 shown text ranked -> section 3 : part of
@@ -194,24 +156,18 @@ names links legible 2d -> test names links legible 2d : proved by
 // the tests that prove them
 test layout parity is a Test with proves: the core layout source matches graph_svg.py for every vault graph, where: outside the repo, status: written
 test shown text ranked is a Test with proves: "both libraries show each thing of the shared cases by the same text and key, the schema first, then the name keys, the wording keys, the first readable text and the id, with text over 80 characters cut at a word", file: "packages/graph-spec/test/shown-text.test.mjs, python/graph_spec/tests/test_shown_text.py", where: repo, status: written
-test bar belongs is a Test with proves: "with two drawings in a note each bar and each details card sit inside their own drawing card, and the card has its own border round the bar, the drawing and the details, drawn with the bar rule in the theme focus border so it stands out from the page in light and dark", file: packages/obsidian/test/graph-view-bar.test.js, where: repo, status: written
-test bar kept short is a Test with proves: "the bar keeps Find, View, 2D, Fit, Full screen and More in one row; More drops down Zoom out, Zoom in, Filter, Export, Edit here, Edit in pane and Show source, each named beside its icon, and closes on a pick or Escape; the problems count sits last, a calm tick when there are none and a warning sign only for errors", file: packages/obsidian/test/graph-view-more.test.js, where: repo, status: written
-test bar one row phone is a Test with proves: "on a phone the bar has no Fit button, keeps Full screen, and More names Fit beside its icon", file: packages/obsidian/test/graph-view-more.test.js, where: repo, status: written
-test zoom is a Test with proves: "fit, zoom, pan and full-screen by button, gesture and key, within the limits", file: "packages/core/test/zoom.test.js, packages/obsidian/test/graph-view-zoom.test.js (zoom in the note, full screen)", where: repo, status: written
-test estimates is a Test with proves: "estimated links are drawn as guesses, never written, and never guessed between equals", file: "packages/core/test/estimates.test.js, packages/core/test/estimate-fix.test.js, packages/obsidian/test/graph-view-details.test.js (estimated links), packages/obsidian/test/graph-view-estimates.test.js, packages/core/test/estimate-places.test.js", where: repo, status: written
+test zoom is a Test with proves: "fit, zoom, pan and full-screen by button, gesture and key, within the limits", file: packages/core/test/zoom.test.js, where: repo, status: written
+test estimates is a Test with proves: "estimated links are drawn as guesses, never written, and never guessed between equals", file: "packages/core/test/estimates.test.js, packages/core/test/estimate-fix.test.js, packages/core/test/estimate-places.test.js", where: repo, status: written
 test viewport size is a Test with proves: "a drawing in a note is as tall as it is fitted, up to the share of the window its setting allows, and the setting offers half, three quarters and no limit", file: packages/core/test/viewport-size.test.js, where: repo, status: written
 test whitespace set is a Test with proves: "the three copies of the whitespace set are equal, every reader treats exactly those 29 code points as whitespace and ends a line at LF only, and the parity rows read and draw alike in the plugin and the Python", file: "test/whitespace.test.js, python/graph_spec/tests/test_whitespace.py, python/graph_spec/tests/test_parity.py", where: repo, status: written
 test render is a Test with proves: tap for details in the core, file: packages/core/test/render.test.js, where: repo, status: written
 test theme is a Test with proves: "one locked style and one colour map, with the colours and blends both themes use", file: packages/core/test/theme.test.js, where: repo, status: written
 test layout bin is a Test with proves: "the core layout source equals graph_svg.py on sample notes, and the program the suite calls ships in the libraries archive", file: "packages/core/test/layout-parity.test.js, thoughtknot: packages/core/test/layout-bin.test.js", where: repo, status: written
-test view is a Test with proves: "the drawing in Obsidian: where it draws, its bar, details, zoom, estimates, fallbacks, the badge, and screen-reader and keyboard reach", file: "packages/obsidian/test/graph-view.test.js, packages/obsidian/test/graph-view-bar.test.js, packages/obsidian/test/graph-view-zoom.test.js, packages/obsidian/test/graph-view-details.test.js", where: repo, status: written
-test inline is a Test with proves: "the text edited in place in the drawing card, with the same help and the same safe writing as the pane", file: "packages/obsidian/test/inline.test.js, packages/obsidian/test/block-editor-styles.test.js, packages/obsidian/test/block-reading-view.test.js, packages/obsidian/test/properties.test.js, packages/obsidian/test/properties-list.test.js, packages/obsidian/test/read-only.test.js, packages/obsidian/test/reading-view.test.js, packages/obsidian/test/placement-embeds.test.js, packages/obsidian/test/details-panel-after-done.test.js, packages/obsidian/test/main-inline.test.js, packages/obsidian/test/block-no-section.test.js, packages/obsidian/test/inline-editors.test.js, packages/obsidian/test/live-preview-heights.test.js", where: repo, status: written
 test hits is a Test with proves: "which box or link a tap selects, near and stacked, and where a selected thing or link is written in the text", file: packages/core/test/hits.test.js, where: repo, status: written
-test details nav is a Test with proves: "the details list links in words by type and direction; choosing one selects it and brings it into view, animated unless reduced motion; a trail and an edge pointer work; details in a tall card show on screen", file: "packages/core/test/details-nav.test.js, packages/obsidian/test/details-nav.test.js, packages/core/test/zoom-aim.test.js", where: repo, status: written
+test details nav is a Test with proves: "the details list links in words by type and direction; choosing one selects it and brings it into view, animated unless reduced motion; a trail and an edge pointer work; details in a tall card show on screen", file: "packages/core/test/details-nav.test.js, packages/core/test/zoom-aim.test.js", where: repo, status: written
 test schema picture is a Test with proves: "a schema block's picture: its kinds as boxes keyed by their declarations, each relationship type an arrow between the kinds the data joins, one the data does not use a box said so, a shared schema drawn too, and a block with data, a problem or no schema given no picture", file: packages/core/test/schema-picture.test.js, where: repo, status: written
-test schema block is a Test with proves: "in the plugin a schema block, a graph's own or a shared one, is drawn as its kinds and relationship types, read-only with Source, writing nothing, and a data block is still drawn as its graph", file: packages/obsidian/test/schema-block.test.js, where: repo, status: written
-test names readable any zoom is a Test with proves: "a name keeps its size as drawn at any zoom up to the ceiling, where it stops growing in 2D and 3D, the busiest thing's is named first and larger, a name in its box keeps its size, the picked one comes before the busiest, and a name under 6 pixels hides only when asked", file: "packages/core/test/readable-words.test.js, packages/core/test/readable-names.test.js, packages/core/test/space-labels.test.js", where: repo, status: written
-test names links legible 2d is a Test with proves: "a link label too small to read waits for a hover or a pick, switch or not; a name beside its thing never draws under 12 pixels however far out, and grows down so it clears its thing; a name in its box under 6 pixels is left out; crowded names give way to the picked, then the busiest, and the one that stands counts them as +N; links keep a least thickness of 1.5 pixels", file: "packages/core/test/readable-words.test.js, packages/core/test/readable-names.test.js", where: repo, status: written
-test reading view metadata is a Test with proves: "in Reading view a property, the AI block and the layout block are written, each as one edit one undo takes back, while the graph text and the prose stay byte for byte the same", file: "packages/core/test/metadata-write.test.js, packages/obsidian/test/reading-view-metadata.test.js", where: repo, status: partial
-test reading view metadata safe is a Test with proves: "a Reading-view write reads the file fresh, refuses when the graph has changed since it was shown, and refuses a change that would touch any other line", file: "packages/core/test/metadata-write.test.js, packages/obsidian/test/reading-view-metadata.test.js", where: repo, status: written
+test names readable any zoom is a Test with proves: "a name keeps its size as drawn at any zoom up to the ceiling, where it stops growing in 2D and 3D, the busiest thing's is named first and larger, a name in its box keeps its size, the picked one comes before the busiest, and a name under 6 pixels hides only when asked", file: "packages/core/test/readable-words.test.js, packages/core/test/space-labels.test.js", where: repo, status: written
+test names links legible 2d is a Test with proves: "a link label too small to read waits for a hover or a pick, switch or not; a name beside its thing never draws under 12 pixels however far out, and grows down so it clears its thing; a name in its box under 6 pixels is left out; crowded names give way to the picked, then the busiest, and the one that stands counts them as +N; links keep a least thickness of 1.5 pixels", file: packages/core/test/readable-words.test.js, where: repo, status: written
+test reading view metadata is a Test with proves: "in Reading view a property, the AI block and the layout block are written, each as one edit one undo takes back, while the graph text and the prose stay byte for byte the same", file: packages/core/test/metadata-write.test.js, where: repo, status: partial
+test reading view metadata safe is a Test with proves: "a Reading-view write reads the file fresh, refuses when the graph has changed since it was shown, and refuses a change that would touch any other line", file: packages/core/test/metadata-write.test.js, where: repo, status: written
 ```

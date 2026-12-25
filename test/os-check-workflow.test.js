@@ -1,5 +1,6 @@
 // The tests on macOS and Windows (.github/workflows/os-check.yml). A checkout and a test run there read files, and
-// the output of other programs, as on Linux. Spec §41, standalone_app: it is tested on Linux, macOS and Windows.
+// the output of other programs, as on Linux. The libraries are tested on Linux, macOS and Windows
+// (editor spec ES§40, open_no_lock_in).
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

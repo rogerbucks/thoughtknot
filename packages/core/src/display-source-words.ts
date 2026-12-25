@@ -339,7 +339,7 @@ export const DISPLAY_SOURCE_WORDS = {
   'board.leads-to-as': 'leads to {other}, {label}',
   'board.comes-from': 'comes from {other}',
   'board.comes-from-as': 'comes from {other}, {label}',
-  // a board worked by keyboard and pointer, each step said (board-keys.ts, board-edit.ts, display/board, §45)
+  // a board worked by keyboard and pointer, each step said (board-keys.ts, board-edit.ts, §45)
   'board.edit.gone': 'There is no item {id} on the board now.',
   'board.edit.locked': 'This item is locked. Unlock it in the note to change it.',
   'board.edit.problems': 'Fix the problems listed under the board first, so nothing in it is lost.',

@@ -13,18 +13,18 @@ const P = (rest) => ['packages', rest].join('/');
 const FILES = {
   [P('core/package.json')]: JSON.stringify({
     name: '@thoughtknot/core',
-    exports: { '.': './src/index.ts', './display/*': './src/display/*.ts' },
+    exports: { '.': './src/index.ts', './hosts/*': './src/hosts/*.ts' },
   }),
   [P('core/src/index.ts')]: "export { zoom } from './zoom.ts';\nexport * from './words.ts';\n",
   [P('core/src/zoom.ts')]: "import { limit } from './zoom-limits.ts';\nexport const zoom = limit;\n",
   [P('core/src/zoom-limits.ts')]: 'export const limit = 4;\n',
   [P('core/src/words.ts')]: 'export const hello = "hello";\n',
   [P('core/src/lonely.ts')]: 'export const nobody = 1;\n',
-  [P('core/src/display/host.ts')]: "import type { Thing } from '../zoom.ts';\nexport const host = 1;\n",
+  [P('core/src/hosts/host.ts')]: "import type { Thing } from '../zoom.ts';\nexport const host = 1;\n",
   [P('core/test/zoom.test.js')]: "import { zoom } from '../src/zoom.ts';\n",
   [P('core/test/later.test.js')]: "test('x', async () => { await import('../src/words.ts'); });\n",
   [P('obsidian/src/main.ts')]:
-    "import { zoom } from '@thoughtknot/core';\nimport { host } from '@thoughtknot/core/display/host';\n",
+    "import { zoom } from '@thoughtknot/core';\nimport { host } from '@thoughtknot/core/hosts/host';\n",
   [P('obsidian/test/main.test.js')]:
     "import {\n  start,\n} from '../src/main.ts';\nimport { helper } from './host/fake.js';\n",
   [P('obsidian/test/host/fake.js')]: 'export const helper = 1;\n',
@@ -49,7 +49,7 @@ describe('the tests that reach a file', () => {
   });
 
   test('a package is imported by its name, through its entry and the paths its exports map', () => {
-    assert.deepEqual(reach(P('core/src/display/host.ts')), [P('obsidian/test/main.test.js')]);
+    assert.deepEqual(reach(P('core/src/hosts/host.ts')), [P('obsidian/test/main.test.js')]);
     assert.ok(reach(P('core/src/words.ts')).includes(P('obsidian/test/main.test.js')), 'through index.ts');
   });
 

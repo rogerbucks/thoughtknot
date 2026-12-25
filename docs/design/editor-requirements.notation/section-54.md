@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 10 rules and 11 tests, with 21 links. A test shared by two sections is listed
+This section holds 9 rules and 9 tests, with 18 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -52,11 +52,6 @@ trust plugin isolated -> test trust plugin isolated : proved by
 plugin outside file is a Requirement with section: "54", slice: 10, level: must, rule: "A host must load a plug-in it did not ship from one file that imports nothing, refusing any other before a worker starts. The worker must take away the network and every way to make code from text before the file runs."
 plugin outside file -> section 54 : part of
 plugin outside file -> test plugin outside file : proved by
-plugin outside file -> test plugin outside obsidian : proved by
-
-plugin outside page is a Requirement with section: "54", slice: 10, level: must, rule: "The browser page must run only the plug-ins from outside turned on in Obsidian, each while its file is the one turned on, each in a sealed worker its server keeps off the network. A diagram type one adds must draw the note’s graph there when its style graph chooses it; a plug-in left out must be said with why."
-plugin outside page -> section 54 : part of
-plugin outside page -> test plugin outside page : proved by
 
 // the tests that prove them
 test trust model written is a Test with proves: "the trust model page names the person, the hosts, plug-ins, AI, joined graphs, peers and servers, and for each boundary what crosses it and what is trusted", file: test/trust-model.test.js, where: repo, status: written
@@ -68,6 +63,4 @@ test trust diagram type data is a Test with proves: "a diagram type plug-in gets
 test trust source joined is a Test with proves: "a graph from a plug-in source or step carries its source, starts untrusted, keeps the strictest class and lowest trust of its inputs, and is refused past the read limits", file: packages/core/test/plugins-sources.test.js, where: repo, status: written
 test trust plugin isolated is a Test with proves: "a plug-in run in a worker has no network, reaches only the host abilities it names, and is stopped and named when a call loops or never answers", file: packages/core/test/plugins-isolated.test.js, where: repo, status: written
 test plugin outside file is a Test with proves: "a plug-in file that imports is refused before a worker starts, the sample loads from its text alone, and neither its register nor its top-level code reaches the network, eval, any function maker or a timer given text", file: packages/core/test/plugin-outside.test.js, where: repo, status: written
-test plugin outside page is a Test with proves: "the server serves only the files turned on in Obsidian with their SHA-256 unchanged, sealed and under a policy with no connection, the page runs one in a worker and draws the graph by its diagram type, and a file left out is said with why", file: packages/claude-code/test/page-plugins.test.js, where: repo, status: written
-test plugin outside obsidian is a Test with proves: "in Obsidian a plug-in file in the folder is offered off, turned on it runs in a worker and its command joins Obsidian’s, a changed file is turned off and said, and a link is fetched once and kept off", file: packages/obsidian/test/outside-plugins.test.js, where: repo, status: written
 ```

@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 13 rules and 1 tests, with 31 links. A test shared by two sections is listed
+This section holds 11 rules and 1 tests, with 22 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -32,27 +32,14 @@ properties readable -> test arrows : proved by
 inspector is a Requirement with section: "14", slice: 1, level: must, rule: "An inspector must show every property of the selected thing or link, and allow each to be edited, added or removed."
 inspector -> section 14 : part of
 inspector -> test inspector : proved by
-inspector -> test inline : proved by
 
 inspector in details is a Requirement with section: "14", slice: 1, level: must, rule: "When the drawing’s card is in edit mode, the details shown on tapping a box or a link must be the inspector, editable in place."
 inspector in details -> section 14 : part of
 inspector in details -> test inspector : proved by
-inspector in details -> test inline : proved by
-
-inspector placement is a Requirement with section: "14", slice: 1, level: must, rule: "On a phone the inspector must open as a bottom sheet; on desktop as a panel that can stay open while things are selected in turn."
-inspector placement -> section 14 : part of
-inspector placement -> test device : proved by
-inspector placement -> test inline : proved by
-
-inspector native is a Requirement with section: "14", slice: 1, level: must, rule: "The inspector must look and behave like the Properties panel of Obsidian itself: one row for each property with its name and a field suited to its type, a date picker for a date and a switch for true or false, adding and removing in place, in the spacing, type and colours of the theme."
-inspector native -> section 14 : part of
-inspector native -> test inline : proved by
-inspector native -> test device : proved by
 
 list as linked things is a Requirement with section: "14", slice: 2, level: should, rule: "Choosing List for a property should hold its values as things linked to this one, one thing for each value, of a kind and by a relationship the user names, reusing a thing that already has that name; the inspector shows them as chips, added and removed in place."
 list as linked things -> section 14 : part of
 list as linked things -> test inspector : proved by
-list as linked things -> test inline : proved by
 
 inspector names is a Requirement with section: "14", slice: 1, level: must, rule: The inspector must offer property names already used on things of the same kind.
 inspector names -> section 14 : part of

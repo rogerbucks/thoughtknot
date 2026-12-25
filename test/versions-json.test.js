@@ -1,4 +1,4 @@
-// OPS-14: versions.json lists only versions that were released. Obsidian reads it to pick a compatible release, so an
+// OPS-14 (editor spec ES§13, store_files): versions.json lists only versions that were released. Obsidian reads it to pick a compatible release, so an
 // entry with no release behind it points to nothing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

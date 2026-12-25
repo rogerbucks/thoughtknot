@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 19 rules and 19 tests, with 38 links. A test shared by two sections is listed
+This section holds 18 rules and 18 tests, with 36 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -36,10 +36,6 @@ accessibility queryable -> test accessibility queryable : proved by
 accessibility lenses run is a Requirement with section: "36", slice: 8, level: must, rule: Every WCAG constraint the graph mesh records must be checkable by running a lens.
 accessibility lenses run -> section 36 : part of
 accessibility lenses run -> test accessibility lenses run : proved by
-
-views over one graph is a Requirement with section: "36", slice: 8, level: must, rule: "Views must be choices of how to draw the same checked graph, shown in tabs or stacked, and the renderer must know the active view and its visual grammar."
-views over one graph -> section 36 : part of
-views over one graph -> test views over one graph : proved by
 
 multi member drawn is a Requirement with section: "36", slice: 8, level: must, rule: "A thing in several clusters must be drawn once in each region it belongs to, with a shared marker, and the containment view must never assume a single parent."
 multi member drawn -> section 36 : part of
@@ -99,9 +95,8 @@ test certainty drawn is a Test with proves: certain and uncertain things are tol
 test drawing holds no state is a Test with proves: a click on a thing sends a graph command through the engine and the SVG holds no state, file: packages/core/test/drawing-no-state.test.js, where: repo, status: written
 test accessibility queryable is a Test with proves: the accessibility lens flags a low-contrast element and an element without a focus indicator, file: packages/core/test/accessibility-lens.test.js, where: repo, status: written
 test accessibility lenses run is a Test with proves: each recorded WCAG constraint has a lens that checks it, file: packages/core/test/accessibility-lens.test.js, where: repo, status: written
-test views over one graph is a Test with proves: two views side by side over one graph both reflect an edit made in either, file: packages/obsidian/test/views-over-one-graph.test.js, where: repo, status: written
 test multi member drawn is a Test with proves: a thing in two clusters appears in both regions with the same marker, file: packages/core/test/multi-member-drawn.test.js, where: repo, status: written
-test view types offered is a Test with proves: "the view picker offers each listed view over the same graph, four at first beside Timeline and Radial and the rest under More views, open when one of them is drawn", file: packages/obsidian/test/view-types.test.js, where: repo, status: written
+test view types offered is a Test with proves: "the view picker offers each listed view over the same graph, four at first beside Timeline and Radial and the rest under More views, open when one of them is drawn", file: "packages/core/test/block-view.test.js, packages/core/test/centroid-view.test.js, packages/core/test/chord-view.test.js, packages/core/test/containment-view.test.js, packages/core/test/core-diagrams.test.js, packages/core/test/density-view.test.js, packages/core/test/ego-view.test.js, packages/core/test/force-view.test.js, packages/core/test/matrix-view.test.js, packages/core/test/plan-view.test.js, packages/core/test/style-edit.test.js, packages/core/test/treemap-view.test.js, packages/core/test/type-scale.test.js, packages/core/test/view-names-fit.test.js", where: repo, status: written
 test view types themed is a Test with proves: "every built-in type and view type drawn as SVG paints no shape black, writes no word in Times, and fills each thing in its kind's theme colour", file: packages/core/test/core-diagrams.test.js, where: repo, status: written
 test matrix labels fit is a Test with proves: "names are 12 pixels or smaller, a long row name is cut to fit with an ellipsis and said in full, and each column is numbered as its row", file: packages/core/test/matrix-view.test.js, where: repo, status: written
 test views as scaffolds is a Test with proves: a view with required fields shows the missing ones as prompts that capture into the graph, file: packages/core/test/views-as-scaffolds.test.js, where: repo, status: written

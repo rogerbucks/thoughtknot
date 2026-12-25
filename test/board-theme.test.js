@@ -7,12 +7,10 @@
 //   their places, which are the person's own.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { readBoard } from '../packages/core/src/board.ts';
 import { boardSvg, itemBox } from '../packages/core/src/board-svg.ts';
 import { PALETTES } from '../packages/core/src/palette.ts';
 import { THEME_COLOURS } from '../packages/core/src/palette.ts';
-import { rulesOf } from './repository/sheet-rules.js';
 
 const BOARD = readBoard(`// graph: ideas · BOARD
 (a:Sticky {x: 10, y: 20, text: 'Go by train', votes: 'ann=👍', clash: 'b'}),
@@ -23,21 +21,7 @@ const BOARD = readBoard(`// graph: ideas · BOARD
 /** Every colour a picture paints with: each fill and stroke, and each colour in its own sheet. */
 const coloursOf = (svg) => [...svg.matchAll(/\b(?:fill|stroke|background)[=:]"?([^";>]+)/g)].map((m) => m[1].trim());
 
-const BOARD_RULE = /thoughtknot-board|\[data-item\]|\[data-connector\]/;
-const COLOUR_PROPS =
-  /^(color|background|background-color|border|border-color|outline|outline-color|fill|stroke|box-shadow)$/;
-
 describe('the board’s look follows the design tokens', () => {
-  test('each board rule of the sheet names its colours by token or by the system’s colour alone', () => {
-    const bad = [];
-    for (const rule of rulesOf('styles.css'))
-      if (rule.selectors.some((s) => BOARD_RULE.test(s)))
-        for (const [prop, value] of rule.declarations)
-          if (COLOUR_PROPS.test(prop) && /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(/i.test(value))
-            bad.push(`${rule.selectors.join(', ')} { ${prop}: ${value} }`);
-    assert.deepEqual(bad, []);
-  });
-
   test('in the host’s own colours every colour of the picture is one of the host’s tokens', () => {
     const svg = boardSvg(BOARD, PALETTES.obsidian);
     const fixed = coloursOf(svg).filter((c) => c !== 'none' && !/var\(--/.test(c));
@@ -57,41 +41,7 @@ describe('the board’s look follows the design tokens', () => {
   });
 });
 
-describe('in forced colours', () => {
-  const forced = rulesOf('styles.css').filter((r) => r.media === '(forced-colors: active)');
-  /** The system colour a forced rule gives `prop` of anything matching `selector`, or undefined. */
-  const given = (selector, prop) =>
-    forced
-      .filter((r) => r.selectors.some((s) => s.includes(selector)))
-      .flatMap((r) => r.declarations)
-      .find(([p]) => p === prop)?.[1];
-
-  test('each item’s shape is drawn on the system’s page, edged in its text colour', () => {
-    assert.match(given('[data-item] > rect', 'fill') ?? '', /^Canvas !important$/);
-    assert.match(given('[data-item] > rect', 'stroke') ?? '', /^CanvasText !important$/);
-  });
-
-  test('each connector and its arrow is drawn in the system’s text colour', () => {
-    assert.match(given('[data-connector] > :is(line, path)', 'stroke') ?? '', /^CanvasText !important$/);
-    assert.match(given('marker path', 'fill') ?? '', /^CanvasText !important$/);
-  });
-
-  test('a stroke of ink keeps its line in the system’s text colour, never a fill', () => {
-    assert.match(given('[data-item] > path', 'stroke') ?? '', /^CanvasText !important$/);
-  });
-
-  test('the chosen and the focused item are edged in the system’s highlight', () => {
-    assert.match(given('g.is-chosen > rect', 'stroke') ?? '', /^Highlight !important$/);
-    assert.match(given('g.is-focused > rect', 'stroke') ?? '', /^Highlight !important$/);
-  });
-});
-
 describe('the board reads in the host’s direction', () => {
-  test('the board’s root is set to the host’s direction as it is made', () => {
-    const src = readFileSync(new URL('../packages/core/src/display/board/board-view.ts', import.meta.url), 'utf8');
-    assert.match(src, /readInHostDirection\(\s*el\.createDiv\(\{ cls: \['thoughtknot', 'thoughtknot-board'\] \}\)/);
-  });
-
   const box = itemBox(BOARD.items[1]);
   /** The drawing of item `id`: from its group to the next item's, found without a regex (a lazy one runs slowly). */
   const itemIn = (svg, id) => {

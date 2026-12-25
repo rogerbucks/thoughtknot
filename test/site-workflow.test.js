@@ -40,11 +40,6 @@ describe('the workflow that publishes the home page', () => {
     assert.match(make, /path: site-out/);
   });
 
-  test('publishes a page with no picture rather than none, saying so', () => {
-    const shot = runCommands(jobs(text).make.join('\n')).find((r) => /wiki-screens\.mjs/.test(r));
-    assert.match(shot, /\|\| echo "::warning::/);
-  });
-
   test('publishes with Pages access alone, running no code of the repository', () => {
     const publish = jobs(text).publish;
     assert.deepEqual([...given('publish')].sort(), ['id-token: write', 'pages: write']);

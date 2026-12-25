@@ -16,9 +16,6 @@
       "focus_readable",
       "focus_cleared",
       "focus_depth",
-      "hover_highlight",
-      "hover_not_alone",
-      "hover_still",
       "untangle_neighbourhood",
       "untangle_toggle",
       "untangle_regroup",
@@ -39,18 +36,12 @@
       "details_trail",
       "selection_pointer",
       "details_on_screen",
-      "sheet_pinned",
       "sheet_keeps_thing_clear",
       "sheet_min_max",
-      "sheet_state_remembered",
-      "sheet_closed",
-      "sheet_reachable",
       "sheet_docked",
       "sheet_resized",
       "details_scroll",
-      "sheet_layout_kept",
-      "details_in_host_pane",
-      "note_open_beside"
+      "sheet_layout_kept"
     ]
   },
   "W3": {
@@ -96,11 +87,7 @@
       "type_both_renderers",
       "type_stops_fitting",
       "large_way_in",
-      "wide_types_phone",
-      "table_grid_navigation",
-      "table_sort",
-      "table_resize",
-      "table_look"
+      "wide_types_phone"
     ]
   },
   "W6": {
@@ -165,7 +152,6 @@
       "answers_are_proposals",
       "record_every_send",
       "ai_unreachable",
-      "ai_disclosed",
       "unclassified_strictest"
     ]
   },
@@ -173,8 +159,6 @@
     "title": "Sources, steps and views across notes",
     "size": "M",
     "requirements": [
-      "many_views_one_data",
-      "view_of_another_note",
       "gql_file_source",
       "gql_file_missing",
       "db_import_on_request",
@@ -224,116 +208,8 @@
     "title": "Notes in the editor",
     "size": "S",
     "requirements": [
-      "note_shown",
-      "note_callouts",
       "note_kept_by_edits",
       "note_add"
-    ]
-  },
-  "W15": {
-    "title": "Viewer aids",
-    "size": "M",
-    "requirements": [
-      "mini_map",
-      "mini_map_setting",
-      "details_always_visible",
-      "details_narrow",
-      "quick_info",
-      "quick_info_no_hover_only"
-    ]
-  },
-  "C0": {
-    "title": "Editor server and its security",
-    "size": "M",
-    "requirements": [
-      "cc_loopback_only",
-      "cc_one_server",
-      "cc_session_token",
-      "cc_token_unkept",
-      "cc_host_checked",
-      "cc_origin_checked",
-      "cc_csp",
-      "cc_body_limit",
-      "cc_no_remote",
-      "cc_server_stops",
-      "cc_threats_tested"
-    ]
-  },
-  "C1": {
-    "title": "Editor note store",
-    "size": "M",
-    "requirements": [
-      "cc_open_notes_only",
-      "cc_no_escape",
-      "cc_atomic_write",
-      "cc_write_if_unchanged",
-      "cc_redrawn_on_change",
-      "cc_drafts_outside",
-      "cc_undo_safe"
-    ]
-  },
-  "C2": {
-    "title": "Editor in the Claude Code mod",
-    "size": "S",
-    "requirements": [
-      "cc_editor_opens",
-      "cc_start_failure",
-      "cc_transcript_clean"
-    ]
-  },
-  "C3": {
-    "title": "Classification in the core and the Claude ceiling",
-    "size": "S",
-    "requirements": [
-      "cc_classified_asks",
-      "cc_credential_never",
-      "cc_gate_code_files"
-    ]
-  },
-  "C4": {
-    "title": "Shared display layer",
-    "size": "S",
-    "requirements": [
-      "cc_core_only",
-      "cc_same_bytes"
-    ]
-  },
-  "C5": {
-    "title": "Browser host shell",
-    "size": "M",
-    "requirements": [
-      "cc_text_not_html",
-      "cc_one_renderer",
-      "cc_worker_same_origin",
-      "cc_theme_follows",
-      "cc_icons",
-      "cc_settings_shared",
-      "cc_offline"
-    ]
-  },
-  "C6": {
-    "title": "Editor export",
-    "size": "S",
-    "requirements": [
-      "cc_exports_new_only",
-      "cc_export_same"
-    ]
-  },
-  "C7": {
-    "title": "Proposals from Claude",
-    "size": "S",
-    "requirements": [
-      "cc_claude_only",
-      "cc_claude_proposes"
-    ]
-  },
-  "C8": {
-    "title": "Editor accessibility and motion",
-    "size": "S",
-    "requirements": [
-      "cc_keyboard",
-      "cc_reduced_motion",
-      "cc_text_version"
     ]
   },
   "S3": {
@@ -447,13 +323,11 @@
     "size": "M",
     "requirements": [
       "test_runs_flagged",
-      "process_debugger",
       "test_run_source",
       "test_runs_leave_certainty",
       "intent_checks",
       "saved_scenarios",
-      "side_effects_stubbed",
-      "playback_controller"
+      "side_effects_stubbed"
     ]
   },
   "W25": {
@@ -514,11 +388,8 @@
     "size": "M",
     "requirements": [
       "profiles_at_display",
-      "profile_settings",
       "reminders_sent_elsewhere",
-      "pacing_automatic",
       "profiles_private",
-      "adapted_for_viewer",
       "learning_review_lens"
     ]
   },
@@ -526,58 +397,15 @@
     "title": "Encrypted local store and CRDT transport",
     "size": "L",
     "requirements": [
-      "crdt_transport",
-      "local_encrypted_store",
-      "five_layer_stack",
-      "encrypted_everywhere",
       "same_join_every_author"
-    ]
-  },
-  "W31": {
-    "title": "Peer-to-peer network fabric",
-    "size": "L",
-    "requirements": [
-      "mesh_vpn_sync"
-    ]
-  },
-  "W32": {
-    "title": "iOS app",
-    "size": "L",
-    "requirements": [
-      "ios_app",
-      "android_app",
-      "mobile_checked"
     ]
   },
   "W33": {
     "title": "Web layer and corporate boundary",
     "size": "L",
     "requirements": [
-      "web_layer_separate",
-      "corporate_personal_split",
-      "boundary_contract",
       "open_no_lock_in",
-      "platform_security_first",
-      "corporate_filtered_views",
-      "portable_no_servers",
-      "mesh_surfaces_share_data"
-    ]
-  },
-  "W34": {
-    "title": "WCAG 2.2 AA for every interface",
-    "size": "S",
-    "requirements": [
-      "wcag_aa",
-      "wcag_new_hosts",
-      "wcag_checked"
-    ]
-  },
-  "W35": {
-    "title": "Tests make their own files",
-    "size": "S",
-    "requirements": [
-      "tests_self_contained",
-      "test_files_generated"
+      "portable_no_servers"
     ]
   },
   "W36": {
@@ -587,23 +415,13 @@
       "drag_moves_box",
       "hold_to_drag_touch",
       "move_box_keyboard",
-      "radial_spoke_order",
-      "gestures_stay_in_drawing",
-      "card_keeps_focus_from_editor"
+      "radial_spoke_order"
     ]
   },
   "A1": {
     "title": "Automated quality checks",
     "size": "M",
     "requirements": [
-      "a11y_keyboard_auto",
-      "keyboard_any_device",
-      "a11y_semantics_auto",
-      "a11y_targets_reflow_auto",
-      "a11y_states_auto",
-      "ux_journey_auto",
-      "ux_copy_auto",
-      "visual_regression_auto",
       "speed_budgets",
       "thresholds_named",
       "requirements_as_graph_note"
@@ -622,7 +440,6 @@
     "title": "Obsidian community release",
     "size": "S",
     "requirements": [
-      "community_listing",
       "readme_status_generated"
     ]
   },
@@ -630,7 +447,6 @@
     "title": "Host and storage contracts",
     "size": "S",
     "requirements": [
-      "host_contract_published",
       "storage_contract"
     ]
   },
@@ -638,16 +454,7 @@
     "title": "Standalone app",
     "size": "L",
     "requirements": [
-      "standalone_app",
-      "app_signed",
       "apple_terms"
-    ]
-  },
-  "H2": {
-    "title": "VS Code plugin",
-    "size": "L",
-    "requirements": [
-      "vscode_plugin"
     ]
   },
   "V1": {
@@ -663,7 +470,6 @@
     "size": "M",
     "requirements": [
       "wiki_generated",
-      "user_guide_wiki",
       "wiki_reviewed",
       "developer_wiki",
       "plan_vs_actual",
@@ -686,7 +492,6 @@
       "rtl_mirrors",
       "bidi_labels",
       "rtl_drawing_direction",
-      "pseudo_locales_checked",
       "translations_as_files"
     ]
   },
@@ -694,7 +499,6 @@
     "title": "Layer and contract tests, and tests picked by imports",
     "size": "S",
     "requirements": [
-      "hosts_pass_contract",
       "layers_checked",
       "affected_tests_by_imports",
       "drawing_counts_regained"
@@ -717,8 +521,7 @@
       "plugin_point_versions",
       "plugin_outside_file",
       "plugin_source_from",
-      "plugin_step_named",
-      "plugin_outside_page"
+      "plugin_step_named"
     ]
   },
   "U1": {
@@ -727,12 +530,9 @@
     "requirements": [
       "ui_theme_tokens",
       "forced_colours",
-      "text_scaling",
       "colour_never_alone",
-      "progress_shown",
       "first_run_help",
-      "shortcuts_listed",
-      "print_ready"
+      "shortcuts_listed"
     ]
   },
   "Q": {
@@ -759,7 +559,6 @@
       "board_layers",
       "board_slides",
       "board_view_items",
-      "board_main_screen",
       "board_ink",
       "board_many",
       "board_nested",
@@ -799,10 +598,8 @@
     "title": "Whiteboard: working together",
     "size": "M",
     "requirements": [
-      "board_live_together",
       "board_offline_merge",
       "board_presence",
-      "board_access",
       "board_authorship",
       "board_comments"
     ]
@@ -811,13 +608,6 @@
     "title": "Copilot Cowork skill",
     "size": "M",
     "requirements": [
-      "cowork_skill",
-      "cowork_core_only",
-      "cowork_same_bytes",
-      "cowork_drawing",
-      "cowork_ceiling",
-      "cowork_no_server",
-      "cowork_released",
       "prompt_pack_current",
       "prompt_pack_instructions_cap",
       "prompt_pack_examples_read"
@@ -828,10 +618,7 @@
     "size": "M",
     "requirements": [
       "text_to_graph",
-      "text_to_graph_one_contract",
       "text_to_graph_checked",
-      "text_to_graph_in_editor",
-      "text_to_graph_skill",
       "text_to_graph_merge",
       "text_to_graph_sources"
     ]
@@ -840,8 +627,7 @@
     "title": "Project home page",
     "size": "S",
     "requirements": [
-      "landing_page",
-      "site_demo"
+      "landing_page"
     ]
   },
   "D3": {
@@ -865,23 +651,8 @@
     "title": "Claude presents and decides in Claude Code",
     "size": "M",
     "requirements": [
-      "claude_shows",
-      "claude_presents",
       "presentation_kept",
-      "claude_asks_decision",
-      "decision_person_only",
       "decision_recorded"
-    ]
-  },
-  "Y2": {
-    "title": "Graphs and decisions in Claude chat",
-    "size": "M",
-    "requirements": [
-      "mcp_app",
-      "mcp_app_one_core",
-      "mcp_app_local",
-      "mcp_app_page_bounded",
-      "mcp_app_remote"
     ]
   },
   "GS1": {
@@ -977,8 +748,6 @@
       "scale_groups",
       "scale_layout_cache",
       "scale_overview",
-      "scale_painters",
-      "scale_gpu_painters",
       "scale_progressive",
       "scale_layout_static",
       "scale_filter_live",
@@ -988,8 +757,7 @@
       "scale_facet_counts",
       "scale_explore_trail",
       "scale_level_of_detail",
-      "scale_space_view",
-      "scale_space_painters"
+      "scale_space_view"
     ]
   },
   "TM1": {
@@ -1016,7 +784,6 @@
     "size": "L",
     "requirements": [
       "view_types_offered",
-      "views_over_one_graph",
       "multi_member_drawn",
       "views_as_scaffolds",
       "process_fold_marks",
@@ -1046,9 +813,7 @@
       "scale_parts_find_filter",
       "scale_parts_kept",
       "scale_parts_budget",
-      "scale_parts_every_view",
-      "scale_parts_store_swap",
-      "scale_parts_on_disk"
+      "scale_parts_store_swap"
     ]
   },
   "RL1": {
@@ -1187,13 +952,11 @@
     "size": "M",
     "requirements": [
       "picture_for_readers",
-      "picture_opt_in",
       "picture_hidden_when_drawn",
       "picture_kept_in_step",
       "picture_same_everywhere",
       "picture_never_read",
       "picture_self_explaining",
-      "picture_where",
       "picture_big_graph",
       "picture_classified",
       "picture_outside_tools"
@@ -1220,17 +983,6 @@
       "connector_derived_kept_apart",
       "connector_text_proposed",
       "connector_files_on_device"
-    ]
-  },
-  "CN3": {
-    "title": "Updates across connectors through the CRDT",
-    "size": "L",
-    "requirements": [
-      "connector_sync_written_only",
-      "connector_edit_goes_home",
-      "connector_overlay_for_readonly",
-      "connector_refresh_rejoins",
-      "connector_devices_agree"
     ]
   },
   "GS8": {
@@ -1312,7 +1064,6 @@
     "requirements": [
       "layout_live_loop",
       "layout_glide",
-      "orientation_cues",
       "space_mini_map",
       "layout_concept_layers",
       "layout_plugins",
@@ -1348,7 +1099,6 @@
       "view_presets_scoped",
       "view_presets_portable",
       "view_presets_predictable",
-      "view_focus_support",
       "view_reading_support",
       "view_presets_evidence"
     ]
@@ -1374,8 +1124,6 @@
       "sketch_every_view",
       "board_layers_over",
       "sketch_checked",
-      "sketch_toggle",
-      "sketch_click_rule",
       "sketch_keyboard",
       "sketch_reader_picture",
       "sketch_to_graph"
@@ -1396,9 +1144,6 @@
       "explore_shapes",
       "explore_stays_put",
       "explore_badges",
-      "explore_controls_on_screen",
-      "explore_controls_accessible",
-      "explore_every_view",
       "explore_saved",
       "globe_layout",
       "globe_view",
@@ -1410,23 +1155,13 @@
     "title": "Editing in every view",
     "size": "L",
     "requirements": [
-      "edit_card",
       "edit_rename",
-      "edit_click_rule",
-      "edit_read_only",
       "edit_quick_add",
       "edit_delete",
       "edit_link_drag",
       "edit_cells",
-      "edit_every_view",
       "edit_quick_line",
-      "edit_ai_expand",
-      "edit_undo",
-      "undo_button",
-      "undo_groups_moves",
-      "move_undo_its_own",
-      "edit_delete_asks",
-      "edit_gestures"
+      "edit_ai_expand"
     ]
   },
   "RR1": {
@@ -1434,13 +1169,11 @@
     "size": "L",
     "requirements": [
       "render_spec_written",
-      "render_scoreboard",
       "render_one_way",
       "render_look_in_marks",
       "render_painters_agree",
       "render_one_camera",
       "render_one_label_placer",
-      "render_chrome_slots",
       "render_big_graph_first",
       "render_switch",
       "render_scene",
@@ -1477,7 +1210,6 @@
     "title": "Ethos rules from the neurodivergence report",
     "size": "L",
     "requirements": [
-      "routines_survive_update",
       "no_condition_guess",
       "ai_smallest_edit",
       "presets_mix",
@@ -1523,23 +1255,10 @@
       "ai_query_stale"
     ]
   },
-  "IA1": {
-    "title": "AI on the iPhone app",
-    "size": "M",
-    "requirements": [
-      "app_ai_host",
-      "app_ai_settings",
-      "app_ai_key_keychain",
-      "app_ai_send_sheet",
-      "app_ai_record",
-      "app_ai_on_device"
-    ]
-  },
   "X2": {
     "title": "Loose lines to GQL",
     "size": "M",
     "requirements": [
-      "line_to_gql_offer",
       "line_to_gql_code",
       "line_to_gql_ai",
       "line_to_gql_checked",
@@ -1567,7 +1286,6 @@
       "ai_mark_kept",
       "lists_block",
       "question_keeps_lens",
-      "line_wrong_block_offer",
       "layer_tab_labelled",
       "link_no_direction",
       "notation_format_named",
@@ -1601,10 +1319,6 @@
     "title": "Host gates made safe",
     "size": "M",
     "requirements": [
-      "gate_settings_per_device",
-      "host_opens_no_hidden_note",
-      "outside_write_needs_press",
-      "tool_result_is_data",
       "author_ban_one_check",
       "proposer_set_by_core",
       "outside_graph_limited",
@@ -1642,9 +1356,7 @@
       "ai_mark_model_id",
       "proposal_by_block",
       "new_kind_apart",
-      "proposal_shows_line",
       "ai_refusal_in_words",
-      "mcp_ask_and_propose",
       "proposal_marked_by_code",
       "layer_proposer_waits",
       "proposal_counts_on_device"
@@ -1654,7 +1366,6 @@
     "title": "Exports, parcels and copies that keep the notation",
     "size": "L",
     "requirements": [
-      "parcel_keeps_typed_lines",
       "plugin_export_declares",
       "repo_pull_reads_layers",
       "export_name_address",
@@ -1686,7 +1397,6 @@
       "look_signs_every_painter",
       "notation_problem_offers",
       "unread_line_plain_words",
-      "ai_mark_chip",
       "condition_builder_words",
       "screen_layout_rail"
     ]
@@ -1699,7 +1409,6 @@
       "name_merge_shown",
       "old_words_still_read",
       "old_note_tidy_once",
-      "typing_aids_gql_only",
       "fence_name_second"
     ]
   },
@@ -1785,14 +1494,11 @@
     "title": "The Lenses screen: its first slice",
     "size": "M",
     "requirements": [
-      "lenses_screen_opens",
       "lenses_index_metadata",
       "lenses_now_home",
       "lenses_filter_chips",
       "lenses_list_board",
-      "lenses_card_edit",
-      "lenses_saved_note",
-      "lenses_phone_first"
+      "lenses_saved_note"
     ]
   },
   "RA1": {
@@ -1809,12 +1515,16 @@
     "size": "S",
     "requirements": [
       "ci_runs_what_changed",
-      "requirements_split_by_section"
+      "requirements_split_by_section",
+      "old_editors_retired"
     ]
   },
   "OB1": {
     "title": "Obsidian on a phone: the drawing first",
     "size": "S",
-    "requirements": ["phone_drawing_first", "type_rail", "controls_sheet", "drawing_words_readable", "drawing_follows_theme_font"]
+    "requirements": [
+      "drawing_words_readable",
+      "drawing_follows_theme_font"
+    ]
   }
 }

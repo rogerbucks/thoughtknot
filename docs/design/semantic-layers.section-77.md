@@ -8,7 +8,7 @@ bundle_role: proof
 # Proof: ES§77 in the plain notation
 
 This is section 77 of the editor spec, written in the plain notation of
-[semantic-layers.md](semantic-layers.md). It holds 133 rules, 133 tests and 266 links.
+[semantic-layers.md](semantic-layers.md). It holds 123 rules, 123 tests and 246 links.
 
 The script reads it back and compares it with the spec, thing by thing and link by link. Nothing differs: no thing,
 kind, property, value or link is lost. Its reader covers only these forms. It is not one of the two planned readers.
@@ -124,10 +124,6 @@ question keeps lens {Requirement, section: 77, slice: 10, level: must, layer: se
 question keeps lens -> section 77 : part of
 question keeps lens -> test question keeps lens : proved by
 
-line wrong block offer {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A line that uses another block's built-in words, or a sentence that reads as another layer's, must be offered a move to that block. The offer must create the block if needed and never move anything by itself. It must be reachable by keyboard (keyboard_reach) and announced (problems_announced) (docs/design/semantic-layers.md)."}
-line wrong block offer -> section 77 : part of
-line wrong block offer -> test line wrong block offer : proved by
-
 layer tab labelled {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "Each layer's tab must name its layer and its block, and be reachable by keyboard (keyboard_reach). A tab must appear only when its block exists or the person adds it, and the presentation tabs must be grouped (docs/design/semantic-layers.md)."}
 layer tab labelled -> section 77 : part of
 layer tab labelled -> test layer tab labelled : proved by
@@ -171,22 +167,6 @@ list values held -> test list values held : proved by
 block says layer {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A block the app creates must open with the taught first line, naming its block and format, then a comment that names its layer and its job, written from one shared table. It follows the readings adopted for D-03, D-20 of the semantic-layers review: D-03, a block that holds notation is format 2, and a block with no format stays format 1, the GQL form; D-20, the layer line is written in the person's language and never matched by a reader. (docs/design/semantic-layers.md)."}
 block says layer -> section 77 : part of
 block says layer -> test block says layer : proved by
-
-gate settings per device {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The settings that gate an outside host, its ceilings, its classifications and the plug-ins it runs, must be read from a place kept on this device that no note, vault or model can write or choose. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
-gate settings per device -> section 77 : part of
-gate settings per device -> test gate settings per device : proved by
-
-host opens no hidden note {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "An outside host must refuse to open a note in the vault's config folder or any hidden folder, with the reason. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
-host opens no hidden note -> section 77 : part of
-host opens no hidden note -> test host opens no hidden note : proved by
-
-outside write needs press {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A host that cannot prove a person's own press must write a model's change only as a waiting proposal, and must offer the person-only tools only to a client that shows the person's page. It follows the readings adopted for D-22 of the semantic-layers review: D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
-outside write needs press -> section 77 : part of
-outside write needs press -> test outside write needs press : proved by
-
-tool result is data {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "Text taken from a note must reach a model inside a section named as data that is never an instruction, and a failed read must give a reason from the catalogue, never a real path. It closes a live hole and is not held behind the design. (docs/design/semantic-layers.md)."}
-tool result is data -> section 77 : part of
-tool result is data -> test tool result is data : proved by
 
 author ban one check {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "One core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, a DECIDED_BY link included, after name identity, through the kind tree and through any source prefix. Names are judged as the graph reader reads them. A kind is judged by the name of its ElementType, not by its id: a link between ids is judged by the names they stand for, and a model must never add an ElementType whose name reads as an author kind, nor rename one to it. Only the editor records who decided (Roger, 5 Dec 2026). (docs/design/semantic-layers.md)."}
 author ban one check -> section 77 : part of
@@ -288,21 +268,9 @@ new kind apart {Requirement, section: 77, slice: 10, level: must, layer: semanti
 new kind apart -> section 77 : part of
 new kind apart -> test new kind apart : proved by
 
-proposal shows line {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "The proposal card must show each change as the line Accept would write, with its mark, beside its reading in plain words, under its block, with an Accept for a whole block (docs/design/semantic-layers.md)."}
-proposal shows line -> section 77 : part of
-proposal shows line -> test proposal shows line : proved by
-
 ai refusal in words {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "When an answer is retried or refused, the person must see the reason code in words and that one retry was made, and the send log must show the retry beside the send (docs/design/semantic-layers.md)."}
 ai refusal in words -> section 77 : part of
 ai refusal in words -> test ai refusal in words : proved by
-
-mcp ask and propose {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The local MCP server should let an outside model run a named lens or metric and propose a change in the one answer shape, as a waiting proposal. It follows the readings adopted for D-06, D-22 of the semantic-layers review: D-06, notation lines for what is added, and the JSON form with optional quote, certainty, reason, remove and question beside the line for edits and for text to graph; D-22, settings that gate an outside host are kept per device, so a vault may ask and only this device says yes. (docs/design/semantic-layers.md)."}
-mcp ask and propose -> section 77 : part of
-mcp ask and propose -> test mcp ask and propose : proved by
-
-parcel keeps typed lines {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A boundary parcel must redact line by line and keep every other line as typed, in every block, find AI work by the mark as well as the old properties, and list any mark or source it drops. It follows the readings adopted for D-11, D-12 of the semantic-layers review: D-11, readers drop every comment but the two reserved mark forms, which they return as provenance outside the graph and the canonical hash; D-12, the mark is written alone and the old properties still read, a host passes the model id, and where it cannot the mark says unknown model. (docs/design/semantic-layers.md)."}
-parcel keeps typed lines -> section 77 : part of
-parcel keeps typed lines -> test parcel keeps typed lines : proved by
 
 plugin export declares {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A plug-in's data export must declare what it keeps and what it drops, and may give a matching import; one that declares neither must be flagged where it is offered (docs/design/semantic-layers.md)."}
 plugin export declares -> section 77 : part of
@@ -364,10 +332,6 @@ unread line plain words {Requirement, section: 77, slice: 10, level: must, layer
 unread line plain words -> section 77 : part of
 unread line plain words -> test unread line plain words : proved by
 
-ai mark chip {Requirement, section: 77, slice: 10, level: must, layer: presentation, rule: "The AI mark must be drawn as a small chip with a sign and words, never by colour alone, with a bracket over the lines a first-line mark covers. It follows the readings adopted for D-11 of the semantic-layers review: D-11, readers drop every comment but the two reserved mark forms, which they return as provenance outside the graph and the canonical hash. (docs/design/semantic-layers.md)."}
-ai mark chip -> section 77 : part of
-ai mark chip -> test ai mark chip : proved by
-
 condition builder words {Requirement, section: 77, slice: 10, level: must, layer: semantic model, rule: "The rule and filter builder, and the table's column filter, must write and read conditions in the calculation language's plain words, with within and contains (docs/design/semantic-layers.md)."}
 condition builder words -> section 77 : part of
 condition builder words -> test condition builder words : proved by
@@ -391,10 +355,6 @@ old words still read -> test old words still read : proved by
 old note tidy once {Requirement, section: 77, slice: 10, level: must, layer: semantic layer, rule: "A note that holds a shape the notation dropped, such as Mermaid's A[Alice], must show one problem that names the Tidy command, and the tidy must show its change first and be undone as any edit is. It follows the readings adopted for D-10 of the semantic-layers review: D-10, a tidy is never offered by itself, and a note with dropped shapes shows one problem that names the Tidy command. (docs/design/semantic-layers.md)."}
 old note tidy once -> section 77 : part of
 old note tidy once -> test old note tidy once : proved by
-
-typing aids gql only {Requirement, section: 77, slice: 10, level: should, layer: semantic layer, rule: "The comma and the colon the editor adds as a person types should be added only on a line read as GQL, never on a notation line. It follows the readings adopted for D-35 of the semantic-layers review: D-35, the typing aids stay, on lines read as GQL only. (docs/design/semantic-layers.md)."}
-typing aids gql only -> section 77 : part of
-typing aids gql only -> test typing aids gql only : proved by
 
 fence name second {Requirement, section: 77, slice: 10, level: may, layer: semantic layer, rule: "A graph block could be read under a second fence name beside gql, or the design should say that the name stays. It follows the readings adopted for D-33 of the semantic-layers review: D-33, the fence keeps the name gql, and the design says so. (docs/design/semantic-layers.md)."}
 fence name second -> section 77 : part of
@@ -612,10 +572,9 @@ test kind tree {Test, proves: "a kind with several broader kinds inherits what e
 test model block {Test, proves: "a Numbers block declares calculated values, quantities, column mappings, metrics and dimensions over a DataSet that is a thing in the Things block, a schema declaration still reads and is offered a move, and a move is never made by itself", file: test/model-block.test.js, where: repo, status: planned}
 test metric named {Test, proves: "a metric named by a lens, a board, a filter and an AI gives the same value to each, and a proposal that defines or changes a metric, measure or kind lists what names it before it is accepted", file: test/metric-named.test.js, where: repo, status: planned}
 test notation read directly {Test, proves: "a note in the plain notation reads to the same graph in both readers through the shared cases with no stored GQL, a GQL line already in a note still reads, and the same line reads by the layer of its block", file: test/notation-read-directly.test.js, where: repo, status: written}
-test ai mark kept {Test, proves: "the mark is written in the exact form, kept by a tidy and a copy, changed by a hand edit, carried on the first line of a many-line answer, and listed as a note or as dropped by each export", file: "packages/core/test/ai-mark.test.js, packages/obsidian/test/ai-mark-keeper.test.js, packages/obsidian/test/line-offer.test.js", where: repo, status: partial}
+test ai mark kept {Test, proves: "the mark is written in the exact form, kept by a tidy and a copy, changed by a hand edit, carried on the first line of a many-line answer, and listed as a note or as dropped by each export", file: packages/core/test/ai-mark.test.js, where: repo, status: partial}
 test lists block {Test, proves: "a Lists block holds lists with entries under broader links, an entry under two parents reads, a loop is a problem naming the loop, and a SKOS file with a loop is read with that problem and not refused", file: test/lists-block.test.js, where: repo, status: planned}
 test question keeps lens {Test, proves: "a kept Question runs with AI off, its words are sent only on Ask AI again after being shown, the lens and the count show before the answer and fold only after Keep, and a hand edit marks it stale and edited", file: test/question-keeps-lens.test.js, where: repo, status: planned}
-test line wrong block offer {Test, proves: "a line in the wrong block is offered a move that creates the block if needed, nothing moves by itself, and the offer is reached by keyboard and announced", file: packages/obsidian/test/line-offer.test.js, where: repo, status: partial}
 test layer tab labelled {Test, proves: "each tab names its layer and block and is reached by keyboard, a tab shows only for an existing or added block, and the presentation tabs are grouped", file: test/layer-tab-labelled.test.js, where: repo, status: planned}
 test link no direction {Test, proves: "a - b is stored as one link with no direction, each export lists it as kept or dropped, and it is not taught until built", file: test/link-no-direction.test.js, where: repo, status: planned}
 test comment after space {Test, proves: "a // at the start of a line or after a space is a comment, one in a quoted value or after a colon is not, and a GQL line may end with a comment", file: test/comment-after-space.test.js, where: repo, status: written}
@@ -627,14 +586,10 @@ test gql or notation line {Test, proves: "the rule is met: the grammar file must
 test unread line stays {Test, proves: "the rule is met: a line a reader cannot read must stay as typed and be shown as a problem below an error, with the rest of its block still read; an engine must be given only the lines that were read, and such a line must never stop a note from syncing", file: test/unread-line-stays.test.js, where: repo, status: written}
 test list values held {Test, proves: "the rule is met: a property must be able to hold a list of values, written in square brackets, and to be called type; the grammar file must say how each is stored, and a block in the old format must hash as before", file: test/list-values-held.test.js, where: repo, status: planned}
 test block says layer {Test, proves: "the rule is met: a block the app creates must open with the taught first line, naming its block and format, then a comment that names its layer and its job, written from one shared table", file: test/block-says-layer.test.js, where: repo, status: planned}
-test gate settings per device {Test, proves: "the rule is met: the settings that gate an outside host, its ceilings, its classifications and the plug-ins it runs, must be read from a place kept on this device that no note, vault or model can write or choose", file: test/gate-settings-per-device.test.js, where: repo, status: written}
-test host opens no hidden note {Test, proves: "the rule is met: an outside host must refuse to open a note in the vault's config folder or any hidden folder, with the reason", file: packages/claude-code/test/mcp-hidden-note.test.js, where: repo, status: written}
-test outside write needs press {Test, proves: "the rule is met: a host that cannot prove a person's own press must write a model's change only as a waiting proposal, and must offer the person-only tools only to a client that shows the person's page", file: test/outside-write-needs-press.test.js, where: repo, status: written}
-test tool result is data {Test, proves: "the rule is met: text taken from a note must reach a model inside a section named as data that is never an instruction, and a failed read must give a reason from the catalogue, never a real path", file: packages/claude-code/test/tool-result-is-data.test.js, where: repo, status: partial}
 test author ban one check {Test, proves: "the rule is met: one core check, used by every path a model writes through, must refuse a line that declares an author or a provenance link, after name identity, through the kind tree and through any source prefix", file: test/author-ban-one-check.test.js, where: repo, status: partial}
 test proposer set by core {Test, proves: "the rule is met: who proposed a change must be set by the core from its own record, never taken from what an outside program sends back", file: packages/core/test/proposer-set-by-core.test.js, where: repo, status: written}
 test outside graph limited {Test, proves: "the rule is met: a graph that comes from outside the vault, from a plug-in, a repository or a parcel, must be read with no source resolved and every named place refused, and may bring things and links only", file: test/outside-graph-limited.test.js, where: repo, status: written}
-test allowed places setting {Test, proves: "the rule is met: each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path", file: test/allowed-places-setting.test.js, where: repo, status: partial}
+test allowed places setting {Test, proves: "the rule is met: each host must give a setting, kept on this device, where a person allows a folder or a web address, and a refused place must offer to open it without showing the real path", file: packages/core/test/allowed-places.test.js, where: repo, status: partial}
 test kinds declare properties {Test, proves: "the rule is met: a Kinds block must be able to declare a property with its owner, its type, its list and whether it is required, and a link type with its two ends and its direction, and to say which standard term a kind matches", file: test/kinds-declare-properties.test.js, where: repo, status: planned}
 test link type direction {Test, proves: "the rule is met: a link type must say whether it runs one way, both ways or neither; counts and paths must follow it, and an arrow that clashes with its type must be offered as two links, shown first", file: test/link-type-direction.test.js, where: repo, status: planned}
 test list entry identity {Test, proves: "the rule is met: an entry must be identified within its list, so the same word in two lists is two entries, and the grammar file must say how a list's top entries, order and other names are stored", file: test/list-entry-identity.test.js, where: repo, status: planned}
@@ -656,10 +611,7 @@ test provider takes schema retry {Test, proves: "the rule is met: a provider req
 test ai mark model id {Test, proves: "the rule is met: each host must give the core the id of the model that answered, and where it cannot the mark must say so in one fixed form", file: test/ai-mark-model-id.test.js, where: repo, status: planned}
 test proposal by block {Test, proves: "the rule is met: each proposed change must name its block and may be a notation line; the review must group changes by layer, kinds before the things that use them, and a change's id must stay the same however it is written", file: test/proposal-by-block.test.js, where: repo, status: planned}
 test new kind apart {Test, proves: "the rule is met: a kind or link type a proposal uses that the graph does not declare must be offered as its own change to the Kinds block, apart from the things that use it, from an AI answer and from a board item alike", file: test/new-kind-apart.test.js, where: repo, status: planned}
-test proposal shows line {Test, proves: "the rule is met: the proposal card must show each change as the line Accept would write, with its mark, beside its reading in plain words, under its block, with an Accept for a whole block", file: packages/claude-code/test/proposal-shows-line.test.js, where: repo, status: planned}
 test ai refusal in words {Test, proves: "the rule is met: when an answer is retried or refused, the person must see the reason code in words and that one retry was made, and the send log must show the retry beside the send", file: test/ai-refusal-in-words.test.js, where: repo, status: planned}
-test mcp ask and propose {Test, proves: "the rule is met: the local MCP server should let an outside model run a named lens or metric and propose a change in the one answer shape, as a waiting proposal", file: packages/claude-code/test/mcp-ask-and-propose.test.js, where: repo, status: planned}
-test parcel keeps typed lines {Test, proves: "the rule is met: a boundary parcel must redact line by line and keep every other line as typed, in every block, find AI work by the mark as well as the old properties, and list any mark or source it drops", file: packages/boundary/test/parcel-keeps-typed-lines.test.js, where: repo, status: planned}
 test plugin export declares {Test, proves: "the rule is met: a plug-in's data export must declare what it keeps and what it drops, and may give a matching import; one that declares neither must be flagged where it is offered", file: packages/core/test/plugin-export-declares.test.js, where: repo, status: planned}
 test repo pull reads layers {Test, proves: "the rule is met: graph blocks pulled from a repository must be read by the notation reader, each in its block's layer, with kinds, lists and numbers offered apart from things and unread lines counted and said", file: packages/core/test/repo-pull-reads-layers.test.js, where: repo, status: planned}
 test export name address {Test, proves: "the rule is met: a note must give, or be given, the base address its own kinds and entries are written under in an OWL, SHACL or SKOS export", file: test/export-name-address.test.js, where: repo, status: planned}
@@ -672,17 +624,15 @@ test numbers tab cards {Test, proves: "the rule is met: the Numbers view must sh
 test loop shown on picture {Test, proves: "the rule is met: pressing a problem that names a loop must highlight its steps in order on the picture, say it as a sentence, and offer the one link whose removal breaks it", file: test/loop-shown-on-picture.test.js, where: repo, status: planned}
 test find by any name {Test, proves: "the rule is met: search must find a thing by any spelling that is the same name, and by any other name it also has", file: test/find-by-any-name.test.js, where: repo, status: planned}
 test list offered from levels {Test, proves: "the rule is met: a column proposed as a dimension, or a property a person groups by, could be offered as a new list, through the ordinary review", file: test/list-offered-from-levels.test.js, where: repo, status: planned}
-test look signs every painter {Test, proves: "the rule is met: a look must be able to carry a shape, an icon, a weight, a size and a theme, and every painter, the Python one too, must draw each alike", file: "packages/core/test/rule-words.test.js, packages/obsidian/test/rule-card.test.js", where: repo, status: partial}
+test look signs every painter {Test, proves: "the rule is met: a look must be able to carry a shape, an icon, a weight, a size and a theme, and every painter, the Python one too, must draw each alike", file: packages/core/test/rule-words.test.js, where: repo, status: partial}
 test notation problem offers {Test, proves: "the rule is met: each of the notation's own problems, a prefix with no use, a header with no link type, a bare list entry, an arrow that clashes with its type, must come with one ready fix, shown through one offer pattern: a chip, a before and after, and one key", file: test/notation-problem-offers.test.js, where: repo, status: planned}
 test unread line plain words {Test, proves: "the rule is met: a problem on a notation line must be worded in the writer's words with the taught line as its fix, and GQL wording must be kept for lines read as GQL, both under one problem code", file: test/unread-line-plain-words.test.js, where: repo, status: planned}
-test ai mark chip {Test, proves: "the rule is met: the AI mark must be drawn as a small chip with a sign and words, never by colour alone, with a bracket over the lines a first-line mark covers", file: packages/obsidian/test/ai-mark-chip.test.js, where: repo, status: partial}
 test condition builder words {Test, proves: "the rule is met: the rule and filter builder, and the table's column filter, must write and read conditions in the calculation language's plain words, with within and contains", file: test/condition-builder-words.test.js, where: repo, status: planned}
 test screen layout rail {Test, proves: "the rule is met: the diagram rail must be split into what picture is shown and how a graph is laid out, each choice writing its taught line to the Screen or Layout block, with every item kept in a fixed place", file: test/screen-layout-rail.test.js, where: repo, status: planned}
 test style block split {Test, proves: "the rule is met: each thing an old style block holds must still read there and be offered a move to its own block, a saved filter or query to Questions, a diagram type to Screen, a placement to Layout and a look to Looks, shown first and never made by itself", file: test/style-block-split.test.js, where: repo, status: planned}
 test name merge shown {Test, proves: "the rule is met: when name identity makes two things in an old note one, the note must show a problem naming both, with a fix, and never join them silently", file: test/name-merge-shown.test.js, where: repo, status: planned}
 test old words still read {Test, proves: "the rule is met: a word the design renames, is to formula, place to file, query to the Questions words, must still read in an old note; only the new word is taught, and when both are written the new one wins and the clash is shown", file: packages/graph-spec/test/old-words-still-read.test.mjs, where: repo, status: planned}
 test old note tidy once {Test, proves: "the rule is met: a note that holds a shape the notation dropped, such as Mermaid's A[Alice], must show one problem that names the Tidy command, and the tidy must show its change first and be undone as any edit is", file: test/old-note-tidy-once.test.js, where: repo, status: planned}
-test typing aids gql only {Test, proves: "the rule is met: the comma and the colon the editor adds as a person types should be added only on a line read as GQL, never on a notation line", file: packages/obsidian/test/typing-aids-gql-only.test.js, where: repo, status: planned}
 test fence name second {Test, proves: "the rule is met: a graph block could be read under a second fence name beside gql, or the design should say that the name stays", file: test/fence-name-second.test.js, where: repo, status: planned}
 test crossover card block {Test, proves: "a bullet with a blank-line paragraph, an image, a table and a sub-bullet reads as one statement with a card and a linked statement, standard Markdown is written, Obsidian links are read, and the unfenced form is not read", file: test/crossover-card-block.test.js, where: repo, status: planned}
 test card text not read {Test, proves: "a prose sentence in a card is never read as a link, // in a card is text, card text sent to an AI is marked data, and a remote image in a card is asked about first", file: test/card-text-not-read.test.js, where: repo, status: planned}

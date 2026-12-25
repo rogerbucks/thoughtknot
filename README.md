@@ -3,11 +3,11 @@
 ThoughtKnot turns what you know into a map you can see, change and share. You write things and the links between them
 as plain text, and it draws them. You can edit a graph by typing or by dragging the drawing.
 
-It is one product with several ways in. The Obsidian plugin works now, on desktop and phone, offline. A standalone app,
-a VS Code plugin and a JavaScript library come next.
+A new app for the Mac is being built now, and an iPhone app follows. The earlier editors are retired. They were an
+Obsidian plugin, a VS Code extension, a Claude Code editor, a Copilot Cowork skill and a desktop and phone app.
 
 <!-- readme:status -->
-**Status: in development.** It is not in the community plugin directory yet. It is built in ten slices. Slices 1 to 9 are done, and slice 10 is in progress.
+**Status: in development.** It is built in ten slices. Slices 1 to 9 are done, and slice 10 is in progress.
 <!-- /readme:status -->
 
 ## Mission
@@ -28,31 +28,27 @@ in pieces small enough to manage.
 
 | You want to | Go to |
 |---|---|
-| Use it | [How to use ThoughtKnot](https://github.com/rogerbucks/thoughtknot/wiki/How-to-use-ThoughtKnot) |
 | Know what it sends, and when | [Privacy and network use](#privacy-and-network-use) |
 | Build it or change it | [Developing](#developing) and [CONTRIBUTING.md](CONTRIBUTING.md) |
 | See how it fits together | [How the packages fit](#how-the-packages-fit) |
 
 ## What is here
 
-- `packages/obsidian`: the plugin.
+- `packages/research`: the research app. The new Mac app shows its screens.
+- `swift/`: the Mac, iPhone and iPad apps, and their Swift library.
 - `packages/graph-spec`: the graph format library in plain JavaScript. It reads graphs, checks their rules and answers
   questions about them. It is one file with no dependencies, so a web page or Node can load it.
 - `python/graph_spec`: the same library in Python. It also draws with Graphviz and runs extra checks with Grafeo. Its
   answers are tested against the JavaScript library on every shared case.
 - Each release carries both libraries as one archive, `graph-spec-libraries-<version>.tar.gz`. `SHA256SUMS` lists every
   file in the release with its SHA-256.
-- `manifest.json`, `versions.json` and `styles.css`: the files the plugin store reads. CI builds `main.js` from a tag
-  and attaches it to each release. It is never committed.
+- `manifest.json` and `versions.json` hold the version and its history.
 
 ## How the packages fit
 
-Each layer uses only the one below it. So a new host, such as a VS Code extension or a desktop app, reuses everything
-below the hosts as it is.
+Each layer uses only the one below it. No app here uses the core today, so it is kept as a library.
 
 ```
-  hosts       packages/obsidian      packages/claude-code  <-  packages/app, packages/vscode
-                     \                      /
   core                 packages/core          host-free: reading, drawing, edits, undo
                             |
   format      packages/graph-spec   <=>   python/graph_spec
@@ -66,23 +62,6 @@ below the hosts as it is.
 - `packages/core`: the editor core, on top of graph-spec. It works out what to draw, the problems and their fixes, zoom,
   edits and undo. It uses no Obsidian, editor or Node module, so it runs on a phone too. Guide:
   [packages/core/GUIDE.md](packages/core/GUIDE.md).
-- `packages/sync`: sync between an owner's devices, beside the core. Each note is one Automerge text, sealed on disk and
-  copied by Syncthing. Guide: [packages/sync/GUIDE.md](packages/sync/GUIDE.md).
-- `packages/boundary`: the line between the owner's personal layer and a corporate one. What crosses is plain text,
-  with no key, and AI-made content labelled. Guide: [packages/boundary/GUIDE.md](packages/boundary/GUIDE.md).
-- `packages/web`: the web layer, a read-only site of static files built from what crossed. No server. Guide:
-  [packages/web/GUIDE.md](packages/web/GUIDE.md).
-- `packages/obsidian`: the Obsidian plugin. It puts the core's drawings and edits on Obsidian's page. Guide:
-  [packages/obsidian/GUIDE.md](packages/obsidian/GUIDE.md).
-- `packages/claude-code`: the Claude Code host. Its `/graph <note>` command draws a note's graph in a pane. It also
-  serves a browser editor on your own machine, on the same core. Guide:
-  [packages/claude-code/GUIDE.md](packages/claude-code/GUIDE.md).
-- `packages/app`: the desktop app, for macOS, Windows and Linux. It runs the browser editor in a Tauri window, over a
-  plain folder of notes, offline, with no server inside. Guide: [packages/app/GUIDE.md](packages/app/GUIDE.md).
-- `packages/vscode`: the VS Code extension. It runs the browser editor in a VS Code tab beside a Markdown note, over
-  the note's workspace folder. Guide: [packages/vscode/GUIDE.md](packages/vscode/GUIDE.md).
-- `packages/cowork`: the Copilot Cowork skill. It reads, checks, draws and edits notes kept in Microsoft 365, through the
-  core alone. Guide: [packages/cowork/GUIDE.md](packages/cowork/GUIDE.md).
 - `packages/research`: the research app, a single-file Claude artifact. It keeps research workspaces, boards, pages
   and the research whiteboard standard. Guide: [packages/research/GUIDE.md](packages/research/GUIDE.md).
 
@@ -90,50 +69,8 @@ below the hosts as it is.
 
 The short version for every app is the [privacy page](https://thoughtknot.app/privacy.html). It says what is kept, where, for how long, and how to delete it.
 
-The short version, for the plugin, the app and the browser editor, is the [privacy page](https://thoughtknot.app/privacy.html).
-
-The plugin makes no network request of its own. There are no analytics, no update checks, no remote images and no
-databases. The layout engine is ThoughtKnot's own, in plain code, and runs on your device.
-
-**The one exception: AI models you set up.** The plugin can ask an AI model to propose changes to a graph. It sends
-content only to AI models you have set up yourself, and only when you send it. AI is off until you turn it on (Use AI
-models, in the plugin's settings) and set up a model.
-
-**Where your text ends up.** A model at a remote address receives the text you are shown. It keeps it under its
-provider’s own terms and retention, so it leaves your control once sent. A model at localhost runs on your device, so the text stays on your
-device.
-
-### What happens on each send
-
-
-- **You choose what is sent.** It can be the whole graph, one of its views, or the things you tick. It goes as GQL: each
-  thing with its kinds and properties, the links between them, your question and the instructions. Nothing else from the
-  vault goes: not the note's other text, not another graph, not a comment.
-- **You see what will be sent before it goes.** You also see which model and address it goes to. Nothing goes until you
-  press Send, and nothing is ever sent in the background.
-- **Each model has a ceiling.** This is the highest classification of note it may be sent, and you set it. A note above
-  the ceiling is not sent to that model. A note at your highest classification is never sent to any model.
-- **A note with no classification counts as the most sensitive level.** So by default it goes to no model. To change
-  that, give the note a classification. Or choose a lower level under Unlabelled notes count as, in the settings.
-- **Credentials are looked for by common patterns.** These include a password or secret property, an API key, an access
-  key and a token. They also include a private key, a card number and the key of any model you set up. What matches is never sent. These are
-  patterns, not a promise, so keep secrets out of notes you send.
-- **A key stays in Obsidian's own secret store.** It is never in the vault, the plugin's settings, a note or a log. A
-  model on another machine is reached over https only. A model's address may hold no user name, password or query.
-- **The answer comes back as a proposal.** It is written into the note as a change set beside the graph. You accept or
-  reject each change. An AI never writes to the graph.
-- **Every send is recorded** in the plugin's own data, without the text sent. The record keeps a SHA-256 digest of the
-  text, its size, the kind of choice and how many things and links. It also keeps the model's name and address, the time
-  and the result.
-  The last 200 sends are kept. The command "Clear the record of sends to AI models" clears them.
-
-### Where requests go
-
-Requests go straight from your device to the address you gave, through Obsidian's own request function. There is no
-server of ours in between, and no AI vendor's library inside the plugin.
-
-Obsidian follows redirects; point a model only at an address you trust. Obsidian also adds headers of its own to each
-request, beyond those shown before you send.
+The research app keeps its data in the store it runs on: Claude for the web app, and the device for the Mac app. The
+Mac app is still being built. When Claude helps in it, the words Claude needs go to Claude. No code here sends your notes to a server of ours, as there is none.
 
 ## Developing
 
@@ -161,10 +98,6 @@ It also turns on the pre-push check, `scripts/pre-push.mjs`. Before anything is 
 type check and the tests the change reaches. A clean tree whose same checks already passed on this machine is not
 checked again; `THOUGHTKNOT_PRE_PUSH_AGAIN=1 git push` checks it anyway.
 
-On a Mac, a change to the desktop app also builds the macOS app, unsigned. That needs Rust and the Tauri tool.
-
-Pull requests build Linux alone on GitHub. Main builds every system.
-
 In an emergency, skip the check with `git push --no-verify`. From a tool that cannot pass the flag, use
 `THOUGHTKNOT_SKIP_PRE_PUSH=1 git push`. CI still checks the pull request.
 
@@ -180,20 +113,7 @@ Only collaborators can open pull requests and issues for now, and each pull requ
 opens. Ideas and questions are welcome in [GitHub Discussions](https://github.com/rogerbucks/thoughtknot/discussions).
 [CONTRIBUTING.md](CONTRIBUTING.md) says how to ask to join.
 
-### Testing in Obsidian, on desktop and phone
-
-The plugin is tested from installed files, not from the plugin store.
-
-1. `npm run build` writes `main.js` once. `npm run dev` writes it on every save.
-2. `node scripts/reset-test-vault.mjs` copies `main.js`, `manifest.json` and `styles.css` into the test vault's
-   `.obsidian/plugins/thoughtknot/`, as real files.
-3. Reload the plugin in Obsidian.
-
-Obsidian Sync carries the files to a phone when it syncs installed community plugins. A new build reaches the vault only
-when you run the reset again. Releases are still built only by CI, from a tag.
-
-To try the drawing in an ordinary browser first, run `node packages/obsidian/harness/build.mjs <folder>`. It builds a
-page that draws a sample note with the real plugin and a small stand-in for Obsidian. Serve the folder and open it.
+### The Python library
 
 The Python library has its own pinned setup (uv, Python 3.14):
 
@@ -247,5 +167,5 @@ Mozilla Public License 2.0 (MPL-2.0). See [LICENSE](LICENSE).
 The graph spec's own text is under CC-BY-4.0, so anyone may build on the format if they credit it. See
 [LICENSE-SPEC.md](LICENSE-SPEC.md) for the files it covers.
 
-What the plugin bundles from others is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which ships with
+What the apps bundle from others is listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which ships with
 every release.

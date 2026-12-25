@@ -1,9 +1,7 @@
 name: Wiki
 
 # Makes the project's GitHub wiki from the repository on every push to main and every published stable release (spec §41,
-# wiki_generated and user_guide_wiki): scripts/wiki-screens.mjs takes the user guide's screenshots from the build in
-# the runner's Chrome, and scripts/wiki.mjs writes every page. A button of the drawing the guide does not explain is a
-# warning on the run, never a failure. The developer pages (developer_wiki) describe main, the nightly build, and mark
+# wiki_generated): scripts/wiki.mjs writes every page. The developer pages (developer_wiki) describe main, the nightly build, and mark
 # what is in the latest stable release apart from what is only on main, read from the requirements at that release's tag.
 #
 # People may edit the wiki too, and their pages are never changed here. On every run, and whenever a page is edited
@@ -61,12 +59,8 @@ jobs:
             # the files per section, or the one note or graph file of a release from before them, joined into one note
             node scripts/requirements-files.mjs --at FETCH_HEAD > "$RUNNER_TEMP/released.gql"
           fi
-      - name: Take the user guide's screenshots
-        run: |
-          node scripts/wiki-screens.mjs --out wiki-out/images --chrome "$(command -v google-chrome)" \
-            || echo "::warning::The guide's screenshots could not be taken, so the wiki keeps the pictures it already has."
       - name: Write the pages
-        run: node scripts/wiki.mjs --out wiki-out --sha "$GITHUB_SHA" --releases "$RUNNER_TEMP/releases.json" --released "$RUNNER_TEMP/released.gql" --labels wiki-out/images/labels.json
+        run: node scripts/wiki.mjs --out wiki-out --sha "$GITHUB_SHA" --releases "$RUNNER_TEMP/releases.json" --released "$RUNNER_TEMP/released.gql"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wiki

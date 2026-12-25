@@ -939,9 +939,7 @@
       "wave": "Wave 5 · Automated quality and releases",
       "done_in": "#1560",
       "prevented_by": [
-        "test/mod-check.test.js",
-        "scripts/mod-check.mjs",
-        "packages/claude-code/mod/tests/graph.test.tsx"
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -3551,7 +3549,7 @@
       },
       "status": "done",
       "prevented_by": [
-        "packages/claude-code/test/gate-guard.test.js"
+        "test/old-editors-gone.test.js"
       ],
       "done_in": "#836"
     },
@@ -3583,7 +3581,7 @@
       },
       "status": "done",
       "prevented_by": [
-        "packages/claude-code/test/data-guard.test.js"
+        "test/old-editors-gone.test.js"
       ],
       "done_in": "#836"
     },
@@ -3649,9 +3647,8 @@
       "wave": "Wave 6 · Host, storage and plug-in contracts",
       "done_in": "#1539",
       "prevented_by": [
-        "packages/claude-code/test/editor-changes.test.js",
-        "packages/claude-code/test/editor-gate.test.js",
-        "packages/core/src/github-review-items.ts"
+        "packages/core/src/github-review-items.ts",
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -3842,8 +3839,7 @@
       "wave": "Wave 6 · Host, storage and plug-in contracts",
       "done_in": "#1537",
       "prevented_by": [
-        "packages/claude-code/test/note-history.test.js",
-        "packages/claude-code/server/note-history.ts"
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -4342,7 +4338,7 @@
       "wave": "Wave 7 · Language, theming, the standalone app and massive graphs",
       "done_in": "#1054",
       "prevented_by": [
-        "test/desktop-build.test.js"
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -4555,7 +4551,7 @@
       "wave": "Wave 8 · Clusters, new views and the VS Code plugin",
       "done_in": "#2012",
       "prevented_by": [
-        "packages/app/src-tauri/src/place.rs"
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -4862,7 +4858,7 @@
       "wave": "Wave 8 · Clusters, new views and the VS Code plugin",
       "done_in": "#2035",
       "prevented_by": [
-        "packages/app/src-tauri/src/place.rs"
+        "test/old-editors-gone.test.js"
       ]
     },
     {
@@ -4983,7 +4979,7 @@
       "status": "done",
       "done_in": "#1632",
       "prevented_by": [
-        "packages/sync/test/connector-sync.test.js"
+        "test/old-editors-gone.test.js"
       ]
     },
     {

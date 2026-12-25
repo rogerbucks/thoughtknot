@@ -1,4 +1,4 @@
-// The test languages (editor spec §42, pseudo_locales_checked). Each word of the source is said accented, bracketed and
+// The test languages (editor spec ES§42, translations_as_files). Each word of the source is said accented, bracketed and
 // 40 per cent longer. Its placeholders and plural forms are kept, so it passes the check every translation passes. The
 // right-to-left one is read right to left. Setting either makes it from the source words, so a host can be tried in it
 // as it is.

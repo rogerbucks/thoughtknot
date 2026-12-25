@@ -7,6 +7,8 @@ Wave 6.
 - **Why first:** Wave 6 builds the host, storage and plug-in contracts and graph-format security. They build on this.
 - **What it found:** 12 boundaries. 16 new gaps went into the [risk register](https://github.com/rogerbucks/thoughtknot/blob/main/RISKS.md)
   as `TRUST-1` to `TRUST-16`. The gaps the expert panel found on 19 October are named too.
+- **What was retired:** the Obsidian plugin, the Claude Code editor and the other old editors went on 25 December 2026.
+  Their boundaries, B1 to B5, B7 and B8, are kept below as a record.
 - **What it unblocks:** the [rules for the waiting work](#rules-for-the-waiting-work): trust on joined graphs, AI
   providers as plug-ins, and plug-in diagram types, graph sources and steps.
 - **Who decides:** Roger. Each gap has a proposed fix now or fix later. He can move any of them.
@@ -39,8 +41,7 @@ Wave 6.
 - **Controls:** It listens on 127.0.0.1 only, on a port the system picks. The Host header must match, which stops DNS
   rebinding. A foreign Origin is refused. The 256-bit token lives in memory and in the URL fragment only. A strict
   content policy blocks inline script and framing. Bodies, headers and idle time are limited.
-- **Code:** `packages/claude-code/server/start-server.ts`, `packages/claude-code/server/request-guard.ts`,
-  `packages/claude-code/server/request-body.ts`.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - The token is the only real control, and it is drawn in a pane Claude can read. With it, a local process can write
     notes past the proposal card (SEC-4).
@@ -53,8 +54,7 @@ Wave 6.
 - **Controls:** No shell. The key goes on stdin, never in arguments or the environment. Model endpoints and keys are
   left out of the settings. A slow start is stopped. On Windows, one PowerShell, with fixed arguments and no shell,
   holds the server's parent and says when it exits. A newer process with the parent's number means it has gone.
-- **Code:** `packages/claude-code/src/editor-launch.ts`, `packages/claude-code/src/editor-realpath.ts`,
-  `packages/claude-code/bin/propose-process.ts`, `packages/claude-code/server/session-watch.ts`.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - The gate settings and a confirmed note's digest travel in the environment (TRUST-12).
 
@@ -66,8 +66,7 @@ Wave 6.
 - **Controls:** The note gate refuses credentials, an unknown class and the highest class. A yes is bound to the hash
   of that exact text. The server asks the gate again before each send. Writes into the data folder or the open note are
   refused by real path.
-- **Code:** `packages/claude-code/mod/hooks/register.tsx`, with `packages/claude-code/src/data-guard.ts` and
-  `packages/core/src/claude-gate.ts`.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - Claude's own Read and Grep reach every note, whatever its class (AI-2).
   - Claude could edit the matrix note or a note's class line, and so loosen its own gate. Fixed in #836 (TRUST-1).
@@ -82,7 +81,7 @@ Wave 6.
 - **Trusted:** a path inside the vault both as written and by real path. Nothing else.
 - **Controls:** Hidden folders, other file types and hard-linked files are refused. Exports never follow a link and
   are written all or nothing. Git runs with hooks and fsmonitor off, no protocols and a short timeout.
-- **Code:** `packages/claude-code/server/note-history.ts`, with `note-place.ts` and `export-files.ts` beside it.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - Any text is written under an `.svg` name (SEC-9).
   - git read the repository's own settings, so a signing program could run. Fixed in #1537 (TRUST-10).
@@ -94,7 +93,7 @@ Wave 6.
 - **Trusted:** the person's sign-in. GitHub's text is outside data.
 - **Controls:** Only `GET` calls, with fixed arguments, no shell and no token in the environment. Names, numbers and
   paths are checked. Items open only if they were listed. Each file is held to the note gate.
-- **Code:** `packages/claude-code/server/github-reader.ts`.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - Titles, authors and messages reached Claude's pane with no credential scan or data fence. Fixed in #1539 (TRUST-4).
 
@@ -119,9 +118,7 @@ Wave 6.
 - **Controls:** AI is off until chosen. The endpoint must be https, or http on the device. The ceiling is checked, the
   highest class is never sent, and an unlabelled note counts as strictest. Credentials are refused. Data goes inside a
   fence the note cannot close (AI-3).
-- **Code:** `packages/obsidian/src/ai/send.ts`, which sends a note. `packages/obsidian/src/settings/ai-check.ts` is
-  the Test button beside a model's address. It asks the address for its list of models, with the key, when pressed.
-  It sends no note, and refuses an unencrypted address first.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - Shared schemas in the scope skip their own class (TRUST-13).
   - Answers are parsed loosely, and size and cost are not bounded (AI-4, AI-5).
@@ -135,8 +132,7 @@ Wave 6.
   Sources go through the vault's own links and the read limits. An outside data set is fetched only when the person
   asks, and only from https sources they picked. No password or token is kept in a note, and data above the note's
   class is refused.
-- **Code:** `packages/obsidian/src/databases/`, read on the person's command. `packages/core/src/data-set-access.ts`,
-  the one gate for an outside data set: the host does the fetch, signed in its own way.
+- **Code:** none now. It was removed on 25 December 2026 with the old editors. The rest is kept as the record.
 - **Gaps:**
   - The import has no size or time limit, and its values skip the note's class (TRUST-8).
 
@@ -184,7 +180,7 @@ Wave 6.
   needs more. Credentials are not kept after checkout. Release tags must be on `main`. Releases and nightlies are
   attested by a job that runs no repository code, and a release is built twice and compared first.
 - **Code:** the workflows that hold a secret other than their own token: `.github/workflows/build-status.yml`,
-  `.github/workflows/claude-review.yml`, `.github/workflows/desktop-app.yml`, `.github/workflows/idea-to-board.yml`, `.github/workflows/nightly.yml`, `.github/workflows/project-mirror.yml`,
+  `.github/workflows/claude-review.yml`, `.github/workflows/idea-to-board.yml`, `.github/workflows/nightly.yml`, `.github/workflows/project-mirror.yml`,
   `.github/workflows/release-check.yml`, `.github/workflows/release.yml`, `.github/workflows/risk-panel.yml`,
   `.github/workflows/security.yml`, `.github/workflows/wave-nightly.yml` and `.github/workflows/working-group.yml`.
   The settings check, `.github/workflows/settings-check.yml`, reads the repository's settings with the alerts token. The
@@ -302,17 +298,10 @@ Before a host loads a plug-in it did not ship, these must be fixed:
 - A host loads an outside plug-in from one file that imports nothing (API-10). Done in the core:
   `packages/core/src/plugin-outside.ts`. A file that holds the word `import` never starts a worker. The worker's own
   start takes away the network and every way to make code from text, and only then does the file run.
-- Obsidian loads one this way (`packages/obsidian/src/outside/outside-plugins.ts`). It comes from the vault folder
-  `ThoughtKnot plug-ins`, or from a link fetched once, when the person presses Add
-  (`packages/obsidian/src/outside/outside-link.ts`). Each stays off until the person turns it on, and turns off
-  again if its file changes. Its commands join Obsidian's, and a block written `· FROM sample:trip` draws a graph
-  from its source. That graph is outside data, held as a joined graph (trust_source_joined).
+- Obsidian loaded one this way, until the plugin was retired.
 - A step block can name a plug-in's step. What it gives back is held the same way. Then it is offered as a proposal
   for a person to accept.
-- The browser page runs only the plug-ins turned on in Obsidian (`packages/claude-code/server/page-plugins.ts`). It
-  turns none on. Its server reads which are on from Obsidian's settings in the vault, and serves a file only while its
-  SHA-256 is the one turned on. Each is served sealed, under a policy that allows no connection, so the browser keeps
-  it off the network too. A diagram type one adds draws the note's graph there as an image that runs nothing.
+- The browser page is retired too.
 
 ## Boundaries still to come
 

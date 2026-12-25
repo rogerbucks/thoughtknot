@@ -4,9 +4,6 @@
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { addTranslation, currentLanguage, setLanguage, SOURCE_LANGUAGE, word } from '../src/words.ts';
-import { installHost } from '../src/display/host.ts';
-import { chooseLanguage } from '../src/display/language.ts';
-import { currentDirection } from '../src/words.ts';
 import { DEFAULT_SETTINGS, OPTIONS, settingsFrom } from '../src/settings.ts';
 import { languageChoice } from '../src/settings-language.ts';
 
@@ -14,14 +11,6 @@ const FRENCH = {
   'code.copied': 'Copié',
   'find.found': { one: '{count} chose trouvée.', other: '{count} choses trouvées.' },
 };
-
-const host = (language) => ({
-  icon: () => {},
-  isPhone: () => false,
-  notice: () => {},
-  menu: () => {},
-  ...(language && { language: () => language }),
-});
 
 afterEach(() => setLanguage(SOURCE_LANGUAGE));
 
@@ -56,30 +45,9 @@ describe('the language of the words', () => {
     assert.equal(setLanguage('de'), 'en-GB');
     assert.equal(word('code.copied'), 'Copied');
   });
-
-  test('the host says its language as it is installed, and a host that says none is UK English', () => {
-    addTranslation('fr', FRENCH);
-    installHost(host('fr-FR'));
-    assert.equal(currentLanguage(), 'fr');
-    assert.equal(word('code.copied'), 'Copié');
-    installHost(host());
-    assert.equal(currentLanguage(), 'en-GB');
-  });
 });
 
 describe('the language setting', () => {
-  test('follows the host until a language is chosen, and the locale and direction follow the language', () => {
-    addTranslation('fr', FRENCH);
-    installHost({ ...host('fr-FR'), direction: () => 'rtl' });
-    assert.equal(chooseLanguage('host'), 'fr');
-    assert.equal(currentDirection(), 'rtl', 'the host says its direction');
-    assert.equal(chooseLanguage('en-GB'), 'en-GB');
-    assert.equal(word('code.copied'), 'Copied');
-    assert.equal(currentDirection(), 'ltr', 'the language chosen says its own');
-    assert.equal(chooseLanguage('host'), 'fr');
-    installHost(host());
-  });
-
   test('is saved as one of its choices: the host’s, UK English or a language with a translation file', () => {
     const o = OPTIONS.find((x) => x.key === 'language');
     assert.equal(DEFAULT_SETTINGS.language, 'host');

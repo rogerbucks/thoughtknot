@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 12 rules and 12 tests, with 24 links. A test shared by two sections is listed
+This section holds 10 rules and 10 tests, with 20 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -45,14 +45,6 @@ sketch checked is a Requirement with section: "70", slice: 10, level: must, rule
 sketch checked -> section 70 : part of
 sketch checked -> test sketch checked : proved by
 
-sketch toggle is a Requirement with section: "70", slice: 10, level: must, rule: "One switch must show or hide every drawing on a graph, in every view."
-sketch toggle -> section 70 : part of
-sketch toggle -> test sketch toggle : proved by
-
-sketch click rule is a Requirement with section: "70", slice: 10, level: must, rule: "The first click on a drawing must select it and show its properties, and the second must recentre on it, as for things and links."
-sketch click rule -> section 70 : part of
-sketch click rule -> test sketch click rule : proved by
-
 sketch keyboard is a Requirement with section: "70", slice: 10, level: must, rule: "Every drawing tool must be reachable by keyboard, and every drawing must be announced to a screen reader with its kind, its text and what it is pinned to."
 sketch keyboard -> section 70 : part of
 sketch keyboard -> test sketch keyboard : proved by
@@ -73,9 +65,7 @@ test sketch pin hidden is a Test with proves: "a drawing pinned to a thing the v
 test sketch every view is a Test with proves: "drawings become shared marks, are drawn as SVG, and are lifted in space onto what they are pinned to or the ground", file: packages/core/test/sketch-space.test.js, where: repo, status: written
 test board layers over is a Test with proves: "only the layers marked to lie over become drawings, a linked item is pinned to its thing, a free item keeps its place, hidden layers are left out, and the drawings of the graph stay on top", file: packages/core/test/sketch-board-layers.test.js, where: repo, status: written
 test sketch checked is a Test with proves: "a wrong kind, an unknown shape or broken points are problems with fixes, and the rest is still drawn", file: packages/core/test/sketch-text.test.js, where: repo, status: written
-test sketch toggle is a Test with proves: "one switch shows or hides every drawing, in 2D, 2.5D and 3D", file: "packages/obsidian/test/sketch-block.test.js, test/space-sketch.test.js", where: repo, status: written
-test sketch click rule is a Test with proves: "the first click on a drawing selects it and shows its properties, and the second recentres on it", file: "packages/obsidian/test/sketch-block.test.js, test/space-sketch.test.js", where: repo, status: written
-test sketch keyboard is a Test with proves: "every tool is reached by keyboard and each drawing is announced with its kind, text and pin", file: "packages/core/test/sketch-marks.test.js, packages/core/test/sketch-tools.test.js, packages/obsidian/test/sketch-block.test.js", where: repo, status: written
+test sketch keyboard is a Test with proves: "every tool is reached by keyboard and each drawing is announced with its kind, text and pin", file: "packages/core/test/sketch-marks.test.js, packages/core/test/sketch-tools.test.js", where: repo, status: written
 test sketch reader picture is a Test with proves: the reader picture and the exports draw the drawings, file: "packages/core/test/sketch-picture.test.js, packages/core/test/reader-picture.test.js", where: repo, status: written
-test sketch to graph is a Test with proves: "a drawing is offered as a proposal of things or links, and nothing changes until a person applies it", file: "packages/core/test/sketch-proposals.test.js, packages/obsidian/test/sketch-block.test.js", where: repo, status: written
+test sketch to graph is a Test with proves: "a drawing is offered as a proposal of things or links, and nothing changes until a person applies it", file: packages/core/test/sketch-proposals.test.js, where: repo, status: written
 ```

@@ -2,16 +2,15 @@
 // usable on mobile, desktop and the web, at work and at home.
 // - Its licence is open: MPL-2.0 for every package, and only open licences among what it carries at run time.
 // - No proprietary runtime dependency: no vendor's SDK, and no vendor's address in its code.
-// - Its builds run on each platform. The library reaches no Node, Obsidian, Electron or VS Code module, so it runs in
-//   a page and on a phone. CI builds the desktop app on Linux, macOS and Windows, and the phone app for Android and
-//   iOS. The web layer is static files.
+// - It runs on each platform. The library reaches no Node, Obsidian, Electron or VS Code module, so it runs in a page
+//   and on a phone. CI builds the Mac app, and the iPhone and iPad app.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { exists, read, readJSON, walk, workflowFiles } from './repository/repo.js';
+import { read, readJSON, walk } from './repository/repo.js';
 import { bundledPackages, licenceAllowed } from './repository/licences.js';
 
-// the library, as lib_github_release names it, and the two packages that put it at work and on the web
-const LIBRARY = ['packages/graph-spec', 'packages/core', 'packages/sync', 'packages/boundary', 'packages/web'];
+// the library, as lib_github_release names it
+const LIBRARY = ['packages/graph-spec', 'packages/core'];
 const VENDOR_SDK =
   /^(@azure\/|@microsoft\/|@pnp\/|@aws-sdk\/|aws-sdk$|googleapis$|@google-cloud\/|firebase|@salesforce\/|@atlassian\/)/;
 const VENDOR_HOST =
@@ -42,14 +41,11 @@ describe('open_no_lock_in', () => {
   });
 
   // proves: open_no_lock_in
-  test('its builds run on each platform: page, phone, desktop and web', () => {
+  test('it runs on each platform: page, phone and desktop', () => {
     for (const p of LIBRARY)
       for (const f of code(p)) assert.doesNotMatch(read(f), HOST_ONLY, `${f} reaches one host's module`);
-    const workflows = workflowFiles().map(read).join('\n');
-    for (const os of ['ubuntu', 'macos', 'windows'])
-      assert.match(read('.github/workflows/desktop-app.yml'), new RegExp(os));
-    assert.match(workflows, /cargo tauri android build/);
-    assert.match(workflows, /cargo tauri ios build/);
-    assert.ok(exists('packages/web/src/site.ts'), 'the web layer');
+    const ci = read('.github/workflows/ci.yml');
+    assert.match(ci, /node scripts\/native-mac-app\.mjs/, 'the Mac app is built');
+    assert.match(ci, /xcodebuild [^\n]*ThoughtKnotApp[^\n]*iOS/, 'the iPhone and iPad app is built');
   });
 });

@@ -104,7 +104,7 @@ async function main(argv) {
     program: join(bin, PROGRAM),
     page: join(ROOT, 'packages/research/app/index.html'),
     bridge: join(ROOT, 'packages/research/native/store-bridge.js'),
-    icon: join(ROOT, 'packages/app/src-tauri/icons/icon.icns'),
+    icon: join(ROOT, 'swift/icons/ThoughtKnot.icns'),
     version: JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version,
     out,
   });

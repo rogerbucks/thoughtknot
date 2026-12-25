@@ -113,23 +113,6 @@ jobs:
           THOUGHTKNOT_CHROME: /usr/bin/google-chrome
         run: node packages/research/perf/run.cjs
 
-  mod:
-    # CODE-4: only the Claude Code CLI can load the /graph mod's hooks, so it is installed here and the mod is checked
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.20.0
-      - run: npm ci
-      - name: Install the Claude Code CLI, at the version the mod was last checked with
-        run: npm ci --prefix tools/claude-cli && npm audit signatures --prefix tools/claude-cli
-      - name: The mod builds, validates and passes its own test, and a missing CLI fails
-        run: node scripts/mod-check.mjs --require --claude tools/claude-cli/node_modules/.bin/claude
-
   public-readiness:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -220,7 +203,7 @@ jobs:
           node scripts/public-readiness.mjs --settings
 
   # The store assets are the same however often they are built (SEC-6): two clean checkouts of this commit, each
-  # installed and built as the release builds, give main.js, styles.css and the libraries' archive byte for byte alike.
+  # installed and built as the release builds, give the libraries' archive byte for byte alike.
   # So anyone can rebuild a tag and compare it with what the store serves (RELEASING.md). It only reads.
   reproducible:
     runs-on: ubuntu-latest
@@ -232,5 +215,5 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Two clean builds of this commit give the same store assets and archive
+      - name: Two clean builds of this commit give the same archive
         run: node scripts/reproducible-build.mjs

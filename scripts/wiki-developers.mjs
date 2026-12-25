@@ -1,4 +1,4 @@
-// The wiki's pages for developers (spec §41, developer_wiki): the architecture, writing a plug-in, adding a host and the
+// The wiki's pages for developers (spec §41, developer_wiki): the architecture, writing a plug-in and the
 // reference. Each list is made from the file that defines it, so the pages change when the code does.
 //
 // The architecture is a graph note of its own, requirements/architecture.gql. It is drawn as ThoughtKnot draws a graph.
@@ -149,30 +149,6 @@ export function builtInTable(builtIns) {
   return ['| Plug-in | Version | Uses | Adds |', '|---|---|---|---|', ...rows].join('\n');
 }
 
-/** The members of `interface DisplayHost` in host.ts: [{name, optional, says}], each with its doc comment in one line. */
-export function hostMembers(source) {
-  const body = /export interface DisplayHost \{([\s\S]*?)\n\}/.exec(source)?.[1];
-  if (!body) throw new Error('no interface DisplayHost in packages/core/src/display/host.ts');
-  const members = [];
-  for (const m of body.matchAll(/\/\*\*([\s\S]*?)\*\/\s*(\w+)(\??):/g))
-    members.push({
-      name: m[2],
-      optional: m[3] === '?',
-      says: m[1]
-        .split('\n')
-        .map((l) => l.replace(/^\s*\*\s?/, '').trim())
-        .filter(Boolean)
-        .join(' '),
-    });
-  return members;
-}
-
-/** The host interface as a table: each member, whether a host must give it, and what it is for. */
-export function hostTable(members) {
-  const rows = members.map((m) => `| \`${m.name}\` | ${m.optional ? 'Optional' : 'Required'} | ${cell(m.says)} |`);
-  return ['| Member | | What it is for |', '|---|---|---|', ...rows].join('\n');
-}
-
 /** The design tokens as a table: each token, its kind and what it paints, sets or spaces. */
 export function tokensTable(tokens) {
   const rows = Object.entries(tokens).map(([name, t]) => `| \`${name}\` | ${t.kind} | ${cell(t.says)} |`);
@@ -200,7 +176,7 @@ export function editionNote(latest) {
 
 /**
  * The markers the developer pages use, filled from `dev`. It gives the architecture text and the facts read from the
- * code: {points, pluginApi, exporterChecks, tokenChecks, builtIns, hostSource, hostChecks, hostVersion, tokens}. It
+ * code: {points, pluginApi, exporterChecks, tokenChecks, builtIns, tokens}. It
  * also gives the board and states of the requirements and the latest release's tag.
  */
 export function developerFills(dev, board, states, latest) {
@@ -220,9 +196,6 @@ export function developerFills(dev, board, states, latest) {
       `**Every storage** (\`storageBackendContract\`):\n\n${checksList(dev.storageChecks)}\n\n` +
       `**Every command** (\`commandContract\`):\n\n${checksList(dev.commandChecks)}`,
     'built-in-plugins': builtInTable(dev.builtIns),
-    'host-members': hostTable(hostMembers(dev.hostSource)),
-    'host-checks': checksList(dev.hostChecks),
-    'host-version': `\`${dev.hostVersion}\``,
     'theme-tokens': tokensTable(dev.tokens),
   };
 }
@@ -238,14 +211,13 @@ export function referencePage(dev, latest) {
     '',
     editionNote(latest),
     '',
-    'The numbers and lists a plug-in, a host or a tool that reads graph notes is built against.',
+    'The numbers and lists a plug-in or a tool that reads graph notes is built against.',
     '',
     '## Versions',
     '',
     '| Interface | Version | Changes when |',
     '|---|---|---|',
     `| Plug-in interface (\`PLUGIN_API\`) | \`${dev.pluginApi}\` | A plug-in built for another version is refused. |`,
-    `| Host interface (\`HOST_CONTRACT_VERSION\`) | \`${dev.hostVersion}\` | Every change to \`DisplayHost\`. |`,
     '',
     '## Problem codes',
     '',
@@ -273,7 +245,6 @@ export async function developerFacts() {
   const { EXTENSION_POINTS, PLUGIN_API, pluginRegistry } = await import('../packages/core/src/plugins.ts');
   const contracts = await import('../packages/core/src/plugins-contract.ts');
   const { commandContract, exporterContract, storageBackendContract, themeTokenContract } = contracts;
-  const { HOST_CONTRACT_VERSION, hostContract } = await import('../packages/core/src/display/host-contract.ts');
   const { THEME_TOKENS } = await import('../packages/core/src/theme-tokens.ts');
   const { CORE_EXPORTS } = await import('../packages/core/src/export-data.ts');
   const { memoryStorage } = await import('../packages/core/src/note-storage.ts');
@@ -315,11 +286,6 @@ export async function developerFacts() {
     storageChecks: storageBackendContract({ name: 'x', title: 'X', open: memoryStorage }).map((c) => c.name),
     commandChecks: commandContract({ id: 'x.y.z', title: 'X', run: () => {} }, 'x.y').map((c) => c.name),
     builtIns,
-    hostSource: text('packages/core/src/display/host.ts'),
-    hostChecks: hostContract(() => {
-      throw new Error('the names alone are read');
-    }).map((c) => c.name),
-    hostVersion: HOST_CONTRACT_VERSION,
     tokens: THEME_TOKENS,
     problemCodes: JSON.parse(text('packages/graph-spec/src/reader/problem-codes.json')).codes,
     schemas: [...STANDARD_SCHEMAS],

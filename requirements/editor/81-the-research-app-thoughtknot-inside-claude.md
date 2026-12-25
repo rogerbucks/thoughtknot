@@ -11,7 +11,6 @@ Part of the editor requirements: [README.md](README.md) says how they are kept.
 (research_app_scenarios:Requirement {section: '81', slice: 10, level: 'must', rule: 'Each of the research app\'s features must be checked in a real browser, over a stand-in for the Claude artifact runtime, against the output it is known to give (packages/research/SPEC.md).'}),
 (research_app_claude_skill:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must ship a Claude skill that names every collection the app saves and the capture record the app breaks down, and lets Claude write only new records marked as its own, never official (packages/research/skill).'}),
 (research_app_own_requirements:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must show its own requirements, from this file at build time, each with the tests that prove it and their status, and link to where a change is proposed (packages/research/SPEC.md).'}),
-(research_app_obsidian_plugin:Requirement {section: '81', slice: 10, level: 'must', rule: 'The Obsidian plugin must bring a zip the research app wrote into the vault, with the app\'s own sync rules: never over a note the person edited, never outside the ThoughtKnot folder, and never from a zip the app did not write (packages/research/spec/19-obsidian-sync.md).'}),
 (research_app_text_links:Requirement {section: '81', slice: 10, level: 'must', rule: 'The research app must turn lines a person types, with arrows, with a verb between two names, or as check items, into notes, links and checklists. It must show what they make before anything is saved, add them as one change with one Undo, and read arrows, labels and groups as the plain notation does (packages/research/spec/59-type-as-text.md).'}),
 (research_app_native_bridge:Requirement {section: '81', slice: 10, level: 'must', rule: 'Inside a native app the unchanged page must reach its store through a bridge script that only carries plain data, and the Swift core must answer it, check every write and keep a page to the person\'s own data (research spec 64).'}),
 (research_app_native_shell:Requirement {section: '81', slice: 10, level: 'must', rule: 'The native shell must show the research app\'s unchanged page in a web view whose every store message goes to the Swift core as JSON text, must build for macOS and for the iOS simulator in CI with nothing signed, and must build to nothing where there is no web view (packages/research/spec/64-native-apps.md).'}),
@@ -48,7 +47,6 @@ Part of the editor requirements: [README.md](README.md) says how they are kept.
 (test_research_app_scenarios:Test {proves: 'each research app scenario, run in Chrome over the mock runtime, prints what its expected output holds', file: 'packages/research/test/scenarios-a-c.test.js, packages/research/test/scenarios-d-i.test.js, packages/research/test/scenarios-j-m.test.js, packages/research/test/scenarios-n-n.test.js, packages/research/test/scenarios-o-s.test.js, packages/research/test/scenarios-t-z.test.js', where: 'repo', status: 'written'}),
 (test_research_app_claude_skill:Test {proves: 'the research app Claude skill names every collection the app saves, the private store path and every field of a capture', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
 (test_research_app_own_requirements:Test {proves: 'the research app embeds every section 81 requirement with its tests, their status and a link to propose a change', file: 'packages/research/test/app.test.js', where: 'repo', status: 'written'}),
-(test_research_app_obsidian_plugin:Test {proves: 'the plugin brings in new and unedited notes from an app zip, keeps a note the person edited, and writes nothing from a zip with a file outside the ThoughtKnot folder or a damaged one', file: 'packages/obsidian/test/research-sync.test.js', where: 'repo', status: 'written'}),
 (research_app_one_file)-[:PART_OF]->(section_81),
 (research_app_one_file)-[:PROVED_BY]->(test_research_app_build),
 (research_app_standard_kept)-[:PART_OF]->(section_81),
@@ -93,6 +91,4 @@ Part of the editor requirements: [README.md](README.md) says how they are kept.
 (research_app_claude_skill)-[:PROVED_BY]->(test_research_app_claude_skill),
 (research_app_own_requirements)-[:PART_OF]->(section_81),
 (research_app_own_requirements)-[:PROVED_BY]->(test_research_app_own_requirements),
-(research_app_obsidian_plugin)-[:PART_OF]->(section_81),
-(research_app_obsidian_plugin)-[:PROVED_BY]->(test_research_app_obsidian_plugin),
 ```

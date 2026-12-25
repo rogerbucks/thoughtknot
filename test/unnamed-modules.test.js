@@ -35,15 +35,14 @@ describe('a module’s own test', () => {
   const modules = {
     'packages/core/src/zoom.ts': lines(3),
     'packages/core/src/zoomed.ts': lines(3),
-    'packages/core/src/display/menu.ts': lines(3),
+    'packages/core/src/menus/menu.ts': lines(3),
     'packages/core/src/plain.ts': lines(3),
     'packages/core/src/types.d.ts': lines(3),
   };
 
-  test('is a test of the same name, or that name and a dash; a display module’s may be the plugin’s', () => {
+  test('is a test of the same name, or that name and a dash', () => {
     const found = unnamedModules(modules, {
-      core: ['packages/core/test/zoom-limits.test.js'],
-      plugin: ['packages/obsidian/test/menu.test.js', 'packages/obsidian/test/plain.test.js'],
+      core: ['packages/core/test/menu.test.js', 'packages/core/test/zoom-limits.test.js'],
     });
     assert.deepEqual(
       found.map((f) => f.file),

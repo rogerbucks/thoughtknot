@@ -37,18 +37,14 @@ const CHEAP = 'test/cheap-checks.test.js';
 const GUIDE = 'test/agents-guide.test.js';
 const CEILING = 'test/run-ceiling.test.js';
 const CONVENTIONS = 'test/conventions.test.js';
-const DEVICE_NOTES = 'test/device-check-notes.test.js';
-const DEVICE_QUOTES = 'test/device-check-quotes.test.js';
 
 /**
  * Files whose tests do not carry their name: the tests that read each. A file matched here needs only those tests.
  * Each is what the test opens:
  * - conventions.test.js reads CONTRIBUTING.md, every GUIDE.md and the README;
  * - policy.test.js reads the README;
- * - test-vault.test.js reads test-vault/ and its reset script;
- * - device-check-notes.test.js reads its Device checks notes and the device checklist;
  * - requirements.test.js reads requirements/ and its check;
- * - layout-gate.test.js draws three real notes in requirements/ (ethos, graph-spec and architecture) by file name;
+ * - layout-gate.test.js draws two real notes in requirements/ (ethos and graph-spec) by file name;
  * - cheap-checks.test.js reads AGENTS.md, CLAUDE.md, .ignore and its own three tools;
  * - agents-guide.test.js reads AGENTS.md, its handbook, CLAUDE.md and .ignore;
  * - run-ceiling.test.js reads AGENTS.md and changed-tests.mjs as well as its own runner, and runs quality-suite.mjs;
@@ -62,8 +58,6 @@ const READERS = [
   [/^(CONTRIBUTING\.md|(packages|python)\/[^/]+\/(GUIDE\.md|guide\/[^/]+\.md))$/, [CONVENTIONS]],
   [/^docs\/tests-that-span-modules\.md$/, [CONVENTIONS, GUIDE, 'test/public-readiness.test.js']],
   [/^README\.md$/, [CONVENTIONS, 'test/policy.test.js']],
-  [/^(test-vault\/.*|scripts\/reset-test-vault\.mjs)$/, ['test/test-vault.test.js', DEVICE_NOTES, DEVICE_QUOTES]],
-  [/^packages\/obsidian\/test\/device-checklist\.md$/, [DEVICE_NOTES, DEVICE_QUOTES]],
   [/^requirements\/workstreams\.json$/, ['test/github-project.test.js']],
   [
     /^requirements\/(ethos|graph-spec|architecture)\.gql$/,

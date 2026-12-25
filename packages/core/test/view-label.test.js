@@ -3,7 +3,6 @@
 // conversion. The graph card shows it since step 2, so the rule is only partly met.
 import { test, describe, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { addTranslation, setLanguage, SOURCE_LANGUAGE } from '../src/words.ts';
 import { CORE_DIAGRAMS_ID } from '../src/core-diagrams.ts';
 import { VIEW_TYPES } from '../src/view-types/view-types.ts';
@@ -123,14 +122,5 @@ describe('the graph card says which graph and layers it reads (view_says_layer, 
       undefined,
     );
     assert.equal(cardLayerLabel('work', undefined), undefined);
-  });
-
-  // proves: view_says_layer
-  test('the card shows the label in its bar and in its spoken name, from one shared call', () => {
-    const card = readFileSync(new URL('../src/display/graph-view/graph-view.ts', import.meta.url), 'utf8');
-    assert.equal(card.match(/spokenName\(/g).length, 1);
-    const strip = readFileSync(new URL('../src/display/graph-view/type-strip.ts', import.meta.url), 'utf8');
-    assert.match(strip, /createDiv\(\{ cls: 'thoughtknot-view-layers', text: layers \}\)/);
-    assert.match(strip, /return layers \? `\$\{said\} \$\{layers\}` : said/);
   });
 });

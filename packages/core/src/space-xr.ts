@@ -1,7 +1,7 @@
 // The view in space seen in a headset (editor spec §68, projection_spatial). The drawing stands on a table at arm's
 // length, at about the height of a person's chest. The page's top is the far side, its things rising from the table as
 // they do on a screen. A thing is picked by pointing at it: the nearest box the pointer's ray meets. The sums are here,
-// host-free; display/graph-view/space-xr-view.ts runs the headset.
+// host-free; a host runs the headset.
 import type { Block, SpaceMarks, Vec3 } from './space-view.ts';
 
 /** Where the drawing stands, in metres: its widest side, the table's height, and how far in front of the person. */

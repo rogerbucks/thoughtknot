@@ -101,12 +101,11 @@ describe('the Mac app of the research app', () => {
     assert.equal((plist.match(/<key>/g) || []).length, (plist.match(/<string>|<true\/>/g) || []).length);
     assert.match(plist, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<!DOCTYPE plist /);
     assert.match(plist, /<\/dict>\n<\/plist>\n$/);
-    // the program is the executable the Swift package makes, and the app is not the editor's
+    // the program is the executable the Swift package makes
     assert.match(
       read('../swift/ThoughtKnotCore/Package.swift'),
       new RegExp(`executableTarget\\(\\s*name: "${PROGRAM}"`),
     );
-    assert.notEqual(APP_ID, JSON.parse(read('../packages/app/src-tauri/tauri.conf.json')).identifier);
   });
 
   test('the Mac job builds the app unsigned and keeps it as a download', () => {

@@ -1,8 +1,10 @@
 # Releasing
 
 What is done by a person for each release, beyond what CI proves. The automated checks (the suite, the quality ratchet,
-the licence and notice checks) are in [CONTRIBUTING.md](CONTRIBUTING.md); the device checklist for Obsidian is
-`packages/obsidian/test/device-checklist.md`. This page holds the walk-through that finds what an automated check cannot.
+the licence and notice checks) are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+The Obsidian plugin, the VS Code extension and the old desktop and phone app were retired on 25 December 2026. No
+release carries them any more. Older releases still hold their files.
 
 ## Nightly builds and stable releases
 
@@ -21,22 +23,16 @@ When it merges to main, a gate (`scripts/wave-gate.mjs`) reads the board "Though
 wave must be Done and proved, or nothing is built. The run fails and lists the open items in its log and summary. The
 board lags a merge by minutes, so the gate waits up to 15.
 
-If all is done it calls the nightly above. A second build the same day takes the next letter (`…20261023.b`), so BRAT
-sees it as an update. It needs the secret `PROJECT_TOKEN`, as the project mirror does.
+If all is done it calls the nightly above. A second build the same day takes the next letter (`…20261023.b`), so it
+sorts as newer. It needs the secret `PROJECT_TOKEN`, as the project mirror does.
 
-Each nightly also carries the desktop app's installers: a `.dmg`, an NSIS `.exe` and a `.deb`, named
-`thoughtknot-app-<version>-<system>`. The Desktop app workflow builds them at the same commit. Each is signed where its
-keys are set and unsigned where not, so a system may warn before it opens one. A night they fail still publishes the
-plugin. For now every release is a private nightly (Roger, 23 Oct 2026).
+For now every release is a private nightly (Roger, 23 Oct 2026).
 
 ### What a nightly carries
 
-Each nightly carries the VS Code extension as one file to install, `thoughtknot-vscode-<version>.vsix`, made by
-`scripts/vscode-release.mjs`. In VS Code, run **Extensions: Install from VSIX...** and pick it. It is never sent to the
-Marketplace.
+Each nightly carries the JavaScript library's packages and the archive of both libraries.
 
-The nightly skips the quality ratchet and the walk-through below. So it is for those who want the newest work: in
-Obsidian, BRAT with pre-releases on follows it. A pre-release never counts as a release: the build status and the wiki
+The nightly skips the quality ratchet. So it is for those who want the newest work. A pre-release never counts as a release: the build status and the wiki
 leave it out.
 
 **Stable**: a bare version tag on main, through `release.yml`, with every check on this page.
@@ -50,18 +46,17 @@ A stable release's notes open with its changelog, written by `scripts/changelog.
 Roger pushes the tag and publishes the release. Claude can prepare every step before the tag, but cannot push a tag.
 
 1. **Bump the version.** On a new branch from main, run `npm run release:prepare -- X.Y.Z`. It writes the version into
-   `manifest.json`, `versions.json`, every `package.json`, the mod's `plugin.json`, `pyproject.toml` and both lockfiles.
+   `manifest.json`, `versions.json`, every `package.json`, `pyproject.toml` and both lockfiles.
    Open a pull request with the change.
 2. **Export the settings, then run the dry run.** An admin runs `node scripts/public-readiness.mjs --settings --export`
    with the GitHub CLI. It writes the default branch's whole ruleset and the Pages settings to `.github/settings/`. Then run the
    "Release check (dry run)" workflow on main by hand. It runs every check the release waits on. A failure here costs
    no version number. If the instruction counts fail, see "When the instruction counts fail" below.
 3. **Merge the bump.** Merge the latest main into the bump's pull request first, then merge it once CI is green.
-4. **Walk the accessibility checks** below, on the build to be released.
-5. **Push the tag** on the merge commit, from an up-to-date main:
+4. **Push the tag** on the merge commit, from an up-to-date main:
    `cd ~/Dev/thoughtknot && git checkout main && git pull && git tag X.Y.Z && git push origin X.Y.Z`.
    The release's first job stops in seconds if the commit is not on main, or the tag is not the manifest version.
-6. **Publish the draft.** `release.yml` makes a draft release with the assets and the notes. Read the notes, then
+5. **Publish the draft.** `release.yml` makes a draft release with the assets and the notes. Read the notes, then
    publish it. The nightly fails while a draft has waited more than a day, so a forgotten draft is seen.
 
 A difference between the export and the committed copy was made by hand. Commit it if it was meant (OPS-8).
@@ -76,41 +71,13 @@ A new runner image or one flaky benchmark can fail the counts (OPS-10). Recover 
 3. Run the dry run again.
 4. Only then push the tag.
 
-## Listing in the community directory
-
-**On hold (Roger, 29 Oct 2026): R2 stays private until he says it is ready.** Do not file this listing, and do not
-plan a public release, until he does. When he does, he files it, once, after the first stable release is published. Obsidian reviews the listing by hand, then
-lists the plug-in. Claude cannot file it.
-
-1. Check the release is published (not a draft), its tag is the bare version in `manifest.json`, and it holds `main.js`,
-   `manifest.json` and `styles.css`.
-2. Fork `obsidianmd/obsidian-releases`. Add this entry to the end of `community-plugins.json`, and open a pull request
-   with the title `Add plugin: ThoughtKnot`:
-
-```json
-{
-  "id": "thoughtknot",
-  "name": "ThoughtKnot",
-  "author": "Roger Bucks",
-  "description": "Draw the graphs written in your notes, and edit them as text, in place or beside the note.",
-  "repo": "rogerbucks/thoughtknot"
-}
-```
-
-3. Fill in the pull request's checklist as it asks. Answer review comments there. A later version needs no new
-   listing: Obsidian reads each new release's `manifest.json`.
-
-`test/community-listing.test.js` holds this entry to the manifest, so a change to the name or the description
-fails CI until the entry here is changed too.
-
 ## Going back
 
 A release is never taken back by rewriting history. A bad release is followed by a patch release with the fix, cut as
 above.
 
 - **Still a draft:** delete the draft and keep the tag. The fix takes the next version number.
-- **Already published:** mark it as a pre-release on GitHub, so Obsidian and BRAT stop offering it. Say why in its
-  notes.
+- **Already published:** mark it as a pre-release on GitHub. Say why in its notes.
 - **Never move or reuse a tag.** People rely on a version naming one commit.
 
 ## Keys and recovery
@@ -228,96 +195,10 @@ To see where, run the scan yourself:
 4. `node scripts/code-scan.mjs out`, or open the file. Built files such as `main.js` are not in a checkout, so leave
    them out of the folder you scan.
 
-## Accessibility walk-through, every release
+## Accessibility
 
-The spec (§11) says every interface, in every host, meets WCAG 2.2 Level AA. A new host meets it before its first
-release.
+The spec (§11) says every interface meets WCAG 2.2 Level AA. The research app's own tests check it, on its screens in a
+real browser (packages/research/GUIDE.md).
 
-`test/wcag.test.js` checks every view and page in light and dark. It checks axe-core's rules for WCAG 2.0 to 2.2, A and
-AA, and the contrast of all text. It runs in a DOM with no layout and no paint, so it cannot see the items below.
-
-**Walk them by hand on the build to be released, in each host, in the light theme and the dark.** Record it in
-`test/walkthroughs/<version>.md`, and commit it before the tag:
-
-1. Run `node scripts/walkthrough-record.mjs --new`. It writes an empty record for the version in `manifest.json`: the
-   build, the day, and every check under each host and theme.
-2. Walk each check. Tick it (`- [x] AX-05`), or leave it unticked with its reason after a dash
-   (`- [ ] AX-14 — not on a desktop: this check is for a phone`).
-3. Write your name after `- By:`.
-
-The release and its dry run run `node scripts/walkthrough-record.mjs --release` first (UX-1). It fails while the record
-is missing, a host or theme is not walked, or a check is unticked with no reason. A failure stops the release until it is
-fixed or the reason it stays is written down.
-
-The hosts: Obsidian on a desktop, Obsidian on a phone, and the browser editor's page (opened from Claude Code). A host added
-later is added to this list in the pull request that adds the host, and walked before its first release.
-
-### With the keyboard only (no mouse, no touch)
-
-Use a note with the graph guide's example, a problem in one graph, and an empty graph block.
-
-- [ ] **AX-01** Tab reaches every control of the card, the details, the edit pane, the settings page and the page's Export form.
-      It goes in an order that follows the picture (SC 2.4.3). It never leaves the view or traps the focus (SC 2.1.2).
-- [ ] **AX-02** The focus is always visible. It is at least as clear as 2 pixels of line or a change of 3 to 1 against what is
-      next to it. It is never hidden behind the details sheet or a menu (SC 2.4.7, 2.4.11, 1.4.11). CI holds the ring on a
-      box, in both themes, on the harness (test/a11y-states.test.js); this is Obsidian itself.
-- [ ] **AX-03** Every action of the editor can be done from the keyboard (SC 2.1.1). That covers choosing a thing and a link and
-      moving along links. It covers the trail's Back and Forward, Fit and zoom, opening and closing the details, editing and Export.
-- [ ] **AX-04** Nothing needs a drag: every move made by dragging can also be made by a single press or by typing (SC 2.5.7).
-- [ ] **AX-05** Escape closes the details sheet, a menu or a form. The focus goes back to where it was (SC 3.2.2, 2.4.3).
-      CI holds it for the bar's panels on the harness (test/a11y-states.test.js); this is Obsidian itself.
-- [ ] **AX-06** Keys typed in the note are never taken by the drawing. No single-character shortcut works while a text field
-      has the focus (SC 2.1.4).
-
-### With a screen reader
-
-VoiceOver on macOS and on iOS; NVDA on Windows where one is at hand. Turn the display off or look away.
-
-- [ ] **AX-07** Every control is announced with a name and a role that say what it does. A toggle says whether it is on
-      (SC 4.1.2, 1.3.1).
-- [ ] **AX-08** The graph is available as text. Its sentences are read in order, with each link said in words. The picture is
-      not read twice (SC 1.1.1, 1.3.1; the text version of the graph, §11).
-- [ ] **AX-09** What changes without a move of the focus is announced (SC 4.1.3). That means a problem found or fixed, the
-      details opening, a notice, or an export finished.
-- [ ] **AX-10** Every field in the settings page and the properties form is announced with the name of its row. Its
-      description is read with it (SC 1.3.1, 3.3.2).
-- [ ] **AX-11** An error says what is wrong and how to put it right. It says so in words, not by colour or a sign alone
-      (SC 3.3.1, 3.3.3, 1.4.1).
-- [ ] **AX-12** The page's language and title are read. Its headings give the way round the note (SC 3.1.1, 2.4.2, 2.4.6).
-
-### Looking and touching
-
-- [ ] **AX-13** Lines, borders and icons that carry meaning are 3 to 1 or better against their background in both themes
-      (SC 1.4.11). These are the box outlines, the link arrows, the field borders and the focus ring. Check them with a
-      colour picker.
-- [ ] **AX-14** On a phone every target is 24 by 24 CSS pixels at least. The details sheet's buttons are 44 points (SC 2.5.8).
-      CI holds the 44 points on the harness (test/a11y-states.test.js); this is Obsidian itself, on a phone.
-- [ ] **AX-15** At a window 320 CSS pixels wide, or at 400% zoom, nothing is lost. Nothing needs scrolling in two directions,
-      except the drawing itself (SC 1.4.10). CI holds AX-14 and AX-15 on the harness and the browser page
-      (test/a11y-targets-reflow.test.js); this is Obsidian itself, on a phone.
-- [ ] **AX-16** Raise the text spacing and set the text size to 200%: nothing is cut off or overlaps (SC 1.4.12, 1.4.4).
-      The spacing is line height 1.5, paragraph spacing 2, letter spacing 0.12 and word spacing 0.16, all times the font size.
-      CI holds this on the harness (test/a11y-states.test.js); this is Obsidian itself.
-- [ ] **AX-17** With the system set to reduce motion, no movement plays. Nothing flashes more than three times a second
-      (SC 2.3.1, 2.2.2; the motion rules of §11). CI holds that nothing runs on for ever with reduced motion asked for
-      (test/a11y-states.test.js); this is what a person sees.
-- [ ] **AX-18** Nothing is said by colour alone (SC 1.4.1). Kinds of thing, problems, the chosen thing and a link that is
-      estimated each also differ by a shape, a word or a line style.
-- [ ] **AX-19** Pointer: a press that can be undone is done on release, not on press. A tooltip can be reached, held and
-      dismissed (SC 2.5.2, 1.4.13).
-
-### In the test languages
-
-Open the browser editor's page with the browser's language set to `en-XA`, then to `ar-XB` (the test languages of
-`packages/core/src/pseudo-words.ts`). `test/pseudo-locales.test.js` checks the words and the direction of every view in a
-DOM with no layout; this checks what it cannot see.
-
-- [ ] **AX-20** In `en-XA` no longer word is cut off, overlaps another part, or pushes a control out of its view. CI holds the
-      reflow and the controls of three views in both test languages (test/a11y-states.test.js); this is the rest.
-- [ ] **AX-21** In `ar-XB` the page and the details mirror, the drawing does not, and the arrow keys still move the way the
-      drawing shows.
-
-## What a failure leaves
-
-A fault found here becomes a test that fails first. It goes in `test/wcag.test.js` where it can be seen there, or in a
-case in the host's own tests where it cannot. It is fixed in the same pull request. Only then is the release built.
+The walk-through by hand covered the retired hosts: Obsidian on a desktop and a phone, and the browser editor. It went
+with them. The Mac and iPhone apps get a walk-through of their own before their first stable release.

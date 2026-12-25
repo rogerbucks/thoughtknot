@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 44 rules and 62 tests, with 106 links. A test shared by two sections is listed
+This section holds 41 rules and 46 tests, with 87 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -53,9 +53,6 @@ board exchange -> test board excalidraw : proved by
 board exchange -> test board exchange files : proved by
 board exchange -> test board exchange pictures : proved by
 board exchange -> test board pptx : proved by
-board exchange -> test board pptx import : proved by
-board exchange -> test board document import page : proved by
-board exchange -> test board deck import app : proved by
 
 board look and direction is a Requirement with section: "45", slice: 10, level: must, rule: "The board must follow the design tokens, light and dark themes, forced colours and right-to-left direction, as every other view does."
 board look and direction -> section 45 : part of
@@ -105,10 +102,6 @@ board view items is a Requirement with section: "45", slice: 10, level: should, 
 board view items -> section 45 : part of
 board view items -> test board view items : proved by
 
-board main screen is a Requirement with section: "45", slice: 10, level: should, rule: "A note should open on its board, above the graph drawn as before; a note with graphs and no board opens on a starter board of their views, written only once changed, and the person can put the graph first again."
-board main screen -> section 45 : part of
-board main screen -> test board main screen : proved by
-
 board many is a Requirement with section: "45", slice: 10, level: should, rule: "A note should hold many boards with one in front, under a list folded small at first that switches between them and adds, renames, copies and removes one; removing asks first, and each change touches that board alone."
 board many -> section 45 : part of
 board many -> test board many : proved by
@@ -136,32 +129,22 @@ board tools -> test board tools : proved by
 board ink is a Requirement with section: "45", slice: 10, level: should, rule: "A board should let a mouse, pen or finger draw on it with a pen and a highlighter and rub strokes out with an eraser; a stroke is kept as one Ink item whose points are text, so it moves, undoes and reads back like any item."
 board ink -> section 45 : part of
 board ink -> test board ink : proved by
-board ink -> test board ink drawn : proved by
 
 board images is a Requirement with section: "45", slice: 10, level: should, rule: "A picture dropped or pasted on a board should be kept as an attachment of the note and shown from there, and a note dropped or pasted should become a card that links to it; a picture on the web must never be loaded."
 board images -> section 45 : part of
 board images -> test board images : proved by
-board images -> test board images brought : proved by
-board images -> test board images vault : proved by
 
 board images kept is a Requirement with section: "45", slice: 10, level: must, rule: "A picture dropped or pasted on a board where the host has no vault of its own, the browser editor and VS Code, must be kept only if its first bytes say PNG, JPEG, GIF or WebP, never SVG, at most eight million bytes, as a new file in the folder attachments beside the note inside the vault, never through a link and never over a file, and shown back only as its own type."
 board images kept -> section 45 : part of
 board images kept -> test board images kept rules : proved by
-board images kept -> test board images kept server : proved by
-board images kept -> test board images kept page : proved by
-board images kept -> test board images kept app : proved by
-board images kept -> test board images kept vscode : proved by
 
 board format is a Requirement with section: "45", slice: 10, level: should, rule: "A board should let the items chosen be given a colour, a solid, dashed or dotted line, a size of words and bold from a format bar that starts folded; each is kept as a property of the item in the note, a colour is a named hue of the theme, and a locked item keeps its look."
 board format -> section 45 : part of
 board format -> test board format : proved by
-board format -> test board format bar : proved by
-board format -> test board format page : proved by
 
 board routes is a Requirement with section: "45", slice: 10, level: should, rule: "A connector of a board should run straight while nothing is in its way and bow round an item that is; the person may tell it to run straight, as an elbow from side to side or curved, and to have an arrow at its end, at both ends or at neither, each kept as text on the connector."
 board routes -> section 45 : part of
 board routes -> test board routes : proved by
-board routes -> test board routes bar : proved by
 
 board arranged by graph is a Requirement with section: "45", slice: 10, level: should, rule: "Items linked to things should be arrangeable by any diagram type the graph fits, and put back as they were by undo."
 board arranged by graph -> section 45 : part of
@@ -187,10 +170,6 @@ board facilitation is a Requirement with section: "45", slice: 10, level: may, r
 board facilitation -> section 45 : part of
 board facilitation -> test board facilitation : proved by
 
-board live together is a Requirement with section: "45", slice: 10, level: must, rule: "Several people must be able to edit one board at once and see each other's changes within a second on a shared network, through the CRDT that carries every edit, with no server deciding what is true."
-board live together -> section 45 : part of
-board live together -> test board live together : proved by
-
 board offline merge is a Requirement with section: "45", slice: 10, level: must, rule: "Edits made offline must merge when people reconnect with nothing lost: where two edits clash, both are kept and the clash is flagged."
 board offline merge -> section 45 : part of
 board offline merge -> test board offline merge : proved by
@@ -198,10 +177,6 @@ board offline merge -> test board offline merge : proved by
 board presence is a Requirement with section: "45", slice: 10, level: must, rule: "Each person must see the others' pointers, selections and names, each marked by more than colour, and be able to follow one of them; presence must never be written to the note."
 board presence -> section 45 : part of
 board presence -> test board presence : proved by
-
-board access is a Requirement with section: "45", slice: 10, level: must, rule: "Who may view, comment on or edit a board must follow the permission rules, people must join by an encrypted invitation, and keys must never leave their devices."
-board access -> section 45 : part of
-board access -> test board access : proved by
 
 board authorship is a Requirement with section: "45", slice: 10, level: must, rule: "Every board change must name its author in the provenance log, and undo must undo only the person's own changes."
 board authorship -> section 45 : part of
@@ -212,22 +187,19 @@ board comments -> section 45 : part of
 board comments -> test board comments : proved by
 
 // the tests that prove them
-test board view is a Test with proves: "a note opens as a board that pans and zooms by pointer, touch and keyboard, offline", file: "packages/core/test/board-view.test.js, packages/obsidian/test/board-block.test.js, packages/claude-code/test/board-section.test.js", where: repo, status: written
+test board view is a Test with proves: "a note opens as a board that pans and zooms by pointer, touch and keyboard, offline", file: packages/core/test/board-view.test.js, where: repo, status: written
 test board is text is a Test with proves: "every board edit is a change to the board block, and the board read back from the text is the same board", file: packages/core/test/board-text.test.js, where: repo, status: written
 test board items is a Test with proves: "each item kind is made, sized, moved, grouped, layered, locked and styled, and written to the board block", file: packages/core/test/board-items.test.js, where: repo, status: written
 test board cards rich is a Test with proves: "a card shows its title, Markdown body, properties, attachments and links as a thing's details do", file: packages/core/test/board-cards.test.js, where: repo, status: written
 test board glyphs offline is a Test with proves: glyphs are found by name in the built-in set and no glyph causes a network request, file: packages/core/test/board-glyphs.test.js, where: repo, status: written
-test board keyboard is a Test with proves: "every board action works by keyboard, items are announced with kind, text and connections, and the outline lists the board", file: "packages/core/test/board-a11y.test.js, packages/core/test/board-keys.test.js, packages/core/test/board-edit.test.js, packages/obsidian/test/board-block.test.js", where: repo, status: written
+test board keyboard is a Test with proves: "every board action works by keyboard, items are announced with kind, text and connections, and the outline lists the board", file: "packages/core/test/board-a11y.test.js, packages/core/test/board-keys.test.js, packages/core/test/board-edit.test.js", where: repo, status: written
 test board picture is a Test with proves: the board is drawn as one picture with a title on every item and an outline that lists the whole board, file: packages/core/test/board-svg.test.js, where: repo, status: written
 test board speed is a Test with proves: "a 5,000-item board opens within a second and pans and zooms at 60 frames a second in the benchmark", file: "scripts/benchmarks/board-speed.mjs, test/board-speed-bench.test.js", where: repo, status: partial
 test board exchange is a Test with proves: "a JSON Canvas file is read as a board and written again with the same nodes and edges, what cannot be held is left out with a sentence, and a file that is no canvas or is over the limits is refused", file: packages/core/test/board-canvas.test.js, where: repo, status: written
 test board excalidraw is a Test with proves: "an Excalidraw drawing is read as a board, a bound arrow as a connector, a board is written as a drawing that reads back the same, a compressed drawing in an Obsidian note is unpacked by our own code, and a damaged one is refused with a sentence", file: "packages/core/test/board-excalidraw.test.js, packages/core/test/board-lz.test.js", where: repo, status: written
-test board exchange files is a Test with proves: "a whiteboard file becomes a board block of the note by its ending, each board of a note is written as a file, Import and the export commands in Obsidian write them, and the page of the apps takes a file in and hands the boards over", file: "packages/core/test/board-exchange.test.js, packages/obsidian/test/board-export.test.js, packages/claude-code/test/board-exchange.test.js", where: repo, status: written
-test board exchange pictures is a Test with proves: "SVG, PNG and PDF exports draw the whole board in fixed colours, the PDF is written by our own code with a page for each board, and the commands in Obsidian write them beside the note", file: "packages/core/test/board-pictures.test.js, packages/core/test/board-pdf.test.js, packages/obsidian/test/board-export-pictures.test.js", where: repo, status: written
+test board exchange files is a Test with proves: "a whiteboard file becomes a board block of the note by its ending, each board of a note is written as a file, Import and the export commands in Obsidian write them, and the page of the apps takes a file in and hands the boards over", file: packages/core/test/board-exchange.test.js, where: repo, status: written
+test board exchange pictures is a Test with proves: "SVG, PNG and PDF exports draw the whole board in fixed colours, the PDF is written by our own code with a page for each board, and the commands in Obsidian write them beside the note", file: "packages/core/test/board-pictures.test.js, packages/core/test/board-pdf.test.js", where: repo, status: written
 test board pptx is a Test with proves: "a PowerPoint deck is read by our own code into slides in the order the deck plays them, with their text, bullets, tables, places, groups, pictures and speaker notes, each slide becomes a frame, pictures are kept only by their first bytes, what is left out is said, and a file that is old, encrypted, damaged, over a limit or no deck is refused", file: "packages/core/test/pptx-read.test.js, packages/core/test/board-pptx.test.js", where: repo, status: written
-test board pptx import is a Test with proves: "Import in Obsidian lists the PowerPoint decks of the vault, reads one in the document worker when it is picked, says at once why a file is refused, writes one board with a frame to each slide, keeps the pictures among the note attachments, and never writes the deck", file: "packages/obsidian/test/import-deck.test.js, packages/obsidian/test/document-reads.test.js, packages/core/test/document-reader.test.js", where: repo, status: written
-test board document import page is a Test with proves: "the page of VS Code, the desktop app and the phone app takes a Word file, a PDF or a PowerPoint deck in, reads it in a document worker the build makes, writes a deck as a board with its pictures kept and a Word file or PDF as its text in a fence, says why a file is refused, and never writes the file", file: "packages/claude-code/test/document-import.test.js, packages/claude-code/test/document-import-direct.test.js", where: repo, status: written
-test board deck import app is a Test with proves: "a PowerPoint deck imported in the desktop app window becomes a board with a frame to each slide, its picture is kept beside the note by the app calls, and the deck is never written", file: packages/app/test/app-deck-import.test.js, where: repo, status: written
 test board look and direction is a Test with proves: "the board uses only design tokens and works in both themes, forced colours and right to left", file: test/board-theme.test.js, where: repo, status: written
 test board item plugins is a Test with proves: "an item kind registered by a plug-in is drawn, edited and saved like a built-in one", file: packages/core/test/board-plugins.test.js, where: repo, status: written
 test board to graph is a Test with proves: "decomposing items, connectors, frames and lists proposes the matching things, links and groups and writes them only on accept", file: packages/core/test/board-decompose.test.js, where: repo, status: written
@@ -239,38 +211,25 @@ test board checked is a Test with proves: broken board blocks list problems with
 test board ai decompose is a Test with proves: "an AI decomposition arrives as proposals, one by one, and nothing is written until accepted", file: packages/core/test/board-ai.test.js, where: repo, status: written
 test board handles is a Test with proves: "a handle sizes an item, copy and paste and duplicate make new items with their links in one change, and a moved item snaps into line with guides", file: packages/core/test/board-clip.test.js, where: repo, status: written
 test board view items is a Test with proves: "a view item draws its graph live from the note by its view type, the board graph unless it names another, and says why when it cannot", file: packages/core/test/board-views.test.js, where: repo, status: written
-test board main screen is a Test with proves: "a note with graphs and no board opens on a starter board with a view of each graph, written only once changed, and the choice of what comes first is kept", file: "packages/claude-code/test/board-first.test.js, packages/obsidian/test/board-pane.test.js", where: repo, status: written
-test board many is a Test with proves: "one board is in front under a folded list, which switches between the boards and adds, renames, copies and removes one, each a change to that board alone", file: "packages/core/test/board-list.test.js, packages/claude-code/test/board-section.test.js, packages/obsidian/test/board-pane.test.js", where: repo, status: written
-test board nested is a Test with proves: "a view that names a board shows it, a zoom in that fills the view goes into it where its picture was, a zoom out comes back, and the trail and Enter work too", file: "packages/core/test/board-nest.test.js, packages/core/test/board-list.test.js, packages/core/test/board-views.test.js, packages/claude-code/test/board-section-nest.test.js, packages/obsidian/test/board-pane.test.js", where: repo, status: written
-test board proposed is a Test with proves: "a board proposed from a graph or by an AI is shown with what each item came from, is refused whole when an item cites nothing, and is written only when kept", file: "packages/core/test/board-propose.test.js, packages/claude-code/test/board-section-nest.test.js, packages/obsidian/test/board-pane.test.js", where: repo, status: written
+test board many is a Test with proves: "one board is in front under a folded list, which switches between the boards and adds, renames, copies and removes one, each a change to that board alone", file: packages/core/test/board-list.test.js, where: repo, status: written
+test board nested is a Test with proves: "a view that names a board shows it, a zoom in that fills the view goes into it where its picture was, a zoom out comes back, and the trail and Enter work too", file: "packages/core/test/board-nest.test.js, packages/core/test/board-list.test.js, packages/core/test/board-views.test.js", where: repo, status: written
+test board proposed is a Test with proves: "a board proposed from a graph or by an AI is shown with what each item came from, is refused whole when an item cites nothing, and is written only when kept", file: packages/core/test/board-propose.test.js, where: repo, status: written
 test board layers is a Test with proves: "layers are read and written as lines of the block, a hidden layer is not drawn or reached and its frame stays, a locked or hidden layer locks its items, layers step up and down, and taking one out keeps its items", file: packages/core/test/board-layers.test.js, where: repo, status: written
 test board slides is a Test with proves: "frames are the slides in reading order or the order kept, a frame can be left out, the view fills the screen with a slide, the show steps by keys, press and swipe without the board hearing them, and ending it puts the view back", file: packages/core/test/board-slides.test.js, where: repo, status: written
 test board tools is a Test with proves: "the tool rail starts folded, a making tool puts an item where pressed and clear of others, Hand only pans and Connect joins two items", file: packages/core/test/board-tools.test.js, where: repo, status: written
 test board ink is a Test with proves: "a pen path becomes one Ink item of thinned whole-number points that is written, read back and drawn as a path, a highlighter is yellow and see-through, and the eraser finds only the strokes near it", file: packages/core/test/board-ink.test.js, where: repo, status: written
-test board ink drawn is a Test with proves: "the Pen draws a stroke written as one Ink item, stays in use until Escape, and the Eraser rubs out the stroke it crosses", file: packages/claude-code/test/board-draw.test.js, where: repo, status: written
 test board images is a Test with proves: "a picture is an Image item that holds only its link, sized in its own shape; only a file kept beside the notes is shown; a note link becomes a card that links to it", file: packages/core/test/board-image.test.js, where: repo, status: written
-test board images brought is a Test with proves: "a dropped or pasted picture is kept by the host and placed where dropped, a note becomes a card, and each local picture is painted into its frame while a web link is never asked for", file: packages/core/test/board-images.test.js, where: repo, status: written
-test board images vault is a Test with proves: "in Obsidian a picture is shown from the vault and a dropped one is kept among the attachments under a free, safe name, with nothing fetched", file: packages/obsidian/test/board-pictures.test.js, where: repo, status: written
 test board images kept rules is a Test with proves: "a picture is known by its first bytes alone, kept under a plain safe name of four endings, in a folder named attachments, at most eight million bytes", file: packages/core/test/picture-keep.test.js, where: repo, status: written
-test board images kept server is a Test with proves: "the server keeps a picture beside the open note as a new file only, refuses SVG, a page, a large one and a link out of the vault, and sends one back as its own type behind the token", file: packages/claude-code/test/note-attachments.test.js, where: repo, status: written
-test board images kept page is a Test with proves: "the page hands a picture to the server with the token in a header, shows it from the bytes sent back, and asks for none that is not kept beside its note", file: packages/claude-code/test/board-attachments.test.js, where: repo, status: written
-test board images kept app is a Test with proves: "the own calls of the app keep a picture as a new file beside the note and read it back, refuse an SVG, and keep none where a host cannot read one back", file: packages/app/test/app-api-pictures.test.js, where: repo, status: written
-test board images kept vscode is a Test with proves: "the folder calls of VS Code read a picture back as base64 only inside the folder, through no link and no larger than a picture", file: packages/vscode/test/folder-calls.test.js, where: repo, status: written
 test board format is a Test with proves: "one change sets the colour, line, size of words and bold of several items as text in the note, a locked item keeps its look, the look is drawn, and a look made plain is taken off the item", file: packages/core/test/board-format.test.js, where: repo, status: written
-test board format bar is a Test with proves: "the format bar starts as one button, opens to named looks pressed when every item chosen has them, writes one change for the items chosen, and stays open with the same items chosen on a board drawn afresh", file: packages/core/test/board-format-bar.test.js, where: repo, status: written
-test board format page is a Test with proves: "on the page a press on a colour of the format bar colours both items chosen in the note, and the bar and the choice stay as they were", file: packages/claude-code/test/board-draw.test.js, where: repo, status: written
 test board routes is a Test with proves: "a connector is straight with nothing in its way and bows clear of an item that is, runs straight, as an elbow or curved when told to, has its arrows where told, and is written and read back as text", file: packages/core/test/board-route.test.js, where: repo, status: written
-test board routes bar is a Test with proves: "the format bar offers the looks of a connector when an item chosen has one, and a press changes the connectors between the items chosen, or all that touch the one chosen", file: packages/core/test/board-format-bar.test.js, where: repo, status: written
 test board arranged by graph is a Test with proves: arranging by a diagram type moves linked items to its layout and undo puts them back, file: packages/core/test/board-arrange.test.js, where: repo, status: written
 test board quick capture is a Test with proves: "typing makes a sticky, Enter the next and Tab a joined child", file: packages/core/test/board-capture.test.js, where: repo, status: written
 test board cluster is a Test with proves: stickies are grouped into frames by shared words and tags with no network call, file: packages/core/test/board-cluster.test.js, where: repo, status: written
 test board vote is a Test with proves: votes and reactions are kept per person in the board block and tallied per item, file: packages/core/test/board-vote.test.js, where: repo, status: written
 test board templates is a Test with proves: each built-in template opens as a board note and starts a new board, file: packages/core/test/board-templates.test.js, where: repo, status: written
 test board facilitation is a Test with proves: the timer is shared and hidden notes show only on reveal, file: packages/core/test/board-facilitation.test.js, where: repo, status: written
-test board live together is a Test with proves: two and five peers editing one board converge within a second to the same board text, file: "test/board-live.test.js, test/board-seat.test.js, test/shared-board.test.js, packages/sync/test/mesh-link.test.js, packages/claude-code/test/board-section.test.js", where: repo, status: written
-test board offline merge is a Test with proves: "offline edits merge on reconnect, and a clash keeps both sides and is flagged", file: "test/board-together.test.js, packages/core/test/board-together.test.js, packages/core/test/board-people.test.js", where: repo, status: written
-test board presence is a Test with proves: "pointers, selections and names show with a non-colour mark, follow works, and the note is unchanged by presence", file: "packages/core/test/board-presence.test.js, packages/core/test/board-together.test.js, packages/core/test/board-people.test.js, test/board-seat.test.js", where: repo, status: written
-test board access is a Test with proves: "view, comment and edit rights are enforced, invitations are encrypted, and no key leaves its device, and a vault is started from the app with its keys made and kept on the device, and a trusted device is invited and joins by an invitation sealed for it alone", file: "test/board-access.test.js, packages/sync/test/sharing.test.js, packages/app/test/app-share.test.js, packages/app/test/app-share-invite.test.js", where: repo, status: written
+test board offline merge is a Test with proves: "offline edits merge on reconnect, and a clash keeps both sides and is flagged", file: "test/board-together.test.js, packages/core/test/board-together.test.js", where: repo, status: written
+test board presence is a Test with proves: "pointers, selections and names show with a non-colour mark, follow works, and the note is unchanged by presence", file: "packages/core/test/board-presence.test.js, packages/core/test/board-together.test.js", where: repo, status: written
 test board authorship is a Test with proves: "each change is logged with its author, and undo reverts only the undoer's changes", file: test/board-together.test.js, where: repo, status: written
 test board comments is a Test with proves: "threaded comments attach to items, are kept with the board and can be resolved", file: packages/core/test/board-comments.test.js, where: repo, status: written
 test board item marks is a Test with proves: "a board item mark is read and checked like any other mark, has bounds, and is refused without an accessible name", file: packages/core/test/drawing-marks.test.js, where: repo, status: written

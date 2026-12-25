@@ -10,8 +10,8 @@
 //   imports.
 //
 // The project half is read from the repository as it is when this runs, so the graph is a snapshot. Run it again to
-// bring it up to date. test/device-check-quotes.test.js holds the note's graph over the limit on things and under the
-// read limits.
+// bring it up to date. The note is a test fixture now, as the test vault it came
+// from was removed with the old editors.
 //
 // Usage:
 //   node scripts/make-huge-graph.mjs            print the graph block (one thing or link to a line) on stdout.
@@ -24,7 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { readRequirements } from './requirements-files.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-export const NOTE = 'test-vault/Device checks/01 Viewing/V-10 Huge graph shows text.md';
+export const NOTE = 'packages/core/test/fixtures/huge-graph.md';
 
 const THEORY = 'scripts/graph-theory.gql';
 
@@ -188,9 +188,8 @@ function waves(g, reqs) {
     for (const r of rs) if (reqs.has(r)) g.link(stream(key), 'DELIVERS', reqs.get(r));
 }
 
-/** Files the guide says never to read, and the vault: none of them is code a person writes. */
-const BUILT =
-  /^(main\.js|dist\/|packages\/graph-spec\/dist\/|packages\/claude-code\/mod\/hooks\/graph\.js|packages\/claude-code\/mod\/bin\/|test\/tests-first\/|test-vault\/|licences\/)/;
+/** Files the guide says never to read: none of them is code a person writes. */
+const BUILT = /^(main\.js|dist\/|packages\/graph-spec\/dist\/|test\/tests-first\/|licences\/)/;
 
 /** Every tracked source file, in its folder and package, with the files it imports and the module each test tests. */
 function code(g, reqs) {

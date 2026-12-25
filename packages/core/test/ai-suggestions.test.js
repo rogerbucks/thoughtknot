@@ -225,7 +225,6 @@ test('drawing a graph makes no AI call, and a suggestion not applied changes no 
   const views = join(src, 'view-types');
   const drawers = [
     join(src, 'drawing.ts'),
-    join(src, 'display/graph-view/graph-view.ts'),
     ...readdirSync(views)
       .filter((f) => f.endsWith('.ts'))
       .map((f) => join(views, f)),

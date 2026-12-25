@@ -64,12 +64,6 @@ describe('a short guide for AI sessions', () => {
     assert.match(flat, /when the refusal itself says how to do it allowably, do exactly that and say so/);
   });
 
-  test('it names the script that resets the test vault, and has no wording from before the vault was here', () => {
-    assert.match(guide(), /scripts\/reset-test-vault\.mjs[^\n]*before and after/);
-    assert.doesNotMatch(guide(), /once the vault is in the repository/);
-    assert.doesNotMatch(read('.ignore'), /arrives with its own branch/);
-  });
-
   test('it says test:changed follows the naming and the imports, so the full suite still runs before a merge', () => {
     const flat = guide().replace(/\s+/g, ' ');
     assert.match(flat, /every test that imports it, directly or through other modules/);

@@ -676,7 +676,7 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | CODE-1 | The graph-spec library is not type-checked at all | done | #1543 |
 | CODE-2 | merge3, 306 untyped lines, is proved by one snapshot case | done | #1543 |
 | CODE-3 | Coverage is measured for the core only, and only at release | done | #1567; kept out by `test/quality-metrics.test.js`, `scripts/quality-check.mjs` |
-| CODE-4 | The Claude Code mod is outside typecheck, lint and CI | done | #1560; kept out by `test/mod-check.test.js`, `scripts/mod-check.mjs`, `packages/claude-code/mod/tests/graph.test.tsx` |
+| CODE-4 | The Claude Code mod is outside typecheck, lint and CI | done | #1560; kept out by `test/old-editors-gone.test.js` |
 | CODE-5 | No test runs vault.process with a real interleaving | done | #1546 |
 | CODE-6 | 77 fixed sleeps remain in 26 plugin test files | done | #1568; kept out by `test/fixed-sleeps.test.js`, `scripts/fixed-sleeps.mjs` |
 | CODE-7 | 139 of 249 core modules have no test named after them | done | #1542 |
@@ -733,15 +733,15 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | AI-1 | In Claude Code the proposal route is optional, not mandatory | done | #618 |
 | AI-3 | Note text enters prompts with no data boundary or injection test | done | #618 |
 | AI-11 | Consent is per send, but residency and retention are unsaid | done | #618 |
-| TRUST-1 | Claude can loosen its own gate by editing vault files | done | #836; kept out by `packages/claude-code/test/gate-guard.test.js` |
-| TRUST-2 | MultiEdit and other write tools are not hooked | done | #836; kept out by `packages/claude-code/test/data-guard.test.js` |
+| TRUST-1 | Claude can loosen its own gate by editing vault files | done | #836; kept out by `test/old-editors-gone.test.js` |
+| TRUST-2 | MultiEdit and other write tools are not hooked | done | #836; kept out by `test/old-editors-gone.test.js` |
 | TRUST-3 | The stable release builds and publishes in one job | done | #1535; kept out by `test/release-split.test.js`, `.github/workflows/release.yml` |
-| TRUST-4 | GitHub titles and messages reach Claude's pane unfenced | done | #1539; kept out by `packages/claude-code/test/editor-changes.test.js`, `packages/claude-code/test/editor-gate.test.js`, `packages/core/src/github-review-items.ts` |
+| TRUST-4 | GitHub titles and messages reach Claude's pane unfenced | done | #1539; kept out by `packages/core/src/github-review-items.ts`, `test/old-editors-gone.test.js` |
 | TRUST-5 | Any commenter can wake the working-group agent, which writes its own checker | done | #836; kept out by `test/working-group-workflow.test.js`, `test/claude-workflows.test.js` |
 | TRUST-6 | Python fill recipes read outside the folder and inject into the query | done | #1537; kept out by `python/graph_spec/tests/test_fill_contained.py`, `python/graph_spec/src/graphspec/engine/documents/fill.py` |
 | TRUST-7 | Nothing cleans the drawing before it enters the page | done | #1539; kept out by `packages/core/test/svg-allowlist.test.js`, `packages/core/src/svg-allowlist.ts` |
 | TRUST-9 | The Python class reader is looser than the core gate | done | #1537; kept out by `python/graph_spec/tests/test_classification.py`, `packages/core/test/classification-cases.json` |
-| TRUST-10 | git log still reads the repository's own settings | done | #1537; kept out by `packages/claude-code/test/note-history.test.js`, `packages/claude-code/server/note-history.ts` |
+| TRUST-10 | git log still reads the repository's own settings | done | #1537; kept out by `test/old-editors-gone.test.js` |
 | TRUST-14 | Plug-ins run with the host's full powers | done | #882; kept out by `packages/core/test/plugins-isolated.test.js` |
 | TRUST-15 | A plug-in given secrets could read every secret, AI keys too | done | #856; kept out by `packages/core/test/plugins-limits.test.js` |
 | TRUST-16 | The files ability reaches every note, whatever its class | done | #867; kept out by `packages/core/test/plugins-limits.test.js` |
@@ -753,18 +753,18 @@ Dots show likelihood and impact: ●●● high, ●●○ medium, ●○○ low
 | SEC-16 | The desktop app's Linux build carries glib 0.18, with a known unsoundness | accepted | Roger, 22 Oct 2026 (decision card on PR #905): No code in the app's dependencies calls VariantStrIter. It is the Linux build only. No fixed glib works with Tauri yet. Undo when Tauri supports GTK 4. |
 | LEGAL-1 | The iPhone app names install ways Apple keeps for testers, not the public | done | #1057 |
 | LEGAL-2 | No privacy page the apps and the App Store can link to | done | #1062 |
-| LEGAL-4 | Notarising signs in with Roger's Apple Account, not a key of its own | done | #1054; kept out by `test/desktop-build.test.js` |
+| LEGAL-4 | Notarising signs in with Roger's Apple Account, not a key of its own | done | #1054; kept out by `test/old-editors-gone.test.js` |
 | SEC-17 | The desktop app's signing keys sit in the build step on main | done | #1596 |
 | SEC-18 | Tests that read a drawing with patterns that run slow | done | #1110; kept out by `test/code-scanning-fixes.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
 | SEC-19 | Time-related attacks on history, sync and shared links are not yet reviewed | done | #1489; kept out by `packages/core/test/temporal-security.test.js`, `packages/core/src/temporal.ts` |
 | SEC-20 | The code scan read only the code, not the Python library or the workflows | done | #1367; kept out by `test/code-scan.test.js`, `scripts/code-scan.mjs`, `python/graph_spec/tests/test_graph_bidi.py` |
 | SEC-21 | The animated exports found each group of a drawing with a pattern that ran slow | done | #1553; kept out by `packages/core/test/export-motion-groups.test.js`, `test/code-scan.test.js`, `scripts/code-scan.mjs` |
-| SEC-22 | The desktop app's temp file can follow a planted link | done | #2012; kept out by `packages/app/src-tauri/src/place.rs` |
+| SEC-22 | The desktop app's temp file can follow a planted link | done | #2012; kept out by `test/old-editors-gone.test.js` |
 | OPS-13 | A panel that is cut short still leaves no report | done | #1587 |
 | CODE-13 | The desktop file commands read and write with no size cap | accepted | Roger Bucks: Low likelihood and low impact; chosen on 31 Oct 2026 from the risk panel's own proposal. |
 | SEC-26 | The lint tools carry a minimatch with a slow-matching flaw | done | #1945; kept out by `test/lint-minimatch.test.js`, `scripts/security-alerts.mjs` |
-| SEC-29 | The desktop app drops a note's file mode on every save | done | #2035; kept out by `packages/app/src-tauri/src/place.rs` |
-| CODE-14 | A connector edit can overwrite another thing's value | done | #1632; kept out by `packages/sync/test/connector-sync.test.js` |
+| SEC-29 | The desktop app drops a note's file mode on every save | done | #2035; kept out by `test/old-editors-gone.test.js` |
+| CODE-14 | A connector edit can overwrite another thing's value | done | #1632; kept out by `test/old-editors-gone.test.js` |
 | CODE-15 | A failed headset start leaves the session open | accepted | Roger, 31 Oct 2026 (go on the panel's recommendations): Rare, low impact, and the person can take the headset off. Chosen from the risk panel's own proposal. |
 | ARCH-14 | The AI-made rule at the boundary reads a flag nothing writes | done | #1635 |
 | OPS-14 | versions.json lists 0.7.1, which was never tagged | done | #1633; kept out by `test/versions-json.test.js` |

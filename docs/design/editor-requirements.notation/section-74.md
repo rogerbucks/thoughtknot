@@ -9,17 +9,13 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 10 rules and 10 tests, with 20 links. A test shared by two sections is listed
+This section holds 9 rules and 9 tests, with 18 links. A test shared by two sections is listed
 in the first.
 
 ```text
 // graph: spec · format 2
 // Things is the knowledge graph: the things and the links between them.
 section 74 is a Section with num: "74", title: Ethos rules from the neurodivergence report
-
-routines survive update is a Requirement with section: "74", slice: 10, level: must, rule: "An update must never change, remove or reset a person's saved views, presets or shortcuts without saying so first, and the person must be able to keep their old ones."
-routines survive update -> section 74 : part of
-routines survive update -> test routines survive update : proved by
 
 no condition guess is a Requirement with section: "74", slice: 10, level: must, rule: "ThoughtKnot must never guess a medical or neurological condition from how a person uses it, writes or draws, and must never keep or send a signal built for that; the pull request template must ask whether a change measures use."
 no condition guess -> section 74 : part of
@@ -58,13 +54,12 @@ ai guess label -> section 74 : part of
 ai guess label -> test ai guess label : proved by
 
 // the tests that prove them
-test routines survive update is a Test with proves: "a settings file saved by the last release loads into this one with every view, preset and shortcut unchanged, and a change that must happen is announced before it is made", file: test/settings-upgrade.test.js, where: repo, status: written
 test no condition guess is a Test with proves: "no setting, field, message or request is named for or built to detect a condition, and the pull request template carries the question", file: test/no-inference.test.js, where: repo, status: written
 test ai smallest edit is a Test with proves: "a proposal that rewrites past the cap is refused or cut down, and the same proposal passes when the person asked for a rewrite", file: packages/core/test/ai-edit-size.test.js, where: repo, status: written
-test presets mix is a Test with proves: "a mix of two presets keeps the chosen parts of each, a clash is settled by the stated winner, and the mix is saved like any preset", file: packages/obsidian/test/preset-mix-rows.test.js, where: repo, status: written
+test presets mix is a Test with proves: "a mix of two presets keeps the chosen parts of each, a clash is settled by the stated winner, and the mix is saved like any preset", file: packages/core/test/preset-mix.test.js, where: repo, status: written
 test no hooks is a Test with proves: "the copy check fails on a streak, badge or come-back word and passes the shipped words, and no notification is sent without the person's own request", file: test/no-hooks.test.js, where: repo, status: written
 test ai time box is a Test with proves: "with a time box set, AI work stops at its end and resumes the next day, and with none set nothing is limited", file: packages/core/test/ai-time-box.test.js, where: repo, status: written
-test since you left is a Test with proves: "after a break the view lists the last place and each change since, the drawing is left as it was, and closing the view loses nothing", file: packages/obsidian/test/since-you-left.test.js, where: repo, status: written
+test since you left is a Test with proves: "after a break the view lists the last place and each change since, the drawing is left as it was, and closing the view loses nothing", file: packages/core/test/since-you-left.test.js, where: repo, status: written
 test ai says how sure is a Test with proves: "a suggestion without a certainty word and its evidence is refused, and the words are the ones certainty_in_words uses", file: packages/core/test/ai-how-sure.test.js, where: repo, status: written
 test ai both sides is a Test with proves: "a judge request returns links of both kinds, each is a proposal the person can drop, and nothing is added until kept", file: packages/core/test/ai-both-sides.test.js, where: repo, status: written
 test ai guess label is a Test with proves: "every answer that reads tone or intent carries the guess label in each shipped language, and none is worded as a fact", file: packages/core/test/ai-guess-label.test.js, where: repo, status: written

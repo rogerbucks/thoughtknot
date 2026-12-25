@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 11 rules and 11 tests, with 22 links. A test shared by two sections is listed
+This section holds 10 rules and 10 tests, with 20 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -53,24 +53,19 @@ rtl drawing direction is a Requirement with section: "42", slice: 5, level: must
 rtl drawing direction -> section 42 : part of
 rtl drawing direction -> test rtl drawing direction : proved by
 
-pseudo locales checked is a Requirement with section: "42", slice: 5, level: must, rule: "CI must run every view in every host in a pseudo-locale, accented and 40 per cent longer, and in a right-to-left pseudo-locale, and fail on clipped or overlapping text, a word left untranslated or a control mirrored to the wrong side."
-pseudo locales checked -> section 42 : part of
-pseudo locales checked -> test pseudo locales checked : proved by
-
 translations as files is a Requirement with section: "42", slice: 5, level: should, rule: "Each translation should be a plain file for its language in the repository, checked in CI to hold the same keys and placeholders as the source, so a translator needs no code."
 translations as files -> section 42 : part of
 translations as files -> test translations as files : proved by
 
 // the tests that prove them
 test words catalogue is a Test with proves: "the user-facing words come from the catalogue by key, and no text the user reads is written outside it", file: "packages/core/test/words.test.js, packages/core/test/words-in-code.test.js, packages/core/test/reader-words.test.js, packages/core/test/check-words.test.js", where: repo, status: written
-test language follows host is a Test with proves: "the language follows each host and can be changed, and a missing word falls back to UK English", file: "packages/core/test/words-language.test.js, packages/app/test/app-start.test.js, test/vscode-plugin.test.js, test/pseudo-locales.test.js", where: repo, status: written
+test language follows host is a Test with proves: "the language follows each host and can be changed, and a missing word falls back to UK English", file: packages/core/test/words-language.test.js, where: repo, status: written
 test problem codes is a Test with proves: "every problem carries a stable code, the same from both libraries", file: "packages/graph-spec/test/problem-codes.test.mjs, packages/core/test/note-reading-codes.test.js", where: repo, status: written
 test locale formats is a Test with proves: "numbers, sizes, dates and lists are shown in the locale of the host's language and written locale-free", file: packages/core/test/locale-formats.test.js, where: repo, status: written
 test locale never changes bytes is a Test with proves: "every edit, export and layout source is byte for byte the same in every language, locale and direction", file: packages/core/test/locale-bytes.test.js, where: repo, status: written
-test locale sorting is a Test with proves: "lists are sorted for the reader's locale and written in one order, and no list the display layer shows is sorted in code-unit order", file: "packages/core/test/locale-formats-sorting.test.js, packages/core/test/locale-formats-display.test.js", where: repo, status: written
-test rtl mirrors is a Test with proves: "the interface mirrors in a right-to-left language, and the style sheets use logical properties only", file: test/rtl.test.js, where: repo, status: written
-test bidi labels is a Test with proves: right-to-left and mixed-script text shows in its own direction and fits its box everywhere, file: "packages/core/test/bidi-labels.test.js, test/label-fit.test.js", where: repo, status: written
+test locale sorting is a Test with proves: "lists are sorted for the reader's locale and written in one order, and no list the display layer shows is sorted in code-unit order", file: packages/core/test/locale-formats-sorting.test.js, where: repo, status: written
+test rtl mirrors is a Test with proves: "the interface mirrors in a right-to-left language, and the style sheets use logical properties only", file: packages/core/test/words-direction.test.js, where: repo, status: written
+test bidi labels is a Test with proves: right-to-left and mixed-script text shows in its own direction and fits its box everywhere, file: packages/core/test/bidi-labels.test.js, where: repo, status: written
 test rtl drawing direction is a Test with proves: a left-to-right drawing is offered right to left in a right-to-left language, file: packages/core/test/drawing-direction.test.js, where: repo, status: written
-test pseudo locales checked is a Test with proves: every view in every host passes in the long and the right-to-left pseudo-locales, file: test/pseudo-locales.test.js, where: repo, status: written
 test translations as files is a Test with proves: each translation file holds the source's keys and placeholders, file: packages/core/test/words-files.test.js, where: repo, status: written
 ```

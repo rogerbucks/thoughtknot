@@ -84,25 +84,14 @@ export const REST_AREA = [
 ];
 
 /**
- * The folders and files whose words come from the catalogue, from the repository's root: the whole core, and every
- * host. A folder ends in `/` and holds every file under it.
+ * The folders and files whose words come from the catalogue, from the repository's root: the whole core.
+ * A folder ends in `/` and holds every file under it.
  */
-export const AREAS = [
-  'packages/core/src/',
-  'packages/obsidian/src/',
-  'packages/claude-code/page/',
-  'packages/claude-code/src/',
-  'packages/claude-code/server/',
-  'packages/claude-code/bin/',
-  'packages/claude-code/mod/hooks/register.tsx',
-];
+export const AREAS = ['packages/core/src/'];
 
 /** The strings kept in the code, by file, each with why. `*` keeps every string of the file. */
 export const KEPT = {
   ...CORE_KEPT,
-  // the contract suites a host or a plug-in's developer runs: their test cases and what each says it wanted
-  'packages/core/src/display/host-contract.ts': '*',
-  'packages/core/src/display/panel-contract.ts': '*',
   // the guard language's own `and`, joining the tests of a rule built in plain words (rule_look_builder). The engine
   // reads it, never a person
   'packages/core/src/rule-builder.ts': [' and '],
@@ -125,100 +114,6 @@ export const KEPT = {
   'packages/core/src/view-types/grid-view.ts': ['to do', 'in progress', 'in review'],
   // the SQL the local store runs, read by SQLite and never by a person (mesh-index-backends.ts)
   'packages/core/src/mesh-index-backends.ts': '*',
-  // said to a developer who forgot to install a host, never to a person using the app
-  'packages/core/src/display/host.ts': ['The display layer has no host: install one with installHost before drawing.'],
-  // a reason kept to compare with, never shown: each host says a deleted note in its own words (kept-draft.ts)
-  'packages/core/src/display/editor/editor-note.ts': ['the note was deleted'],
-  // the fields a person types in, as a selector kept in a constant
-  'packages/obsidian/src/live-preview.ts': ['input, textarea, select, [contenteditable="true"]'],
-  // the note the drafts are recovered into: words written into a note are its bytes, never translated
-  'packages/obsidian/src/drafts.ts': [
-    '\n## {}, graph {}\n\nKept {}, as draft {}.\n\n{}\n{}\n{}',
-    'What was typed in a graph and could not be written, as ThoughtKnot kept it.',
-    '# Kept drafts\n\n{}\n{}\n',
-  ],
-  // compared with the purpose a person typed for each model in the settings, never shown
-  'packages/obsidian/src/ai/model-row.ts': ['Proposing changes'],
-  // a status value written into a note's properties, as the person's own notes write it; data, not the app's words
-  'packages/obsidian/src/lenses/lens-cards.ts': ['in progress'],
-  // said once in the console, for a developer
-  'packages/obsidian/src/layout-worker/layout-worker.ts': [
-    'ThoughtKnot: web workers cannot run here, so graphs are laid out on the main thread, with lower size limits. A slow layout cannot be stopped there.',
-    'ThoughtKnot: several layouts in a row took too long or failed, so drawing is paused until the plugin is reloaded.',
-  ],
-  // said to a developer whose card option cannot be made read-only, in the console
-  'packages/core/src/display/graph-view/read-only.ts': '*',
-  // why each pop-up may lie over the cards, for the developer who adds one: never shown
-  'packages/core/src/display/graph-view/controls-slots.ts': '*',
-  // a colour the code asks the browser whether it can mix, never shown
-  'packages/core/src/display/graph-view/drawing-svg.ts': ['color-mix(in srgb, red 50%, blue)'],
-  // the shaders the graphics chip runs, and a developer's error when it cannot build them: never shown
-  'packages/core/src/display/graph-view/gl-painter.ts': '*',
-  'packages/core/src/display/graph-view/gpu-painter.ts': '*',
-  // the 3D view's shaders, the same way
-  'packages/core/src/display/graph-view/space-painter.ts': '*',
-  'packages/core/src/display/graph-view/space-gpu-painter.ts': '*',
-  // the elements that can take the focus, as a selector kept in a constant
-  'packages/core/src/display/graph-view/full-screen.ts': ['a[href], button, input, select, textarea, [tabindex]'],
-  'packages/claude-code/page/keyboard.ts': ['a[href], button, input, select, textarea, [tabindex]'],
-  // the guard's own error when links go round, never shown: the guard catches it and refuses in catalogue words
-  'packages/claude-code/src/data-guard.ts': ['Too many links in a row.'],
-  // a process's errors, never shown: each caller catches them and says why in its own words (editor-matrix.ts, data-guard.ts)
-  'packages/claude-code/src/editor-realpath.ts': [
-    'The process did not answer in time.',
-    'The path is not there.',
-    'The real path could not be found.',
-    'The link could not be read.',
-    'The links could not be counted.',
-  ],
-  // what the editor server tells Claude alone: the answers to Claude's propose tool and the key it proposes with
-  'packages/claude-code/server/editor-proposals.ts': '*',
-  'packages/claude-code/bin/propose-process.ts': '*',
-  // what the MCP server's tools are and its protocol's errors, which only Claude and its host read (§49); the person's
-  // words come from the catalogue
-  'packages/claude-code/src/mcp-server.ts': '*',
-  // the board tool's description, which only Claude reads (ES§49)
-  'packages/claude-code/src/mcp-board.ts': [
-    'Draw a whiteboard kept in a note (a BOARD block) as laid out; name one when there are several.',
-    'The note, as a path inside the folder.',
-  ],
-  // a request only the mod sends, refused when it cannot be read: no person makes one (§49)
-  'packages/claude-code/bin/record-process.ts': '*',
-  'packages/claude-code/server/editor-store.ts': ['This key proposes changes and does nothing else.'],
-  // refusals of a request the editor's own page never makes, so no person reads them, and a developer's error
-  'packages/claude-code/server/request-guard.ts': '*',
-  'packages/claude-code/server/start-server.ts': [
-    'HTTP/1.1 {} {}\r\n{}content-length: 0\r\nconnection: close\r\n\r\n',
-    'The editor server takes no {}: it listens on 127.0.0.1, on a port the system chooses.',
-    'This server answers only its own address.',
-    'This server answers no request from another origin.',
-    'This server takes nothing in the address after its path, and never a token.',
-    'This server takes only GET and PUT.',
-  ],
-  // the lines the server writes for the mod, which reads them by their start (editor-launch.ts)
-  'packages/claude-code/server/editor-process.ts': ['editor server: {}\n', 'editor server stopped: {}\n'],
-  'packages/claude-code/server/editor-server.ts': ['editor server: {}\n'],
-  // the propose tool's description, which only Claude reads
-  'packages/claude-code/mod/hooks/register.tsx': [
-    'Propose changes to the graph of the note open in the ThoughtKnot editor. Nothing is applied: the changes wait on a card ',
-    'in the editor for the user to accept or reject. Each change is one of: {op: "add-thing", name, kind, properties?}, ',
-    '{op: "add-link", from, type, to}, {op: "set", thing, key, value}, {op: "remove-thing", thing}, ',
-    '{op: "remove-link", from, type, to}. Each also says how sure you are, as "certainty": one of almost-no-chance, ',
-    'very-unlikely, unlikely, even-chance, likely, very-likely, almost-certain; and what it rests on, as "reason". ',
-    'A change without both is refused. A reason that reads how someone feels or what they mean adds "reads": "tone" ',
-    'or "intent", and is worded as a guess, never as a fact. Names are one word. You cannot add a Person, ',
-    'a Model or a Step. "read" lists what you read, if you say so.',
-    // what show, present and decide are, which only Claude reads (§49)
-    'Show the graph of a note in the ThoughtKnot pane, or turn it to things, links, a path or a lens you name. ',
-    'Nothing in the note changes. "note" is its path. Things are node names; links are {from, type, to}; "path" is a ',
-    'path id; "lens" is a saved lens or a query such as "Option WHERE price < 3". A note above your level is not shown.',
-    'Walk the person through the graph of a note in the ThoughtKnot pane, one step at a time. Each step names the ',
-    'things and links to pick out and a short caption. The person moves with Next and Back. Every name must be in the ',
-    'graph, or nothing is shown and you are told which.',
-    'Ask the person a question about the graph of a note, in the ThoughtKnot pane, with two to six options, each tied ',
-    'to things in the graph. Only the person answers. You get back the option they picked and their reason, or that ',
-    'they chose none. Their answer is kept in the note as a decision.',
-  ],
   // the departures in UK English, held equal to their settings words by settings-words.test.js, which translate them
   'packages/core/src/strictness.ts': [
     'A missing comma',
@@ -232,12 +127,6 @@ export const KEPT = {
   'packages/core/src/style-conflicts.ts': [' before '],
   // the schema's picture is GQL, written as the graph's own text
   'packages/core/src/schema-picture.ts': ["({}:Meta:ElementType {name: {}, kind: {}, origin: 'source'{}})"],
-  // a marker the note's writer throws and catches again, never shown
-  'packages/claude-code/server/note-file.ts': ['folder moved'],
-  // the PowerShell line that holds the server's parent on Windows, run by PowerShell and never shown
-  'packages/claude-code/server/session-watch.ts': [
-    "try { $p = {} } catch { 'gone'; exit }; $p.StartTime.ToUniversalTime().ToString('o'); $p.WaitForExit(); 'gone'",
-  ],
   // the groups a change takes when none is named: compared to write a `//@ group:` line, and kept in the judgement block
   'packages/core/src/proposals.ts': ['Removed things', 'Removed {} links', 'New {} links'],
   // the reason of the proposer's declaration, written into the change set as its `//@ reason:` line

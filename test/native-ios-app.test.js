@@ -38,11 +38,12 @@ describe('the iPhone and iPad app of the research app', () => {
       assert.match(pkg, new RegExp(`\\.library\\(name: "${product}"`), product);
   });
 
-  test('the app is for iPhone and iPad, has the id of the Mac app, and is signed by the team the phone app uses', () => {
+  test('the app is for iPhone and iPad, has the id of the Mac app, and is signed by one team', () => {
     assert.deepEqual(setting('PRODUCT_BUNDLE_IDENTIFIER'), [APP_ID, APP_ID]);
     assert.deepEqual(setting('TARGETED_DEVICE_FAMILY'), ['"1,2"', '"1,2"']);
     assert.deepEqual(setting('SDKROOT'), ['iphoneos', 'iphoneos']);
-    const team = JSON.parse(read('../packages/app/src-tauri/tauri.ios.conf.json')).bundle.iOS.developmentTeam;
+    const [team] = setting('DEVELOPMENT_TEAM');
+    assert.match(team, /^[A-Z0-9]{10}$/);
     assert.ok(setting('DEVELOPMENT_TEAM').every((t) => t === team));
     assert.equal(setting('DEVELOPMENT_TEAM').length, 2);
     // the Swift package asks for the same system or an older one

@@ -14,19 +14,11 @@ import { exists, read, readJSON, path, walk, ROOT } from './repository/repo.js';
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
 
-const PACKAGES = [
-  'packages/core',
-  'packages/graph-spec',
-  'packages/obsidian',
-  'packages/claude-code',
-  'packages/app',
-  'packages/vscode',
-  'packages/cowork',
-];
+const PACKAGES = ['packages/core', 'packages/graph-spec'];
 const PYTHON = 'python/graph_spec';
 const CODE = /\.(ts|js|mjs)$/;
-/** A package's folders of code: its source, its command-line tools, the browser harness, the editor's server and page. */
-const CODE_FOLDERS = ['src', 'bin', 'harness', 'server', 'page'];
+/** A package's folders of code: its source and its command-line tools. */
+const CODE_FOLDERS = ['src', 'bin'];
 /** The code that ships or is built from: each package's own folders. */
 const codeFiles = () =>
   PACKAGES.flatMap((p) => [...CODE_FOLDERS, 'test'].flatMap((d) => walk(`${p}/${d}`))).filter((f) => CODE.test(f));
@@ -62,15 +54,6 @@ describe('one code style', () => {
   test('CI checks that every file is formatted', () => {
     assert.equal(readJSON('package.json').scripts['format:check'], 'prettier --check .');
     assert.match(ci(), /run: npm run format:check/);
-  });
-
-  test('the test vault settings, which Obsidian rewrites in its own layout, are not format-checked', () => {
-    for (const f of ['test-vault/.obsidian/app.json', 'test-vault/.obsidian/community-plugins.json']) {
-      // prettier's own script, run by node: node_modules/.bin holds a .cmd on Windows, which needs a shell
-      const prettier = path('node_modules/prettier/bin/prettier.cjs');
-      const r = spawnSync(process.execPath, [prettier, '--file-info', f], { cwd: ROOT, encoding: 'utf8' });
-      assert.equal(JSON.parse(r.stdout).ignored, true, f);
-    }
   });
 
   test('the linter runs in CI with no warnings allowed', () => {
@@ -176,11 +159,8 @@ describe('naming conventions', () => {
     const loose = [];
     const named = (mods, n) => mods.some((m) => n === m || n.startsWith(`${m}-`) || n.startsWith(`${m}_`));
     for (const p of PACKAGES) {
-      // a test of the plugin may be named for a module of the display layer, which it tests through the plugin
       const folders = CODE_FOLDERS.flatMap((d) => walk(`${p}/${d}`));
-      const mods = [...folders, ...(p === 'packages/obsidian' ? walk('packages/core/src/display') : [])].map((f) =>
-        basename(f).replace(/(\.d)?\.(ts|js|mjs)$/, ''),
-      );
+      const mods = folders.map((f) => basename(f).replace(/(\.d)?\.(ts|js|mjs)$/, ''));
       for (const f of walk(`${p}/test`).filter((x) => /\.test\.(js|mjs)$/.test(x)))
         if (!named(mods, basename(f).replace(/\.test\.(js|mjs)$/, '')) && !spanning.has(f)) loose.push(f);
     }
@@ -209,7 +189,7 @@ describe('the code’s layout', () => {
 
   test('the public interface is documented where it is declared: every export has its comment', () => {
     const bare = [];
-    for (const f of ['packages/core', 'packages/obsidian', 'packages/claude-code'].flatMap(sourceFiles)) {
+    for (const f of ['packages/core'].flatMap(sourceFiles)) {
       const text = read(f),
         src = ts.createSourceFile(f, text, ts.ScriptTarget.Latest, true);
       for (const n of src.statements) {
@@ -376,21 +356,6 @@ for f in sys.argv[1:]:
 describe('Obsidian’s guidelines, beyond the linter', () => {
   test('the linter is the plugin store’s own, sentence case in the interface among its rules', () => {
     assert.match(read('eslint.config.mjs'), /\.\.\.obsidianmd\.configs\.recommended/);
-  });
-
-  test('styles use Obsidian’s theme variables, never a fixed colour, and only the plugin’s own classes', () => {
-    const css = read('styles.css').replace(/\/\*[\s\S]*?\*\//g, '');
-    assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'no hex colours');
-    assert.doesNotMatch(css, /\b(rgba?|hsla?)\(\s*\d/, 'no fixed rgb or hsl');
-    // An element of ours is named by one of our classes. Or it is named by the start of one, where the design tokens
-    // are mapped for each of them (theme-tokens.test.js). That is a class that begins thoughtknot- or gql-, and nothing
-    // of Obsidian's.
-    const ourClassStarts = /^\[class\^='(thoughtknot-|gql-)'\]$|^\[class\*=' (thoughtknot-|gql-)'\]$/;
-    for (const [, sel] of css.matchAll(/(?:^|[{};])\s*([^{}@;]+?)\s*\{/gm)) {
-      for (const s of sel.split(/,(?![^(]*\))/))
-        if (!s.includes('@') && !/^\d|^from$|^to$/.test(s.trim()) && !ourClassStarts.test(s.trim()))
-          assert.match(s, /\.(thoughtknot\b|gql-)/, `selector ${s.trim()}`);
-    }
   });
 
   test('no inline styles and no HTML strings: classes and the DOM helpers', () => {

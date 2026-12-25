@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-These are the things no section holds: 48 in all, with 17 links.
+These are the things no section holds: 48 in all, with 12 links.
 
 ```text
 // graph: spec · format 2
@@ -37,20 +37,15 @@ q 09 instance vote is a Question with num: Q-09, slice: 6, text: "Should instanc
 q 09 instance vote -> type suggestion bundle : blocks
 
 q 10 cross device is a Question with num: Q-10, slice: 9, text: Which ready-made or custom tooling gives access across devices?
-q 10 cross device -> mesh vpn sync : blocks
-q 10 cross device -> local encrypted store : blocks
 
 q 11 crdt mapping is a Question with num: Q-11, slice: 9, text: "How is the CRDT interface designed for several editors on desktop and phone, and how does the canonical text map to the Automerge document?", answer: "Each note is one Automerge text, with stable anchors on its blocks and statements (option C). Every editor, desktop, phone or AI, opens, edits, follows and anchors a note through one interface, and each device writes only its own change file.", answered: "2026-10-28"
-q 11 crdt mapping -> crdt transport : blocks
 
 q 12 stack themes views is a Question with num: Q-12, slice: 8, text: "The owner's open points on the five-layer stack, theming and the list of views: which parts stay?", answer: "All stay (option B): the five layers, the theme graph and all 12 views. The view picker shows six by default, force, timeline, matrix, tree map, radial and ego, and the rest under More views.", answered: "2026-10-28"
-q 12 stack themes views -> five layer stack : blocks
 q 12 stack themes views -> theme graph : blocks
 q 12 stack themes views -> view types offered : blocks
 
 q 13 unrecovered decisions is a Question with num: Q-13, slice: 7, text: "Some original design decisions were not recovered and others survive only as paraphrase: do the requirements resting on them stand?", answer: "Review each of the four requirements before slice 7 starts, and until then they stand as written.", answered: "2026-10-16"
 q 13 unrecovered decisions -> sibling drafts : blocks
-q 13 unrecovered decisions -> corporate filtered views : blocks
 q 13 unrecovered decisions -> lens freshness : blocks
 q 13 unrecovered decisions -> theme graph : blocks
 

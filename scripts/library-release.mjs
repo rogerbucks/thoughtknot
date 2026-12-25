@@ -162,28 +162,19 @@ const filesUnder = (dir) =>
 function coreTypes(typesDir) {
   const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
   const core = join(ROOT, 'packages/core');
-  // the display layer has a tsconfig of its own, with the DOM: its entries the package ships are typed by it (API-2)
-  const display = join(typesDir, '..', 'display-entries.json');
-  const entries = CORE_ENTRIES.filter(([out]) => out.startsWith('display/')).map(([, from]) => join(core, from));
-  writeFileSync(
-    display,
-    JSON.stringify({ extends: join(core, 'src/display/tsconfig.json'), files: entries, include: [] }),
-  );
-  for (const project of [core, display])
-    execFileSync(process.execPath, [
-      tsc,
-      '-p',
-      project,
-      '--declaration',
-      '--emitDeclarationOnly',
-      '--noEmit',
-      'false',
-      '--rootDir',
-      join(core, 'src'),
-      '--outDir',
-      typesDir,
-    ]);
-  rmSync(display);
+  execFileSync(process.execPath, [
+    tsc,
+    '-p',
+    core,
+    '--declaration',
+    '--emitDeclarationOnly',
+    '--noEmit',
+    'false',
+    '--rootDir',
+    join(core, 'src'),
+    '--outDir',
+    typesDir,
+  ]);
   for (const file of filesUnder(typesDir)) {
     const source = join(core, 'src', relative(typesDir, file).replace(/\.d\.ts$/, '.ts'));
     const text = readFileSync(file, 'utf8')

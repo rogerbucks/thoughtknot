@@ -136,24 +136,6 @@ jobs:
           THOUGHTKNOT_CHROME: /usr/bin/google-chrome
         run: node packages/research/perf/run.cjs
 
-  mod:
-    # CODE-4: only the Claude Code CLI can load the /graph mod's hooks, so it is installed here and the mod is checked
-    needs: on-main
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24.20.0
-      - run: npm ci
-      - name: Install the Claude Code CLI, at the version the mod was last checked with
-        run: npm ci --prefix tools/claude-cli && npm audit signatures --prefix tools/claude-cli
-      - name: The mod builds, validates and passes its own test, and a missing CLI fails
-        run: node scripts/mod-check.mjs --require --claude tools/claude-cli/node_modules/.bin/claude
-
   public-readiness:
     needs: on-main
     runs-on: ubuntu-latest
@@ -247,9 +229,9 @@ jobs:
           [ -n "$GH_TOKEN" ] || { echo "::error::SECURITY_ALERTS_TOKEN is not set, so the settings cannot be read (RELEASING.md, Keys and recovery)"; exit 1; }
           node scripts/public-readiness.mjs --settings
 
-  # The store assets are the same however often they are built (SEC-6): two clean checkouts of this commit, each
-  # installed and built as the release builds, give main.js, styles.css and the libraries' archive byte for byte alike.
-  # So anyone can rebuild a tag and compare it with what the store serves (RELEASING.md). It only reads.
+  # The release's files are the same however often they are built (SEC-6): two clean checkouts of this commit, each
+  # installed and built as the release builds, give the libraries' archive byte for byte alike.
+  # So anyone can rebuild a tag and compare it with what the release serves (RELEASING.md). It only reads.
   reproducible:
     needs: on-main
     runs-on: ubuntu-latest
@@ -261,14 +243,14 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
-      - name: Two clean builds of this commit give the same store assets and archive
+      - name: Two clean builds of this commit give the same archive
         run: node scripts/reproducible-build.mjs
 
   # TRUST-3: the release is built apart from where it is published. This job installs, tests and builds with read
-  # access only, so no install script or test can ask for a signing token or change main.js before it is attested. It
+  # access only, so no install script or test can ask for a signing token or change a file before it is attested. It
   # hands the files on as an artifact, and `publish` alone may write.
   release:
-    needs: [quality-suite, quality, perf, mod, public-readiness, release-notes, security, settings, reproducible]
+    needs: [quality-suite, quality, perf, public-readiness, release-notes, security, settings, reproducible]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -298,9 +280,6 @@ jobs:
       # The JavaScript library as two packages, installed from the release and never published to npm (Q-02)
       - name: Build the library's packages, the reader, checker and layout, and the core
         run: node scripts/library-release.mjs --out .
-      # The Copilot Cowork skill as one .skill file, built from the same library; never to a store
-      - name: Build the Copilot Cowork skill
-        run: node scripts/cowork-release.mjs --out .
       # The Python library as a wheel, installed with pip from the release (risk API-6)
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
@@ -308,11 +287,11 @@ jobs:
           enable-cache: false
       - name: Build the Python library's wheel
         run: uv build --wheel --directory python/graph_spec --out-dir "$GITHUB_WORKSPACE"
-      # what is inside main.js, as a list a scanner reads (OPS-9)
+      # what the libraries were built with, as a list a scanner reads (OPS-9)
       - name: The software bill of materials
         run: npm sbom --sbom-format cyclonedx > "thoughtknot-sbom-$GITHUB_REF_NAME.cdx.json"
       - name: Checksums for every asset
-        run: sha256sum main.js manifest.json styles.css THIRD_PARTY_NOTICES.md "graph-spec-libraries-$GITHUB_REF_NAME.tar.gz" "thoughtknot-graph-spec-$GITHUB_REF_NAME.tgz" "thoughtknot-core-$GITHUB_REF_NAME.tgz" "thoughtknot-cowork-$GITHUB_REF_NAME.skill" "graph_spec-$GITHUB_REF_NAME-py3-none-any.whl" "thoughtknot-sbom-$GITHUB_REF_NAME.cdx.json" > SHA256SUMS
+        run: sha256sum THIRD_PARTY_NOTICES.md "graph-spec-libraries-$GITHUB_REF_NAME.tar.gz" "thoughtknot-graph-spec-$GITHUB_REF_NAME.tgz" "thoughtknot-core-$GITHUB_REF_NAME.tgz" "graph_spec-$GITHUB_REF_NAME-py3-none-any.whl" "thoughtknot-sbom-$GITHUB_REF_NAME.cdx.json" > SHA256SUMS
       - name: The changelog since the last release, at the top of the release notes
         run: node scripts/changelog.mjs --out release-notes.md
       - name: The release notes tell users what the library changed, and the version rule
@@ -321,13 +300,9 @@ jobs:
         with:
           name: release
           path: |
-            main.js
-            manifest.json
-            styles.css
             THIRD_PARTY_NOTICES.md
             graph-spec-libraries-*.tar.gz
             thoughtknot-*.tgz
-            thoughtknot-*.skill
             graph_spec-*.whl
             thoughtknot-sbom-*.cdx.json
             SHA256SUMS
@@ -357,15 +332,11 @@ jobs:
         if: ${{ !github.event.repository.private }}
         with:
           subject-path: |
-            release/main.js
-            release/manifest.json
-            release/styles.css
             release/graph-spec-libraries-*.tar.gz
             release/thoughtknot-*.tgz
-            release/thoughtknot-*.skill
             release/graph_spec-*.whl
             release/thoughtknot-sbom-*.cdx.json
-      - name: Draft the release with the store assets
+      - name: Draft the release with its files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: cd release && gh release create "$GITHUB_REF_NAME" main.js manifest.json styles.css THIRD_PARTY_NOTICES.md "graph-spec-libraries-$GITHUB_REF_NAME.tar.gz" "thoughtknot-graph-spec-$GITHUB_REF_NAME.tgz" "thoughtknot-core-$GITHUB_REF_NAME.tgz" "thoughtknot-cowork-$GITHUB_REF_NAME.skill" "graph_spec-$GITHUB_REF_NAME-py3-none-any.whl" "thoughtknot-sbom-$GITHUB_REF_NAME.cdx.json" SHA256SUMS --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md --generate-notes
+        run: cd release && gh release create "$GITHUB_REF_NAME" THIRD_PARTY_NOTICES.md "graph-spec-libraries-$GITHUB_REF_NAME.tar.gz" "thoughtknot-graph-spec-$GITHUB_REF_NAME.tgz" "thoughtknot-core-$GITHUB_REF_NAME.tgz" "graph_spec-$GITHUB_REF_NAME-py3-none-any.whl" "thoughtknot-sbom-$GITHUB_REF_NAME.cdx.json" SHA256SUMS --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$GITHUB_REF_NAME" --notes-file release-notes.md --generate-notes

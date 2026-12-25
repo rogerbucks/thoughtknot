@@ -9,7 +9,7 @@ bundle_role: notation
 
 Draft for review and reference — generated from the spec, do not edit by hand. Back to the [contents](README.md).
 
-This section holds 8 rules and 8 tests, with 16 links. A test shared by two sections is listed
+This section holds 6 rules and 6 tests, with 12 links. A test shared by two sections is listed
 in the first.
 
 ```text
@@ -20,10 +20,6 @@ section 35 is a Section with num: "35", title: "Runs, tests and the process debu
 test runs flagged is a Requirement with section: "35", slice: 8, level: must, rule: "A test run must be its own run node, flagged as a test, with its own log, and lenses must be able to show or hide test runs."
 test runs flagged -> section 35 : part of
 test runs flagged -> test test runs flagged : proved by
-
-process debugger is a Requirement with section: "35", slice: 8, level: must, rule: "The path-play scrubber must step a test run one transition at a time, breakpoints must be graph nodes on a transition, guard, step or event that can be saved, shared and queried, and each pause must show the current state, each guard's pass or fail with its reason, the artefacts and resources involved and any certainty changes, with the drawing highlighting the current step and failed guards."
-process debugger -> section 35 : part of
-process debugger -> test process debugger : proved by
 
 test run source is a Requirement with section: "35", slice: 8, level: must, rule: "A test run must read from the live graph by default, and a snapshot or an editable copy must be selectable for each run when it starts."
 test run source -> section 35 : part of
@@ -45,17 +41,11 @@ side effects stubbed is a Requirement with section: "35", slice: 8, level: must,
 side effects stubbed -> section 35 : part of
 side effects stubbed -> test side effects stubbed : proved by
 
-playback controller is a Requirement with section: "35", slice: 8, level: must, rule: "The drawing must offer autoplay at the transitions' natural pace and manual stepping forward and back with play and pause, one mode at a time, with stepping pausing autoplay, and the controller must be a graph node whose visits are ephemeral log entries, persisting as links only when consequence-bearing."
-playback controller -> section 35 : part of
-playback controller -> test playback controller : proved by
-
 // the tests that prove them
 test test runs flagged is a Test with proves: a test run is absent from real history unless the lens includes tests, file: packages/core/test/test-runs.test.js, where: repo, status: written
-test process debugger is a Test with proves: "a run stopped at a breakpoint on a guard shows state, guard results with reasons, artefacts, resources and certainty changes, and the drawing highlights the step and failed guard", file: packages/obsidian/test/process-debugger.test.js, where: repo, status: written
 test test run source is a Test with proves: "a run started with no choice reads live, and one started on a snapshot reads the pinned snapshot", file: packages/core/test/test-run-source.test.js, where: repo, status: written
 test test runs leave certainty is a Test with proves: "a default test run leaves every certainty unchanged, and an opted-in run records the opt-in", file: packages/core/test/test-run-certainty.test.js, where: repo, status: written
 test intent checks is a Test with proves: "a change that breaks an intent check is reported at once, with no step by the user", file: packages/core/test/intent-checks.test.js, where: repo, status: written
 test saved scenarios is a Test with proves: "a saved scenario is not rerun when the process changes and never fades, and an ad hoc run is discarded", file: packages/core/test/saved-scenarios.test.js, where: repo, status: written
 test side effects stubbed is a Test with proves: a transition with a side effect runs a stub in test mode and nothing external happens, file: packages/core/test/side-effects-stubbed.test.js, where: repo, status: written
-test playback controller is a Test with proves: "stepping back pauses autoplay, each visit is an ephemeral log entry, and only a consequence-bearing visit persists as a link", file: packages/obsidian/test/playback-controller.test.js, where: repo, status: written
 ```

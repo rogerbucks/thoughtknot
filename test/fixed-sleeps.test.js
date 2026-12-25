@@ -15,7 +15,7 @@ const linesIn = (body) => findFixedSleeps({ 'pkg/test/planted.test.js': body }).
 describe('the repository', () => {
   test('has no fixed sleep beyond its allowance, and the allowance is as low as the tests now need', () => {
     const files = testFiles();
-    assert.ok(files.includes('packages/obsidian/test/block-editor-undo.test.js'), 'the control: the tests are read');
+    assert.ok(files.includes('packages/core/test/links.test.js'), 'the control: the tests are read');
     const found = findFixedSleeps(Object.fromEntries(files.map((f) => [f, read(f)])));
     const differ = compareAllowance(found, readJSON(ALLOWANCE));
     assert.deepEqual(
@@ -24,10 +24,6 @@ describe('the repository', () => {
       differ.map((d) => `${d.file}: ${d.has}, allowed ${d.allowed}`).join('\n') +
         '\nwait with until() on the state asserted; a sleep taken out: node scripts/fixed-sleeps.mjs --tighten',
     );
-  });
-
-  test('the block editor’s Undo tests, which failed once under load, have no fixed sleep', () => {
-    assert.equal(readJSON(ALLOWANCE)['packages/obsidian/test/block-editor-undo.test.js'], undefined);
   });
 
   test('the command passes on the repository as committed, and says how many it read', () => {

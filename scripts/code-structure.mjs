@@ -22,8 +22,7 @@ export const MOST_FILES = 40;
 
 // the shipped code: not a test, its support, a type declaration or what a build writes
 const CODE = /\.(ts|js|mjs|cjs)$/;
-const LEFT_OUT =
-  /(^|\/)tests?\/|(^|\/)dist\/|\.d\.ts$|^main\.js$|^packages\/claude-code\/mod\/(hooks\/graph\.js|bin\/)/;
+const LEFT_OUT = /(^|\/)tests?\/|(^|\/)dist\/|\.d\.ts$/;
 
 /** A glob as a regular expression: `*` is any run inside one folder, `**` any run of folders. */
 export function globToRegExp(glob) {

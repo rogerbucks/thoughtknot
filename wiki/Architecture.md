@@ -16,7 +16,7 @@ box is planned.
 
 <!-- wiki:layers -->
 
-How notes and boards are shared between devices is drawn in [How sharing works](How-sharing-works). The parts a person can swap are mapped in [Swappable parts](Swappable-parts).
+The parts a person can swap are mapped in [Swappable parts](Swappable-parts).
 
 ## How the code is structured
 
@@ -72,7 +72,6 @@ flowchart LR
 - The whiteboard, a board for brainstorming with several people that decomposes into graph items:
   [whiteboard design](Whiteboard-design).
 - Freehand ink, shapes and notes drawn on a graph, pinned to what they mark: [drawings design](Drawings-design).
-- Graph notes in Microsoft 365 Copilot Cowork: [Copilot Cowork skill design](Copilot-Cowork-skill-design).
 - An AI breaking prose into a graph shown as a proposal: [text to graph design](Text-to-graph-design).
 - Claude showing a graph, walking you through it and taking your decision: [Claude presents and decides design](Claude-presents-and-decides-design).
 - Who and what each part trusts, where that trust ends, and the gaps found: [trust model](Trust-model).

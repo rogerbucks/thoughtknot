@@ -7,23 +7,11 @@
 // - Each case does one piece of work on it.
 // - `counted` names the cases whose counts the ratchet sums.
 // - Each claim's `of(counts)` gives [measured, allowed], holding when measured < allowed.
-import { BENCHMARK as COLD_START } from './cold-start.mjs';
 import { BENCHMARK as DRAW_FIFTY } from './draw-fifty.mjs';
 import { BENCHMARK as DRAW_FIVE_HUNDRED } from './draw-five-hundred.mjs';
-import { BENCHMARK as KEYSTROKE } from './keystroke.mjs';
-import { BENCHMARK as LAYOUT_REFUSALS } from './layout-refusals.mjs';
 import { BENCHMARK as MESH_QUERY } from './mesh-query.mjs';
 import { BENCHMARK as NAMING } from './naming.mjs';
 import { BENCHMARK as READING_LIMITS } from './reading-limits.mjs';
 
 /** Every benchmark, in the order they are run and reported. */
-export const BENCHMARKS = [
-  DRAW_FIFTY,
-  READING_LIMITS,
-  LAYOUT_REFUSALS,
-  NAMING,
-  KEYSTROKE,
-  DRAW_FIVE_HUNDRED,
-  MESH_QUERY,
-  COLD_START,
-];
+export const BENCHMARKS = [DRAW_FIFTY, READING_LIMITS, NAMING, DRAW_FIVE_HUNDRED, MESH_QUERY];

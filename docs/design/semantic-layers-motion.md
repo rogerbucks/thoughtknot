@@ -698,8 +698,8 @@ editing a preset file. In code it is only "device" or "off" (`ViewChain` in `pac
 Decision 14 asks for the budgets to be measured on a Mac and on one phone. This is the Mac half. **The phone figures are
 still to be measured.** Until they are, a budget below is the Mac's alone, and a phone is slower.
 
-- **How.** `npm run bench:motion` plays one move for each painter at growing sizes, in headless Chrome 158. Method and
-  limits: [motion-budget-bench.md](motion-budget-bench.md). Ninety frames each, run twice. Both runs gave the same verdict
+- **How.** `npm run bench:motion` played one move for each painter at growing sizes, in headless Chrome 158. The
+  bench went with the old drawing screens (25 Dec 2026). Ninety frames each, run twice. Both runs gave the same verdict
   at every size.
 - **The machine.** This Mac (mac14), an Apple M1 Pro with 10 cores, a 60 Hz display, painting on its own graphics chip (Metal). Load average
   was 7 when it started and 5 when it ended, with no suite of mine running and the machine lock held.
