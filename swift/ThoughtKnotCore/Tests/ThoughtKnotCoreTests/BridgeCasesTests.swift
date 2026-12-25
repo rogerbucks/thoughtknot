@@ -9,6 +9,8 @@ private struct Step: Decodable {
     let send: Value?
     /// Confirm (true) or Cancel on the oldest waiting save.
     let press: Bool?
+    /// Claude's answer to the oldest request that waits, or why there is none.
+    let answer: Value?
     let expect: [Value]
 }
 
@@ -36,6 +38,20 @@ private struct BridgeCaseFile: Decodable {
 private func loadBridgeCases() throws -> BridgeCaseFile {
     let file = repoRoot.appendingPathComponent("packages/research/tests/fixtures/bridge-cases.json")
     return try JSONDecoder().decode(BridgeCaseFile.self, from: Data(contentsOf: file))
+}
+
+/// What the app would bring back from Claude, as a case writes it.
+private func claudeAnswer(_ v: Value) throws -> Result<ClaudeAnswer, ClaudeRefusal> {
+    let o = v.object ?? [:]
+    if let e = o["error"]?.object {
+        return .failure(ClaudeRefusal(e["code"]?.string ?? "", e["message"]?.string ?? ""))
+    }
+    var sources: [ClaudeAnswer.Source] = []
+    if case .array(let rows)? = o["sources"] {
+        sources = rows.map { .init(url: $0.object?["url"]?.string ?? "", title: $0.object?["title"]?.string ?? "") }
+    }
+    let text = try XCTUnwrap(o["text"]?.string)
+    return .success(ClaudeAnswer(text: text, truncated: o["truncated"] == .bool(true), sources: sources))
 }
 
 /// An answer with its error kept by code alone: each side words its own sentence.
@@ -82,10 +98,16 @@ final class BridgeCasesTests: XCTestCase {
                 for s in file.seed { try store.save(s.data, at: s.path) }
                 let h = BridgeHost(personId: file.person.id, personName: file.person.name, store: store)
                 h.onAsk = { _ in }
+                var calls: [ClaudeCall] = []
+                h.claude.onAsk = { calls.append($0) }
                 for (i, s) in c.steps.enumerated() {
                     let got: [Value]
                     if let send = s.send {
                         got = h.handle(send)
+                    } else if let answer = s.answer {
+                        // with no request waiting, a number nobody has asked under
+                        let token = calls.isEmpty ? 1 : calls.removeFirst().token
+                        got = h.claude.answer(token, try claudeAnswer(answer))
                     } else {
                         got = h.asks.first.map { h.press($0.token, confirm: s.press ?? false) } ?? []
                     }

@@ -108,6 +108,48 @@
     if (!same(now || null, a.was)) return no('aborted', 'That record changed since it was shown.');
     window.__tkHost.post(a.m, true);
   };
+  // Claude, as the Swift core offers it: a request waits until a test answers it with __tkAnswer.
+  var claude = [];
+  window.__tkClaude = claude;
+  /** Claude's answer to the oldest request, or why there is none, as the app would bring it back. */
+  window.__tkAnswer = function (a) {
+    var m = claude.shift();
+    if (!m) return;
+    if (a.error) back({ id: m.id, ok: false, error: a.error });
+    else
+      back({
+        id: m.id,
+        ok: true,
+        text: a.text,
+        truncated: !!a.truncated,
+        tier: m.tier || 'default',
+        sources: a.sources || [],
+      });
+  };
+  var TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+    LIMITS = {
+      maxPromptBytes: 262144,
+      images: { maxCount: 8, maxInputBytes: 5000000, mediaTypes: TYPES },
+      webSearch: { maxSearches: 10 },
+      modelTiers: ['quick', 'default', 'complex'],
+    };
+  // Why the core would refuse a request, as its code, or nothing.
+  var badAsk = function (m) {
+    var turns = Array.isArray(m.turns) ? m.turns : [],
+      images = m.images || [];
+    var whole = turns.every(function (t) {
+      return t && (t.role === 'user' || t.role === 'assistant') && typeof t.content === 'string' && t.content;
+    });
+    if (!turns.length || !whole || turns[0].role !== 'user' || turns[turns.length - 1].role !== 'user')
+      return 'invalid_request';
+    if (turns.map((t) => t.content).join('').length > LIMITS.maxPromptBytes) return 'prompt_too_large';
+    if (m.tier && LIMITS.modelTiers.indexOf(m.tier) < 0) return 'invalid_request';
+    var fits = images.every(function (i) {
+      return i && TYPES.indexOf(i.type) >= 0 && typeof i.data === 'string' && /^[A-Za-z0-9+/]+=*$/.test(i.data);
+    });
+    if (images.length > LIMITS.images.maxCount || !fits) return 'image_rejected';
+    return claude.length >= 8 ? 'rate_limited' : '';
+  };
   window.__tkLog = [];
   window.__tkStore = store;
   window.__tkHome = home;
@@ -132,6 +174,11 @@
       if (m.v !== 1) return no('invalid_argument', 'unknown version');
       if (m.op === 'whoami') return ok({ person: me });
       if (m.op === 'unwatch') return void delete watches[m.watch];
+      if (m.op === 'claude') return ok({ limits: window.__tkNoClaude ? null : LIMITS });
+      if (m.op === 'ask') {
+        var why = badAsk(m);
+        return why ? no(why, 'Claude was not asked.') : void claude.push(m);
+      }
       if (typeof m.path !== 'string' || !m.path) return no('invalid_argument', 'no path');
       if (m.op === 'watch') {
         watches[m.watch] = { kind: m.kind, path: m.path };

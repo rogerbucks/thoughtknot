@@ -36,7 +36,17 @@ struct ThoughtKnotMacApp: App {
         (try? opened.get().sample) == false ? "ThoughtKnot" : "ThoughtKnot (sample data)"
     }
 
-    @State private var bridge: StoreBridge? = makeBridge()
+    private let bridge: StoreBridge?
+    private let claude: ClaudeHelp?
+
+    @MainActor private static let made: (bridge: StoreBridge, claude: ClaudeHelp)? = makeBridge().map {
+        ($0, ClaudeHelp(bridge: $0))
+    }
+
+    @MainActor init() {
+        bridge = Self.made?.bridge
+        claude = Self.made?.claude
+    }
 
     /// The page and the bridge script: the two named on the command line, or else the two packed inside the app.
     private var files: (page: URL, script: String)? {
@@ -60,12 +70,14 @@ struct ThoughtKnotMacApp: App {
         WindowGroup(Self.title) {
             if case .failure(let why) = Self.opened {
                 Text("The store file could not be opened. \(String(describing: why))").padding()
-            } else if let files, let bridge {
+            } else if let files, let bridge, let claude {
                 ConfirmingPage(
                     page: PageView(
                         page: files.page, readAccess: files.page.deletingLastPathComponent(),
                         bridgeScript: files.script, bridge: bridge),
-                    bridge: bridge)
+                    bridge: bridge
+                )
+                .modifier(AsksBeforeClaude(help: claude))
             } else {
                 Text("The page was not found. Start with two paths: the built page, then store-bridge.js.").padding()
             }
@@ -74,6 +86,9 @@ struct ThoughtKnotMacApp: App {
             // the app's own control: the page cannot reach a menu
             CommandGroup(after: .importExport) {
                 Button("Restore from a Backup File…") { bridge?.pickingBackup = true }.disabled(bridge == nil)
+            }
+            CommandGroup(after: .appSettings) {
+                if let claude { ClaudeSwitch(help: claude) }
             }
         }
     }
