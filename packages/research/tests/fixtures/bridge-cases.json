@@ -1728,6 +1728,149 @@
       ]
     },
     {
+      "name": "the history of versions and the read text are kept by the page and are not held to a rev",
+      "steps": [
+        {
+          "send": {
+            "v": 1,
+            "id": 1,
+            "op": "set",
+            "path": "data/users/n1/rb/versions/items~i1~1",
+            "data": {
+              "c": "items",
+              "rid": "i1",
+              "rev": 1,
+              "at": 1,
+              "data": {
+                "name": "Earlier"
+              }
+            }
+          },
+          "expect": [
+            {
+              "id": 1,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 2,
+            "op": "set",
+            "path": "data/users/n1/rb/versions/items~i1~1",
+            "data": {
+              "c": "items",
+              "rid": "i1",
+              "rev": 1,
+              "at": 2,
+              "data": {
+                "name": "Later"
+              }
+            }
+          },
+          "expect": [
+            {
+              "id": 2,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 3,
+            "op": "get",
+            "path": "data/users/n1/rb/versions/items~i1~1"
+          },
+          "expect": [
+            {
+              "id": 3,
+              "ok": true,
+              "doc": {
+                "id": "items~i1~1",
+                "data": {
+                  "c": "items",
+                  "rid": "i1",
+                  "rev": 1,
+                  "at": 2,
+                  "data": {
+                    "name": "Later"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 4,
+            "op": "set",
+            "path": "data/users/n1/rb/doctexts/s1~0",
+            "data": {
+              "topic": "t1",
+              "src": "s1",
+              "part": 0,
+              "text": "First read",
+              "rev": 3
+            }
+          },
+          "expect": [
+            {
+              "id": 4,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 5,
+            "op": "set",
+            "path": "data/users/n1/rb/doctexts/s1~0",
+            "data": {
+              "topic": "t1",
+              "src": "s1",
+              "part": 0,
+              "text": "Read again",
+              "rev": 1
+            }
+          },
+          "expect": [
+            {
+              "id": 5,
+              "ok": true
+            }
+          ]
+        },
+        {
+          "send": {
+            "v": 1,
+            "id": 6,
+            "op": "get",
+            "path": "data/users/n1/rb/doctexts/s1~0"
+          },
+          "expect": [
+            {
+              "id": 6,
+              "ok": true,
+              "doc": {
+                "id": "s1~0",
+                "data": {
+                  "topic": "t1",
+                  "src": "s1",
+                  "part": 0,
+                  "text": "Read again",
+                  "rev": 1
+                }
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
       "name": "a save that makes a record official waits for the Confirm button",
       "steps": [
         {

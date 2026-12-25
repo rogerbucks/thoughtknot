@@ -80,6 +80,17 @@ that.
 - A whole save that leaves a field out is a change. It needs a higher `rev`.
 - The change log is left out of this rule. The page writes each of its records whole, with no `rev`.
 - A delete carries no `rev`, so it is not held to this rule yet. Sync between devices must settle it.
+- The rule holds for the collections of a workspace. The page keeps other things beside them: the history of
+  versions and the text read from a document. Those are plain data, and each is written whole over the last.
+
+### Every view is held to the rule
+
+- The browser scenarios run every view of the page over a mock of the store inside Claude.
+- That mock now applies the rule of the device to each save of a workspace record, as the scenario runs.
+- **Must: a save the device would refuse fails the scenario,** with a line that names the save.
+- The scenario `devicerule` shows which saves are reported and which are let by.
+- Every other scenario passes it. So no view is known to make a save that the store on a device would refuse.
+- What this does not show: a view no scenario opens, and the rule on Confirm, which only the bridge test runs.
 
 ### When the store on the device fails
 
@@ -207,7 +218,7 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
 - The store on the device is written: one SQLite file, one row for each record. It gives every answer of the bridge
   cases, as the store in memory does. What was saved is there when the file is opened again.
 - The Mac window keeps its made-up data in memory, or in a store file when one is named.
-- A save that does not follow the stored copy is refused. The page's own saves pass this in the browser test.
+- A save that does not follow the stored copy is refused. Every browser scenario holds the page's saves to this.
   That test covers a few kinds of save. The other views must be run over the bridge before real data moves.
 - The store checks and then saves as two steps. That is safe while one app holds the file. Sync must not write past it.
 - Confirm is a native button. The core holds a save that would make something official until the app's own sheet

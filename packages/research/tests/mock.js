@@ -146,6 +146,20 @@ try {
       subs[c].splice(subs[c].indexOf(fn), 1);
     };
   }
+  // The store on a device asks more of a save than the store inside Claude does (spec/64). Over a workspace record
+  // that has a rev, a save that changes it must carry a higher one. Every scenario holds the page to that rule as
+  // it runs. A save the device would refuse is told to pw.cjs. That prints it, so the scenario fails.
+  function deviceRule(op, path, c, id, o) {
+    if (path.indexOf('data/users/u1/rb/') !== 0 || APP.indexOf(c) < 0 || c === 'provenance') return;
+    var held = (store[c] || {})[id];
+    if (!held || typeof held.rev !== 'number' || (o && typeof o.rev === 'number' && o.rev > held.rev)) return;
+    var after = op === 'update' ? Object.assign({}, held, o) : o;
+    var changed = Object.keys(Object.assign({}, held, after)).filter(function (k) {
+      return JSON.stringify(held[k]) !== JSON.stringify(after[k]);
+    });
+    if (changed.length)
+      console.debug('TK-DEVICE-RULE ' + op + ' ' + c + ' changes ' + changed.sort().join(',') + ' at rev ' + held.rev);
+  }
   function doc(path) {
     var i = path.lastIndexOf('/'),
       c = norm(path.slice(0, i)),
@@ -184,6 +198,7 @@ try {
         if (gated(path)) return window.__gate.then(() => doc(path).set(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
+        deviceRule('set', path, c, id, o);
         store[c][id] = JSON.parse(JSON.stringify(o));
         setTimeout(function () {
           emit(c);
@@ -194,6 +209,7 @@ try {
         if (gated(path)) return window.__gate.then(() => doc(path).update(o));
         if (failing(path)) return Promise.reject({ code: 'unavailable', message: 'write failed' });
         if (hidden(c)) return Promise.reject({ code: 'invalid_argument', message: 'not allowed' });
+        deviceRule('update', path, c, id, o);
         Object.assign(store[c][id], o);
         setTimeout(function () {
           emit(c);

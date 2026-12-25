@@ -13,6 +13,12 @@ process.on('unhandledRejection', (e) => {
   console.log('CRASH', (e && e.message) || String(e));
   process.exit(1);
 });
+// The mock store tells of each save the store on a device would refuse (mock.js, deviceRule). They are printed as the
+// scenario ends. Only devicerule expects such lines, so any other scenario fails and names the save.
+const refusedOnDevice = [];
+process.on('exit', () => {
+  for (const save of refusedOnDevice) console.log('DEVICE RULE: the store on a device would refuse this save: ' + save);
+});
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'rb-test-'));
 fs.copyFileSync(path.join(__dirname, 'mock.js'), path.join(out, 'mock.js'));
 /** Waits until the app has opened its workspace and rewritten the address to name it. Seed records only after this:
@@ -106,6 +112,9 @@ const SCENARIO = require('path').basename((require.main && require.main.filename
 async function settling(page) {
   if (page.__settling) return page;
   page.__settling = true;
+  page.on('console', (m) => {
+    if (m.text().startsWith('TK-DEVICE-RULE ')) refusedOnDevice.push(m.text().slice(15));
+  });
   await page.addInitScript(IDLE);
   if (CLASSIC.includes(SCENARIO)) await page.addInitScript(() => (window.__classicUi = 1));
   const go = page.goto.bind(page);

@@ -53,6 +53,22 @@ describe('the native store bridge, as the shared cases write it', () => {
     assert.deepEqual(wrong, []);
   });
 
+  // test_research_app_device_rule_views proves research_app_device_rule_views.
+  test('the stand-in and the mock store hold the rule on a rev to the collections the core names', () => {
+    const named = JSON.parse(read('../tests/fixtures/backup-cases.json')).collections;
+    assert.deepEqual([...standIn().window.__tkCollections].sort(), [...named].sort());
+    // every scenario checks the page's saves against the same rule, over the mock store (tests/mock.js, deviceRule)
+    const mock = read('../tests/mock.js');
+    const app = /var APP = \[([^\]]*)\]/
+      .exec(mock)[1]
+      .match(/'[a-z]+'/g)
+      .map((x) => x.slice(1, -1));
+    assert.deepEqual(app.sort(), [...named].sort());
+    assert.match(mock, /deviceRule\('set', path, c, id, o\);/);
+    assert.match(mock, /deviceRule\('update', path, c, id, o\);/);
+    assert.match(read('../tests/pw.cjs'), /console\.log\('DEVICE RULE: /);
+  });
+
   test('the stand-in starts from the person and the records the bridge cases name', () => {
     const w = standIn().window;
     const seed = Object.entries(w.__tkStore).flatMap(([c, rows]) =>

@@ -1,0 +1,8 @@
+--- let by: a new record, a higher rev, and the same record sent again
+--- reported: the same rev with a change, a lower rev, and no rev
+--- let by: the change log, the history of versions and the read text, which are plain data
+--- let by: a record with no rev, which takes any save
+--- the saves the store on a device would refuse are printed as the scenario ends
+DEVICE RULE: the store on a device would refuse this save: set items changes name at rev 3
+DEVICE RULE: the store on a device would refuse this save: update items changes name,rev at rev 3
+DEVICE RULE: the store on a device would refuse this save: update items changes note at rev 2
