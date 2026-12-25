@@ -17,7 +17,29 @@ private struct HistoryRow: Decodable, Equatable {
     let data: Record
 }
 
+private struct HistoryAnswer: Decodable, Equatable {
+    struct Row: Decodable, Equatable {
+        let set: String
+        let home: String
+        let id: String
+        let data: Record
+    }
+    let bin: Int
+    let versions: Int
+    let bad: Int
+    let left: [String]
+    let rows: [Row]
+}
+
+private struct Held: Decodable {
+    let set: String
+    let home: String
+    let id: String
+}
+
 private struct Answer: Decodable, Equatable {
+    // what a restore adds to the recycle bin and earlier versions
+    var history: HistoryAnswer?
     // the recycle bin and earlier versions of a file
     var bin: [HistoryRow]?
     var versions: [HistoryRow]?
@@ -48,6 +70,11 @@ private struct BackupCase: Decodable {
     let text: Value?
     let file: Value?
     let stored: [StoredRow]?
+    // a restore: the time, the copies the store holds, the lists it could not read, and a hidden shared store
+    let now: Double?
+    let held: [Held]?
+    let unread: [String]?
+    let sharedHidden: Bool?
     let expected: Answer
 }
 
@@ -88,6 +115,28 @@ private func answer(_ c: BackupCase, in file: BackupCaseFile) throws -> Answer {
                 steps: plan.steps.map {
                     Step(collection: $0.collection, home: $0.home, id: $0.id, data: $0.data, replaces: $0.replaces)
                 }, bad: plan.bad)
+        case "restore":
+            let now = c.now ?? file.now
+            let stored = c.stored ?? []
+            let find = { (collection: String, home: String, id: String) -> Record? in
+                stored.first { $0.collection == collection && $0.home == home && $0.id == id }?.data
+            }
+            let plan = try planImport(backup, me: file.me, now: now, stored: find)
+            let read = readHistory(backup, now: now)
+            var held: [String: Set<String>?] = ["bin": [], "versions": []]
+            for h in c.held ?? [] { held[h.set]??.insert("\(h.home):\(h.id)") }
+            for set in c.unread ?? [] { held[set] = .some(nil) }
+            let more = planHistory(
+                read, steps: plan.steps, replaced: find, now: now, seesShared: !(c.sharedHidden ?? false), held: held
+            ) { collection, id in stored.contains { $0.collection == collection && $0.id == id } }
+            return Answer(
+                history: HistoryAnswer(
+                    bin: more.bin, versions: more.versions, bad: more.bad, left: more.left,
+                    rows: more.rows.map { .init(set: $0.set, home: $0.home, id: $0.id, data: $0.data) }),
+                add: plan.add, change: plan.change, same: plan.same,
+                steps: plan.steps.map {
+                    Step(collection: $0.collection, home: $0.home, id: $0.id, data: $0.data, replaces: $0.replaces)
+                }, bad: plan.bad + read.bad + more.bad)
         case "history":
             let history = readHistory(backup, now: file.now)
             let rows = { (list: [BackupRow]) in list.map { HistoryRow(id: $0.id, home: $0.home, data: $0.data) } }
@@ -122,6 +171,11 @@ final class BackupCasesTests: XCTestCase {
     /// Requirement research_app_backup_history.
     func testTheBinAndTheEarlierVersionsOfEveryCaseAreReadAsTheySay() throws {
         XCTAssertEqual(try wrong("history", atLeast: 15), [])
+    }
+
+    /// Requirement research_app_history_plan.
+    func testWhatARestoreAddsToTheBinAndTheVersionsIsPlannedAsEveryCaseSays() throws {
+        XCTAssertEqual(try wrong("restore", atLeast: 15), [])
     }
 
     func testTheBackupCasesNameTheCollectionsTheCoreKeeps() throws {

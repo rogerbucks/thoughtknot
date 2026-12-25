@@ -240,7 +240,19 @@ Each stage is usable before the next begins, and ends at a test the owner can ju
   complete when it is not.
 - The core reads those two lists as the page reads them (`readHistory`). Each row must be a copy the app could have
   made, at the id it would have. Only the fields such a copy has are taken. The shared backup cases hold both readers.
-- Still to do: planning and writing them. They are only ever added, never put over a copy the store holds.
+- The core plans them as the page plans them (`planHistory`). The shared backup cases hold both planners.
+
+### The recycle bin and earlier versions in a restore
+
+- They are only ever added. **Must: a copy never takes the place of one the store holds.**
+- A deleted record comes back to the bin only while its record is not there, and for thirty days after its delete.
+- A version comes back only for a record that is there, in the bin, or restored by the same file.
+- A version gives way to one the restore itself is about to write at the same place.
+- A copy whose record fails the checks is left out and counted.
+- A list the store could not read is left whole, and the plan says so.
+- A note kept with the items is known to the bin and the history as a note.
+- Still to do: writing them, and keeping the copy a restore replaces as an earlier version. The restore screen
+  still says that the file's bin and versions are not restored.
 
 ### Writing an import
 
