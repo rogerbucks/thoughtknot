@@ -266,14 +266,18 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
     assert.ok(clearAbove || clearBelow, `bypass corridor [${wp.y}, ${wp.y + wp.h}] must not intersect col-1 node ${midId} [${mp.y}, ${mp.y + mp.h}]`);
   }
 
-  // 6. Varied categorical palette assigns distinct colors across adjacent nodes and columns
+  // 6. Varied categorical palette assigns distinct colors across adjacent nodes and solid outbound link colors
   const { buildAtlasColorMap } = sandbox.window.__TK_ATLAS__;
   assert.equal(typeof buildAtlasColorMap, 'function');
   const cmap = buildAtlasColorMap(nodes);
   assert.notEqual(cmap.s1, cmap.s2, 'adjacent nodes in col 0 must have distinct hues');
-  assert.notEqual(cmap.s1, cmap.m1, 'connected nodes across adjacent columns must have distinct hues for source->target gradients');
+  assert.notEqual(cmap.s1, cmap.m1, 'connected nodes across adjacent columns must have distinct hues');
   assert.notEqual(cmap.t1, cmap.t2);
   assert.notEqual(cmap.t2, cmap.t3);
+  assert.doesNotMatch(sankeyBlock, /linearGradient|addFlowGradient/, 'Sankey ribbons must use solid outbound box color, not gradients');
+  assert.doesNotMatch(swimlaneBlock, /linearGradient|addFlowGradient/, 'Swimlane links must use solid outbound box color, not gradients');
+  assert.match(sankeyBlock, /fill:\s*fromCol/);
+  assert.match(swimlaneBlock, /stroke:\s*fromCol/);
   assert.match(css, /--atlas-cat-0:/);
   assert.match(css, /--atlas-cat-9:/);
 });
