@@ -122,8 +122,10 @@ export class PresetRegistry {
 
 export function resolveBlockLayout(preset, rendererKind, layoutOverride = null) {
   const defaults = (preset?.defaults && preset.defaults[rendererKind]) || { span: 'full', wrap: 'break' };
-  const span = layoutOverride?.span && VALID_SPANS.includes(layoutOverride.span) ? layoutOverride.span : defaults.span || 'full';
-  const wrap = layoutOverride?.wrap && VALID_WRAPS.includes(layoutOverride.wrap) ? layoutOverride.wrap : defaults.wrap || 'break';
+  const span =
+    layoutOverride?.span && VALID_SPANS.includes(layoutOverride.span) ? layoutOverride.span : defaults.span || 'full';
+  const wrap =
+    layoutOverride?.wrap && VALID_WRAPS.includes(layoutOverride.wrap) ? layoutOverride.wrap : defaults.wrap || 'break';
   const renderer =
     layoutOverride?.renderer && VALID_RENDERERS.includes(layoutOverride.renderer)
       ? layoutOverride.renderer

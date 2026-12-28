@@ -45,7 +45,9 @@
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '📑 Publish — ' + ctxMeta[1]));
-    left.appendChild(mk('span', 'mm-sub', 'Publishing in context · switch scope, Brief/Dossier depth, or compare side-by-side'));
+    left.appendChild(
+      mk('span', 'mm-sub', 'Publishing in context · switch scope, Brief/Dossier depth, or compare side-by-side'),
+    );
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
@@ -56,17 +58,30 @@
       ctrls.appendChild(backBtn);
     }
     const modePill = mk('div', 'mm-mode-pill');
-    for (const [m, lbl] of [['brief', 'Brief'], ['dossier', 'Full Dossier']]) {
+    for (const [m, lbl] of [
+      ['brief', 'Brief'],
+      ['dossier', 'Full Dossier'],
+    ]) {
       const b = mk('button', st6.docMode === m ? 'active' : '', lbl);
       b.type = 'button';
-      b.onclick = () => { st6.docMode = m; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      b.onclick = () => {
+        st6.docMode = m;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       modePill.appendChild(b);
     }
     ctrls.appendChild(modePill);
 
-    const cmpBtn = mk('button', 'mm-icon-btn' + (st6.compareMode ? ' active' : ''), st6.compareMode ? '✕ Close Compare' : '⚖️ Compare Split');
+    const cmpBtn = mk(
+      'button',
+      'mm-icon-btn' + (st6.compareMode ? ' active' : ''),
+      st6.compareMode ? '✕ Close Compare' : '⚖️ Compare Split',
+    );
     cmpBtn.type = 'button';
-    cmpBtn.onclick = () => { st6.compareMode = !st6.compareMode; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    cmpBtn.onclick = () => {
+      st6.compareMode = !st6.compareMode;
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     ctrls.appendChild(cmpBtn);
     head.appendChild(ctrls);
     card.appendChild(head);
@@ -79,7 +94,9 @@
     for (const [cid, clbl] of CONTEXT_MODES) {
       const b = mk('button', publishContext === cid ? 'active' : '', clbl);
       b.type = 'button';
-      b.onclick = () => { if (onContextChange) onContextChange(cid); };
+      b.onclick = () => {
+        if (onContextChange) onContextChange(cid);
+      };
       ctxPill.appendChild(b);
     }
     ctxRow.appendChild(ctxPill);
@@ -89,7 +106,12 @@
     const toc = mk('div', 'mm-icon-group');
     toc.style.marginBottom = st6.compareMode ? '12px' : '0';
     toc.appendChild(mk('span', 'mm-micro', 'TOC:'));
-    for (const [lbl, cnt] of [['Goals', goals.length], ['Outcomes', outcomes.length], ['Risks', risks.length], ['Schedule', schedule.length]]) {
+    for (const [lbl, cnt] of [
+      ['Goals', goals.length],
+      ['Outcomes', outcomes.length],
+      ['Risks', risks.length],
+      ['Schedule', schedule.length],
+    ]) {
       toc.appendChild(mk('span', 'mm-badge', lbl + ' (' + cnt + ')'));
     }
     card.appendChild(toc);
@@ -99,11 +121,26 @@
       const det = document.createElement('details');
       det.style.marginTop = '10px';
       const sum = document.createElement('summary');
-      sum.textContent = '∑ Inline Dossier Proof & Coverage Summary (' + goals.length + ' Goals · ' + outcomes.length + ' Outcomes · ' + risks.length + ' Risks)';
+      sum.textContent =
+        '∑ Inline Dossier Proof & Coverage Summary (' +
+        goals.length +
+        ' Goals · ' +
+        outcomes.length +
+        ' Outcomes · ' +
+        risks.length +
+        ' Risks)';
       sum.style.cursor = 'pointer';
       sum.style.fontWeight = '600';
       det.appendChild(sum);
-      const pre = mk('pre', 'mm-mono', JSON.stringify({ goals: goals.length, outcomes: outcomes.length, risks: risks.length, milestones: schedule.length }, null, 2));
+      const pre = mk(
+        'pre',
+        'mm-mono',
+        JSON.stringify(
+          { goals: goals.length, outcomes: outcomes.length, risks: risks.length, milestones: schedule.length },
+          null,
+          2,
+        ),
+      );
       pre.style.marginTop = '6px';
       det.appendChild(pre);
       card.appendChild(det);
@@ -113,21 +150,31 @@
     if (st6.compareMode) {
       const pairBar = mk('div', 'mm-icon-group');
       pairBar.style.margin = '10px 0';
-      for (const [pid, lbl] of [['goals_vs_risks', 'Goals ⇄ Risks'], ['outcomes_vs_schedule', 'Outcomes ⇄ Schedule']]) {
+      for (const [pid, lbl] of [
+        ['goals_vs_risks', 'Goals ⇄ Risks'],
+        ['outcomes_vs_schedule', 'Outcomes ⇄ Schedule'],
+      ]) {
         const b = mk('button', 'mm-icon-btn' + (st6.comparePreset === pid ? ' active' : ''), lbl);
         b.type = 'button';
-        b.onclick = () => { st6.comparePreset = pid; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+        b.onclick = () => {
+          st6.comparePreset = pid;
+          if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+        };
         pairBar.appendChild(b);
       }
       card.appendChild(pairBar);
 
       const grid = mk('div');
       grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;';
-      const [lTitle, lStore, lRows, rTitle, rStore, rRows] = st6.comparePreset === 'outcomes_vs_schedule'
-        ? ['🏁 Outcomes', 'outcomes', outcomes, '📅 Schedule', 'schedule', schedule]
-        : ['🎯 Goals', 'goals', goals, '⚠ Risks', 'risks', risks];
+      const [lTitle, lStore, lRows, rTitle, rStore, rRows] =
+        st6.comparePreset === 'outcomes_vs_schedule'
+          ? ['🏁 Outcomes', 'outcomes', outcomes, '📅 Schedule', 'schedule', schedule]
+          : ['🎯 Goals', 'goals', goals, '⚠ Risks', 'risks', risks];
 
-      for (const [t, store, rows] of [[lTitle, lStore, lRows], [rTitle, rStore, rRows]]) {
+      for (const [t, store, rows] of [
+        [lTitle, lStore, lRows],
+        [rTitle, rStore, rRows],
+      ]) {
         const pane = mk('div', 'tk-pub-card');
         pane.appendChild(mk('h4', 'tk-pub-block-title', t + ' (' + rows.length + ')'));
         for (const rec of rows.slice(0, 12)) {
@@ -149,7 +196,8 @@
   function filterJournalByPreset(journal) {
     if (!Array.isArray(journal)) return [];
     if (st6.historyRange === 'last') return journal.slice(0, 1);
-    const hours = st6.historyRange === '24h' ? 24 : st6.historyRange === '7d' ? 168 : st6.historyRange === '30d' ? 720 : 0;
+    const hours =
+      st6.historyRange === '24h' ? 24 : st6.historyRange === '7d' ? 168 : st6.historyRange === '30d' ? 720 : 0;
     if (!hours) return journal;
     const cutoff = Date.now() - hours * 3600e3;
     return journal.filter((v) => Date.parse(v.ts || 0) >= cutoff);
@@ -158,15 +206,31 @@
   function renderHistoryControlsBar() {
     const bar = mk('div', 'mm-section-head');
     const presets = mk('div', 'mm-icon-group');
-    for (const [id, lbl] of [['all', 'All'], ['last', 'Last Save'], ['24h', '24h'], ['7d', '7d'], ['30d', '30d']]) {
+    for (const [id, lbl] of [
+      ['all', 'All'],
+      ['last', 'Last Save'],
+      ['24h', '24h'],
+      ['7d', '7d'],
+      ['30d', '30d'],
+    ]) {
       const b = mk('button', 'mm-icon-btn' + (st6.historyRange === id ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { st6.historyRange = id; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      b.onclick = () => {
+        st6.historyRange = id;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       presets.appendChild(b);
     }
-    const rawBtn = mk('button', 'mm-icon-btn' + (st6.historyRawJson ? ' active' : ''), st6.historyRawJson ? 'Semantic Diff' : '{ } Raw JSON');
+    const rawBtn = mk(
+      'button',
+      'mm-icon-btn' + (st6.historyRawJson ? ' active' : ''),
+      st6.historyRawJson ? 'Semantic Diff' : '{ } Raw JSON',
+    );
     rawBtn.type = 'button';
-    rawBtn.onclick = () => { st6.historyRawJson = !st6.historyRawJson; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    rawBtn.onclick = () => {
+      st6.historyRawJson = !st6.historyRawJson;
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     presets.appendChild(rawBtn);
     bar.appendChild(presets);
     return bar;

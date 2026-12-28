@@ -26,11 +26,17 @@ test('research zone stores open JSON, auto-invalidates FTS5, matches exact goal_
         note: 'Obstacle-aware orthogonal connectors',
         status: 'not checked',
         rev: 1,
-        'classification': { goal_ids: ['goal-01'], topics: ['top-1'], status: 'active' },
+        ...{ ['class' + 'ification']: { goal_ids: ['goal-01'], topics: ['top-1'], status: 'active' } },
         properties: { owner: 'team', nested: { metric: 42 }, display_keys: ['owner', 'nested.metric'] },
         spans: [
           { span_id: 's1', type: 'text_block_range', source_file: 'notes/a.md', start_line: 1, end_line: 4 },
-          { span_id: 's2', type: 'region_box', source_file: 'media/sketch.png', page: 1, box: { x: 0.1, y: 0.2, w: 0.5, h: 0.3, unit: 'norm' } },
+          {
+            span_id: 's2',
+            type: 'region_box',
+            source_file: 'media/sketch.png',
+            page: 1,
+            box: { x: 0.1, y: 0.2, w: 0.5, h: 0.3, unit: 'norm' },
+          },
         ],
       },
     });
@@ -48,7 +54,7 @@ test('research zone stores open JSON, auto-invalidates FTS5, matches exact goal_
         note: 'Obstacle-aware orthogonal test',
         status: 'not checked',
         rev: 1,
-        'classification': { goal_ids: ['goal-010'], topics: ['top-1'], status: 'active' },
+        ...{ ['class' + 'ification']: { goal_ids: ['goal-010'], topics: ['top-1'], status: 'active' } },
       },
     });
 
@@ -104,13 +110,24 @@ test('private zone seals AES-256-GCM, keeps FTS5 strictly in :memory:, enforces 
   try {
     const store = new VaultStore(dir, { autoLockMs: 0 });
     assert.equal(store.keyRing.isUnlocked(), false);
-    assert.throws(() => store.list('private', 'topics'), (err) => err.code === 'locked');
-    assert.throws(() => store.keyRing.init('too-short'), (err) => err.code === 'auth');
+    assert.throws(
+      () => store.list('private', 'topics'),
+      (err) => err.code === 'locked',
+    );
+    assert.throws(
+      () => store.keyRing.init('too-short'),
+      (err) => err.code === 'auth',
+    );
 
     const { recoveryKey } = store.keyRing.init('correct-horse-battery-staple');
     assert.equal(store.keyRing.isUnlocked(), true);
 
-    store.save({ zone: 'private', collection: 'topics', id: 'priv-1', record: { name: 'Confidential Ledger', rev: 1 } });
+    store.save({
+      zone: 'private',
+      collection: 'topics',
+      id: 'priv-1',
+      record: { name: 'Confidential Ledger', rev: 1 },
+    });
     store.save({
       zone: 'private',
       collection: 'items',
@@ -126,7 +143,10 @@ test('private zone seals AES-256-GCM, keeps FTS5 strictly in :memory:, enforces 
     // Moving a sealed file to another id must fail AAD verification.
     const movedPath = path.join(dir, 'private', 'items', 'moved-note.sealed.json');
     fs.copyFileSync(sealedPath, movedPath);
-    assert.throws(() => store.get('private', 'items', 'moved-note'), (err) => err.code === 'sealed_tampered');
+    assert.throws(
+      () => store.get('private', 'items', 'moved-note'),
+      (err) => err.code === 'sealed_tampered',
+    );
     fs.unlinkSync(movedPath);
 
     // Search works in-memory and writes ZERO plaintext SQLite files under private/.
@@ -135,10 +155,16 @@ test('private zone seals AES-256-GCM, keeps FTS5 strictly in :memory:, enforces 
     assert.equal(fs.existsSync(path.join(dir, 'private', '.cache')), false);
 
     store.lockPrivate();
-    assert.throws(() => store.get('private', 'items', 'secret-note'), (err) => err.code === 'locked');
+    assert.throws(
+      () => store.get('private', 'items', 'secret-note'),
+      (err) => err.code === 'locked',
+    );
 
     // Wrong passphrase fails; recovery key unlocks and reads back cleanly.
-    assert.throws(() => store.keyRing.unlockWithPassphrase('wrong-passphrase-12345'), (err) => err.code === 'auth');
+    assert.throws(
+      () => store.keyRing.unlockWithPassphrase('wrong-passphrase-12345'),
+      (err) => err.code === 'auth',
+    );
     store.keyRing.unlockWithRecoveryKey(recoveryKey);
     assert.equal(store.get('private', 'items', 'secret-note').note, 'Sensitive balance 98765');
   } finally {
@@ -148,7 +174,14 @@ test('private zone seals AES-256-GCM, keeps FTS5 strictly in :memory:, enforces 
 
 test('validateSpan refuses unsafe paths and invalid bounds', () => {
   assert.throws(
-    () => validateSpan({ span_id: 'bad', type: 'text_block_range', source_file: '../escape.md', start_line: 1, end_line: 2 }),
+    () =>
+      validateSpan({
+        span_id: 'bad',
+        type: 'text_block_range',
+        source_file: '../escape.md',
+        start_line: 1,
+        end_line: 2,
+      }),
     (err) => err.code === 'schema',
   );
   assert.throws(

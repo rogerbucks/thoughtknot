@@ -43,13 +43,55 @@
   };
 
   const IGNORED_DETECT_KEYS = new Set([
-    'id', 'rev', 'etag', 'topic', 'store', 'title', 'name', 'summary', 'note', 'why',
-    'body', 'text', 'detail', 'description', 'mitigation', 'rationale', 'tradeoff',
-    'tradeoffs', 'status', 'kanban_lane', 'lifecycle_status', 'owner', 'priority',
-    'severity', 'horizon', 'quarter', 'timeframe', 'trust_status', 'spans', 'pts',
-    'x', 'y', 'due', 'date', 'target_date', 'start_date', 'end_date', 'created_at',
-    'updated_at', 'decided_at', 'renewal_date', 'expires_at', 'url', 'href',
-    'hill_pos', 'progress', 'outcome_id', 'outcome_ids', 'goal_ids',
+    'id',
+    'rev',
+    'etag',
+    'topic',
+    'store',
+    'title',
+    'name',
+    'summary',
+    'note',
+    'why',
+    'body',
+    'text',
+    'detail',
+    'description',
+    'mitigation',
+    'rationale',
+    'tradeoff',
+    'tradeoffs',
+    'status',
+    'kanban_lane',
+    'lifecycle_status',
+    'owner',
+    'priority',
+    'severity',
+    'horizon',
+    'quarter',
+    'timeframe',
+    'trust_status',
+    'spans',
+    'pts',
+    'x',
+    'y',
+    'due',
+    'date',
+    'target_date',
+    'start_date',
+    'end_date',
+    'created_at',
+    'updated_at',
+    'decided_at',
+    'renewal_date',
+    'expires_at',
+    'url',
+    'href',
+    'hill_pos',
+    'progress',
+    'outcome_id',
+    'outcome_ids',
+    'goal_ids',
   ]);
 
   const kbState = {
@@ -92,7 +134,9 @@
   }
 
   function classifyPriority(rec) {
-    const raw = String((rec && (rec.priority || rec.severity)) || '').trim().toLowerCase();
+    const raw = String((rec && (rec.priority || rec.severity)) || '')
+      .trim()
+      .toLowerCase();
     if (['high', 'critical', 'p0', 'p1', 'urgent'].includes(raw)) return 'high';
     if (['medium', 'med', 'p2', 'normal'].includes(raw)) return 'medium';
     if (['low', 'minor', 'p3', 'p4'].includes(raw)) return 'low';
@@ -100,7 +144,9 @@
   }
 
   function classifyTrust(rec) {
-    const raw = String((rec && rec.trust_status) || '').trim().toLowerCase();
+    const raw = String((rec && rec.trust_status) || '')
+      .trim()
+      .toLowerCase();
     if (raw === 'official') return 'official';
     if (raw === 'my link') return 'my link';
     return 'not checked';
@@ -222,7 +268,8 @@
     }
 
     if (field === 'horizon') {
-      const getVal = (rec) => String((rec && (rec.horizon || rec.quarter || rec.timeframe)) || '').trim() || 'Unscheduled';
+      const getVal = (rec) =>
+        String((rec && (rec.horizon || rec.quarter || rec.timeframe)) || '').trim() || 'Unscheduled';
       const vals = Array.from(new Set(cards.map((c) => getVal(c.rec)))).sort((a, b) => {
         if (a === 'Unscheduled') return 1;
         if (b === 'Unscheduled') return -1;
@@ -357,7 +404,11 @@
     top.appendChild(mk('span', 'mm-badge brand', STORE_LABELS[cardItem.store] || cardItem.store));
     if (cardItem.priority) {
       const pLow = cardItem.priority.toLowerCase();
-      const pTone = ['high', 'critical', 'p0', 'p1'].includes(pLow) ? 'risk' : ['medium', 'p2'].includes(pLow) ? 'warn' : '';
+      const pTone = ['high', 'critical', 'p0', 'p1'].includes(pLow)
+        ? 'risk'
+        : ['medium', 'p2'].includes(pLow)
+          ? 'warn'
+          : '';
       top.appendChild(mk('span', 'mm-badge' + (pTone ? ' ' + pTone : ''), cardItem.priority));
     }
     if (cardItem.linkCount > 0) {

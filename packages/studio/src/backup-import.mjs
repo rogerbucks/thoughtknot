@@ -10,13 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sealBuffer } from './crypto-vault.mjs';
-import {
-  RESTORED_COLLECTIONS,
-  Refusal,
-  checkRecordSave,
-  isPlainObject,
-  isSafeId,
-} from './schema.mjs';
+import { RESTORED_COLLECTIONS, Refusal, checkRecordSave, isPlainObject, isSafeId } from './schema.mjs';
 import { VaultStore } from './vault-store.mjs';
 
 function fingerprint(obj) {
@@ -186,7 +180,9 @@ function parseArgs(argv) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const opts = parseArgs(process.argv.slice(2));
   if (!opts.backup || !opts.vault) {
-    console.error('Usage: node src/backup-import.mjs --backup <file.json> --vault <dir> [--zone research|private] [--dry-run]');
+    console.error(
+      'Usage: node src/backup-import.mjs --backup <file.json> --vault <dir> [--zone research|private] [--dry-run]',
+    );
     process.exit(2);
   }
   const store = new VaultStore(opts.vault);

@@ -7,13 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import {
-  buildTextBlockSpans,
-  queryVault,
-  readPrivateQuarantine,
-  readProposals,
-  runIntake,
-} from '../src/intake.mjs';
+import { buildTextBlockSpans, queryVault, readPrivateQuarantine, readProposals, runIntake } from '../src/intake.mjs';
 import { OmlxClient } from '../src/omlx-client.mjs';
 import { createStudioServer } from '../src/server.mjs';
 import { VaultStore } from '../src/vault-store.mjs';
@@ -101,7 +95,8 @@ test('markdown note yields text_block_range spans with excerpt_sha256, audio que
   const dir = makeTempVault();
   try {
     const store = new VaultStore(dir);
-    const mdContent = '# Architecture Brief\nUnify intake into Studio.\n\nSecond block line one.\nSecond block line two.\n';
+    const mdContent =
+      '# Architecture Brief\nUnify intake into Studio.\n\nSecond block line one.\nSecond block line two.\n';
     drop(dir, 'research', 'brief.md', mdContent);
     drop(dir, 'research', 'memo.wav', TINY_WAV);
     drop(dir, 'research', 'spec.pdf', TINY_PDF);
@@ -115,7 +110,10 @@ test('markdown note yields text_block_range spans with excerpt_sha256, audio que
     assert.equal(mdRec.spans[0].type, 'text_block_range');
     assert.equal(mdRec.spans[0].start_line, 1);
     assert.equal(mdRec.spans[0].end_line, 2);
-    const expectedHash = crypto.createHash('sha256').update('# Architecture Brief\nUnify intake into Studio.').digest('hex');
+    const expectedHash = crypto
+      .createHash('sha256')
+      .update('# Architecture Brief\nUnify intake into Studio.')
+      .digest('hex');
     assert.equal(mdRec.spans[0].excerpt_sha256, expectedHash);
     assert.equal(mdRec.spans[1].start_line, 4);
     assert.equal(mdRec.spans[1].end_line, 5);
@@ -208,7 +206,10 @@ test('private zone refuses locked access, seals records/assets/proposals, and ke
     drop(dir, 'private', 'diagram.png', TINY_PNG);
 
     // Locked-on-boot refusal.
-    await assert.rejects(() => runIntake(store, { zone: 'private' }), (err) => err.code === 'locked');
+    await assert.rejects(
+      () => runIntake(store, { zone: 'private' }),
+      (err) => err.code === 'locked',
+    );
 
     store.keyRing.init('strong-private-vault-passphrase');
     const summary = await runIntake(store, { zone: 'private', ocrMode: 'mock', goalIds: ['goal-p1'] });
@@ -431,7 +432,12 @@ test('private media filenames are opaque SHA-256 hashes and private quarantine e
     const secretNote = '---\nprivacy_tier: tier1_private\n---\nOpaque filename check 778899.\n';
     const expectedSha = crypto.createHash('sha256').update(secretNote).digest('hex');
     drop(dir, 'private', 'very-sensitive-client-name.md', secretNote);
-    drop(dir, 'private', 'wrong-zone-secret-name.md', '---\nprivacy_tier: tier2_research\n---\nDo not leak this text.\n');
+    drop(
+      dir,
+      'private',
+      'wrong-zone-secret-name.md',
+      '---\nprivacy_tier: tier2_research\n---\nDo not leak this text.\n',
+    );
 
     const summary = await runIntake(store, { zone: 'private' });
     assert.equal(summary.ingested, 1);
@@ -463,7 +469,10 @@ test('private media filenames are opaque SHA-256 hashes and private quarantine e
     const decoded = readPrivateQuarantine(store, qItem.quarantined_id);
     assert.equal(decoded.original_filename, 'wrong-zone-secret-name.md');
     assert.equal(decoded.reason, 'zone_mismatch');
-    assert.equal(Buffer.from(decoded.payload_base64, 'base64').toString('utf8').includes('Do not leak this text'), true);
+    assert.equal(
+      Buffer.from(decoded.payload_base64, 'base64').toString('utf8').includes('Do not leak this text'),
+      true,
+    );
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

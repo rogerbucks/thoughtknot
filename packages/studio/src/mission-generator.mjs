@@ -20,7 +20,8 @@ function slugId(prefix, seed, idx) {
  */
 export function draftMissionFromResearch({ topic = 'workspace-main', items = [], questions = [] } = {}) {
   const officialFindings = (items || []).filter(
-    (it) => it && (it.trust_status === 'official' || it.status === 'official') && (!topic || !it.topic || it.topic === topic),
+    (it) =>
+      it && (it.trust_status === 'official' || it.status === 'official') && (!topic || !it.topic || it.topic === topic),
   );
   const openQuestions = (questions || []).filter(
     (q) => q && (!q.answer || !String(q.answer).trim()) && (!topic || !q.topic || q.topic === topic),

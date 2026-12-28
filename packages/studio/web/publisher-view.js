@@ -78,7 +78,11 @@ export function buildLivePublisherModel({
       kind: 'table',
       title: `Mission Goals (${goals.length})`,
       columns: ['Title', 'Trust', 'Status'],
-      rows: goals.map((g) => [g.title || g.name || g.id, g.trust_status || 'not checked', g.lifecycle_status || g.status || 'active']),
+      rows: goals.map((g) => [
+        g.title || g.name || g.id,
+        g.trust_status || 'not checked',
+        g.lifecycle_status || g.status || 'active',
+      ]),
       span: 'full',
       wrap: 'break',
       marginNotes: [],
@@ -148,7 +152,9 @@ export function renderPublisherPage(container, model, { onSelectRecord = null } 
 
   const flow = el('div', 'tk-pub-flow');
   if (model.blocks.length === 0) {
-    flow.appendChild(el('p', 'muted', 'No items in this workspace yet. Add notes, ink sketches, or draft a mission from research.'));
+    flow.appendChild(
+      el('p', 'muted', 'No items in this workspace yet. Add notes, ink sketches, or draft a mission from research.'),
+    );
   }
 
   for (const blk of model.blocks) {
