@@ -64,6 +64,8 @@ Each layer uses only the one below it. No app here uses the core today, so it is
   [packages/core/GUIDE.md](packages/core/GUIDE.md).
 - `packages/research`: the research app, a single-file Claude artifact. It keeps research workspaces, boards, pages
   and the research whiteboard standard. Guide: [packages/research/GUIDE.md](packages/research/GUIDE.md).
+- `packages/studio`: the local-first visual thinking, mission and research studio (Node 24 PWA and Tier 2 MCP App).
+  Guide: [packages/studio/GUIDE.md](packages/studio/GUIDE.md).
 
 ## Privacy and network use
 

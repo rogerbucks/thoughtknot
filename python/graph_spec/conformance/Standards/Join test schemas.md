@@ -25,7 +25,7 @@ The suite's configurations ([[Graph spec conformance suite]]) still list these t
 ```gql
 // graph: schema · SCHEMA ledger@8 · the lender's, broker's and revised notes — money in cents
 INSERT
- (meta:GraphMeta {id: 'meta:schema/ledger@8', graph: 'schema', schema: 'ledger@8', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:schema/ledger@8', graph: 'schema', schema: 'ledger@8', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t_Party:Meta:ElementType {id: 'meta:ledger@8:Party', kind: 'node', name: 'Party', origin: 'source'}), (meta)-[:DECLARES]->(t_Party),
  (t_Person:Meta:ElementType {id: 'meta:ledger@8:Person', kind: 'node', name: 'Person', origin: 'source'}), (meta)-[:DECLARES]->(t_Person),
  (t_Organisation:Meta:ElementType {id: 'meta:ledger@8:Organisation', kind: 'node', name: 'Organisation', origin: 'source'}), (meta)-[:DECLARES]->(t_Organisation),
@@ -47,7 +47,7 @@ INSERT
 ```gql
 // graph: schema · SCHEMA ledger@1 · the borrower's notes — the same types, money in dollars (the unit map restates it)
 INSERT
- (meta:GraphMeta {id: 'meta:schema/ledger@1', graph: 'schema', schema: 'ledger@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:schema/ledger@1', graph: 'schema', schema: 'ledger@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t_Party:Meta:ElementType {id: 'meta:ledger@1:Party', kind: 'node', name: 'Party', origin: 'source'}), (meta)-[:DECLARES]->(t_Party),
  (t_Person:Meta:ElementType {id: 'meta:ledger@1:Person', kind: 'node', name: 'Person', origin: 'source'}), (meta)-[:DECLARES]->(t_Person),
  (t_Organisation:Meta:ElementType {id: 'meta:ledger@1:Organisation', kind: 'node', name: 'Organisation', origin: 'source'}), (meta)-[:DECLARES]->(t_Organisation),
@@ -69,7 +69,7 @@ INSERT
 ```gql
 // graph: schema · SCHEMA process@3 · flat loan processes
 INSERT
- (meta:GraphMeta {id: 'meta:schema/process@3', graph: 'schema', schema: 'process@3', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:schema/process@3', graph: 'schema', schema: 'process@3', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t_State:Meta:ElementType {id: 'meta:process@3:State', kind: 'node', name: 'State', origin: 'source'}), (meta)-[:DECLARES]->(t_State),
  (t_TRANSITION:Meta:ElementType {id: 'meta:process@3:TRANSITION', kind: 'edge', name: 'TRANSITION', origin: 'source', reading: 'moves to', reverse_name: 'is entered from', identified_by: 'event, guard'}), (meta)-[:DECLARES]->(t_TRANSITION)
 ```
@@ -79,7 +79,7 @@ INSERT
 ```gql
 // graph: schema · SCHEMA process@4 · loan processes with sub-flows (§16)
 INSERT
- (meta:GraphMeta {id: 'meta:schema/process@4', graph: 'schema', schema: 'process@4', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:schema/process@4', graph: 'schema', schema: 'process@4', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t_State:Meta:ElementType {id: 'meta:process@4:State', kind: 'node', name: 'State', origin: 'source'}), (meta)-[:DECLARES]->(t_State),
  (t_TRANSITION:Meta:ElementType {id: 'meta:process@4:TRANSITION', kind: 'edge', name: 'TRANSITION', origin: 'source', reading: 'moves to', reverse_name: 'is entered from', identified_by: 'event, guard'}), (meta)-[:DECLARES]->(t_TRANSITION),
  (t_DETAILED_IN:Meta:ElementType {id: 'meta:process@4:DETAILED_IN', kind: 'edge', name: 'DETAILED_IN', origin: 'source', reading: 'is detailed in', reverse_name: 'details'}), (meta)-[:DECLARES]->(t_DETAILED_IN)

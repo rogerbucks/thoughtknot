@@ -129,7 +129,7 @@ def main():
     bdir = os.path.expanduser('~/zzBackups/notes'); os.makedirs(bdir, exist_ok=True)
     shutil.copy2(NOTE, os.path.join(bdir, f"{os.path.basename(NOTE)}.{dt.datetime.now():%Y%m%d-%H%M}"))
     new = re.sub(r'^modified: .*$', f"modified: {dt.datetime.now():%Y-%m-%dT%H:%M}", new, count=1, flags=re.M)
-    new = re.sub(r'^modified_by: .*$', 'modified_by: "ea/sara@mac14"', new, count=1, flags=re.M)
+    new = re.sub(r'^modified_by: .*$', 'modified_by: "ea/sara@host-a"', new, count=1, flags=re.M)
     open(NOTE, 'w', encoding='utf-8').write(new); print("written", os.path.relpath(NOTE, VAULT)); return 0
 
 if __name__ == '__main__': sys.exit(main())

@@ -19,7 +19,7 @@ from graphspec.engine.queries import plain_row   # rows as Grafeo 0.5.43 gave th
 from zoneinfo import ZoneInfo
 UTC = dt.timezone.utc; BNE = ZoneInfo('Australia/Brisbane'); SYD = ZoneInfo('Australia/Sydney')
 MODE = globals().get('MODE', 'forward'); ROUNDING = globals().get('ROUNDING', 'per-month')
-ENGINE_V = 'engine:mac14@0.3'
+ENGINE_V = 'engine:host-a@0.3'
 db = grafeo.GrafeoDB()
 for g in ('ledger', 'process', 'decisions', 'catalog'): db.execute(f"CREATE GRAPH {g}")
 def strip(src): return "\n".join(l for l in src.splitlines() if not l.strip().startswith("//"))
@@ -219,8 +219,8 @@ def issue_statements(last):
         hp, np_ = put(canon(p)); hr, nr = put(render(p)); sid = p['statement']
         G("ledger", f"""MATCH (l:Loan {{id:{q(r['id'])}}}), (who:Person {{id:{q(r['who'])}}}), (c:Close {{id:{q('close:' + period)}}})
 INSERT (s:Document:Statement {{id:{q(sid)}, period:{q(period)}, issued_at: {lit(issued)}, status:'issued', rule:'rule:statement@1', engine:{q(ENGINE_V)}, template:'loan-statement@1', retain_until: DATE '2033-12-31'}}),
- (bp:Blob {{id:{q(ni(hp))}, sha256:{q(hp)}, stored_in:'store:mac14', media_type:'application/json', bytes:{np_}, role:'payload'}}),
- (br:Blob {{id:{q(ni(hr))}, sha256:{q(hr)}, stored_in:'store:mac14', media_type:'text/markdown', bytes:{nr}, role:'rendition'}}),
+ (bp:Blob {{id:{q(ni(hp))}, sha256:{q(hp)}, stored_in:'store:host-a', media_type:'application/json', bytes:{np_}, role:'payload'}}),
+ (br:Blob {{id:{q(ni(hr))}, sha256:{q(hr)}, stored_in:'store:host-a', media_type:'text/markdown', bytes:{nr}, role:'rendition'}}),
  (s)-[:COVERS]->(l), (s)-[:WAS_DERIVED_FROM]->(c), (s)-[:ADDRESSED_TO]->(who), (s)-[:HAS_PAYLOAD]->(bp), (s)-[:HAS_RENDITION]->(br)""")
         for x in (sid, ni(hp), ni(hr)): generated_by(x, aid)
         existing = G("ledger", f"MATCH (d:Delivery) FILTER d.statement = {q(sid)} RETURN d.id AS id")

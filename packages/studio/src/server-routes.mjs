@@ -1,0 +1,309 @@
+// Modular API route handlers for ThoughtKnot Studio HTTP + SSE bridge server.
+import crypto from 'node:crypto';
+import { applyBackupImport } from './backup-import.mjs';
+import { runIntake } from './intake.mjs';
+import { Refusal, isPlainObject, tierForZone } from './schema.mjs';
+import { readJsonBody, sendJson } from './server-static.mjs';
+
+export const SESSION_COOKIE = 'tk_studio_sid';
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+
+export function timingSafeEqualStr(a, b) {
+  const ab = Buffer.from(String(a || ''), 'utf8');
+  const bb = Buffer.from(String(b || ''), 'utf8');
+  return ab.length === bb.length && ab.length > 0 && crypto.timingSafeEqual(ab, bb);
+}
+
+export function parseCookies(cookieHeader) {
+  const out = {};
+  for (const part of String(cookieHeader || '').split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    out[part.slice(0, idx).trim()] = decodeURIComponent(part.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+export async function handlePublicAuthRoutes({ req, res, method, pathname, accessSecret, sessions }) {
+  if (method === 'GET' && pathname === '/api/health') {
+    sendJson(res, 200, { ok: true });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/auth/login') {
+    const body = await readJsonBody(req);
+    if (!timingSafeEqualStr(body.secret, accessSecret)) throw new Refusal('auth', 'Invalid studio access code.');
+    const sid = crypto.randomBytes(24).toString('hex');
+    const csrf = crypto.randomBytes(24).toString('hex');
+    sessions.set(sid, { csrf, expiresAt: Date.now() + SESSION_TTL_MS });
+    const secureAttr = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+    sendJson(
+      res,
+      200,
+      { authenticated: true, csrf },
+      { 'set-cookie': `${SESSION_COOKIE}=${sid}; HttpOnly; SameSite=Strict; Path=/${secureAttr}` },
+    );
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/auth/logout') {
+    const cookies = parseCookies(req.headers.cookie);
+    if (cookies[SESSION_COOKIE]) sessions.delete(cookies[SESSION_COOKIE]);
+    sendJson(
+      res,
+      200,
+      { authenticated: false },
+      { 'set-cookie': `${SESSION_COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` },
+    );
+    return true;
+  }
+  return false;
+}
+
+export async function handleHostRoutes({ req, res, method, pathname, sess, store, sqlcipherAdapter, sseClients }) {
+  if (method === 'GET' && pathname === '/api/status') {
+    sendJson(res, 200, {
+      ok: true,
+      csrf: sess.csrf,
+      sqlcipherConfigured: Boolean(sqlcipherAdapter),
+      privateVault: store.keyRing.status(),
+      research: store.summary('research'),
+      private: store.summary('private'),
+      pendingConfirms: store.listPendingConfirms().length,
+    });
+    return true;
+  }
+  if (method === 'GET' && pathname === '/api/events') {
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+    });
+    res.write(`data: ${JSON.stringify({ type: 'connected' })}\n\n`);
+    sseClients.add(res);
+    req.on('close', () => sseClients.delete(res));
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/vault/init') {
+    const body = await readJsonBody(req);
+    const result = await store.keyRing.initAsync(body.passphrase);
+    sendJson(res, 200, { ...result, status: store.keyRing.status() });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/vault/unlock') {
+    const body = await readJsonBody(req);
+    const status = body.recoveryKey
+      ? store.keyRing.unlockWithRecoveryKey(body.recoveryKey)
+      : await store.keyRing.unlockWithPassphraseAsync(body.passphrase);
+    sendJson(res, 200, { status });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/vault/lock') {
+    sendJson(res, 200, { status: store.lockPrivate() });
+    return true;
+  }
+  if (method === 'GET' && pathname === '/api/host/confirms') {
+    sendJson(res, 200, { pending: store.listPendingConfirms() });
+    return true;
+  }
+  const confirmMatch = /^\/api\/host\/confirms\/([^/]+)$/.exec(pathname);
+  if (method === 'POST' && confirmMatch) {
+    const body = await readJsonBody(req);
+    if (body.action === 'confirm' && typeof body.digest !== 'string') {
+      throw new Refusal('schema', 'Confirming an official record requires its proposedDigest.');
+    }
+    const result = store.resolveConfirm(decodeURIComponent(confirmMatch[1]), body.action, {
+      expectedDigest: body.action === 'confirm' ? body.digest : null,
+    });
+    sendJson(res, 200, result);
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/host/import') {
+    const body = await readJsonBody(req);
+    const result = applyBackupImport(store, body.backup, {
+      zone: body.zone || 'research',
+      dryRun: Boolean(body.dryRun),
+    });
+    sendJson(res, 200, result);
+    return true;
+  }
+  return false;
+}
+
+export async function handleZoneAndRpcRoutes({ req, res, method, pathname, url, store, omlx, studioRpc }) {
+  const searchMatch = /^\/api\/zones\/(research|private)\/search$/.exec(pathname);
+  if (method === 'GET' && searchMatch) {
+    const zone = searchMatch[1];
+    const q = url.searchParams.get('q') || '';
+    const results = store.search(zone, q, {
+      collection: url.searchParams.get('collection') || null,
+      goalId: url.searchParams.get('goal') || null,
+      limit: Number(url.searchParams.get('limit') || 25),
+    });
+    sendJson(res, 200, { zone, query: q, results });
+    return true;
+  }
+  const rebuildMatch = /^\/api\/zones\/(research|private)\/rebuild-index$/.exec(pathname);
+  if (method === 'POST' && rebuildMatch) {
+    sendJson(res, 200, store.rebuildIndex(rebuildMatch[1]));
+    return true;
+  }
+  const intakeRunMatch = /^\/api\/zones\/(research|private)\/intake\/run$/.exec(pathname);
+  if (method === 'POST' && intakeRunMatch) {
+    const body = await readJsonBody(req);
+    if (!isPlainObject(body)) throw new Refusal('schema', 'Request body must be a JSON object.');
+    const result = await runIntake(store, {
+      zone: intakeRunMatch[1],
+      collection: body.collection || 'items',
+      topic: body.topic || 'inbox',
+      goalIds: Array.isArray(body.goalIds) ? body.goalIds : [],
+      ocrMode: body.ocrMode || 'none',
+      omlxClient: omlx,
+    });
+    sendJson(res, 200, result);
+    return true;
+  }
+  const listMatch = /^\/api\/zones\/(research|private)\/collections\/([^/]+)$/.exec(pathname);
+  if (method === 'GET' && listMatch) {
+    const [, zone, collection] = listMatch;
+    const fField = url.searchParams.get('field');
+    const filter = fField ? { field: fField, value: url.searchParams.get('value') } : null;
+    sendJson(res, 200, { zone, collection, records: store.list(zone, collection, filter) });
+    return true;
+  }
+  const recMatch = /^\/api\/zones\/(research|private)\/collections\/([^/]+)\/([^/]+)$/.exec(pathname);
+  if (recMatch) {
+    const [, zone, collection, rawId] = recMatch;
+    const id = decodeURIComponent(rawId);
+    if (method === 'GET') {
+      const rec = store.get(zone, collection, id);
+      sendJson(res, rec ? 200 : 404, rec ? { zone, collection, id, record: rec } : { error: 'Record not found.' });
+      return true;
+    }
+    if (method === 'PUT') {
+      const result = store.save({ zone, collection, id, record: await readJsonBody(req), source: 'page' });
+      sendJson(res, result.status === 'confirm_required' ? 202 : 200, result);
+      return true;
+    }
+    if (method === 'DELETE') {
+      sendJson(res, 200, store.delete(zone, collection, id));
+      return true;
+    }
+  }
+  if (method === 'POST' && pathname === '/api/studio/rpc') {
+    const body = await readJsonBody(req);
+    const rpc = await studioRpc.handleRequest({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/call',
+      params: { name: String(body.name || ''), arguments: isPlainObject(body.arguments) ? body.arguments : {} },
+    });
+    sendJson(res, rpc?.error ? 400 : 200, rpc?.error ? { error: rpc.error.message } : rpc?.result || {});
+    return true;
+  }
+  return false;
+}
+
+export async function handleSqlCipherRoutes({ req, res, method, pathname, url, sqlcipherAdapter }) {
+  if (!pathname.startsWith('/api/sqlcipher/')) return false;
+  if (!sqlcipherAdapter) throw new Refusal('unavailable', 'SQLCipher daemon is not configured on this Studio host.');
+  if (method === 'GET' && pathname === '/api/sqlcipher/capabilities') {
+    sendJson(res, 200, await sqlcipherAdapter.capabilities());
+    return true;
+  }
+  if (method === 'GET' && pathname === '/api/sqlcipher/search') {
+    const out = await sqlcipherAdapter.search({
+      zone: 'research',
+      query: url.searchParams.get('q') || '',
+      store: url.searchParams.get('store') || undefined,
+      limit: Number(url.searchParams.get('limit') || 50),
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  const scStore = /^\/api\/sqlcipher\/stores\/([^/]+)\/items$/.exec(pathname);
+  if (scStore) {
+    const storeName = decodeURIComponent(scStore[1]);
+    if (method === 'GET') {
+      sendJson(res, 200, {
+        store: storeName,
+        items: await sqlcipherAdapter.list({ zone: 'research', store: storeName }),
+      });
+      return true;
+    }
+    if (method === 'POST') {
+      const body = await readJsonBody(req);
+      const out = await sqlcipherAdapter.create({
+        zone: 'research',
+        store: storeName,
+        payload: isPlainObject(body.payload) ? body.payload : body,
+        reason: body.reason || '',
+      });
+      sendJson(res, 201, out);
+      return true;
+    }
+  }
+  const scItem = /^\/api\/sqlcipher\/stores\/([^/]+)\/items\/([^/]+)$/.exec(pathname);
+  if (scItem) {
+    const storeName = decodeURIComponent(scItem[1]);
+    const itemId = decodeURIComponent(scItem[2]);
+    if (method === 'GET') {
+      sendJson(res, 200, { item: await sqlcipherAdapter.get({ zone: 'research', store: storeName, id: itemId }) });
+      return true;
+    }
+    if (method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const out = await sqlcipherAdapter.patch({
+        zone: 'research',
+        store: storeName,
+        id: itemId,
+        patch: body.patch || {},
+        expectedEtag: body.expectedEtag || '',
+        reason: body.reason || '',
+      });
+      sendJson(res, 200, out);
+      return true;
+    }
+    if (method === 'DELETE') {
+      const body = await readJsonBody(req);
+      const out = await sqlcipherAdapter.remove({
+        zone: 'research',
+        store: storeName,
+        id: itemId,
+        expectedEtag: body.expectedEtag || url.searchParams.get('expectedEtag') || '',
+        reason: body.reason || '',
+      });
+      sendJson(res, 200, out);
+      return true;
+    }
+  }
+  return false;
+}
+
+export async function handleAiRoutes({ req, res, method, pathname, url, omlx }) {
+  if (method === 'GET' && pathname === '/api/ai/models') {
+    const models = await omlx.listModels({ privacyTier: tierForZone(url.searchParams.get('zone') || 'research') });
+    sendJson(res, 200, { models });
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/ai/ocr') {
+    const body = await readJsonBody(req);
+    const out = await omlx.ocrDrawing({
+      imageDataUrl: body.imageDataUrl,
+      hint: body.hint || '',
+      model: body.model,
+      privacyTier: tierForZone(body.zone || 'research'),
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  if (method === 'POST' && pathname === '/api/ai/chat') {
+    const body = await readJsonBody(req);
+    const out = await omlx.chat({
+      messages: body.messages || [],
+      model: body.model,
+      privacyTier: tierForZone(body.zone || 'research'),
+    });
+    sendJson(res, 200, out);
+    return true;
+  }
+  return false;
+}

@@ -46,7 +46,7 @@ VENDOR_JS = os.path.join(VENDOR, 'js', 'graph-spec-check.js')
 def _configure(name, mod):
     if name == 'graph_spec':
         mod.CLASSIFICATION_NOTE = os.path.join(SUITE, 'Standards', 'Information classification.md')
-        mod.OWNER_ENGINE, mod.WRITTEN_BY = 'engine:mac14', 'ea/sara@mac14'
+        mod.OWNER_ENGINE, mod.WRITTEN_BY = 'engine:host-a', 'ea/sara@host-a'
 
 
 def use(name):

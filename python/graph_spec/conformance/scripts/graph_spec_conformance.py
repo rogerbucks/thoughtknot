@@ -1135,7 +1135,7 @@ def write_report(C_, results, necessary):
 uuid: "{REPORT_UUID}"
 created: 2026-10-04T23:30
 modified: {now}
-modified_by: "script/graph_spec_conformance.py@mac14"
+modified_by: "script/graph_spec_conformance.py@host-a"
 status: active
 classification: Public
 regenerable: true

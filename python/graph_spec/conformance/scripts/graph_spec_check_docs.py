@@ -166,7 +166,7 @@ def main():
 uuid: "{u}"
 created: {created}
 modified: {now}
-modified_by: "ea/sara@mac14"
+modified_by: "ea/sara@host-a"
 status: active
 classification: Public
 tags: [graph-model, report]

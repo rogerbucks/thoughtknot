@@ -20,7 +20,7 @@ edges:
 ```gql
 // graph: budget · SOURCE and CACHE · example E12
 INSERT
- (meta:GraphMeta {id: 'meta:budget', graph: 'budget', schema: 'budget@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:budget', graph: 'budget', schema: 'budget@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t0:Meta:ElementType {id: 'meta:budget:Lens', kind: 'node', name: 'Lens', origin: 'source'}),
  (meta)-[:DECLARES]->(t0),
  (t1:Meta:ElementType {id: 'meta:budget:Budget', kind: 'node', name: 'Budget', origin: 'source'}),

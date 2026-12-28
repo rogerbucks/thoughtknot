@@ -701,7 +701,7 @@ still to be measured.** Until they are, a budget below is the Mac's alone, and a
 - **How.** `npm run bench:motion` played one move for each painter at growing sizes, in headless Chrome 158. The
   bench went with the old drawing screens (25 Dec 2026). Ninety frames each, run twice. Both runs gave the same verdict
   at every size.
-- **The machine.** This Mac (mac14), an Apple M1 Pro with 10 cores, a 60 Hz display, painting on its own graphics chip (Metal). Load average
+- **The machine.** Local laptop (Apple M1 Pro with 10 cores, a 60 Hz display, painting on its own graphics chip (Metal)). Load average
   was 7 when it started and 5 when it ended, with no suite of mine running and the machine lock held.
 - **The budget.** 16 ms for a frame, 10 ms to make it, and no more than 5% of frames dropped, on the 95th percentile.
 - **Not a clean room.** Other builders shared this Mac. A first pair of runs at a load of 80 or more gave much the same

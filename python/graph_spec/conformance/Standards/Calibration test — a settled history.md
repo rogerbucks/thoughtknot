@@ -33,7 +33,7 @@ edges:
 ```gql
 // graph: history · SOURCE · example E14b — an invented record of settled claims
 INSERT
- (meta:GraphMeta {id: 'meta:history', graph: 'history', schema: 'history@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:history', graph: 'history', schema: 'history@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (t0:Meta:ElementType {id: 'meta:history:Person', kind: 'node', name: 'Person', origin: 'source', aligns_with: 'prov:Agent'}),
  (meta)-[:DECLARES]->(t0),
  (t1:Meta:ElementType {id: 'meta:history:Model', kind: 'node', name: 'Model', origin: 'source', aligns_with: 'prov:SoftwareAgent'}),

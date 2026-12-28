@@ -35,7 +35,7 @@ const unescape = (s) =>
 
 // a name, `=`, and a value in double or single quotes; a quoted value may hold `>`, which the reporter leaves bare
 const ATTR = String.raw`[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*')`;
-const TAG = new RegExp(String.raw`<(\/?)(testsuite|testcase)\b((?:\s+${ATTR})*)\s*(\/?)>`, 'g');
+const TAG = new RegExp(String.raw`<(\/?)(testsuite|testcase|failure)\b((?:\s+${ATTR})*)\s*(\/?)>`, 'g');
 
 /** The attributes of one tag, each by name, entities decoded. */
 function attributes(text) {
@@ -106,8 +106,13 @@ export function fromJunit(whole) {
     failed = [],
     suites = [],
     opened = { testsuite: 0, testcase: 0 };
+  let current = null;
   for (const m of report.matchAll(TAG)) {
     const [, close, tag, text = '', selfClose] = m;
+    if (tag === 'failure') {
+      if (!close && current) current.failed = true;
+      continue;
+    }
     if (!close) opened[tag]++;
     const attrs = attributes(text);
     const name = attrs.get('name') ?? '';
@@ -116,9 +121,18 @@ export function fromJunit(whole) {
       else if (!selfClose) suites.push(name);
       continue;
     }
-    if (close) continue;
-    (attrs.has('failure') ? failed : passed).push([...suites, name].join(' > '));
+    if (close) {
+      if (current) {
+        (current.failed ? failed : passed).push(current.name);
+        current = null;
+      }
+      continue;
+    }
+    const full = [...suites, name].join(' > ');
+    if (selfClose) (attrs.has('failure') ? failed : passed).push(full);
+    else current = { name: full, failed: attrs.has('failure') };
   }
+  if (current) (current.failed ? failed : passed).push(current.name);
   // the reporter writes <testsuites> at once; a run stopped at the time limit, or crashed, never closes it
   if (!report.includes('</testsuites>')) return { passed, failed, ran: false };
   for (const tag of ['testsuite', 'testcase']) {

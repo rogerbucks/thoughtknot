@@ -33,7 +33,7 @@ edges:
 ```gql
 // graph: process_subflow · SOURCE · example E15 — the loan with arrears handling as a sub-flow
 INSERT
- (meta:GraphMeta {id: 'meta:process-sub', graph: 'process', schema: 'process@4-proposed', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:process-sub', graph: 'process', schema: 'process@4-proposed', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (tS:Meta:ElementType {id: 'meta:process:State', kind: 'node', name: 'State', origin: 'source'}), (meta)-[:DECLARES]->(tS),
  (tT:Meta:ElementType {id: 'meta:process:TRANSITION', kind: 'edge', name: 'TRANSITION', origin: 'source', reading: 'moves to', reverse_name: 'is entered from'}), (meta)-[:DECLARES]->(tT),
  (tD:Meta:ElementType {id: 'meta:process:DETAILED_IN', kind: 'edge', name: 'DETAILED_IN', origin: 'source', reading: 'is detailed in', reverse_name: 'details'}), (meta)-[:DECLARES]->(tD),

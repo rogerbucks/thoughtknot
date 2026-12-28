@@ -28,6 +28,9 @@ export default defineConfig([
       // the research app's modules are joined into one closure by its build, so none parses alone as a module. They are
       // linted once each is converted to TypeScript (packages/research/GUIDE.md); its tests and build run in Node
       'packages/research/',
+      // the studio app is a plain Node 24 loopback server, stdio MCP host and browser PWA. Its tests run in Node
+      // through npm test --workspace packages/studio
+      'packages/studio/',
     ],
   },
   ...obsidianmd.configs.recommended,

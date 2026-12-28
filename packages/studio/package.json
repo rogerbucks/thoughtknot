@@ -1,0 +1,18 @@
+{
+  "name": "@thoughtknot/studio",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Zero-dependency ThoughtKnot Visual Studio PWA and encrypted open-file bridge.",
+  "license": "MPL-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/server.mjs",
+    "mcp": "node src/mcp-server.mjs",
+    "import-backup": "node src/backup-import.mjs",
+    "intake": "node src/intake.mjs",
+    "test": "node ../../scripts/run-ceiling.mjs node --test test/*.test.mjs"
+  }
+}

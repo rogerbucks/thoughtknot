@@ -212,6 +212,7 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: node scripts/check-classification.mjs --all
+      - run: '[ ! -f scripts/check-data-guard.mjs ] || node scripts/check-data-guard.mjs --all'
       # the quick quality metrics (file sizes, secrets) against the baseline; the slow ones are the release's
       - run: node scripts/quality-check.mjs --fast
       # a baseline committed worse than the base's needs a reason in quality/accepted.json, as a measured run does

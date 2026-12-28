@@ -962,3 +962,5 @@ after a module nor listed here, and on a listed file that is missing.
 
 - `test/bends-named-lens-saved.test.js` — the fisheye and its kin are called bends on screen and in the code. A lens
   means only a saved question. A Render line that still names a lens reads as its bend (ES§77, bends_named_lens_saved).
+- `test/check-data-guard.test.js` — checks the pre-commit and pre-push privacy guard (`scripts/check-data-guard.mjs`) for
+  sensitive paths, data files, secrets, AU IDs, and local blocklists.

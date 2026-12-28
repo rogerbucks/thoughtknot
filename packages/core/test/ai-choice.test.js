@@ -65,7 +65,7 @@ test('each of the spec’s purposes is said in the test language; the saved valu
 
 test('an address that stops at its version, such as LM Studio’s …/v1, is the base of its chat address', () => {
   const { chatAddress, modelsAddress } = choice;
-  const tailnet = 'https://lmstudio.taila0fac4.ts.net/v1';
+  const tailnet = 'https://lmstudio.tail-example.ts.net/v1';
   assert.equal(chatAddress(tailnet), `${tailnet}/chat/completions`);
   assert.equal(chatAddress(`${tailnet}/ `), `${tailnet}/chat/completions`);
   assert.equal(chatAddress('https://x.example/v1beta'), 'https://x.example/v1beta/chat/completions');

@@ -92,7 +92,7 @@ describe('every example in the knowledge file reads with no problem', () => {
 describe('nothing private is in the pack', () => {
   test('no vault path, machine name or personal name', () => {
     const everything = [...Object.values(OUTPUTS), PAGE].map(onDisk).join('\n');
-    for (const word of [/arbux/i, /zzSupport/, /mac14/i, /Roger/, /~\/Obsidian/, /engine:/]) {
+    for (const word of [/arbux/i, /zzSupport/, /\bmac(?:14|16)\b/i, /Roger/, /~\/Obsidian/, /engine:/]) {
       assert.doesNotMatch(everything, word);
     }
   });

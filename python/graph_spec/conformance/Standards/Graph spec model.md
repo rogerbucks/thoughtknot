@@ -25,7 +25,7 @@ edges:
 > - 4 Oct 2026 15:44 AEST — [Graph modelling format for markdown](claude://claude.ai/epitaxy/local_58ec1cf2-72b4-48c6-aaae-b62b4adb2c52)
 
 > [!abstract] As current — 4 Oct 2026, 15:41
-> **Two parts.** The **Specification** is the rule set, and it is domain-free: nothing in it depends on loans or on any one engine. The **Examples** underneath show it applied to the lending demo, with every figure computed by Grafeo 0.5.43 on mac14 and checked against a hand-worked answer. **Open items and decisions are at the bottom.** Superseded material moves to [[Graph spec model — working log]].
+> **Two parts.** The **Specification** is the rule set, and it is domain-free: nothing in it depends on loans or on any one engine. The **Examples** underneath show it applied to the lending demo, with every figure computed by Grafeo 0.5.43 on host-a and checked against a hand-worked answer. **Open items and decisions are at the bottom.** Superseded material moves to [[Graph spec model — working log]].
 
 ## Specification
 
@@ -793,8 +793,8 @@ A broken axiom is reported with its place, the axiom in its words and a fix, und
 
 **Engines:**
 
-- `engine:mac14` — active, owns all three source graphs. Current version `engine:mac14@0.3`.
-- `engine:mac16` — planned, operated by Roger (no direct Claude access).
+- `engine:host-a` — active, owns all three source graphs. Current version `engine:host-a@0.3`.
+- `engine:host-b` — planned, operated by Roger (no direct Claude access).
 - `engine:cloud` — planned, for a future app, with a read replica of the ledger and an object-lock blob store.
 - `engine:variant-test` — **refused certification**: it rounds interest per day, giving Carol's October interest as 351¢ instead of 355¢, so its digest differs.
 
@@ -1138,9 +1138,9 @@ flowchart LR
     n75[["L1/i3 due 2026-11-30<br/>$162.84 · payout"]]
     n60(["Alice"])
     n61(["Bob"])
-    n45(("Run close:2026-09<br/>engine:mac14@0.3"))
-    n46(("Run close:2026-10<br/>engine:mac14@0.3"))
-    n53(("Run payout:2026-11-30<br/>engine:mac14@0.3"))
+    n45(("Run close:2026-09<br/>engine:host-a@0.3"))
+    n46(("Run close:2026-10<br/>engine:host-a@0.3"))
+    n53(("Run payout:2026-11-30<br/>engine:host-a@0.3"))
     n80 -->|"applies to"| n70
     n80 -->|"is made by"| n61
     n83 -->|"applies to"| n70
@@ -1235,13 +1235,13 @@ flowchart LR
     n108{{"missed:loan:L3/i2 InstalmentMissed<br/>2026-12-03"}}
     n60(["Alice"])
     n62(["Carol"])
-    n46(("Run close:2026-10<br/>engine:mac14@0.3"))
-    n47(("Run close:2026-11<br/>engine:mac14@0.3"))
-    n48(("Run close:2026-12<br/>engine:mac14@0.3"))
-    n50(("Run daily-check:2026-11-03<br/>engine:mac14@0.3"))
-    n51(("Run daily-check:2026-12-01<br/>engine:mac14@0.3"))
-    n52(("Run daily-check:2026-12-03<br/>engine:mac14@0.3"))
-    n54(("Run payout:2027-01-02<br/>engine:mac14@0.3"))
+    n46(("Run close:2026-10<br/>engine:host-a@0.3"))
+    n47(("Run close:2026-11<br/>engine:host-a@0.3"))
+    n48(("Run close:2026-12<br/>engine:host-a@0.3"))
+    n50(("Run daily-check:2026-11-03<br/>engine:host-a@0.3"))
+    n51(("Run daily-check:2026-12-01<br/>engine:host-a@0.3"))
+    n52(("Run daily-check:2026-12-03<br/>engine:host-a@0.3"))
+    n54(("Run payout:2027-01-02<br/>engine:host-a@0.3"))
     n82 -->|"applies to"| n72
     n82 -->|"is made by"| n62
     n85 -->|"applies to"| n72
@@ -1298,8 +1298,8 @@ flowchart LR
     n70[["L1 loan 6%<br/>repaid · $0.00"]]
     n71[["L2 loan 0%<br/>repaid · $0.00"]]
     n72[["L3 loan 8%<br/>repaid · $0.00"]]
-    n45(("Run close:2026-09<br/>engine:mac14@0.3"))
-    n46(("Run close:2026-10<br/>engine:mac14@0.3"))
+    n45(("Run close:2026-09<br/>engine:host-a@0.3"))
+    n46(("Run close:2026-10<br/>engine:host-a@0.3"))
     n116[/"acct:alice-everyday<br/>$2,000.00"/]
     n117[/"acct:bob-everyday<br/>$300.00"/]
     n118[/"acct:carol-everyday<br/>$800.00"/]
@@ -1384,9 +1384,9 @@ flowchart LR
     n70[["L1 loan 6%<br/>repaid · $0.00"]]
     n71[["L2 loan 0%<br/>repaid · $0.00"]]
     n72[["L3 loan 8%<br/>repaid · $0.00"]]
-    n47(("Run close:2026-11<br/>engine:mac14@0.3"))
-    n48(("Run close:2026-12<br/>engine:mac14@0.3"))
-    n49(("Run close:2027-01<br/>engine:mac14@0.3"))
+    n47(("Run close:2026-11<br/>engine:host-a@0.3"))
+    n48(("Run close:2026-12<br/>engine:host-a@0.3"))
+    n49(("Run close:2027-01<br/>engine:host-a@0.3"))
     n133[/"acct:alice-everyday<br/>$1,402.84"/]
     n134[/"acct:bob-everyday<br/>$297.16"/]
     n135[/"acct:carol-everyday<br/>$1,280.00"/]
@@ -1501,9 +1501,9 @@ flowchart LR
     n176[\"rendition · markdown<br/>sha256 ab2e7100ef…"/]
     n61(["Bob"])
     n62(["Carol"])
-    n55(("Run statements:2026-09<br/>engine:mac14@0.3"))
-    n56(("Run statements:2026-10<br/>engine:mac14@0.3"))
-    n57(("Run statements:2026-11<br/>engine:mac14@0.3"))
+    n55(("Run statements:2026-09<br/>engine:host-a@0.3"))
+    n56(("Run statements:2026-10<br/>engine:host-a@0.3"))
+    n57(("Run statements:2026-11<br/>engine:host-a@0.3"))
     n154[/"Statement loan:L1/2026-09<br/>issued 2026-10-01"\]
     n155[/"Statement loan:L1/2026-10<br/>issued 2026-11-01"\]
     n156[/"Statement loan:L1/2026-11<br/>issued 2026-12-01"\]
@@ -1574,10 +1574,10 @@ flowchart LR
     n175[\"payload · json<br/>sha256 a6079ac5ae…"/]
     n177[\"payload · json<br/>sha256 b3aea298ae…"/]
     n62(["Carol"])
-    n56(("Run statements:2026-10<br/>engine:mac14@0.3"))
-    n57(("Run statements:2026-11<br/>engine:mac14@0.3"))
-    n58(("Run statements:2026-12<br/>engine:mac14@0.3"))
-    n59(("Run statements:2027-01<br/>engine:mac14@0.3"))
+    n56(("Run statements:2026-10<br/>engine:host-a@0.3"))
+    n57(("Run statements:2026-11<br/>engine:host-a@0.3"))
+    n58(("Run statements:2026-12<br/>engine:host-a@0.3"))
+    n59(("Run statements:2027-01<br/>engine:host-a@0.3"))
     n158[/"Statement loan:L3/2026-10<br/>issued 2026-11-01"\]
     n159[/"Statement loan:L3/2026-11<br/>issued 2026-12-01"\]
     n160[/"Statement loan:L3/2026-12<br/>issued 2027-01-01"\]
@@ -1630,7 +1630,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    n0("Schema schema:ledger@8<br/>owner engine:mac14")
+    n0("Schema schema:ledger@8<br/>owner engine:host-a")
     n1("ABOUT<br/>generated · rule:arrears-check@1<br/>reads: is about<br/>reverse: flagged by")
     n2("ADDRESSED_TO<br/>issued · rule:statement@1<br/>reads: is addressed to<br/>reverse: receives")
     n3("ALLOCATED<br/>cache · rule:allocation@1<br/>reads: pays<br/>reverse: paid by")
@@ -1728,14 +1728,14 @@ flowchart LR
 ```mermaid
 flowchart LR
     n13{{"engine:cloud<br/>planned"}}
-    n14{{"engine:mac14<br/>active"}}
-    n15{{"engine:mac16<br/>planned"}}
+    n14{{"engine:host-a<br/>active"}}
+    n15{{"engine:host-b<br/>planned"}}
     n16{{"engine:variant-test<br/>refused"}}
     n17[("graph:decisions<br/>schema:decisions@4")]
     n18[("graph:ledger<br/>schema:ledger@8")]
     n19[("graph:process<br/>schema:process@3")]
     n22[/"known-answers:lending-demo@3<br/>digest 3580531c5c2bf95b"/]
-    n0("Schema schema:catalog@1<br/>owner engine:mac14")
+    n0("Schema schema:catalog@1<br/>owner engine:host-a")
     n1("BlobStore<br/>source")
     n2("Engine<br/>source")
     n3("FAILED<br/>source<br/>reads: failed<br/>reverse: failed by")
@@ -1774,7 +1774,7 @@ flowchart LR
     n46["RFC 9557 extended timestamps"]
     n47["W3C SCXML"]
     n20[("store:cloud<br/>planned")]
-    n21[("store:mac14<br/>active")]
+    n21[("store:host-a<br/>active")]
     n0 -.->|"declares"| n1
     n0 -.->|"declares"| n2
     n0 -.->|"declares"| n3
@@ -1813,7 +1813,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    n0("Schema schema:process@3<br/>owner engine:mac14")
+    n0("Schema schema:process@3<br/>owner engine:host-a")
     n1("Schedule<br/>source")
     n2("State<br/>source")
     n3("TRANSITION<br/>source<br/>reads: moves to<br/>reverse: reached from")
@@ -1826,7 +1826,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    n0("Schema schema:decisions@4<br/>owner engine:mac14")
+    n0("Schema schema:decisions@4<br/>owner engine:host-a")
     n1("ABOUT<br/>source<br/>reads: is about<br/>reverse: decided in")
     n2("CONSIDERED<br/>source<br/>reads: considered<br/>reverse: considered in")
     n3("Concept<br/>source")
@@ -2446,7 +2446,7 @@ INSERT
 
 **The first measurement under §24 rule 8**, 5 Oct 2026, with `graph-spec-ai-bench.py`. Each task is built from the suite's own documents and served through the view server, so both models saw the same views; every answer was graded by code or by the checker.
 
-| Task | What it tests | Claude (Sonnet, `claude -p`) | mac14's local model (`qwen3.5-9b-heretic`) |
+| Task | What it tests | Claude (Sonnet, `claude -p`) | host-a's local model (`qwen3.5-9b-heretic`) |
 |---|---|---|---|
 | T1 | read one value from a view | ✅ | ✅ |
 | T2 | follow a path's steps in order | ✅ | ✅ |
@@ -2457,14 +2457,14 @@ INSERT
 
 - **Reading, following and judging held up on a 9-billion-parameter local model; writing did not**, on one try. The checker caught it and said why — which is the case for H4, and for letting a model retry from the fix-it (§24 rule 7).
 - **One run each, at temperature 0 for the local model** — a first data point, not a calibration. The grader itself is in the suite: for every task a right answer passes and a wrong one fails, with no model called.
-- **mac16's model was not reached** — `zoneb-llm.py` did not answer within 100 seconds.
+- **host-b's model was not reached** — `zoneb-llm.py` did not answer within 100 seconds.
 - **A retry run, 5 Oct 2026, 20:54 — inconclusive.** The local model was given T4 again with up to two retries from the checker's fix-its, one call at a time, each after macOS reported the Mac's thermal state nominal (`mac_thermal.py`). It took 24 minutes for three calls, and the last reply was empty — the sign of a model spending its whole answer on hidden reasoning. **Local runs now ask the model not to reason aloud, cap the answer, and log every attempt**, so the next run can say why each try failed.
-- **Second retry run, 21:10 — the cause found.** Every try spent its whole 1,500-token answer on hidden reasoning and stopped before writing anything (about 80 s each; the Mac stayed nominal). A one-line probe showed **this model reasons whatever it is told** — asked not to, it reasoned more. The switch is removed and the cap raised to 4,000. **Whether a 9B local model can write a change set is still unmeasured**; the honest options are a longer, warmer run on mac14, a model that does not reason, or mac16.
-- **Third retry run, 21:31 — the longer run (Roger: "B").** With 4,000 tokens, every try still ran out while reasoning — about 200 s each, 12½ minutes in all, the Mac nominal at the end. Only the first run, with no cap, got as far as an answer. **Finding: on mac14 this model needs more than 4,000 tokens of hidden reasoning to write a change set, so writing — and retrying from fix-its — is not practical on this laptop.** Reading, following and judging (T1–T3, T5–T6) take well under that. Writing is measured next on mac16, or with a model that does not reason.
+- **Second retry run, 21:10 — the cause found.** Every try spent its whole 1,500-token answer on hidden reasoning and stopped before writing anything (about 80 s each; the Mac stayed nominal). A one-line probe showed **this model reasons whatever it is told** — asked not to, it reasoned more. The switch is removed and the cap raised to 4,000. **Whether a 9B local model can write a change set is still unmeasured**; the honest options are a longer, warmer run on host-a, a model that does not reason, or host-b.
+- **Third retry run, 21:31 — the longer run (Roger: "B").** With 4,000 tokens, every try still ran out while reasoning — about 200 s each, 12½ minutes in all, the Mac nominal at the end. Only the first run, with no cap, got as far as an answer. **Finding: on host-a this model needs more than 4,000 tokens of hidden reasoning to write a change set, so writing — and retrying from fix-its — is not practical on this laptop.** Reading, following and judging (T1–T3, T5–T6) take well under that. Writing is measured next on host-b, or with a model that does not reason.
 
 ## Open
 
-- **§24 H9 — mac16's model not yet measured:** `zoneb-llm.py --check` did not answer on 5 Oct 2026. Rerun `graph-spec-ai-bench.py --model mac16` when the 16-inch's Bionic is up — an event, not a decision.
+- **§24 H9 — host-b's model not yet measured:** `zoneb-llm.py --check` did not answer on 5 Oct 2026. Rerun `graph-spec-ai-bench.py --model host-b` when the 16-inch's Bionic is up — an event, not a decision.
 - **§24 helpers to build — Roger's first five:** [[☑️ 2026-10-05 Build H1 — the graph spec dialect linter.task|H1 dialect linter]] · [[☑️ 2026-10-05 Build H2 — the hash and id filler for graph blocks.task|H2 hash and id filler]] · [[☑️ 2026-10-05 Build H3 — the view server that feeds an AI and records what it served.task|H3 view server]] · [[☑️ 2026-10-05 Build H4 — change sets an AI proposes and the checker tests.task|H4 change sets]] · [[☑️ 2026-10-05 Build H9 — AI conformance cases, graded per model.task|H9 AI conformance cases]]. H5–H8 wait.
 - **§20 — calibration, reliability and corroboration are proved on invented history only (E14b).** Whether they are useful shows once real claims settle — an event, not a decision.
 - **§16 sub-flow rules — confirmed provisionally; to be trialled on a real process** → [[☑️ 2026-10-04 Trial the sub-flow rules on a real process.task]].
