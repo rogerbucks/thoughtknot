@@ -19,7 +19,7 @@ import { modelChoices } from '../src/ai-choice.ts';
 
 const model = (name, endpoint, reach) =>
   aiModel({ name, purpose: 'Proposing changes', endpoint, model: 'm', ...(reach && { reach }) });
-const LM = model('LM Studio', 'https://lmstudio.taila0fac4.ts.net/v1', 'private');
+const LM = model('LM Studio', 'https://lmstudio.tail-example.ts.net/v1', 'private');
 const CLOUD = model('Cloud', 'https://api.example.com/v1');
 
 describe('each model is a private or a public reviewer (ai_two_reviewers)', () => {
@@ -42,7 +42,7 @@ describe('only a model the user runs may be private (ai_private_is_own)', () => 
       'https://192.168.1.20:1234/v1',
       'https://172.20.0.2/v1',
       'https://100.101.102.103/v1',
-      'https://lmstudio.taila0fac4.ts.net/v1',
+      'https://lmstudio.tail-example.ts.net/v1',
       'https://studio.local/v1',
     ])
       assert.equal(privateProblem(e), null, e);

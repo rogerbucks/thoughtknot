@@ -52,6 +52,19 @@ describe('a test whose name holds characters XML escapes', () => {
     assert.deepEqual(fromJunit(report).passed, ['&lt; &#38; &']);
   });
 
+  test('a Node 26+ JUnit testcase with a child <failure> element and no failure attribute is read as failed', () => {
+    const report = [
+      '<?xml version="1.0" encoding="utf-8"?>',
+      '<testsuites>',
+      '  <testcase name="ok" time="0.001"/>',
+      '  <testcase name="bad" time="0.001">',
+      '    <failure type="testCodeFailure" message="1 !== 2">Error</failure>',
+      '  </testcase>',
+      '</testsuites>',
+    ].join('\n');
+    assert.deepEqual(fromJunit(report), { passed: ['ok'], failed: ['bad'], ran: true });
+  });
+
   test('a run of the real reporter reads each name as written', () => {
     const names = [
       'a -> b passes',

@@ -1,0 +1,257 @@
+#!/usr/bin/env node
+// Zero-dependency stdio MCP server + MCP App UI for ThoughtKnot Studio.
+// Security invariant: STRICTLY bound to zone = "research" (Tier 2).
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { OmlxClient } from './omlx-client.mjs';
+import { isPlainObject } from './schema.mjs';
+import { SqlCipherHttpAdapter } from './sqlcipher-adapter.mjs';
+import { VaultStore } from './vault-store.mjs';
+import {
+  APP_URI,
+  SERVER_INFO,
+  buildMcpAppHtml,
+  expandHome,
+  loadUserStudioConfig,
+  readKeychainSecret,
+} from './mcp-html.mjs';
+import { dispatchToolCall } from './mcp-tool-dispatch.mjs';
+import { LIVE_MISSION_STORES, STUDIO_TOOLS, ZONE } from './mcp-tools-schema.mjs';
+
+export { APP_URI, SERVER_INFO, buildMcpAppHtml, expandHome, loadUserStudioConfig };
+
+function makeId(prefix) {
+  return `${prefix}-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`;
+}
+
+async function loadSqlCipherStores(sqlcipherAdapter) {
+  const missionStores = {};
+  for (const st of LIVE_MISSION_STORES) {
+    const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
+    missionStores[st] = rows.map((r) => {
+      const base = isPlainObject(r.payload) ? r.payload : r;
+      return { ...base, id: r.itemId || r.item_id || r.id || base.id, etag: r.etag, store: st };
+    });
+  }
+  const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
+  const derived =
+    typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
+  return { missionStores, backupStatus, derived };
+}
+
+async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic = null) {
+  let topics = store.list(ZONE, 'topics');
+  if (topics.length === 0) topics = [ensureStarterTopic('workspace-main')];
+  const activeTopic = requestedTopic && topics.some((t) => t.id === requestedTopic) ? requestedTopic : topics[0].id;
+  const items = store.list(ZONE, 'items');
+  const relations = store.list(ZONE, 'relations');
+  const boardels = store.list(ZONE, 'boardels');
+  let goals = store.list(ZONE, 'goals');
+  let outcomes = store.list(ZONE, 'outcomes');
+  let now = store.list(ZONE, 'now');
+  let risks = store.list(ZONE, 'risks');
+  let issues = store.list(ZONE, 'issues');
+  let missionStores = {};
+  let sqlcipherConnected = false;
+  let backupStatus = null;
+  let derived = null;
+
+  if (sqlcipherAdapter) {
+    try {
+      const live = await loadSqlCipherStores(sqlcipherAdapter);
+      missionStores = live.missionStores;
+      backupStatus = live.backupStatus;
+      derived = live.derived;
+      goals = missionStores.goals || goals;
+      outcomes = missionStores.outcomes || outcomes;
+      now = missionStores.now || now;
+      risks = missionStores.risks || risks;
+      issues = missionStores.issues || issues;
+      sqlcipherConnected = true;
+    } catch {
+      /* Fall back gracefully to local VaultStore */
+    }
+  }
+  const questions = store.list(ZONE, 'questions');
+  const sources = store.list(ZONE, 'sources');
+  const comments = store.list(ZONE, 'comments');
+  const feeds = store.list(ZONE, 'feeds');
+  const files = store.list(ZONE, 'files');
+  const decisions = store.list(ZONE, 'decisions');
+  for (const ls of ['schedule', 'recurring_items', 'contracts', 'people', 'situations']) {
+    if (!Array.isArray(missionStores[ls]) || missionStores[ls].length === 0) missionStores[ls] = store.list(ZONE, ls);
+  }
+  const pagePresets = store.list(ZONE, 'page_presets');
+  const journal = store
+    .list(ZONE, 'journal')
+    .slice()
+    .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+    .slice(0, 60);
+  return {
+    zone: ZONE,
+    activeTopic,
+    sqlcipherConnected,
+    backupStatus,
+    derived,
+    missionStores,
+    topics,
+    items,
+    relations,
+    boardels,
+    goals,
+    outcomes,
+    now,
+    risks,
+    issues,
+    questions,
+    sources,
+    comments,
+    feeds,
+    files,
+    decisions,
+    pagePresets,
+    journal,
+    counts: {
+      topics: topics.length,
+      items: items.length,
+      relations: relations.length,
+      boardels: boardels.length,
+      goals: goals.length,
+      outcomes: outcomes.length,
+      now: now.length,
+      risks: risks.length,
+      issues: issues.length,
+      questions: questions.length,
+      sources: sources.length,
+      comments: comments.length,
+      feeds: feeds.length,
+      files: files.length,
+      journal: journal.length,
+    },
+  };
+}
+
+async function handleMcpRequest(msg, ctx, loadBridgeJs) {
+  if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
+  const method = msg.method || '';
+  const id = msg.id;
+  const params = isPlainObject(msg.params) ? msg.params : {};
+  if (method === 'notifications/initialized' || id === undefined || id === null) return null;
+  if (method === 'initialize') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: params.protocolVersion || '2024-11-05',
+        capabilities: { tools: {}, resources: {} },
+        serverInfo: SERVER_INFO,
+      },
+    };
+  }
+  if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
+  if (method === 'resources/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        resources: [
+          {
+            uri: APP_URI,
+            name: 'ThoughtKnot Studio (Research · Tier 2)',
+            description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.',
+            mimeType: 'text/html;profile=mcp-app',
+          },
+        ],
+      },
+    };
+  }
+  if (method === 'resources/read') {
+    if (params.uri !== APP_URI) {
+      return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
+    }
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        contents: [
+          {
+            uri: APP_URI,
+            mimeType: 'text/html;profile=mcp-app',
+            text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }),
+            _meta: { ui: { prefersBorder: false } },
+          },
+        ],
+      },
+    };
+  }
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: STUDIO_TOOLS } };
+  if (method === 'tools/call') {
+    return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
+  }
+  return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
+}
+
+export function createStudioMcpHandler({
+  vaultRoot,
+  mcpBridgeJsPath,
+  configPath,
+  omlx = new OmlxClient(),
+  sqlcipher = null,
+} = {}) {
+  const userCfg = loadUserStudioConfig(configPath);
+  const resolvedVaultRoot =
+    vaultRoot ||
+    (process.env.STUDIO_VAULT_ROOT ? expandHome(process.env.STUDIO_VAULT_ROOT) : '') ||
+    userCfg.vaultRoot ||
+    path.join(os.homedir(), '.thoughtknot', 'studio-vault');
+  const resolvedBridgeJsPath =
+    mcpBridgeJsPath !== undefined
+      ? mcpBridgeJsPath
+      : (process.env.STUDIO_MCP_BRIDGE_JS ? expandHome(process.env.STUDIO_MCP_BRIDGE_JS) : '') ||
+        userCfg.mcpBridgeJsPath ||
+        '';
+  const store = new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
+  const scUrl = process.env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || '';
+  const scTok =
+    process.env.STUDIO_SQLCIPHER_TOKEN ||
+    readKeychainSecret(userCfg.sqlcipherKeychainService, userCfg.sqlcipherKeychainAccount);
+  const sqlcipherAdapter =
+    sqlcipher || (scUrl && scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok }) : null);
+
+  const ensureStarterTopic = (topicId = 'workspace-main') => {
+    const existing = store.get(ZONE, 'topics', topicId);
+    if (existing) return existing;
+    const rec = { id: topicId, name: topicId === 'workspace-main' ? 'General' : topicId, rev: 1 };
+    store.save({ zone: ZONE, collection: 'topics', id: topicId, record: rec, source: 'mcp' });
+    return rec;
+  };
+  const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
+    const jid = makeId('ver');
+    const entry = {
+      id: jid,
+      ts: new Date().toISOString(),
+      collection,
+      recordId,
+      action,
+      summary: summary || `${action} ${collection}/${recordId}`,
+      before: before || null,
+      after: after || null,
+    };
+    try {
+      store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' });
+    } catch {
+      /* ignore */
+    }
+    return entry;
+  };
+  const collectSnapshot = (requestedTopic = null) =>
+    collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic);
+  const loadBridgeJs = () =>
+    resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
+  const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };
+  const handleRequest = (msg) => handleMcpRequest(msg, ctx, loadBridgeJs);
+
+  return { store, handleRequest };
+}

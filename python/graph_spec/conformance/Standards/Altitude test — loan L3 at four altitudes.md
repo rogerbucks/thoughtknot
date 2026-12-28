@@ -33,7 +33,7 @@ edges:
 ```gql
 // graph: altitude · SOURCE · example — loan L3 seen at four altitudes
 INSERT
- (meta:GraphMeta {id: 'meta:altitude', graph: 'altitude', schema: 'altitude@1', owner_engine: 'engine:mac14', written_by: 'ea/sara@mac14'}),
+ (meta:GraphMeta {id: 'meta:altitude', graph: 'altitude', schema: 'altitude@1', owner_engine: 'engine:host-a', written_by: 'ea/sara@host-a'}),
  (tP:Meta:ElementType {id: 'meta:altitude:Path', kind: 'node', name: 'Path', origin: 'source'}), (meta)-[:DECLARES]->(tP),
  (tC:Meta:ElementType {id: 'meta:altitude:Concept', kind: 'node', name: 'Concept', origin: 'source', aligns_with: 'skos:Concept'}), (meta)-[:DECLARES]->(tC),
  (tA:Meta:ElementType {id: 'meta:altitude:Altitude', kind: 'node', name: 'Altitude', origin: 'source'}), (meta)-[:DECLARES]->(tA),

@@ -66,5 +66,5 @@ test('the design records the figures measured on a Mac, and says the phone is st
 });
 
 test('the file names no machine or personal path', () => {
-  assert.doesNotMatch(read('scripts/benchmarks/board-speed.mjs'), /\/Users\/|mac14|mac16|Rogers-MBP/);
+  assert.doesNotMatch(read('scripts/benchmarks/board-speed.mjs'), /\/Users\/|\bmac(?:14|16)\b|Rogers-MBP/);
 });

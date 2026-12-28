@@ -27,7 +27,7 @@ edges:
 ```gql
 // graph: schema · SCHEMA graph-spec@3 · the types every schema is written in (§5)
 INSERT
- (meta:Meta:GraphMeta {id: 'meta:schema/graph-spec@3', graph: 'schema', schema: 'graph-spec@3', owner_engine: 'engine:mac14', as_of: DATE '2026-10-16', written_by: 'ea/sara@mac14'}),
+ (meta:Meta:GraphMeta {id: 'meta:schema/graph-spec@3', graph: 'schema', schema: 'graph-spec@3', owner_engine: 'engine:host-a', as_of: DATE '2026-10-16', written_by: 'ea/sara@host-a'}),
  (t_GraphMeta:Meta:ElementType {id: 'meta:graph-spec@3:GraphMeta', kind: 'node', name: 'GraphMeta', origin: 'source', proved_by: 'graph-spec-trace.py: the meta-schema types itself'}), (meta)-[:DECLARES]->(t_GraphMeta),
  (t_ElementType:Meta:ElementType {id: 'meta:graph-spec@3:ElementType', kind: 'node', name: 'ElementType', origin: 'source', proved_by: 'graph-spec-trace.py: the meta-schema types itself'}), (meta)-[:DECLARES]->(t_ElementType),
  (t_Meta:Meta:ElementType {id: 'meta:graph-spec@3:Meta', kind: 'node', name: 'Meta', origin: 'source', marker: TRUE, proved_by: 'graph-spec-trace.py: a node labelled only Meta is untyped'}), (meta)-[:DECLARES]->(t_Meta),

@@ -1,0 +1,9 @@
+{
+  "name": "ThoughtKnot Studio",
+  "short_name": "ThoughtKnot",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "description": "Drawing-first open-file visual thinking studio powered by local oMLX."
+}

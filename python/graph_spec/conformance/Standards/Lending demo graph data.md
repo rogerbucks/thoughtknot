@@ -13,7 +13,7 @@ edges:
 # Lending demo graph data
 
 > [!warning] Generated — do not hand-edit
-> Written by `engine:mac14@0.3` on 2026-10-04. To change the world, edit the Source blocks below and rerun `python/graph_spec/conformance/scripts/graph_spec_demo_publish.py`, which rebuilds with `graph_spec_lending_engine.py`. The specification is in [[Graph spec model]]; this is the data behind its *Examples*.
+> Written by `engine:host-a@0.3` on 2026-10-04. To change the world, edit the Source blocks below and rerun `python/graph_spec/conformance/scripts/graph_spec_demo_publish.py`, which rebuilds with `graph_spec_lending_engine.py`. The specification is in [[Graph spec model]]; this is the data behind its *Examples*.
 
 **Two layers, and the proof that joins them.**
 
@@ -39,7 +39,7 @@ edges:
 // graph: ledger · 97 nodes, 128 edges · SOURCE — observed and authored facts only; everything else is re-made from these by the engine
 INSERT
 // ── GraphMeta ──
- (meta_ledger:Meta:GraphMeta {id: 'meta:ledger', as_of: DATE '2026-10-04', graph: 'ledger', owner_engine: 'engine:mac14', schema: 'schema:ledger@8', written_by: 'engine:mac14@0.3'}),
+ (meta_ledger:Meta:GraphMeta {id: 'meta:ledger', as_of: DATE '2026-10-04', graph: 'ledger', owner_engine: 'engine:host-a', schema: 'schema:ledger@8', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_ledger_ABOUT:Meta:ElementType {id: 'meta:ledger:ABOUT', kind: 'edge', name: 'ABOUT', origin: 'generated', reading: 'is about', reverse_name: 'flagged by', rule: 'rule:arrears-check@1'}),
  (meta_ledger_ADDRESSED_TO:Meta:ElementType {id: 'meta:ledger:ADDRESSED_TO', kind: 'edge', name: 'ADDRESSED_TO', origin: 'issued', reading: 'is addressed to', reverse_name: 'receives', rule: 'rule:statement@1'}),
@@ -300,7 +300,7 @@ INSERT
 // graph: process · 16 nodes, 22 edges · SOURCE — observed and authored facts only; everything else is re-made from these by the engine
 INSERT
 // ── GraphMeta ──
- (meta_process:Meta:GraphMeta {id: 'meta:process', as_of: DATE '2026-10-04', graph: 'process', owner_engine: 'engine:mac14', schema: 'schema:process@3', written_by: 'engine:mac14@0.3'}),
+ (meta_process:Meta:GraphMeta {id: 'meta:process', as_of: DATE '2026-10-04', graph: 'process', owner_engine: 'engine:host-a', schema: 'schema:process@3', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_process_Schedule:Meta:ElementType {id: 'meta:process:Schedule', aligns_with: 'SCXML delayed <send> (export)', kind: 'node', name: 'Schedule', origin: 'source'}),
  (meta_process_State:Meta:ElementType {id: 'meta:process:State', aligns_with: 'SCXML <state> / <final> (export)', kind: 'node', name: 'State', origin: 'source', proved_by: 'one initial state; every state reachable'}),
@@ -351,7 +351,7 @@ INSERT
 // graph: decisions · 26 nodes, 34 edges · SOURCE — observed and authored facts only; everything else is re-made from these by the engine
 INSERT
 // ── GraphMeta ──
- (meta_decisions:Meta:GraphMeta {id: 'meta:decisions', as_of: DATE '2026-10-04', graph: 'decisions', owner_engine: 'engine:mac14', schema: 'schema:decisions@4', written_by: 'engine:mac14@0.3'}),
+ (meta_decisions:Meta:GraphMeta {id: 'meta:decisions', as_of: DATE '2026-10-04', graph: 'decisions', owner_engine: 'engine:host-a', schema: 'schema:decisions@4', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_decisions_ABOUT:Meta:ElementType {id: 'meta:decisions:ABOUT', kind: 'edge', name: 'ABOUT', origin: 'source', reading: 'is about', reverse_name: 'decided in'}),
  (meta_decisions_CONSIDERED:Meta:ElementType {id: 'meta:decisions:CONSIDERED', kind: 'edge', name: 'CONSIDERED', origin: 'source', reading: 'considered', reverse_name: 'considered in'}),
@@ -432,7 +432,7 @@ INSERT
 // graph: catalog · 48 nodes, 30 edges · SOURCE — observed and authored facts only; everything else is re-made from these by the engine
 INSERT
 // ── GraphMeta ──
- (meta_catalog:Meta:GraphMeta {id: 'meta:catalog', as_of: DATE '2026-10-04', graph: 'catalog', owner_engine: 'engine:mac14', schema: 'schema:catalog@1', written_by: 'engine:mac14@0.3'}),
+ (meta_catalog:Meta:GraphMeta {id: 'meta:catalog', as_of: DATE '2026-10-04', graph: 'catalog', owner_engine: 'engine:host-a', schema: 'schema:catalog@1', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_catalog_BlobStore:Meta:ElementType {id: 'meta:catalog:BlobStore', kind: 'node', name: 'BlobStore', origin: 'source'}),
  (meta_catalog_Engine:Meta:ElementType {id: 'meta:catalog:Engine', kind: 'node', name: 'Engine', origin: 'source'}),
@@ -448,8 +448,8 @@ INSERT
  (meta_catalog_WRITES_TO:Meta:ElementType {id: 'meta:catalog:WRITES_TO', kind: 'edge', name: 'WRITES_TO', origin: 'source', reading: 'writes to', reverse_name: 'written by'}),
 // ── Engine ──
  (engine_cloud:Engine {id: 'engine:cloud', location: 'cloud — a future app', status: 'planned'}),
- (engine_mac14:Engine {id: 'engine:mac14', location: 'mac14 — Roger\'s 14-inch', operated_by: 'Claude sessions', runtime: 'Python 3.12, Grafeo 0.5.43', status: 'active', version: '0.3'}),
- (engine_mac16:Engine {id: 'engine:mac16', location: 'mac16 — Roger\'s 16-inch', operated_by: 'Roger only — no direct Claude access', role: 'private material and heavy models', status: 'planned'}),
+ (engine_host_a:Engine {id: 'engine:host-a', location: 'host-a — Roger\'s 14-inch', operated_by: 'Claude sessions', runtime: 'Python 3.12, Grafeo 0.5.43', status: 'active', version: '0.3'}),
+ (engine_host_b:Engine {id: 'engine:host-b', location: 'host-b — Roger\'s 16-inch', operated_by: 'Roger only — no direct Claude access', role: 'private material and heavy models', status: 'planned'}),
  (engine_variant_test:Engine {id: 'engine:variant-test', location: 'test only', reason: 'rounds interest per day: L3 October 351 cents, not 355', status: 'refused'}),
 // ── GraphRef ──
  (graph_decisions:GraphRef {id: 'graph:decisions', schema: 'schema:decisions@4'}),
@@ -457,7 +457,7 @@ INSERT
  (graph_process:GraphRef {id: 'graph:process', schema: 'schema:process@3'}),
 // ── BlobStore ──
  (store_cloud:BlobStore {id: 'store:cloud', kind: 'object storage with object lock (write once, read many)', status: 'planned'}),
- (store_mac14:BlobStore {id: 'store:mac14', kind: 'content-addressed folder', layout: 'blobs/sha256/<first two hex>/<sha256>'}),
+ (store_host_a:BlobStore {id: 'store:host-a', kind: 'content-addressed folder', layout: 'blobs/sha256/<first two hex>/<sha256>'}),
 // ── KnownAnswers ──
  (known_answers_lending_demo_3:KnownAnswers {id: 'known-answers:lending-demo@3', digest: '3580531c5c2bf95b', figures: 'L1 i3 162.84; L3 Oct interest 3.55, Nov 3.97, Dec 2.15, default 0.91, payout 200.62; Jan close Alice 2013.46 Bob 297.16 Carol 669.38 Dan 1120.00'}),
 // ── RuleSpec ──
@@ -503,27 +503,27 @@ INSERT
 // ── FAILED edges ──
  (engine_variant_test)-[:FAILED {digest: 'e816f952fafbb493', on: DATE '2026-10-04'}]->(known_answers_lending_demo_3),
 // ── IMPLEMENTS edges ──
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_allocation_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_arrears_check_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_content_hash_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_decision_status_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_default_interest_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_interest_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_loan_balance_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_loan_status_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_snapshot_1),
- (engine_mac14)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_statement_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_allocation_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_arrears_check_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_content_hash_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_decision_status_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_default_interest_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_interest_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_loan_balance_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_loan_status_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_snapshot_1),
+ (engine_host_a)-[:IMPLEMENTS {against: 'known-answers:lending-demo@3', certified_on: DATE '2026-10-04'}]->(rule_statement_1),
 // ── OWNS edges ──
- (engine_mac14)-[:OWNS]->(graph_decisions),
- (engine_mac14)-[:OWNS]->(graph_ledger),
- (engine_mac14)-[:OWNS]->(graph_process),
+ (engine_host_a)-[:OWNS]->(graph_decisions),
+ (engine_host_a)-[:OWNS]->(graph_ledger),
+ (engine_host_a)-[:OWNS]->(graph_process),
 // ── PUBLISHED_FOR edges ──
  (known_answers_lending_demo_3)-[:PUBLISHED_FOR]->(graph_ledger),
 // ── REPLICATES edges ──
  (engine_cloud)-[:REPLICATES {status: 'planned'}]->(graph_ledger),
 // ── WRITES_TO edges ──
  (engine_cloud)-[:WRITES_TO {status: 'planned'}]->(store_cloud),
- (engine_mac14)-[:WRITES_TO]->(store_mac14)
+ (engine_host_a)-[:WRITES_TO]->(store_host_a)
 ```
 
 # Built
@@ -531,10 +531,10 @@ INSERT
 ## Built — ledger
 
 ```gql
-// graph: ledger · 186 nodes, 342 edges · BUILT — written by engine:mac14@0.3 on 2026-10-04; regenerate, never hand-edit
+// graph: ledger · 186 nodes, 342 edges · BUILT — written by engine:host-a@0.3 on 2026-10-04; regenerate, never hand-edit
 INSERT
 // ── GraphMeta ──
- (meta_ledger:Meta:GraphMeta {id: 'meta:ledger', as_of: DATE '2026-10-04', graph: 'ledger', owner_engine: 'engine:mac14', schema: 'schema:ledger@8', written_by: 'engine:mac14@0.3'}),
+ (meta_ledger:Meta:GraphMeta {id: 'meta:ledger', as_of: DATE '2026-10-04', graph: 'ledger', owner_engine: 'engine:host-a', schema: 'schema:ledger@8', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_ledger_ABOUT:Meta:ElementType {id: 'meta:ledger:ABOUT', kind: 'edge', name: 'ABOUT', origin: 'generated', reading: 'is about', reverse_name: 'flagged by', rule: 'rule:arrears-check@1'}),
  (meta_ledger_ADDRESSED_TO:Meta:ElementType {id: 'meta:ledger:ADDRESSED_TO', kind: 'edge', name: 'ADDRESSED_TO', origin: 'issued', reading: 'is addressed to', reverse_name: 'receives', rule: 'rule:statement@1'}),
@@ -581,21 +581,21 @@ INSERT
  (meta_ledger_WAS_DERIVED_FROM:Meta:ElementType {id: 'meta:ledger:WAS_DERIVED_FROM', aligns_with: 'prov:wasDerivedFrom; dcterms:source', kind: 'edge', name: 'WAS_DERIVED_FROM', origin: 'issued', reading: 'was derived from', reverse_name: 'source of', rule: 'rule:statement@1'}),
  (meta_ledger_WAS_GENERATED_BY:Meta:ElementType {id: 'meta:ledger:WAS_GENERATED_BY', aligns_with: 'prov:wasGeneratedBy; reverse prov:generated', kind: 'edge', name: 'WAS_GENERATED_BY', origin: 'generated', proved_by: 'every derived element has exactly one', reading: 'was generated by', reverse_name: 'generated'}),
 // ── Activity ──
- (run_close_2026_09:Activity {id: 'run:close:2026-09', engine: 'engine:mac14@0.3', kind: 'close', started_at: DATETIME '2026-09-30T23:59:59+10:00'}),
- (run_close_2026_10:Activity {id: 'run:close:2026-10', engine: 'engine:mac14@0.3', kind: 'close', started_at: DATETIME '2026-10-31T22:59:59+10:00'}),
- (run_close_2026_11:Activity {id: 'run:close:2026-11', engine: 'engine:mac14@0.3', kind: 'close', started_at: DATETIME '2026-11-30T22:59:59+10:00'}),
- (run_close_2026_12:Activity {id: 'run:close:2026-12', engine: 'engine:mac14@0.3', kind: 'close', started_at: DATETIME '2026-12-31T22:59:59+10:00'}),
- (run_close_2027_01:Activity {id: 'run:close:2027-01', engine: 'engine:mac14@0.3', kind: 'close', started_at: DATETIME '2027-01-31T23:59:59+10:00'}),
- (run_daily_check_2026_11_03:Activity {id: 'run:daily-check:2026-11-03', engine: 'engine:mac14@0.3', kind: 'daily-check', started_at: DATETIME '2026-11-03T09:00:00+10:00'}),
- (run_daily_check_2026_12_01:Activity {id: 'run:daily-check:2026-12-01', engine: 'engine:mac14@0.3', kind: 'daily-check', started_at: DATETIME '2026-12-01T09:00:00+10:00'}),
- (run_daily_check_2026_12_03:Activity {id: 'run:daily-check:2026-12-03', engine: 'engine:mac14@0.3', kind: 'daily-check', started_at: DATETIME '2026-12-03T09:00:00+10:00'}),
- (run_payout_2026_11_30:Activity {id: 'run:payout:2026-11-30', engine: 'engine:mac14@0.3', kind: 'payout', started_at: DATETIME '2026-11-30T08:30:00+10:00'}),
- (run_payout_2027_01_02:Activity {id: 'run:payout:2027-01-02', engine: 'engine:mac14@0.3', kind: 'payout', started_at: DATETIME '2027-01-02T10:59:00+10:00'}),
- (run_statements_2026_09:Activity {id: 'run:statements:2026-09', engine: 'engine:mac14@0.3', kind: 'statements', started_at: DATETIME '2026-10-01T09:00:00+10:00'}),
- (run_statements_2026_10:Activity {id: 'run:statements:2026-10', engine: 'engine:mac14@0.3', kind: 'statements', started_at: DATETIME '2026-11-01T09:00:00+10:00'}),
- (run_statements_2026_11:Activity {id: 'run:statements:2026-11', engine: 'engine:mac14@0.3', kind: 'statements', started_at: DATETIME '2026-12-01T09:00:00+10:00'}),
- (run_statements_2026_12:Activity {id: 'run:statements:2026-12', engine: 'engine:mac14@0.3', kind: 'statements', started_at: DATETIME '2027-01-01T09:00:00+10:00'}),
- (run_statements_2027_01:Activity {id: 'run:statements:2027-01', engine: 'engine:mac14@0.3', kind: 'statements', started_at: DATETIME '2027-02-01T09:00:00+10:00'}),
+ (run_close_2026_09:Activity {id: 'run:close:2026-09', engine: 'engine:host-a@0.3', kind: 'close', started_at: DATETIME '2026-09-30T23:59:59+10:00'}),
+ (run_close_2026_10:Activity {id: 'run:close:2026-10', engine: 'engine:host-a@0.3', kind: 'close', started_at: DATETIME '2026-10-31T22:59:59+10:00'}),
+ (run_close_2026_11:Activity {id: 'run:close:2026-11', engine: 'engine:host-a@0.3', kind: 'close', started_at: DATETIME '2026-11-30T22:59:59+10:00'}),
+ (run_close_2026_12:Activity {id: 'run:close:2026-12', engine: 'engine:host-a@0.3', kind: 'close', started_at: DATETIME '2026-12-31T22:59:59+10:00'}),
+ (run_close_2027_01:Activity {id: 'run:close:2027-01', engine: 'engine:host-a@0.3', kind: 'close', started_at: DATETIME '2027-01-31T23:59:59+10:00'}),
+ (run_daily_check_2026_11_03:Activity {id: 'run:daily-check:2026-11-03', engine: 'engine:host-a@0.3', kind: 'daily-check', started_at: DATETIME '2026-11-03T09:00:00+10:00'}),
+ (run_daily_check_2026_12_01:Activity {id: 'run:daily-check:2026-12-01', engine: 'engine:host-a@0.3', kind: 'daily-check', started_at: DATETIME '2026-12-01T09:00:00+10:00'}),
+ (run_daily_check_2026_12_03:Activity {id: 'run:daily-check:2026-12-03', engine: 'engine:host-a@0.3', kind: 'daily-check', started_at: DATETIME '2026-12-03T09:00:00+10:00'}),
+ (run_payout_2026_11_30:Activity {id: 'run:payout:2026-11-30', engine: 'engine:host-a@0.3', kind: 'payout', started_at: DATETIME '2026-11-30T08:30:00+10:00'}),
+ (run_payout_2027_01_02:Activity {id: 'run:payout:2027-01-02', engine: 'engine:host-a@0.3', kind: 'payout', started_at: DATETIME '2027-01-02T10:59:00+10:00'}),
+ (run_statements_2026_09:Activity {id: 'run:statements:2026-09', engine: 'engine:host-a@0.3', kind: 'statements', started_at: DATETIME '2026-10-01T09:00:00+10:00'}),
+ (run_statements_2026_10:Activity {id: 'run:statements:2026-10', engine: 'engine:host-a@0.3', kind: 'statements', started_at: DATETIME '2026-11-01T09:00:00+10:00'}),
+ (run_statements_2026_11:Activity {id: 'run:statements:2026-11', engine: 'engine:host-a@0.3', kind: 'statements', started_at: DATETIME '2026-12-01T09:00:00+10:00'}),
+ (run_statements_2026_12:Activity {id: 'run:statements:2026-12', engine: 'engine:host-a@0.3', kind: 'statements', started_at: DATETIME '2027-01-01T09:00:00+10:00'}),
+ (run_statements_2027_01:Activity {id: 'run:statements:2027-01', engine: 'engine:host-a@0.3', kind: 'statements', started_at: DATETIME '2027-02-01T09:00:00+10:00'}),
 // ── Person ──
  (person_alice:Party:Person {id: 'person:alice', name: 'Alice'}),
  (person_bob:Party:Person {id: 'person:bob', name: 'Bob'}),
@@ -647,27 +647,27 @@ INSERT
  (T5:Event:Repayment:Transaction {id: 'T5', amount_cents: 5000, at: DATETIME '2026-09-20T09:00:00+10:00', currency: 'AUD', recorded_at: DATETIME '2026-09-20T09:02:00+10:00', source: 'bank statement', status: 'settled'}),
  (T6:Event:Repayment:Transaction {id: 'T6', amount_cents: 20000, at: DATETIME '2026-09-25T18:30:00+10:00', currency: 'AUD', recorded_at: DATETIME '2026-09-25T18:31:00+10:00', source: 'bank statement', status: 'settled'}),
 // ── InterestCharge ──
- (int_loan_L1_2026_09:Event:InterestCharge:Transaction {id: 'int:loan:L1:2026-09', amount_cents: 134, at: DATETIME '2026-09-30T23:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-09-30T23:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-09-30'}),
- (int_loan_L1_2026_10:Event:InterestCharge:Transaction {id: 'int:loan:L1:2026-10', amount_cents: 77, at: DATETIME '2026-10-31T23:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-10-31T23:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-10-31'}),
- (int_loan_L1_payout_2026_11_29:Event:InterestCharge:Transaction {id: 'int:loan:L1:payout:2026-11-29', amount_cents: 73, at: DATETIME '2026-11-30T08:30:00+10:00', basis: 'accrued to payout', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-11-30T08:30:00+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-11-29'}),
- (int_loan_L3_2026_10:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-10', amount_cents: 355, at: DATETIME '2026-10-31T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-10-31T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-10-31'}),
- (int_loan_L3_2026_11:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-11', amount_cents: 397, at: DATETIME '2026-11-30T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-11-30T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-11-30'}),
- (int_loan_L3_2026_12:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-12', amount_cents: 215, at: DATETIME '2026-12-31T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-12-31T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-12-31'}),
- (int_loan_L3_payout_2027_01_01:Event:InterestCharge:Transaction {id: 'int:loan:L3:payout:2027-01-01', amount_cents: 4, at: DATETIME '2027-01-02T10:59:00+10:00', basis: 'accrued to payout', currency: 'AUD', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2027-01-02T10:59:00+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2027-01-01'}),
+ (int_loan_L1_2026_09:Event:InterestCharge:Transaction {id: 'int:loan:L1:2026-09', amount_cents: 134, at: DATETIME '2026-09-30T23:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-09-30T23:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-09-30'}),
+ (int_loan_L1_2026_10:Event:InterestCharge:Transaction {id: 'int:loan:L1:2026-10', amount_cents: 77, at: DATETIME '2026-10-31T23:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-10-31T23:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-10-31'}),
+ (int_loan_L1_payout_2026_11_29:Event:InterestCharge:Transaction {id: 'int:loan:L1:payout:2026-11-29', amount_cents: 73, at: DATETIME '2026-11-30T08:30:00+10:00', basis: 'accrued to payout', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-11-30T08:30:00+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-11-29'}),
+ (int_loan_L3_2026_10:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-10', amount_cents: 355, at: DATETIME '2026-10-31T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-10-31T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-10-31'}),
+ (int_loan_L3_2026_11:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-11', amount_cents: 397, at: DATETIME '2026-11-30T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-11-30T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-11-30'}),
+ (int_loan_L3_2026_12:Event:InterestCharge:Transaction {id: 'int:loan:L3:2026-12', amount_cents: 215, at: DATETIME '2026-12-31T22:59:59+10:00', basis: 'daily balance, ACT/365', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-12-31T22:59:59+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2026-12-31'}),
+ (int_loan_L3_payout_2027_01_01:Event:InterestCharge:Transaction {id: 'int:loan:L3:payout:2027-01-01', amount_cents: 4, at: DATETIME '2027-01-02T10:59:00+10:00', basis: 'accrued to payout', currency: 'AUD', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2027-01-02T10:59:00+10:00', rule: 'rule:interest@1', status: 'posted', value_date: DATE '2027-01-01'}),
 // ── DefaultInterestCharge ──
- (dint_loan_L3_2026_12:Event:DefaultInterestCharge:Transaction {id: 'dint:loan:L3:2026-12', amount_cents: 91, at: DATETIME '2026-12-31T22:59:59+10:00', basis: 'overdue amounts beyond grace, ACT/365', currency: 'AUD', due_date: DATE '2027-01-02', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-12-31T22:59:59+10:00', rule: 'rule:default-interest@1', status: 'posted', value_date: DATE '2026-12-31'}),
+ (dint_loan_L3_2026_12:Event:DefaultInterestCharge:Transaction {id: 'dint:loan:L3:2026-12', amount_cents: 91, at: DATETIME '2026-12-31T22:59:59+10:00', basis: 'overdue amounts beyond grace, ACT/365', currency: 'AUD', due_date: DATE '2027-01-02', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-12-31T22:59:59+10:00', rule: 'rule:default-interest@1', status: 'posted', value_date: DATE '2026-12-31'}),
 // ── InstalmentMissed ──
- (missed_loan_L3_i1:Event:InstalmentMissed {id: 'missed:loan:L3/i1', at: DATETIME '2026-11-03T09:00:00+10:00', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-11-03T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
- (missed_loan_L3_i2:Event:InstalmentMissed {id: 'missed:loan:L3/i2', at: DATETIME '2026-12-03T09:00:00+10:00', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-12-03T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
+ (missed_loan_L3_i1:Event:InstalmentMissed {id: 'missed:loan:L3/i1', at: DATETIME '2026-11-03T09:00:00+10:00', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-11-03T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
+ (missed_loan_L3_i2:Event:InstalmentMissed {id: 'missed:loan:L3/i2', at: DATETIME '2026-12-03T09:00:00+10:00', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-12-03T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
 // ── GraceExpired ──
- (grace_loan_L3_i1:Event:GraceExpired {id: 'grace:loan:L3/i1', at: DATETIME '2026-12-01T09:00:00+10:00', engine: 'engine:mac14@0.3', recorded_at: DATETIME '2026-12-01T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
+ (grace_loan_L3_i1:Event:GraceExpired {id: 'grace:loan:L3/i1', at: DATETIME '2026-12-01T09:00:00+10:00', engine: 'engine:host-a@0.3', recorded_at: DATETIME '2026-12-01T09:00:00+10:00', rule: 'rule:arrears-check@1'}),
 // ── Close ──
  (close_2026_08:Close {id: 'close:2026-08', as_of: DATETIME '2026-08-31T23:59:59+10:00', closed_at: DATETIME '2026-09-01T08:00:00+10:00', note: 'opening balances carried in', origin: 'source', period: '2026-08', status: 'closed'}),
- (close_2026_09:Close {id: 'close:2026-09', as_of: DATETIME '2026-09-30T23:59:59+10:00', closed_at: DATETIME '2026-10-01T08:00:00+10:00', engine: 'engine:mac14@0.3', period: '2026-09', rule: 'rule:snapshot@1', status: 'closed'}),
- (close_2026_10:Close {id: 'close:2026-10', as_of: DATETIME '2026-10-31T23:59:59+10:00', closed_at: DATETIME '2026-11-01T08:00:00+10:00', engine: 'engine:mac14@0.3', period: '2026-10', rule: 'rule:snapshot@1', status: 'closed'}),
- (close_2026_11:Close {id: 'close:2026-11', as_of: DATETIME '2026-11-30T23:59:59+10:00', closed_at: DATETIME '2026-12-01T08:00:00+10:00', engine: 'engine:mac14@0.3', period: '2026-11', rule: 'rule:snapshot@1', status: 'closed'}),
- (close_2026_12:Close {id: 'close:2026-12', as_of: DATETIME '2026-12-31T23:59:59+10:00', closed_at: DATETIME '2027-01-01T08:00:00+10:00', engine: 'engine:mac14@0.3', period: '2026-12', rule: 'rule:snapshot@1', status: 'closed'}),
- (close_2027_01:Close {id: 'close:2027-01', as_of: DATETIME '2027-01-31T23:59:59+10:00', closed_at: DATETIME '2027-02-01T08:00:00+10:00', engine: 'engine:mac14@0.3', period: '2027-01', rule: 'rule:snapshot@1', status: 'closed'}),
+ (close_2026_09:Close {id: 'close:2026-09', as_of: DATETIME '2026-09-30T23:59:59+10:00', closed_at: DATETIME '2026-10-01T08:00:00+10:00', engine: 'engine:host-a@0.3', period: '2026-09', rule: 'rule:snapshot@1', status: 'closed'}),
+ (close_2026_10:Close {id: 'close:2026-10', as_of: DATETIME '2026-10-31T23:59:59+10:00', closed_at: DATETIME '2026-11-01T08:00:00+10:00', engine: 'engine:host-a@0.3', period: '2026-10', rule: 'rule:snapshot@1', status: 'closed'}),
+ (close_2026_11:Close {id: 'close:2026-11', as_of: DATETIME '2026-11-30T23:59:59+10:00', closed_at: DATETIME '2026-12-01T08:00:00+10:00', engine: 'engine:host-a@0.3', period: '2026-11', rule: 'rule:snapshot@1', status: 'closed'}),
+ (close_2026_12:Close {id: 'close:2026-12', as_of: DATETIME '2026-12-31T23:59:59+10:00', closed_at: DATETIME '2027-01-01T08:00:00+10:00', engine: 'engine:host-a@0.3', period: '2026-12', rule: 'rule:snapshot@1', status: 'closed'}),
+ (close_2027_01:Close {id: 'close:2027-01', as_of: DATETIME '2027-01-31T23:59:59+10:00', closed_at: DATETIME '2027-02-01T08:00:00+10:00', engine: 'engine:host-a@0.3', period: '2027-01', rule: 'rule:snapshot@1', status: 'closed'}),
 // ── Snapshot ──
  (snap_2026_08_acct_alice_everyday:Snapshot:AccountBalance {id: 'snap:2026-08/acct:alice-everyday', balance_cents: 200000}),
  (snap_2026_08_acct_bob_everyday:Snapshot:AccountBalance {id: 'snap:2026-08/acct:bob-everyday', balance_cents: 30000}),
@@ -708,31 +708,31 @@ INSERT
  (snap_2027_01_loan_L2:Snapshot:LoanBalance {id: 'snap:2027-01/loan:L2', balance_cents: 0}),
  (snap_2027_01_loan_L3:Snapshot:LoanBalance {id: 'snap:2027-01/loan:L3', balance_cents: 0}),
 // ── Statement ──
- (stmt_loan_L1_2026_09:Document:Statement {id: 'stmt:loan:L1/2026-09', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-10-01T09:00:00+10:00', period: '2026-09', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L1_2026_10:Document:Statement {id: 'stmt:loan:L1/2026-10', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-11-01T09:00:00+10:00', period: '2026-10', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L1_2026_11:Document:Statement {id: 'stmt:loan:L1/2026-11', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-12-01T09:00:00+10:00', period: '2026-11', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L2_2026_09:Document:Statement {id: 'stmt:loan:L2/2026-09', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-10-01T09:00:00+10:00', period: '2026-09', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L3_2026_10:Document:Statement {id: 'stmt:loan:L3/2026-10', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-11-01T09:00:00+10:00', period: '2026-10', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L3_2026_11:Document:Statement {id: 'stmt:loan:L3/2026-11', engine: 'engine:mac14@0.3', issued_at: DATETIME '2026-12-01T09:00:00+10:00', period: '2026-11', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L3_2026_12:Document:Statement {id: 'stmt:loan:L3/2026-12', engine: 'engine:mac14@0.3', issued_at: DATETIME '2027-01-01T09:00:00+10:00', period: '2026-12', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
- (stmt_loan_L3_2027_01:Document:Statement {id: 'stmt:loan:L3/2027-01', engine: 'engine:mac14@0.3', issued_at: DATETIME '2027-02-01T09:00:00+10:00', period: '2027-01', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L1_2026_09:Document:Statement {id: 'stmt:loan:L1/2026-09', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-10-01T09:00:00+10:00', period: '2026-09', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L1_2026_10:Document:Statement {id: 'stmt:loan:L1/2026-10', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-11-01T09:00:00+10:00', period: '2026-10', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L1_2026_11:Document:Statement {id: 'stmt:loan:L1/2026-11', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-12-01T09:00:00+10:00', period: '2026-11', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L2_2026_09:Document:Statement {id: 'stmt:loan:L2/2026-09', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-10-01T09:00:00+10:00', period: '2026-09', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L3_2026_10:Document:Statement {id: 'stmt:loan:L3/2026-10', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-11-01T09:00:00+10:00', period: '2026-10', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L3_2026_11:Document:Statement {id: 'stmt:loan:L3/2026-11', engine: 'engine:host-a@0.3', issued_at: DATETIME '2026-12-01T09:00:00+10:00', period: '2026-11', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L3_2026_12:Document:Statement {id: 'stmt:loan:L3/2026-12', engine: 'engine:host-a@0.3', issued_at: DATETIME '2027-01-01T09:00:00+10:00', period: '2026-12', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
+ (stmt_loan_L3_2027_01:Document:Statement {id: 'stmt:loan:L3/2027-01', engine: 'engine:host-a@0.3', issued_at: DATETIME '2027-02-01T09:00:00+10:00', period: '2027-01', retain_until: DATE '2033-12-31', rule: 'rule:statement@1', status: 'issued', template: 'loan-statement@1'}),
 // ── Blob ──
- (ni____sha_256_3VHLTg4u_Qv1N_4SH7NoMsJ7XM:Blob {id: 'ni:///sha-256;3VHLTg4u-Qv1N_4SH7NoMsJ7XMglt1_4vAJZL-3mTcA', bytes: 374, media_type: 'application/json', role: 'payload', sha256: 'dd51cb4e0e2ef90bf537fe121fb36832c27b5cc825b75ff8bc02592fede64dc0', stored_in: 'store:mac14'}),
- (ni____sha_256_5SXvMXFqQRuqdlaoGepWGEIYJ2:Blob {id: 'ni:///sha-256;5SXvMXFqQRuqdlaoGepWGEIYJ2fQNANhbfk3YOCaYzY', bytes: 304, media_type: 'text/markdown', role: 'rendition', sha256: 'e525ef31716a411baa7656a819ea561842182767d03403616df93760e09a6336', stored_in: 'store:mac14'}),
- (ni____sha_256_71XWFXxVDL1wVUnhT95qv7locn:Blob {id: 'ni:///sha-256;71XWFXxVDL1wVUnhT95qv7locnBmIsoWgw0Bf6PfKq4', bytes: 394, media_type: 'application/json', role: 'payload', sha256: 'ef55d6157c550cbd705549e14fde6abfb96872706622ca16830d017fa3df2aae', stored_in: 'store:mac14'}),
- (ni____sha_256_7RCGponPmVDZEzS2wlJ7gjeqia:Blob {id: 'ni:///sha-256;7RCGponPmVDZEzS2wlJ7gjeqiay0UNa4EplMU11z-zI', bytes: 302, media_type: 'text/markdown', role: 'rendition', sha256: 'ed1086a689cf9950d91334b6c2527b8237aa89acb450d6b812994c535d73fb32', stored_in: 'store:mac14'}),
- (ni____sha_256_Al5dg3CrN_YuIp7TNUVXP_fYyL:Blob {id: 'ni:///sha-256;Al5dg3CrN_YuIp7TNUVXP-fYyLnHiPnawxOyUDoOYx0', bytes: 303, media_type: 'text/markdown', role: 'rendition', sha256: '025e5d8370ab37f62e229ed33545573fe7d8c8b9c788f9dac313b2503a0e631d', stored_in: 'store:mac14'}),
- (ni____sha_256_D0zU4xw4p0Y1ZSv5EE5gd9kS7l:Blob {id: 'ni:///sha-256;D0zU4xw4p0Y1ZSv5EE5gd9kS7lYqbmHbiZkJQa-Nzr8', bytes: 531, media_type: 'application/json', role: 'payload', sha256: '0f4cd4e31c38a74635652bf9104e6077d912ee562a6e61db89990941af8dcebf', stored_in: 'store:mac14'}),
- (ni____sha_256_Fqy5Oph8PI7g38_dmjco4tqDLt:Blob {id: 'ni:///sha-256;Fqy5Oph8PI7g38_dmjco4tqDLtAcBvC4tvOJ5KZr1Y4', bytes: 359, media_type: 'application/json', role: 'payload', sha256: '16acb93a987c3c8ee0dfcfdd9a3728e2da832ed01c06f0b8b6f389e4a66bd58e', stored_in: 'store:mac14'}),
- (ni____sha_256_Nn_rC6PTIq0zt8FOhcHK2Cr0EY:Blob {id: 'ni:///sha-256;Nn_rC6PTIq0zt8FOhcHK2Cr0EYPS0qAxJ_fCui-c2EQ', bytes: 566, media_type: 'application/json', role: 'payload', sha256: '367feb0ba3d322ad33b7c14e85c1cad82af41183d2d2a03127f7c2ba2f9cd844', stored_in: 'store:mac14'}),
- (ni____sha_256_RXtJrfkBhrXus2dsV_vtVMHe3p:Blob {id: 'ni:///sha-256;RXtJrfkBhrXus2dsV_vtVMHe3p24KzKtogbsvJiX8ew', bytes: 270, media_type: 'text/markdown', role: 'rendition', sha256: '457b49adf90186b5eeb3676c57fbed54c1dede9db82b32ada206ecbc9897f1ec', stored_in: 'store:mac14'}),
- (ni____sha_256_UaI5Qy42urSCQ8EHK47i7qYpz0:Blob {id: 'ni:///sha-256;UaI5Qy42urSCQ8EHK47i7qYpz0_zi_msSoLG76BuZAg', bytes: 301, media_type: 'text/markdown', role: 'rendition', sha256: '51a239432e36bab48243c1072b8ee2eea629cf4ff38bf9ac4a82c6efa06e6408', stored_in: 'store:mac14'}),
- (ni____sha_256_eO5LojnwsebJC_uLoH4bfZgxHg:Blob {id: 'ni:///sha-256;eO5LojnwsebJC-uLoH4bfZgxHgHRcNdmJbzTuLss7A0', bytes: 433, media_type: 'application/json', role: 'payload', sha256: '78ee4ba239f0b1e6c90beb8ba07e1b7d98311e01d170d76625bcd3b8bb2cec0d', stored_in: 'store:mac14'}),
- (ni____sha_256_ixFZxja_NHT29VwMxj9_BlwoFc:Blob {id: 'ni:///sha-256;ixFZxja_NHT29VwMxj9-BlwoFcEaCQyWAmF0TCWQYEc', bytes: 430, media_type: 'text/markdown', role: 'rendition', sha256: '8b1159c636bf3474f6f55c0cc63f7e065c2815c11a090c960261744c25906047', stored_in: 'store:mac14'}),
- (ni____sha_256_klvoPEpZ0GaBqfWdzFM9PMVv1X:Blob {id: 'ni:///sha-256;klvoPEpZ0GaBqfWdzFM9PMVv1XUKrjsHbrMmCOLXxrg', bytes: 340, media_type: 'text/markdown', role: 'rendition', sha256: '925be83c4a59d06681a9f59dcc533d3cc56fd5750aae3b076eb32608e2d7c6b8', stored_in: 'store:mac14'}),
- (ni____sha_256_pgeaxa7z5Q8OKN4UD3CTI8Nheg:Blob {id: 'ni:///sha-256;pgeaxa7z5Q8OKN4UD3CTI8NhegtRK3o_ZtMRMczlHy4', bytes: 373, media_type: 'application/json', role: 'payload', sha256: 'a6079ac5aef3e50f0e28de140f709323c3617a0b512b7a3f66d31131cce51f2e', stored_in: 'store:mac14'}),
- (ni____sha_256_qy5xAO_EFa_dbaF8VEsx1xb5HP:Blob {id: 'ni:///sha-256;qy5xAO-EFa_dbaF8VEsx1xb5HPZkiNs1cjEzXZvFlOA', bytes: 427, media_type: 'text/markdown', role: 'rendition', sha256: 'ab2e7100ef8415afdd6da17c544b31d716f91cf66488db357231335d9bc594e0', stored_in: 'store:mac14'}),
- (ni____sha_256_s66imK4czENaDISsZH4EZpyrEo:Blob {id: 'ni:///sha-256;s66imK4czENaDISsZH4EZpyrEoGqBJhXsLtF31nA3Ac', bytes: 391, media_type: 'application/json', role: 'payload', sha256: 'b3aea298ae1ccc435a0c84ac647e04669cab1281aa049857b0bb45df59c0dc07', stored_in: 'store:mac14'}),
+ (ni____sha_256_3VHLTg4u_Qv1N_4SH7NoMsJ7XM:Blob {id: 'ni:///sha-256;3VHLTg4u-Qv1N_4SH7NoMsJ7XMglt1_4vAJZL-3mTcA', bytes: 374, media_type: 'application/json', role: 'payload', sha256: 'dd51cb4e0e2ef90bf537fe121fb36832c27b5cc825b75ff8bc02592fede64dc0', stored_in: 'store:host-a'}),
+ (ni____sha_256_5SXvMXFqQRuqdlaoGepWGEIYJ2:Blob {id: 'ni:///sha-256;5SXvMXFqQRuqdlaoGepWGEIYJ2fQNANhbfk3YOCaYzY', bytes: 304, media_type: 'text/markdown', role: 'rendition', sha256: 'e525ef31716a411baa7656a819ea561842182767d03403616df93760e09a6336', stored_in: 'store:host-a'}),
+ (ni____sha_256_71XWFXxVDL1wVUnhT95qv7locn:Blob {id: 'ni:///sha-256;71XWFXxVDL1wVUnhT95qv7locnBmIsoWgw0Bf6PfKq4', bytes: 394, media_type: 'application/json', role: 'payload', sha256: 'ef55d6157c550cbd705549e14fde6abfb96872706622ca16830d017fa3df2aae', stored_in: 'store:host-a'}),
+ (ni____sha_256_7RCGponPmVDZEzS2wlJ7gjeqia:Blob {id: 'ni:///sha-256;7RCGponPmVDZEzS2wlJ7gjeqiay0UNa4EplMU11z-zI', bytes: 302, media_type: 'text/markdown', role: 'rendition', sha256: 'ed1086a689cf9950d91334b6c2527b8237aa89acb450d6b812994c535d73fb32', stored_in: 'store:host-a'}),
+ (ni____sha_256_Al5dg3CrN_YuIp7TNUVXP_fYyL:Blob {id: 'ni:///sha-256;Al5dg3CrN_YuIp7TNUVXP-fYyLnHiPnawxOyUDoOYx0', bytes: 303, media_type: 'text/markdown', role: 'rendition', sha256: '025e5d8370ab37f62e229ed33545573fe7d8c8b9c788f9dac313b2503a0e631d', stored_in: 'store:host-a'}),
+ (ni____sha_256_D0zU4xw4p0Y1ZSv5EE5gd9kS7l:Blob {id: 'ni:///sha-256;D0zU4xw4p0Y1ZSv5EE5gd9kS7lYqbmHbiZkJQa-Nzr8', bytes: 531, media_type: 'application/json', role: 'payload', sha256: '0f4cd4e31c38a74635652bf9104e6077d912ee562a6e61db89990941af8dcebf', stored_in: 'store:host-a'}),
+ (ni____sha_256_Fqy5Oph8PI7g38_dmjco4tqDLt:Blob {id: 'ni:///sha-256;Fqy5Oph8PI7g38_dmjco4tqDLtAcBvC4tvOJ5KZr1Y4', bytes: 359, media_type: 'application/json', role: 'payload', sha256: '16acb93a987c3c8ee0dfcfdd9a3728e2da832ed01c06f0b8b6f389e4a66bd58e', stored_in: 'store:host-a'}),
+ (ni____sha_256_Nn_rC6PTIq0zt8FOhcHK2Cr0EY:Blob {id: 'ni:///sha-256;Nn_rC6PTIq0zt8FOhcHK2Cr0EYPS0qAxJ_fCui-c2EQ', bytes: 566, media_type: 'application/json', role: 'payload', sha256: '367feb0ba3d322ad33b7c14e85c1cad82af41183d2d2a03127f7c2ba2f9cd844', stored_in: 'store:host-a'}),
+ (ni____sha_256_RXtJrfkBhrXus2dsV_vtVMHe3p:Blob {id: 'ni:///sha-256;RXtJrfkBhrXus2dsV_vtVMHe3p24KzKtogbsvJiX8ew', bytes: 270, media_type: 'text/markdown', role: 'rendition', sha256: '457b49adf90186b5eeb3676c57fbed54c1dede9db82b32ada206ecbc9897f1ec', stored_in: 'store:host-a'}),
+ (ni____sha_256_UaI5Qy42urSCQ8EHK47i7qYpz0:Blob {id: 'ni:///sha-256;UaI5Qy42urSCQ8EHK47i7qYpz0_zi_msSoLG76BuZAg', bytes: 301, media_type: 'text/markdown', role: 'rendition', sha256: '51a239432e36bab48243c1072b8ee2eea629cf4ff38bf9ac4a82c6efa06e6408', stored_in: 'store:host-a'}),
+ (ni____sha_256_eO5LojnwsebJC_uLoH4bfZgxHg:Blob {id: 'ni:///sha-256;eO5LojnwsebJC-uLoH4bfZgxHgHRcNdmJbzTuLss7A0', bytes: 433, media_type: 'application/json', role: 'payload', sha256: '78ee4ba239f0b1e6c90beb8ba07e1b7d98311e01d170d76625bcd3b8bb2cec0d', stored_in: 'store:host-a'}),
+ (ni____sha_256_ixFZxja_NHT29VwMxj9_BlwoFc:Blob {id: 'ni:///sha-256;ixFZxja_NHT29VwMxj9-BlwoFcEaCQyWAmF0TCWQYEc', bytes: 430, media_type: 'text/markdown', role: 'rendition', sha256: '8b1159c636bf3474f6f55c0cc63f7e065c2815c11a090c960261744c25906047', stored_in: 'store:host-a'}),
+ (ni____sha_256_klvoPEpZ0GaBqfWdzFM9PMVv1X:Blob {id: 'ni:///sha-256;klvoPEpZ0GaBqfWdzFM9PMVv1XUKrjsHbrMmCOLXxrg', bytes: 340, media_type: 'text/markdown', role: 'rendition', sha256: '925be83c4a59d06681a9f59dcc533d3cc56fd5750aae3b076eb32608e2d7c6b8', stored_in: 'store:host-a'}),
+ (ni____sha_256_pgeaxa7z5Q8OKN4UD3CTI8Nheg:Blob {id: 'ni:///sha-256;pgeaxa7z5Q8OKN4UD3CTI8NhegtRK3o_ZtMRMczlHy4', bytes: 373, media_type: 'application/json', role: 'payload', sha256: 'a6079ac5aef3e50f0e28de140f709323c3617a0b512b7a3f66d31131cce51f2e', stored_in: 'store:host-a'}),
+ (ni____sha_256_qy5xAO_EFa_dbaF8VEsx1xb5HP:Blob {id: 'ni:///sha-256;qy5xAO-EFa_dbaF8VEsx1xb5HPZkiNs1cjEzXZvFlOA', bytes: 427, media_type: 'text/markdown', role: 'rendition', sha256: 'ab2e7100ef8415afdd6da17c544b31d716f91cf66488db357231335d9bc594e0', stored_in: 'store:host-a'}),
+ (ni____sha_256_s66imK4czENaDISsZH4EZpyrEo:Blob {id: 'ni:///sha-256;s66imK4czENaDISsZH4EZpyrEoGqBJhXsLtF31nA3Ac', bytes: 391, media_type: 'application/json', role: 'payload', sha256: 'b3aea298ae1ccc435a0c84ac647e04669cab1281aa049857b0bb45df59c0dc07', stored_in: 'store:host-a'}),
 // ── Delivery ──
  (D1:Event:Delivery {id: 'D1', at: DATETIME '2026-10-01T09:05:00+10:00', channel: 'email', message_id: '<stmt-loan-L1-2026-09.D1@lending-demo.example.com>', statement: 'stmt:loan:L1/2026-09', status: 'sent'}),
  (D2:Event:Delivery {id: 'D2', at: DATETIME '2026-10-01T09:05:00+10:00', channel: 'email', message_id: '<stmt-loan-L2-2026-09.D2@lending-demo.example.com>', statement: 'stmt:loan:L2/2026-09', status: 'sent'}),
@@ -1111,10 +1111,10 @@ INSERT
 ## Built — decisions
 
 ```gql
-// graph: decisions · 26 nodes, 34 edges · BUILT — written by engine:mac14@0.3 on 2026-10-04; regenerate, never hand-edit
+// graph: decisions · 26 nodes, 34 edges · BUILT — written by engine:host-a@0.3 on 2026-10-04; regenerate, never hand-edit
 INSERT
 // ── GraphMeta ──
- (meta_decisions:Meta:GraphMeta {id: 'meta:decisions', as_of: DATE '2026-10-04', graph: 'decisions', owner_engine: 'engine:mac14', schema: 'schema:decisions@4', written_by: 'engine:mac14@0.3'}),
+ (meta_decisions:Meta:GraphMeta {id: 'meta:decisions', as_of: DATE '2026-10-04', graph: 'decisions', owner_engine: 'engine:host-a', schema: 'schema:decisions@4', written_by: 'engine:host-a@0.3'}),
 // ── ElementType ──
  (meta_decisions_ABOUT:Meta:ElementType {id: 'meta:decisions:ABOUT', kind: 'edge', name: 'ABOUT', origin: 'source', reading: 'is about', reverse_name: 'decided in'}),
  (meta_decisions_CONSIDERED:Meta:ElementType {id: 'meta:decisions:CONSIDERED', kind: 'edge', name: 'CONSIDERED', origin: 'source', reading: 'considered', reverse_name: 'considered in'}),

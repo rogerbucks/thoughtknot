@@ -327,7 +327,7 @@ def write_report(results):
 uuid: "{REPORT_UUID}"
 created: 2026-10-06T15:52
 modified: {now}
-modified_by: "script/graph_spec_trace.py@mac14"
+modified_by: "script/graph_spec_trace.py@host-a"
 status: active
 classification: Public
 regenerable: true

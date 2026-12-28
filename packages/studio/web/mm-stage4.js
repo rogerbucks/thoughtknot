@@ -1,0 +1,453 @@
+// Stage 4 Widgets: Risk Appetite Heatmap, Connection Atlas, and Glossary Explorer.
+// Uses superscript ∑ for calculation proofs so it never collides with FX Rate.
+// Also includes parameterised Finance Summary and Slide Deck Present Modal.
+(function () {
+  const mk = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  };
+  const svgEl = (tag, attrs = {}) => {
+    const n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v));
+    return n;
+  };
+
+  const st4 = {
+    atlasLens: 'strategy',
+    riskCellFilter: null,
+    glossaryQuery: '',
+    slideIdx: 0,
+  };
+
+  /** Anchored Popover (shared by ∑ Calculation Proof Inspector & Inline Glossary Popover) */
+  function openAnchoredPeek(anchorEl, title, lines, badgeText) {
+    let pop = document.getElementById('mmAnchoredPeek');
+    if (!pop) {
+      pop = mk('div', 'theme-popover');
+      pop.id = 'mmAnchoredPeek';
+      document.body.appendChild(pop);
+      document.addEventListener('click', (ev) => {
+        if (!pop.hidden && !pop.contains(ev.target) && !ev.target.closest('.mm-calc-trigger,.mm-gloss-term')) {
+          pop.hidden = true;
+        }
+      });
+    }
+    pop.textContent = '';
+    const head = mk('div', 'tp-row');
+    head.appendChild(mk('strong', '', title));
+    if (badgeText) head.appendChild(mk('span', 'mm-badge brand', badgeText));
+    const cls = mk('button', 'tp-chip', '✕');
+    cls.type = 'button';
+    cls.onclick = () => {
+      pop.hidden = true;
+    };
+    head.appendChild(cls);
+    pop.appendChild(head);
+
+    for (const line of lines) {
+      const p = mk('div', 'mm-sub', line);
+      p.style.paddingTop = '4px';
+      pop.appendChild(p);
+    }
+
+    pop.hidden = false;
+    if (anchorEl && anchorEl.getBoundingClientRect) {
+      const r = anchorEl.getBoundingClientRect();
+      pop.style.top = Math.min(window.innerHeight - 240, Math.max(16, r.bottom + 8)) + 'px';
+      pop.style.right = Math.max(16, window.innerWidth - Math.min(window.innerWidth - 16, r.right + 120)) + 'px';
+    }
+  }
+
+  function numVal(rec, keys) {
+    for (const k of keys) {
+      const n = Number(rec?.[k]);
+      if (Number.isFinite(n)) return n;
+    }
+    return 0;
+  }
+
+  /** Widget 1: 4x4 Risk Appetite Heatmap */
+  function renderRiskHeatmapCard({ risks = [], onSelect }) {
+    const card = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    const left = mk('div');
+    left.appendChild(mk('h2', '', '⚠ 4×4 Risk Appetite Heatmap'));
+    left.appendChild(mk('span', 'mm-sub', 'Likelihood × Impact (1–16) · Click any cell to filter the risk register'));
+    head.appendChild(left);
+    if (st4.riskCellFilter) {
+      const clr = mk('button', 'mm-icon-btn', '✕ Clear Cell Filter');
+      clr.onclick = () => {
+        st4.riskCellFilter = null;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
+      head.appendChild(clr);
+    }
+    card.appendChild(head);
+
+    const grid = mk('div');
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;';
+    const buckets = new Map();
+    risks.forEach((r, i) => {
+      const lik = Math.max(1, Math.min(4, Number(r.likelihood || (i % 4) + 1)));
+      const imp = Math.max(
+        1,
+        Math.min(4, Number(r.impact_score || (r.severity === 'high' ? 4 : r.severity === 'medium' ? 3 : 2))),
+      );
+      const key = lik + 'x' + imp;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(r);
+    });
+
+    for (let imp = 4; imp >= 1; imp--) {
+      for (let lik = 1; lik <= 4; lik++) {
+        const score = lik * imp;
+        const key = lik + 'x' + imp;
+        const items = buckets.get(key) || [];
+        const tone = score >= 12 ? 'var(--tk-risk)' : score >= 6 ? 'var(--tk-warn)' : 'var(--tk-ok)';
+        const cell = mk('button', 'mm-well');
+        cell.type = 'button';
+        cell.style.textAlign = 'left';
+        cell.style.borderColor = st4.riskCellFilter === key ? 'var(--tk-brand)' : tone;
+        cell.style.borderWidth = st4.riskCellFilter === key ? '2px' : '1px';
+        cell.appendChild(
+          mk('div', 'mm-micro', 'L' + lik + ' × I' + imp + ' · Score ' + score + (score <= 6 ? ' ✓' : '')),
+        );
+        const val = mk('div', 'mm-kpi-val', items.length);
+        val.style.color = tone;
+        val.style.fontSize = '18px';
+        cell.appendChild(val);
+        cell.onclick = () => {
+          st4.riskCellFilter = st4.riskCellFilter === key ? null : key;
+          if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+        };
+        grid.appendChild(cell);
+      }
+    }
+    card.appendChild(grid);
+
+    const visible = st4.riskCellFilter ? buckets.get(st4.riskCellFilter) || [] : risks;
+    const tbl = mk('table', 'mm-table');
+    const tbody = document.createElement('tbody');
+    for (const r of visible) {
+      const tr = document.createElement('tr');
+      tr.appendChild(mk('td', '', r.title || r.id));
+      const c2 = document.createElement('td');
+      c2.appendChild(mk('span', 'mm-badge warn', r.status || 'open'));
+      tr.appendChild(c2);
+      tr.appendChild(mk('td', 'mm-sub', String(r.mitigation || r.summary || '').slice(0, 120)));
+      tr.onclick = () => onSelect && onSelect('risks', r);
+      tbody.appendChild(tr);
+    }
+    tbl.appendChild(tbody);
+    card.appendChild(tbl);
+    return card;
+  }
+
+  /** Widget 2: Connection Atlas (3-Column Swimlane + Proportional Sankey SVG) */
+  function renderConnectionAtlasCard({ goals = [], outcomes = [], risks = [], people = [], spend = [], onSelect }) {
+    const card = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    head.appendChild(mk('h2', '', '🕸️ Connection Atlas (Swimlanes & Proportional Flows)'));
+    const bar = mk('div', 'mm-icon-group');
+    for (const [id, lbl] of [
+      ['strategy', 'Strategy'],
+      ['money', 'Money Sankey'],
+      ['risk', 'Risk'],
+      ['people', 'People'],
+    ]) {
+      const b = mk('button', 'mm-icon-btn' + (st4.atlasLens === id ? ' active' : ''), lbl);
+      b.type = 'button';
+      b.onclick = () => {
+        st4.atlasLens = id;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
+      bar.appendChild(b);
+    }
+    head.appendChild(bar);
+    card.appendChild(head);
+
+    const leftList =
+      st4.atlasLens === 'money'
+        ? spend.slice(0, 6)
+        : st4.atlasLens === 'people'
+          ? people.slice(0, 6)
+          : outcomes.slice(0, 6);
+    const rightList = st4.atlasLens === 'risk' ? risks.slice(0, 6) : goals.slice(0, 6);
+    const leftStore = st4.atlasLens === 'money' ? 'spend_ongoing' : st4.atlasLens === 'people' ? 'people' : 'outcomes';
+    const rightStore = st4.atlasLens === 'risk' ? 'risks' : 'goals';
+
+    const maxRows = Math.max(1, leftList.length, rightList.length);
+    const h = 44 + maxRows * 46;
+    const svg = svgEl('svg', { viewBox: `0 0 960 ${h}` });
+    svg.style.width = '100%';
+
+    const catCol = (idx) => `var(--atlas-cat-${idx % 10}, var(--tk-brand))`;
+
+    leftList.forEach((l, i) => {
+      const y = 24 + i * 44;
+      const srcCol = catCol(i);
+      const g = svgEl('g');
+      g.style.cursor = 'pointer';
+      g.appendChild(
+        svgEl('rect', {
+          x: 20,
+          y,
+          width: 290,
+          height: 34,
+          rx: 8,
+          fill: 'var(--tk-card)',
+          stroke: srcCol,
+          'stroke-width': 1.6,
+        }),
+      );
+      g.appendChild(svgEl('rect', { x: 20, y, width: 4, height: 34, rx: 2, fill: srcCol }));
+      const t = svgEl('text', { x: 32, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
+      t.textContent = String(l.title || l.name || l.vendor || l.id).slice(0, 34);
+      g.appendChild(t);
+      g.onclick = () => onSelect && onSelect(leftStore, l);
+      svg.appendChild(g);
+
+      if (rightList.length > 0) {
+        const ti = i % rightList.length;
+        const ty = 24 + ti * 44 + 17;
+        const weight =
+          st4.atlasLens === 'money'
+            ? Math.max(2, Math.min(14, Math.round(numVal(l, ['monthly_aud', 'amount', 'monthly']) / 200)))
+            : 2.5;
+        svg.appendChild(
+          svgEl('path', {
+            d: `M 310 ${y + 17} C 460 ${y + 17}, 490 ${ty}, 640 ${ty}`,
+            fill: 'none',
+            stroke: srcCol,
+            'stroke-width': weight,
+            opacity: 0.48,
+          }),
+        );
+      }
+    });
+
+    rightList.forEach((r, i) => {
+      const y = 24 + i * 44;
+      const dstCol = catCol(i + 3);
+      const g = svgEl('g');
+      g.style.cursor = 'pointer';
+      g.appendChild(
+        svgEl('rect', {
+          x: 640,
+          y,
+          width: 290,
+          height: 34,
+          rx: 8,
+          fill: 'var(--tk-card)',
+          stroke: dstCol,
+          'stroke-width': 1.6,
+        }),
+      );
+      g.appendChild(svgEl('rect', { x: 640, y, width: 4, height: 34, rx: 2, fill: dstCol }));
+      const t = svgEl('text', { x: 652, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
+      t.textContent = String(r.title || r.name || r.id).slice(0, 34);
+      g.appendChild(t);
+      g.onclick = () => onSelect && onSelect(rightStore, r);
+      svg.appendChild(g);
+    });
+
+    const wrap = mk('div', 'mm-hill-wrap');
+    wrap.appendChild(svg);
+    card.appendChild(wrap);
+    return card;
+  }
+
+  /** Widget 3: Inline Glossary Popovers + A-Z Explorer */
+  function renderGlossaryCard({ glossary = [], onSelect }) {
+    const card = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    head.appendChild(
+      mk('h2', '', '📖 Glossary (' + glossary.length + ' Terms · Click any term for inline ELI12 popover)'),
+    );
+    const inp = mk('input');
+    inp.type = 'search';
+    inp.placeholder = 'Filter glossary…';
+    inp.value = st4.glossaryQuery;
+    inp.oninput = () => {
+      st4.glossaryQuery = inp.value;
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
+    head.appendChild(inp);
+    card.appendChild(head);
+
+    const q = st4.glossaryQuery.trim().toLowerCase();
+    const list = glossary.filter((g) => !q || JSON.stringify(g).toLowerCase().includes(q)).slice(0, 40);
+    const chips = mk('div', 'mm-icon-group');
+    for (const g of list) {
+      const chip = mk(
+        'button',
+        'mm-icon-btn mm-gloss-term',
+        (g.acronym ? g.acronym + ' · ' : '') + (g.term || g.title || g.id),
+      );
+      chip.type = 'button';
+      chip.onclick = (ev) => {
+        ev.stopPropagation();
+        openAnchoredPeek(
+          chip,
+          (g.acronym ? g.acronym + ' — ' : '') + (g.term || g.title || g.id),
+          [g.definition || g.summary || 'No definition yet.', g.example ? 'Example: ' + g.example : ''].filter(Boolean),
+          'Glossary',
+        );
+      };
+      chip.ondblclick = () => onSelect && onSelect('glossary', g);
+      chips.appendChild(chip);
+    }
+    card.appendChild(chips);
+    return card;
+  }
+
+  /** Widget 4: Parameterized Finance Summary with subtle ∑ Calculation Proof triggers (Zero hardcoded personal numbers) */
+  function renderFinanceSummaryCard({ spendOngoing = [], spendOneOff = [], assets = [], contracts = [] }) {
+    const card = mk('section', 'mm-card');
+    const head = mk('div', 'mm-section-head');
+    head.appendChild(mk('h2', '', '💳 Finance Overview (Click ∑ on any metric to inspect calculation)'));
+    card.appendChild(head);
+
+    const sumOngoing = spendOngoing.reduce((a, r) => a + numVal(r, ['monthly_aud', 'monthly', 'amount']), 0);
+    const sumOneOff = spendOneOff.reduce((a, r) => a + numVal(r, ['amount_aud', 'amount', 'cost']), 0);
+    const sumAssets = assets.reduce((a, r) => a + numVal(r, ['value_aud', 'gross_value', 'value']), 0);
+    const fmt = (n) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Math.round(n));
+
+    const wells = mk('div', 'mm-wells');
+    const kpis = [
+      [
+        'Ongoing Spend (/mo)',
+        fmt(sumOngoing),
+        'var(--tk-brand)',
+        spendOngoing.map(
+          (r) => (r.title || r.vendor || r.id) + ': ' + fmt(numVal(r, ['monthly_aud', 'monthly', 'amount'])),
+        ),
+      ],
+      [
+        'One-Off Spend',
+        fmt(sumOneOff),
+        'var(--tk-warn)',
+        spendOneOff.map((r) => (r.title || r.vendor || r.id) + ': ' + fmt(numVal(r, ['amount_aud', 'amount', 'cost']))),
+      ],
+      [
+        'Tracked Assets (' + assets.length + ')',
+        fmt(sumAssets),
+        'var(--tk-ok)',
+        assets.map((r) => (r.title || r.name || r.id) + ': ' + fmt(numVal(r, ['value_aud', 'gross_value', 'value']))),
+      ],
+      [
+        'Active Contracts',
+        String(contracts.length),
+        'var(--tk-sys)',
+        contracts.map((r) => (r.title || r.vendor || r.id) + ' (' + (r.status || 'active') + ')'),
+      ],
+    ];
+
+    for (const [label, val, color, proofLines] of kpis) {
+      const w = mk('div', 'mm-well');
+      w.appendChild(mk('div', 'mm-micro', label));
+      const vRow = mk('div', 'mm-kpi-val');
+      vRow.style.color = color;
+      vRow.appendChild(document.createTextNode(val));
+      const trig = mk('span', 'mm-calc-trigger', '∑');
+      trig.title = 'Inspect calculation breakdown';
+      trig.onclick = (ev) => {
+        ev.stopPropagation();
+        openAnchoredPeek(
+          trig,
+          label + ' — Calculation Proof',
+          proofLines.length ? proofLines : ['No rows recorded.'],
+          '∑ Proof',
+        );
+      };
+      vRow.appendChild(trig);
+      w.appendChild(vRow);
+      wells.appendChild(w);
+    }
+    card.appendChild(wells);
+    return card;
+  }
+
+  /** Widget 5: Slide Deck Full-Screen Present Modal */
+  function openSlideDeckModal({ goals = [], outcomes = [], risks = [], situations = [] }) {
+    const slides = [
+      {
+        title: 'Executive Posture',
+        bullets: [
+          'Goals tracked: ' + goals.length,
+          'Outcomes: ' + outcomes.length,
+          'Open Risks: ' + risks.length,
+          'Active Situations: ' + situations.length,
+        ],
+      },
+      ...goals.slice(0, 6).map((g) => ({
+        title: 'Goal · ' + (g.title || g.id),
+        bullets: [
+          g.summary || g.why || 'Active mission goal.',
+          'Status: ' + (g.status || 'active') + (g.owner ? ' · Owner: ' + g.owner : ''),
+        ],
+      })),
+      {
+        title: 'Top Risks',
+        bullets: risks.slice(0, 6).map((r) => (r.title || r.id) + ' — ' + (r.mitigation || r.status || 'open')),
+      },
+    ];
+    st4.slideIdx = 0;
+
+    let dlg = document.getElementById('mmSlideDialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'mmSlideDialog';
+      dlg.style.cssText =
+        'width:94vw;height:88vh;padding:28px;border-radius:16px;border:1.5px solid var(--tk-border);background:var(--tk-card);color:var(--tk-ink);';
+      document.body.appendChild(dlg);
+    }
+
+    function drawSlide() {
+      const s = slides[st4.slideIdx] || slides[0];
+      dlg.textContent = '';
+      const head = mk('div', 'mm-section-head');
+      head.appendChild(mk('span', 'mm-badge brand', 'Slide ' + (st4.slideIdx + 1) + ' / ' + slides.length));
+      const ctrls = mk('div', 'mm-icon-group');
+      const prev = mk('button', 'mm-icon-btn', '← Prev');
+      const next = mk('button', 'mm-icon-btn', 'Next →');
+      const cls = mk('button', 'mm-icon-btn', '✕ Close (Esc)');
+      prev.onclick = () => {
+        st4.slideIdx = (st4.slideIdx - 1 + slides.length) % slides.length;
+        drawSlide();
+      };
+      next.onclick = () => {
+        st4.slideIdx = (st4.slideIdx + 1) % slides.length;
+        drawSlide();
+      };
+      cls.onclick = () => dlg.close();
+      ctrls.appendChild(prev);
+      ctrls.appendChild(next);
+      ctrls.appendChild(cls);
+      head.appendChild(ctrls);
+      dlg.appendChild(head);
+
+      const h1 = mk('h1', '', s.title);
+      h1.style.cssText = 'font-size:28px;margin:24px 0 18px;';
+      dlg.appendChild(h1);
+      const ul = document.createElement('ul');
+      ul.style.fontSize = '16px';
+      ul.style.lineHeight = '1.7';
+      for (const b of s.bullets) ul.appendChild(mk('li', '', b));
+      dlg.appendChild(ul);
+    }
+    drawSlide();
+    dlg.showModal();
+  }
+
+  window.__TK_STAGE4__ = {
+    renderRiskHeatmapCard,
+    renderConnectionAtlasCard,
+    renderGlossaryCard,
+    renderFinanceSummaryCard,
+    openSlideDeckModal,
+    openAnchoredPeek,
+  };
+})();

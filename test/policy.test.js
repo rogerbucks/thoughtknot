@@ -31,6 +31,9 @@ const RUNTIME_ALLOWED = new Set();
 // the research app's PDF loader fetches its own pdf/ folder; a note's PDF view reads back only the copy it stored (86b)
 const PDF_READS = ['packages/research/src/js/34c-pdf.js', 'packages/research/src/js/89zzv-note-pdf.js'];
 const NETWORK_ALLOWED = PDF_READS;
+// Node 24 local host/server packages (loopback HTTP + stdio MCP, never bundled into browser/Obsidian plugins).
+const NODE_HOST_PREFIXES = ['packages/studio/'];
+const isNodeHost = (f) => NODE_HOST_PREFIXES.some((prefix) => f.startsWith(prefix));
 const TEST_FRAMEWORKS = ['jest', 'mocha', 'vitest', 'ava', 'tap', 'jasmine', 'uvu', 'chai'];
 
 const allDeps = (pkg) => ({
@@ -459,7 +462,9 @@ describe('the shipped source', () => {
   });
 
   test('no source makes a network request, except the research app’s PDF loader reading its own files', () => {
-    const offenders = sourceFiles().filter((f) => !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)));
+    const offenders = sourceFiles().filter(
+      (f) => !isNodeHost(f) && !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)),
+    );
     assert.deepEqual(offenders, []);
   });
 
@@ -471,7 +476,9 @@ describe('the shipped source', () => {
   });
 
   test('no source imports Node or Electron built-ins', () => {
-    const offenders = sourceFiles().flatMap((f) => forbiddenImports(read(f)).map((m) => `${f}: ${m}`));
+    const offenders = sourceFiles()
+      .filter((f) => !isNodeHost(f))
+      .flatMap((f) => forbiddenImports(read(f)).map((m) => `${f}: ${m}`));
     assert.deepEqual(offenders, []);
   });
 

@@ -86,6 +86,7 @@ to a commit or a pull request.
 - [packages/core/GUIDE.md](../../packages/core/GUIDE.md) — the host-free core: reading, drawing, edits.
 - [packages/graph-spec/GUIDE.md](../../packages/graph-spec/GUIDE.md) — the graph format library in plain JavaScript.
 - [packages/research/GUIDE.md](../../packages/research/GUIDE.md) — the research app, a single-file Claude artifact.
+- [packages/studio/GUIDE.md](../../packages/studio/GUIDE.md) — ThoughtKnot Studio visual whiteboard, encrypted vault, and MCP App.
 - [python/graph_spec/GUIDE.md](../../python/graph_spec/GUIDE.md) — the Python library.
 - Tests mirror the code: `src/zoom.ts` is tested in `test/zoom.test.js`. Tests that span modules sit in the root `test/`
   and are listed in [docs/tests-that-span-modules.md](tests-that-span-modules.md).
