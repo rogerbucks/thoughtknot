@@ -478,3 +478,44 @@ test('Dependency Graph renders left-to-right layered DAG, edges behind nodes, an
   assert.equal(nodes3.length, 3, 'goal without id + prerequisite + dependency node all render');
   assert.equal(edges3.length, 2, 'needs and unlocks edges materialize from derived.lenses.dependencies');
 });
+
+test('Kanban Board Map supports pivoting columns by curated and auto-detected record fields', () => {
+  const src = fs.readFileSync(new URL('../web/mm-kanban-board.js', import.meta.url), 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(src, sandbox);
+  const { CURATED_GROUP_FIELDS, detectKanbanFields, buildKanbanColumns } = sandbox.window.__TK_KANBAN_BOARD__;
+
+  assert.deepEqual(
+    Array.from(CURATED_GROUP_FIELDS, (f) => f.id),
+    ['status', 'owner', 'priority', 'horizon', 'trust_status', 'store'],
+  );
+
+  const sampleCards = [
+    { store: 'goals', lane: 'in_progress', owner: 'Alex', rec: { id: 'g1', priority: 'high', horizon: 'Q1', trust_status: 'official', pillar: 'Platform' } },
+    { store: 'now', lane: 'ready', owner: 'Sam', rec: { id: 'n1', priority: 'low', trust_status: 'not checked', pillar: 'Growth', url: 'https://example.com' } },
+  ];
+
+  // Auto-detects categorical custom fields ('pillar') while ignoring internal/URL/curated keys
+  const detected = detectKanbanFields(sampleCards);
+  assert.deepEqual(Array.from(detected, (d) => d.id), ['pillar']);
+
+  // Priority pivot
+  const byPrio = buildKanbanColumns(sampleCards, 'priority');
+  assert.equal(byPrio.columns.find((c) => c.id === 'high').cards.length, 1);
+  assert.equal(byPrio.columns.find((c) => c.id === 'low').cards.length, 1);
+
+  // Trust Status pivot keeps 'official' read-only (human-only confirm gate)
+  const byTrust = buildKanbanColumns(sampleCards, 'trust_status');
+  assert.equal(byTrust.columns.find((c) => c.id === 'official').readOnly, true);
+  assert.equal(byTrust.columns.find((c) => c.id === 'not checked').readOnly, false);
+
+  // Store pivot is read-only
+  const byStore = buildKanbanColumns(sampleCards, 'store');
+  assert.equal(byStore.columns.every((c) => c.readOnly), true);
+
+  // Auto-detected custom field ('pillar') pivot generates mutable patches
+  const byPillar = buildKanbanColumns(sampleCards, 'pillar');
+  const growthCol = byPillar.columns.find((c) => c.id === 'Growth');
+  assert.equal(growthCol.cards.length, 1);
+  assert.equal(growthCol.patch.pillar, 'Growth');
+});
