@@ -913,33 +913,29 @@
               outcomes: getStoreList('outcomes'),
               relations: state.relations,
               onSelect: (s, r) => openDrawer(s, r),
-              onMoveStatus: (store, rec, nextStatus, laneId) => {
-                const next = Object.assign({}, rec, {
-                  status: nextStatus,
-                  kanban_lane: laneId,
-                  rev: (rec.rev || 0) + 1,
-                });
+              onMoveField: (store, rec, patch, targetLabel) => {
+                const next = Object.assign({}, rec, patch, { rev: (rec.rev || 0) + 1 });
                 callTool('studio_app_save', { collection: store, record: next })
                   .then((res) => {
                     applySnapshot(res.structuredContent);
-                    setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + nextStatus + '.');
+                    setStatus('Moved ' + (rec.title || rec.name || rec.id) + ' → ' + targetLabel + '.');
                   });
               },
-              onAddCard: (title, saveStatus, laneId) => {
+              onAddCard: (title, patch, targetLabel) => {
+                const base = {
+                  id: uid('now'),
+                  topic: state.activeTopic,
+                  title,
+                  status: 'open',
+                  trust_status: 'not checked',
+                  rev: 1,
+                };
                 callTool('studio_app_save', {
                   collection: 'now',
-                  record: {
-                    id: uid('now'),
-                    topic: state.activeTopic,
-                    title,
-                    status: saveStatus,
-                    kanban_lane: laneId,
-                    trust_status: 'not checked',
-                    rev: 1,
-                  },
+                  record: Object.assign(base, patch && typeof patch === 'object' ? patch : {}),
                 }).then((res) => {
                   applySnapshot(res.structuredContent);
-                  setStatus('Added "' + title + '" to ' + laneId + '.');
+                  setStatus('Added "' + title + '" to ' + targetLabel + '.');
                 });
               },
             }));
