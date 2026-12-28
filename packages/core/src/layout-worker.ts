@@ -179,6 +179,8 @@ export class LayoutRunner {
     return this.onPage ? (this.o.pageLimits?.() ?? PAGE_LIMITS) : (this.o.limits?.() ?? LAYOUT_LIMITS);
   }
 
+  private closed = false;
+
   /**
    * The drawing, laid out and themed; or why it is not drawn; or null when it is no longer wanted. It is no longer
    * wanted when the runner closed, or a newer drawing for the same `owner` superseded it before its layout started.
@@ -187,10 +189,11 @@ export class LayoutRunner {
    * plug-in runs. Its spots go to the worker with it (layouts/offered.ts, layout_plugins).
    */
   draw(drawing: GraphDrawing, owner?: object, theme?: ExportTheme): Promise<Drawn | Refusal | null> {
+    if (this.closed) return Promise.resolve(null);
     if (owner) this.placing.set(owner, drawing);
     if (needsPlacing(drawing))
       return placedFor(drawing).then((placed) =>
-        owner && this.placing.get(owner) !== drawing ? null : this.draw(placed, owner, theme),
+        this.closed || (owner && this.placing.get(owner) !== drawing) ? null : this.draw(placed, owner, theme),
       );
     if (owner)
       for (const old of this.queue.filter((j) => j.owner === owner)) {
@@ -211,6 +214,7 @@ export class LayoutRunner {
 
   /** Stops the worker, and answers every layout waiting on it with null: no longer wanted. */
   close(): void {
+    this.closed = true;
     for (const job of this.queue.splice(0)) job.done(null);
     const busy = this.busy;
     this.busy = null;

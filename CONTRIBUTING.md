@@ -114,9 +114,8 @@ CI. A change that breaks one fails before it is merged.
   - `npm run test:ai:py` does the same for the Python library.
 - **The cheap checks are for working.** `npm test` and the gate above still run in full before every merge, and in CI.
   `AGENTS.md` is the short guide for AI sessions, and `.ignore` keeps generated and bulky files out of code searches.
-- **A large or risky change goes through a pull request**, and is merged only once CI passes on it. That means one that
-  touches many files, changes a library both languages share, or changes the build, CI or dependencies. The biggest are
-  reviewed before merging. A small, contained change may be committed straight to `main` once the gate passes.
+- **Every change goes through a pull request**, and is merged only once CI passes on it. No one pushes straight to
+  `main`. The biggest changes are reviewed before merging.
 - **UK spelling** in code, comments, messages and the interface.
 - **Plain language for every reader, ADHD readers included** (Roger, 18 Oct 2026). This covers every document and code
   comment. Keep sentences to 25 words and paragraphs to 80. Put a heading at least every 400 words. Lead with the point,

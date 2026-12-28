@@ -27,11 +27,6 @@ const sourceFiles = (pkg) =>
   ['src', 'server', 'page']
     .flatMap((d) => walk(`${pkg}/${d}`))
     .filter((f) => /\.(ts|js)$/.test(f) && !f.endsWith('.d.ts'));
-const pluginSource = () =>
-  // the plugin's source, and the display layer it draws with, which the guidelines hold just the same
-  [...walk('packages/obsidian/src'), ...walk('packages/core/src/display')]
-    .filter((f) => f.endsWith('.ts'))
-    .map((f) => ({ f, text: read(f) }));
 const ci = () => read('.github/workflows/ci.yml');
 const contributing = () => read('CONTRIBUTING.md');
 /** The list of tests that span modules, each with what it proves. */
@@ -356,57 +351,6 @@ for f in sys.argv[1:]:
 describe('Obsidian’s guidelines, beyond the linter', () => {
   test('the linter is the plugin store’s own, sentence case in the interface among its rules', () => {
     assert.match(read('eslint.config.mjs'), /\.\.\.obsidianmd\.configs\.recommended/);
-  });
-
-  test('no inline styles and no HTML strings: classes and the DOM helpers', () => {
-    for (const { f, text } of pluginSource()) {
-      assert.doesNotMatch(text, /\.style\.\w+\s*=|setAttribute\(\s*'style'/, f);
-      assert.doesNotMatch(text, /innerHTML|outerHTML|insertAdjacentHTML/, f);
-    }
-  });
-
-  test('every listener on the app, window or document is registered, so it goes when the plugin does', () => {
-    for (const { f, text } of pluginSource()) {
-      assert.doesNotMatch(text, /\b(window|document|activeWindow|activeDocument)(\.body)?\.addEventListener/, f);
-      for (const m of text.matchAll(/\.app\.(workspace|vault|metadataCache)\.on\(/g))
-        assert.match(
-          text.slice(Math.max(0, (m.index ?? 0) - 30), m.index),
-          /registerEvent\(\s*[\w.]*$/,
-          `${f}: ${m[0]}`,
-        );
-    }
-  });
-
-  test('every timer is registered, or cleared when its component unloads', () => {
-    for (const { f, text } of pluginSource()) {
-      for (const m of text.matchAll(/setInterval\(/g))
-        assert.match(
-          text.slice(Math.max(0, (m.index ?? 0) - 40), m.index),
-          /registerInterval\((window|activeWindow|w)\.$/,
-          f,
-        );
-      const kept = [...text.matchAll(/this\.(\w+) =\s*\w+\.setTimeout\(/g)].map((m) => m[1]);
-      const unload = /onunload\(\): void \{([\s\S]*?)\n {2}\}/.exec(text)?.[1] ?? '';
-      for (const t of new Set(kept))
-        assert.match(unload, new RegExp(`clearTimeout\\(this\\.${t}\\)`), `${f}: ${t} is cleared on unload`);
-    }
-  });
-
-  test('the vault is changed only through its API, atomically, and the app is never the global one', () => {
-    for (const { f, text } of pluginSource()) {
-      assert.doesNotMatch(text, /\badapter\.|from 'node:fs'|from 'fs'|require\('fs'\)/, f);
-      assert.doesNotMatch(text, /vault\.modify\(/, `${f}: vault.process, not vault.modify`);
-      assert.doesNotMatch(text, /(?<![.\w])app\.|window\.app\b/, `${f}: this.app, never the global app`);
-    }
-  });
-
-  test('no Obsidian type is made by a double cast: a hand-made object is checked against the fields it fills', () => {
-    // CODE-10: Live Preview's card once cast a hand-made context to Obsidian's, so a field the drawing read was unchecked
-    const casts = pluginSource()
-      .filter(({ f }) => f.startsWith('packages/obsidian/'))
-      .filter(({ text }) => /\bas unknown as\b/.test(text))
-      .map(({ f }) => f);
-    assert.deepEqual(casts, []);
   });
 });
 

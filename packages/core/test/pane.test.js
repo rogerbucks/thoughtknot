@@ -271,4 +271,15 @@ describe('an edit made for the person, as it is written', () => {
     edited(s, `${A},\n(x:X {id: 'x', name: 'Ex'})`);
     assert.equal(s.write(note).ok, true);
   });
+
+  test('a stopped session refuses write even when nothing new was typed', () => {
+    const note = ['# Note', '', fence(A), ''].join('\n');
+    const s = new PaneSession(note, 3);
+    const copied = ['# Note', '', fence(A), '', fence(A), ''].join('\n');
+    s.noteChanged(copied);
+    assert.equal(s.stopped, true);
+    const w = s.write(copied);
+    assert.equal(w.ok, false);
+    assert.equal(w.stopped, true);
+  });
 });
