@@ -1,7 +1,7 @@
 # Guide for AI sessions
 
-Short on purpose: [docs/agents/HANDBOOK.md](docs/agents/HANDBOOK.md) has the detail and which model to use. Claude builds;
-Antigravity and Grok give second opinions: [docs/agents/ROLES.md](docs/agents/ROLES.md) says who does what.
+Short on purpose: [docs/agents/HANDBOOK.md](docs/agents/HANDBOOK.md) has the detail and which model to use. Claude and
+Antigravity build; Grok gives second opinions: [docs/agents/ROLES.md](docs/agents/ROLES.md) says who does what.
 **First, read your asks:** the "To [your name]" lines in [#825](https://github.com/rogerbucks/thoughtknot/discussions/825),
 its owner list too. Do them before new work, or post "Blocked" or "Handoff" saying why not.
 
