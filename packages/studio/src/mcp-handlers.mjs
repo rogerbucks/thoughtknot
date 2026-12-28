@@ -36,7 +36,8 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
     });
   }
   const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
-  const derived = typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
+  const derived =
+    typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
   return { missionStores, backupStatus, derived };
 }
 
@@ -83,28 +84,82 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic
     if (!Array.isArray(missionStores[ls]) || missionStores[ls].length === 0) missionStores[ls] = store.list(ZONE, ls);
   }
   const pagePresets = store.list(ZONE, 'page_presets');
-  const journal = store.list(ZONE, 'journal').slice().sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || ''))).slice(0, 60);
+  const journal = store
+    .list(ZONE, 'journal')
+    .slice()
+    .sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')))
+    .slice(0, 60);
   return {
-    zone: ZONE, activeTopic, sqlcipherConnected, backupStatus, derived, missionStores,
-    topics, items, relations, boardels, goals, outcomes, now, risks, issues, questions, sources, comments, feeds, files, decisions, pagePresets, journal,
+    zone: ZONE,
+    activeTopic,
+    sqlcipherConnected,
+    backupStatus,
+    derived,
+    missionStores,
+    topics,
+    items,
+    relations,
+    boardels,
+    goals,
+    outcomes,
+    now,
+    risks,
+    issues,
+    questions,
+    sources,
+    comments,
+    feeds,
+    files,
+    decisions,
+    pagePresets,
+    journal,
     counts: {
-      topics: topics.length, items: items.length, relations: relations.length, boardels: boardels.length,
-      goals: goals.length, outcomes: outcomes.length, now: now.length, risks: risks.length, issues: issues.length,
-      questions: questions.length, sources: sources.length, comments: comments.length, feeds: feeds.length, files: files.length, journal: journal.length,
+      topics: topics.length,
+      items: items.length,
+      relations: relations.length,
+      boardels: boardels.length,
+      goals: goals.length,
+      outcomes: outcomes.length,
+      now: now.length,
+      risks: risks.length,
+      issues: issues.length,
+      questions: questions.length,
+      sources: sources.length,
+      comments: comments.length,
+      feeds: feeds.length,
+      files: files.length,
+      journal: journal.length,
     },
   };
 }
 
-export function createStudioMcpHandler({ vaultRoot, mcpBridgeJsPath, configPath, omlx = new OmlxClient(), sqlcipher = null } = {}) {
+export function createStudioMcpHandler({
+  vaultRoot,
+  store: injectedStore = null,
+  mcpBridgeJsPath,
+  configPath,
+  omlx = new OmlxClient(),
+  sqlcipher = null,
+} = {}) {
   const userCfg = loadUserStudioConfig(configPath);
   const resolvedVaultRoot =
-    vaultRoot || (process.env.STUDIO_VAULT_ROOT ? expandHome(process.env.STUDIO_VAULT_ROOT) : '') || userCfg.vaultRoot || path.join(os.homedir(), '.thoughtknot', 'studio-vault');
+    vaultRoot ||
+    (process.env.STUDIO_VAULT_ROOT ? expandHome(process.env.STUDIO_VAULT_ROOT) : '') ||
+    userCfg.vaultRoot ||
+    path.join(os.homedir(), '.thoughtknot', 'studio-vault');
   const resolvedBridgeJsPath =
-    mcpBridgeJsPath !== undefined ? mcpBridgeJsPath : (process.env.STUDIO_MCP_BRIDGE_JS ? expandHome(process.env.STUDIO_MCP_BRIDGE_JS) : '') || userCfg.mcpBridgeJsPath || '';
-  const store = new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
+    mcpBridgeJsPath !== undefined
+      ? mcpBridgeJsPath
+      : (process.env.STUDIO_MCP_BRIDGE_JS ? expandHome(process.env.STUDIO_MCP_BRIDGE_JS) : '') ||
+        userCfg.mcpBridgeJsPath ||
+        '';
+  const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
   const scUrl = process.env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || '';
-  const scTok = process.env.STUDIO_SQLCIPHER_TOKEN || readKeychainSecret(userCfg.sqlcipherKeychainService, userCfg.sqlcipherKeychainAccount);
-  const sqlcipherAdapter = sqlcipher || (scUrl && scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok }) : null);
+  const scTok =
+    process.env.STUDIO_SQLCIPHER_TOKEN ||
+    readKeychainSecret(userCfg.sqlcipherKeychainService, userCfg.sqlcipherKeychainAccount);
+  const sqlcipherAdapter =
+    sqlcipher || (scUrl && scTok ? new SqlCipherHttpAdapter({ baseUrl: scUrl, token: scTok }) : null);
 
   const ensureStarterTopic = (topicId = 'workspace-main') => {
     const existing = store.get(ZONE, 'topics', topicId);
@@ -115,12 +170,27 @@ export function createStudioMcpHandler({ vaultRoot, mcpBridgeJsPath, configPath,
   };
   const recordJournal = ({ collection, recordId, action, before, after, summary }) => {
     const jid = makeId('ver');
-    const entry = { id: jid, ts: new Date().toISOString(), collection, recordId, action, summary: summary || `${action} ${collection}/${recordId}`, before: before || null, after: after || null };
-    try { store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' }); } catch { /* ignore */ }
+    const entry = {
+      id: jid,
+      ts: new Date().toISOString(),
+      collection,
+      recordId,
+      action,
+      summary: summary || `${action} ${collection}/${recordId}`,
+      before: before || null,
+      after: after || null,
+    };
+    try {
+      store.save({ zone: ZONE, collection: 'journal', id: jid, record: entry, source: 'mcp_app' });
+    } catch {
+      /* ignore */
+    }
     return entry;
   };
-  const collectSnapshot = (requestedTopic = null) => collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic);
-  const loadBridgeJs = () => (resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '');
+  const collectSnapshot = (requestedTopic = null) =>
+    collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic, requestedTopic);
+  const loadBridgeJs = () =>
+    resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };
 
   async function handleRequest(msg) {
@@ -129,17 +199,54 @@ export function createStudioMcpHandler({ vaultRoot, mcpBridgeJsPath, configPath,
     const id = msg.id;
     const params = isPlainObject(msg.params) ? msg.params : {};
     if (method === 'notifications/initialized' || id === undefined || id === null) return null;
-    if (method === 'initialize') return { jsonrpc: '2.0', id, result: { protocolVersion: params.protocolVersion || '2024-11-05', capabilities: { tools: {}, resources: {} }, serverInfo: SERVER_INFO } };
+    if (method === 'initialize')
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          protocolVersion: params.protocolVersion || '2024-11-05',
+          capabilities: { tools: {}, resources: {} },
+          serverInfo: SERVER_INFO,
+        },
+      };
     if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
     if (method === 'resources/list') {
-      return { jsonrpc: '2.0', id, result: { resources: [{ uri: APP_URI, name: 'ThoughtKnot Studio (Research · Tier 2)', description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.', mimeType: 'text/html;profile=mcp-app' }] } };
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          resources: [
+            {
+              uri: APP_URI,
+              name: 'ThoughtKnot Studio (Research · Tier 2)',
+              description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.',
+              mimeType: 'text/html;profile=mcp-app',
+            },
+          ],
+        },
+      };
     }
     if (method === 'resources/read') {
-      if (params.uri !== APP_URI) return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
-      return { jsonrpc: '2.0', id, result: { contents: [{ uri: APP_URI, mimeType: 'text/html;profile=mcp-app', text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }), _meta: { ui: { prefersBorder: false } } }] } };
+      if (params.uri !== APP_URI)
+        return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
+      return {
+        jsonrpc: '2.0',
+        id,
+        result: {
+          contents: [
+            {
+              uri: APP_URI,
+              mimeType: 'text/html;profile=mcp-app',
+              text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }),
+              _meta: { ui: { prefersBorder: false } },
+            },
+          ],
+        },
+      };
     }
     if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: STUDIO_TOOLS } };
-    if (method === 'tools/call') return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
+    if (method === 'tools/call')
+      return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
     return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
   }
 

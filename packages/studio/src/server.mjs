@@ -31,7 +31,10 @@ import { VaultStore } from './vault-store.mjs';
 
 function isAllowedHostHeader(hostHeader) {
   if (!hostHeader) return false;
-  const host = String(hostHeader).toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+  const host = String(hostHeader)
+    .toLowerCase()
+    .replace(/:\d+$/, '')
+    .replace(/^\[|\]$/g, '');
   if (host === 'localhost' || host === '127.0.0.1' || host === '::1') return true;
   if (host.endsWith('.ts.net')) return true;
   const m = /^100\.(\d+)\.\d+\.\d+$/.exec(host);
@@ -114,7 +117,7 @@ export function createStudioServer({
           token: process.env.STUDIO_SQLCIPHER_TOKEN,
         })
       : null);
-  const studioRpc = createStudioMcpHandler({ vaultRoot, omlx, sqlcipher: sqlcipherAdapter });
+  const studioRpc = createStudioMcpHandler({ vaultRoot, store, omlx, sqlcipher: sqlcipherAdapter });
   const sseClients = new Set();
   const sessions = new Map();
 
@@ -131,12 +134,21 @@ export function createStudioServer({
 
   const deps = { store, accessSecret, omlx, sqlcipherAdapter, studioRpc, sseClients, sessions };
   const server = http.createServer((req, res) => dispatchRequest(req, res, deps));
+  const closeSseClients = () => {
+    for (const client of sseClients) client.end();
+    sseClients.clear();
+  };
+  const origClose = server.close.bind(server);
+  server.close = (cb) => {
+    closeSseClients();
+    server.closeAllConnections?.();
+    return origClose(cb);
+  };
   server.on('close', () => {
     unsubscribe();
     store.lockPrivate();
     sessions.clear();
-    for (const client of sseClients) client.end();
-    sseClients.clear();
+    closeSseClients();
   });
   return { server, store, accessSecret };
 }
