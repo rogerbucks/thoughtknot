@@ -374,7 +374,7 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   const css = fs.readFileSync(path.join(webDir, 'mm-chrome.css'), 'utf8');
   const js = fs.readFileSync(path.join(webDir, 'mm-connection-atlas.js'), 'utf8');
 
-  // 1. CSS: Swimlane hover rule must not collapse Sankey ribbons; Sankey highlights filled ribbons via fill-opacity
+  // 1. CSS: Swimlane hover rule must not collapse Sankey ribbons; Sankey highlights filled ribbons through fill-opacity
   assert.match(css, /\.atlas-svg:not\(\.atlas-sankey\)\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:\s*2\.5/);
   assert.match(css, /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*fill-opacity:/);
   assert.doesNotMatch(css, /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:/);
@@ -495,5 +495,132 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
     const clearAbove = wp.y + wp.h <= mp.y + eps;
     const clearBelow = wp.y >= mp.y + mp.h - eps;
     assert.ok(clearAbove || clearBelow, `bypass corridor [${wp.y}, ${wp.y + wp.h}] must not intersect col-1 node ${midId} [${mp.y}, ${mp.y + mp.h}]`);
+  }
+
+  // 6. Varied categorical palette assigns distinct colors across adjacent nodes and columns
+  const { buildAtlasColorMap } = sandbox.window.__TK_ATLAS__;
+  assert.equal(typeof buildAtlasColorMap, 'function');
+  const cmap = buildAtlasColorMap(nodes);
+  assert.notEqual(cmap.s1, cmap.s2, 'adjacent nodes in col 0 must have distinct hues');
+  assert.notEqual(cmap.s1, cmap.m1, 'connected nodes across adjacent columns must have distinct hues for source->target gradients');
+  assert.notEqual(cmap.t1, cmap.t2);
+  assert.notEqual(cmap.t2, cmap.t3);
+  assert.match(css, /--atlas-cat-0:/);
+  assert.match(css, /--atlas-cat-9:/);
+});
+
+test('Unified Review Inbox surfaces signals (feeds), not-checked intake/AI proposals, and comments', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-review-'));
+  try {
+    const { handleRequest } = createStudioMcpHandler({
+      vaultRoot: dir,
+      configPath: path.join(dir, 'no-studio-config.json'),
+    });
+
+    // 1. Built MCP App HTML includes the Review Inbox module.
+    const resRead = await handleRequest({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri: APP_URI } });
+    const html = resRead.result.contents[0].text;
+    assert.ok(html.includes('__TK_REVIEW_INBOX__'), 'Expected Review Inbox module in MCP App HTML');
+    assert.ok(html.includes('Signals, Needs Check, Notes &amp; Actions'), 'Expected updated Review button tooltip');
+
+    // 2. Save a signal into feeds, propose a not-checked note, and add a comment.
+    const sigSave = await handleRequest({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: 'studio_app_save',
+        arguments: {
+          collection: 'feeds',
+          record: { id: 'sig-1', topic: 'workspace-main', title: 'Vendor price change', channel: 'email', status: 'open', summary: 'Renewal quote increased 12%', rev: 1 },
+        },
+      },
+    });
+    assert.ok(!sigSave.result.isError);
+    assert.equal(sigSave.result.structuredContent.feeds.length, 1);
+    assert.equal(sigSave.result.structuredContent.counts.feeds, 1);
+
+    const noteProp = await handleRequest({
+      jsonrpc: '2.0',
+      id: 3,
+      method: 'tools/call',
+      params: { name: 'studio_propose_note', arguments: { id: 'note-1', name: 'Draft finding', note: 'Needs human check' } },
+    });
+    assert.equal(noteProp.result.structuredContent.record.trust_status, 'not checked');
+
+    const commSave = await handleRequest({
+      jsonrpc: '2.0',
+      id: 4,
+      method: 'tools/call',
+      params: {
+        name: 'studio_app_save',
+        arguments: {
+          collection: 'comments',
+          record: { id: 'ann-1', topic: 'workspace-main', itemId: 'note-1', kind: 'action', status: 'open', body: 'Check numbers', rev: 1 },
+        },
+      },
+    });
+    const snap = commSave.result.structuredContent;
+    assert.equal(snap.feeds.length, 1);
+    assert.equal(snap.items.length, 1);
+    assert.equal(snap.comments.length, 1);
+    assert.ok(Array.isArray(snap.files));
+
+    // 3. Unit-test computeInboxSummary & renderReviewInbox in a lightweight DOM sandbox.
+    const code = fs.readFileSync(new URL('../web/mm-review-inbox.js', import.meta.url), 'utf8');
+    const makeEl = (tag) => {
+      const node = {
+        tagName: String(tag).toUpperCase(),
+        className: '',
+        textContent: '',
+        style: {},
+        children: [],
+        appendChild(c) { this.children.push(c); return c; },
+      };
+      return node;
+    };
+    const sandbox = { window: {}, document: { createElement: makeEl } };
+    vm.runInNewContext(code, sandbox);
+
+    const api = sandbox.window.__TK_REVIEW_INBOX__;
+    assert.equal(typeof api.computeInboxSummary, 'function');
+    const summary = api.computeInboxSummary({
+      feeds: [
+        ...snap.feeds,
+        { id: 'sig-closed', title: 'Old alert', status: 'dismissed' },
+      ],
+      items: [
+        ...snap.items,
+        { id: 'note-ok', name: 'Already accepted', trust_status: 'my link' },
+      ],
+      files: [{ id: 'file-1', name: 'scan.pdf', trust_status: 'not checked' }],
+      relations: [{ id: 'rel-1', from: 'note-1', to: 'note-ok', label: 'supports', trust_status: 'not checked' }],
+      comments: [
+        ...snap.comments,
+        { id: 'ann-done', itemId: 'note-1', kind: 'note', status: 'resolved', body: 'Done' },
+      ],
+    });
+    assert.equal(summary.openSignals.length, 1, 'only open signals count');
+    assert.equal(summary.needsCheck.length, 3, 'not-checked item + file + relation count');
+    assert.equal(summary.openComments.length, 1, 'only open comments count');
+    assert.equal(summary.totalOpen, 5, 'totalOpen aggregates signals + needsCheck + comments');
+
+    const tree = api.renderReviewInbox({
+      feeds: snap.feeds,
+      items: snap.items,
+      files: [{ id: 'file-1', name: 'scan.pdf', trust_status: 'not checked' }],
+      relations: [],
+      comments: snap.comments,
+    });
+    const collectText = (n) => [n.textContent, ...(n.children || []).map(collectText)].filter(Boolean).join(' | ');
+    const rendered = collectText(tree);
+    assert.ok(rendered.includes('Incoming Signals'));
+    assert.ok(rendered.includes('Vendor price change'));
+    assert.ok(rendered.includes('Needs Check'));
+    assert.ok(rendered.includes('Draft finding'));
+    assert.ok(rendered.includes('scan.pdf'));
+    assert.ok(rendered.includes('Check numbers'));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -27,6 +27,52 @@
     return n;
   };
 
+  const ATLAS_PALETTE = [
+    'var(--atlas-cat-0, #3b6fd4)',
+    'var(--atlas-cat-1, #0f8b8d)',
+    'var(--atlas-cat-2, #c4712b)',
+    'var(--atlas-cat-3, #7c5cbf)',
+    'var(--atlas-cat-4, #2e8b57)',
+    'var(--atlas-cat-5, #c25478)',
+    'var(--atlas-cat-6, #9a8128)',
+    'var(--atlas-cat-7, #1e81b0)',
+    'var(--atlas-cat-8, #9b4d8a)',
+    'var(--atlas-cat-9, #4f7d3a)',
+  ];
+  let atlasGradSeq = 0;
+
+  function buildAtlasColorMap(nodes, orderedIdsByCol) {
+    const map = {};
+    const groups = orderedIdsByCol || (() => {
+      const cols = Array.from(new Set(nodes.map((n) => Number(n.col) || 0))).sort((a, b) => a - b);
+      return cols.map((ci) => nodes.filter((n) => (Number(n.col) || 0) === ci).map((n) => n.id));
+    })();
+    groups.forEach((ids, cIdx) => {
+      ids.forEach((id, i) => {
+        map[id] = ATLAS_PALETTE[(i + cIdx * 3) % ATLAS_PALETTE.length];
+      });
+    });
+    nodes.forEach((n, idx) => {
+      if (!map[n.id]) map[n.id] = ATLAS_PALETTE[idx % ATLAS_PALETTE.length];
+    });
+    return map;
+  }
+
+  function addFlowGradient(defs, id, x1, x2, fromCol, toCol) {
+    const grad = svgEl('linearGradient', {
+      id,
+      gradientUnits: 'userSpaceOnUse',
+      x1,
+      y1: 0,
+      x2,
+      y2: 0,
+    });
+    grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': fromCol }));
+    grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': toCol }));
+    defs.appendChild(grad);
+    return `url(#${id})`;
+  }
+
   function toneCol(t) {
     if (t === 'risk') return 'var(--mm-risk-bar)';
     if (t === 'warn') return 'var(--mm-warn-bar)';
@@ -198,6 +244,7 @@
       return { count: c, explicit: xl };
     };
 
+    const nodeColors = buildAtlasColorMap(nodes);
     const wrap = mk('div', 'atlas-matrix-wrap');
     const tbl = mk('table', 'atlas-matrix');
     const thead = document.createElement('thead');
@@ -253,7 +300,7 @@
           td.textContent = '·';
           td.style.cssText = 'color:var(--mm-muted);opacity:0.35;';
         } else {
-          const bg = res.explicit ? 'var(--mm-warn-bar)' : toneCol(src.tone);
+          const bg = res.explicit ? 'var(--mm-warn-bar)' : (nodeColors[src.id] || toneCol(src.tone));
           td.title = `${src.label} ↔ ${dst.label} (${res.count} link${res.count === 1 ? '' : 's'})`;
           const dot = mk('span', 'atlas-dot', res.explicit ? '★' : String(res.count));
           dot.style.cssText = `background:color-mix(in srgb, ${bg} 20%, var(--mm-card));color:${bg};border:1px solid ${bg};`;
@@ -341,7 +388,7 @@
       nodeH[n.id] = portH > 0 ? Math.max(minBoxH, portH) : Math.max(38, Math.min(64, nodeFlow[n.id] * pxPerUnit));
     });
 
-    // Build virtual waypoint corridors for skip-level edges (e.g. col 0 -> col 2 bypassing col 1)
+    // Build virtual waypoint corridors for skip-level edges (for example col 0 -> col 2 bypassing col 1)
     // so long-span ribbons never pass through intermediate-column nodes.
     const colPosMap = {};
     colIndices.forEach((ci, idx) => { colPosMap[ci] = idx; });
@@ -384,7 +431,7 @@
       }
     });
 
-    // Order nodes + virtual corridors in each column via weighted barycenter passes
+    // Order nodes + virtual corridors in each column through weighted barycenter passes
     const orderedCols = colBuckets.map((b, cIdx) => (
       [...b, ...virtualItemsByCol[cIdx]].sort((a, c) => (allItemFlow[c.id] - allItemFlow[a.id]) || String(a.id).localeCompare(String(c.id)))
     ));
@@ -525,8 +572,18 @@
 
     const nodeById = {};
     nodes.forEach((n) => { nodeById[n.id] = n; });
+    const orderedIdsByCol = colIndices.map((ci) => (
+      nodes
+        .filter((n) => (Number(n.col) || 0) === ci && pos[n.id])
+        .sort((a, b) => pos[a.id].y - pos[b.id].y)
+        .map((n) => n.id)
+    ));
+    const nodeColors = buildAtlasColorMap(nodes, orderedIdsByCol);
+    const defs = svgEl('defs');
+    svg.appendChild(defs);
+    const gradPrefix = `atlas-sk-${++atlasGradSeq}`;
 
-    ribbons.forEach((r) => {
+    ribbons.forEach((r, rIdx) => {
       const e = r.edge;
       const p1 = pos[r.from];
       const p2 = pos[r.to];
@@ -577,17 +634,19 @@
         ].join(' ');
       }
       const isHit = !isFocusMode || hitEdges.has(r.idx);
-      const col = e.explicit ? 'var(--mm-warn-bar)' : toneCol(e.tone);
+      const fromCol = nodeColors[e.from] || toneCol(e.tone);
+      const toCol = nodeColors[e.to] || toneCol(e.tone);
+      const fillUrl = addFlowGradient(defs, `${gradPrefix}-${rIdx}`, x1, x2, fromCol, toCol);
       const pathAttrs = {
         class: `atlas-edge ${isHit ? 'atlas-edge-hit' : 'atlas-edge-dim'}`,
         'data-edge-from': e.from,
         'data-edge-to': e.to,
         d,
-        fill: col,
-        'fill-opacity': isHit ? (isFocusMode ? '0.68' : '0.30') : '0.26',
-        stroke: e.explicit ? col : 'var(--mm-card)',
-        'stroke-width': e.explicit ? '1.2' : '0.75',
-        'stroke-opacity': e.explicit ? '0.85' : '0.75',
+        fill: fillUrl,
+        'fill-opacity': isHit ? (isFocusMode ? '0.68' : '0.28') : '0.24',
+        stroke: e.explicit ? 'var(--mm-warn-bar)' : 'var(--mm-card)',
+        'stroke-width': e.explicit ? '1.3' : '0.75',
+        'stroke-opacity': e.explicit ? '0.9' : '0.75',
         'stroke-dasharray': e.explicit ? '5 3' : '',
       };
       const path = svgEl('path', pathAttrs);
@@ -602,7 +661,7 @@
       if (!p) return;
       const isHit = !isFocusMode || hitNodes.has(n.id);
       const isSpot = spotId === n.id;
-      const accent = toneCol(n.tone);
+      const accent = nodeColors[n.id] || toneCol(n.tone);
       const g = svgEl('g', {
         class: `atlas-node ${isHit ? (isSpot ? 'atlas-node-hit' : '') : 'atlas-node-dim'}`,
         'data-atlas-node': n.id,
@@ -730,6 +789,17 @@
       }, String(br.band.label).toUpperCase()));
     }
 
+    const swimOrderedByCol = [0, 1, 2].map((ci) => (
+      nodes
+        .filter((n) => (Number(n.col) || 0) === ci && pos[n.id])
+        .sort((a, b) => pos[a.id].y - pos[b.id].y)
+        .map((n) => n.id)
+    ));
+    const nodeColors = buildAtlasColorMap(nodes, swimOrderedByCol);
+    const defs = svgEl('defs');
+    svg.appendChild(defs);
+    const gradPrefix = `atlas-sw-${++atlasGradSeq}`;
+
     edges.forEach((e, idx) => {
       const p1 = pos[e.from];
       const p2 = pos[e.to];
@@ -741,17 +811,21 @@
       const mx = (x1 + x2) / 2;
       const crossBand = p1.band !== p2.band;
       const isHit = !isFocusMode || hitEdges.has(idx);
-      const col = (e.explicit || crossBand) ? 'var(--mm-warn-bar)' : toneCol(e.tone);
-      const sw = isFocusMode && isHit ? 2.6 : ((e.explicit || crossBand) ? 2.1 : 1.4);
+      const fromCol = nodeColors[e.from] || toneCol(e.tone);
+      const toCol = nodeColors[e.to] || toneCol(e.tone);
+      const strokeVal = x1 !== x2
+        ? addFlowGradient(defs, `${gradPrefix}-${idx}`, x1, x2, fromCol, toCol)
+        : fromCol;
+      const sw = isFocusMode && isHit ? 2.6 : ((e.explicit || crossBand) ? 2.1 : 1.6);
       const path = svgEl('path', {
         class: `atlas-edge ${isHit ? 'atlas-edge-hit' : 'atlas-edge-dim'}`,
         'data-edge-from': e.from,
         'data-edge-to': e.to,
         d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`,
         fill: 'none',
-        stroke: col,
+        stroke: strokeVal,
         'stroke-width': sw,
-        'stroke-opacity': isHit ? (isFocusMode ? '0.92' : (crossBand ? '0.72' : '0.42')) : '0.06',
+        'stroke-opacity': isHit ? (isFocusMode ? '0.92' : (crossBand ? '0.78' : '0.52')) : '0.06',
         'stroke-dasharray': (e.explicit || crossBand) ? '6 4' : '',
       });
       path.appendChild(svgEl('title', {}, `${e.label || ''}${e.why ? ' — ' + e.why : ''}`));
@@ -763,7 +837,7 @@
       if (!p) return;
       const isHit = !isFocusMode || hitNodes.has(n.id);
       const isSpot = spotId === n.id;
-      const accent = toneCol(n.tone);
+      const accent = nodeColors[n.id] || toneCol(n.tone);
       const g = svgEl('g', {
         class: `atlas-node ${isHit ? (isSpot ? 'atlas-node-hit' : '') : 'atlas-node-dim'}`,
         'data-atlas-node': n.id,
@@ -774,6 +848,7 @@
         fill: 'var(--mm-card)', stroke: accent, 'stroke-width': isSpot ? 2.8 : 1.6,
         'stroke-dasharray': n.kind === 'ongoing' ? '6 3' : '',
       }));
+      g.appendChild(svgEl('rect', { x: p.x, y: p.y, width: 4, height: p.h, rx: 2, fill: accent }));
       g.appendChild(svgEl('text', { x: p.x + 12, y: p.y + 16, fill: accent, 'font-size': 9.8, 'font-weight': 700 },
         `${trunc(n.code, 26)}${gapNodeIds.has(n.id) ? ' · ⚠️ GAP' : ''}`));
       g.appendChild(svgEl('text', { x: p.x + 12, y: p.y + 32, fill: 'var(--mm-ink)', 'font-size': 11.8, 'font-weight': 700 },
@@ -1010,5 +1085,6 @@
     renderConnectionAtlasSection,
     computeHitChain,
     computeSankeyLayout,
+    buildAtlasColorMap,
   };
 })();

@@ -18,6 +18,17 @@ body.mm-shell {
   --mm-warn-bar: var(--tk-warn);
   --mm-risk: var(--tk-risk);
   --mm-risk-bar: var(--tk-risk);
+  /* Muted categorical palette for Connection Atlas nodes & Sankey/Swimlane flows */
+  --atlas-cat-0: #3b6fd4;
+  --atlas-cat-1: #0f8b8d;
+  --atlas-cat-2: #c4712b;
+  --atlas-cat-3: #7c5cbf;
+  --atlas-cat-4: #2e8b57;
+  --atlas-cat-5: #c25478;
+  --atlas-cat-6: #9a8128;
+  --atlas-cat-7: #1e81b0;
+  --atlas-cat-8: #9b4d8a;
+  --atlas-cat-9: #4f7d3a;
   --mm-font-size: var(--mm-font-size-light, 13px);
   --mm-font-weight: var(--mm-font-weight-light, 400);
   --mm-head-weight: var(--mm-head-weight-light, 700);
@@ -36,6 +47,16 @@ body.mm-shell {
 }
 
 html[data-theme='dark'] body.mm-shell {
+  --atlas-cat-0: #7aa7f8;
+  --atlas-cat-1: #4fd1c5;
+  --atlas-cat-2: #f2a65a;
+  --atlas-cat-3: #b794f4;
+  --atlas-cat-4: #5ec98c;
+  --atlas-cat-5: #f08ca8;
+  --atlas-cat-6: #dec462;
+  --atlas-cat-7: #63c5ea;
+  --atlas-cat-8: #d68cc4;
+  --atlas-cat-9: #8cc474;
   --mm-font-size: var(--mm-font-size-dark, 13px);
   --mm-font-weight: var(--mm-font-weight-dark, 400);
   --mm-head-weight: var(--mm-head-weight-dark, 700);
@@ -45,6 +66,16 @@ html[data-theme='dark'] body.mm-shell {
 
 @media (prefers-color-scheme: dark) {
   html:not([data-theme='light']) body.mm-shell {
+    --atlas-cat-0: #7aa7f8;
+    --atlas-cat-1: #4fd1c5;
+    --atlas-cat-2: #f2a65a;
+    --atlas-cat-3: #b794f4;
+    --atlas-cat-4: #5ec98c;
+    --atlas-cat-5: #f08ca8;
+    --atlas-cat-6: #dec462;
+    --atlas-cat-7: #63c5ea;
+    --atlas-cat-8: #d68cc4;
+    --atlas-cat-9: #8cc474;
     --mm-font-size: var(--mm-font-size-dark, 13px);
     --mm-font-weight: var(--mm-font-weight-dark, 400);
     --mm-head-weight: var(--mm-head-weight-dark, 700);
