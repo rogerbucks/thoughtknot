@@ -350,3 +350,131 @@ test('Unified Review Inbox surfaces signals (feeds), not-checked intake/AI propo
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Dependency Graph renders left-to-right layered DAG, edges behind nodes, and multi-hop trace inspector', () => {
+  const code = fs.readFileSync(new URL('../web/mm-stage3.js', import.meta.url), 'utf8');
+  const makeNode = (tag) => {
+    const attrs = {};
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      className: '',
+      textContent: '',
+      style: {},
+      attrs,
+      children: [],
+      classList: {
+        add() {},
+        remove() {},
+      },
+      setAttribute(k, v) { attrs[k] = String(v); if (k === 'class') this.className = String(v); },
+      getAttribute(k) { return attrs[k]; },
+      appendChild(c) { this.children.push(c); return c; },
+      querySelectorAll() { return []; },
+    };
+    return node;
+  };
+  const sandbox = {
+    window: {},
+    document: {
+      createElement: makeNode,
+      createElementNS: (_ns, tag) => makeNode(tag),
+    },
+  };
+  vm.runInNewContext(code, sandbox);
+
+  const st3 = sandbox.window.__TK_STAGE3__;
+  assert.equal(typeof st3.renderDepsGraphCard, 'function');
+
+  const outcomes = Array.from({ length: 7 }, (_, i) => ({
+    id: `out-${i + 1}`,
+    title: `Strategic Outcome ${i + 1} with a long descriptive label that should wrap cleanly`,
+    status: i === 0 ? 'active' : 'planned',
+    owner: 'Roger',
+  }));
+  const goals = [
+    { id: 'goal-1', title: 'Core Platform Milestone', status: 'in_progress', owner: 'Sara' },
+    { id: 'goal-2', title: 'Downstream Launch Gate', status: 'blocked', owner: 'Roger' },
+  ];
+  const relations = [
+    { id: 'r1', from: 'outcomes/out-1', to: 'goals/goal-1', label: 'enables' },
+    { id: 'r2', from: 'goals/goal-1', to: 'goals/goal-2', label: 'unlocks' },
+  ];
+
+  const opened = [];
+  const renderOnce = () => st3.renderDepsGraphCard({
+    outcomes,
+    goals,
+    relations,
+    onSelect: (store, rec) => opened.push({ store, id: rec.id }),
+  });
+
+  const walk = (n, fn) => {
+    fn(n);
+    for (const c of (n.children || [])) walk(c, fn);
+  };
+  const findAll = (root, pred) => {
+    const out = [];
+    walk(root, (n) => { if (pred(n)) out.push(n); });
+    return out;
+  };
+
+  // 1. Initial render: all 9 nodes (no silent .slice(0,6) truncation), edges layer before nodes layer
+  const card1 = renderOnce();
+  const svgs = findAll(card1, (n) => n.tagName === 'SVG');
+  assert.equal(svgs.length, 1);
+  const svg1 = svgs[0];
+  const layerClasses = svg1.children.map((c) => c.className);
+  const edgeLayerIdx = layerClasses.indexOf('dep-edges');
+  const nodeLayerIdx = layerClasses.indexOf('dep-nodes');
+  assert.ok(edgeLayerIdx >= 0 && nodeLayerIdx > edgeLayerIdx, 'edges layer must render before nodes layer');
+
+  const nodeGroups = findAll(svg1, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  assert.equal(nodeGroups.length, 9, 'all 7 outcomes + 2 goals render without silent truncation');
+
+  const edgePaths = findAll(svg1, (n) => String(n.className).split(/\s+/).includes('dep-edge'));
+  assert.equal(edgePaths.length, 2);
+  assert.ok(edgePaths.every((p) => String(p.getAttribute('d')).includes('C ')), 'edges use smooth cubic Bezier curves');
+
+  const tspans = findAll(nodeGroups[0], (n) => n.tagName === 'TSPAN');
+  assert.equal(tspans.length, 2, 'long titles wrap across two tspan lines');
+
+  // 2. Click middle node (goal-1) to trace upstream (out-1) & downstream (goal-2) without opening drawer
+  const goal1Node = nodeGroups.find((g) => String(g.getAttribute('aria-label')).includes('Core Platform Milestone'));
+  assert.ok(goal1Node);
+  goal1Node.onclick();
+  assert.equal(opened.length, 0, 'single click traces chain without prematurely opening drawer');
+
+  const card2 = renderOnce();
+  const nodes2 = findAll(card2, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  const upNodes = nodes2.filter((n) => n.className.includes('is-up'));
+  const dnNodes = nodes2.filter((n) => n.className.includes('is-dn'));
+  const dimNodes = nodes2.filter((n) => n.className.includes('dep-node-dim'));
+  assert.equal(upNodes.length, 1, 'out-1 highlighted as upstream prerequisite');
+  assert.equal(dnNodes.length, 1, 'goal-2 highlighted as downstream unlock');
+  assert.equal(dimNodes.length, 6, 'unrelated nodes dimmed during trace');
+
+  const inspector = findAll(card2, (n) => String(n.className).includes('dep-inspector'));
+  assert.equal(inspector.length, 1, 'trace inspector renders when a node is selected');
+  const openBtn = findAll(inspector[0], (n) => n.tagName === 'BUTTON' && n.textContent === 'Open Details →')[0];
+  assert.ok(openBtn, 'inspector exposes explicit Open Details button');
+  openBtn.onclick();
+  assert.deepEqual(opened, [{ store: 'goals', id: 'goal-1' }]);
+
+  // 3. Records without .id and derived.lenses.dependencies still materialize nodes and links
+  const card3 = st3.renderDepsGraphCard({
+    outcomes: [],
+    goals: [{ title: 'Goal Without Explicit Id', status: 'active' }],
+    relations: [],
+    derived: {
+      lenses: {
+        dependencies: [
+          { label: 'Core Auth Cutover', needs: ['Keychain Migration'], unlocks: ['Goal Without Explicit Id'], status: 'blocked', owner: 'Roger' },
+        ],
+      },
+    },
+  });
+  const nodes3 = findAll(card3, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  const edges3 = findAll(card3, (n) => String(n.className).split(/\s+/).includes('dep-edge'));
+  assert.equal(nodes3.length, 3, 'goal without id + prerequisite + dependency node all render');
+  assert.equal(edges3.length, 2, 'needs and unlocks edges materialize from derived.lenses.dependencies');
+});
