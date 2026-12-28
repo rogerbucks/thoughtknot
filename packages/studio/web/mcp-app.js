@@ -39,6 +39,8 @@
     questions: [],
     sources: [],
     comments: [],
+    feeds: [],
+    files: [],
     decisions: [],
     pagePresets: [],
     journal: [],
@@ -134,6 +136,8 @@
     state.questions = byTopic(snap.questions);
     state.sources = byTopic(snap.sources);
     state.comments = byTopic(snap.comments);
+    state.feeds = byTopic(snap.feeds);
+    state.files = Array.isArray(snap.files) ? snap.files : [];
     state.decisions = Array.isArray(snap.decisions) ? snap.decisions : [];
     state.pagePresets = Array.isArray(snap.pagePresets) ? snap.pagePresets : [];
     state.journal = Array.isArray(snap.journal) ? snap.journal : [];
@@ -167,8 +171,16 @@
       el.btnBackup.title = vaultConn + vaultSnapInfo;
     }
 
-    const openComments = state.comments.filter((c) => c.status !== 'resolved').length;
-    if (el.btnReview) el.btnReview.textContent = '💬 Review (' + openComments + ')';
+    const openReviewCount = window.__TK_REVIEW_INBOX__
+      ? window.__TK_REVIEW_INBOX__.computeInboxSummary({
+          feeds: state.feeds,
+          items: state.items,
+          files: state.files,
+          relations: state.relations,
+          comments: state.comments,
+        }).totalOpen
+      : state.comments.filter((c) => c.status !== 'resolved').length;
+    if (el.btnReview) el.btnReview.textContent = '💬 Review (' + openReviewCount + ')';
     if (el.btnHistory) el.btnHistory.textContent = '🕒 History (' + state.journal.length + ')';
 
     syncPresetOptions();
@@ -586,52 +598,89 @@
   }
 
   function renderReviewLens(root) {
+    if (window.__TK_REVIEW_INBOX__) {
+      const card = window.__TK_REVIEW_INBOX__.renderReviewInbox({
+        feeds: state.feeds,
+        items: state.items,
+        files: state.files,
+        relations: state.relations,
+        comments: state.comments,
+        badgeTone,
+        onAddSignal: async () => {
+          const id = uid('sig');
+          const res = await callTool('studio_app_save', {
+            collection: 'feeds',
+            record: { id, topic: state.activeTopic, title: 'New Signal…', channel: 'manual', status: 'open', summary: '', rev: 1 },
+          });
+          applySnapshot(res.structuredContent);
+          const created = state.feeds.find((f) => f.id === id);
+          if (created) openDrawer('feeds', created);
+        },
+        onAddComment: async (kind) => {
+          const id = uid('ann');
+          const targetId = state.selected ? state.selected.rec.id : (getStoreList('goals')[0]?.id || 'workspace');
+          const res = await callTool('studio_app_save', {
+            collection: 'comments',
+            record: { id, topic: state.activeTopic, itemId: targetId, kind, status: 'open', body: 'New ' + kind + '…', assignee: kind === 'action' ? 'Roger' : '', rev: 1 },
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onPromoteSignal: async (sig) => {
+          const noteId = uid('note');
+          await callTool('studio_app_save', {
+            collection: 'items',
+            record: {
+              id: noteId,
+              topic: sig.topic || state.activeTopic,
+              kind: 'note',
+              name: sig.title || sig.name || sig.id,
+              note: sig.summary || sig.body || sig.note || '',
+              trust_status: 'not checked',
+              status: 'not checked',
+              rev: 1,
+            },
+          });
+          const res = await callTool('studio_app_save', {
+            collection: 'feeds',
+            record: Object.assign({}, sig, { status: 'resolved', promoted_to: noteId, rev: (sig.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+          setStatus('Promoted signal to note ' + noteId + ' (not checked).');
+        },
+        onDismissSignal: async (sig) => {
+          const res = await callTool('studio_app_save', {
+            collection: 'feeds',
+            record: Object.assign({}, sig, { status: 'dismissed', rev: (sig.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onAcceptNeedsCheck: async (collection, rec) => {
+          const next = Object.assign({}, rec, { trust_status: 'my link', rev: (rec.rev || 0) + 1 });
+          if (next.status === 'not checked') next.status = 'my link';
+          const res = await callTool('studio_app_save', { collection, record: next });
+          applySnapshot(res.structuredContent);
+          setStatus('Accepted ' + collection + '/' + rec.id + ' as my link.');
+        },
+        onDismissNeedsCheck: async (collection, rec) => {
+          const res = await callTool('studio_app_delete', { collection, id: rec.id, expectedEtag: rec.etag });
+          applySnapshot(res.structuredContent);
+          setStatus('Dismissed ' + collection + '/' + rec.id + '.');
+        },
+        onResolveComment: async (c) => {
+          const res = await callTool('studio_app_save', {
+            collection: 'comments',
+            record: Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }),
+          });
+          applySnapshot(res.structuredContent);
+        },
+        onOpenRecord: (collection, rec) => openDrawer(collection, rec),
+      });
+      root.appendChild(card);
+      return;
+    }
     const card = mk('section', 'mm-card');
-    const head = mk('div', 'mm-section-head');
-    head.appendChild(mk('h2', '', 'Review Inbox (ℹ Reader Notes · ⚡ Actions · ✎ Proposals)'));
-    const bar = mk('div', 'mm-icon-group');
-    for (const [kind, lbl] of [['note', '+ ℹ Note'], ['action', '+ ⚡ Action'], ['proposal', '+ ✎ Proposal']]) {
-      const b = mk('button', 'mm-icon-btn', lbl);
-      b.type = 'button';
-      b.onclick = async () => {
-        const id = uid('ann');
-        const targetId = state.selected ? state.selected.rec.id : (getStoreList('goals')[0]?.id || 'workspace');
-        const res = await callTool('studio_app_save', {
-          collection: 'comments',
-          record: { id, topic: state.activeTopic, itemId: targetId, kind, status: 'open', body: 'New ' + kind + '…', assignee: kind === 'action' ? 'Roger' : '', rev: 1 },
-        });
-        applySnapshot(res.structuredContent);
-      };
-      bar.appendChild(b);
-    }
-    head.appendChild(bar);
-    card.appendChild(head);
-
-    if (state.comments.length === 0) {
-      card.appendChild(mk('p', 'mm-sub', 'No open review items. Add a ℹ Reader Clarification, ⚡ Action, or ✎ Proposal above.'));
-    } else {
-      for (const c of state.comments) {
-        const row = mk('div', 'tk-pub-card');
-        row.style.marginBottom = '8px';
-        const rh = mk('div', 'tk-pub-block-head');
-        rh.appendChild(mk('strong', '', (NOTE_ICON[c.kind] || 'ℹ') + ' ' + (c.itemId || 'General')));
-        rh.appendChild(mk('span', 'mm-badge ' + badgeTone(c.status), c.status || 'open'));
-        row.appendChild(rh);
-        row.appendChild(mk('p', 'tk-pub-prose', c.body || ''));
-        if (c.status !== 'resolved') {
-          const rb = mk('button', 'mm-icon-btn', '✓ Mark Resolved');
-          rb.style.marginTop = '6px';
-          rb.onclick = async (ev) => {
-            ev.stopPropagation();
-            const res = await callTool('studio_app_save', { collection: 'comments', record: Object.assign({}, c, { status: 'resolved', rev: (c.rev || 0) + 1 }) });
-            applySnapshot(res.structuredContent);
-          };
-          row.appendChild(rb);
-        }
-        row.onclick = () => openDrawer('comments', c);
-        card.appendChild(row);
-      }
-    }
+    card.appendChild(mk('h2', '', 'Review Inbox'));
+    card.appendChild(mk('p', 'mm-sub', 'Review Inbox module not loaded.'));
     root.appendChild(card);
   }
 
@@ -942,7 +991,10 @@
             stack.appendChild(st3.renderDepsGraphCard({
               goals: getStoreList('goals'),
               outcomes: getStoreList('outcomes'),
+              nowItems: getStoreList('now'),
+              issues: getStoreList('issues'),
               relations: state.relations,
+              derived: state.derived,
               onSelect: (s, r) => openDrawer(s, r),
             }));
           }

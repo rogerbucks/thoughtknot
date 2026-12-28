@@ -5,13 +5,13 @@ export const ZONE = 'research';
 
 export const ALLOWED_READ_COLLECTIONS = new Set([
   'topics', 'items', 'relations', 'boardels', 'decisions', 'plans', 'questions', 'sources',
-  'reviews', 'comments', 'journal', 'pages', 'sections', 'placements', 'livelists', 'layouts',
+  'reviews', 'comments', 'feeds', 'files', 'journal', 'pages', 'sections', 'placements', 'livelists', 'layouts',
   'page_presets', 'missions', 'goals', 'outcomes', 'now', 'risks', 'issues', 'entities',
 ]);
 
 export const APP_WRITABLE_COLLECTIONS = new Set([
   'items', 'relations', 'boardels', 'topics', 'goals', 'outcomes', 'now', 'risks', 'issues',
-  'questions', 'sources', 'comments', 'pages', 'placements', 'livelists', 'layouts', 'page_presets',
+  'questions', 'sources', 'comments', 'feeds', 'files', 'pages', 'placements', 'livelists', 'layouts', 'page_presets',
 ]);
 
 export const LIVE_MISSION_STORES = [

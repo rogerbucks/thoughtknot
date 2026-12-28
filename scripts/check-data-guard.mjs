@@ -220,6 +220,12 @@ function checkStaged(privateTerms) {
 
 function checkPush(privateTerms) {
   const problems = [];
+  if (process.env.ALLOW_DIRTY_PUSH !== '1') {
+    const dirty = git('status', '--porcelain', '-uall').toString('utf8').split(/\r?\n/).filter(Boolean);
+    for (const line of dirty) {
+      problems.push({ name: line.slice(3).trim(), line: 0, rule: 'dirty-worktree', what: 'uncommitted file in worktree (commit, stash, or set ALLOW_DIRTY_PUSH=1)' });
+    }
+  }
   let base = 'origin/main';
   try {
     base = git('merge-base', 'origin/main', 'HEAD').toString('utf8').trim();

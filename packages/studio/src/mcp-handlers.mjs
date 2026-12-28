@@ -73,6 +73,8 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic
   const questions = store.list(ZONE, 'questions');
   const sources = store.list(ZONE, 'sources');
   const comments = store.list(ZONE, 'comments');
+  const feeds = store.list(ZONE, 'feeds');
+  const files = store.list(ZONE, 'files');
   const decisions = store.list(ZONE, 'decisions');
   for (const ls of ['schedule', 'recurring_items', 'contracts', 'people', 'situations']) {
     if (!Array.isArray(missionStores[ls]) || missionStores[ls].length === 0) missionStores[ls] = store.list(ZONE, ls);
@@ -81,11 +83,11 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic
   const journal = store.list(ZONE, 'journal').slice().sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || ''))).slice(0, 60);
   return {
     zone: ZONE, activeTopic, sqlcipherConnected, backupStatus, derived, missionStores,
-    topics, items, relations, boardels, goals, outcomes, now, risks, issues, questions, sources, comments, decisions, pagePresets, journal,
+    topics, items, relations, boardels, goals, outcomes, now, risks, issues, questions, sources, comments, feeds, files, decisions, pagePresets, journal,
     counts: {
       topics: topics.length, items: items.length, relations: relations.length, boardels: boardels.length,
       goals: goals.length, outcomes: outcomes.length, now: now.length, risks: risks.length, issues: issues.length,
-      questions: questions.length, sources: sources.length, comments: comments.length, journal: journal.length,
+      questions: questions.length, sources: sources.length, comments: comments.length, feeds: feeds.length, files: files.length, journal: journal.length,
     },
   };
 }
