@@ -242,7 +242,7 @@ describe('counting on one’s own machine, in a container', () => {
       .split('\n')
       .filter((l) => /^FROM\s/.test(l));
     assert.equal(from.length, 1);
-    assert.match(from[0], /^FROM node:24\.[\d.]+-[a-z]+-slim@sha256:[0-9a-f]{64}$/);
+    assert.match(from[0], /^FROM node:26\.[\d.]+-[a-z]+-slim@sha256:[0-9a-f]{64}$/);
     assert.ok(ageProblem(dockerfile()) === null, ageProblem(dockerfile()));
     assert.doesNotMatch(dockerfile(), /^(COPY|ADD)\s/m, 'the repository is mounted, never copied');
   });

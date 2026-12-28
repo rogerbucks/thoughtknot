@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Which risks went stale, and which roles' areas moved, since the last stable release
         id: scope
         env:
@@ -107,7 +107,7 @@ jobs:
       - if: steps.token.outputs.set == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       # The scope goes to a file, as a pipe cut it at 64 KB; and the folder exists, as the session could not make it.
       - if: steps.token.outputs.set == 'true'
         run: |

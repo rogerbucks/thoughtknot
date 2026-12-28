@@ -84,7 +84,7 @@ describe('the workflow that updates the board and the comment', () => {
   test('sets up Node without a package cache, so nothing is restored into a job that holds the secret', () => {
     assert.match(
       text,
-      /uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*\n\s*with:\s*\n\s*node-version: 24\s*\n\s*package-manager-cache: false/,
+      /uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*\n\s*with:\s*\n\s*node-version: 26\s*\n\s*package-manager-cache: false/,
     );
   });
 
