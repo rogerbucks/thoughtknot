@@ -189,3 +189,72 @@ test('validateSpan refuses unsafe paths and invalid bounds', () => {
     (err) => err.code === 'schema',
   );
 });
+
+test('initAsync serializes concurrent calls and refuses to overwrite an existing key', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-init-race-'));
+  try {
+    const store = new VaultStore(dir, { autoLockMs: 0 });
+    const [first, second] = await Promise.allSettled([
+      store.keyRing.initAsync('first-passphrase-12345'),
+      store.keyRing.initAsync('second-passphrase-12345'),
+    ]);
+    assert.equal(first.status, 'fulfilled');
+    assert.equal(second.status, 'rejected');
+    assert.equal(second.reason.code, 'already_exists');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('resolveConfirm keeps pending confirm on save error and preserves non-trust workflow status', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-confirm-err-'));
+  try {
+    const store = new VaultStore(dir, { autoLockMs: 0 });
+    store.save({
+      zone: 'research',
+      collection: 'topics',
+      id: 't1',
+      record: { name: 'Topic 1', rev: 1 },
+      source: 'host',
+    });
+    const req = store.save({
+      zone: 'research',
+      collection: 'items',
+      id: 'it-cfm',
+      record: { topic: 't1', name: 'Checked Claim', status: 'official', rev: 1 },
+      source: 'page',
+    });
+    assert.equal(req.status, 'confirm_required');
+    const origSave = store.save.bind(store);
+    store.save = () => {
+      throw new Error('disk full');
+    };
+    assert.throws(
+      () => store.resolveConfirm(req.confirmId, 'confirm', { expectedDigest: req.proposedDigest }),
+      /disk full/,
+    );
+    assert.equal(store.listPendingConfirms().length, 1);
+
+    store.save = origSave;
+    const saved = store.resolveConfirm(req.confirmId, 'confirm', { expectedDigest: req.proposedDigest });
+    assert.equal(saved.record.trust_status, 'official');
+    assert.equal(store.listPendingConfirms().length, 0);
+
+    // Non-trust collection confirm keeps workflow status like active instead of overwriting it.
+    store._pendingConfirms.set('cfm_goal', {
+      confirmId: 'cfm_goal',
+      zone: 'research',
+      collection: 'goals',
+      id: 'g1',
+      proposed: { id: 'g1', topic: 't1', name: 'Ship v1', status: 'active', rev: 1 },
+      proposedDigest: 'abc123',
+      storedSnapshot: null,
+      createdAt: new Date().toISOString(),
+    });
+    const goalSaved = store.resolveConfirm('cfm_goal', 'confirm', { expectedDigest: 'abc123' });
+    assert.equal(goalSaved.record.trust_status, 'official');
+    assert.equal(goalSaved.record.status, 'active');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

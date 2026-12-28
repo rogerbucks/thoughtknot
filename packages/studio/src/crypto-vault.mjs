@@ -16,13 +16,6 @@ const SALT_BYTES = 32;
 const MIN_PASSPHRASE_LENGTH = 14;
 const VERIFY_TEXT = 'thoughtknot-vault-key-check-v1';
 
-function atomicWriteJson(filePath, obj, mode = 0o600) {
-  fs.mkdirSync(path.dirname(filePath), { recursive: true, mode: 0o700 });
-  const tmp = `${filePath}.tmp-${process.pid}-${crypto.randomBytes(6).toString('hex')}`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', { mode });
-  fs.renameSync(tmp, filePath);
-}
-
 function validatePassphrase(passphrase) {
   if (typeof passphrase !== 'string' || passphrase.length < MIN_PASSPHRASE_LENGTH) {
     throw new Refusal('auth', `Passphrase must be at least ${MIN_PASSPHRASE_LENGTH} characters.`);
@@ -106,6 +99,16 @@ export class PrivateKeyRing {
     this._lastTouchedAt = null;
     this._failures = 0;
     this._lockedUntilMs = 0;
+    this._asyncQueue = Promise.resolve();
+  }
+
+  _serializeAsync(fn) {
+    const run = this._asyncQueue.then(fn, fn);
+    this._asyncQueue = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
   }
 
   isInitialised() {
@@ -147,6 +150,16 @@ export class PrivateKeyRing {
   _clearFailures() {
     this._failures = 0;
     this._lockedUntilMs = 0;
+    this._asyncQueue = Promise.resolve();
+  }
+
+  _serializeAsync(fn) {
+    const run = this._asyncQueue.then(fn, fn);
+    this._asyncQueue = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
   }
 
   _resetTimer() {
@@ -171,6 +184,10 @@ export class PrivateKeyRing {
   }
 
   _finishInit(passKey, salt) {
+    if (this.isInitialised()) {
+      passKey.fill(0);
+      throw new Refusal('already_exists', 'Private vault key is already initialised.');
+    }
     const masterKey = crypto.randomBytes(KEY_BYTES);
     const wrappedMaster = sealBuffer(masterKey, passKey, '_vault', 'master');
     const check = sealBuffer(Buffer.from(VERIFY_TEXT, 'utf8'), masterKey, '_vault', 'verify');
@@ -185,7 +202,16 @@ export class PrivateKeyRing {
       check,
       createdAt: new Date().toISOString(),
     };
-    atomicWriteJson(this.metaPath, meta, 0o600);
+    fs.mkdirSync(path.dirname(this.metaPath), { recursive: true, mode: 0o700 });
+    try {
+      fs.writeFileSync(this.metaPath, `${JSON.stringify(meta, null, 2)}\n`, { mode: 0o600, flag: 'wx' });
+    } catch (err) {
+      masterKey.fill(0);
+      if (err && err.code === 'EEXIST') {
+        throw new Refusal('already_exists', 'Private vault key is already initialised.');
+      }
+      throw err;
+    }
     this._setKey(masterKey);
 
     const recoveryHex = masterKey.toString('hex');
@@ -201,10 +227,12 @@ export class PrivateKeyRing {
   }
 
   async initAsync(passphrase) {
-    if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
-    const salt = crypto.randomBytes(SALT_BYTES);
-    const passKey = await deriveKeyAsync(passphrase, salt, SCRYPT_PARAMS);
-    return this._finishInit(passKey, salt);
+    return this._serializeAsync(async () => {
+      if (this.isInitialised()) throw new Refusal('already_exists', 'Private vault key is already initialised.');
+      const salt = crypto.randomBytes(SALT_BYTES);
+      const passKey = await deriveKeyAsync(passphrase, salt, SCRYPT_PARAMS);
+      return this._finishInit(passKey, salt);
+    });
   }
 
   _finishUnlock(meta, passKey) {
@@ -234,12 +262,14 @@ export class PrivateKeyRing {
   }
 
   async unlockWithPassphraseAsync(passphrase) {
-    this._checkBackoff();
-    if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');
-    const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
-    const salt = Buffer.from(meta.salt, 'base64');
-    const passKey = await deriveKeyAsync(passphrase, salt, meta.params || SCRYPT_PARAMS);
-    return this._finishUnlock(meta, passKey);
+    return this._serializeAsync(async () => {
+      this._checkBackoff();
+      if (!this.isInitialised()) throw new Refusal('not_initialised', 'Private vault has not been initialised yet.');
+      const meta = JSON.parse(fs.readFileSync(this.metaPath, 'utf8'));
+      const salt = Buffer.from(meta.salt, 'base64');
+      const passKey = await deriveKeyAsync(passphrase, salt, meta.params || SCRYPT_PARAMS);
+      return this._finishUnlock(meta, passKey);
+    });
   }
 
   unlockWithRecoveryKey(recoveryKey) {

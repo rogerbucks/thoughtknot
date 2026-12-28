@@ -185,6 +185,86 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     assert.equal(badHost.status, 403);
     const evilHost = await dispatch(server, { url: '/api/health', headers: { host: 'evil.example.com:80' } });
     assert.equal(evilHost.status, 403);
+
+    // 9. /api/studio/rpc shares the server VaultStore so FTS search sees RPC saves immediately,
+    // and already-official records can be updated without hitting the unconfirmed-promotion refusal.
+    const rpcSave = await dispatch(server, {
+      method: 'POST',
+      url: '/api/studio/rpc',
+      headers: authed,
+      body: {
+        name: 'studio_app_save',
+        arguments: {
+          collection: 'items',
+          record: { id: 'it-rpc-1', topic: 'r1', name: 'SharedStoreMarker', rev: 1 },
+        },
+      },
+    });
+    assert.equal(rpcSave.status, 200);
+    const rpcSearch = await dispatch(server, {
+      url: '/api/zones/research/search?q=SharedStoreMarker',
+      headers: { cookie },
+    });
+    assert.equal(rpcSearch.status, 200);
+    assert.equal(rpcSearch.json().results.length, 1);
+
+    const officialEdit = await dispatch(server, {
+      method: 'POST',
+      url: '/api/studio/rpc',
+      headers: authed,
+      body: {
+        name: 'studio_app_save',
+        arguments: {
+          collection: 'items',
+          record: {
+            id: 'it1',
+            topic: 'r1',
+            name: 'Tailscale Bridge v2',
+            status: 'official',
+            trust_status: 'official',
+            rev: 2,
+          },
+        },
+      },
+    });
+    assert.equal(officialEdit.status, 200);
+    assert.equal(officialEdit.json().isError, undefined);
+
+    // 10. /studio HTTP bridge only retries 403 on auth code with bounded retry depth.
+    const studioHtml = await dispatch(server, { url: '/studio' });
+    assert.equal(studioHtml.status, 200);
+    assert.match(studioHtml.text, /r\.status === 403 && data\.code === 'auth' && _retryDepth < 1/);
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('studio_app_delete refuses missing expectedEtag on live SQLCipher Mission stores', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tk-studio-sc-del-'));
+  const fakeSqlCipher = {
+    async list() {
+      return { items: [] };
+    },
+    async remove() {
+      throw new Error('should not be called without expectedEtag');
+    },
+  };
+  const { server, accessSecret } = createStudioServer({ vaultRoot: dir, sqlcipher: fakeSqlCipher });
+  try {
+    const loginRes = await dispatch(server, { method: 'POST', url: '/api/auth/login', body: { secret: accessSecret } });
+    const cookie = String(loginRes.headers['set-cookie']).split(';')[0];
+    const authed = { cookie, 'x-studio-csrf': loginRes.json().csrf };
+
+    const delRes = await dispatch(server, {
+      method: 'POST',
+      url: '/api/studio/rpc',
+      headers: authed,
+      body: { name: 'studio_app_delete', arguments: { collection: 'goals', id: 'g1' } },
+    });
+    assert.equal(delRes.status, 200);
+    assert.equal(delRes.json().isError, true);
+    assert.match(delRes.json().content[0].text, /expectedEtag is required/);
   } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

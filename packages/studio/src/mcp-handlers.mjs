@@ -195,6 +195,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
 
 export function createStudioMcpHandler({
   vaultRoot,
+  store: injectedStore = null,
   mcpBridgeJsPath,
   configPath,
   omlx = new OmlxClient(),
@@ -212,7 +213,7 @@ export function createStudioMcpHandler({
       : (process.env.STUDIO_MCP_BRIDGE_JS ? expandHome(process.env.STUDIO_MCP_BRIDGE_JS) : '') ||
         userCfg.mcpBridgeJsPath ||
         '';
-  const store = new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
+  const store = injectedStore || new VaultStore(resolvedVaultRoot, { autoLockMs: 0 });
   const scUrl = process.env.STUDIO_SQLCIPHER_URL || userCfg.sqlcipherUrl || '';
   const scTok =
     process.env.STUDIO_SQLCIPHER_TOKEN ||

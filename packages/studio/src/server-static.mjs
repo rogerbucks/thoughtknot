@@ -29,7 +29,7 @@ const STUDIO_HTTP_BRIDGE_JS = `
       if (r.ok) { const d = await r.json(); csrfToken = d.csrf || ''; }
       return csrfToken;
     }
-    window.__tkStudioCallTool = async function (name, args) {
+    window.__tkStudioCallTool = async function (name, args, _retryDepth = 0) {
       const csrf = await ensureCsrf();
       const r = await fetch('/api/studio/rpc', {
         method: 'POST',
@@ -37,15 +37,15 @@ const STUDIO_HTTP_BRIDGE_JS = `
         headers: { 'content-type': 'application/json', 'x-studio-csrf': csrf },
         body: JSON.stringify({ name, arguments: args || {} }),
       });
-      if (r.status === 403) {
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 403 && data.code === 'auth' && _retryDepth < 1) {
         const code = window.prompt('Enter ThoughtKnot Studio access code (from macOS Keychain com.thoughtknot.studio.session):');
         if (!code) throw new Error('Sign-in cancelled.');
         const lr = await fetch('/api/auth/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ secret: code }) });
         if (!lr.ok) throw new Error('Invalid access code.');
         const ld = await lr.json(); csrfToken = ld.csrf || '';
-        return window.__tkStudioCallTool(name, args);
+        return window.__tkStudioCallTool(name, args, _retryDepth + 1);
       }
-      const data = await r.json();
       if (!r.ok || data.isError) throw new Error((data.content && data.content[0] && data.content[0].text) || data.error || 'RPC failed');
       return data;
     };

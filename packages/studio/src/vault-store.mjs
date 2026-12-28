@@ -9,7 +9,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
-import { ALL_COLLECTIONS, Refusal, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
+import {
+  ALL_COLLECTIONS,
+  Refusal,
+  TRUSTED_COLLECTIONS,
+  TRUST_LABELS,
+  checkRecordSave,
+  isSafeId,
+  tierForZone,
+} from './schema.mjs';
 import { atomicWriteText, createFtsSchema, populateFtsIndex, runFtsQuery, sanitizeFtsQuery } from './vault-fts.mjs';
 
 export class VaultStore {
@@ -212,21 +220,26 @@ export class VaultStore {
       throw new Refusal('aborted', 'Confirm digest mismatch — review the latest record before confirming.');
     }
 
-    this._pendingConfirms.delete(confirmId);
-
     const current = this.get(pending.zone, pending.collection, pending.id);
     const currentSnap = current ? JSON.stringify(current) : null;
     if (currentSnap !== pending.storedSnapshot) {
+      this._pendingConfirms.delete(confirmId);
       throw new Refusal('aborted', 'The stored record changed while waiting for Confirm.');
     }
 
     const stamped = {
       ...pending.proposed,
       trust_status: 'official',
-      status: 'official',
       verifiedAt: new Date().toISOString(),
     };
-    return this.save({
+    if (
+      TRUSTED_COLLECTIONS.has(pending.collection) ||
+      pending.proposed.status === undefined ||
+      TRUST_LABELS.includes(pending.proposed.status)
+    ) {
+      stamped.status = 'official';
+    }
+    const saved = this.save({
       zone: pending.zone,
       collection: pending.collection,
       id: pending.id,
@@ -234,6 +247,8 @@ export class VaultStore {
       source: 'host',
       confirmedByHost: true,
     });
+    this._pendingConfirms.delete(confirmId);
+    return saved;
   }
 
   delete(zone, collection, id) {

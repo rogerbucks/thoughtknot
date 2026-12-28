@@ -182,57 +182,62 @@ async function handleProposeAndComposeTools(id, toolName, args, ctx) {
       ocrMode: args.ocrMode || 'none',
       topic: args.topic || 'workspace-main',
       goalIds: args.goalId ? [String(args.goalId)] : [],
-      omlx,
+      omlxClient: omlx,
     });
     return okRes(id, JSON.stringify(out, null, 2), out);
   }
   return null;
 }
 
-async function handleAppWriteTools(id, toolName, args, ctx) {
+async function handleAppSaveTool(id, args, ctx) {
   const { store, sqlcipherAdapter, ensureStarterTopic, recordJournal, collectSnapshot } = ctx;
-  if (toolName === 'studio_app_save') {
-    const col = String(args.collection || '');
-    if (!APP_WRITABLE_COLLECTIONS.has(col))
-      throw new Refusal('schema', `App save not supported for collection: ${col}`);
-    const rec = args.record;
-    if (!isPlainObject(rec) || !rec.id) throw new Refusal('schema', 'record with id is required.');
-    if (rec.status === 'official' || rec.trust_status === 'official')
-      throw new Refusal('trust', 'Confirm official records in the local Studio host bar (127.0.0.1:8787).');
-    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
-      const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
-      if (recEtag) {
-        await sqlcipherAdapter.patch({
-          zone: ZONE,
-          store: col,
-          id: String(recId),
-          patch: patchBody,
-          expectedEtag: String(recEtag),
-          reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot Studio`),
-        });
-      } else {
-        await sqlcipherAdapter.create({
-          zone: ZONE,
-          store: col,
-          payload: patchBody,
-          reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot Studio`),
-        });
-      }
-      return okRes(id, `Saved ${col}/${rec.id} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
-    }
-    if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
-    const before = store.get(ZONE, col, String(rec.id));
-    store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
-    recordJournal({
-      collection: col,
-      recordId: String(rec.id),
-      action: before ? 'update' : 'create',
-      before,
-      after: rec,
-      summary: String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`)),
-    });
-    return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
+  const col = String(args.collection || '');
+  if (!APP_WRITABLE_COLLECTIONS.has(col)) throw new Refusal('schema', `App save not supported for collection: ${col}`);
+  const rec = args.record;
+  if (!isPlainObject(rec) || !rec.id) throw new Refusal('schema', 'record with id is required.');
+  const before = store.get(ZONE, col, String(rec.id));
+  const alreadyOfficial = (before?.trust_status ?? before?.status) === 'official';
+  const incomingOfficial = rec.status === 'official' || rec.trust_status === 'official';
+  if (incomingOfficial && !alreadyOfficial) {
+    throw new Refusal('trust', 'Confirm official records in the local Studio host bar (127.0.0.1:8787).');
   }
+  if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
+    const { id: recId, etag: recEtag, store: _st, rev: _rev, ...patchBody } = rec;
+    if (recEtag) {
+      await sqlcipherAdapter.patch({
+        zone: ZONE,
+        store: col,
+        id: String(recId),
+        patch: patchBody,
+        expectedEtag: String(recEtag),
+        reason: String(args.reason || `Updated ${col}/${recId} from ThoughtKnot Studio`),
+      });
+    } else {
+      await sqlcipherAdapter.create({
+        zone: ZONE,
+        store: col,
+        payload: patchBody,
+        reason: String(args.reason || `Created ${col}/${recId} from ThoughtKnot Studio`),
+      });
+    }
+    return okRes(id, `Saved ${col}/${rec.id} to encrypted SQLCipher.`, await collectSnapshot(rec.topic || null));
+  }
+  if (col !== 'topics' && rec.topic) ensureStarterTopic(String(rec.topic));
+  store.save({ zone: ZONE, collection: col, id: String(rec.id), record: rec, source: 'mcp_app' });
+  recordJournal({
+    collection: col,
+    recordId: String(rec.id),
+    action: before ? 'update' : 'create',
+    before,
+    after: rec,
+    summary: String(args.reason || (before ? `Updated ${col}/${rec.id}` : `Created ${col}/${rec.id}`)),
+  });
+  return okRes(id, `Saved ${col}/${rec.id}.`, await collectSnapshot(rec.topic || null));
+}
+
+async function handleAppWriteTools(id, toolName, args, ctx) {
+  const { store, sqlcipherAdapter, recordJournal, collectSnapshot } = ctx;
+  if (toolName === 'studio_app_save') return handleAppSaveTool(id, args, ctx);
   if (toolName === 'studio_app_restore') {
     const ver = store.get(ZONE, 'journal', String(args.versionId || ''));
     if (!ver || !ver.before || !APP_WRITABLE_COLLECTIONS.has(ver.collection))
@@ -262,7 +267,12 @@ async function handleAppWriteTools(id, toolName, args, ctx) {
     const col = String(args.collection || '');
     if (!APP_WRITABLE_COLLECTIONS.has(col) || col === 'topics')
       throw new Refusal('schema', `App delete not supported for collection: ${col}`);
-    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col) && args.expectedEtag) {
+    if (sqlcipherAdapter && LIVE_MISSION_STORES.includes(col)) {
+      if (!args.expectedEtag)
+        throw new Refusal(
+          'precondition',
+          `expectedEtag is required to delete live SQLCipher record ${col}/${String(args.id || '')}.`,
+        );
       await sqlcipherAdapter.remove({
         zone: ZONE,
         store: col,
