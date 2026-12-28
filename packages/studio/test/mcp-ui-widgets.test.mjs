@@ -1,4 +1,4 @@
-// Checks Mission Studio view layouts, Sankey links, Kanban, Execution Views, and Decision Log (req:5.readings-in-views).
+// Checks Mission Studio view layouts, zoom/fit (zoom_buttons_and_gestures), Sankey links, Kanban, Execution Views, and Decision Log.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
