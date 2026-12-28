@@ -278,6 +278,10 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   assert.doesNotMatch(swimlaneBlock, /linearGradient|addFlowGradient/, 'Swimlane links must use solid outbound box color, not gradients');
   assert.match(sankeyBlock, /fill:\s*fromCol/);
   assert.match(swimlaneBlock, /stroke:\s*fromCol/);
+  const depJs = fs.readFileSync(path.join(webDir, 'mm-stage3.js'), 'utf8');
+  assert.match(depJs, /DEP_PALETTE/);
+  assert.match(depJs, /dep-arr-cat-/);
+  assert.doesNotMatch(depJs, /linearGradient/);
   assert.match(css, /--atlas-cat-0:/);
   assert.match(css, /--atlas-cat-9:/);
 });

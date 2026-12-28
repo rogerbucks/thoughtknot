@@ -597,8 +597,21 @@
       return `Stage ${ci + 1} (${col.length})`;
     };
 
-    // Position nodes (vertically centered per column when sparse)
+    // Position nodes (vertically centered per column when sparse) & assign varied muted categorical colours
+    const DEP_PALETTE = [
+      'var(--atlas-cat-0, #3b6fd4)',
+      'var(--atlas-cat-1, #0f8b8d)',
+      'var(--atlas-cat-2, #c4712b)',
+      'var(--atlas-cat-3, #7c5cbf)',
+      'var(--atlas-cat-4, #2e8b57)',
+      'var(--atlas-cat-5, #c25478)',
+      'var(--atlas-cat-6, #9a8128)',
+      'var(--atlas-cat-7, #1e81b0)',
+      'var(--atlas-cat-8, #9b4d8a)',
+      'var(--atlas-cat-9, #4f7d3a)',
+    ];
     const pos = new Map();
+    const nodeColorIdx = new Map();
     columns.forEach((col, ci) => {
       const colH = col.length * cardH + Math.max(0, col.length - 1) * rowGap;
       const yOffset = headerH + Math.round((bodyH - colH) / 2);
@@ -606,8 +619,10 @@
       col.forEach((n, ri) => {
         const y = yOffset + ri * (cardH + rowGap);
         pos.set(n.id, { x, y, w: cardW, h: cardH, col: ci });
+        nodeColorIdx.set(n.id, (ri + ci * 3) % DEP_PALETTE.length);
       });
     });
+    const nodeCatColor = (id) => DEP_PALETTE[nodeColorIdx.get(id) ?? 0];
 
     // Active selection trace
     const selId = (st3.selectedDepId && visibleIds.has(st3.selectedDepId)) ? st3.selectedDepId : null;
@@ -642,6 +657,7 @@
     addMarker(`dep-arr-brand-${seq}`, 'var(--tk-brand)');
     addMarker(`dep-arr-up-${seq}`, 'var(--tk-warn)');
     addMarker(`dep-arr-dn-${seq}`, 'var(--tk-ok)');
+    DEP_PALETTE.forEach((col, cIdx) => addMarker(`dep-arr-cat-${cIdx}-${seq}`, col));
     svg.appendChild(defs);
 
     // Subtle column backdrop bands & headers
@@ -715,8 +731,9 @@
       const isUp = trace.upEdges.has(e.idx);
       const isDn = trace.downEdges.has(e.idx);
       const isHit = isUp || isDn;
-      const stroke = isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : 'var(--tk-line)';
-      const markerId = isUp ? `dep-arr-up-${seq}` : isDn ? `dep-arr-dn-${seq}` : `dep-arr-muted-${seq}`;
+      const fromCatIdx = nodeColorIdx.get(e.from) ?? 0;
+      const stroke = DEP_PALETTE[fromCatIdx];
+      const markerId = `dep-arr-cat-${fromCatIdx}-${seq}`;
 
       const pathCls = [
         'dep-edge',
@@ -731,8 +748,8 @@
         d,
         fill: 'none',
         stroke,
-        'stroke-width': isHit ? 2.4 : 1.5,
-        'stroke-opacity': hasSel ? (isHit ? 0.95 : 0.1) : 0.55,
+        'stroke-width': isHit ? 2.4 : 1.7,
+        'stroke-opacity': hasSel ? (isHit ? 0.95 : 0.1) : 0.65,
         'marker-end': `url(#${markerId})`,
         ...(isBackward ? { 'stroke-dasharray': '5 4' } : {}),
       });
@@ -777,9 +794,10 @@
         'aria-label': `${n.kindLabel}: ${n.title}${n.status ? `, status ${n.status}` : ''}. ${inCount} upstream, ${outCount} downstream.`,
       });
 
-      const borderStroke = isSel ? 'var(--tk-brand)' : isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : 'var(--tk-border)';
-      const borderWidth = isSel ? 2.5 : (isUp || isDn) ? 2.2 : 1.25;
-      const accentColor = isSel ? 'var(--tk-brand)' : isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : depToneColor(n.tone);
+      const catCol = nodeCatColor(n.id);
+      const borderStroke = isSel ? 'var(--tk-brand)' : catCol;
+      const borderWidth = isSel ? 2.6 : (isUp || isDn) ? 2.2 : 1.4;
+      const accentColor = catCol;
 
       // Card body
       g.appendChild(svgEl('rect', {
@@ -820,7 +838,7 @@
           cx: p.x + p.w,
           cy: p.y + p.h / 2,
           r: 3.2,
-          fill: isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : isSel ? 'var(--tk-brand)' : 'var(--tk-border)',
+          fill: catCol,
           stroke: 'var(--tk-card)',
           'stroke-width': 1.2,
         }));
