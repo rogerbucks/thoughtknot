@@ -145,7 +145,7 @@ describe('the pre-push hook', () => {
     try {
       mkdirSync(join(dir, '.cargo', 'bin'), { recursive: true });
       // the hook up to the line that starts node, then its PATH
-      const head = read('.githooks/pre-push').replace(/^exec node .*$/m, 'echo "$PATH"');
+      const head = read('.githooks/pre-push').replace(/^(?:exec )?node [\s\S]*$/m, 'echo "$PATH"');
       const run = (home) =>
         spawnSync('sh', ['-c', head], { env: { HOME: home, PATH: '/usr/bin:/bin' }, encoding: 'utf8' }).stdout.split(
           ':',
@@ -159,7 +159,7 @@ describe('the pre-push hook', () => {
   });
 
   test('keeps the caller’s own folders first, so an older Node in /usr/local/bin does not shadow a newer one', () => {
-    const head = read('.githooks/pre-push').replace(/^exec node .*$/m, 'echo "$PATH"');
+    const head = read('.githooks/pre-push').replace(/^(?:exec )?node [\s\S]*$/m, 'echo "$PATH"');
     const path = spawnSync('sh', ['-c', head], {
       env: { HOME: tmpdir(), PATH: '/opt/node24/bin:/usr/bin:/bin' },
       encoding: 'utf8',

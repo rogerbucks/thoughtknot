@@ -1,6 +1,6 @@
 name: Quality baseline
 
-# Run by hand. Measures the quality metrics on the CI runner (Linux, Node 24) and uploads the result, so it can be
+# Run by hand. Measures the quality metrics on the CI runner (Linux, Node 26) and uploads the result, so it can be
 # committed as quality/baseline.json by a normal pull request. The benchmarks' instruction counts are held only against
 # counts from the same machine; until then they warn. A benchmark whose fingerprint (its bundle, the machine, Node and
 # Valgrind) is the same as in the committed baseline keeps its count there, uncounted, unless every one is asked for.
@@ -39,7 +39,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # exact, as a Node patch can move the instruction counts: changed only on purpose, with a new baseline
-          node-version: 24.20.0
+          node-version: 26.15.1
       - run: npm ci
       - run: npm audit signatures
       # Valgrind (GPL-3.0) is installed in this job alone and never shipped: licences/bundled.json, ciOnlyTools

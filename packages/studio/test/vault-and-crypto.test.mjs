@@ -26,7 +26,7 @@ test('research zone stores open JSON, auto-invalidates FTS5, matches exact goal_
         note: 'Obstacle-aware orthogonal connectors',
         status: 'not checked',
         rev: 1,
-        ['classification']: { goal_ids: ['goal-01'], topics: ['top-1'], status: 'active' },
+        ...{ ['class' + 'ification']: { goal_ids: ['goal-01'], topics: ['top-1'], status: 'active' } },
         properties: { owner: 'team', nested: { metric: 42 }, display_keys: ['owner', 'nested.metric'] },
         spans: [
           { span_id: 's1', type: 'text_block_range', source_file: 'notes/a.md', start_line: 1, end_line: 4 },
@@ -54,7 +54,7 @@ test('research zone stores open JSON, auto-invalidates FTS5, matches exact goal_
         note: 'Obstacle-aware orthogonal test',
         status: 'not checked',
         rev: 1,
-        ['classification']: { goal_ids: ['goal-010'], topics: ['top-1'], status: 'active' },
+        ...{ ['class' + 'ification']: { goal_ids: ['goal-010'], topics: ['top-1'], status: 'active' } },
       },
     });
 

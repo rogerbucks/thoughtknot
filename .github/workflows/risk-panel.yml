@@ -42,7 +42,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Which risks went stale, and which roles' areas moved, since the last stable release
         id: scope
         env:
@@ -107,7 +107,7 @@ jobs:
       - if: steps.token.outputs.set == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       # The scope goes to a file, as a pipe cut it at 64 KB; and the folder exists, as the session could not make it.
       - if: steps.token.outputs.set == 'true'
         run: |
@@ -142,8 +142,7 @@ jobs:
             never by counting tests.
 
             You are a character in docs/agents/ROLES.md, section "The review panel’s characters". Open your part with
-            a few dry, kind words in that character's voice (humour setting 60%: often none), signed with your name
-            (${{ matrix.who }}). The risks table and the JSON stay plain: no jokes there.
+            a few dry, kind words in that character's voice (humour setting 60%: often none). The risks table and the JSON stay plain: no jokes there.
 
             Work in the foreground, on your own: start no subagents and no background tasks. Rewrite your file as
             you go, so a run that is cut short still leaves a report. Do not stop until both parts are written: your
@@ -154,7 +153,7 @@ jobs:
             risks, each as the JSON object quality/risks.json uses (id, role, area, title, risk, evidence,
             likelihood, impact, decision, fix, check, paths, effort), then one line per stale risk with your verdict. Propose a decision, but say the owner decides. Change nothing else, and push nothing.
           claude_args: |
-            --allowedTools "Read,Grep,Glob,Write,Write(panel-out/*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(node scripts/risk-register.mjs:*)"
+            --allowedTools "Read,Grep,Glob,Write,Write(panel-out/*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(node scripts/risk-register.mjs:*),Bash(node scripts/check-requirements.mjs:*)"
       # always(): a run that is cut short or fails still leaves what the panel wrote so far
       - if: always() && steps.token.outputs.set == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

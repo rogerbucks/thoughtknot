@@ -1,5 +1,5 @@
-# ThoughtKnot Studio — zero-dependency Node 24 container (Linux amd64 / arm64)
-FROM node:24-slim
+# ThoughtKnot Studio — zero-dependency Node 26 container (Linux amd64 / arm64)
+FROM node:26-slim
 
 ENV NODE_ENV=production \
     STUDIO_BIND_HOST=0.0.0.0 \

@@ -5,7 +5,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
-import { MAX_BLOB_BYTES, checkAuthorEmail, checkFileEntry, findAuIdProblems, loadPrivateTerms } from '../scripts/check-data-guard.mjs';
+import {
+  MAX_BLOB_BYTES,
+  checkAuthorEmail,
+  checkFileEntry,
+  findAuIdProblems,
+  loadPrivateTerms,
+} from '../scripts/check-data-guard.mjs';
 
 const buf = (s) => Buffer.from(s, 'utf8');
 
@@ -50,7 +56,10 @@ describe('check-data-guard file and path rules', () => {
     const jsonProbs = checkFileEntry('data/item.json', buf('{\n  "privacy_tier": "tier1_private"\n}\n'));
     assert.equal(jsonProbs[0]?.rule, 'tier1-marker');
 
-    assert.deepEqual(checkFileEntry('packages/studio/src/intake.mjs', buf('const privacyTier = "tier1_private";\n')), []);
+    assert.deepEqual(
+      checkFileEntry('packages/studio/src/intake.mjs', buf('const privacyTier = "tier1_private";\n')),
+      [],
+    );
     assert.deepEqual(checkFileEntry('packages/studio/test/intake.test.mjs', buf('zone: private\n')), []);
   });
 
@@ -78,13 +87,22 @@ describe('check-data-guard file and path rules', () => {
       assert.ok(!JSON.stringify(probs).toLowerCase().includes('secretentityname'));
       // Whole-word boundary: "sam" must not false-alert on "sample", but must catch "Sam"
       assert.deepEqual(checkFileEntry('docs/ok.md', buf('A sample diagram\n'), { privateTerms: terms }), []);
-      assert.equal(checkFileEntry('docs/hit.md', buf('Call Sam today\n'), { privateTerms: terms })[0]?.rule, 'private-term');
+      assert.equal(
+        checkFileEntry('docs/hit.md', buf('Call Sam today\n'), { privateTerms: terms })[0]?.rule,
+        'private-term',
+      );
       // Separator-agnostic number: 062-123 catches 062123, 062 123, and 062-123
       for (const variant of ['062123', '062 123', '062-123']) {
-        assert.equal(checkFileEntry('docs/bank.md', buf(`code ${variant}\n`), { privateTerms: terms })[0]?.rule, 'private-term');
+        assert.equal(
+          checkFileEntry('docs/bank.md', buf(`code ${variant}\n`), { privateTerms: terms })[0]?.rule,
+          'private-term',
+        );
       }
       // Explicit local regex line (re:...)
-      assert.equal(checkFileEntry('docs/re.md', buf('ref acct-9876\n'), { privateTerms: terms })[0]?.rule, 'private-term');
+      assert.equal(
+        checkFileEntry('docs/re.md', buf('ref acct-9876\n'), { privateTerms: terms })[0]?.rule,
+        'private-term',
+      );
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

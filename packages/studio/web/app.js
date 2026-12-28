@@ -85,9 +85,9 @@ function updateHistoryButtons() {
   el.btnRedo.textContent = state.redoStack.length ? `Redo (${state.redoStack.length})` : 'Redo';
   const hasSelection = Boolean(
     state.selectedId &&
-      (state.items.some((i) => i.id === state.selectedId) ||
-        state.relations.some((r) => r.id === state.selectedId) ||
-        state.boardels.some((b) => b.id === state.selectedId)),
+    (state.items.some((i) => i.id === state.selectedId) ||
+      state.relations.some((r) => r.id === state.selectedId) ||
+      state.boardels.some((b) => b.id === state.selectedId)),
   );
   el.btnDeleteSelected.hidden = !hasSelection;
 }
@@ -288,9 +288,7 @@ function renderEdges(rects = currentRectsMap()) {
     const fromRect = rects.get(rel.from);
     const toRect = rects.get(rel.to);
     if (!fromRect || !toRect) continue;
-    const obstacles = [...rects.entries()]
-      .filter(([id]) => id !== rel.from && id !== rel.to)
-      .map(([, r]) => r);
+    const obstacles = [...rects.entries()].filter(([id]) => id !== rel.from && id !== rel.to).map(([, r]) => r);
     const routed = routeConnector({
       fromRect,
       toRect,
@@ -612,7 +610,9 @@ async function deleteSelected() {
       },
     });
     await loadTopicData();
-    setStatus(`Deleted note "${snap.name || snap.id}"${attachedRels.length ? ` and ${attachedRels.length} link(s)` : ''}.`);
+    setStatus(
+      `Deleted note "${snap.name || snap.id}"${attachedRels.length ? ` and ${attachedRels.length} link(s)` : ''}.`,
+    );
     return;
   }
 
@@ -819,7 +819,9 @@ function renderAll() {
 function setTool(name) {
   state.tool = name;
   state.connectFromId = null;
-  document.querySelectorAll('.canvas-toolbar .tool').forEach((b) => b.classList.toggle('active', b.id === `tool-${name}`));
+  document
+    .querySelectorAll('.canvas-toolbar .tool')
+    .forEach((b) => b.classList.toggle('active', b.id === `tool-${name}`));
   el.inkLayer.classList.toggle('drawing', name === 'ink');
   renderCanvas();
   if (name === 'ink') setStatus('Draw Ink mode active — drag anywhere on the canvas to sketch.');
@@ -920,7 +922,9 @@ document.getElementById('btn-rebuild').onclick = async () => {
 };
 
 document.getElementById('btn-ocr-ink').onclick = async () => {
-  const selectedStroke = state.boardels.find((b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2);
+  const selectedStroke = state.boardels.find(
+    (b) => b.id === state.selectedId && Array.isArray(b.pts) && b.pts.length >= 2,
+  );
   const strokes = selectedStroke
     ? [selectedStroke]
     : state.boardels.filter((b) => Array.isArray(b.pts) && b.pts.length >= 2);

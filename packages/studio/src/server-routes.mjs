@@ -72,7 +72,11 @@ export async function handleHostRoutes({ req, res, method, pathname, sess, store
     return true;
   }
   if (method === 'GET' && pathname === '/api/events') {
-    res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store', connection: 'keep-alive' });
+    res.writeHead(200, {
+      'content-type': 'text/event-stream; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+    });
     res.write(`data: ${JSON.stringify({ type: 'connected' })}\n\n`);
     sseClients.add(res);
     req.on('close', () => sseClients.delete(res));
@@ -114,7 +118,10 @@ export async function handleHostRoutes({ req, res, method, pathname, sess, store
   }
   if (method === 'POST' && pathname === '/api/host/import') {
     const body = await readJsonBody(req);
-    const result = applyBackupImport(store, body.backup, { zone: body.zone || 'research', dryRun: Boolean(body.dryRun) });
+    const result = applyBackupImport(store, body.backup, {
+      zone: body.zone || 'research',
+      dryRun: Boolean(body.dryRun),
+    });
     sendJson(res, 200, result);
     return true;
   }
@@ -216,7 +223,10 @@ export async function handleSqlCipherRoutes({ req, res, method, pathname, url, s
   if (scStore) {
     const storeName = decodeURIComponent(scStore[1]);
     if (method === 'GET') {
-      sendJson(res, 200, { store: storeName, items: await sqlcipherAdapter.list({ zone: 'research', store: storeName }) });
+      sendJson(res, 200, {
+        store: storeName,
+        items: await sqlcipherAdapter.list({ zone: 'research', store: storeName }),
+      });
       return true;
     }
     if (method === 'POST') {

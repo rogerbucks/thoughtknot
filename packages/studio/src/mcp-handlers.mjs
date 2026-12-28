@@ -139,7 +139,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
   const id = msg.id;
   const params = isPlainObject(msg.params) ? msg.params : {};
   if (method === 'notifications/initialized' || id === undefined || id === null) return null;
-  if (method === 'initialize')
+  if (method === 'initialize') {
     return {
       jsonrpc: '2.0',
       id,
@@ -149,6 +149,7 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
         serverInfo: SERVER_INFO,
       },
     };
+  }
   if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
   if (method === 'resources/list') {
     return {
@@ -167,8 +168,9 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
     };
   }
   if (method === 'resources/read') {
-    if (params.uri !== APP_URI)
+    if (params.uri !== APP_URI) {
       return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
+    }
     return {
       jsonrpc: '2.0',
       id,
@@ -185,8 +187,9 @@ async function handleMcpRequest(msg, ctx, loadBridgeJs) {
     };
   }
   if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: STUDIO_TOOLS } };
-  if (method === 'tools/call')
+  if (method === 'tools/call') {
     return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
+  }
   return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
 }
 
@@ -249,5 +252,7 @@ export function createStudioMcpHandler({
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };
-  return { store, handleRequest: (msg) => handleMcpRequest(msg, ctx, loadBridgeJs) };
+  const handleRequest = (msg) => handleMcpRequest(msg, ctx, loadBridgeJs);
+
+  return { store, handleRequest };
 }

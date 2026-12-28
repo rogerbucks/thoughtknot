@@ -52,7 +52,9 @@ test('Publisher page engine swaps presets and wraps blocks with zero mutation to
     { id: 'pl-3', page: 'page-q1', at: 3, el: { c: 'livelists', id: 'll-high-risks' } },
     { id: 'pl-4', page: 'page-q1', at: 4, el: { c: 'risks', id: 'risk-1' } },
   ];
-  const livelists = [{ id: 'll-high-risks', title: 'High Risks', query: 'store:risks severity:high trust:official', view: 'table' }];
+  const livelists = [
+    { id: 'll-high-risks', title: 'High Risks', query: 'store:risks severity:high trust:official', view: 'table' },
+  ];
   const annotations = [{ id: 'ann-1', store: 'risks', itemId: 'risk-1', kind: 'note', body: 'Reviewed by Roger.' }];
 
   // 1. Magazine Brief preset: image floats right with text wrap; table breaks full-width.

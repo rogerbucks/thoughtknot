@@ -1,8 +1,8 @@
 # Working group: who does what
 
-Roger and Claude (Anthropic) build ThoughtKnot. Two other models give second opinions through their command-line
-tools on Roger's Mac: Antigravity (Google) first, and Grok (xAI) when asked. This page is how the work is shared.
-Every tool reads it before it starts. Roger decides anything it does not.
+Roger, Claude (Anthropic) and Antigravity (Google) build ThoughtKnot. Antigravity and Grok (xAI) also give second
+opinions through their command-line tools on Roger's Mac. This page is how the work is shared. Every tool reads it
+before it starts. Roger decides anything it does not.
 
 **Eve and Charles have gone** (Roger, 24 Oct 2026). The graph-note bot (Eve) and the Antigravity agent (Charles) no
 longer work here. Their old posts in #825 stay as history.
@@ -36,7 +36,7 @@ Which plan each person pays for is their own business, so it never goes in the r
 | ----------- | ---------------------------------------------------------------------------------------------------- | --------------- | ------------------- |
 | Roger       | Plans, and makes the real decisions. A pull request with green CI needs no approval from him           | —               | —                   |
 | Sara (Claude) | Builds: spec, then test, then code. Drives each pull request to green. Fixes security alerts         | `claude/`       | `agent:claude`      |
-| Antigravity CLI (`agy`) | Second opinions: reads a pull request before it merges and comments, read-only. Claude runs it on Roger's Mac | `antigravity/`, if Roger has it build | `agent:antigravity` |
+| Antigravity (`agy`) | Builds on its own branches and gives read-only second opinions on pull requests before they merge | `antigravity/` | `agent:antigravity` |
 | Grok Build (`grok`) | Second opinions too, only when asked: Roger's Grok plan has less use in it | none, read-only | — |
 
 - **Both run only on Roger's Mac**, signed in with his own plans. A cloud session reaches them through Remote Control.

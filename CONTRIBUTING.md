@@ -114,9 +114,8 @@ CI. A change that breaks one fails before it is merged.
   - `npm run test:ai:py` does the same for the Python library.
 - **The cheap checks are for working.** `npm test` and the gate above still run in full before every merge, and in CI.
   `AGENTS.md` is the short guide for AI sessions, and `.ignore` keeps generated and bulky files out of code searches.
-- **A large or risky change goes through a pull request**, and is merged only once CI passes on it. That means one that
-  touches many files, changes a library both languages share, or changes the build, CI or dependencies. The biggest are
-  reviewed before merging. A small, contained change may be committed straight to `main` once the gate passes.
+- **Every change goes through a pull request**, and is merged only once CI passes on it. No one pushes straight to
+  `main`. The biggest changes are reviewed before merging.
 - **UK spelling** in code, comments, messages and the interface.
 - **Plain language for every reader, ADHD readers included** (Roger, 18 Oct 2026). This covers every document and code
   comment. Keep sentences to 25 words and paragraphs to 80. Put a heading at least every 400 words. Lead with the point,
@@ -518,7 +517,7 @@ latest stable release. To look at the wiki before a merge:
 ### Counting on your own machine
 
 - **Counting on your own machine:** `npm run bench:local` (Docker running) builds `docker/benchmarks.Dockerfile`. That
-  is a Linux image with Node 24 and Valgrind, its base pinned by digest. It runs `scripts/instruction-counts.mjs` in it
+  is a Linux image with Node 26 and Valgrind, its base pinned by digest. It runs `scripts/instruction-counts.mjs` in it
   with any of its arguments (`-- --only naming`, `-- --runs 3`).
 - **What it is for.** It is for counts before and after a change on one machine, as Valgrind cannot run on
   Apple-silicon macOS. A full count takes about two and a half minutes on a 10-core Mac.

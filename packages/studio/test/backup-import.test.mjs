@@ -16,13 +16,33 @@ test('backup importer enforces strict ISO verifiedAt, seals private history, rep
       version: 1,
       topics: [{ id: 't1', name: 'Architecture', rev: 1 }],
       items: [
-        { id: 'i-official', topic: 't1', name: 'Stamped Fact', status: 'official', verifiedAt: '2026-12-25T10:00:00Z', rev: 2 },
+        {
+          id: 'i-official',
+          topic: 't1',
+          name: 'Stamped Fact',
+          status: 'official',
+          verifiedAt: '2026-12-25T10:00:00Z',
+          rev: 2,
+        },
         { id: 'i-spoof-bool', topic: 't1', name: 'Truthy Spoof', status: 'official', verifiedAt: true, rev: 1 },
         { id: 'i-unstamped', topic: 't1', name: 'Spoofed Official', status: 'official', rev: 1 },
         { id: 'i-shared', topic: 't1', name: 'Shared Record', shared: true, rev: 1 },
       ],
-      relations: [{ id: 'r1', topic: 't1', from: 'i-official', to: 'i-official', label: 'cites', status: 'my link', rev: 1 }],
-      boardels: [{ id: 'b1', topic: 't1', kind: 'ink', pts: [[10, 10], [50, 40]], rev: 1 }],
+      relations: [
+        { id: 'r1', topic: 't1', from: 'i-official', to: 'i-official', label: 'cites', status: 'my link', rev: 1 },
+      ],
+      boardels: [
+        {
+          id: 'b1',
+          topic: 't1',
+          kind: 'ink',
+          pts: [
+            [10, 10],
+            [50, 40],
+          ],
+          rev: 1,
+        },
+      ],
       missions: [{ id: 'm1', topic: 't1', name: 'Local Studio Host', goal: 'Zero vendor lock-in' }],
       placements: [{ id: 'p1', topic: 't1', refId: 'i-official', x: 100, y: 120 }],
       bin: [{ id: 'old-1', collection: 'items', deletedAt: '2026-12-24T00:00:00Z' }],

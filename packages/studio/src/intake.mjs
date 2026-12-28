@@ -55,24 +55,71 @@ function withIntakeLock(lockKey, fn) {
   const current = prev.then(fn, fn);
   const tail = current.catch(() => {});
   intakeLocks.set(lockKey, tail);
-  tail.finally(() => { if (intakeLocks.get(lockKey) === tail) intakeLocks.delete(lockKey); });
+  tail.finally(() => {
+    if (intakeLocks.get(lockKey) === tail) intakeLocks.delete(lockKey);
+  });
   return current;
 }
 
 function handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary }) {
   if (zone === 'private') {
-    try { fs.unlinkSync(filePath); } catch (err) { if (err && err.code === 'ENOENT') return; throw err; }
-    summary.items.push({ status: 'duplicate', sha256, duplicate_of: `${existing.collection}/${existing.id}`, action: 'removed_plaintext_duplicate' });
+    try {
+      fs.unlinkSync(filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    summary.items.push({
+      status: 'duplicate',
+      sha256,
+      duplicate_of: `${existing.collection}/${existing.id}`,
+      action: 'removed_plaintext_duplicate',
+    });
   } else {
     let moved;
-    try { moved = moveResearchDuplicate(zoneDir, filePath); } catch (err) { if (err && err.code === 'ENOENT') return; throw err; }
-    summary.items.push({ status: 'duplicate', original_filename: name, sha256, duplicate_of: `${existing.collection}/${existing.id}`, moved_to: moved });
+    try {
+      moved = moveResearchDuplicate(zoneDir, filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') return;
+      throw err;
+    }
+    summary.items.push({
+      status: 'duplicate',
+      original_filename: name,
+      sha256,
+      duplicate_of: `${existing.collection}/${existing.id}`,
+      moved_to: moved,
+    });
   }
   summary.duplicates += 1;
 }
 
-async function extractRepresentations({ store, zone, zoneDir, collection, id, name, meta, buf, text, sha256, sourceRel, nowIso, privacyTier, ocrMode, ocr, summary }) {
-  const intakeMeta = { kind: meta.kind, original_filename: name, mime: meta.mime, size_bytes: buf.length, sha256, ingested_at: nowIso };
+async function extractRepresentations({
+  store,
+  zone,
+  zoneDir,
+  collection,
+  id,
+  name,
+  meta,
+  buf,
+  text,
+  sha256,
+  sourceRel,
+  nowIso,
+  privacyTier,
+  ocrMode,
+  ocr,
+  summary,
+}) {
+  const intakeMeta = {
+    kind: meta.kind,
+    original_filename: name,
+    mime: meta.mime,
+    size_bytes: buf.length,
+    sha256,
+    ingested_at: nowIso,
+  };
   const displayKeys = ['intake.kind', 'intake.original_filename'];
   const representations = { original: sourceRel };
   let spans = [];
@@ -85,7 +132,10 @@ async function extractRepresentations({ store, zone, zoneDir, collection, id, na
     spans = sr.spans;
     intakeMeta.line_count = sr.lineCount;
     if (sr.truncated) intakeMeta.spans_truncated = true;
-    noteBody = text.length > MAX_NOTE_RECORD_CHARS ? ((intakeMeta.note_truncated = true), text.slice(0, MAX_NOTE_RECORD_CHARS)) : text;
+    noteBody =
+      text.length > MAX_NOTE_RECORD_CHARS
+        ? ((intakeMeta.note_truncated = true), text.slice(0, MAX_NOTE_RECORD_CHARS))
+        : text;
     displayKeys.push('intake.line_count');
   } else if (meta.kind === 'audio') {
     intakeMeta.stt_status = 'pending';
@@ -98,14 +148,28 @@ async function extractRepresentations({ store, zone, zoneDir, collection, id, na
     intakeMeta.ocr_mode = ocrMode;
     if (ocr) {
       try {
-        const ocrResult = await ocr.ocrDrawing({ imageDataUrl: `data:${meta.mime};base64,${buf.toString('base64')}`, hint: slugifyStem(name).replace(/-/g, ' '), privacyTier });
+        const ocrResult = await ocr.ocrDrawing({
+          imageDataUrl: `data:${meta.mime};base64,${buf.toString('base64')}`,
+          hint: slugifyStem(name).replace(/-/g, ' '),
+          privacyTier,
+        });
         spans = buildRegionBoxSpans(ocrResult.regions, { sourceFile: sourceRel, sha256, ocrText: ocrResult.ocrText });
         const propFileName = zone === 'private' ? `${id}.proposals.sealed.json` : `${id}.proposals.json`;
         const existedBefore = fs.existsSync(path.join(zoneDir, 'proposals', propFileName));
         representations.proposals = writeProposalsFile(store, zone, id, {
-          schema_version: '1.1.0', record_id: id, collection, zone, privacy_tier: privacyTier, source_file: sourceRel,
-          sha256, ocr_mode: ocrMode, model: ocrResult.model, trust_status: 'not checked', applied: false,
-          generated_at: nowIso, suggestions: { ocr_text: ocrResult.ocrText, regions: spans },
+          schema_version: '1.1.0',
+          record_id: id,
+          collection,
+          zone,
+          privacy_tier: privacyTier,
+          source_file: sourceRel,
+          sha256,
+          ocr_mode: ocrMode,
+          model: ocrResult.model,
+          trust_status: 'not checked',
+          applied: false,
+          generated_at: nowIso,
+          suggestions: { ocr_text: ocrResult.ocrText, regions: spans },
         });
         proposalWrittenThisAttempt = !existedBefore;
         intakeMeta.ocr_status = 'proposed';
@@ -124,8 +188,30 @@ async function extractRepresentations({ store, zone, zoneDir, collection, id, na
   return { intakeMeta, displayKeys, representations, spans, noteBody, proposalWrittenThisAttempt };
 }
 
+function cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err }) {
+  const { store, zone, zoneDir, collection, filePath, summary } = ctx;
+  const committedOwner = buildShaIndex(store, zone).has(sha256) || Boolean(store.get(zone, collection, id));
+  if (!(err && err.code === 'aborted') && !committedOwner) {
+    if (!storedAsset.existed) fs.rmSync(path.join(zoneDir, storedAsset.rel), { force: true });
+    if (rep.proposalWrittenThisAttempt && rep.representations.proposals) {
+      fs.rmSync(path.join(zoneDir, rep.representations.proposals), { force: true });
+    }
+  }
+  const q = quarantineFile(store, zone, filePath, {
+    zone,
+    reason: 'save_refused',
+    detail: err instanceof Error ? err.message : String(err),
+    sizeBytes,
+    sha256,
+  });
+  if (q) {
+    summary.items.push(q);
+    summary.quarantined += 1;
+  }
+}
+
 async function ingestValidatedFile(ctx, validation) {
-  const { store, zone, zoneDir, collection, topic, cleanGoalIds, filePath, name, shaIndex, privacyTier, ocrMode, ocr, summary } = ctx;
+  const { store, zone, zoneDir, collection, topic, cleanGoalIds, filePath, name, shaIndex, privacyTier, summary } = ctx;
   const { meta, buf, text, sha256, sizeBytes } = validation;
   const existing = shaIndex.get(sha256);
   if (existing) return handleDuplicateFile({ zone, zoneDir, filePath, name, sha256, existing, summary });
@@ -134,15 +220,19 @@ async function ingestValidatedFile(ctx, validation) {
   const nowIso = new Date().toISOString();
   const storedAsset = storeAssetFile(store, zone, { sha256, filename: name, ext: meta.ext, kind: meta.kind, buf });
   const sourceRel = storedAsset.rel;
-  const rep = await extractRepresentations({
-    store, zone, zoneDir, collection, id, name, meta, buf, text, sha256, sourceRel, nowIso, privacyTier, ocrMode, ocr, summary,
-  });
+  const rep = await extractRepresentations({ ...ctx, id, meta, buf, text, sha256, sourceRel, nowIso });
+  const classification = { goal_ids: cleanGoalIds, topics: collection === 'items' ? [topic] : [], status: 'seed' };
   const record = {
-    id, name: path.basename(name, meta.ext), rev: 1, trust_status: 'not checked', status: 'not checked',
+    id,
+    name: path.basename(name, meta.ext),
+    rev: 1,
+    trust_status: 'not checked',
+    status: 'not checked',
     control: { privacy_tier: privacyTier, source: 'intake', version: '1.1.0', sha256 },
-    'classification': { goal_ids: cleanGoalIds, topics: collection === 'items' ? [topic] : [], status: 'seed' },
+    classification,
     properties: { display_keys: rep.displayKeys, intake: rep.intakeMeta },
-    representations: rep.representations, spans: rep.spans,
+    representations: rep.representations,
+    spans: rep.spans,
     ...(collection === 'items' ? { topic } : {}),
     ...(rep.noteBody ? { note: rep.noteBody } : {}),
   };
@@ -150,23 +240,24 @@ async function ingestValidatedFile(ctx, validation) {
     if (collection === 'items') ensureTopicExists(store, zone, topic);
     const saved = store.save({ zone, collection, id, record, source: 'intake' });
     shaIndex.set(sha256, { collection, id });
-    try { fs.unlinkSync(filePath); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
+    fs.rmSync(filePath, { force: true });
     summary.ingested += 1;
     summary.items.push({
-      status: 'ingested', collection, id: saved.record.id, original_filename: name, kind: meta.kind, sha256,
-      source_file: sourceRel, proposals: rep.representations.proposals || null, spans_count: rep.spans.length,
-      ocr_status: rep.intakeMeta.ocr_status || null, stt_status: rep.intakeMeta.stt_status || null, trust_status: saved.record.trust_status,
+      status: 'ingested',
+      collection,
+      id: saved.record.id,
+      original_filename: name,
+      kind: meta.kind,
+      sha256,
+      source_file: sourceRel,
+      proposals: rep.representations.proposals || null,
+      spans_count: rep.spans.length,
+      ocr_status: rep.intakeMeta.ocr_status || null,
+      stt_status: rep.intakeMeta.stt_status || null,
+      trust_status: saved.record.trust_status,
     });
   } catch (err) {
-    const committedOwner = buildShaIndex(store, zone).has(sha256) || Boolean(store.get(zone, collection, id));
-    if (!(err && err.code === 'aborted') && !committedOwner) {
-      if (!storedAsset.existed) { const p = path.join(zoneDir, sourceRel); if (fs.existsSync(p)) fs.unlinkSync(p); }
-      if (rep.proposalWrittenThisAttempt && rep.representations.proposals) {
-        const p = path.join(zoneDir, rep.representations.proposals); if (fs.existsSync(p)) fs.unlinkSync(p);
-      }
-    }
-    const q = quarantineFile(store, zone, filePath, { zone, reason: 'save_refused', detail: err instanceof Error ? err.message : String(err), sizeBytes, sha256 });
-    if (q) { summary.items.push(q); summary.quarantined += 1; }
+    cleanupFailedIngest(ctx, { id, sha256, sizeBytes, storedAsset, rep, err });
   }
 }
 
@@ -177,14 +268,24 @@ export async function runIntake(store, opts = {}) {
   return withIntakeLock(`${path.resolve(store.vaultRoot)}:${zone}`, () => runIntakeUnlocked(store, { ...opts, zone }));
 }
 
-async function runIntakeUnlocked(store, {
-  zone = 'research', collection = DEFAULT_COLLECTION, topic = DEFAULT_TOPIC, goalIds = [],
-  ocrMode = 'none', omlxClient = null, maxBytes = DEFAULT_MAX_FILE_BYTES,
-} = {}) {
+async function runIntakeUnlocked(
+  store,
+  {
+    zone = 'research',
+    collection = DEFAULT_COLLECTION,
+    topic = DEFAULT_TOPIC,
+    goalIds = [],
+    ocrMode = 'none',
+    omlxClient = null,
+    maxBytes = DEFAULT_MAX_FILE_BYTES,
+  } = {},
+) {
   const privacyTier = tierForZone(zone);
   if (zone === 'private') store.keyRing.requireKey();
-  if (!OCR_MODES.has(ocrMode)) throw new Refusal('schema', `Unknown ocrMode "${String(ocrMode)}". Use none, mock, or omlx.`);
-  if (!INTAKE_COLLECTIONS.has(collection)) throw new Refusal('schema', `Intake collection must be "items" or "entities", got "${String(collection)}".`);
+  if (!OCR_MODES.has(ocrMode))
+    throw new Refusal('schema', `Unknown ocrMode "${String(ocrMode)}". Use none, mock, or omlx.`);
+  if (!INTAKE_COLLECTIONS.has(collection))
+    throw new Refusal('schema', `Intake collection must be "items" or "entities", got "${String(collection)}".`);
   if (collection === 'items' && !isSafeId(topic)) throw new Refusal('schema', `Invalid topic id: ${String(topic)}`);
 
   const zoneDir = store.zoneDir(zone);
@@ -192,11 +293,24 @@ async function runIntakeUnlocked(store, {
   const inboxDir = path.join(zoneDir, 'inbox');
   ensureDir(inboxDir, zone === 'private' ? 0o700 : 0o755);
 
-  const entries = fs.readdirSync(inboxDir).filter((name) => !shouldSkipEntry(name)).sort();
+  const entries = fs
+    .readdirSync(inboxDir)
+    .filter((name) => !shouldSkipEntry(name))
+    .sort();
   const shaIndex = buildShaIndex(store, zone);
   const ocr = ocrMode === 'mock' ? createMockOmlxClient() : ocrMode === 'omlx' ? omlxClient || new OmlxClient() : null;
   const cleanGoalIds = [...new Set((Array.isArray(goalIds) ? goalIds : []).filter(Boolean).map(String))];
-  const summary = { zone, collection, ocr_mode: ocrMode, scanned: entries.length, ingested: 0, duplicates: 0, quarantined: 0, proposals_written: 0, items: [] };
+  const summary = {
+    zone,
+    collection,
+    ocr_mode: ocrMode,
+    scanned: entries.length,
+    ingested: 0,
+    duplicates: 0,
+    quarantined: 0,
+    proposals_written: 0,
+    items: [],
+  };
 
   for (const name of entries) {
     const filePath = path.join(inboxDir, name);
@@ -205,16 +319,43 @@ async function runIntakeUnlocked(store, {
       validation = validateInboxFile(filePath, { zone, maxBytes });
     } catch (err) {
       if (err && err.code === 'ENOENT') continue;
-      const q = quarantineFile(store, zone, filePath, { zone, reason: 'invalid_content', detail: err instanceof Error ? err.message : String(err) });
-      if (q) { summary.items.push(q); summary.quarantined += 1; }
+      const q = quarantineFile(store, zone, filePath, {
+        zone,
+        reason: 'invalid_content',
+        detail: err instanceof Error ? err.message : String(err),
+      });
+      if (q) {
+        summary.items.push(q);
+        summary.quarantined += 1;
+      }
       continue;
     }
     if (!validation.ok) {
       const q = quarantineFile(store, zone, filePath, { zone, ...validation });
-      if (q) { summary.items.push(q); summary.quarantined += 1; }
+      if (q) {
+        summary.items.push(q);
+        summary.quarantined += 1;
+      }
       continue;
     }
-    await ingestValidatedFile({ store, zone, zoneDir, collection, topic, cleanGoalIds, filePath, name, shaIndex, privacyTier, ocrMode, ocr, summary }, validation);
+    await ingestValidatedFile(
+      {
+        store,
+        zone,
+        zoneDir,
+        collection,
+        topic,
+        cleanGoalIds,
+        filePath,
+        name,
+        shaIndex,
+        privacyTier,
+        ocrMode,
+        ocr,
+        summary,
+      },
+      validation,
+    );
   }
   if (zone === 'research' && summary.ingested > 0) store.rebuildIndex('research');
   return summary;
@@ -224,9 +365,13 @@ export const watchInbox = createWatchInbox(runIntake);
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   runIntakeCli(process.argv.slice(2), { runIntake, watchInbox })
-    .then((code) => { if (code) process.exit(code); })
+    .then((code) => {
+      if (code) process.exit(code);
+    })
     .catch((err) => {
-      console.error(err instanceof Refusal ? `${err.code}: ${err.message}` : err instanceof Error ? err.message : String(err));
+      console.error(
+        err instanceof Refusal ? `${err.code}: ${err.message}` : err instanceof Error ? err.message : String(err),
+      );
       process.exit(1);
     });
 }

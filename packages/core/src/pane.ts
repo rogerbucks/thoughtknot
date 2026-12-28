@@ -117,6 +117,7 @@ export class PaneSession {
     this.history.clear();
     this.dropped.undo = this.dropped.redo = false;
     this.twin = false;
+    this.wary = false;
     return true;
   }
 
@@ -151,6 +152,7 @@ export class PaneSession {
    */
   private follow(note: string): Span | null {
     const spans = gqlSpans(note);
+    const changed = note !== this.lastNote;
     const f = this.locate(note, spans);
     this.lastNote = note;
     if ('twin' in f && !this.twin) {
@@ -159,8 +161,8 @@ export class PaneSession {
     }
     // followed warily: a new block of its graph beside it may be the original rewritten beside a copy. Its history
     // starts again, as after a change made outside, so Undo never reverts what may be the copy
-    this.wary = 'wary' in f;
-    if (this.wary) this.changedElsewhere();
+    if (changed) this.wary = 'wary' in f;
+    if (changed && this.wary) this.changedElsewhere();
     const span = 'at' in f ? spans[f.at] : undefined;
     if (span) this.ref = { line: span.open, text: this.ref.text };
     return span ?? null;
@@ -212,6 +214,7 @@ export class PaneSession {
     const span = this.follow(note);
     const owed = [...this.owed];
     this.owed.clear();
+    if (this.twin) return this.refusedWrite(span);
     if (!this.dirty) return { ok: true, note, unchanged: true };
     if (!span || span.text !== this.ref.text) return this.refusedWrite(span);
     // an Undo or Redo is never written into a block followed warily, which may be a copy (the third review of #465)
@@ -225,6 +228,7 @@ export class PaneSession {
     }
     this.ref = r.ref;
     this.dirty = false;
+    this.wary = false;
     this.lastNote = r.note;
     return { ok: true, note: r.note };
   }

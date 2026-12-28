@@ -55,7 +55,7 @@ describe('the workflow that mirrors the requirements on main', () => {
   test('sets up Node without a package cache and installs nothing, so no dependency runs beside the secret', () => {
     assert.match(
       text,
-      /uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*\n\s*with:\s*\n\s*node-version: 24\s*\n\s*package-manager-cache: false/,
+      /uses: actions\/setup-node@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*\n\s*with:\s*\n\s*node-version: 26\s*\n\s*package-manager-cache: false/,
     );
     assert.deepEqual(runCommands(text), [COMMAND]);
     assert.doesNotMatch(code, /npm (ci|install)|yarn|pnpm|actions\/cache/);

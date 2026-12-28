@@ -50,11 +50,19 @@
     for (const r of visible) {
       const val = mode === 'cash' ? r.closing_cash : r.total_out;
       const hPct = Math.max(8, Math.round((Math.abs(val) / maxVal) * 100));
-      const barCol = mode === 'cash'
-        ? (r.closing_cash < 0 ? 'var(--mm-risk-bar)' : r.crunch ? 'var(--mm-warn-bar)' : 'var(--mm-ok)')
-        : (r.one_off > r.ongoing ? 'var(--mm-warn-bar)' : 'var(--mm-brand)');
+      const barCol =
+        mode === 'cash'
+          ? r.closing_cash < 0
+            ? 'var(--mm-risk-bar)'
+            : r.crunch
+              ? 'var(--mm-warn-bar)'
+              : 'var(--mm-ok)'
+          : r.one_off > r.ongoing
+            ? 'var(--mm-warn-bar)'
+            : 'var(--mm-brand)';
       const col = mk('div');
-      col.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;';
+      col.style.cssText =
+        'display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;';
       col.title = `${r.month}: Closing ${fmtMoney(r.closing_cash, currency)} · Out ${fmtMoney(r.total_out, currency)}${r.event ? ' · ' + r.event : ''}`;
       const bar = mk('div');
       bar.style.cssText = `width:100%;max-width:30px;height:${hPct}%;background:${barCol};border-radius:4px 4px 0 0;opacity:${r.kind === 'actual' ? 1 : 0.78};border:${r.month === todayM ? '2px solid var(--mm-ink)' : 'none'};`;
@@ -77,7 +85,13 @@
     }
     dlg.textContent = '';
     const hdr = mk('div', 'mm-section-head');
-    hdr.appendChild(mk('h2', '', `${mode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile'} (${rows.length} months)`));
+    hdr.appendChild(
+      mk(
+        'h2',
+        '',
+        `${mode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile'} (${rows.length} months)`,
+      ),
+    );
     const cls = mk('button', 'mm-icon-btn', '✕ Close');
     cls.type = 'button';
     cls.onclick = () => dlg.close();
@@ -99,9 +113,10 @@
     }
     const allRows = Array.isArray(mbs[finState.scenarioId]) ? mbs[finState.scenarioId] : [];
     const years = Array.from(new Set(allRows.map((r) => String(r.year || String(r.month || '').slice(0, 4))))).sort();
-    const rows = finState.yearFilter === 'all'
-      ? allRows
-      : allRows.filter((r) => String(r.year || String(r.month || '').slice(0, 4)) === finState.yearFilter);
+    const rows =
+      finState.yearFilter === 'all'
+        ? allRows
+        : allRows.filter((r) => String(r.year || String(r.month || '').slice(0, 4)) === finState.yearFilter);
 
     const crunchCount = rows.filter((r) => r.crunch).length;
     const totIn = rows.reduce((a, r) => a + (Number(r.cash_in) || 0), 0);
@@ -118,25 +133,49 @@
     const hLeft = mk('div');
     const spanLabel = rows.length ? `${rows[0].month} → ${rows[rows.length - 1].month} (${rows.length}m)` : 'No months';
     hLeft.appendChild(mk('h2', '', `💳 Cashflow & Spend Timeline · ${spanLabel}`));
-    hLeft.appendChild(mk('div', 'mm-sub', `${finState.chartMode === 'cash' ? 'Closing Cash Balance' : 'Monthly Outflows'} · ${crunchCount ? `⚠️ ${crunchCount} crunch month(s)` : 'No crunch months in window'} · Click any month to inspect itemized bills`));
+    hLeft.appendChild(
+      mk(
+        'div',
+        'mm-sub',
+        `${finState.chartMode === 'cash' ? 'Closing Cash Balance' : 'Monthly Outflows'} · ${crunchCount ? `⚠️ ${crunchCount} crunch month(s)` : 'No crunch months in window'} · Click any month to inspect itemized bills`,
+      ),
+    );
     head.appendChild(hLeft);
 
     const ctrls = mk('div', 'mm-icon-group');
     for (const sc of scenarios) {
-      const b = mk('button', 'mm-icon-btn' + (finState.scenarioId === sc.id ? ' active' : ''), String(sc.label || sc.id).split('(')[0].trim());
+      const b = mk(
+        'button',
+        'mm-icon-btn' + (finState.scenarioId === sc.id ? ' active' : ''),
+        String(sc.label || sc.id)
+          .split('(')[0]
+          .trim(),
+      );
       b.type = 'button';
-      b.onclick = () => { finState.scenarioId = sc.id; onRerender(); };
+      b.onclick = () => {
+        finState.scenarioId = sc.id;
+        onRerender();
+      };
       ctrls.appendChild(b);
     }
     const bCash = mk('button', 'mm-icon-btn' + (finState.chartMode === 'cash' ? ' active' : ''), 'Closing Cash');
     bCash.type = 'button';
-    bCash.onclick = () => { finState.chartMode = 'cash'; onRerender(); };
+    bCash.onclick = () => {
+      finState.chartMode = 'cash';
+      onRerender();
+    };
     const bOut = mk('button', 'mm-icon-btn' + (finState.chartMode === 'outflow' ? ' active' : ''), 'Outflows');
     bOut.type = 'button';
-    bOut.onclick = () => { finState.chartMode = 'outflow'; onRerender(); };
+    bOut.onclick = () => {
+      finState.chartMode = 'outflow';
+      onRerender();
+    };
     const bDelta = mk('button', 'mm-icon-btn' + (finState.showBaselineDelta ? ' active' : ''), 'Δ Baseline');
     bDelta.type = 'button';
-    bDelta.onclick = () => { finState.showBaselineDelta = !finState.showBaselineDelta; onRerender(); };
+    bDelta.onclick = () => {
+      finState.showBaselineDelta = !finState.showBaselineDelta;
+      onRerender();
+    };
     const allOpen = rows.length > 0 && rows.every((r) => finState.expandedMonths[r.month]);
     const bExp = mk('button', 'mm-icon-btn', allOpen ? 'Collapse All' : 'Expand All Bills');
     bExp.type = 'button';
@@ -150,14 +189,24 @@
 
     // Year Filter Pills
     const yrBar = mk('div', 'mm-icon-group');
-    const bAllYr = mk('button', 'mm-icon-btn' + (finState.yearFilter === 'all' ? ' active' : ''), `All (${allRows.length}m)`);
+    const bAllYr = mk(
+      'button',
+      'mm-icon-btn' + (finState.yearFilter === 'all' ? ' active' : ''),
+      `All (${allRows.length}m)`,
+    );
     bAllYr.type = 'button';
-    bAllYr.onclick = () => { finState.yearFilter = 'all'; onRerender(); };
+    bAllYr.onclick = () => {
+      finState.yearFilter = 'all';
+      onRerender();
+    };
     yrBar.appendChild(bAllYr);
     for (const y of years) {
       const b = mk('button', 'mm-icon-btn' + (finState.yearFilter === y ? ' active' : ''), y);
       b.type = 'button';
-      b.onclick = () => { finState.yearFilter = y; onRerender(); };
+      b.onclick = () => {
+        finState.yearFilter = y;
+        onRerender();
+      };
       yrBar.appendChild(b);
     }
     card.appendChild(yrBar);
@@ -168,7 +217,12 @@
       ['Window Cash In', fmtMoney(totIn, currency), 'var(--mm-ok)', null],
       ['Window Ongoing Out', fmtMoney(totOng, currency), 'var(--mm-brand)', null],
       ['Window One-Off Out', fmtMoney(totOne, currency), 'var(--mm-warn)', null],
-      ['End-of-Window Cash', endCash != null ? fmtMoney(endCash, currency) : '—', (endCash != null && endCash < 25000) ? 'var(--mm-warn)' : 'var(--mm-ok)', 'kpi-cash-floor'],
+      [
+        'End-of-Window Cash',
+        endCash != null ? fmtMoney(endCash, currency) : '—',
+        endCash != null && endCash < 25000 ? 'var(--mm-warn)' : 'var(--mm-ok)',
+        'kpi-cash-floor',
+      ],
     ];
     for (const [label, val, col, proofId] of kpiDefs) {
       const w = mk('div', 'mm-well');
@@ -186,20 +240,33 @@
     const chWell = mk('div', 'tl-well');
     const chTop = mk('div', 'mm-section-head');
     chTop.style.marginBottom = '0';
-    chTop.appendChild(mk('strong', '', finState.chartMode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile (Ongoing + One-Off)'));
+    chTop.appendChild(
+      mk(
+        'strong',
+        '',
+        finState.chartMode === 'cash' ? 'Monthly Closing Cash Profile' : 'Monthly Outflow Profile (Ongoing + One-Off)',
+      ),
+    );
     const bFs = mk('button', 'tl-ctrl-btn', `⤢ Full Screen (${rows.length}m)`);
     bFs.type = 'button';
     bFs.onclick = () => openFullscreenChart(rows, finState.chartMode, todayM, currency);
     chTop.appendChild(bFs);
     chWell.append(chTop, buildBarChart(rows, finState.chartMode, todayM, currency, false));
     if (rows.length > 18) {
-      chWell.appendChild(mk('div', 'mm-sub', `Showing first 18 bars above · click ⤢ Full Screen to see all ${rows.length} months; full table below.`));
+      chWell.appendChild(
+        mk(
+          'div',
+          'mm-sub',
+          `Showing first 18 bars above · click ⤢ Full Screen to see all ${rows.length} months; full table below.`,
+        ),
+      );
     }
     card.appendChild(chWell);
 
     // Expandable Monthly Table
     const tblWrap = mk('div');
-    tblWrap.style.cssText = 'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
+    tblWrap.style.cssText =
+      'overflow-x:auto;max-height:520px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
@@ -228,7 +295,9 @@
       const cM = mk('td', 'mm-mono');
       cM.appendChild(mk('strong', '', `${isOpen ? '▾' : '▸'} ${r.month}`));
       const cT = document.createElement('td');
-      cT.appendChild(mk('span', 'mm-badge' + (r.kind === 'actual' ? ' brand' : ''), r.kind === 'actual' ? 'ACTUAL' : 'FORECAST'));
+      cT.appendChild(
+        mk('span', 'mm-badge' + (r.kind === 'actual' ? ' brand' : ''), r.kind === 'actual' ? 'ACTUAL' : 'FORECAST'),
+      );
       const cIn = mk('td', 'mm-mono', r.cash_in ? '+' + fmtMoney(r.cash_in, currency) : '—');
       cIn.style.color = 'var(--mm-ok)';
       const cOng = mk('td', 'mm-mono', fmtMoney(r.ongoing, currency));
@@ -264,7 +333,11 @@
         dtd.style.cssText = 'background:var(--mm-well);padding:10px 12px;';
         const g3 = mk('div');
         g3.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:8px;';
-        for (const [grp, gLabel, gCol] of [['ongoing', 'Ongoing Outflows', 'var(--mm-brand)'], ['one_off', 'One-Off Outflows', 'var(--mm-warn)'], ['in', 'Cash Inflows', 'var(--mm-ok)']]) {
+        for (const [grp, gLabel, gCol] of [
+          ['ongoing', 'Ongoing Outflows', 'var(--mm-brand)'],
+          ['one_off', 'One-Off Outflows', 'var(--mm-warn)'],
+          ['in', 'Cash Inflows', 'var(--mm-ok)'],
+        ]) {
           const gItems = mItems.filter((it) => it.kind === grp);
           if (!gItems.length) continue;
           const box = mk('div', 'mm-card');
@@ -340,7 +413,8 @@
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
-    for (const h of ['Category', 'Count', 'Gross Value', 'Debt / Residual', 'Net Equity']) hr.appendChild(mk('th', '', h));
+    for (const h of ['Category', 'Count', 'Gross Value', 'Debt / Residual', 'Net Equity'])
+      hr.appendChild(mk('th', '', h));
     thead.appendChild(hr);
     tbl.appendChild(thead);
 
@@ -360,7 +434,10 @@
       const cN = mk('td', 'mm-mono', fmtMoney(sumN, currency));
       cN.style.cssText = 'color:var(--mm-ok);font-weight:700;';
       tr.appendChild(cN);
-      tr.onclick = () => { finState.expandedAssetCats[cat] = !isOpen; onRerender(); };
+      tr.onclick = () => {
+        finState.expandedAssetCats[cat] = !isOpen;
+        onRerender();
+      };
       tbody.appendChild(tr);
 
       if (isOpen) {
@@ -420,17 +497,26 @@
     for (const [cat, list] of Object.entries(catMap)) {
       const isOpen = Boolean(finState.expandedContractCats[cat]);
       const expN = list.filter((c) => c.expiring_soon).length;
-      const mMin = list.reduce((s, c) => s + (Number(c.monthly_fixed_min) || 0) + (Number(c.monthly_variable_min) || 0), 0);
-      const mMax = list.reduce((s, c) => s + (Number(c.monthly_fixed_max) || 0) + (Number(c.monthly_variable_max) || 0), 0);
-      const tr = document.createElement('tr');
-      tr.append(
-        mk('td', '', `${isOpen ? '▾' : '▸'} ${cat}`),
-        mk('td', 'mm-mono', String(list.length)),
+      const mMin = list.reduce(
+        (s, c) => s + (Number(c.monthly_fixed_min) || 0) + (Number(c.monthly_variable_min) || 0),
+        0,
       );
+      const mMax = list.reduce(
+        (s, c) => s + (Number(c.monthly_fixed_max) || 0) + (Number(c.monthly_variable_max) || 0),
+        0,
+      );
+      const tr = document.createElement('tr');
+      tr.append(mk('td', '', `${isOpen ? '▾' : '▸'} ${cat}`), mk('td', 'mm-mono', String(list.length)));
       const cSt = document.createElement('td');
       cSt.appendChild(mk('span', 'mm-badge ' + (expN ? 'warn' : 'ok'), expN ? `${expN} expiring` : 'Active'));
-      tr.append(cSt, mk('td', 'mm-mono', mMax ? `${fmtMoney(mMin, currency)}–${fmtMoney(mMax, currency)}/mo` : 'Milestone'));
-      tr.onclick = () => { finState.expandedContractCats[cat] = !isOpen; onRerender(); };
+      tr.append(
+        cSt,
+        mk('td', 'mm-mono', mMax ? `${fmtMoney(mMin, currency)}–${fmtMoney(mMax, currency)}/mo` : 'Milestone'),
+      );
+      tr.onclick = () => {
+        finState.expandedContractCats[cat] = !isOpen;
+        onRerender();
+      };
       tbody.appendChild(tr);
 
       if (isOpen) {
@@ -465,14 +551,18 @@
   function renderFinanceSuite({ derived, onOpenProof }) {
     const stack = mk('div');
     stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
-    const onRerender = () => { if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    const onRerender = () => {
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
 
     if (window.__TK_ATLAS__ && derived && derived.connection_atlas) {
-      stack.appendChild(window.__TK_ATLAS__.renderConnectionAtlasSection({
-        derived,
-        lensId: 'money',
-        onOpenProof,
-      }));
+      stack.appendChild(
+        window.__TK_ATLAS__.renderConnectionAtlasSection({
+          derived,
+          lensId: 'money',
+          onOpenProof,
+        }),
+      );
     }
     const cf = renderCashflowCard({ derived, onRerender });
     if (cf) stack.appendChild(cf);

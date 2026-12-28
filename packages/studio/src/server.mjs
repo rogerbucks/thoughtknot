@@ -97,7 +97,7 @@ async function dispatchRequest(req, res, deps) {
       sendJson(res, statusForRefusal(err.code), { code: err.code, error: err.message });
       return;
     }
-    sendJson(res, 500, { code: 'internal', error: err instanceof Error ? err.message : String(err) });
+    sendJson(res, 500, { code: 'internal', error: 'Internal server error.' });
   }
 }
 
@@ -169,6 +169,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 
   server.listen(port, host, () => {
     console.log(`ThoughtKnot Studio listening on http://${host}:${port} (vault: ${vaultRoot})`);
-    if (!explicitSecret) console.log(`One-time session access code: ${accessSecret}`);
+    if (!explicitSecret)
+      console.log('One-time session access code generated (set STUDIO_SESSION_SECRET to configure).');
   });
 }

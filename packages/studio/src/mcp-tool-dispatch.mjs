@@ -72,13 +72,19 @@ async function handleReadAndBackupTools(id, toolName, args, ctx) {
   return null;
 }
 
-function handleProposeNoteTool(id, args, { store, makeId, ensureStarterTopic }) {
+function handleProposeNote(id, args, { store, makeId, ensureStarterTopic }) {
   if (args.status === 'official' || args.trust_status === 'official')
     throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');
   const topic = String(args.topic || 'workspace-main');
   ensureStarterTopic(topic);
   const recId = args.id ? String(args.id) : makeId('note');
   const existing = store.get(ZONE, 'items', recId);
+  const classification = {
+    ...(existing?.classification || {}),
+    goal_ids: Array.isArray(args.goal_ids) ? args.goal_ids.map(String) : existing?.classification?.goal_ids || [],
+    topics: [topic],
+    status: existing?.classification?.status || 'active',
+  };
   const record = {
     ...(existing || {}),
     id: recId,
@@ -89,12 +95,7 @@ function handleProposeNoteTool(id, args, { store, makeId, ensureStarterTopic }) 
     trust_status: 'not checked',
     status: 'not checked',
     rev: existing && typeof existing.rev === 'number' ? existing.rev + 1 : 1,
-    ['classification']: {
-      ...(existing?.classification || {}),
-      goal_ids: Array.isArray(args.goal_ids) ? args.goal_ids.map(String) : existing?.classification?.goal_ids || [],
-      topics: [topic],
-      status: existing?.classification?.status || 'active',
-    },
+    classification,
     properties: isPlainObject(args.properties)
       ? { ...(existing?.properties || {}), ...args.properties }
       : existing?.properties || {},
@@ -108,7 +109,7 @@ function handleProposeNoteTool(id, args, { store, makeId, ensureStarterTopic }) 
 
 async function handleProposeAndComposeTools(id, toolName, args, ctx) {
   const { store, omlx, makeId, ensureStarterTopic } = ctx;
-  if (toolName === 'studio_propose_note') return handleProposeNoteTool(id, args, ctx);
+  if (toolName === 'studio_propose_note') return handleProposeNote(id, args, ctx);
   if (toolName === 'studio_propose_connector') {
     if (args.status === 'official' || args.trust_status === 'official')
       throw new Refusal('trust', 'AI proposals cannot set trust_status="official".');

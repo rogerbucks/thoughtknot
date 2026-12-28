@@ -17,12 +17,16 @@
   };
 
   function isSignalOpen(rec) {
-    const s = String((rec && rec.status) || 'open').trim().toLowerCase();
+    const s = String((rec && rec.status) || 'open')
+      .trim()
+      .toLowerCase();
     return !CLOSED_SIGNAL_STATES.has(s);
   }
 
   function isNeedsCheck(rec) {
-    const t = String((rec && (rec.trust_status || rec.status)) || 'not checked').trim().toLowerCase();
+    const t = String((rec && (rec.trust_status || rec.status)) || 'not checked')
+      .trim()
+      .toLowerCase();
     return t === 'not checked';
   }
 
@@ -56,7 +60,9 @@
           rec: f,
           sourceTag: 'intake file',
           title: String(f.name || f.title || f.id || 'Ingested file'),
-          detail: String(f.note || (f.properties && f.properties.intake && f.properties.intake.original_name) || '').trim(),
+          detail: String(
+            f.note || (f.properties && f.properties.intake && f.properties.intake.original_name) || '',
+          ).trim(),
         });
       }
     }
@@ -116,7 +122,11 @@
       sb.onclick = () => onAddSignal();
       bar.appendChild(sb);
     }
-    for (const [kind, lbl] of [['note', '+ ℹ Note'], ['action', '+ ⚡ Action'], ['proposal', '+ ✎ Proposal']]) {
+    for (const [kind, lbl] of [
+      ['note', '+ ℹ Note'],
+      ['action', '+ ⚡ Action'],
+      ['proposal', '+ ✎ Proposal'],
+    ]) {
       const b = mk('button', 'mm-icon-btn', lbl);
       b.type = 'button';
       b.onclick = () => onAddComment && onAddComment(kind);
@@ -205,7 +215,11 @@
       nh.style.margin = '12px 0 4px';
       card.appendChild(nh);
       card.appendChild(
-        mk('p', 'mm-sub', 'Accepting marks an item "my link". Confirming "official" stays in the local Studio host bar (127.0.0.1:8787).'),
+        mk(
+          'p',
+          'mm-sub',
+          'Accepting marks an item "my link". Confirming "official" stays in the local Studio host bar (127.0.0.1:8787).',
+        ),
       );
       for (const entry of summary.needsCheck) {
         const row = mk('div', 'tk-pub-card');
@@ -275,7 +289,11 @@
 
     if (!renderedAny) {
       card.appendChild(
-        mk('p', 'mm-sub', 'Inbox clear. Incoming signals, unverified intake/AI proposals, and review notes will appear here.'),
+        mk(
+          'p',
+          'mm-sub',
+          'Inbox clear. Incoming signals, unverified intake/AI proposals, and review notes will appear here.',
+        ),
       );
     }
 
@@ -286,6 +304,8 @@
     computeInboxSummary,
     renderReviewInbox,
     getFilter: () => inboxState.filter,
-    setFilter: (f) => { inboxState.filter = f; },
+    setFilter: (f) => {
+      inboxState.filter = f;
+    },
   };
 })();

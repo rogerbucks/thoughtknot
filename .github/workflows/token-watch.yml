@@ -40,6 +40,6 @@ jobs:
           open=$(gh issue list --label workflow-failure --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
           if [ "$earlier" = 2 ] && [ -z "$open" ]; then
             gh label create workflow-failure --description "A scheduled or background workflow failed" --color d93f0b 2>/dev/null || true
-            gh issue create --title "$title" --label workflow-failure --body "The build status and the project mirror warn and go on without the board while it is refused. Make a new classic token with the project and public_repo scopes, as RELEASING.md says, and set it as the secret PROJECT_TOKEN. Close this issue once it works."
+            gh issue create --title "$title" --label workflow-failure --body "The build status and the project mirror warn and go on without the board while it is refused. Make a new classic token with the project scope, as RELEASING.md says, and set it as the secret PROJECT_TOKEN. Close this issue once it works."
           fi
           exit 1
