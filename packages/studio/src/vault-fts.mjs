@@ -19,7 +19,19 @@ export function sanitizeFtsQuery(raw) {
 
 export function searchableTextFor(record) {
   const chunks = [];
-  for (const key of ['name', 'title', 'label', 'text', 'note', 'why', 'definition', 'summary', 'body', 'detail', 'ocrText']) {
+  for (const key of [
+    'name',
+    'title',
+    'label',
+    'text',
+    'note',
+    'why',
+    'definition',
+    'summary',
+    'body',
+    'detail',
+    'ocrText',
+  ]) {
     if (typeof record[key] === 'string' && record[key].trim()) chunks.push(record[key].trim());
   }
   if (Array.isArray(record.spans)) {

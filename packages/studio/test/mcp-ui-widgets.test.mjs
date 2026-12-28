@@ -1,4 +1,4 @@
-// Checks Mission Studio view layouts, zoom/fit (zoom_buttons_and_gestures), Sankey links, Kanban, Execution Views, and Decision Log.
+// proves: zoom_buttons_and_gestures, views_in_the_note
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,13 +18,19 @@ test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/sh
   const wideFit = computeMapFit(wideRect, vb, wideTb);
   const expectedFullK = (580 - 8) / 580; // pad=4 top & bottom
   assert.ok(Math.abs(wideFit.k - expectedFullK) < 1e-4, `expected full-height k≈${expectedFullK}, got ${wideFit.k}`);
-  assert.ok(Math.abs(wideFit.x - (vb.width * (1 - expectedFullK)) / 2) < 0.5, 'wide canvas should stay horizontally centered');
+  assert.ok(
+    Math.abs(wideFit.x - (vb.width * (1 - expectedFullK)) / 2) < 0.5,
+    'wide canvas should stay horizontally centered',
+  );
 
   // 2. Medium canvas: centered diagram would touch vertical toolbar -> shifts left with zero shrink.
   const medRect = { left: 0, top: 0, width: 840, height: 580 };
   const medTb = { left: 784, right: 830, top: 10, bottom: 190, width: 46, height: 180 };
   const medFit = computeMapFit(medRect, vb, medTb);
-  assert.ok(Math.abs(medFit.k - expectedFullK) < 1e-4, `medium canvas should shift without shrinking (got k=${medFit.k})`);
+  assert.ok(
+    Math.abs(medFit.k - expectedFullK) < 1e-4,
+    `medium canvas should shift without shrinking (got k=${medFit.k})`,
+  );
   assert.ok(medFit.x < (vb.width * (1 - expectedFullK)) / 2, 'medium canvas should shift left to clear toolbar');
 
   // 3. Narrow canvas: toolbar forces shrink to fit left of vertical toolbar.
@@ -35,7 +41,10 @@ test('Strategic Mission Map computeMapFit fills top-to-bottom and only shifts/sh
   const offX = (narRect.width - vb.width * baseScale) / 2;
   const renderedRight = offX + (narFit.x + vb.width * narFit.k) * baseScale;
   assert.ok(narFit.k < expectedFullK, 'narrow canvas should shrink when toolbar is in the way');
-  assert.ok(renderedRight <= narTb.left - 8 + 0.5, `diagram right (${renderedRight}) should stay clear of toolbar (${narTb.left - 8})`);
+  assert.ok(
+    renderedRight <= narTb.left - 8 + 0.5,
+    `diagram right (${renderedRight}) should stay clear of toolbar (${narTb.left - 8})`,
+  );
 });
 
 test('Kanban Board Map classifies record statuses across all five execution lanes', () => {
@@ -145,9 +154,18 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   const js = fs.readFileSync(path.join(webDir, 'mm-connection-atlas.js'), 'utf8');
 
   // 1. CSS: Swimlane hover rule must not collapse Sankey ribbons; Sankey highlights filled ribbons through fill-opacity
-  assert.match(css, /\.atlas-svg:not\(\.atlas-sankey\)\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:\s*2\.5/);
-  assert.match(css, /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*fill-opacity:/);
-  assert.doesNotMatch(css, /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:/);
+  assert.match(
+    css,
+    /\.atlas-svg:not\(\.atlas-sankey\)\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:\s*2\.5/,
+  );
+  assert.match(
+    css,
+    /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*fill-opacity:/,
+  );
+  assert.doesNotMatch(
+    css,
+    /\.atlas-svg\.atlas-sankey\.atlas-hover-active\s+\.atlas-edge\.atlas-hover-hit\s*\{[^}]*stroke-width:/,
+  );
 
   // 2. Sankey SVG gets atlas-sankey class while Swimlane keeps plain atlas-svg
   const sankeyBlock = js.slice(js.indexOf('function buildSankeySvg'), js.indexOf('function buildSwimlaneSvg'));
@@ -192,18 +210,27 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
     const ins = layout.ribbons.filter((r) => r.to === n.id).sort((a, b) => a.y2Top - b.y2Top);
     const outSum = outs.reduce((s, r) => s + r.h, 0);
     const inSum = ins.reduce((s, r) => s + r.h, 0);
-    assert.ok(Math.abs(p.h - Math.max(outSum, inSum)) < eps, `node ${n.id} box height (${p.h}) must match max link sum (${Math.max(outSum, inSum)})`);
+    assert.ok(
+      Math.abs(p.h - Math.max(outSum, inSum)) < eps,
+      `node ${n.id} box height (${p.h}) must match max link sum (${Math.max(outSum, inSum)})`,
+    );
 
     // Zero overlap and strict containment on outgoing side
     for (let i = 0; i < outs.length; i++) {
-      assert.ok(outs[i].y1Top >= p.y - eps && outs[i].y1Bot <= p.y + p.h + eps, `out ribbon ${i} of ${n.id} stays inside box`);
+      assert.ok(
+        outs[i].y1Top >= p.y - eps && outs[i].y1Bot <= p.y + p.h + eps,
+        `out ribbon ${i} of ${n.id} stays inside box`,
+      );
       if (i > 0) {
         assert.ok(outs[i].y1Top >= outs[i - 1].y1Bot - eps, `out ribbons of ${n.id} must not overlap`);
       }
     }
     // Zero overlap and strict containment on incoming side
     for (let i = 0; i < ins.length; i++) {
-      assert.ok(ins[i].y2Top >= p.y - eps && ins[i].y2Bot <= p.y + p.h + eps, `in ribbon ${i} of ${n.id} stays inside box`);
+      assert.ok(
+        ins[i].y2Top >= p.y - eps && ins[i].y2Bot <= p.y + p.h + eps,
+        `in ribbon ${i} of ${n.id} stays inside box`,
+      );
       if (i > 0) {
         assert.ok(ins[i].y2Top >= ins[i - 1].y2Bot - eps, `in ribbons of ${n.id} must not overlap`);
       }
@@ -264,7 +291,10 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
     const mp = skip.pos[midId];
     const clearAbove = wp.y + wp.h <= mp.y + eps;
     const clearBelow = wp.y >= mp.y + mp.h - eps;
-    assert.ok(clearAbove || clearBelow, `bypass corridor [${wp.y}, ${wp.y + wp.h}] must not intersect col-1 node ${midId} [${mp.y}, ${mp.y + mp.h}]`);
+    assert.ok(
+      clearAbove || clearBelow,
+      `bypass corridor [${wp.y}, ${wp.y + wp.h}] must not intersect col-1 node ${midId} [${mp.y}, ${mp.y + mp.h}]`,
+    );
   }
 
   // 6. Varied categorical palette assigns distinct colors across adjacent nodes and solid outbound link colors
@@ -275,8 +305,16 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   assert.notEqual(cmap.s1, cmap.m1, 'connected nodes across adjacent columns must have distinct hues');
   assert.notEqual(cmap.t1, cmap.t2);
   assert.notEqual(cmap.t2, cmap.t3);
-  assert.doesNotMatch(sankeyBlock, /linearGradient|addFlowGradient/, 'Sankey ribbons must use solid outbound box color, not gradients');
-  assert.doesNotMatch(swimlaneBlock, /linearGradient|addFlowGradient/, 'Swimlane links must use solid outbound box color, not gradients');
+  assert.doesNotMatch(
+    sankeyBlock,
+    /linearGradient|addFlowGradient/,
+    'Sankey ribbons must use solid outbound box color, not gradients',
+  );
+  assert.doesNotMatch(
+    swimlaneBlock,
+    /linearGradient|addFlowGradient/,
+    'Swimlane links must use solid outbound box color, not gradients',
+  );
   assert.match(sankeyBlock, /fill:\s*fromCol/);
   assert.match(swimlaneBlock, /stroke:\s*fromCol/);
   const depJs = fs.readFileSync(path.join(webDir, 'mm-stage3.js'), 'utf8');
@@ -285,4 +323,211 @@ test('Sankey Connection Atlas keeps exact box-to-link sizing, zero port overlap,
   assert.doesNotMatch(depJs, /linearGradient/);
   assert.match(css, /--atlas-cat-0:/);
   assert.match(css, /--atlas-cat-9:/);
+});
+
+test('Dependency Graph renders left-to-right layered DAG, edges behind nodes, and multi-hop trace inspector', () => {
+  const code = fs.readFileSync(new URL('../web/mm-stage3.js', import.meta.url), 'utf8');
+  const makeNode = (tag) => {
+    const attrs = {};
+    const node = {
+      tagName: String(tag).toUpperCase(),
+      className: '',
+      textContent: '',
+      style: {},
+      attrs,
+      children: [],
+      classList: {
+        add() {},
+        remove() {},
+      },
+      setAttribute(k, v) {
+        attrs[k] = String(v);
+        if (k === 'class') this.className = String(v);
+      },
+      getAttribute(k) {
+        return attrs[k];
+      },
+      appendChild(c) {
+        this.children.push(c);
+        return c;
+      },
+      querySelectorAll() {
+        return [];
+      },
+    };
+    return node;
+  };
+  const sandbox = {
+    window: {},
+    document: {
+      createElement: makeNode,
+      createElementNS: (_ns, tag) => makeNode(tag),
+    },
+  };
+  vm.runInNewContext(code, sandbox);
+
+  const st3 = sandbox.window.__TK_STAGE3__;
+  assert.equal(typeof st3.renderDepsGraphCard, 'function');
+
+  const outcomes = Array.from({ length: 7 }, (_, i) => ({
+    id: `out-${i + 1}`,
+    title: `Strategic Outcome ${i + 1} with a long descriptive label that should wrap cleanly`,
+    status: i === 0 ? 'active' : 'planned',
+    owner: 'Roger',
+  }));
+  const goals = [
+    { id: 'goal-1', title: 'Core Platform Milestone', status: 'in_progress', owner: 'Sara' },
+    { id: 'goal-2', title: 'Downstream Launch Gate', status: 'blocked', owner: 'Roger' },
+  ];
+  const relations = [
+    { id: 'r1', from: 'outcomes/out-1', to: 'goals/goal-1', label: 'enables' },
+    { id: 'r2', from: 'goals/goal-1', to: 'goals/goal-2', label: 'unlocks' },
+  ];
+
+  const opened = [];
+  const renderOnce = () =>
+    st3.renderDepsGraphCard({
+      outcomes,
+      goals,
+      relations,
+      onSelect: (store, rec) => opened.push({ store, id: rec.id }),
+    });
+
+  const walk = (n, fn) => {
+    fn(n);
+    for (const c of n.children || []) walk(c, fn);
+  };
+  const findAll = (root, pred) => {
+    const out = [];
+    walk(root, (n) => {
+      if (pred(n)) out.push(n);
+    });
+    return out;
+  };
+
+  // 1. Initial render: all 9 nodes (no silent .slice(0,6) truncation), edges layer before nodes layer
+  const card1 = renderOnce();
+  const svgs = findAll(card1, (n) => n.tagName === 'SVG');
+  assert.equal(svgs.length, 1);
+  const svg1 = svgs[0];
+  const layerClasses = svg1.children.map((c) => c.className);
+  const edgeLayerIdx = layerClasses.indexOf('dep-edges');
+  const nodeLayerIdx = layerClasses.indexOf('dep-nodes');
+  assert.ok(edgeLayerIdx >= 0 && nodeLayerIdx > edgeLayerIdx, 'edges layer must render before nodes layer');
+
+  const nodeGroups = findAll(svg1, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  assert.equal(nodeGroups.length, 9, 'all 7 outcomes + 2 goals render without silent truncation');
+
+  const edgePaths = findAll(svg1, (n) => String(n.className).split(/\s+/).includes('dep-edge'));
+  assert.equal(edgePaths.length, 2);
+  assert.ok(
+    edgePaths.every((p) => String(p.getAttribute('d')).includes('C ')),
+    'edges use smooth cubic Bezier curves',
+  );
+
+  const tspans = findAll(nodeGroups[0], (n) => n.tagName === 'TSPAN');
+  assert.equal(tspans.length, 2, 'long titles wrap across two tspan lines');
+
+  // 2. Click middle node (goal-1) to trace upstream (out-1) & downstream (goal-2) without opening drawer
+  const goal1Node = nodeGroups.find((g) => String(g.getAttribute('aria-label')).includes('Core Platform Milestone'));
+  assert.ok(goal1Node);
+  goal1Node.onclick();
+  assert.equal(opened.length, 0, 'single click traces chain without prematurely opening drawer');
+
+  const card2 = renderOnce();
+  const nodes2 = findAll(card2, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  const upNodes = nodes2.filter((n) => n.className.includes('is-up'));
+  const dnNodes = nodes2.filter((n) => n.className.includes('is-dn'));
+  const dimNodes = nodes2.filter((n) => n.className.includes('dep-node-dim'));
+  assert.equal(upNodes.length, 1, 'out-1 highlighted as upstream prerequisite');
+  assert.equal(dnNodes.length, 1, 'goal-2 highlighted as downstream unlock');
+  assert.equal(dimNodes.length, 6, 'unrelated nodes dimmed during trace');
+
+  const inspector = findAll(card2, (n) => String(n.className).includes('dep-inspector'));
+  assert.equal(inspector.length, 1, 'trace inspector renders when a node is selected');
+  const openBtn = findAll(inspector[0], (n) => n.tagName === 'BUTTON' && n.textContent === 'Open Details →')[0];
+  assert.ok(openBtn, 'inspector exposes explicit Open Details button');
+  openBtn.onclick();
+  assert.deepEqual(opened, [{ store: 'goals', id: 'goal-1' }]);
+
+  // 3. Records without .id and derived.lenses.dependencies still materialize nodes and links
+  const card3 = st3.renderDepsGraphCard({
+    outcomes: [],
+    goals: [{ title: 'Goal Without Explicit Id', status: 'active' }],
+    relations: [],
+    derived: {
+      lenses: {
+        dependencies: [
+          {
+            label: 'Core Auth Cutover',
+            needs: ['Keychain Migration'],
+            unlocks: ['Goal Without Explicit Id'],
+            status: 'blocked',
+            owner: 'Roger',
+          },
+        ],
+      },
+    },
+  });
+  const nodes3 = findAll(card3, (n) => String(n.className).split(/\s+/).includes('dep-node'));
+  const edges3 = findAll(card3, (n) => String(n.className).split(/\s+/).includes('dep-edge'));
+  assert.equal(nodes3.length, 3, 'goal without id + prerequisite + dependency node all render');
+  assert.equal(edges3.length, 2, 'needs and unlocks edges materialize from derived.lenses.dependencies');
+});
+
+test('Kanban Board Map supports pivoting columns by curated and auto-detected record fields', () => {
+  const src = fs.readFileSync(new URL('../web/mm-kanban-board.js', import.meta.url), 'utf8');
+  const sandbox = { window: {} };
+  vm.runInNewContext(src, sandbox);
+  const { CURATED_GROUP_FIELDS, detectKanbanFields, buildKanbanColumns } = sandbox.window.__TK_KANBAN_BOARD__;
+
+  assert.deepEqual(
+    Array.from(CURATED_GROUP_FIELDS, (f) => f.id),
+    ['status', 'owner', 'priority', 'horizon', 'trust_status', 'store'],
+  );
+
+  const sampleCards = [
+    {
+      store: 'goals',
+      lane: 'in_progress',
+      owner: 'Alex',
+      rec: { id: 'g1', priority: 'high', horizon: 'Q1', trust_status: 'official', pillar: 'Platform' },
+    },
+    {
+      store: 'now',
+      lane: 'ready',
+      owner: 'Sam',
+      rec: { id: 'n1', priority: 'low', trust_status: 'not checked', pillar: 'Growth', url: 'https://example.com' },
+    },
+  ];
+
+  // Auto-detects categorical custom fields ('pillar') while ignoring internal/URL/curated keys
+  const detected = detectKanbanFields(sampleCards);
+  assert.deepEqual(
+    Array.from(detected, (d) => d.id),
+    ['pillar'],
+  );
+
+  // Priority pivot
+  const byPrio = buildKanbanColumns(sampleCards, 'priority');
+  assert.equal(byPrio.columns.find((c) => c.id === 'high').cards.length, 1);
+  assert.equal(byPrio.columns.find((c) => c.id === 'low').cards.length, 1);
+
+  // Trust Status pivot keeps 'official' read-only (human-only confirm gate)
+  const byTrust = buildKanbanColumns(sampleCards, 'trust_status');
+  assert.equal(byTrust.columns.find((c) => c.id === 'official').readOnly, true);
+  assert.equal(byTrust.columns.find((c) => c.id === 'not checked').readOnly, false);
+
+  // Store pivot is read-only
+  const byStore = buildKanbanColumns(sampleCards, 'store');
+  assert.equal(
+    byStore.columns.every((c) => c.readOnly),
+    true,
+  );
+
+  // Auto-detected custom field ('pillar') pivot generates mutable patches
+  const byPillar = buildKanbanColumns(sampleCards, 'pillar');
+  const growthCol = byPillar.columns.find((c) => c.id === 'Growth');
+  assert.equal(growthCol.cards.length, 1);
+  assert.equal(growthCol.patch.pillar, 'Growth');
 });

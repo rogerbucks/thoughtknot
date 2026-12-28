@@ -17,7 +17,8 @@ function assertLocalDaemonUrl(rawUrl) {
   }
   const host = parsed.hostname.toLowerCase();
   const isLoopback = LOOPBACK_HOSTS.has(host);
-  const isTailscale = host.endsWith('.ts.net') || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(host);
+  const isTailscale =
+    host.endsWith('.ts.net') || /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.\d{1,3}\.\d{1,3}$/.test(host);
   if (!isLoopback && !isTailscale) {
     throw new Refusal('network', `Refused non-local SQLCipher daemon host: ${host}`);
   }
@@ -62,7 +63,14 @@ export class SqlCipherHttpAdapter {
     const res = await this.fetchImpl(url.toString(), init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const code = res.status === 409 ? 'conflict' : res.status === 428 ? 'precondition' : res.status === 403 ? 'forbidden' : 'daemon_error';
+      const code =
+        res.status === 409
+          ? 'conflict'
+          : res.status === 428
+            ? 'precondition'
+            : res.status === 403
+              ? 'forbidden'
+              : 'daemon_error';
       const err = new Refusal(code, data.message || `SQLCipher daemon returned HTTP ${res.status}`);
       err.status = res.status;
       err.currentItem = data.currentItem;

@@ -21,14 +21,23 @@
   };
 
   function normalizeDecisionStatus(rec) {
-    const raw = String((rec && (rec.status || rec.state)) || '').trim().toLowerCase();
+    const raw = String((rec && (rec.status || rec.state)) || '')
+      .trim()
+      .toLowerCase();
     if (['decided', 'approved', 'accepted', 'final', 'active'].includes(raw)) return 'decided';
     if (['revisited', 'review', 'reopened'].includes(raw)) return 'revisited';
     if (['superseded', 'deprecated', 'rejected', 'archived', 'closed'].includes(raw)) return 'superseded';
     return 'proposed';
   }
 
-  function renderDecisionLogCard({ decisions = [], situations = [], outcomes = [], onSelect, onAddDecision, onChangeStatus }) {
+  function renderDecisionLogCard({
+    decisions = [],
+    situations = [],
+    outcomes = [],
+    onSelect,
+    onAddDecision,
+    onChangeStatus,
+  }) {
     const card = mk('section', 'mm-card');
 
     const normalized = decisions.map((rec) => ({
@@ -41,14 +50,19 @@
       date: String(rec.decided_at || rec.date || rec.updated_at || '').slice(0, 10),
     }));
 
-    const filtered = dlState.statusFilter === 'all'
-      ? normalized
-      : normalized.filter((d) => d.status === dlState.statusFilter);
+    const filtered =
+      dlState.statusFilter === 'all' ? normalized : normalized.filter((d) => d.status === dlState.statusFilter);
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '⚖️ Decision Log & Trade-off Register'));
-    left.appendChild(mk('span', 'mm-sub', 'Recorded architectural & project decisions with rationale and trade-offs · Click any card to edit'));
+    left.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        'Recorded architectural & project decisions with rationale and trade-offs · Click any card to edit',
+      ),
+    );
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
@@ -77,9 +91,12 @@
     card.appendChild(head);
 
     if (filtered.length === 0) {
-      const hint = situations.length > 0
-        ? 'No decisions logged for this filter yet (' + situations.length + ' situations tracked). Click "+ Log Decision" to record one.'
-        : 'No decisions logged for this filter yet. Click "+ Log Decision" to record a key project choice.';
+      const hint =
+        situations.length > 0
+          ? 'No decisions logged for this filter yet (' +
+            situations.length +
+            ' situations tracked). Click "+ Log Decision" to record one.'
+          : 'No decisions logged for this filter yet. Click "+ Log Decision" to record a key project choice.';
       card.appendChild(mk('p', 'mm-sub', hint));
       return card;
     }

@@ -28,8 +28,14 @@ test('oMLX egress guard blocks remote hosts on any tier, sets redirect=error, ha
   assert.equal(isLocalOrTailscaleUrl('https://host.tail-example.ts.net/v1'), true);
   assert.equal(isLocalOrTailscaleUrl('https://api.example.com/v1'), false);
 
-  assert.throws(() => assertEgressAllowed('https://api.example.com/v1', 'tier1_private'), (err) => err.code === 'egress_blocked');
-  assert.throws(() => assertEgressAllowed('https://api.example.com/v1', 'tier2_research'), (err) => err.code === 'egress_blocked');
+  assert.throws(
+    () => assertEgressAllowed('https://api.example.com/v1', 'tier1_private'),
+    (err) => err.code === 'egress_blocked',
+  );
+  assert.throws(
+    () => assertEgressAllowed('https://api.example.com/v1', 'tier2_research'),
+    (err) => err.code === 'egress_blocked',
+  );
 
   let seenInit = null;
   const mockFetch = async (_url, init) => {
@@ -45,7 +51,9 @@ test('oMLX egress guard blocks remote hosts on any tier, sets redirect=error, ha
               message: {
                 content: JSON.stringify({
                   text: 'System Map -> Vault',
-                  regions: [{ label: 'Heading', text: 'System Map', box: { x: 0.1, y: 0.1, w: 0.5, h: 0.2, unit: 'norm' } }],
+                  regions: [
+                    { label: 'Heading', text: 'System Map', box: { x: 0.1, y: 0.1, w: 0.5, h: 0.2, unit: 'norm' } },
+                  ],
                 }),
               },
             },
@@ -75,7 +83,16 @@ test('oMLX egress guard blocks remote hosts on any tier, sets redirect=error, ha
   // HTTP 401 from sealed local oMLX host must surface as ai_auth.
   const unauthClient = new OmlxClient({
     baseUrl: 'http://127.0.0.1:8000/v1',
-    fetchImpl: async () => ({ ok: false, status: 401, async json() { return {}; } }),
+    fetchImpl: async () => ({
+      ok: false,
+      status: 401,
+      async json() {
+        return {};
+      },
+    }),
   });
-  await assert.rejects(() => unauthClient.listModels(), (err) => err.code === 'ai_auth');
+  await assert.rejects(
+    () => unauthClient.listModels(),
+    (err) => err.code === 'ai_auth',
+  );
 });

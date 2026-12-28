@@ -23,7 +23,9 @@
   };
 
   function ymToIdx(ym) {
-    const parts = String(ym || '2026-10').split('-').map(Number);
+    const parts = String(ym || '2026-10')
+      .split('-')
+      .map(Number);
     return (parts[0] || 2026) * 12 + ((parts[1] || 1) - 1);
   }
   function idxToYm(idx) {
@@ -32,19 +34,25 @@
     return `${y}-${String(m).padStart(2, '0')}`;
   }
   function fmtYmShort(ym) {
-    const parts = String(ym || '').split('-').map(Number);
+    const parts = String(ym || '')
+      .split('-')
+      .map(Number);
     if (!parts[0] || !parts[1]) return String(ym || '');
     return `${MONTH_NAMES[(parts[1] - 1) % 12]} ${parts[0]}`;
   }
   function fmtFirmShort(d) {
-    const parts = String(d || '').split('-').map(Number);
+    const parts = String(d || '')
+      .split('-')
+      .map(Number);
     if (parts.length >= 3 && parts[0] && parts[1] && parts[2]) {
       return `${parts[2]} ${MONTH_NAMES[(parts[1] - 1) % 12]}`;
     }
     return fmtYmShort(d);
   }
   function dateToFloatIdx(d) {
-    const parts = String(d || '').split('-').map(Number);
+    const parts = String(d || '')
+      .split('-')
+      .map(Number);
     if (!parts[0] || !parts[1]) return null;
     const base = parts[0] * 12 + (parts[1] - 1);
     if (parts.length >= 3 && parts[2]) {
@@ -109,16 +117,26 @@
 
   function buildTimelineScale(sIdx, eIdx, fullStartIdx, fullEndIdx, isWide) {
     const span = Math.max(1, eIdx - sIdx + 1);
-    const granularity = (span <= 4 || (isWide && span <= 6)) ? 'week'
-      : (span <= 12 || (isWide && span <= 30)) ? 'month'
-      : (span <= 36 || (isWide && span <= 60)) ? 'quarter'
-      : (span <= 72 || (isWide && span <= 120)) ? 'half'
-      : 'year';
-    const scaleLabel = granularity === 'week' ? 'Months · Weeks'
-      : granularity === 'month' ? 'Years · Months'
-      : granularity === 'quarter' ? 'Years · Quarters'
-      : granularity === 'half' ? 'Years · Half-Years'
-      : 'Years';
+    const granularity =
+      span <= 4 || (isWide && span <= 6)
+        ? 'week'
+        : span <= 12 || (isWide && span <= 30)
+          ? 'month'
+          : span <= 36 || (isWide && span <= 60)
+            ? 'quarter'
+            : span <= 72 || (isWide && span <= 120)
+              ? 'half'
+              : 'year';
+    const scaleLabel =
+      granularity === 'week'
+        ? 'Months · Weeks'
+        : granularity === 'month'
+          ? 'Years · Months'
+          : granularity === 'quarter'
+            ? 'Years · Quarters'
+            : granularity === 'half'
+              ? 'Years · Half-Years'
+              : 'Years';
 
     const majorSegs = [];
     if (granularity === 'week') {
@@ -145,7 +163,7 @@
         const months = segE - segS + 1;
         const widthPct = (months / span) * 100;
         const leftPct = ((segS - sIdx) / span) * 100;
-        const label = (months >= 2 || widthPct >= 6) ? String(y) : `'${String(y).slice(2)}`;
+        const label = months >= 2 || widthPct >= 6 ? String(y) : `'${String(y).slice(2)}`;
         const rangeText = `${MONTH_NAMES[segS % 12]}–${MONTH_NAMES[segE % 12]} ${y}`;
         majorSegs.push({
           sIdx: segS,
@@ -206,8 +224,9 @@
         const widthPct = (months / span) * 100;
         const qNum = (q % 4) + 1;
         const yr = Math.floor(q / 4);
-        const label = (months === 1 && widthPct < 4.5) ? MONTH_NAMES[qS % 12] : `Q${qNum}`;
-        const rangeText = qS === qE ? `${MONTH_NAMES[qS % 12]} ${yr}` : `${MONTH_NAMES[qS % 12]}–${MONTH_NAMES[qE % 12]} ${yr}`;
+        const label = months === 1 && widthPct < 4.5 ? MONTH_NAMES[qS % 12] : `Q${qNum}`;
+        const rangeText =
+          qS === qE ? `${MONTH_NAMES[qS % 12]} ${yr}` : `${MONTH_NAMES[qS % 12]}–${MONTH_NAMES[qE % 12]} ${yr}`;
         minorSegs.push({
           sIdx: qS,
           eIdx: qE,
@@ -215,7 +234,7 @@
           widthPct,
           label,
           title: `Q${qNum} ${yr} (${rangeText}) — click to zoom into Q${qNum} ${yr}`,
-          isYearEdge: (qS % 12 === 0) && qS > sIdx,
+          isYearEdge: qS % 12 === 0 && qS > sIdx,
           bandAlt: (q - startQ) % 2 === 1,
         });
       }
@@ -238,7 +257,7 @@
           widthPct,
           label: `H${hNum}`,
           title: `H${hNum} ${yr} (${rangeText}) — click to zoom into H${hNum} ${yr}`,
-          isYearEdge: (hS % 12 === 0) && hS > sIdx,
+          isYearEdge: hS % 12 === 0 && hS > sIdx,
           bandAlt: (h - startH) % 2 === 1,
         });
       }
@@ -272,9 +291,17 @@
       if (clickable && onRangeSelect) {
         d.setAttribute('role', 'button');
         d.tabIndex = 0;
-        const act = (e) => { e.stopPropagation(); onRangeSelect(seg.sIdx, seg.eIdx); };
+        const act = (e) => {
+          e.stopPropagation();
+          onRangeSelect(seg.sIdx, seg.eIdx);
+        };
         d.onclick = act;
-        d.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e); } };
+        d.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            act(e);
+          }
+        };
       }
       major.appendChild(d);
     }
@@ -289,10 +316,11 @@
     if (scale.minorSegs.length) {
       const minor = mk('div', 'tl-tier-minor');
       for (const seg of scale.minorSegs) {
-        const cls = 'tl-seg tl-seg-minor'
-          + (seg.isYearEdge ? ' tl-year-edge' : '')
-          + (seg.bandAlt ? ' tl-band-alt' : '')
-          + (clickable ? ' tl-seg-clickable' : '');
+        const cls =
+          'tl-seg tl-seg-minor' +
+          (seg.isYearEdge ? ' tl-year-edge' : '') +
+          (seg.bandAlt ? ' tl-band-alt' : '') +
+          (clickable ? ' tl-seg-clickable' : '');
         const d = mk('div', cls, seg.label);
         d.style.left = `${seg.leftPct.toFixed(4)}%`;
         d.style.width = `${seg.widthPct.toFixed(4)}%`;
@@ -300,9 +328,17 @@
         if (clickable && onRangeSelect) {
           d.setAttribute('role', 'button');
           d.tabIndex = 0;
-          const act = (e) => { e.stopPropagation(); onRangeSelect(seg.sIdx, seg.eIdx); };
+          const act = (e) => {
+            e.stopPropagation();
+            onRangeSelect(seg.sIdx, seg.eIdx);
+          };
           d.onclick = act;
-          d.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(e); } };
+          d.onkeydown = (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              act(e);
+            }
+          };
         }
         minor.appendChild(d);
       }
@@ -331,7 +367,12 @@
   }
 
   function normalizeMilestones(derived, rawSchedule) {
-    if (derived && derived.schedule && Array.isArray(derived.schedule.milestones) && derived.schedule.milestones.length) {
+    if (
+      derived &&
+      derived.schedule &&
+      Array.isArray(derived.schedule.milestones) &&
+      derived.schedule.milestones.length
+    ) {
       return {
         horizonStart: derived.schedule.horizon_start || '2026-10',
         horizonEnd: derived.schedule.horizon_end || '2028-12',
@@ -341,7 +382,9 @@
     }
     const list = Array.isArray(rawSchedule) ? rawSchedule : [];
     const mapped = list.map((m) => {
-      const start = String(m.forecast_start || m.baseline_start || m.start || m.start_date || m.date || '2026-10').slice(0, 7);
+      const start = String(
+        m.forecast_start || m.baseline_start || m.start || m.start_date || m.date || '2026-10',
+      ).slice(0, 7);
       const end = String(m.forecast_end || m.baseline_end || m.end || m.end_date || m.target_date || start).slice(0, 7);
       return {
         id: m.id,
@@ -361,7 +404,10 @@
         _raw: m,
       };
     });
-    const yms = mapped.flatMap((m) => [m.baseline_start, m.baseline_end, m.forecast_start, m.forecast_end]).filter(Boolean).sort();
+    const yms = mapped
+      .flatMap((m) => [m.baseline_start, m.baseline_end, m.forecast_start, m.forecast_end])
+      .filter(Boolean)
+      .sort();
     return {
       horizonStart: yms[0] || '2026-10',
       horizonEnd: yms[yms.length - 1] || '2028-12',
@@ -370,15 +416,24 @@
     };
   }
 
-  function renderTimelineWidget({ derived, rawSchedule, outcomes = [], onSelect, onRerender, isWide = false, onToggleFullscreen }) {
+  function renderTimelineWidget({
+    derived,
+    rawSchedule,
+    outcomes = [],
+    onSelect,
+    onRerender,
+    isWide = false,
+    onToggleFullscreen,
+  }) {
     hideHoverCard();
     const { horizonStart, horizonEnd, milestones: allRawMs, fromDerived } = normalizeMilestones(derived, rawSchedule);
-    const derivedOutcomes = (derived && Array.isArray(derived.strategic_outcomes) && derived.strategic_outcomes.length)
-      ? derived.strategic_outcomes
-      : outcomes;
+    const derivedOutcomes =
+      derived && Array.isArray(derived.strategic_outcomes) && derived.strategic_outcomes.length
+        ? derived.strategic_outcomes
+        : outcomes;
     const mCode = (id) => {
       const o = derivedOutcomes.find((x) => x.id === id);
-      return o ? (o.code || o.id) : (id || '—');
+      return o ? o.code || o.id : id || '—';
     };
 
     const allMs = allRawMs.filter((ms) => {
@@ -394,15 +449,16 @@
     const fullStartIdx = ymToIdx(horizonStart);
     const fullEndIdx = Math.max(fullStartIdx + 1, ymToIdx(horizonEnd));
     const fullSpan = Math.max(1, fullEndIdx - fullStartIdx + 1);
-    const viewStart = (tlState.viewStart != null) ? Math.max(fullStartIdx, Math.min(fullEndIdx, tlState.viewStart)) : fullStartIdx;
-    const viewEnd = (tlState.viewEnd != null) ? Math.max(viewStart, Math.min(fullEndIdx, tlState.viewEnd)) : fullEndIdx;
+    const viewStart =
+      tlState.viewStart != null ? Math.max(fullStartIdx, Math.min(fullEndIdx, tlState.viewStart)) : fullStartIdx;
+    const viewEnd = tlState.viewEnd != null ? Math.max(viewStart, Math.min(fullEndIdx, tlState.viewEnd)) : fullEndIdx;
     const viewSpan = Math.max(1, viewEnd - viewStart + 1);
     const isZoomed = viewStart > fullStartIdx || viewEnd < fullEndIdx;
 
     const horizonLabel = `${fmtYmShort(horizonStart)} → ${fmtYmShort(horizonEnd)}`;
     const windowLabel = `${fmtYmShort(idxToYm(viewStart))} → ${fmtYmShort(idxToYm(viewEnd))}`;
-    const todayYm = (derived && derived.spend_plan && derived.spend_plan.today_month)
-      || new Date().toISOString().slice(0, 7);
+    const todayYm =
+      (derived && derived.spend_plan && derived.spend_plan.today_month) || new Date().toISOString().slice(0, 7);
     const todayIdx = ymToIdx(todayYm);
     const viewTodayRaw = pctInRange(todayIdx + 0.5, viewStart, viewSpan);
     const viewTodayVisible = viewTodayRaw >= 0 && viewTodayRaw <= 100;
@@ -448,7 +504,7 @@
     };
     const panBy = (delta) => {
       if (!delta) return;
-      const maxShift = delta < 0 ? -(viewStart - fullStartIdx) : (fullEndIdx - viewEnd);
+      const maxShift = delta < 0 ? -(viewStart - fullStartIdx) : fullEndIdx - viewEnd;
       const shift = delta < 0 ? Math.max(delta, maxShift) : Math.min(delta, maxShift);
       if (!shift) return;
       applyWindow(viewStart + shift, viewEnd + shift);
@@ -458,8 +514,12 @@
     const compactScale = buildTimelineScale(fullStartIdx, fullEndIdx, fullStartIdx, fullEndIdx, false);
 
     // Cross-linked live blockers from derived state
-    const mCashRows = (derived && derived.spend_plan && derived.spend_plan.monthly_by_scenario
-      && (derived.spend_plan.monthly_by_scenario.base || Object.values(derived.spend_plan.monthly_by_scenario)[0])) || [];
+    const mCashRows =
+      (derived &&
+        derived.spend_plan &&
+        derived.spend_plan.monthly_by_scenario &&
+        (derived.spend_plan.monthly_by_scenario.base || Object.values(derived.spend_plan.monthly_by_scenario)[0])) ||
+      [];
     const derivedIssues = (derived && derived.lenses && derived.lenses.issues) || [];
     const derivedRisks = (derived && derived.lenses && derived.lenses.risks) || [];
     const getMilestoneBlockers = (ms) => {
@@ -473,11 +533,13 @@
         .filter((r) => r.mission_id === ms.mission_id && r.status !== 'Mitigated')
         .slice(0, 2)
         .forEach((r) => blockers.push({ tone: 'warn', label: `Risk: ${r.title}` }));
-      const openDor = (o && Array.isArray(o.dor)) ? o.dor.filter((x) => !x.done) : [];
+      const openDor = o && Array.isArray(o.dor) ? o.dor.filter((x) => !x.done) : [];
       if (openDor.length) {
         blockers.push({ tone: 'brand', label: `${openDor.length} open DoR item${openDor.length === 1 ? '' : 's'}` });
       }
-      const crunchHits = mCashRows.filter((r) => r.crunch && r.month >= ms.forecast_start && r.month <= ms.forecast_end);
+      const crunchHits = mCashRows.filter(
+        (r) => r.crunch && r.month >= ms.forecast_start && r.month <= ms.forecast_end,
+      );
       if (crunchHits.length) {
         const minC = crunchHits.reduce((a, b) => (a.closing_cash < b.closing_cash ? a : b));
         blockers.push({ tone: 'risk', label: `🔥 Cash Crunch ${minC.month} (${fmtCurrencyShort(minC.closing_cash)})` });
@@ -507,7 +569,13 @@
     head.style.marginBottom = '0';
     const hLeft = mk('div');
     hLeft.appendChild(mk('h2', '', `📅 Program Schedule & Milestones (${horizonLabel})`));
-    hLeft.appendChild(mk('div', 'mm-sub', `Baseline vs. Current Tracking · ${fromDerived ? 'Live SQLCipher + Derived Engine' : 'Local Store'}`));
+    hLeft.appendChild(
+      mk(
+        'div',
+        'mm-sub',
+        `Baseline vs. Current Tracking · ${fromDerived ? 'Live SQLCipher + Derived Engine' : 'Local Store'}`,
+      ),
+    );
     head.appendChild(hLeft);
     card.appendChild(head);
 
@@ -557,7 +625,10 @@
       b.type = 'button';
       b.title = title;
       b.disabled = Boolean(disabled);
-      b.onclick = (e) => { e.stopPropagation(); fn(); };
+      b.onclick = (e) => {
+        e.stopPropagation();
+        fn();
+      };
       return b;
     };
     const panStep = Math.max(1, Math.round(viewSpan / 3));
@@ -565,19 +636,25 @@
     ctrls.appendChild(mkBtn('−', 'Zoom out (wider window)', !isZoomed, () => stepZoom('out')));
     ctrls.appendChild(mkBtn('+', 'Zoom in (finer time periods)', viewSpan <= 2, () => stepZoom('in')));
     ctrls.appendChild(mkBtn('▶', 'Pan later', viewEnd >= fullEndIdx, () => panBy(panStep)));
-    ctrls.appendChild(mkBtn('Today', `Centre timeline around TODAY (${fmtYmShort(todayYm)})`, false, () => {
-      const targetSpan = viewSpan >= fullSpan ? Math.min(12, fullSpan) : viewSpan;
-      const half = Math.floor((targetSpan - 1) / 2);
-      applyWindow(todayIdx - half, todayIdx - half + targetSpan - 1);
-    }));
-    ctrls.appendChild(mkBtn('Fit', `Fit full horizon (${horizonLabel})`, !isZoomed, () => {
-      tlState.viewStart = null;
-      tlState.viewEnd = null;
-      hideHoverCard();
-      onRerender();
-    }));
+    ctrls.appendChild(
+      mkBtn('Today', `Centre timeline around TODAY (${fmtYmShort(todayYm)})`, false, () => {
+        const targetSpan = viewSpan >= fullSpan ? Math.min(12, fullSpan) : viewSpan;
+        const half = Math.floor((targetSpan - 1) / 2);
+        applyWindow(todayIdx - half, todayIdx - half + targetSpan - 1);
+      }),
+    );
+    ctrls.appendChild(
+      mkBtn('Fit', `Fit full horizon (${horizonLabel})`, !isZoomed, () => {
+        tlState.viewStart = null;
+        tlState.viewEnd = null;
+        hideHoverCard();
+        onRerender();
+      }),
+    );
     if (onToggleFullscreen) {
-      ctrls.appendChild(mkBtn(isWide ? '✕ Close' : '⤢ Full Screen', 'Toggle Full Screen Timeline', false, onToggleFullscreen));
+      ctrls.appendChild(
+        mkBtn(isWide ? '✕ Close' : '⤢ Full Screen', 'Toggle Full Screen Timeline', false, onToggleFullscreen),
+      );
     }
     tbRow.appendChild(ctrls);
     tlWell.appendChild(tbRow);
@@ -586,7 +663,13 @@
     const legRow = mk('div', 'mm-section-head');
     legRow.style.marginBottom = '0';
     legRow.appendChild(mk('span', 'mm-sub', '━━ Baseline   ━━ Tracking   ━━ Slipped   ◆ Firmed Pin   │ TODAY'));
-    legRow.appendChild(mk('span', 'mm-sub', 'Click any Year/Quarter header to zoom · Click any task row for live blockers · ⌘+scroll to zoom'));
+    legRow.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        'Click any Year/Quarter header to zoom · Click any task row for live blockers · ⌘+scroll to zoom',
+      ),
+    );
     tlWell.appendChild(legRow);
 
     // 2-Tier Axis Header Row
@@ -619,9 +702,11 @@
         const showFirmPin = firmPct != null && firmPct >= 0 && firmPct <= 100;
         const progPct = Number(ms.progress_pct || 0);
         const barTag = fSpan
-          ? (fSpan.width >= 26
+          ? fSpan.width >= 26
             ? `${ms.firm_date ? `◆ ${fmtFirmShort(ms.firm_date)}` : fmtYmShort(ms.forecast_end)} · ${progPct}%`
-            : (fSpan.width >= 14 ? `${progPct}%` : ''))
+            : fSpan.width >= 14
+              ? `${progPct}%`
+              : ''
           : '';
 
         const wrap = mk('div', 'tl-row-wrap' + (isExp ? ' tl-row-active' : ''));
@@ -676,14 +761,20 @@
           const ob = mk('button', 'tl-offscreen-btn', `← Earlier (${fmtYmShort(ms.forecast_end)})`);
           ob.type = 'button';
           ob.style.left = '6px';
-          ob.onclick = (e) => { e.stopPropagation(); applyWindow(taskZoomS, taskZoomE); };
+          ob.onclick = (e) => {
+            e.stopPropagation();
+            applyWindow(taskZoomS, taskZoomE);
+          };
           track.appendChild(ob);
         }
         if (isAfter) {
           const ob = mk('button', 'tl-offscreen-btn', `Later (${fmtYmShort(ms.forecast_start)}) →`);
           ob.type = 'button';
           ob.style.right = '6px';
-          ob.onclick = (e) => { e.stopPropagation(); applyWindow(taskZoomS, taskZoomE); };
+          ob.onclick = (e) => {
+            e.stopPropagation();
+            applyWindow(taskZoomS, taskZoomE);
+          };
           track.appendChild(ob);
         }
         rowBtn.appendChild(track);
@@ -702,11 +793,19 @@
           onRerender();
         };
         rowBtn.onclick = toggleRow;
-        rowBtn.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleRow(e); } };
+        rowBtn.onkeydown = (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleRow(e);
+          }
+        };
 
         // Hover Peek Card
         rowBtn.addEventListener('mouseenter', (ev) => {
-          if (tlState.expandedId === ms.id) { hideHoverCard(); return; }
+          if (tlState.expandedId === ms.id) {
+            hideHoverCard();
+            return;
+          }
           const hc = ensureHoverCard();
           hc.textContent = '';
           const r1 = mk('div');
@@ -715,7 +814,13 @@
           r1.appendChild(mk('span', 'mm-badge ' + statusBadgeCls(ms.status), ms.variance_label || ms.status));
           hc.appendChild(r1);
           hc.appendChild(mk('strong', '', `${ms.kind === 'firm' ? '◆' : '░'} ${ms.title}`));
-          hc.appendChild(mk('div', 'mm-mono', `Base: ${ms.baseline_start} → ${ms.baseline_end} · Track: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`}`));
+          hc.appendChild(
+            mk(
+              'div',
+              'mm-mono',
+              `Base: ${ms.baseline_start} → ${ms.baseline_end} · Track: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`}`,
+            ),
+          );
           hc.appendChild(mk('div', 'mm-sub', `Owner: ${ms.owner} · Progress: ${progPct}%`));
           if (ms.note) hc.appendChild(mk('div', '', ms.note));
           hc.appendChild(mk('div', 'mm-sub', 'Click row to expand live blockers & actions'));
@@ -746,7 +851,13 @@
 
           const metaRow = mk('div', 'mm-section-head');
           metaRow.style.marginBottom = '0';
-          metaRow.appendChild(mk('span', 'mm-sub', `Baseline: ${ms.baseline_start} → ${ms.baseline_end} · Tracking: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`} · Owner: ${ms.owner}`));
+          metaRow.appendChild(
+            mk(
+              'span',
+              'mm-sub',
+              `Baseline: ${ms.baseline_start} → ${ms.baseline_end} · Tracking: ${ms.firm_date || `${ms.forecast_start} → ${ms.forecast_end}`} · Owner: ${ms.owner}`,
+            ),
+          );
           metaRow.appendChild(buildProgressBar(ms));
           dr.appendChild(metaRow);
 
@@ -764,7 +875,10 @@
           const actL = mk('div', 'mm-icon-group');
           const zBtn = mk('button', 'mm-icon-btn', '🔍 Zoom to Task');
           zBtn.type = 'button';
-          zBtn.onclick = (e) => { e.stopPropagation(); applyWindow(taskZoomS, taskZoomE); };
+          zBtn.onclick = (e) => {
+            e.stopPropagation();
+            applyWindow(taskZoomS, taskZoomE);
+          };
           actL.appendChild(zBtn);
           actRow.appendChild(actL);
 
@@ -785,21 +899,25 @@
 
     // Ctrl/Cmd+wheel zooms; Shift+wheel or horizontal swipe pans
     let wheelCooldown = 0;
-    tlWell.addEventListener('wheel', (e) => {
-      const isZoom = e.ctrlKey || e.metaKey;
-      const isPan = e.shiftKey || (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 12);
-      if (!isZoom && !isPan) return;
-      e.preventDefault();
-      const now = Date.now();
-      if (now - wheelCooldown < 140) return;
-      wheelCooldown = now;
-      if (isZoom) {
-        stepZoom(e.deltaY < 0 ? 'in' : 'out');
-      } else {
-        const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-        panBy(d > 0 ? Math.max(1, Math.round(viewSpan / 4)) : -Math.max(1, Math.round(viewSpan / 4)));
-      }
-    }, { passive: false });
+    tlWell.addEventListener(
+      'wheel',
+      (e) => {
+        const isZoom = e.ctrlKey || e.metaKey;
+        const isPan = e.shiftKey || (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 12);
+        if (!isZoom && !isPan) return;
+        e.preventDefault();
+        const now = Date.now();
+        if (now - wheelCooldown < 140) return;
+        wheelCooldown = now;
+        if (isZoom) {
+          stepZoom(e.deltaY < 0 ? 'in' : 'out');
+        } else {
+          const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+          panBy(d > 0 ? Math.max(1, Math.round(viewSpan / 4)) : -Math.max(1, Math.round(viewSpan / 4)));
+        }
+      },
+      { passive: false },
+    );
 
     card.appendChild(tlWell);
 
@@ -852,9 +970,9 @@
           tLn.style.left = `${fullTodayPct.toFixed(2)}%`;
           miniTrack.appendChild(tLn);
           const bL = fullPctX(ms.baseline_start);
-          const bW = Math.max(3, fullPctX(ms.baseline_end) - bL + (100 / fullSpan));
+          const bW = Math.max(3, fullPctX(ms.baseline_end) - bL + 100 / fullSpan);
           const fL = fullPctX(ms.forecast_start);
-          const fW = Math.max(3, fullPctX(ms.forecast_end) - fL + (100 / fullSpan));
+          const fW = Math.max(3, fullPctX(ms.forecast_end) - fL + 100 / fullSpan);
           const bBar = mk('div', 'tl-bar');
           bBar.style.cssText = `left:${bL.toFixed(2)}%;width:${Math.min(100 - bL, bW).toFixed(2)}%;top:4px;height:7px;background:var(--mm-line);opacity:0.65;`;
           const fBar = mk('div', 'tl-bar');
@@ -863,10 +981,19 @@
           box.appendChild(miniTrack);
           const foot = mk('div', 'mm-section-head');
           foot.style.marginBottom = '0';
-          foot.appendChild(mk('span', 'mm-sub', `Type: ${ms.kind === 'firm' ? '◆ Firmed Gate' : '░ Timeframe Range'} · Owner: ${ms.owner}`));
+          foot.appendChild(
+            mk(
+              'span',
+              'mm-sub',
+              `Type: ${ms.kind === 'firm' ? '◆ Firmed Gate' : '░ Timeframe Range'} · Owner: ${ms.owner}`,
+            ),
+          );
           const eb = mk('button', 'mm-icon-btn', '✎ Edit Milestone →');
           eb.type = 'button';
-          eb.onclick = (e) => { e.stopPropagation(); if (onSelect) onSelect('schedule', ms._raw || ms); };
+          eb.onclick = (e) => {
+            e.stopPropagation();
+            if (onSelect) onSelect('schedule', ms._raw || ms);
+          };
           foot.appendChild(eb);
           box.appendChild(foot);
           dtd.appendChild(box);
@@ -879,7 +1006,7 @@
     }
 
     // Recurring Items Card (from derived.recurring_items)
-    const recurring = (derived && Array.isArray(derived.recurring_items)) ? derived.recurring_items : [];
+    const recurring = derived && Array.isArray(derived.recurring_items) ? derived.recurring_items : [];
     if (!isWide && recurring.length > 0) {
       const rHead = mk('div', 'mm-section-head');
       rHead.style.marginBottom = '0';
@@ -894,9 +1021,12 @@
       const rtbody = document.createElement('tbody');
       for (const r of recurring) {
         const tr = document.createElement('tr');
-        const c1 = document.createElement('td'); c1.appendChild(mk('span', 'mm-badge brand mm-mono', r.code || r.id));
-        const c2 = document.createElement('td'); c2.appendChild(mk('strong', '', r.title || r.id));
-        const c3 = document.createElement('td'); c3.appendChild(mk('span', 'mm-badge', r.cadence_label || r.cadence || '—'));
+        const c1 = document.createElement('td');
+        c1.appendChild(mk('span', 'mm-badge brand mm-mono', r.code || r.id));
+        const c2 = document.createElement('td');
+        c2.appendChild(mk('strong', '', r.title || r.id));
+        const c3 = document.createElement('td');
+        c3.appendChild(mk('span', 'mm-badge', r.cadence_label || r.cadence || '—'));
         const c4 = mk('td', '', r.owner || '—');
         const c5 = mk('td', 'mm-sub', r.why || r.note || '—');
         tr.append(c1, c2, c3, c4, c5);
@@ -925,12 +1055,14 @@
     }
     const renderInside = () => {
       dlg.textContent = '';
-      dlg.appendChild(renderTimelineWidget({
-        ...opts,
-        isWide: true,
-        onRerender: renderInside,
-        onToggleFullscreen: () => dlg.close(),
-      }));
+      dlg.appendChild(
+        renderTimelineWidget({
+          ...opts,
+          isWide: true,
+          onRerender: renderInside,
+          onToggleFullscreen: () => dlg.close(),
+        }),
+      );
     };
     tlState.fullscreen = true;
     renderInside();
@@ -938,7 +1070,9 @@
   }
 
   function renderPlanTimelineSection(opts) {
-    const onRerender = () => { if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    const onRerender = () => {
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     return renderTimelineWidget({
       ...opts,
       isWide: false,

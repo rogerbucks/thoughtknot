@@ -114,7 +114,11 @@ export function createMockOmlxClient() {
       text: `Mock OCR draft for ${stem}: verify layout connections and open questions.`,
       regions: [
         { label: 'Heading', text: `Mock title: ${stem}`, box: { x: 0.05, y: 0.05, w: 0.9, h: 0.18, unit: 'norm' } },
-        { label: 'Diagram', text: 'Box A connects to Box B pending human check.', box: { x: 0.1, y: 0.3, w: 0.8, h: 0.55, unit: 'norm' } },
+        {
+          label: 'Diagram',
+          text: 'Box A connects to Box B pending human check.',
+          box: { x: 0.1, y: 0.3, w: 0.8, h: 0.55, unit: 'norm' },
+        },
       ],
     };
     return new Response(
@@ -122,7 +126,12 @@ export function createMockOmlxClient() {
       { status: 200, headers: { 'content-type': 'application/json' } },
     );
   };
-  return new OmlxClient({ baseUrl: 'http://127.0.0.1:8080/v1', defaultModel: 'mock-vision-v1', visionModel: 'mock-vision-v1', fetchImpl: mockFetch });
+  return new OmlxClient({
+    baseUrl: 'http://127.0.0.1:8080/v1',
+    defaultModel: 'mock-vision-v1',
+    visionModel: 'mock-vision-v1',
+    fetchImpl: mockFetch,
+  });
 }
 
 function uniqueSealedId(dir, baseId) {
@@ -146,32 +155,69 @@ function quarantinePrivateFile(store, qDir, sourcePath, report, originalName, no
     if (err && err.code === 'ENOENT') return null;
     throw err;
   }
-  const hash16 = (report.sha256 || (rawBytes ? sha256Hex(rawBytes) : sha256Hex(`${originalName}:${nowIso}`))).slice(0, 16);
+  const hash16 = (report.sha256 || (rawBytes ? sha256Hex(rawBytes) : sha256Hex(`${originalName}:${nowIso}`))).slice(
+    0,
+    16,
+  );
   if (store.keyRing.isUnlocked()) {
     const sealedId = uniqueSealedId(qDir, hash16);
     const sealedPayload = {
-      original_filename: originalName, zone: 'private', reason: report.reason, detail: report.detail,
-      size_bytes: report.sizeBytes ?? 0, sha256: report.sha256 ?? null, quarantined_at: nowIso,
-      trust_status: 'not checked', is_symlink: isSymlink, payload_base64: rawBytes ? rawBytes.toString('base64') : null,
+      original_filename: originalName,
+      zone: 'private',
+      reason: report.reason,
+      detail: report.detail,
+      size_bytes: report.sizeBytes ?? 0,
+      sha256: report.sha256 ?? null,
+      quarantined_at: nowIso,
+      trust_status: 'not checked',
+      is_symlink: isSymlink,
+      payload_base64: rawBytes ? rawBytes.toString('base64') : null,
     };
-    const env = sealBuffer(Buffer.from(JSON.stringify(sealedPayload), 'utf8'), store.keyRing.requireKey(), '_quarantine', sealedId);
+    const env = sealBuffer(
+      Buffer.from(JSON.stringify(sealedPayload), 'utf8'),
+      store.keyRing.requireKey(),
+      '_quarantine',
+      sealedId,
+    );
     const rel = path.posix.join('inbox', '_quarantine', `${sealedId}.sealed.json`);
     atomicWriteJson(path.join(qDir, `${sealedId}.sealed.json`), env, 0o600);
-    try { fs.unlinkSync(sourcePath); } catch (err) { if (!err || err.code !== 'ENOENT') throw err; }
-    return { status: 'quarantined', sealed: true, quarantined_id: sealedId, reason: report.reason, quarantined_file: rel, report_file: rel };
+    try {
+      fs.unlinkSync(sourcePath);
+    } catch (err) {
+      if (!err || err.code !== 'ENOENT') throw err;
+    }
+    return {
+      status: 'quarantined',
+      sealed: true,
+      quarantined_id: sealedId,
+      reason: report.reason,
+      quarantined_file: rel,
+      report_file: rel,
+    };
   }
   const destPath = uniqueDestPath(qDir, `${hash16}.quarantined`);
-  try { fs.renameSync(sourcePath, destPath); } catch (err) { if (err && err.code === 'ENOENT') return null; throw err; }
+  try {
+    fs.renameSync(sourcePath, destPath);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null;
+    throw err;
+  }
   if (!isSymlink) fs.chmodSync(destPath, 0o600);
   const qFileName = path.basename(destPath);
   const minimalReport = {
-    quarantined_file: path.posix.join('inbox', '_quarantine', qFileName), zone: 'private',
-    reason: report.reason, size_bytes: report.sizeBytes ?? 0, sha256: report.sha256 ?? null,
-    quarantined_at: nowIso, trust_status: 'not checked',
+    quarantined_file: path.posix.join('inbox', '_quarantine', qFileName),
+    zone: 'private',
+    reason: report.reason,
+    size_bytes: report.sizeBytes ?? 0,
+    sha256: report.sha256 ?? null,
+    quarantined_at: nowIso,
+    trust_status: 'not checked',
   };
   atomicWriteJson(path.join(qDir, `${qFileName}.quarantine.json`), minimalReport, 0o600);
   return {
-    status: 'quarantined', sealed: false, reason: report.reason,
+    status: 'quarantined',
+    sealed: false,
+    reason: report.reason,
     quarantined_file: minimalReport.quarantined_file,
     report_file: path.posix.join('inbox', '_quarantine', `${qFileName}.quarantine.json`),
   };
@@ -184,16 +230,30 @@ export function quarantineFile(store, zone, sourcePath, report) {
   const nowIso = new Date().toISOString();
   if (zone === 'private') return quarantinePrivateFile(store, qDir, sourcePath, report, originalName, nowIso);
   const destPath = uniqueDestPath(qDir, originalName);
-  try { fs.renameSync(sourcePath, destPath); } catch (err) { if (err && err.code === 'ENOENT') return null; throw err; }
+  try {
+    fs.renameSync(sourcePath, destPath);
+  } catch (err) {
+    if (err && err.code === 'ENOENT') return null;
+    throw err;
+  }
   const qFileName = path.basename(destPath);
   const payload = {
-    original_filename: originalName, quarantined_file: path.posix.join('inbox', '_quarantine', qFileName),
-    zone, reason: report.reason, detail: report.detail, size_bytes: report.sizeBytes ?? 0,
-    sha256: report.sha256 ?? null, quarantined_at: nowIso, trust_status: 'not checked',
+    original_filename: originalName,
+    quarantined_file: path.posix.join('inbox', '_quarantine', qFileName),
+    zone,
+    reason: report.reason,
+    detail: report.detail,
+    size_bytes: report.sizeBytes ?? 0,
+    sha256: report.sha256 ?? null,
+    quarantined_at: nowIso,
+    trust_status: 'not checked',
   };
   atomicWriteJson(path.join(qDir, `${qFileName}.quarantine.json`), payload, 0o600);
   return {
-    status: 'quarantined', original_filename: originalName, reason: report.reason, detail: report.detail,
+    status: 'quarantined',
+    original_filename: originalName,
+    reason: report.reason,
+    detail: report.detail,
     quarantined_file: payload.quarantined_file,
     report_file: path.posix.join('inbox', '_quarantine', `${qFileName}.quarantine.json`),
   };
@@ -221,7 +281,13 @@ export function buildShaIndex(store, zone) {
 
 export function ensureTopicExists(store, zone, topicId) {
   if (store.get(zone, 'topics', topicId)) return;
-  store.save({ zone, collection: 'topics', id: topicId, record: { name: topicId === DEFAULT_TOPIC ? 'Inbox' : topicId, rev: 1 }, source: 'intake' });
+  store.save({
+    zone,
+    collection: 'topics',
+    id: topicId,
+    record: { name: topicId === DEFAULT_TOPIC ? 'Inbox' : topicId, rev: 1 },
+    source: 'intake',
+  });
 }
 
 export function writeProposalsFile(store, zone, id, proposalPayload) {
@@ -245,7 +311,9 @@ export function readProposals(store, zone, id) {
     const key = store.keyRing.requireKey();
     const filePath = path.join(store.zoneDir('private'), 'proposals', `${id}.proposals.sealed.json`);
     if (!fs.existsSync(filePath)) return null;
-    return JSON.parse(unsealBuffer(JSON.parse(fs.readFileSync(filePath, 'utf8')), key, 'proposals', id).toString('utf8'));
+    return JSON.parse(
+      unsealBuffer(JSON.parse(fs.readFileSync(filePath, 'utf8')), key, 'proposals', id).toString('utf8'),
+    );
   }
   const filePath = path.join(store.zoneDir('research'), 'proposals', `${id}.proposals.json`);
   return fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : null;

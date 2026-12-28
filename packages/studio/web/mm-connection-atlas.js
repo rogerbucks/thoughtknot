@@ -6,10 +6,10 @@
 // Zero hardcoded personal data: mission bands derive from derived.strategic_outcomes.
 (function () {
   const atlasState = {
-    mode: {},      // lensId -> 'diagram' | 'matrix'
-    gapsOnly: {},  // lensId -> boolean
+    mode: {}, // lensId -> 'diagram' | 'matrix'
+    gapsOnly: {}, // lensId -> boolean
     spotlight: {}, // lensId -> nodeId | null
-    flip: {},      // lensId -> boolean
+    flip: {}, // lensId -> boolean
   };
 
   const mk = (tag, cls, text) => {
@@ -42,10 +42,12 @@
 
   function buildAtlasColorMap(nodes, orderedIdsByCol) {
     const map = {};
-    const groups = orderedIdsByCol || (() => {
-      const cols = Array.from(new Set(nodes.map((n) => Number(n.col) || 0))).sort((a, b) => a - b);
-      return cols.map((ci) => nodes.filter((n) => (Number(n.col) || 0) === ci).map((n) => n.id));
-    })();
+    const groups =
+      orderedIdsByCol ||
+      (() => {
+        const cols = Array.from(new Set(nodes.map((n) => Number(n.col) || 0))).sort((a, b) => a - b);
+        return cols.map((ci) => nodes.filter((n) => (Number(n.col) || 0) === ci).map((n) => n.id));
+      })();
     groups.forEach((ids, cIdx) => {
       ids.forEach((id, i) => {
         map[id] = ATLAS_PALETTE[(i + cIdx * 3) % ATLAS_PALETTE.length];
@@ -77,10 +79,20 @@
     while (changed) {
       changed = false;
       edges.forEach((e, idx) => {
-        if (fwd.has(e.from) && !fwd.has(e.to)) { fwd.add(e.to); hitEdges.add(idx); changed = true; }
-        else if (fwd.has(e.from) && fwd.has(e.to)) { hitEdges.add(idx); }
-        if (bwd.has(e.to) && !bwd.has(e.from)) { bwd.add(e.from); hitEdges.add(idx); changed = true; }
-        else if (bwd.has(e.to) && bwd.has(e.from)) { hitEdges.add(idx); }
+        if (fwd.has(e.from) && !fwd.has(e.to)) {
+          fwd.add(e.to);
+          hitEdges.add(idx);
+          changed = true;
+        } else if (fwd.has(e.from) && fwd.has(e.to)) {
+          hitEdges.add(idx);
+        }
+        if (bwd.has(e.to) && !bwd.has(e.from)) {
+          bwd.add(e.from);
+          hitEdges.add(idx);
+          changed = true;
+        } else if (bwd.has(e.to) && bwd.has(e.from)) {
+          hitEdges.add(idx);
+        }
       });
     }
     fwd.forEach((id) => hitNodes.add(id));
@@ -89,7 +101,7 @@
   }
 
   function buildMissionBands(derived, nodes) {
-    const outcomes = (derived && Array.isArray(derived.strategic_outcomes)) ? derived.strategic_outcomes : [];
+    const outcomes = derived && Array.isArray(derived.strategic_outcomes) ? derived.strategic_outcomes : [];
     const palette = ['var(--mm-warn-bar)', 'var(--mm-brand)', 'var(--mm-ok)', 'var(--tk-sys, var(--mm-brand))'];
     const parentOf = {};
     const topOutcomes = [];
@@ -177,21 +189,30 @@
     let rowLabel = (lens.columns && lens.columns[0]) || 'Rows';
     let colLabel = (lens.columns && (lens.columns[colIndices.length - 1] || lens.columns[1])) || 'Columns';
     if (lensId === 'strategy') {
-      rowItems = col2; colItems = col0;
-      rowLabel = 'Required & Desired Outcomes'; colLabel = 'Missions & Ongoing';
+      rowItems = col2;
+      colItems = col0;
+      rowLabel = 'Required & Desired Outcomes';
+      colLabel = 'Missions & Ongoing';
     } else if (lensId === 'rhythm') {
-      rowItems = col1.concat(col2); colItems = col0;
-      rowLabel = 'Milestones & Recurring Checks'; colLabel = 'Missions & Ongoing';
+      rowItems = col1.concat(col2);
+      colItems = col0;
+      rowLabel = 'Milestones & Recurring Checks';
+      colLabel = 'Missions & Ongoing';
     } else if (lensId === 'money') {
-      rowItems = col0; colItems = colLast.length && lastCol !== firstCol ? colLast : col2;
+      rowItems = col0;
+      colItems = colLast.length && lastCol !== firstCol ? colLast : col2;
       rowLabel = (lens.columns && lens.columns[0]) || 'Assets & Equity Sources';
       colLabel = (lens.columns && lens.columns[colIndices.length - 1]) || 'Target Missions';
     } else if (lensId === 'risk') {
-      rowItems = col1; colItems = col0;
-      rowLabel = 'Required Floors (Non-Negotiable)'; colLabel = 'Risks & Situations';
+      rowItems = col1;
+      colItems = col0;
+      rowLabel = 'Required Floors (Non-Negotiable)';
+      colLabel = 'Risks & Situations';
     } else if (lensId === 'people') {
-      rowItems = col1; colItems = col2;
-      rowLabel = 'Contracts & Terms'; colLabel = 'Missions & Ongoing';
+      rowItems = col1;
+      colItems = col2;
+      rowLabel = 'Contracts & Terms';
+      colLabel = 'Missions & Ongoing';
     }
     if (atlasState.flip[lensId]) {
       [rowItems, colItems] = [colItems, rowItems];
@@ -212,7 +233,7 @@
       const visited = new Set([aId]);
       const dfs = (cur, depth, hasExplicit) => {
         if (depth > maxHops || c >= 99) return;
-        for (const edge of (adj[cur] || [])) {
+        for (const edge of adj[cur] || []) {
           const nextXl = hasExplicit || Boolean(edge.explicit);
           if (edge.to === bId) {
             c += 1;
@@ -269,7 +290,10 @@
       if (proofRegistry && proofRegistry[src.id]) {
         const pb = mk('span', 'mm-calc-trigger', '∑');
         pb.title = 'Inspect calculation proof';
-        pb.onclick = (e) => { e.stopPropagation(); if (onOpenProof) onOpenProof(src.id); };
+        pb.onclick = (e) => {
+          e.stopPropagation();
+          if (onOpenProof) onOpenProof(src.id);
+        };
         tags.appendChild(pb);
       }
       if (rowTotal === 0) tags.appendChild(mk('span', 'mm-badge warn', 'Gap'));
@@ -284,7 +308,7 @@
           td.textContent = '·';
           td.style.cssText = 'color:var(--mm-muted);opacity:0.35;';
         } else {
-          const bg = res.explicit ? 'var(--mm-warn-bar)' : (nodeColors[src.id] || toneCol(src.tone));
+          const bg = res.explicit ? 'var(--mm-warn-bar)' : nodeColors[src.id] || toneCol(src.tone);
           td.title = `${src.label} ↔ ${dst.label} (${res.count} link${res.count === 1 ? '' : 's'})`;
           const dot = mk('span', 'atlas-dot', res.explicit ? '★' : String(res.count));
           dot.style.cssText = `background:color-mix(in srgb, ${bg} 20%, var(--mm-card));color:${bg};border:1px solid ${bg};`;
@@ -304,11 +328,13 @@
     const numCols = Math.max(1, colIndices.length);
     const padX = 36;
     const minColGap = 110;
-    const colW = numCols <= 3 ? 270 : (numCols === 4 ? 220 : 200);
+    const colW = numCols <= 3 ? 270 : numCols === 4 ? 220 : 200;
     const svgW = Math.max(1120, padX * 2 + numCols * colW + Math.max(0, numCols - 1) * minColGap);
     const colSpan = numCols > 1 ? (svgW - padX * 2 - colW) / (numCols - 1) : 0;
     const colXMap = {};
-    colIndices.forEach((ci, idx) => { colXMap[ci] = Math.round(padX + idx * colSpan); });
+    colIndices.forEach((ci, idx) => {
+      colXMap[ci] = Math.round(padX + idx * colSpan);
+    });
 
     const topY = 44;
     const gapPx = 14;
@@ -317,7 +343,9 @@
     const targetFlowH = 440;
 
     const nodeById = {};
-    nodes.forEach((n) => { nodeById[n.id] = n; });
+    nodes.forEach((n) => {
+      nodeById[n.id] = n;
+    });
 
     // Keep only edges whose endpoints exist and compute clean positive weights
     const validEdges = [];
@@ -331,7 +359,10 @@
     // Compute per-node incoming / outgoing flow sums
     const inFlow = {};
     const outFlow = {};
-    nodes.forEach((n) => { inFlow[n.id] = 0; outFlow[n.id] = 0; });
+    nodes.forEach((n) => {
+      inFlow[n.id] = 0;
+      outFlow[n.id] = 0;
+    });
     validEdges.forEach((ve) => {
       outFlow[ve.from] += ve.w;
       inFlow[ve.to] += ve.w;
@@ -340,15 +371,12 @@
     nodes.forEach((n) => {
       const linkFlow = Math.max(inFlow[n.id], outFlow[n.id]);
       const fallback = Number(n.value);
-      nodeFlow[n.id] = linkFlow > 0 ? linkFlow : (Number.isFinite(fallback) && fallback > 0 ? fallback : 0);
+      nodeFlow[n.id] = linkFlow > 0 ? linkFlow : Number.isFinite(fallback) && fallback > 0 ? fallback : 0;
     });
 
     // Global scale: pixels per unit flow, shared across all columns and all links
     const colBuckets = colIndices.map((ci) => nodes.filter((n) => (Number(n.col) || 0) === ci));
-    const maxColFlow = Math.max(
-      1,
-      ...colBuckets.map((b) => b.reduce((sum, n) => sum + nodeFlow[n.id], 0)),
-    );
+    const maxColFlow = Math.max(1, ...colBuckets.map((b) => b.reduce((sum, n) => sum + nodeFlow[n.id], 0)));
     const pxPerUnit = targetFlowH / maxColFlow;
 
     // Exact band height per edge (same scale everywhere)
@@ -359,7 +387,10 @@
     // Exact total incoming and outgoing link heights per node
     const inH = {};
     const outH = {};
-    nodes.forEach((n) => { inH[n.id] = 0; outH[n.id] = 0; });
+    nodes.forEach((n) => {
+      inH[n.id] = 0;
+      outH[n.id] = 0;
+    });
     validEdges.forEach((ve) => {
       outH[ve.from] += ve.h;
       inH[ve.to] += ve.h;
@@ -375,18 +406,26 @@
     // Build virtual waypoint corridors for skip-level edges (for example col 0 -> col 2 bypassing col 1)
     // so long-span ribbons never pass through intermediate-column nodes.
     const colPosMap = {};
-    colIndices.forEach((ci, idx) => { colPosMap[ci] = idx; });
+    colIndices.forEach((ci, idx) => {
+      colPosMap[ci] = idx;
+    });
 
     const virtualItemsByCol = colIndices.map(() => []);
     const allItemH = { ...nodeH };
     const allItemFlow = { ...nodeFlow };
     const layoutInEdges = {};
     const layoutOutEdges = {};
-    nodes.forEach((n) => { layoutInEdges[n.id] = []; layoutOutEdges[n.id] = []; });
+    nodes.forEach((n) => {
+      layoutInEdges[n.id] = [];
+      layoutOutEdges[n.id] = [];
+    });
 
     const inEdgesOf = {};
     const outEdgesOf = {};
-    nodes.forEach((n) => { inEdgesOf[n.id] = []; outEdgesOf[n.id] = []; });
+    nodes.forEach((n) => {
+      inEdgesOf[n.id] = [];
+      outEdgesOf[n.id] = [];
+    });
     validEdges.forEach((ve) => {
       outEdgesOf[ve.from].push(ve);
       inEdgesOf[ve.to].push(ve);
@@ -416,14 +455,16 @@
     });
 
     // Order nodes + virtual corridors in each column through weighted barycenter passes
-    const orderedCols = colBuckets.map((b, cIdx) => (
-      [...b, ...virtualItemsByCol[cIdx]].sort((a, c) => (allItemFlow[c.id] - allItemFlow[a.id]) || String(a.id).localeCompare(String(c.id)))
-    ));
+    const orderedCols = colBuckets.map((b, cIdx) =>
+      [...b, ...virtualItemsByCol[cIdx]].sort(
+        (a, c) => allItemFlow[c.id] - allItemFlow[a.id] || String(a.id).localeCompare(String(c.id)),
+      ),
+    );
     const centerY = {};
     const placeColumns = () => {
-      const colHeights = orderedCols.map((b) => (
-        b.reduce((s, n) => s + allItemH[n.id], 0) + Math.max(0, b.length - 1) * gapPx
-      ));
+      const colHeights = orderedCols.map(
+        (b) => b.reduce((s, n) => s + allItemH[n.id], 0) + Math.max(0, b.length - 1) * gapPx,
+      );
       const maxColH = Math.max(180, ...colHeights);
       orderedCols.forEach((b, cIdx) => {
         let y = topY + (maxColH - colHeights[cIdx]) / 2;
@@ -443,11 +484,15 @@
           const avg = (n) => {
             const ins = layoutInEdges[n.id] || [];
             if (!ins.length) return centerY[n.id];
-            let num = 0; let den = 0;
-            ins.forEach((le) => { num += centerY[le.from] * le.w; den += le.w; });
+            let num = 0;
+            let den = 0;
+            ins.forEach((le) => {
+              num += centerY[le.from] * le.w;
+              den += le.w;
+            });
             return den ? num / den : centerY[n.id];
           };
-          return (avg(a) - avg(b)) || (allItemFlow[b.id] - allItemFlow[a.id]);
+          return avg(a) - avg(b) || allItemFlow[b.id] - allItemFlow[a.id];
         });
         placeColumns();
       }
@@ -457,11 +502,15 @@
           const avg = (n) => {
             const outs = layoutOutEdges[n.id] || [];
             if (!outs.length) return centerY[n.id];
-            let num = 0; let den = 0;
-            outs.forEach((le) => { num += centerY[le.to] * le.w; den += le.w; });
+            let num = 0;
+            let den = 0;
+            outs.forEach((le) => {
+              num += centerY[le.to] * le.w;
+              den += le.w;
+            });
             return den ? num / den : centerY[n.id];
           };
-          return (avg(a) - avg(b)) || (allItemFlow[b.id] - allItemFlow[a.id]);
+          return avg(a) - avg(b) || allItemFlow[b.id] - allItemFlow[a.id];
         });
         placeColumns();
       }
@@ -510,7 +559,7 @@
         const nextB = b.waypoints.length ? b.waypoints[0] : pos[b.to];
         const ya = nextA.y + nextA.h / 2;
         const yb = nextB.y + nextB.h / 2;
-        return (ya - yb) || String(a.to).localeCompare(String(b.to));
+        return ya - yb || String(a.to).localeCompare(String(b.to));
       });
       outEdgesOf[n.id].forEach((ve) => {
         ve.y1Top = p.outCur;
@@ -523,7 +572,7 @@
         const prevB = b.waypoints.length ? b.waypoints[b.waypoints.length - 1] : pos[b.from];
         const ya = prevA.y + prevA.h / 2;
         const yb = prevB.y + prevB.h / 2;
-        return (ya - yb) || String(a.from).localeCompare(String(b.from));
+        return ya - yb || String(a.from).localeCompare(String(b.from));
       });
       inEdgesOf[n.id].forEach((ve) => {
         ve.y2Top = p.inCur;
@@ -548,20 +597,33 @@
     if (svgW > 1120) svg.style.minWidth = `${svgW}px`;
 
     (lens.columns || []).forEach((c, ci) => {
-      const x = colXMap[ci] !== undefined ? colXMap[ci] : (colXMap[colIndices[ci]] || 36);
-      svg.appendChild(svgEl('text', {
-        x: x + 4, y: 24, fill: 'var(--mm-muted)', 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.06em',
-      }, String(c).toUpperCase()));
+      const x = colXMap[ci] !== undefined ? colXMap[ci] : colXMap[colIndices[ci]] || 36;
+      svg.appendChild(
+        svgEl(
+          'text',
+          {
+            x: x + 4,
+            y: 24,
+            fill: 'var(--mm-muted)',
+            'font-size': 11,
+            'font-weight': 700,
+            'letter-spacing': '0.06em',
+          },
+          String(c).toUpperCase(),
+        ),
+      );
     });
 
     const nodeById = {};
-    nodes.forEach((n) => { nodeById[n.id] = n; });
-    const orderedIdsByCol = colIndices.map((ci) => (
+    nodes.forEach((n) => {
+      nodeById[n.id] = n;
+    });
+    const orderedIdsByCol = colIndices.map((ci) =>
       nodes
         .filter((n) => (Number(n.col) || 0) === ci && pos[n.id])
         .sort((a, b) => pos[a.id].y - pos[b.id].y)
-        .map((n) => n.id)
-    ));
+        .map((n) => n.id),
+    );
     const nodeColors = buildAtlasColorMap(nodes, orderedIdsByCol);
 
     ribbons.forEach((r) => {
@@ -631,7 +693,9 @@
       const path = svgEl('path', pathAttrs);
       const srcLbl = (nodeById[e.from] && nodeById[e.from].label) || e.from;
       const dstLbl = (nodeById[e.to] && nodeById[e.to].label) || e.to;
-      path.appendChild(svgEl('title', {}, `${srcLbl} → ${dstLbl}${e.label ? ' · ' + e.label : ''}${e.why ? ' — ' + e.why : ''}`));
+      path.appendChild(
+        svgEl('title', {}, `${srcLbl} → ${dstLbl}${e.label ? ' · ' + e.label : ''}${e.why ? ' — ' + e.why : ''}`),
+      );
       svg.appendChild(path);
     });
 
@@ -646,12 +710,20 @@
         'data-atlas-node': n.id,
       });
       g.appendChild(svgEl('title', {}, `${n.code || n.id} · ${n.label || ''}${n.sub ? ' — ' + n.sub : ''}`));
-      g.appendChild(svgEl('rect', {
-        class: 'atlas-box',
-        x: p.x, y: p.y, width: p.w, height: p.h, rx: 4,
-        fill: 'var(--mm-card)', stroke: accent, 'stroke-width': isSpot ? 2.6 : 1.6,
-        'stroke-dasharray': n.kind === 'ongoing' ? '6 3' : '',
-      }));
+      g.appendChild(
+        svgEl('rect', {
+          class: 'atlas-box',
+          x: p.x,
+          y: p.y,
+          width: p.w,
+          height: p.h,
+          rx: 4,
+          fill: 'var(--mm-card)',
+          stroke: accent,
+          'stroke-width': isSpot ? 2.6 : 1.6,
+          'stroke-dasharray': n.kind === 'ongoing' ? '6 3' : '',
+        }),
+      );
       g.appendChild(svgEl('rect', { x: p.x, y: p.y, width: 5, height: p.h, rx: 2, fill: accent }));
 
       const cy = p.y + p.h / 2;
@@ -660,21 +732,44 @@
       const maxLbl = Math.max(18, Math.floor((colW - 28) / 7.6));
       const maxSub = Math.max(20, Math.floor((colW - 28) / 6.7));
       if (p.h >= 54 && n.sub) {
-        g.appendChild(svgEl('text', { x: p.x + 14, y: cy - 11, fill: accent, 'font-size': 10, 'font-weight': 700 },
-          `${trunc(n.code, maxCode)}${gapTag}`));
-        g.appendChild(svgEl('text', { x: p.x + 14, y: cy + 4, fill: 'var(--mm-ink)', 'font-size': 11.8, 'font-weight': 700 },
-          trunc(n.label, maxLbl)));
-        g.appendChild(svgEl('text', { x: p.x + 14, y: cy + 18, fill: 'var(--mm-muted)', 'font-size': 10 },
-          trunc(n.sub, maxSub)));
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: p.x + 14, y: cy - 11, fill: accent, 'font-size': 10, 'font-weight': 700 },
+            `${trunc(n.code, maxCode)}${gapTag}`,
+          ),
+        );
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: p.x + 14, y: cy + 4, fill: 'var(--mm-ink)', 'font-size': 11.8, 'font-weight': 700 },
+            trunc(n.label, maxLbl),
+          ),
+        );
+        g.appendChild(
+          svgEl('text', { x: p.x + 14, y: cy + 18, fill: 'var(--mm-muted)', 'font-size': 10 }, trunc(n.sub, maxSub)),
+        );
       } else if (p.h >= 38) {
-        g.appendChild(svgEl('text', { x: p.x + 14, y: cy - 4, fill: accent, 'font-size': 10, 'font-weight': 700 },
-          `${trunc(n.code, maxCode)}${gapTag}`));
-        g.appendChild(svgEl('text', { x: p.x + 14, y: cy + 11, fill: 'var(--mm-ink)', 'font-size': 11.5, 'font-weight': 700 },
-          trunc(n.label, maxLbl)));
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: p.x + 14, y: cy - 4, fill: accent, 'font-size': 10, 'font-weight': 700 },
+            `${trunc(n.code, maxCode)}${gapTag}`,
+          ),
+        );
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: p.x + 14, y: cy + 11, fill: 'var(--mm-ink)', 'font-size': 11.5, 'font-weight': 700 },
+            trunc(n.label, maxLbl),
+          ),
+        );
       } else {
         const line = svgEl('text', { x: p.x + 12, y: cy + 4, 'font-size': 10.8, 'font-weight': 700 });
         line.appendChild(svgEl('tspan', { fill: accent }, `${trunc(n.code, 9)} `));
-        line.appendChild(svgEl('tspan', { fill: 'var(--mm-ink)' }, `${trunc(n.label, Math.max(12, maxLbl - 8))}${gapTag}`));
+        line.appendChild(
+          svgEl('tspan', { fill: 'var(--mm-ink)' }, `${trunc(n.label, Math.max(12, maxLbl - 8))}${gapTag}`),
+        );
         g.appendChild(line);
       }
       g.onclick = () => onSpot(n.id);
@@ -685,7 +780,19 @@
     return svg;
   }
 
-  function buildSwimlaneSvg({ lensId, lens, derived, nodes, edges, gapNodeIds, isFocusMode, hitNodes, hitEdges, spotId, onSpot }) {
+  function buildSwimlaneSvg({
+    lensId,
+    lens,
+    derived,
+    nodes,
+    edges,
+    gapNodeIds,
+    isFocusMode,
+    hitNodes,
+    hitEdges,
+    spotId,
+    onSpot,
+  }) {
     const svgW = 1120;
     const colX = [28, 412, 796];
     const colW = 296;
@@ -713,7 +820,9 @@
       const bCols = [0, 1, 2].map((ci) => bNodes.filter((n) => n.col === ci));
       bCols[0].sort((a, b) => String(a.code || '').localeCompare(String(b.code || '')));
       const rankIdx = {};
-      bCols[0].forEach((n, i) => { rankIdx[n.id] = i; });
+      bCols[0].forEach((n, i) => {
+        rankIdx[n.id] = i;
+      });
       [1, 2].forEach((ci) => {
         bCols[ci].sort((a, b) => {
           const pa = (parentsMap[a.id] || []).map((pid) => rankIdx[pid]).filter((v) => v != null);
@@ -723,7 +832,9 @@
           if (avgA !== avgB) return avgA - avgB;
           return String(a.code || '').localeCompare(String(b.code || ''));
         });
-        bCols[ci].forEach((n, i) => { rankIdx[n.id] = i; });
+        bCols[ci].forEach((n, i) => {
+          rankIdx[n.id] = i;
+        });
       });
 
       const rowsInBand = Math.max(1, bCols[0].length, bCols[1].length, bCols[2].length);
@@ -735,7 +846,14 @@
         const colH = colList.length * nodeH + Math.max(0, colList.length - 1) * gapY;
         const yOff = Math.max(0, Math.round((innerH - colH) / 2));
         colList.forEach((n, ri) => {
-          pos[n.id] = { x: colX[ci], y: curY + bandPadTop + yOff + ri * (nodeH + gapY), w: colW, h: nodeH, col: ci, band: band.id };
+          pos[n.id] = {
+            x: colX[ci],
+            y: curY + bandPadTop + yOff + ri * (nodeH + gapY),
+            w: colW,
+            h: nodeH,
+            col: ci,
+            band: band.id,
+          };
         });
       });
       curY += bandH + bandGap;
@@ -751,29 +869,57 @@
     });
 
     (lens.columns || []).forEach((c, ci) => {
-      svg.appendChild(svgEl('text', {
-        x: colX[ci] + 4, y: 22, fill: 'var(--mm-muted)', 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.06em',
-      }, String(c).toUpperCase()));
+      svg.appendChild(
+        svgEl(
+          'text',
+          {
+            x: colX[ci] + 4,
+            y: 22,
+            fill: 'var(--mm-muted)',
+            'font-size': 11,
+            'font-weight': 700,
+            'letter-spacing': '0.06em',
+          },
+          String(c).toUpperCase(),
+        ),
+      );
     });
 
     for (const br of bandRects) {
-      svg.appendChild(svgEl('rect', {
-        x: 14, y: br.y, width: svgW - 28, height: br.h, rx: 12,
-        fill: `color-mix(in srgb, ${br.band.accent} 4%, var(--mm-card))`,
-        stroke: `color-mix(in srgb, ${br.band.accent} 28%, var(--mm-border))`,
-        'stroke-width': 1,
-      }));
-      svg.appendChild(svgEl('text', {
-        x: 28, y: br.y + 16, fill: br.band.accent, 'font-size': 10.2, 'font-weight': 700, 'letter-spacing': '0.05em',
-      }, String(br.band.label).toUpperCase()));
+      svg.appendChild(
+        svgEl('rect', {
+          x: 14,
+          y: br.y,
+          width: svgW - 28,
+          height: br.h,
+          rx: 12,
+          fill: `color-mix(in srgb, ${br.band.accent} 4%, var(--mm-card))`,
+          stroke: `color-mix(in srgb, ${br.band.accent} 28%, var(--mm-border))`,
+          'stroke-width': 1,
+        }),
+      );
+      svg.appendChild(
+        svgEl(
+          'text',
+          {
+            x: 28,
+            y: br.y + 16,
+            fill: br.band.accent,
+            'font-size': 10.2,
+            'font-weight': 700,
+            'letter-spacing': '0.05em',
+          },
+          String(br.band.label).toUpperCase(),
+        ),
+      );
     }
 
-    const swimOrderedByCol = [0, 1, 2].map((ci) => (
+    const swimOrderedByCol = [0, 1, 2].map((ci) =>
       nodes
         .filter((n) => (Number(n.col) || 0) === ci && pos[n.id])
         .sort((a, b) => pos[a.id].y - pos[b.id].y)
-        .map((n) => n.id)
-    ));
+        .map((n) => n.id),
+    );
     const nodeColors = buildAtlasColorMap(nodes, swimOrderedByCol);
 
     edges.forEach((e, idx) => {
@@ -788,7 +934,7 @@
       const crossBand = p1.band !== p2.band;
       const isHit = !isFocusMode || hitEdges.has(idx);
       const fromCol = nodeColors[e.from] || toneCol(e.tone);
-      const sw = isFocusMode && isHit ? 2.6 : ((e.explicit || crossBand) ? 2.1 : 1.6);
+      const sw = isFocusMode && isHit ? 2.6 : e.explicit || crossBand ? 2.1 : 1.6;
       const path = svgEl('path', {
         class: `atlas-edge ${isHit ? 'atlas-edge-hit' : 'atlas-edge-dim'}`,
         'data-edge-from': e.from,
@@ -797,8 +943,8 @@
         fill: 'none',
         stroke: fromCol,
         'stroke-width': sw,
-        'stroke-opacity': isHit ? (isFocusMode ? '0.92' : (crossBand ? '0.78' : '0.52')) : '0.06',
-        'stroke-dasharray': (e.explicit || crossBand) ? '6 4' : '',
+        'stroke-opacity': isHit ? (isFocusMode ? '0.92' : crossBand ? '0.78' : '0.52') : '0.06',
+        'stroke-dasharray': e.explicit || crossBand ? '6 4' : '',
       });
       path.appendChild(svgEl('title', {}, `${e.label || ''}${e.why ? ' — ' + e.why : ''}`));
       svg.appendChild(path);
@@ -814,19 +960,38 @@
         class: `atlas-node ${isHit ? (isSpot ? 'atlas-node-hit' : '') : 'atlas-node-dim'}`,
         'data-atlas-node': n.id,
       });
-      g.appendChild(svgEl('rect', {
-        class: 'atlas-box',
-        x: p.x, y: p.y, width: p.w, height: p.h, rx: 9,
-        fill: 'var(--mm-card)', stroke: accent, 'stroke-width': isSpot ? 2.8 : 1.6,
-        'stroke-dasharray': n.kind === 'ongoing' ? '6 3' : '',
-      }));
+      g.appendChild(
+        svgEl('rect', {
+          class: 'atlas-box',
+          x: p.x,
+          y: p.y,
+          width: p.w,
+          height: p.h,
+          rx: 9,
+          fill: 'var(--mm-card)',
+          stroke: accent,
+          'stroke-width': isSpot ? 2.8 : 1.6,
+          'stroke-dasharray': n.kind === 'ongoing' ? '6 3' : '',
+        }),
+      );
       g.appendChild(svgEl('rect', { x: p.x, y: p.y, width: 4, height: p.h, rx: 2, fill: accent }));
-      g.appendChild(svgEl('text', { x: p.x + 12, y: p.y + 16, fill: accent, 'font-size': 9.8, 'font-weight': 700 },
-        `${trunc(n.code, 26)}${gapNodeIds.has(n.id) ? ' · ⚠️ GAP' : ''}`));
-      g.appendChild(svgEl('text', { x: p.x + 12, y: p.y + 32, fill: 'var(--mm-ink)', 'font-size': 11.8, 'font-weight': 700 },
-        trunc(n.label, 35)));
-      g.appendChild(svgEl('text', { x: p.x + 12, y: p.y + 45, fill: 'var(--mm-muted)', 'font-size': 9.8 },
-        trunc(n.sub, 40)));
+      g.appendChild(
+        svgEl(
+          'text',
+          { x: p.x + 12, y: p.y + 16, fill: accent, 'font-size': 9.8, 'font-weight': 700 },
+          `${trunc(n.code, 26)}${gapNodeIds.has(n.id) ? ' · ⚠️ GAP' : ''}`,
+        ),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          { x: p.x + 12, y: p.y + 32, fill: 'var(--mm-ink)', 'font-size': 11.8, 'font-weight': 700 },
+          trunc(n.label, 35),
+        ),
+      );
+      g.appendChild(
+        svgEl('text', { x: p.x + 12, y: p.y + 45, fill: 'var(--mm-muted)', 'font-size': 9.8 }, trunc(n.sub, 40)),
+      );
       g.onclick = () => onSpot(n.id);
       svg.appendChild(g);
     });
@@ -855,7 +1020,9 @@
     const gaps = lens.gaps || [];
     const gapNodeIds = new Set(gaps.map((g) => g.node_id).filter(Boolean));
     const nodeById = {};
-    nodes.forEach((n) => { nodeById[n.id] = n; });
+    nodes.forEach((n) => {
+      nodeById[n.id] = n;
+    });
 
     const spotActive = Boolean(spotId && nodeById[spotId]);
     let hitNodes = new Set();
@@ -886,22 +1053,37 @@
     head.style.marginBottom = '0';
     const hLeft = mk('div');
     hLeft.appendChild(mk('h2', '', `${lens.icon || '🕸'} ${lens.title || lensId}`));
-    hLeft.appendChild(mk('div', 'mm-sub', `${lens.subtitle || ''} Click any box to spotlight its full upstream/downstream chain.`));
+    hLeft.appendChild(
+      mk('div', 'mm-sub', `${lens.subtitle || ''} Click any box to spotlight its full upstream/downstream chain.`),
+    );
     head.appendChild(hLeft);
 
     const ctrls = mk('div', 'mm-icon-group');
-    const bDiag = mk('button', 'mm-icon-btn' + (mode === 'diagram' ? ' active' : ''), lens.kind === 'sankey' ? '🌊 Sankey' : '🕸 Diagram');
+    const bDiag = mk(
+      'button',
+      'mm-icon-btn' + (mode === 'diagram' ? ' active' : ''),
+      lens.kind === 'sankey' ? '🌊 Sankey' : '🕸 Diagram',
+    );
     bDiag.type = 'button';
-    bDiag.onclick = () => { atlasState.mode[lensId] = 'diagram'; onRerender(); };
+    bDiag.onclick = () => {
+      atlasState.mode[lensId] = 'diagram';
+      onRerender();
+    };
     const bMat = mk('button', 'mm-icon-btn' + (mode === 'matrix' ? ' active' : ''), '▦ Matrix');
     bMat.type = 'button';
-    bMat.onclick = () => { atlasState.mode[lensId] = 'matrix'; onRerender(); };
+    bMat.onclick = () => {
+      atlasState.mode[lensId] = 'matrix';
+      onRerender();
+    };
     ctrls.append(bDiag, bMat);
 
     if (mode === 'matrix') {
       const bFlip = mk('button', 'mm-icon-btn' + (atlasState.flip[lensId] ? ' active' : ''), '⇄ Flip Axes');
       bFlip.type = 'button';
-      bFlip.onclick = () => { atlasState.flip[lensId] = !atlasState.flip[lensId]; onRerender(); };
+      bFlip.onclick = () => {
+        atlasState.flip[lensId] = !atlasState.flip[lensId];
+        onRerender();
+      };
       ctrls.appendChild(bFlip);
     }
     if (gaps.length) {
@@ -931,9 +1113,11 @@
         const chip = mk('button', 'atlas-gap-chip');
         chip.type = 'button';
         chip.title = g.detail || g.label || '';
-        chip.appendChild(mk('span', '', g.severity === 'risk' ? '🔴' : (g.severity === 'warn' ? '🟡' : 'ℹ️')));
+        chip.appendChild(mk('span', '', g.severity === 'risk' ? '🔴' : g.severity === 'warn' ? '🟡' : 'ℹ️'));
         chip.appendChild(mk('span', '', g.label || 'Gap'));
-        chip.onclick = () => { if (g.node_id) onSpot(g.node_id); };
+        chip.onclick = () => {
+          if (g.node_id) onSpot(g.node_id);
+        };
         gapBar.appendChild(chip);
       }
       card.appendChild(gapBar);
@@ -944,11 +1128,29 @@
     visWrap.style.overflowX = 'auto';
     const proofRegistry = (derived && derived.proof_registry) || {};
     if (mode === 'matrix') {
-      visWrap.appendChild(buildMatrixEl({ lensId, lens, nodes, edges, isFocusMode, hitNodes, proofRegistry, onSpot, onOpenProof }));
+      visWrap.appendChild(
+        buildMatrixEl({ lensId, lens, nodes, edges, isFocusMode, hitNodes, proofRegistry, onSpot, onOpenProof }),
+      );
     } else if (lens.kind === 'sankey') {
-      visWrap.appendChild(buildSankeySvg({ lensId, lens, nodes, edges, gapNodeIds, isFocusMode, hitNodes, hitEdges, spotId, onSpot }));
+      visWrap.appendChild(
+        buildSankeySvg({ lensId, lens, nodes, edges, gapNodeIds, isFocusMode, hitNodes, hitEdges, spotId, onSpot }),
+      );
     } else {
-      visWrap.appendChild(buildSwimlaneSvg({ lensId, lens, derived, nodes, edges, gapNodeIds, isFocusMode, hitNodes, hitEdges, spotId, onSpot }));
+      visWrap.appendChild(
+        buildSwimlaneSvg({
+          lensId,
+          lens,
+          derived,
+          nodes,
+          edges,
+          gapNodeIds,
+          isFocusMode,
+          hitNodes,
+          hitEdges,
+          spotId,
+          onSpot,
+        }),
+      );
     }
     card.appendChild(visWrap);
 
@@ -975,7 +1177,10 @@
       }
       const clr = mk('button', 'mm-icon-btn', '✕ Clear Spotlight');
       clr.type = 'button';
-      clr.onclick = () => { atlasState.spotlight[lensId] = null; onRerender(); };
+      clr.onclick = () => {
+        atlasState.spotlight[lensId] = null;
+        onRerender();
+      };
       tR.appendChild(clr);
       top.appendChild(tR);
       ins.appendChild(top);
@@ -1013,7 +1218,13 @@
     // Footer
     const foot = mk('div', 'mm-section-head');
     foot.style.marginBottom = '0';
-    foot.appendChild(mk('span', 'mm-sub', `${nodes.length} nodes · ${edges.length} edges${lens.explicit_links_count ? ` (${lens.explicit_links_count} ★ explicit cross-link${lens.explicit_links_count === 1 ? '' : 's'})` : ''} · Hover to preview · Click to lock`));
+    foot.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        `${nodes.length} nodes · ${edges.length} edges${lens.explicit_links_count ? ` (${lens.explicit_links_count} ★ explicit cross-link${lens.explicit_links_count === 1 ? '' : 's'})` : ''} · Hover to preview · Click to lock`,
+      ),
+    );
     foot.appendChild(mk('span', 'mm-sub', '━━ Same Mission · ╌╌ Cross-Mission / ★ Cross-Link'));
     card.appendChild(foot);
     return card;
@@ -1032,19 +1243,23 @@
     }
     const renderInside = () => {
       dlg.textContent = '';
-      dlg.appendChild(renderAtlasWidget({
-        ...opts,
-        isWide: true,
-        onRerender: renderInside,
-        onToggleFullscreen: () => dlg.close(),
-      }));
+      dlg.appendChild(
+        renderAtlasWidget({
+          ...opts,
+          isWide: true,
+          onRerender: renderInside,
+          onToggleFullscreen: () => dlg.close(),
+        }),
+      );
     };
     renderInside();
     if (!dlg.open) dlg.showModal();
   }
 
   function renderConnectionAtlasSection(opts) {
-    const onRerender = () => { if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    const onRerender = () => {
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     return renderAtlasWidget({
       ...opts,
       isWide: false,

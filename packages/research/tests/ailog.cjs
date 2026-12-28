@@ -89,7 +89,7 @@ const fs = require('fs');
     'shown',
     await p.evaluate(() =>
       [...document.querySelectorAll('.ailog li')].map((l) =>
-        l.innerText.replace(/\s+/g, ' ').replace(/, [^,]*\d{4}, [^S]*/, ', (a time) '),
+        l.innerText.replace(/\s+/g, ' ').replace(/, [^S]*(?=Sent )/, ', (a time) '),
       ),
     ),
   );

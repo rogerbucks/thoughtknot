@@ -86,7 +86,9 @@
           <div id="node-layer" class="node-layer"></div>
         </div>
         <div id="publisher-wrap" class="publisher-wrap" hidden></div>
-        <div id="status-strip" class="status-strip" role="status" aria-live="polite">Sign in to connect to your vault.</div>
+        <div id="status-strip" class="status-strip" role="status" aria-live="polite">
+          Sign in to connect to your vault.
+        </div>
       </section>
 
       <aside class="inspector" aria-label="Record inspector">
@@ -94,7 +96,9 @@
           <h2 id="inspector-title">Inspector</h2>
         </div>
         <div id="inspector-body" class="inspector-body">
-          <p class="muted">Select a note or connector on the canvas to inspect its properties, spans, and trust status.</p>
+          <p class="muted">
+            Select a note or connector on the canvas to inspect its properties, spans, and trust status.
+          </p>
         </div>
       </aside>
     </main>
@@ -103,7 +107,9 @@
     <dialog id="auth-dialog" class="host-dialog">
       <form method="dialog" id="auth-form">
         <h3>Sign In to ThoughtKnot Studio</h3>
-        <p class="muted">Enter the host access code printed when Studio started (or set via <code>STUDIO_SESSION_SECRET</code>).</p>
+        <p class="muted">
+          Enter the host access code printed when Studio started (or set via <code>STUDIO_SESSION_SECRET</code>).
+        </p>
         <label>
           Access code
           <input id="auth-secret" type="password" autocomplete="current-password" required />
@@ -119,7 +125,9 @@
     <dialog id="vault-dialog" class="host-dialog">
       <form method="dialog" id="vault-form">
         <h3 id="vault-dialog-title">Unlock Private Vault</h3>
-        <p id="vault-dialog-hint" class="muted">Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.</p>
+        <p id="vault-dialog-hint" class="muted">
+          Enter your passphrase (14+ characters) to unlock Tier 1 AES-256-GCM records in memory.
+        </p>
         <label>
           Passphrase
           <input id="vault-passphrase" type="password" autocomplete="current-password" minlength="14" required />
@@ -136,7 +144,9 @@
     <dialog id="confirm-dialog" class="host-dialog">
       <form method="dialog">
         <h3>Confirm Official Record</h3>
-        <p class="muted">Only a person may mark an item or connector as <strong>official</strong>. Review the queued change:</p>
+        <p class="muted">
+          Only a person may mark an item or connector as <strong>official</strong>. Review the queued change:
+        </p>
         <pre id="confirm-preview" class="code-box"></pre>
         <div class="dialog-actions">
           <button type="button" id="confirm-reject" class="btn-secondary">Cancel Change</button>

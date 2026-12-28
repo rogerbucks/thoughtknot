@@ -462,7 +462,9 @@ describe('the shipped source', () => {
   });
 
   test('no source makes a network request, except the research app’s PDF loader reading its own files', () => {
-    const offenders = sourceFiles().filter((f) => !isNodeHost(f) && !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)));
+    const offenders = sourceFiles().filter(
+      (f) => !isNodeHost(f) && !NETWORK_ALLOWED.includes(f) && findsNetwork(read(f)),
+    );
     assert.deepEqual(offenders, []);
   });
 

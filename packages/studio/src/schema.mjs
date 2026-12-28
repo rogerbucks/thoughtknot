@@ -74,7 +74,18 @@ export const ZONES = Object.freeze({
 });
 
 export const RECORD_LIMIT_BYTES = 900_000;
-const LONG_FIELDS = new Set(['text', 'body', 'detail', 'note', 'definition', 'why', 'summary', 'content', 'md', 'result']);
+const LONG_FIELDS = new Set([
+  'text',
+  'body',
+  'detail',
+  'note',
+  'definition',
+  'why',
+  'summary',
+  'content',
+  'md',
+  'result',
+]);
 const ENTRY_LIMIT = 2000;
 const SAFE_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 const SHA256_RE = /^[a-f0-9]{64}$/;
@@ -214,16 +225,15 @@ export function ensureThreeLayerMeta(record, { zone, nowIso = new Date().toISOSt
   };
   if (existingControl.sha256) control.sha256 = existingControl.sha256;
   if (control.privacy_tier !== tier) {
-    throw new Refusal('privacy', `Record privacy_tier "${control.privacy_tier}" does not match zone "${zone}" (${tier}).`);
+    throw new Refusal(
+      'privacy',
+      `Record privacy_tier "${control.privacy_tier}" does not match zone "${zone}" (${tier}).`,
+    );
   }
 
   const existingClass = isPlainObject(out.classification) ? out.classification : {};
   const goalIds = Array.isArray(existingClass.goal_ids) ? [...new Set(existingClass.goal_ids.map(String))] : [];
-  const rawTopics = Array.isArray(existingClass.topics)
-    ? existingClass.topics
-    : out.topic
-      ? [String(out.topic)]
-      : [];
+  const rawTopics = Array.isArray(existingClass.topics) ? existingClass.topics : out.topic ? [String(out.topic)] : [];
   const topics = [...new Set(rawTopics.map(String))];
   const lifecycle = LIFECYCLE_STATUSES.includes(existingClass.status) ? existingClass.status : 'active';
   const classification = { goal_ids: goalIds, topics, status: lifecycle };
@@ -337,27 +347,18 @@ export function checkRecordSave({
 
   // Monotonic rev check on workspace collections (except provenance).
   if (REV_CHECKED_COLLECTIONS.has(collection) && stored && typeof stored.rev === 'number') {
-    const incomingRev = record.rev;
-    const stripVolatile = (o) => {
-      const copy = { ...o };
-      if (isPlainObject(copy.control)) {
-        const { updated_at: _u, created_at: _c, ...rest } = copy.control;
-        copy.control = rest;
-      }
-      return JSON.stringify(copy);
+    const strip = (o) => {
+      const c = { ...o };
+      if (isPlainObject(c.control)) c.control = { ...c.control, updated_at: undefined, created_at: undefined };
+      return JSON.stringify(c);
     };
-    const sameContent = stripVolatile(stored) === stripVolatile(normalised);
-    if (!sameContent && (typeof incomingRev !== 'number' || incomingRev <= stored.rev)) {
-      throw new Refusal('aborted', `Stale save for ${collection}/${id}: rev ${incomingRev} is not greater than ${stored.rev}.`);
+    if (strip(stored) !== strip(normalised) && (typeof record.rev !== 'number' || record.rev <= stored.rev)) {
+      throw new Refusal('aborted', `Stale save for ${collection}/${id}: rev ${record.rev} <= ${stored.rev}.`);
     }
   }
-
   return normalised;
 }
 
-/**
- * Extracts compact display properties using properties.display_keys (supports dot paths).
- */
 export function pickDisplayProperties(record) {
   const props = isPlainObject(record?.properties) ? record.properties : {};
   const keys = Array.isArray(props.display_keys)
@@ -365,10 +366,9 @@ export function pickDisplayProperties(record) {
     : Object.keys(props).filter((k) => k !== 'display_keys');
   const picked = {};
   for (const keyPath of keys) {
-    const parts = keyPath.split('.');
     let cur = props;
     let found = true;
-    for (const part of parts) {
+    for (const part of keyPath.split('.')) {
       if (!isPlainObject(cur) || !Object.prototype.hasOwnProperty.call(cur, part)) {
         found = false;
         break;

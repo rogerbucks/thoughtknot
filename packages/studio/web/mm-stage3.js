@@ -33,14 +33,22 @@
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '📅 Adaptive Plan Timeline (Baseline vs. Current)'));
-    left.appendChild(mk('span', 'mm-sub', 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit'));
+    left.appendChild(
+      mk('span', 'mm-sub', 'Firmed dates (solid) vs. timeframe ranges (striped) · Click any bar to edit'),
+    );
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
     const zOut = mk('button', 'mm-icon-btn', '− Span');
     const zIn = mk('button', 'mm-icon-btn', '+ Span');
-    zOut.onclick = () => { st3.ganttZoom = Math.max(0.5, st3.ganttZoom - 0.25); if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
-    zIn.onclick = () => { st3.ganttZoom = Math.min(2, st3.ganttZoom + 0.25); if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    zOut.onclick = () => {
+      st3.ganttZoom = Math.max(0.5, st3.ganttZoom - 0.25);
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
+    zIn.onclick = () => {
+      st3.ganttZoom = Math.min(2, st3.ganttZoom + 0.25);
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     ctrls.appendChild(zOut);
     ctrls.appendChild(zIn);
     head.appendChild(ctrls);
@@ -77,16 +85,23 @@
     for (let i = 0; i <= 6; i++) {
       const tMs = minMs + (spanMs * i) / 6;
       const gx = toX(tMs);
-      svg.appendChild(svgEl('line', { x1: gx, y1: 24, x2: gx, y2: h - 6, stroke: 'var(--tk-border)', 'stroke-dasharray': '3 3' }));
+      svg.appendChild(
+        svgEl('line', { x1: gx, y1: 24, x2: gx, y2: h - 6, stroke: 'var(--tk-border)', 'stroke-dasharray': '3 3' }),
+      );
       const dt = new Date(tMs);
-      svg.appendChild(svgEl('text', { x: gx, y: 16, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 10 }))
-        .textContent = dt.toISOString().slice(0, 7);
+      svg.appendChild(
+        svgEl('text', { x: gx, y: 16, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 10 }),
+      ).textContent = dt.toISOString().slice(0, 7);
     }
 
     // TODAY playhead
     const todayX = toX(nowMs);
-    svg.appendChild(svgEl('line', { x1: todayX, y1: 22, x2: todayX, y2: h - 4, stroke: 'var(--tk-risk)', 'stroke-width': 2 }));
-    svg.appendChild(svgEl('text', { x: todayX + 4, y: 34, fill: 'var(--tk-risk)', 'font-size': 10, 'font-weight': 700 })).textContent = '▶ TODAY';
+    svg.appendChild(
+      svgEl('line', { x1: todayX, y1: 22, x2: todayX, y2: h - 4, stroke: 'var(--tk-risk)', 'stroke-width': 2 }),
+    );
+    svg.appendChild(
+      svgEl('text', { x: todayX + 4, y: 34, fill: 'var(--tk-risk)', 'font-size': 10, 'font-weight': 700 }),
+    ).textContent = '▶ TODAY';
 
     schedule.forEach((m, idx) => {
       const y = 40 + idx * rowH;
@@ -100,7 +115,9 @@
       const eMs = parseDateMs(m.end || m.end_date || m.target_date || m.date) || sMs + 21 * 86400e3;
       const x1 = toX(sMs);
       const x2 = Math.max(x1 + 18, toX(eMs));
-      const isSlipped = String(m.status || '').toLowerCase().includes('slip');
+      const isSlipped = String(m.status || '')
+        .toLowerCase()
+        .includes('slip');
       const fill = isSlipped ? 'var(--tk-warn)' : m.firmed ? 'var(--tk-ok)' : 'var(--tk-brand)';
 
       g.appendChild(svgEl('rect', { x: x1, y: y + 4, width: x2 - x1, height: 20, rx: 6, fill, opacity: 0.88 }));
@@ -124,10 +141,17 @@
     head.appendChild(mk('h2', '', '⚡ Master Tasks & Actions'));
 
     const ctrls = mk('div', 'mm-icon-group');
-    for (const [own, lbl] of [['all', 'All Owners'], ['Roger', 'Roger'], ['Sara', 'Sara']]) {
+    for (const [own, lbl] of [
+      ['all', 'All Owners'],
+      ['Roger', 'Roger'],
+      ['Sara', 'Sara'],
+    ]) {
       const b = mk('button', 'mm-icon-btn' + (st3.taskOwner === own ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { st3.taskOwner = own; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      b.onclick = () => {
+        st3.taskOwner = own;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       ctrls.appendChild(b);
     }
     const addBtn = mk('button', 'mm-icon-btn active', '+ Add Action');
@@ -142,8 +166,12 @@
 
     const unified = [
       ...nowItems.map((r) => ({ store: 'now', source: 'Now', rec: r })),
-      ...issues.filter((i) => String(i.status || 'open').toLowerCase() !== 'closed').map((r) => ({ store: 'issues', source: 'Issue', rec: r })),
-      ...goals.filter((g) => String(g.status || '').toLowerCase() === 'blocked').map((r) => ({ store: 'goals', source: 'Blocked Goal', rec: r })),
+      ...issues
+        .filter((i) => String(i.status || 'open').toLowerCase() !== 'closed')
+        .map((r) => ({ store: 'issues', source: 'Issue', rec: r })),
+      ...goals
+        .filter((g) => String(g.status || '').toLowerCase() === 'blocked')
+        .map((r) => ({ store: 'goals', source: 'Blocked Goal', rec: r })),
     ].filter((x) => st3.taskOwner === 'all' || String(x.rec.owner || '').toLowerCase() === st3.taskOwner.toLowerCase());
 
     if (unified.length === 0) {
@@ -159,11 +187,18 @@
     const tbody = document.createElement('tbody');
     for (const item of unified) {
       const tr = document.createElement('tr');
-      const c1 = document.createElement('td'); c1.appendChild(mk('span', 'mm-badge brand', item.source));
-      const c2 = document.createElement('td'); c2.appendChild(mk('strong', '', item.rec.title || item.rec.name || item.rec.id));
-      const c3 = document.createElement('td'); c3.appendChild(mk('span', 'mm-badge', item.rec.owner || 'Unassigned'));
-      const c4 = document.createElement('td'); c4.appendChild(mk('span', 'mm-badge warn', item.rec.status || 'open'));
-      tr.appendChild(c1); tr.appendChild(c2); tr.appendChild(c3); tr.appendChild(c4);
+      const c1 = document.createElement('td');
+      c1.appendChild(mk('span', 'mm-badge brand', item.source));
+      const c2 = document.createElement('td');
+      c2.appendChild(mk('strong', '', item.rec.title || item.rec.name || item.rec.id));
+      const c3 = document.createElement('td');
+      c3.appendChild(mk('span', 'mm-badge', item.rec.owner || 'Unassigned'));
+      const c4 = document.createElement('td');
+      c4.appendChild(mk('span', 'mm-badge warn', item.rec.status || 'open'));
+      tr.appendChild(c1);
+      tr.appendChild(c2);
+      tr.appendChild(c3);
+      tr.appendChild(c4);
       tr.onclick = () => onSelect && onSelect(item.store, item.rec);
       tbody.appendChild(tr);
     }
@@ -196,7 +231,10 @@
   }
 
   function wrapLines(text, maxChars, maxLines = 2) {
-    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    const words = String(text || '')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
     if (!words.length) return ['Untitled'];
     const lines = [];
     let cur = '';
@@ -238,7 +276,7 @@
     const seenUp = new Set([startId]);
     while (qUp.length) {
       const cur = qUp.shift();
-      for (const edge of (adjIn.get(cur) || [])) {
+      for (const edge of adjIn.get(cur) || []) {
         upEdges.add(edge.idx);
         if (!seenUp.has(edge.from)) {
           seenUp.add(edge.from);
@@ -252,7 +290,7 @@
     const seenDn = new Set([startId]);
     while (qDn.length) {
       const cur = qDn.shift();
-      for (const edge of (adjOut.get(cur) || [])) {
+      for (const edge of adjOut.get(cur) || []) {
         downEdges.add(edge.idx);
         if (!seenDn.has(edge.to)) {
           seenDn.add(edge.to);
@@ -265,7 +303,15 @@
   }
 
   /** Widget 3: Layered Dependency Graph SVG (Left-to-right DAG with multi-hop upstream amber / downstream green trace) */
-  function renderDepsGraphCard({ goals = [], outcomes = [], nowItems = [], issues = [], relations = [], derived = null, onSelect }) {
+  function renderDepsGraphCard({
+    goals = [],
+    outcomes = [],
+    nowItems = [],
+    issues = [],
+    relations = [],
+    derived = null,
+    onSelect,
+  }) {
     const card = mk('section', 'mm-card dep-card');
 
     // 1. Build unified node map from outcomes + goals (falling back to derived strategic_outcomes / workstreams),
@@ -274,7 +320,17 @@
     let autoNodeSeq = 0;
     const resolveRecId = (store, rec) => {
       if (!rec || typeof rec !== 'object') return '';
-      const raw = rec.id || rec.itemId || rec.item_id || rec.goal_id || rec.outcome_id || rec.code || rec.slug || rec.title || rec.name || rec.label;
+      const raw =
+        rec.id ||
+        rec.itemId ||
+        rec.item_id ||
+        rec.goal_id ||
+        rec.outcome_id ||
+        rec.code ||
+        rec.slug ||
+        rec.title ||
+        rec.name ||
+        rec.label;
       const clean = normDepId(raw);
       return clean || `${store}-${++autoNodeSeq}`;
     };
@@ -297,22 +353,30 @@
       return id;
     };
 
-    const effectiveOutcomes = (Array.isArray(outcomes) && outcomes.length > 0)
-      ? outcomes
-      : ((derived && Array.isArray(derived.strategic_outcomes)) ? derived.strategic_outcomes : []);
-    const effectiveGoals = (Array.isArray(goals) && goals.length > 0)
-      ? goals
-      : ((derived && Array.isArray(derived.workstreams)) ? derived.workstreams : []);
+    const effectiveOutcomes =
+      Array.isArray(outcomes) && outcomes.length > 0
+        ? outcomes
+        : derived && Array.isArray(derived.strategic_outcomes)
+          ? derived.strategic_outcomes
+          : [];
+    const effectiveGoals =
+      Array.isArray(goals) && goals.length > 0
+        ? goals
+        : derived && Array.isArray(derived.workstreams)
+          ? derived.workstreams
+          : [];
 
     for (const o of effectiveOutcomes) addNode('outcomes', 'Outcome', o, 0);
     for (const g of effectiveGoals) addNode('goals', 'Goal', g, 1);
 
     const extraIndex = new Map();
-    for (const n of (Array.isArray(nowItems) ? nowItems : [])) {
-      if (n && typeof n === 'object') extraIndex.set(resolveRecId('now', n), { store: 'now', kindLabel: 'Action', rec: n, baseCol: 2 });
+    for (const n of Array.isArray(nowItems) ? nowItems : []) {
+      if (n && typeof n === 'object')
+        extraIndex.set(resolveRecId('now', n), { store: 'now', kindLabel: 'Action', rec: n, baseCol: 2 });
     }
-    for (const is of (Array.isArray(issues) ? issues : [])) {
-      if (is && typeof is === 'object') extraIndex.set(resolveRecId('issues', is), { store: 'issues', kindLabel: 'Issue', rec: is, baseCol: 2 });
+    for (const is of Array.isArray(issues) ? issues : []) {
+      if (is && typeof is === 'object')
+        extraIndex.set(resolveRecId('issues', is), { store: 'issues', kindLabel: 'Issue', rec: is, baseCol: 2 });
     }
 
     // Collect edges from explicit relations + record feeds_into / depends_on + derived.lenses.dependencies
@@ -337,19 +401,18 @@
       rawEdges.push({ idx: rawEdges.length, from, to, label: String(label || '').trim() });
     };
 
-    for (const r of (Array.isArray(relations) ? relations : [])) {
+    for (const r of Array.isArray(relations) ? relations : []) {
       if (r) pushEdge(r.from, r.to, r.label || r.kind || '');
     }
     for (const n of Array.from(nodeMap.values())) {
-      const feeds = Array.isArray(n.rec.feeds_into) ? n.rec.feeds_into : (n.rec.feeds_into ? [n.rec.feeds_into] : []);
+      const feeds = Array.isArray(n.rec.feeds_into) ? n.rec.feeds_into : n.rec.feeds_into ? [n.rec.feeds_into] : [];
       for (const target of feeds) pushEdge(n.id, target, 'feeds into');
-      const depsOn = Array.isArray(n.rec.depends_on) ? n.rec.depends_on : (n.rec.depends_on ? [n.rec.depends_on] : []);
+      const depsOn = Array.isArray(n.rec.depends_on) ? n.rec.depends_on : n.rec.depends_on ? [n.rec.depends_on] : [];
       for (const req of depsOn) pushEdge(req, n.id, 'required by');
     }
     // Synthesize derived program dependency links (and materialize dependency nodes when needed)
-    const derivedDeps = (derived && derived.lenses && Array.isArray(derived.lenses.dependencies))
-      ? derived.lenses.dependencies
-      : [];
+    const derivedDeps =
+      derived && derived.lenses && Array.isArray(derived.lenses.dependencies) ? derived.lenses.dependencies : [];
     if (derivedDeps.length) {
       const titleToId = new Map();
       const indexTitle = (n) => {
@@ -375,11 +438,16 @@
       for (const d of derivedDeps) {
         if (!d || typeof d !== 'object') continue;
         const depLabel = String(d.label || d.title || d.id || '').trim();
-        const needs = Array.isArray(d.needs) ? d.needs : (d.needs ? [d.needs] : []);
-        const unlocks = Array.isArray(d.unlocks) ? d.unlocks : (d.unlocks ? [d.unlocks] : []);
+        const needs = Array.isArray(d.needs) ? d.needs : d.needs ? [d.needs] : [];
+        const unlocks = Array.isArray(d.unlocks) ? d.unlocks : d.unlocks ? [d.unlocks] : [];
         let dId = resolveRef(d.id || depLabel);
         if (!dId && depLabel) {
-          dId = addNode('dependencies', 'Dependency', { id: d.id || depLabel, title: depLabel, status: d.status || '', owner: d.owner || '' }, 1);
+          dId = addNode(
+            'dependencies',
+            'Dependency',
+            { id: d.id || depLabel, title: depLabel, status: d.status || '', owner: d.owner || '' },
+            1,
+          );
           if (dId) indexTitle(nodeMap.get(dId));
         }
         if (dId) {
@@ -397,7 +465,10 @@
 
     const allNodes = Array.from(nodeMap.values());
     const connectedIds = new Set();
-    for (const e of rawEdges) { connectedIds.add(e.from); connectedIds.add(e.to); }
+    for (const e of rawEdges) {
+      connectedIds.add(e.from);
+      connectedIds.add(e.to);
+    }
     const blockedCount = allNodes.filter((n) => n.tone === 'risk').length;
 
     // Header + Controls
@@ -407,13 +478,21 @@
     titleRow.appendChild(mk('h2', '', '🔗 Dependency Graph'));
     titleRow.appendChild(mk('span', 'mm-badge', `${allNodes.length} nodes · ${rawEdges.length} links`));
     headLeft.appendChild(titleRow);
-    headLeft.appendChild(mk('span', 'mm-sub', 'Click a node to trace multi-hop upstream prerequisites (amber) and downstream unlocks (green). Double-click to edit.'));
+    headLeft.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        'Click a node to trace multi-hop upstream prerequisites (amber) and downstream unlocks (green). Double-click to edit.',
+      ),
+    );
     head.appendChild(headLeft);
 
     const ctrls = mk('div', 'mm-icon-group dep-controls');
     const filters = [
       ['all', `All (${allNodes.length})`],
-      ...(connectedIds.size > 0 && connectedIds.size < allNodes.length ? [['connected', `Linked (${connectedIds.size})`]] : []),
+      ...(connectedIds.size > 0 && connectedIds.size < allNodes.length
+        ? [['connected', `Linked (${connectedIds.size})`]]
+        : []),
       ...(blockedCount > 0 ? [['blocked', `At Risk (${blockedCount})`]] : []),
     ];
     if (st3.depFilter === 'connected' && connectedIds.size === 0) st3.depFilter = 'all';
@@ -421,13 +500,19 @@
     for (const [fId, fLbl] of filters) {
       const btn = mk('button', 'mm-icon-btn' + (st3.depFilter === fId ? ' active' : ''), fLbl);
       btn.type = 'button';
-      btn.onclick = () => { st3.depFilter = fId; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      btn.onclick = () => {
+        st3.depFilter = fId;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       ctrls.appendChild(btn);
     }
     if (st3.selectedDepId && nodeMap.has(st3.selectedDepId)) {
       const clr = mk('button', 'mm-icon-btn', '✕ Clear Trace');
       clr.type = 'button';
-      clr.onclick = () => { st3.selectedDepId = null; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      clr.onclick = () => {
+        st3.selectedDepId = null;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       ctrls.appendChild(clr);
     }
     head.appendChild(ctrls);
@@ -483,7 +568,10 @@
     // Build adjacency maps for visible subgraph
     const adjOut = new Map();
     const adjIn = new Map();
-    for (const n of visibleNodes) { adjOut.set(n.id, []); adjIn.set(n.id, []); }
+    for (const n of visibleNodes) {
+      adjOut.set(n.id, []);
+      adjIn.set(n.id, []);
+    }
     for (const e of edges) {
       adjOut.get(e.from).push(e);
       adjIn.get(e.to).push(e);
@@ -523,9 +611,9 @@
     // Sort each column: connected nodes first (by degree desc), then isolated alphabetically
     columns.forEach((col) => {
       col.sort((a, b) => {
-        const aDeg = (adjIn.get(a.id).length + adjOut.get(a.id).length);
-        const bDeg = (adjIn.get(b.id).length + adjOut.get(b.id).length);
-        if ((aDeg > 0) !== (bDeg > 0)) return aDeg > 0 ? -1 : 1;
+        const aDeg = adjIn.get(a.id).length + adjOut.get(a.id).length;
+        const bDeg = adjIn.get(b.id).length + adjOut.get(b.id).length;
+        if (aDeg > 0 !== bDeg > 0) return aDeg > 0 ? -1 : 1;
         if (bDeg !== aDeg) return bDeg - aDeg;
         return a.title.localeCompare(b.title);
       });
@@ -546,7 +634,7 @@
             if (!ins.length) return rowIdx.get(n.id);
             return ins.reduce((s, e) => s + (rowIdx.get(e.from) ?? 0), 0) / ins.length;
           };
-          return (avg(a) - avg(b)) || a.title.localeCompare(b.title);
+          return avg(a) - avg(b) || a.title.localeCompare(b.title);
         });
         syncRowIdx();
       }
@@ -560,7 +648,7 @@
             if (!outs.length) return rowIdx.get(n.id);
             return outs.reduce((s, e) => s + (rowIdx.get(e.to) ?? 0), 0) / outs.length;
           };
-          return (avg(a) - avg(b)) || a.title.localeCompare(b.title);
+          return avg(a) - avg(b) || a.title.localeCompare(b.title);
         });
         syncRowIdx();
       }
@@ -625,7 +713,7 @@
     const nodeCatColor = (id) => DEP_PALETTE[nodeColorIdx.get(id) ?? 0];
 
     // Active selection trace
-    const selId = (st3.selectedDepId && visibleIds.has(st3.selectedDepId)) ? st3.selectedDepId : null;
+    const selId = st3.selectedDepId && visibleIds.has(st3.selectedDepId) ? st3.selectedDepId : null;
     const trace = traceDepChain(selId, adjOut, adjIn);
     const hasSel = Boolean(selId);
 
@@ -664,15 +752,17 @@
     const bgLayer = svgEl('g', { class: 'dep-cols' });
     columns.forEach((col, ci) => {
       const x = Math.round(startX + ci * (cardW + effColGap));
-      bgLayer.appendChild(svgEl('rect', {
-        x: x - 8,
-        y: 4,
-        width: cardW + 16,
-        height: svgH - 12,
-        rx: 12,
-        fill: 'var(--tk-well)',
-        opacity: 0.45,
-      }));
+      bgLayer.appendChild(
+        svgEl('rect', {
+          x: x - 8,
+          y: 4,
+          width: cardW + 16,
+          height: svgH - 12,
+          rx: 12,
+          fill: 'var(--tk-well)',
+          opacity: 0.45,
+        }),
+      );
       const hdr = svgEl('text', {
         x: x + 4,
         y: 24,
@@ -704,7 +794,7 @@
       outPortIdx.set(e.from, oIdx + 1);
       inPortIdx.set(e.to, iIdx + 1);
 
-      const fanSpread = (idx, total) => (total <= 1 ? 0 : ((idx / (total - 1)) - 0.5) * Math.min(26, (total - 1) * 8));
+      const fanSpread = (idx, total) => (total <= 1 ? 0 : (idx / (total - 1) - 0.5) * Math.min(26, (total - 1) * 8));
       const y1 = fp.y + fp.h / 2 + fanSpread(oIdx, outTotal);
       const y2 = tp.y + tp.h / 2 + fanSpread(iIdx, inTotal);
 
@@ -741,7 +831,9 @@
         isHit ? 'dep-edge-hit' : '',
         isUp ? 'is-up' : '',
         isDn ? 'is-dn' : '',
-      ].filter(Boolean).join(' ');
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       const path = svgEl('path', {
         class: pathCls,
@@ -784,7 +876,9 @@
         isSel ? 'is-sel' : '',
         isUp ? 'is-up' : '',
         isDn ? 'is-dn' : '',
-      ].filter(Boolean).join(' ');
+      ]
+        .filter(Boolean)
+        .join(' ');
 
       const g = svgEl('g', {
         class: nodeCls,
@@ -796,52 +890,60 @@
 
       const catCol = nodeCatColor(n.id);
       const borderStroke = isSel ? 'var(--tk-brand)' : catCol;
-      const borderWidth = isSel ? 2.6 : (isUp || isDn) ? 2.2 : 1.4;
+      const borderWidth = isSel ? 2.6 : isUp || isDn ? 2.2 : 1.4;
       const accentColor = catCol;
 
       // Card body
-      g.appendChild(svgEl('rect', {
-        class: 'dep-box',
-        x: p.x,
-        y: p.y,
-        width: p.w,
-        height: p.h,
-        rx: 10,
-        fill: 'var(--tk-card)',
-        stroke: borderStroke,
-        'stroke-width': borderWidth,
-      }));
+      g.appendChild(
+        svgEl('rect', {
+          class: 'dep-box',
+          x: p.x,
+          y: p.y,
+          width: p.w,
+          height: p.h,
+          rx: 10,
+          fill: 'var(--tk-card)',
+          stroke: borderStroke,
+          'stroke-width': borderWidth,
+        }),
+      );
 
       // Left status/trace accent bar
-      g.appendChild(svgEl('rect', {
-        x: p.x + 1,
-        y: p.y + 8,
-        width: 4,
-        height: p.h - 16,
-        rx: 2,
-        fill: accentColor,
-      }));
+      g.appendChild(
+        svgEl('rect', {
+          x: p.x + 1,
+          y: p.y + 8,
+          width: 4,
+          height: p.h - 16,
+          rx: 2,
+          fill: accentColor,
+        }),
+      );
 
       // Connection port dots (subtle visual anchor points where Bezier curves attach)
       if (inCount > 0) {
-        g.appendChild(svgEl('circle', {
-          cx: p.x,
-          cy: p.y + p.h / 2,
-          r: 3.2,
-          fill: isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : isSel ? 'var(--tk-brand)' : 'var(--tk-border)',
-          stroke: 'var(--tk-card)',
-          'stroke-width': 1.2,
-        }));
+        g.appendChild(
+          svgEl('circle', {
+            cx: p.x,
+            cy: p.y + p.h / 2,
+            r: 3.2,
+            fill: isUp ? 'var(--tk-warn)' : isDn ? 'var(--tk-ok)' : isSel ? 'var(--tk-brand)' : 'var(--tk-border)',
+            stroke: 'var(--tk-card)',
+            'stroke-width': 1.2,
+          }),
+        );
       }
       if (outCount > 0) {
-        g.appendChild(svgEl('circle', {
-          cx: p.x + p.w,
-          cy: p.y + p.h / 2,
-          r: 3.2,
-          fill: catCol,
-          stroke: 'var(--tk-card)',
-          'stroke-width': 1.2,
-        }));
+        g.appendChild(
+          svgEl('circle', {
+            cx: p.x + p.w,
+            cy: p.y + p.h / 2,
+            r: 3.2,
+            fill: catCol,
+            stroke: 'var(--tk-card)',
+            'stroke-width': 1.2,
+          }),
+        );
       }
 
       // Top metadata row: kind + status (left), degree pill (right)
@@ -902,10 +1004,22 @@
         const hTrace = traceDepChain(n.id, adjOut, adjIn);
         svg.classList.add('dep-hover-active');
         g.classList.add('dep-hover-hit');
-        hTrace.upstream.forEach((id) => { const el = nodeEls.get(id); if (el) el.classList.add('dep-hover-hit', 'dep-hover-up'); });
-        hTrace.downstream.forEach((id) => { const el = nodeEls.get(id); if (el) el.classList.add('dep-hover-hit', 'dep-hover-dn'); });
-        hTrace.upEdges.forEach((idx) => { const el = edgeEls.get(idx); if (el) el.classList.add('dep-hover-hit', 'dep-hover-up'); });
-        hTrace.downEdges.forEach((idx) => { const el = edgeEls.get(idx); if (el) el.classList.add('dep-hover-hit', 'dep-hover-dn'); });
+        hTrace.upstream.forEach((id) => {
+          const el = nodeEls.get(id);
+          if (el) el.classList.add('dep-hover-hit', 'dep-hover-up');
+        });
+        hTrace.downstream.forEach((id) => {
+          const el = nodeEls.get(id);
+          if (el) el.classList.add('dep-hover-hit', 'dep-hover-dn');
+        });
+        hTrace.upEdges.forEach((idx) => {
+          const el = edgeEls.get(idx);
+          if (el) el.classList.add('dep-hover-hit', 'dep-hover-up');
+        });
+        hTrace.downEdges.forEach((idx) => {
+          const el = edgeEls.get(idx);
+          if (el) el.classList.add('dep-hover-hit', 'dep-hover-dn');
+        });
       };
       g.onmouseleave = () => {
         if (hasSel) return;
@@ -941,7 +1055,13 @@
     card.appendChild(wrap);
 
     if (edges.length === 0) {
-      card.appendChild(mk('p', 'mm-sub dep-empty-hint', 'No dependency links connect these nodes yet. Add relations between outcomes and goals to trace upstream/downstream impact.'));
+      card.appendChild(
+        mk(
+          'p',
+          'mm-sub dep-empty-hint',
+          'No dependency links connect these nodes yet. Add relations between outcomes and goals to trace upstream/downstream impact.',
+        ),
+      );
     }
 
     // 5. Selection Trace Inspector Bar (only when a node is selected)
@@ -953,7 +1073,8 @@
       const topLeft = mk('div', 'dep-insp-title');
       topLeft.appendChild(mk('span', 'mm-badge brand', selNode.kindLabel));
       topLeft.appendChild(mk('strong', '', selNode.title));
-      if (selNode.status) topLeft.appendChild(mk('span', `mm-badge ${selNode.tone === 'brand' ? '' : selNode.tone}`, selNode.status));
+      if (selNode.status)
+        topLeft.appendChild(mk('span', `mm-badge ${selNode.tone === 'brand' ? '' : selNode.tone}`, selNode.status));
       if (selNode.owner) topLeft.appendChild(mk('span', 'mm-sub', `Owner: ${selNode.owner}`));
       top.appendChild(topLeft);
 
@@ -966,7 +1087,10 @@
       }
       const closeBtn = mk('button', 'mm-icon-btn', '✕ Clear');
       closeBtn.type = 'button';
-      closeBtn.onclick = () => { st3.selectedDepId = null; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      closeBtn.onclick = () => {
+        st3.selectedDepId = null;
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       topBtns.appendChild(closeBtn);
       top.appendChild(topBtns);
       insp.appendChild(top);

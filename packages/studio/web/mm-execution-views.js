@@ -8,10 +8,31 @@
   const DAY_MS = 86_400_000;
 
   const QUADRANTS = [
-    { id: 'quick_wins', label: 'Quick Wins', sub: 'High Impact · Low Effort', impact: 'high', effort: 'low', tone: 'ok' },
-    { id: 'major_bets', label: 'Major Bets', sub: 'High Impact · High Effort', impact: 'high', effort: 'high', tone: 'brand' },
+    {
+      id: 'quick_wins',
+      label: 'Quick Wins',
+      sub: 'High Impact · Low Effort',
+      impact: 'high',
+      effort: 'low',
+      tone: 'ok',
+    },
+    {
+      id: 'major_bets',
+      label: 'Major Bets',
+      sub: 'High Impact · High Effort',
+      impact: 'high',
+      effort: 'high',
+      tone: 'brand',
+    },
     { id: 'fill_ins', label: 'Fill-Ins', sub: 'Low Impact · Low Effort', impact: 'low', effort: 'low', tone: 'warn' },
-    { id: 'reconsider', label: 'Reconsider', sub: 'Low Impact · High Effort', impact: 'low', effort: 'high', tone: 'risk' },
+    {
+      id: 'reconsider',
+      label: 'Reconsider',
+      sub: 'Low Impact · High Effort',
+      impact: 'low',
+      effort: 'high',
+      tone: 'risk',
+    },
   ];
 
   const LANE_KEYS = [
@@ -60,15 +81,23 @@
       .toLowerCase()
       .replace(/[\s-]+/g, '_');
     if (['done', 'complete', 'completed', 'closed', 'resolved', 'archived', 'shipped'].includes(raw)) return 'done';
-    if (['blocked', 'waiting', 'paused', 'slipped', 'at_risk', 'gated', 'on_hold', 'stalled'].includes(raw)) return 'blocked';
-    if (['in_progress', 'active', 'doing', 'working', 'mitigating', 'watching', 'underway', 'on_track'].includes(raw)) return 'in_progress';
+    if (['blocked', 'waiting', 'paused', 'slipped', 'at_risk', 'gated', 'on_hold', 'stalled'].includes(raw))
+      return 'blocked';
+    if (['in_progress', 'active', 'doing', 'working', 'mitigating', 'watching', 'underway', 'on_track'].includes(raw))
+      return 'in_progress';
     if (['planned', 'seed', 'backlog', 'queued', 'not_started', 'draft', 'idea'].includes(raw)) return 'backlog';
     return 'ready';
   }
 
   /* ── 1. 14-Day Focus Agenda Strip ──────────────────────────────────────── */
 
-  function collectFocusAgenda({ schedule = [], recurringItems = [], contracts = [], nowItems = [], nowMs = Date.now() }) {
+  function collectFocusAgenda({
+    schedule = [],
+    recurringItems = [],
+    contracts = [],
+    nowItems = [],
+    nowMs = Date.now(),
+  }) {
     const startOfToday = Math.floor(nowMs / DAY_MS) * DAY_MS;
     const buckets = { overdue: [], week1: [], week2: [], recurring: [] };
 
@@ -128,14 +157,27 @@
     return buckets;
   }
 
-  function renderFocusAgendaCard({ schedule = [], recurringItems = [], contracts = [], nowItems = [], onSelect, nowMs }) {
+  function renderFocusAgendaCard({
+    schedule = [],
+    recurringItems = [],
+    contracts = [],
+    nowItems = [],
+    onSelect,
+    nowMs,
+  }) {
     const card = mk('section', 'mm-card');
     const buckets = collectFocusAgenda({ schedule, recurringItems, contracts, nowItems, nowMs });
 
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '🗓️ 14-Day Focus Agenda'));
-    left.appendChild(mk('span', 'mm-sub', 'Immediate deadlines, contract renewals, and recurring cadences · Click any item to inspect'));
+    left.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        'Immediate deadlines, contract renewals, and recurring cadences · Click any item to inspect',
+      ),
+    );
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
@@ -183,13 +225,14 @@
           btn.onclick = () => onSelect && onSelect(item.store, item.rec);
           const top = mk('div', 'ex-agenda-item-top');
           top.appendChild(mk('span', 'mm-badge brand', item.source));
-          const when = item.diffDays < 0
-            ? Math.abs(item.diffDays) + 'd late'
-            : item.diffDays === 0
-              ? 'Today'
-              : item.diffDays <= 14
-                ? 'in ' + item.diffDays + 'd'
-                : item.dateStr;
+          const when =
+            item.diffDays < 0
+              ? Math.abs(item.diffDays) + 'd late'
+              : item.diffDays === 0
+                ? 'Today'
+                : item.diffDays <= 14
+                  ? 'in ' + item.diffDays + 'd'
+                  : item.dateStr;
           top.appendChild(mk('span', 'ex-agenda-date', when));
           btn.appendChild(top);
           btn.appendChild(mk('div', 'ex-agenda-title', item.title));
@@ -253,7 +296,13 @@
       r.overloaded = r.counts.in_progress > 4 || r.counts.blocked >= 2;
       return r;
     });
-    rows.sort((a, b) => (b.overloaded - a.overloaded) || (b.counts.in_progress - a.counts.in_progress) || (b.totalOpen - a.totalOpen) || a.owner.localeCompare(b.owner));
+    rows.sort(
+      (a, b) =>
+        b.overloaded - a.overloaded ||
+        b.counts.in_progress - a.counts.in_progress ||
+        b.totalOpen - a.totalOpen ||
+        a.owner.localeCompare(b.owner),
+    );
     return rows;
   }
 
@@ -264,10 +313,18 @@
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '🔥 Owner Workload & Capacity Heatmap'));
-    left.appendChild(mk('span', 'mm-sub', 'Active load across Backlog → Done · Flags overload at >4 In Progress or ≥2 Blocked'));
+    left.appendChild(
+      mk('span', 'mm-sub', 'Active load across Backlog → Done · Flags overload at >4 In Progress or ≥2 Blocked'),
+    );
     head.appendChild(left);
     const overloadedCount = rows.filter((r) => r.overloaded).length;
-    head.appendChild(mk('span', 'mm-badge ' + (overloadedCount > 0 ? 'risk' : 'ok'), overloadedCount > 0 ? overloadedCount + ' overloaded' : 'Capacity balanced'));
+    head.appendChild(
+      mk(
+        'span',
+        'mm-badge ' + (overloadedCount > 0 ? 'risk' : 'ok'),
+        overloadedCount > 0 ? overloadedCount + ' overloaded' : 'Capacity balanced',
+      ),
+    );
     card.appendChild(head);
 
     if (rows.length === 0) {
@@ -305,7 +362,13 @@
       tr.appendChild(tdOpen);
 
       const tdState = document.createElement('td');
-      tdState.appendChild(mk('span', 'mm-badge ' + (row.overloaded ? 'risk' : row.counts.in_progress > 0 ? 'ok' : ''), row.overloaded ? 'Overloaded' : row.counts.in_progress > 0 ? 'Active' : 'Idle'));
+      tdState.appendChild(
+        mk(
+          'span',
+          'mm-badge ' + (row.overloaded ? 'risk' : row.counts.in_progress > 0 ? 'ok' : ''),
+          row.overloaded ? 'Overloaded' : row.counts.in_progress > 0 ? 'Active' : 'Idle',
+        ),
+      );
       tr.appendChild(tdState);
 
       if (row.sampleRec && onSelect) {
@@ -321,8 +384,12 @@
   /* ── 3. Priority Matrix (Impact × Effort 2×2) ──────────────────────────── */
 
   function classifyPriorityQuadrant(rec) {
-    const imp = String((rec && (rec.impact || rec.value || rec.priority)) || '').trim().toLowerCase();
-    const eff = String((rec && (rec.effort || rec.complexity || rec.size)) || '').trim().toLowerCase();
+    const imp = String((rec && (rec.impact || rec.value || rec.priority)) || '')
+      .trim()
+      .toLowerCase();
+    const eff = String((rec && (rec.effort || rec.complexity || rec.size)) || '')
+      .trim()
+      .toLowerCase();
     const highImpact = ['high', 'critical', 'p0', 'p1', 'major', '3', '4', '5'].includes(imp);
     const lowImpact = ['low', 'minor', 'p3', 'p4', '1'].includes(imp);
     const highEffort = ['high', 'large', 'xl', 'l', 'heavy', 'hard', 'complex', '3', '4', '5'].includes(eff);
@@ -353,7 +420,12 @@
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
-    for (const [k, lbl] of [['all', 'All Open (' + all.length + ')'], ['goals', '🎯 Goals'], ['now', '⚡ Now'], ['issues', '🔥 Issues']]) {
+    for (const [k, lbl] of [
+      ['all', 'All Open (' + all.length + ')'],
+      ['goals', '🎯 Goals'],
+      ['now', '⚡ Now'],
+      ['issues', '🔥 Issues'],
+    ]) {
       const b = mk('button', 'mm-icon-btn' + (exState.matrixStore === k ? ' active' : ''), lbl);
       b.type = 'button';
       b.onclick = () => {
@@ -425,7 +497,14 @@
             const qBtns = mk('div', 'kb-card-movers');
             for (const target of QUADRANTS) {
               if (target.id === q.id) continue;
-              const shortLbl = target.id === 'quick_wins' ? 'QW' : target.id === 'major_bets' ? 'MB' : target.id === 'fill_ins' ? 'FI' : 'RD';
+              const shortLbl =
+                target.id === 'quick_wins'
+                  ? 'QW'
+                  : target.id === 'major_bets'
+                    ? 'MB'
+                    : target.id === 'fill_ins'
+                      ? 'FI'
+                      : 'RD';
               const b = mk('button', 'kb-move-btn', shortLbl);
               b.type = 'button';
               b.title = 'Move to ' + target.label;
@@ -488,23 +567,29 @@
     const points = [];
     for (let i = 0; i <= steps; i++) {
       const frac = i / steps;
-      const ideal = Math.round((total * (1 - frac)) * 10) / 10;
-      const actual = i === 0
-        ? total
-        : i === steps
-          ? remaining
-          : Math.round((total - completed * Math.pow(frac, 0.85)) * 10) / 10;
+      const ideal = Math.round(total * (1 - frac) * 10) / 10;
+      const actual =
+        i === 0 ? total : i === steps ? remaining : Math.round((total - completed * Math.pow(frac, 0.85)) * 10) / 10;
       points.push({ step: i, label: i === 0 ? 'Start' : i === steps ? 'Now' : 'P' + i, ideal, actual });
     }
     return { total, completed, remaining, points };
   }
 
-  function renderExecutionPulseCard({ nowItems = [], goals = [], issues = [], outcomes = [], schedule = [], journal = [] }) {
+  function renderExecutionPulseCard({
+    nowItems = [],
+    goals = [],
+    issues = [],
+    outcomes = [],
+    schedule = [],
+    journal = [],
+  }) {
     const card = mk('section', 'mm-card');
     const head = mk('div', 'mm-section-head');
     const left = mk('div');
     left.appendChild(mk('h2', '', '📈 Execution Pulse (Flow & Milestone Burndown)'));
-    left.appendChild(mk('span', 'mm-sub', 'Kanban cumulative distribution, recent activity throughput, and milestone burndown'));
+    left.appendChild(
+      mk('span', 'mm-sub', 'Kanban cumulative distribution, recent activity throughput, and milestone burndown'),
+    );
     head.appendChild(left);
     card.appendChild(head);
 
@@ -517,11 +602,23 @@
     const flowPanel = mk('div', 'ex-pulse-panel');
     const fHead = mk('div', 'ex-pulse-head');
     fHead.appendChild(mk('strong', '', 'Kanban Flow & Throughput'));
-    fHead.appendChild(mk('span', 'mm-badge ' + (flow.blockedPct >= 20 ? 'risk' : 'ok'), flow.donePct + '% done · ' + flow.blockedPct + '% blocked'));
+    fHead.appendChild(
+      mk(
+        'span',
+        'mm-badge ' + (flow.blockedPct >= 20 ? 'risk' : 'ok'),
+        flow.donePct + '% done · ' + flow.blockedPct + '% blocked',
+      ),
+    );
     flowPanel.appendChild(fHead);
 
     const bar = mk('div', 'ex-flow-bar');
-    const toneByLane = { backlog: 'var(--tk-muted)', ready: 'var(--tk-brand)', in_progress: 'var(--tk-warn)', blocked: 'var(--tk-risk)', done: 'var(--tk-ok)' };
+    const toneByLane = {
+      backlog: 'var(--tk-muted)',
+      ready: 'var(--tk-brand)',
+      in_progress: 'var(--tk-warn)',
+      blocked: 'var(--tk-risk)',
+      done: 'var(--tk-ok)',
+    };
     for (const [laneKey, laneLbl] of LANE_KEYS) {
       const cnt = flow.counts[laneKey];
       if (cnt <= 0 || flow.total <= 0) continue;
@@ -549,13 +646,28 @@
       const y = 62 - (v / maxBin) * 48;
       return Math.round(x) + ',' + Math.round(y);
     });
-    spSvg.appendChild(svgEl('polyline', { points: spPts.join(' '), fill: 'none', stroke: 'var(--tk-brand)', 'stroke-width': 2.4, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    spSvg.appendChild(
+      svgEl('polyline', {
+        points: spPts.join(' '),
+        fill: 'none',
+        stroke: 'var(--tk-brand)',
+        'stroke-width': 2.4,
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round',
+      }),
+    );
     flow.sparkBins.forEach((v, i) => {
       const x = Math.round(14 + (i * 292) / 6);
       const y = Math.round(62 - (v / maxBin) * 48);
       spSvg.appendChild(svgEl('circle', { cx: x, cy: y, r: 3.5, fill: 'var(--tk-brand)' }));
     });
-    spSvg.appendChild(svgEl('text', { x: 14, y: 74, fill: 'var(--tk-muted)', 'font-size': 9.5 }, 'Recent activity trend (oldest → newest)'));
+    spSvg.appendChild(
+      svgEl(
+        'text',
+        { x: 14, y: 74, fill: 'var(--tk-muted)', 'font-size': 9.5 },
+        'Recent activity trend (oldest → newest)',
+      ),
+    );
     flowPanel.appendChild(spSvg);
     twin.appendChild(flowPanel);
 
@@ -581,20 +693,56 @@
       const toX = (i) => Math.round(padL + (i / (burn.points.length - 1)) * plotW);
       const toY = (v) => Math.round(padT + plotH - (v / Math.max(1, burn.total)) * plotH);
 
-      bSvg.appendChild(svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: 'var(--tk-border)' }));
+      bSvg.appendChild(
+        svgEl('line', { x1: padL, y1: padT + plotH, x2: padL + plotW, y2: padT + plotH, stroke: 'var(--tk-border)' }),
+      );
       bSvg.appendChild(svgEl('line', { x1: padL, y1: padT, x2: padL, y2: padT + plotH, stroke: 'var(--tk-border)' }));
 
       const idealPts = burn.points.map((p, i) => toX(i) + ',' + toY(p.ideal)).join(' ');
       const actualPts = burn.points.map((p, i) => toX(i) + ',' + toY(p.actual)).join(' ');
-      bSvg.appendChild(svgEl('polyline', { points: idealPts, fill: 'none', stroke: 'var(--tk-muted)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4' }));
-      bSvg.appendChild(svgEl('polyline', { points: actualPts, fill: 'none', stroke: 'var(--tk-ok)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }));
+      bSvg.appendChild(
+        svgEl('polyline', {
+          points: idealPts,
+          fill: 'none',
+          stroke: 'var(--tk-muted)',
+          'stroke-width': 1.5,
+          'stroke-dasharray': '4 4',
+        }),
+      );
+      bSvg.appendChild(
+        svgEl('polyline', {
+          points: actualPts,
+          fill: 'none',
+          stroke: 'var(--tk-ok)',
+          'stroke-width': 2.5,
+          'stroke-linecap': 'round',
+        }),
+      );
 
       burn.points.forEach((p, i) => {
         bSvg.appendChild(svgEl('circle', { cx: toX(i), cy: toY(p.actual), r: 3.2, fill: 'var(--tk-ok)' }));
-        bSvg.appendChild(svgEl('text', { x: toX(i), y: 124, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 9.5 }, p.label));
+        bSvg.appendChild(
+          svgEl(
+            'text',
+            { x: toX(i), y: 124, 'text-anchor': 'middle', fill: 'var(--tk-muted)', 'font-size': 9.5 },
+            p.label,
+          ),
+        );
       });
-      bSvg.appendChild(svgEl('text', { x: padL - 6, y: padT + 4, 'text-anchor': 'end', fill: 'var(--tk-muted)', 'font-size': 9.5 }, String(burn.total)));
-      bSvg.appendChild(svgEl('text', { x: padL - 6, y: padT + plotH, 'text-anchor': 'end', fill: 'var(--tk-muted)', 'font-size': 9.5 }, '0'));
+      bSvg.appendChild(
+        svgEl(
+          'text',
+          { x: padL - 6, y: padT + 4, 'text-anchor': 'end', fill: 'var(--tk-muted)', 'font-size': 9.5 },
+          String(burn.total),
+        ),
+      );
+      bSvg.appendChild(
+        svgEl(
+          'text',
+          { x: padL - 6, y: padT + plotH, 'text-anchor': 'end', fill: 'var(--tk-muted)', 'font-size': 9.5 },
+          '0',
+        ),
+      );
       burnPanel.appendChild(bSvg);
     }
 

@@ -50,7 +50,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     try {
       msg = JSON.parse(trimmed);
     } catch (err) {
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } }) + '\n');
+      process.stdout.write(
+        JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32700, message: err.message } }) + '\n',
+      );
       return;
     }
     try {
@@ -58,7 +60,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (resp) process.stdout.write(JSON.stringify(resp) + '\n');
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message } }) + '\n');
+      process.stdout.write(
+        JSON.stringify({ jsonrpc: '2.0', id: msg?.id ?? null, error: { code: -32603, message } }) + '\n',
+      );
     }
   });
 }

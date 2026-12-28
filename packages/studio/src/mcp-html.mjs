@@ -79,9 +79,7 @@ export function buildMcpAppHtml({ mcpBridgeJs = '', webDir = null } = {}) {
     html = html.replace(token, () => escapeHtmlScript(readOpt(path.join(baseWeb, file))));
   }
   const appJs = escapeHtmlScript(readOpt(path.join(baseWeb, 'mcp-app.js')) || readOpt(MCP_APP_JS_PATH));
-  return html
-    .replace('{{APP_JS}}', () => appJs)
-    .replace('{{BRIDGE_JS}}', () => escapeHtmlScript(mcpBridgeJs));
+  return html.replace('{{APP_JS}}', () => appJs).replace('{{BRIDGE_JS}}', () => escapeHtmlScript(mcpBridgeJs));
 }
 
 export function expandHome(filePath, homeDir = os.homedir()) {
@@ -107,8 +105,10 @@ export function loadUserStudioConfig(
           ? expandHome(parsed.mcpBridgeJsPath, homeDir)
           : '',
       sqlcipherUrl: typeof parsed.sqlcipherUrl === 'string' ? parsed.sqlcipherUrl : '',
-      sqlcipherKeychainService: typeof parsed.sqlcipherKeychainService === 'string' ? parsed.sqlcipherKeychainService : '',
-      sqlcipherKeychainAccount: typeof parsed.sqlcipherKeychainAccount === 'string' ? parsed.sqlcipherKeychainAccount : '',
+      sqlcipherKeychainService:
+        typeof parsed.sqlcipherKeychainService === 'string' ? parsed.sqlcipherKeychainService : '',
+      sqlcipherKeychainAccount:
+        typeof parsed.sqlcipherKeychainAccount === 'string' ? parsed.sqlcipherKeychainAccount : '',
     };
   } catch {
     return {};

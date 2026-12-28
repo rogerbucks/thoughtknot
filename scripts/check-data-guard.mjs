@@ -23,19 +23,59 @@ export const MAX_BLOB_BYTES = 1_000_000;
 const NO_ONE = /(@users\.noreply\.github\.com|^noreply@github\.com|^noreply@anthropic\.com|@example\.(com|org|net))$/i;
 
 const ALWAYS_BLOCKED_EXT = new Set([
-  '.sqlite', '.sqlite3', '.sqlite-wal', '.sqlite-shm',
-  '.db', '.db-wal', '.db-shm', '.sqlcipher',
-  '.pem', '.key', '.p12', '.pfx', '.jks', '.kdbx', '.enc',
+  '.sqlite',
+  '.sqlite3',
+  '.sqlite-wal',
+  '.sqlite-shm',
+  '.db',
+  '.db-wal',
+  '.db-shm',
+  '.sqlcipher',
+  '.pem',
+  '.key',
+  '.p12',
+  '.pfx',
+  '.jks',
+  '.kdbx',
+  '.enc',
 ]);
 
-const ALWAYS_BLOCKED_NAME = /^(?:\.env(?:\.(?!example$|sample$|template$).+)?|id_rsa|id_ed25519|credentials\.json|studio\.json)$/i;
+const ALWAYS_BLOCKED_NAME =
+  /^(?:\.env(?:\.(?!example$|sample$|template$).+)?|id_rsa|id_ed25519|credentials\.json|studio\.json)$/i;
 const SENSITIVE_DIR = /(^|\/)(?:private|quarantine|secrets?|vault|backups?|\.studio-vault)\//i;
 
 const DATA_EXT = new Set([
-  '.pdf', '.docx', '.doc', '.xlsx', '.xls', '.ods', '.odt', '.pptx', '.ppt', '.csv', '.tsv', '.jsonl',
-  '.png', '.jpg', '.jpeg', '.heic', '.heif', '.webp', '.tiff',
-  '.m4a', '.mp3', '.wav', '.ogg', '.mp4', '.mov',
-  '.zip', '.tar', '.gz', '.tgz', '.7z', '.rar',
+  '.pdf',
+  '.docx',
+  '.doc',
+  '.xlsx',
+  '.xls',
+  '.ods',
+  '.odt',
+  '.pptx',
+  '.ppt',
+  '.csv',
+  '.tsv',
+  '.jsonl',
+  '.png',
+  '.jpg',
+  '.jpeg',
+  '.heic',
+  '.heif',
+  '.webp',
+  '.tiff',
+  '.m4a',
+  '.mp3',
+  '.wav',
+  '.ogg',
+  '.mp4',
+  '.mov',
+  '.zip',
+  '.tar',
+  '.gz',
+  '.tgz',
+  '.7z',
+  '.rar',
 ]);
 
 const ALLOWED_DATA_PATH = [
@@ -61,7 +101,9 @@ const validAbn = (d) =>
 const validTfn = (d) =>
   d.length === 9 && !/^(\d)\1+$/.test(d) && weightedSum(d, [1, 4, 3, 7, 5, 8, 6, 9, 10]) % 11 === 0;
 const validAcn = (d) =>
-  d.length === 9 && !/^(\d)\1+$/.test(d) && (10 - (weightedSum(d, [8, 7, 6, 5, 4, 3, 2, 1]) % 10)) % 10 === Number(d[8]);
+  d.length === 9 &&
+  !/^(\d)\1+$/.test(d) &&
+  (10 - (weightedSum(d, [8, 7, 6, 5, 4, 3, 2, 1]) % 10)) % 10 === Number(d[8]);
 const validMedicare = (d) =>
   d.length === 10 &&
   /^[2-6]/.test(d) &&
@@ -69,13 +111,45 @@ const validMedicare = (d) =>
   weightedSum(d, [1, 3, 7, 9, 1, 3, 7, 9]) % 10 === Number(d[8]);
 
 const AU_ID_RULES = [
-  { rule: 'au-abn', what: 'looks like an Australian ABN', re: /\bABN\b[^\n]{0,20}?(\d{2}[ -]?\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi, check: validAbn },
-  { rule: 'au-tfn', what: 'looks like an Australian TFN', re: /\b(?:TFN|tax\s*file(?:\s*number)?)\b[^\n]{0,20}?(\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi, check: validTfn },
-  { rule: 'au-acn', what: 'looks like an Australian ACN', re: /\bACN\b[^\n]{0,20}?(\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi, check: validAcn },
-  { rule: 'au-medicare', what: 'looks like an Australian Medicare number', re: /\bmedicare\b[^\n]{0,20}?([2-6]\d{3}[ -]?\d{5}[ -]?\d)\b/gi, check: validMedicare },
-  { rule: 'au-bsb', what: 'looks like an Australian BSB', re: /\bBSB\b\s*[:#=-]?\s*(?!000[- ]?000)(\d{3}[- ]?\d{3})\b/gi },
-  { rule: 'bank-account', what: 'looks like a bank account number', re: /\b(?:account|acct)\s*(?:no\.?|num(?:ber)?|#)\s*[:=-]?\s*(?!0{6,}|123456)(\d{6,12})\b/gi },
-  { rule: 'au-passport', what: 'looks like an Australian passport number', re: /\bpassport\b[^\n]{0,20}?\b([A-Z]{1,2}\d{7})\b/gi },
+  {
+    rule: 'au-abn',
+    what: 'looks like an Australian ABN',
+    re: /\bABN\b[^\n]{0,20}?(\d{2}[ -]?\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi,
+    check: validAbn,
+  },
+  {
+    rule: 'au-tfn',
+    what: 'looks like an Australian TFN',
+    re: /\b(?:TFN|tax\s*file(?:\s*number)?)\b[^\n]{0,20}?(\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi,
+    check: validTfn,
+  },
+  {
+    rule: 'au-acn',
+    what: 'looks like an Australian ACN',
+    re: /\bACN\b[^\n]{0,20}?(\d{3}[ -]?\d{3}[ -]?\d{3})\b/gi,
+    check: validAcn,
+  },
+  {
+    rule: 'au-medicare',
+    what: 'looks like an Australian Medicare number',
+    re: /\bmedicare\b[^\n]{0,20}?([2-6]\d{3}[ -]?\d{5}[ -]?\d)\b/gi,
+    check: validMedicare,
+  },
+  {
+    rule: 'au-bsb',
+    what: 'looks like an Australian BSB',
+    re: /\bBSB\b\s*[:#=-]?\s*(?!000[- ]?000)(\d{3}[- ]?\d{3})\b/gi,
+  },
+  {
+    rule: 'bank-account',
+    what: 'looks like a bank account number',
+    re: /\b(?:account|acct)\s*(?:no\.?|num(?:ber)?|#)\s*[:=-]?\s*(?!0{6,}|123456)(\d{6,12})\b/gi,
+  },
+  {
+    rule: 'au-passport',
+    what: 'looks like an Australian passport number',
+    re: /\bpassport\b[^\n]{0,20}?\b([A-Z]{1,2}\d{7})\b/gi,
+  },
 ];
 
 /** Scan text for Australian financial/government IDs (ABN, TFN, ACN, Medicare, BSB, bank account, passport). */
@@ -105,33 +179,31 @@ export function loadPrivateTerms(termsPath = join(homedir(), '.config', 'thought
     return [];
   }
   const entries = [];
-  rawText
-    .split(/\r?\n/)
-    .forEach((raw, idx) => {
-      const t = raw.trim();
-      if (t.length < 3 || t.startsWith('#')) return;
-      if (t.startsWith('re:')) {
-        try {
-          const pat = t.slice(3).trim();
-          if (pat) entries.push({ line: idx + 1, len: pat.length, hint: 're:…', re: new RegExp(pat, 'i') });
-        } catch {
-          /* ignore malformed local regex */
-        }
-        return;
+  rawText.split(/\r?\n/).forEach((raw, idx) => {
+    const t = raw.trim();
+    if (t.length < 3 || t.startsWith('#')) return;
+    if (t.startsWith('re:')) {
+      try {
+        const pat = t.slice(3).trim();
+        if (pat) entries.push({ line: idx + 1, len: pat.length, hint: 're:…', re: new RegExp(pat, 'i') });
+      } catch {
+        /* ignore malformed local regex */
       }
-      const digits = t.replace(/[\s-]/g, '');
-      if (/^[\d\s-]+$/.test(t) && digits.length >= 6) {
-        const sepRe = new RegExp(`(?<!\\d)${digits.split('').join('[\\s-]?')}(?!\\d)`);
-        entries.push({ line: idx + 1, len: digits.length, hint: maskTerm(digits), re: sepRe });
-        return;
-      }
-      entries.push({
-        line: idx + 1,
-        len: t.length,
-        hint: maskTerm(t),
-        re: new RegExp(`(?<![a-z0-9])${escapeRe(t)}(?![a-z0-9])`, 'i'),
-      });
+      return;
+    }
+    const digits = t.replace(/[\s-]/g, '');
+    if (/^[\d\s-]+$/.test(t) && digits.length >= 6) {
+      const sepRe = new RegExp(`(?<!\\d)${digits.split('').join('[\\s-]?')}(?!\\d)`);
+      entries.push({ line: idx + 1, len: digits.length, hint: maskTerm(digits), re: sepRe });
+      return;
+    }
+    entries.push({
+      line: idx + 1,
+      len: t.length,
+      hint: maskTerm(t),
+      re: new RegExp(`(?<![a-z0-9])${escapeRe(t)}(?![a-z0-9])`, 'i'),
     });
+  });
   return entries;
 }
 
@@ -141,11 +213,27 @@ export function checkFileEntry(name, content, { privateTerms = [], runClassifica
   const ext = extname(name).toLowerCase();
   const base = basename(name);
 
-  if (SENSITIVE_DIR.test(name)) problems.push({ name, line: 0, rule: 'sensitive-path', what: 'file inside a private/quarantine/vault/secret/backup folder' });
+  if (SENSITIVE_DIR.test(name))
+    problems.push({
+      name,
+      line: 0,
+      rule: 'sensitive-path',
+      what: 'file inside a private/quarantine/vault/secret/backup folder',
+    });
   if (ALWAYS_BLOCKED_EXT.has(ext) || ALWAYS_BLOCKED_NAME.test(base)) {
-    problems.push({ name, line: 0, rule: 'blocked-data-file', what: 'database, key, encrypted, or env file must never be committed' });
+    problems.push({
+      name,
+      line: 0,
+      rule: 'blocked-data-file',
+      what: 'database, key, encrypted, or env file must never be committed',
+    });
   } else if (DATA_EXT.has(ext) && !ALLOWED_DATA_PATH.some((re) => re.test(name))) {
-    problems.push({ name, line: 0, rule: 'unapproved-data-file', what: `data/media file (${ext}) outside fixture or asset allowlist` });
+    problems.push({
+      name,
+      line: 0,
+      rule: 'unapproved-data-file',
+      what: `data/media file (${ext}) outside fixture or asset allowlist`,
+    });
   }
   if (content.length > MAX_BLOB_BYTES) {
     problems.push({ name, line: 0, rule: 'large-file', what: `file exceeds ${MAX_BLOB_BYTES} bytes` });
@@ -156,13 +244,15 @@ export function checkFileEntry(name, content, { privateTerms = [], runClassifica
   if (runClassification) {
     for (const p of findProblems(text)) problems.push({ name, line: p.line, rule: p.rule, what: p.what });
   }
-  for (const s of findSecrets(text)) problems.push({ name, line: s.line, rule: s.rule, what: 'looks like a secret or credential' });
+  for (const s of findSecrets(text))
+    problems.push({ name, line: s.line, rule: s.rule, what: 'looks like a secret or credential' });
   for (const idp of findAuIdProblems(text)) problems.push({ name, ...idp });
 
   const lines = text.split(/\r?\n/);
   if (DATA_TEXT_EXT.has(ext) && !TEST_PATH.test(name)) {
     lines.forEach((line, i) => {
-      if (TIER1_MARKER.test(line)) problems.push({ name, line: i + 1, rule: 'tier1-marker', what: 'Tier-1 / private zone marker in data file' });
+      if (TIER1_MARKER.test(line))
+        problems.push({ name, line: i + 1, rule: 'tier1-marker', what: 'Tier-1 / private zone marker in data file' });
     });
   }
   if (privateTerms.length) {
@@ -195,7 +285,9 @@ export function checkFileEntry(name, content, { privateTerms = [], runClassifica
 /** Check an email address against the no-reply / non-personal allowlist. */
 export function checkAuthorEmail(email, label = 'git user.email') {
   if (!email || !NO_ONE.test(email.trim())) {
-    return [{ name: label, line: 0, rule: 'author-email', what: 'use a GitHub noreply email (not a personal address)' }];
+    return [
+      { name: label, line: 0, rule: 'author-email', what: 'use a GitHub noreply email (not a personal address)' },
+    ];
   }
   return [];
 }
@@ -223,7 +315,12 @@ function checkPush(privateTerms) {
   if (process.env.ALLOW_DIRTY_PUSH !== '1') {
     const dirty = git('status', '--porcelain', '-uall').toString('utf8').split(/\r?\n/).filter(Boolean);
     for (const line of dirty) {
-      problems.push({ name: line.slice(3).trim(), line: 0, rule: 'dirty-worktree', what: 'uncommitted file in worktree (commit, stash, or set ALLOW_DIRTY_PUSH=1)' });
+      problems.push({
+        name: line.slice(3).trim(),
+        line: 0,
+        rule: 'dirty-worktree',
+        what: 'uncommitted file in worktree (commit, stash, or set ALLOW_DIRTY_PUSH=1)',
+      });
     }
   }
   let base = 'origin/main';
@@ -262,12 +359,16 @@ function main(argv) {
   const problems =
     mode === '--all' ? checkAll(privateTerms) : mode === '--push' ? checkPush(privateTerms) : checkStaged(privateTerms);
   if (!problems.length) return 0;
-  console.error(`Refused by data-guard: ${problems.length} privacy/data-file problem${problems.length === 1 ? '' : 's'}.`);
+  console.error(
+    `Refused by data-guard: ${problems.length} privacy/data-file problem${problems.length === 1 ? '' : 's'}.`,
+  );
   for (const p of problems) {
     const loc = p.line ? (p.col ? `${p.name}:${p.line}:${p.col}` : `${p.name}:${p.line}`) : p.name;
     console.error(`  ${loc} — ${p.what} (${p.rule})`);
   }
-  console.error('Keep personal/vault data outside git (e.g. ~/.thoughtknot/studio-vault) or move synthetic fixtures under tests/fixtures/.');
+  console.error(
+    'Keep personal/vault data outside git (e.g. ~/.thoughtknot/studio-vault) or move synthetic fixtures under tests/fixtures/.',
+  );
   return 1;
 }
 
