@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/board-history.test.js",
+  "test": "the change log > property: zero-diff record is idempotent and single-author edits round-trip cleanly on undo",
+  "seen_failing_first": false,
+  "evidence": "Retrospective fast-check property test strengthening invariant coverage on existing board-history implementation."
+}

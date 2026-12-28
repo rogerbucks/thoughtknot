@@ -1,0 +1,6 @@
+{
+  "file": "packages/core/test/board-merge.test.js",
+  "test": "merging boards > property: disjoint edits commute with zero clashes",
+  "seen_failing_first": false,
+  "evidence": "Retrospective fast-check property test strengthening invariant coverage on existing board-merge implementation."
+}
