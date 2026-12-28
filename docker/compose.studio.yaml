@@ -17,20 +17,20 @@ services:
     tmpfs:
       - /tmp:size=64m,noexec,nosuid
     mem_limit: 512m
-    cpus: "1.0"
+    cpus: '1.0'
     ports:
       # Bind strictly to loopback (terminate HTTPS via Tailscale Serve; never use --network=host)
-      - "${STUDIO_PUBLISH_IP:-127.0.0.1}:${STUDIO_PORT:-8787}:8787"
+      - '${STUDIO_PUBLISH_IP:-127.0.0.1}:${STUDIO_PORT:-8787}:8787'
     environment:
-      STUDIO_BIND_HOST: "0.0.0.0"
-      STUDIO_PORT: "8787"
-      STUDIO_VAULT_ROOT: "/vault"
-      STUDIO_SESSION_SECRET: "${STUDIO_SESSION_SECRET:?Set STUDIO_SESSION_SECRET in .env}"
-      STUDIO_AUTO_LOCK_MS: "${STUDIO_AUTO_LOCK_MS:-1800000}"
+      STUDIO_BIND_HOST: '0.0.0.0'
+      STUDIO_PORT: '8787'
+      STUDIO_VAULT_ROOT: '/vault'
+      STUDIO_SESSION_SECRET: '${STUDIO_SESSION_SECRET:?Set STUDIO_SESSION_SECRET in .env}'
+      STUDIO_AUTO_LOCK_MS: '${STUDIO_AUTO_LOCK_MS:-1800000}'
       # Point OMLX_BASE_URL at the local host's private loopback/Tailscale oMLX endpoint
-      OMLX_BASE_URL: "${OMLX_BASE_URL:-http://127.0.0.1:8080/v1}"
-      OMLX_API_KEY: "${OMLX_API_KEY:-}"
-      OMLX_MODEL: "${OMLX_MODEL:-}"
-      OMLX_VISION_MODEL: "${OMLX_VISION_MODEL:-}"
+      OMLX_BASE_URL: '${OMLX_BASE_URL:-http://127.0.0.1:8080/v1}'
+      OMLX_API_KEY: '${OMLX_API_KEY:-}'
+      OMLX_MODEL: '${OMLX_MODEL:-}'
+      OMLX_VISION_MODEL: '${OMLX_VISION_MODEL:-}'
     volumes:
-      - "${STUDIO_HOST_VAULT_DIR:-./.studio-vault}:/vault:rw"
+      - '${STUDIO_HOST_VAULT_DIR:-./.studio-vault}:/vault:rw'

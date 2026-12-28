@@ -9,20 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { PrivateKeyRing, sealBuffer, unsealBuffer } from './crypto-vault.mjs';
-import {
-  ALL_COLLECTIONS,
-  Refusal,
-  checkRecordSave,
-  isSafeId,
-  tierForZone,
-} from './schema.mjs';
-import {
-  atomicWriteText,
-  createFtsSchema,
-  populateFtsIndex,
-  runFtsQuery,
-  sanitizeFtsQuery,
-} from './vault-fts.mjs';
+import { ALL_COLLECTIONS, Refusal, checkRecordSave, isSafeId, tierForZone } from './schema.mjs';
+import { atomicWriteText, createFtsSchema, populateFtsIndex, runFtsQuery, sanitizeFtsQuery } from './vault-fts.mjs';
 
 export class VaultStore {
   constructor(vaultRoot, { autoLockMs = 30 * 60 * 1000 } = {}) {
@@ -132,7 +120,10 @@ export class VaultStore {
     const dir = path.join(this.zoneDir(zone), collection);
     if (!fs.existsSync(dir)) return [];
     const ext = zone === 'private' ? '.sealed.json' : '.json';
-    const files = fs.readdirSync(dir).filter((f) => f.endsWith(ext)).sort();
+    const files = fs
+      .readdirSync(dir)
+      .filter((f) => f.endsWith(ext))
+      .sort();
     const out = [];
     for (const file of files) {
       const id = file.slice(0, -ext.length);

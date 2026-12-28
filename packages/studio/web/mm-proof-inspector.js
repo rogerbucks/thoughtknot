@@ -3,12 +3,12 @@
 // Zero innerHTML; 100% driven by snap.derived.proof_registry.
 (function () {
   const proofState = {
-    stack: [],           // array of proof IDs (breadcrumbs)
-    mode: 'peek',        // 'peek' | 'drawer' | 'full'
+    stack: [], // array of proof IDs (breadcrumbs)
+    mode: 'peek', // 'peek' | 'drawer' | 'full'
     drawerWidth: 520,
     anchorRect: null,
     fullChildId: null,
-    expandedGroups: {},  // rKey -> boolean
+    expandedGroups: {}, // rKey -> boolean
     registry: {},
   };
 
@@ -20,7 +20,7 @@
   };
 
   function setRegistry(reg) {
-    proofState.registry = (reg && typeof reg === 'object') ? reg : {};
+    proofState.registry = reg && typeof reg === 'object' ? reg : {};
   }
 
   function closeAll() {
@@ -41,13 +41,13 @@
 
   function firstDrillableChildId(pr) {
     const reg = proofState.registry;
-    for (const r of (pr.rows || [])) {
+    for (const r of pr.rows || []) {
       if (r && r.proof_id && reg[r.proof_id] && r.proof_id !== pr.id) return r.proof_id;
-      for (const ch of ((r && r.children) || [])) {
+      for (const ch of (r && r.children) || []) {
         if (ch && ch.proof_id && reg[ch.proof_id] && ch.proof_id !== pr.id) return ch.proof_id;
       }
     }
-    for (const c of (pr.components || [])) {
+    for (const c of pr.components || []) {
       if (c && c.proof_id && reg[c.proof_id] && c.proof_id !== pr.id) return c.proof_id;
     }
     return null;
@@ -165,7 +165,9 @@
             sign === 'base' ? 'is-base' : '',
             sign === 'subtotal' ? 'is-subtotal' : '',
             sign === 'total' ? 'is-total' : '',
-          ].filter(Boolean).join(' ');
+          ]
+            .filter(Boolean)
+            .join(' ');
           if (cls) tr.className = cls;
           tr.style.setProperty('--indent-lvl', String(depth));
 
@@ -246,7 +248,9 @@
     cw.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
     const ch = mk('div', 'mm-section-head');
     ch.style.marginBottom = '0';
-    ch.appendChild(mk('strong', '', `${rows.length ? 'Linked Items & References' : 'Underlying Components'} (${comps.length})`));
+    ch.appendChild(
+      mk('strong', '', `${rows.length ? 'Linked Items & References' : 'Underlying Components'} (${comps.length})`),
+    );
     cw.appendChild(ch);
 
     const visibleComps = isCompact ? comps.slice(0, 6) : comps;
@@ -282,7 +286,10 @@
     if (isCompact && comps.length > 6) {
       const more = mk('button', 'mm-icon-btn', `Show all ${comps.length} items in Side Drawer ⇔`);
       more.type = 'button';
-      more.onclick = () => { proofState.mode = 'drawer'; renderOverlay(); };
+      more.onclick = () => {
+        proofState.mode = 'drawer';
+        renderOverlay();
+      };
       cw.appendChild(more);
     }
     frag.appendChild(cw);
@@ -325,13 +332,24 @@
       hdr.style.marginBottom = '0';
       const left = mk('div', 'mm-icon-group');
       if (proofState.stack.length > 1) {
-        left.appendChild(mkModeBtn('← Back', 'Previous proof', () => { proofState.stack.pop(); renderOverlay(); }));
+        left.appendChild(
+          mkModeBtn('← Back', 'Previous proof', () => {
+            proofState.stack.pop();
+            renderOverlay();
+          }),
+        );
       }
       left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || 'Proof'}`));
       const right = mk('div', 'proof-mode-bar');
       right.append(
-        mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => { proofState.mode = 'drawer'; renderOverlay(); }),
-        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => { proofState.mode = 'full'; renderOverlay(); }),
+        mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => {
+          proofState.mode = 'drawer';
+          renderOverlay();
+        }),
+        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => {
+          proofState.mode = 'full';
+          renderOverlay();
+        }),
         mkModeBtn('✕', 'Close', closeAll),
       );
       hdr.append(left, right);
@@ -348,9 +366,7 @@
       let topPx = Math.max(12, Math.round((vpH - prRect.height) / 3));
       if (ar) {
         leftPx = Math.min(vpW - prRect.width - 12, Math.max(12, ar.left));
-        topPx = (ar.bottom + 8 + prRect.height <= vpH - 12)
-          ? ar.bottom + 8
-          : Math.max(12, ar.top - prRect.height - 8);
+        topPx = ar.bottom + 8 + prRect.height <= vpH - 12 ? ar.bottom + 8 : Math.max(12, ar.top - prRect.height - 8);
       }
       aside.style.left = `${Math.round(leftPx)}px`;
       aside.style.top = `${Math.round(topPx)}px`;
@@ -393,13 +409,24 @@
       hdr.style.marginBottom = '0';
       const left = mk('div', 'mm-icon-group');
       if (proofState.stack.length > 1) {
-        left.appendChild(mkModeBtn('← Back', 'Previous proof', () => { proofState.stack.pop(); renderOverlay(); }));
+        left.appendChild(
+          mkModeBtn('← Back', 'Previous proof', () => {
+            proofState.stack.pop();
+            renderOverlay();
+          }),
+        );
       }
       left.appendChild(mk('span', 'mm-badge brand mm-mono', `∑ ${pr.code || pr.kind || 'Proof'}`));
       const right = mk('div', 'proof-mode-bar');
       right.append(
-        mkModeBtn('↙ Peek', 'Return to anchored quick peek', () => { proofState.mode = 'peek'; renderOverlay(); }),
-        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => { proofState.mode = 'full'; renderOverlay(); }),
+        mkModeBtn('↙ Peek', 'Return to anchored quick peek', () => {
+          proofState.mode = 'peek';
+          renderOverlay();
+        }),
+        mkModeBtn('⤢ Full', 'Expand to full-view proof tree', () => {
+          proofState.mode = 'full';
+          renderOverlay();
+        }),
         mkModeBtn('✕', 'Close', closeAll),
       );
       hdr.append(left, right);
@@ -437,30 +464,43 @@
 
     const right = mk('div', 'proof-mode-bar');
     right.append(
-      mkModeBtn('↙ Peek', 'Shrink to anchored quick peek', () => { proofState.mode = 'peek'; renderOverlay(); }),
-      mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => { proofState.mode = 'drawer'; renderOverlay(); }),
+      mkModeBtn('↙ Peek', 'Shrink to anchored quick peek', () => {
+        proofState.mode = 'peek';
+        renderOverlay();
+      }),
+      mkModeBtn('⇔ Side', 'Dock to resizable side panel', () => {
+        proofState.mode = 'drawer';
+        renderOverlay();
+      }),
       mkModeBtn('✕ Close', 'Close', closeAll),
     );
     hdr.append(left, right);
     dlg.appendChild(hdr);
 
-    const childId = (proofState.fullChildId && proofState.registry[proofState.fullChildId])
-      ? proofState.fullChildId
-      : firstDrillableChildId(pr);
+    const childId =
+      proofState.fullChildId && proofState.registry[proofState.fullChildId]
+        ? proofState.fullChildId
+        : firstDrillableChildId(pr);
     const childPr = childId ? proofState.registry[childId] : null;
 
     const grid = mk('div', 'proof-full-grid');
     const pLeft = mk('div', 'proof-full-pane');
-    pLeft.appendChild(buildProofBody(pr, { compact: false, inFullPrimary: true, selectedChildId: childId || '', paneKey: 'full-left' }));
+    pLeft.appendChild(
+      buildProofBody(pr, { compact: false, inFullPrimary: true, selectedChildId: childId || '', paneKey: 'full-left' }),
+    );
     const pRight = mk('div', 'proof-full-pane');
     if (childPr) {
-      pRight.appendChild(mk('span', 'mm-badge brand mm-mono', `↗ Linked Input · ${childPr.code || childPr.kind || 'Proof'}`));
+      pRight.appendChild(
+        mk('span', 'mm-badge brand mm-mono', `↗ Linked Input · ${childPr.code || childPr.kind || 'Proof'}`),
+      );
       pRight.appendChild(buildProofBody(childPr, { compact: false, promoteBtnId: childPr.id, paneKey: 'full-right' }));
     } else {
       const leaf = mk('div', 'mm-well');
       leaf.style.cursor = 'default';
       leaf.appendChild(mk('strong', '', 'Leaf Calculation'));
-      leaf.appendChild(mk('div', 'mm-sub', 'No deeper linked sub-proofs. All underlying figures and sources are shown on the left.'));
+      leaf.appendChild(
+        mk('div', 'mm-sub', 'No deeper linked sub-proofs. All underlying figures and sources are shown on the left.'),
+      );
       pRight.appendChild(leaf);
     }
     grid.append(pLeft, pRight);

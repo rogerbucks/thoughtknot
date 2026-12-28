@@ -3,7 +3,9 @@
  * Styles elevated cards, lens pills, mode controls, and margin callouts.
  */
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -173,7 +175,9 @@ body {
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
-  transition: border-color 0.14s ease, background 0.14s ease;
+  transition:
+    border-color 0.14s ease,
+    background 0.14s ease;
 }
 
 .tk-pill-btn:hover {

@@ -129,7 +129,10 @@ export class PrivateKeyRing {
   _checkBackoff() {
     const remaining = this._lockedUntilMs - Date.now();
     if (remaining > 0) {
-      throw new Refusal('rate_limited', `Too many failed unlock attempts. Try again in ${Math.ceil(remaining / 1000)}s.`);
+      throw new Refusal(
+        'rate_limited',
+        `Too many failed unlock attempts. Try again in ${Math.ceil(remaining / 1000)}s.`,
+      );
     }
   }
 

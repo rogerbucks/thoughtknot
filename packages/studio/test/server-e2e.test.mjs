@@ -14,7 +14,10 @@ function dispatch(server, { method = 'GET', url = '/', headers = {}, body } = {}
     const req = Readable.from(rawBody ? [Buffer.from(rawBody, 'utf8')] : []);
     req.method = method;
     req.url = url;
-    req.headers = { host: 'localhost:8787', ...Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])) };
+    req.headers = {
+      host: 'localhost:8787',
+      ...Object.fromEntries(Object.entries(headers).map(([k, v]) => [k.toLowerCase(), v])),
+    };
 
     const res = new EventEmitter();
     res.statusCode = 200;
@@ -93,7 +96,12 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     const crossOrigin = await dispatch(server, {
       method: 'POST',
       url: '/api/host/vault/init',
-      headers: { cookie, 'x-studio-csrf': csrf, origin: 'https://evil.example.com', 'content-type': 'application/json' },
+      headers: {
+        cookie,
+        'x-studio-csrf': csrf,
+        origin: 'https://evil.example.com',
+        'content-type': 'application/json',
+      },
       body: { passphrase: 'long-secret-passphrase-14' },
     });
     assert.equal(crossOrigin.status, 403);
@@ -128,7 +136,10 @@ test('hardened HTTP bridge injects no secret in HTML, gates all APIs behind Http
     assert.equal(fs.existsSync(path.join(dir, 'private', '.cache')), false);
 
     await dispatch(server, { method: 'POST', url: '/api/host/vault/lock', headers: authed });
-    assert.equal((await dispatch(server, { url: '/api/zones/private/collections/topics/p1', headers: { cookie } })).status, 403);
+    assert.equal(
+      (await dispatch(server, { url: '/api/zones/private/collections/topics/p1', headers: { cookie } })).status,
+      403,
+    );
 
     // 7. Research CRUD + Confirm 202 hold + digest-verified Confirm + live search.
     await dispatch(server, {

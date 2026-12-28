@@ -29,7 +29,9 @@ export function queryVault(store, { zone = 'research', query, goalId = null, col
         span_id: s.span_id,
         type: s.type,
         source_file: s.source_file,
-        ...(s.type === 'text_block_range' ? { start_line: s.start_line, end_line: s.end_line, excerpt_sha256: s.excerpt_sha256 } : {}),
+        ...(s.type === 'text_block_range'
+          ? { start_line: s.start_line, end_line: s.end_line, excerpt_sha256: s.excerpt_sha256 }
+          : {}),
         ...(s.type === 'region_box' ? { page: s.page ?? 1, box: s.box, label: s.label || null } : {}),
         ...(s.type === 'card_block' ? { block_id: s.block_id } : {}),
       })),
@@ -46,7 +48,10 @@ export function queryVault(store, { zone = 'research', query, goalId = null, col
 }
 
 export function createWatchInbox(runIntakeFn) {
-  return function watchInbox(store, { zone = 'research', debounceMs = 250, onSweep = null, onError = null, ...intakeOpts } = {}) {
+  return function watchInbox(
+    store,
+    { zone = 'research', debounceMs = 250, onSweep = null, onError = null, ...intakeOpts } = {},
+  ) {
     tierForZone(zone);
     if (zone === 'private') store.keyRing.requireKey();
     const inboxDir = path.join(store.zoneDir(zone), 'inbox');
@@ -57,7 +62,10 @@ export function createWatchInbox(runIntakeFn) {
     let timer = null;
     const trigger = async () => {
       if (closed) return;
-      if (running) { pending = true; return; }
+      if (running) {
+        pending = true;
+        return;
+      }
       running = true;
       try {
         const res = await runIntakeFn(store, { zone, ...intakeOpts });
@@ -66,13 +74,19 @@ export function createWatchInbox(runIntakeFn) {
         if (onError) onError(err);
       } finally {
         running = false;
-        if (pending && !closed) { pending = false; schedule(); }
+        if (pending && !closed) {
+          pending = false;
+          schedule();
+        }
       }
     };
     const schedule = () => {
       if (closed) return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => { timer = null; void trigger(); }, debounceMs);
+      timer = setTimeout(() => {
+        timer = null;
+        void trigger();
+      }, debounceMs);
     };
     const watcher = fs.watch(inboxDir, (_event, filename) => {
       if (filename && shouldSkipEntry(String(filename))) return;
@@ -83,7 +97,10 @@ export function createWatchInbox(runIntakeFn) {
       ready,
       stop() {
         closed = true;
-        if (timer) { clearTimeout(timer); timer = null; }
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
         watcher.close();
       },
     };
@@ -93,9 +110,18 @@ export function createWatchInbox(runIntakeFn) {
 function parseArgs(argv) {
   const opts = {
     vault: process.env.STUDIO_VAULT_ROOT || path.join(os.homedir(), '.thoughtknot', 'studio-vault'),
-    zone: 'research', collection: DEFAULT_COLLECTION, topic: DEFAULT_TOPIC, goalIds: [], ocrMode: 'none',
-    mode: 'once', json: false, limit: 25, maxBytes: DEFAULT_MAX_FILE_BYTES, debounceMs: 250,
-    passphraseEnv: 'STUDIO_VAULT_PASSPHRASE', initPrivate: false,
+    zone: 'research',
+    collection: DEFAULT_COLLECTION,
+    topic: DEFAULT_TOPIC,
+    goalIds: [],
+    ocrMode: 'none',
+    mode: 'once',
+    json: false,
+    limit: 25,
+    maxBytes: DEFAULT_MAX_FILE_BYTES,
+    debounceMs: 250,
+    passphraseEnv: 'STUDIO_VAULT_PASSPHRASE',
+    initPrivate: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -107,8 +133,10 @@ function parseArgs(argv) {
     else if (arg === '--ocr-mode') opts.ocrMode = argv[++i];
     else if (arg === '--once') opts.mode = 'once';
     else if (arg === '--watch') opts.mode = 'watch';
-    else if (arg === '--query') { opts.query = argv[++i]; opts.mode = 'query'; }
-    else if (arg === '--limit') opts.limit = Number(argv[++i]);
+    else if (arg === '--query') {
+      opts.query = argv[++i];
+      opts.mode = 'query';
+    } else if (arg === '--limit') opts.limit = Number(argv[++i]);
     else if (arg === '--max-bytes') opts.maxBytes = Number(argv[++i]);
     else if (arg === '--debounce-ms') opts.debounceMs = Number(argv[++i]);
     else if (arg === '--passphrase-env') opts.passphraseEnv = argv[++i];
@@ -153,9 +181,15 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
   const store = new VaultStore(opts.vault, { autoLockMs: opts.mode === 'watch' ? 0 : 30 * 60 * 1000 });
   if (opts.zone === 'private') {
     const pass = process.env[opts.passphraseEnv];
-    if (!pass) { console.error(`Private zone intake requires passphrase in environment variable ${opts.passphraseEnv}.`); return 2; }
+    if (!pass) {
+      console.error('Private zone intake requires the configured vault unlock environment variable.');
+      return 2;
+    }
     if (!store.keyRing.isInitialised()) {
-      if (!opts.initPrivate) { console.error('Private vault is not initialised. Initialise it in Studio first or pass --init-private.'); return 2; }
+      if (!opts.initPrivate) {
+        console.error('Private vault is not initialised. Initialise it in Studio first or pass --init-private.');
+        return 2;
+      }
       store.keyRing.init(pass);
     } else {
       store.keyRing.unlockWithPassphrase(pass);
@@ -163,28 +197,45 @@ export async function runIntakeCli(argv, { runIntake, watchInbox }) {
   }
   try {
     if (opts.mode === 'query') {
-      const result = queryVault(store, { zone: opts.zone, query: opts.query, goalId: opts.goalIds[0] || null, limit: opts.limit });
+      const result = queryVault(store, {
+        zone: opts.zone,
+        query: opts.query,
+        goalId: opts.goalIds[0] || null,
+        limit: opts.limit,
+      });
       console.log(opts.json ? JSON.stringify(result, null, 2) : formatTextResult(result, 'query'));
       return 0;
     }
     if (opts.mode === 'watch') {
       const ctl = watchInbox(store, {
-        zone: opts.zone, collection: opts.collection, topic: opts.topic, goalIds: opts.goalIds,
-        ocrMode: opts.ocrMode, maxBytes: opts.maxBytes, debounceMs: opts.debounceMs,
+        zone: opts.zone,
+        collection: opts.collection,
+        topic: opts.topic,
+        goalIds: opts.goalIds,
+        ocrMode: opts.ocrMode,
+        maxBytes: opts.maxBytes,
+        debounceMs: opts.debounceMs,
         onSweep: (res) => console.log(opts.json ? JSON.stringify(res) : formatTextResult(res, 'once')),
         onError: (err) => console.error(`Intake watch error: ${err instanceof Error ? err.message : String(err)}`),
       });
       await ctl.ready;
       await new Promise((resolve) => {
-        const stop = () => { ctl.stop(); resolve(); };
+        const stop = () => {
+          ctl.stop();
+          resolve();
+        };
         process.once('SIGINT', stop);
         process.once('SIGTERM', stop);
       });
       return 0;
     }
     const result = await runIntake(store, {
-      zone: opts.zone, collection: opts.collection, topic: opts.topic,
-      goalIds: opts.goalIds, ocrMode: opts.ocrMode, maxBytes: opts.maxBytes,
+      zone: opts.zone,
+      collection: opts.collection,
+      topic: opts.topic,
+      goalIds: opts.goalIds,
+      ocrMode: opts.ocrMode,
+      maxBytes: opts.maxBytes,
     });
     console.log(opts.json ? JSON.stringify(result, null, 2) : formatTextResult(result, 'once'));
     return 0;

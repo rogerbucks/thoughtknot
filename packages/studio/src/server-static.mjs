@@ -89,7 +89,8 @@ export async function readJsonBody(req) {
 }
 
 export function statusForRefusal(code) {
-  if (code === 'locked' || code === 'auth' || code === 'egress_blocked' || code === 'trust' || code === 'forbidden') return 403;
+  if (code === 'locked' || code === 'auth' || code === 'egress_blocked' || code === 'trust' || code === 'forbidden')
+    return 403;
   if (code === 'rate_limited') return 429;
   if (code === 'not_found') return 404;
   if (code === 'aborted' || code === 'already_exists' || code === 'conflict') return 409;
@@ -103,7 +104,11 @@ export function statusForRefusal(code) {
 export function serveStaticOrStudio(method, pathname, res) {
   if (method !== 'GET') return false;
   if (pathname === '/lib/router.mjs') {
-    res.writeHead(200, { 'content-type': MIME['.mjs'], 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+    res.writeHead(200, {
+      'content-type': MIME['.mjs'],
+      'cache-control': 'no-cache',
+      'x-content-type-options': 'nosniff',
+    });
     res.end(fs.readFileSync(ROUTER_PATH, 'utf8'));
     return true;
   }
@@ -113,7 +118,8 @@ export function serveStaticOrStudio(method, pathname, res) {
       'content-type': 'text/html; charset=utf-8',
       'cache-control': 'no-store',
       'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
+      'content-security-policy':
+        "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'",
     });
     res.end(html);
     return true;
@@ -134,7 +140,8 @@ export function serveStaticOrStudio(method, pathname, res) {
     'content-type': MIME[ext] || 'application/octet-stream',
     'cache-control': rel === 'index.html' ? 'no-store' : 'no-cache',
     'x-content-type-options': 'nosniff',
-    'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
+    'content-security-policy':
+      "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'",
   });
   res.end(fs.readFileSync(filePath));
   return true;

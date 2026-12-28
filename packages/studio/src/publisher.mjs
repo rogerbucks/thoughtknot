@@ -45,10 +45,10 @@ export function evaluateLiveList(queryStr, recordsByStore = {}) {
         if (k === 'store') continue;
         const val =
           k === 'trust'
-            ? rec.trust_status ?? rec.status
+            ? (rec.trust_status ?? rec.status)
             : k === 'lifecycle'
-              ? rec.lifecycle_status ?? rec.status
-              : rec[k] ?? rec.properties?.[k];
+              ? (rec.lifecycle_status ?? rec.status)
+              : (rec[k] ?? rec.properties?.[k]);
         if (String(val ?? '').toLowerCase() !== want) {
           ok = false;
           break;

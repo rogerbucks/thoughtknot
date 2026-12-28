@@ -39,15 +39,13 @@
   }
 
   function buildHierarchySvg({ derived, outcomes = [], goals = [], onSelect }) {
-    const dOutcomes = (derived && Array.isArray(derived.strategic_outcomes) && derived.strategic_outcomes.length)
-      ? derived.strategic_outcomes
-      : outcomes;
-    const dWorkstreams = (derived && Array.isArray(derived.workstreams) && derived.workstreams.length)
-      ? derived.workstreams
-      : goals;
-    const dPillars = (derived && Array.isArray(derived.pillars) && derived.pillars.length)
-      ? derived.pillars
-      : [];
+    const dOutcomes =
+      derived && Array.isArray(derived.strategic_outcomes) && derived.strategic_outcomes.length
+        ? derived.strategic_outcomes
+        : outcomes;
+    const dWorkstreams =
+      derived && Array.isArray(derived.workstreams) && derived.workstreams.length ? derived.workstreams : goals;
+    const dPillars = derived && Array.isArray(derived.pillars) && derived.pillars.length ? derived.pillars : [];
     const orch = (derived && derived.orchestrator) || {};
     const projects = Array.isArray(orch.projects) ? orch.projects : [];
     const t1Count = (orch.tier1_mailbox_notice && orch.tier1_mailbox_notice.unread_count) || 0;
@@ -72,13 +70,19 @@
     const totalMW = mCount * missionW + (mCount - 1) * 20;
     const mStartX = (svgW - totalMW) / 2 + missionW / 2;
     const mXs = missionList.map((_, i) => mStartX + i * (missionW + 20));
-    const palette = ['var(--tk-sys, var(--mm-brand))', 'var(--mm-warn-bar)', 'var(--mm-brand)', 'var(--mm-ok)', 'var(--mm-brand)'];
+    const palette = [
+      'var(--tk-sys, var(--mm-brand))',
+      'var(--mm-warn-bar)',
+      'var(--mm-brand)',
+      'var(--mm-ok)',
+      'var(--mm-brand)',
+    ];
 
     // Band 2: Left = Active Areas/Projects, Right = Sub-Missions
     const lifeItems = projects.map((p) => ({
       slug: p.slug || p.name || p.id,
-      sub: p.now_open_count ? `${p.now_open_count} action` : (p.mailbox_unread ? `${p.mailbox_unread} unread` : 'Tier 2'),
-      dot: (p.now_open_count || p.mailbox_unread) ? 'var(--mm-warn-bar)' : 'var(--mm-brand)',
+      sub: p.now_open_count ? `${p.now_open_count} action` : p.mailbox_unread ? `${p.mailbox_unread} unread` : 'Tier 2',
+      dot: p.now_open_count || p.mailbox_unread ? 'var(--mm-warn-bar)' : 'var(--mm-brand)',
       rec: p,
     }));
     if (projects.length || t1Count) {
@@ -104,7 +108,7 @@
     const lifeBoxH = lifeItems.length ? Math.max(subBoxH || 110, 46 + lifeRows * 58) : 0;
 
     const hasBand2 = Boolean(lifeBoxH || subBoxH);
-    const band2Bottom = hasBand2 ? (250 + Math.max(subBoxH, lifeBoxH)) : (missionY + missionH / 2);
+    const band2Bottom = hasBand2 ? 250 + Math.max(subBoxH, lifeBoxH) : missionY + missionH / 2;
 
     // Band 3: Pillars & Goals (3 columns)
     const eaBusY = band2Bottom + 40;
@@ -126,7 +130,11 @@
       eaCols = [
         { title: 'Active Goals', accent: 'var(--mm-ok)', items: dWorkstreams.filter((_, i) => i % 3 === 0) },
         { title: 'In Progress', accent: 'var(--mm-brand)', items: dWorkstreams.filter((_, i) => i % 3 === 1) },
-        { title: 'Enabling Work', accent: 'var(--tk-sys, var(--mm-brand))', items: dWorkstreams.filter((_, i) => i % 3 === 2) },
+        {
+          title: 'Enabling Work',
+          accent: 'var(--tk-sys, var(--mm-brand))',
+          items: dWorkstreams.filter((_, i) => i % 3 === 2),
+        },
       ];
     }
     while (eaCols.length < 3) eaCols.push({ title: 'Additional', accent: 'var(--mm-muted)', items: [] });
@@ -145,8 +153,20 @@
 
     // Arrowhead markers
     const defs = svgEl('defs');
-    for (const [id, fill] of [['mm-arrow', 'var(--mm-brand)'], ['mm-arrow-ok', 'var(--mm-ok)'], ['mm-arrow-warn', 'var(--mm-warn-bar)']]) {
-      const mkEl = svgEl('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+    for (const [id, fill] of [
+      ['mm-arrow', 'var(--mm-brand)'],
+      ['mm-arrow-ok', 'var(--mm-ok)'],
+      ['mm-arrow-warn', 'var(--mm-warn-bar)'],
+    ]) {
+      const mkEl = svgEl('marker', {
+        id,
+        viewBox: '0 0 10 10',
+        refX: 8,
+        refY: 5,
+        markerWidth: 6,
+        markerHeight: 6,
+        orient: 'auto-start-reverse',
+      });
       mkEl.appendChild(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill }));
       defs.appendChild(mkEl);
     }
@@ -157,23 +177,71 @@
     const nodesG = svgEl('g');
 
     // Band 0 -> Band 1 bus
-    linesG.appendChild(svgEl('line', { x1: portX, y1: portY + portH / 2, x2: portX, y2: portBusY, stroke: 'var(--mm-line)', 'stroke-width': 2 }));
+    linesG.appendChild(
+      svgEl('line', {
+        x1: portX,
+        y1: portY + portH / 2,
+        x2: portX,
+        y2: portBusY,
+        stroke: 'var(--mm-line)',
+        'stroke-width': 2,
+      }),
+    );
     if (mXs.length > 1) {
-      linesG.appendChild(svgEl('line', { x1: mXs[0], y1: portBusY, x2: mXs[mXs.length - 1], y2: portBusY, stroke: 'var(--mm-line)', 'stroke-width': 2 }));
+      linesG.appendChild(
+        svgEl('line', {
+          x1: mXs[0],
+          y1: portBusY,
+          x2: mXs[mXs.length - 1],
+          y2: portBusY,
+          stroke: 'var(--mm-line)',
+          'stroke-width': 2,
+        }),
+      );
     }
     mXs.forEach((mx) => {
-      linesG.appendChild(svgEl('line', { x1: mx, y1: portBusY, x2: mx, y2: missionY - missionH / 2 - 4, stroke: 'var(--mm-line)', 'stroke-width': 2 }));
+      linesG.appendChild(
+        svgEl('line', {
+          x1: mx,
+          y1: portBusY,
+          x2: mx,
+          y2: missionY - missionH / 2 - 4,
+          stroke: 'var(--mm-line)',
+          'stroke-width': 2,
+        }),
+      );
     });
 
     // Band 0 Root Node
     const rootG = svgEl('g', { class: 'm-node' });
-    rootG.appendChild(svgEl('rect', {
-      class: 'm-box', x: portX - portW / 2, y: portY - portH / 2, width: portW, height: portH, rx: 12,
-      fill: 'var(--mm-card)', stroke: 'var(--mm-brand)', 'stroke-width': 2.4,
-    }));
-    rootG.appendChild(svgEl('text', {
-      class: 'm-title', x: portX, y: portY + 5, 'text-anchor': 'middle', fill: 'var(--mm-ink)', 'font-size': 13.5, 'font-weight': 700,
-    }, '🌐 Portfolio · All Missions'));
+    rootG.appendChild(
+      svgEl('rect', {
+        class: 'm-box',
+        x: portX - portW / 2,
+        y: portY - portH / 2,
+        width: portW,
+        height: portH,
+        rx: 12,
+        fill: 'var(--mm-card)',
+        stroke: 'var(--mm-brand)',
+        'stroke-width': 2.4,
+      }),
+    );
+    rootG.appendChild(
+      svgEl(
+        'text',
+        {
+          class: 'm-title',
+          x: portX,
+          y: portY + 5,
+          'text-anchor': 'middle',
+          fill: 'var(--mm-ink)',
+          'font-size': 13.5,
+          'font-weight': 700,
+        },
+        '🌐 Portfolio · All Missions',
+      ),
+    );
     nodesG.appendChild(rootG);
 
     // Band 1: Strategic Outcomes
@@ -181,36 +249,98 @@
       const mx = mXs[idx];
       const accent = palette[idx % palette.length];
       const isOngoing = String(o.mission_type || '').toLowerCase() === 'ongoing';
-      const kindTag = isOngoing ? '🧭 ONGOING' : (o.target_date ? `🎯 ${o.target_date}` : '🎯 MISSION');
+      const kindTag = isOngoing ? '🧭 ONGOING' : o.target_date ? `🎯 ${o.target_date}` : '🎯 MISSION';
       const g = svgEl('g', { class: 'm-node' });
-      g.appendChild(svgEl('rect', {
-        class: 'm-box', x: mx - missionW / 2, y: missionY - missionH / 2, width: missionW, height: missionH, rx: 13,
-        fill: 'var(--mm-card)', stroke: accent, 'stroke-width': 2.5,
-        'stroke-dasharray': isOngoing ? '6 3' : '',
-      }));
-      g.appendChild(svgEl('text', {
-        x: mx, y: missionY - 17, 'text-anchor': 'middle', fill: accent, 'font-size': 10, 'font-weight': 700, 'letter-spacing': '0.05em',
-      }, `${String(o.code || 'M' + (idx + 1)).toUpperCase()} · ${kindTag}`));
-      g.appendChild(svgEl('text', {
-        class: 'm-title', x: mx, y: missionY + 4, 'text-anchor': 'middle', fill: 'var(--mm-ink)', 'font-size': 13.5, 'font-weight': 700,
-      }, trunc(o.short_title || o.title || o.id, 26)));
-      g.appendChild(svgEl('text', {
-        x: mx, y: missionY + 23, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 10.2,
-      }, trunc(o.summary || o.status || '', 30)));
+      g.appendChild(
+        svgEl('rect', {
+          class: 'm-box',
+          x: mx - missionW / 2,
+          y: missionY - missionH / 2,
+          width: missionW,
+          height: missionH,
+          rx: 13,
+          fill: 'var(--mm-card)',
+          stroke: accent,
+          'stroke-width': 2.5,
+          'stroke-dasharray': isOngoing ? '6 3' : '',
+        }),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          {
+            x: mx,
+            y: missionY - 17,
+            'text-anchor': 'middle',
+            fill: accent,
+            'font-size': 10,
+            'font-weight': 700,
+            'letter-spacing': '0.05em',
+          },
+          `${String(o.code || 'M' + (idx + 1)).toUpperCase()} · ${kindTag}`,
+        ),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          {
+            class: 'm-title',
+            x: mx,
+            y: missionY + 4,
+            'text-anchor': 'middle',
+            fill: 'var(--mm-ink)',
+            'font-size': 13.5,
+            'font-weight': 700,
+          },
+          trunc(o.short_title || o.title || o.id, 26),
+        ),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          {
+            x: mx,
+            y: missionY + 23,
+            'text-anchor': 'middle',
+            fill: 'var(--mm-muted)',
+            'font-size': 10.2,
+          },
+          trunc(o.summary || o.status || '', 30),
+        ),
+      );
       g.onclick = () => onSelect && onSelect('outcomes', o);
       nodesG.appendChild(g);
     });
 
     // Band 2 Left: Active Areas / Projects
     if (lifeBoxH) {
-      nodesG.appendChild(svgEl('rect', {
-        x: lifeBoxX, y: lifeBoxY, width: lifeBoxW, height: lifeBoxH, rx: 14,
-        fill: 'color-mix(in srgb, var(--mm-brand) 5%, var(--mm-card))',
-        stroke: 'var(--mm-line)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4',
-      }));
-      nodesG.appendChild(svgEl('text', {
-        x: lifeBoxX + 16, y: lifeBoxY + 24, fill: 'var(--mm-muted)', 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.06em',
-      }, 'ACTIVE AREAS & PROJECTS'));
+      nodesG.appendChild(
+        svgEl('rect', {
+          x: lifeBoxX,
+          y: lifeBoxY,
+          width: lifeBoxW,
+          height: lifeBoxH,
+          rx: 14,
+          fill: 'color-mix(in srgb, var(--mm-brand) 5%, var(--mm-card))',
+          stroke: 'var(--mm-line)',
+          'stroke-width': 1.6,
+          'stroke-dasharray': '5 4',
+        }),
+      );
+      nodesG.appendChild(
+        svgEl(
+          'text',
+          {
+            x: lifeBoxX + 16,
+            y: lifeBoxY + 24,
+            fill: 'var(--mm-muted)',
+            'font-size': 11,
+            'font-weight': 700,
+            'letter-spacing': '0.06em',
+          },
+          'ACTIVE AREAS & PROJECTS',
+        ),
+      );
       const itemW = Math.floor((lifeBoxW - 32 - (lifeCols - 1) * 14) / lifeCols);
       lifeItems.forEach((it, idx) => {
         const r = Math.floor(idx / lifeCols);
@@ -218,13 +348,30 @@
         const gx = lifeBoxX + 16 + c * (itemW + 14);
         const gy = lifeBoxY + 42 + r * 58;
         const g = svgEl('g', { class: 'm-node' });
-        g.appendChild(svgEl('rect', {
-          class: 'm-box', x: gx, y: gy, width: itemW, height: 46, rx: 9,
-          fill: 'var(--mm-card)', stroke: it.dot === 'var(--mm-risk-bar)' ? 'var(--mm-risk-bar)' : 'var(--mm-border)', 'stroke-width': 1.5,
-        }));
+        g.appendChild(
+          svgEl('rect', {
+            class: 'm-box',
+            x: gx,
+            y: gy,
+            width: itemW,
+            height: 46,
+            rx: 9,
+            fill: 'var(--mm-card)',
+            stroke: it.dot === 'var(--mm-risk-bar)' ? 'var(--mm-risk-bar)' : 'var(--mm-border)',
+            'stroke-width': 1.5,
+          }),
+        );
         g.appendChild(svgEl('circle', { cx: gx + 13, cy: gy + 19, r: 4.2, fill: it.dot }));
-        g.appendChild(svgEl('text', { class: 'm-title', x: gx + 24, y: gy + 22, fill: 'var(--mm-ink)', 'font-size': 12, 'font-weight': 600 }, trunc(it.slug, 20)));
-        g.appendChild(svgEl('text', { x: gx + 24, y: gy + 37, fill: 'var(--mm-muted)', 'font-size': 10.2 }, trunc(it.sub, 24)));
+        g.appendChild(
+          svgEl(
+            'text',
+            { class: 'm-title', x: gx + 24, y: gy + 22, fill: 'var(--mm-ink)', 'font-size': 12, 'font-weight': 600 },
+            trunc(it.slug, 20),
+          ),
+        );
+        g.appendChild(
+          svgEl('text', { x: gx + 24, y: gy + 37, fill: 'var(--mm-muted)', 'font-size': 10.2 }, trunc(it.sub, 24)),
+        );
         nodesG.appendChild(g);
       });
     }
@@ -232,80 +379,211 @@
     // Band 2 Right: Sub-Missions / Precedents
     if (subBoxH) {
       const parentIdx = missionList.length - 1;
-      const targetX = mXs[parentIdx] || (subBoxX + subBoxW / 2);
-      linesG.appendChild(svgEl('line', {
-        x1: targetX, y1: subBoxY, x2: targetX, y2: missionY + missionH / 2 + 6,
-        stroke: 'var(--mm-ok)', 'stroke-width': 2.2, 'marker-end': 'url(#mm-arrow-ok)',
-      }));
-      nodesG.appendChild(svgEl('rect', {
-        x: subBoxX, y: subBoxY, width: subBoxW, height: subBoxH, rx: 14,
-        fill: 'color-mix(in srgb, var(--mm-ok) 6%, var(--mm-card))',
-        stroke: 'var(--mm-ok)', 'stroke-width': 1.6, 'stroke-dasharray': '5 4',
-      }));
-      nodesG.appendChild(svgEl('text', {
-        x: subBoxX + 16, y: subBoxY + 24, fill: 'var(--mm-ok)', 'font-size': 11, 'font-weight': 700, 'letter-spacing': '0.06em',
-      }, 'SUB-MISSIONS & PRECEDENTS'));
+      const targetX = mXs[parentIdx] || subBoxX + subBoxW / 2;
+      linesG.appendChild(
+        svgEl('line', {
+          x1: targetX,
+          y1: subBoxY,
+          x2: targetX,
+          y2: missionY + missionH / 2 + 6,
+          stroke: 'var(--mm-ok)',
+          'stroke-width': 2.2,
+          'marker-end': 'url(#mm-arrow-ok)',
+        }),
+      );
+      nodesG.appendChild(
+        svgEl('rect', {
+          x: subBoxX,
+          y: subBoxY,
+          width: subBoxW,
+          height: subBoxH,
+          rx: 14,
+          fill: 'color-mix(in srgb, var(--mm-ok) 6%, var(--mm-card))',
+          stroke: 'var(--mm-ok)',
+          'stroke-width': 1.6,
+          'stroke-dasharray': '5 4',
+        }),
+      );
+      nodesG.appendChild(
+        svgEl(
+          'text',
+          {
+            x: subBoxX + 16,
+            y: subBoxY + 24,
+            fill: 'var(--mm-ok)',
+            'font-size': 11,
+            'font-weight': 700,
+            'letter-spacing': '0.06em',
+          },
+          'SUB-MISSIONS & PRECEDENTS',
+        ),
+      );
       subOutcomes.forEach((sm, idx) => {
         const sy = subBoxY + 38 + idx * subRowH;
         const smOngoing = String(sm.mission_type || '').toLowerCase() === 'ongoing';
         const g = svgEl('g', { class: 'm-node' });
-        g.appendChild(svgEl('rect', {
-          class: 'm-box', x: subBoxX + 14, y: sy, width: subBoxW - 28, height: 46, rx: 9,
-          fill: 'var(--mm-card)', stroke: 'var(--mm-ok)', 'stroke-width': 1.5,
-          'stroke-dasharray': smOngoing ? '5 3' : '',
-        }));
-        g.appendChild(svgEl('text', { x: subBoxX + 28, y: sy + 17, fill: 'var(--mm-ok)', 'font-size': 9.8, 'font-weight': 700 },
-          `${String(sm.code || 'SUB').toUpperCase()}${smOngoing ? ' · 🧭 ONGOING' : ''}`));
-        g.appendChild(svgEl('text', { class: 'm-title', x: subBoxX + 28, y: sy + 34, fill: 'var(--mm-ink)', 'font-size': 12.2, 'font-weight': 700 },
-          trunc(sm.short_title || sm.title || sm.id, 30)));
+        g.appendChild(
+          svgEl('rect', {
+            class: 'm-box',
+            x: subBoxX + 14,
+            y: sy,
+            width: subBoxW - 28,
+            height: 46,
+            rx: 9,
+            fill: 'var(--mm-card)',
+            stroke: 'var(--mm-ok)',
+            'stroke-width': 1.5,
+            'stroke-dasharray': smOngoing ? '5 3' : '',
+          }),
+        );
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: subBoxX + 28, y: sy + 17, fill: 'var(--mm-ok)', 'font-size': 9.8, 'font-weight': 700 },
+            `${String(sm.code || 'SUB').toUpperCase()}${smOngoing ? ' · 🧭 ONGOING' : ''}`,
+          ),
+        );
+        g.appendChild(
+          svgEl(
+            'text',
+            {
+              class: 'm-title',
+              x: subBoxX + 28,
+              y: sy + 34,
+              fill: 'var(--mm-ink)',
+              'font-size': 12.2,
+              'font-weight': 700,
+            },
+            trunc(sm.short_title || sm.title || sm.id, 30),
+          ),
+        );
         g.onclick = () => onSelect && onSelect('outcomes', sm);
         nodesG.appendChild(g);
       });
     }
 
     // Band 3: Enabling Pillars & Goals
-    linesG.appendChild(svgEl('line', { x1: colX[0], y1: eaBusY, x2: colX[2], y2: eaBusY, stroke: 'var(--mm-line)', 'stroke-width': 2, 'stroke-dasharray': '5 4' }));
+    linesG.appendChild(
+      svgEl('line', {
+        x1: colX[0],
+        y1: eaBusY,
+        x2: colX[2],
+        y2: eaBusY,
+        stroke: 'var(--mm-line)',
+        'stroke-width': 2,
+        'stroke-dasharray': '5 4',
+      }),
+    );
     if (subBoxH) {
       const busUpX = mXs[mXs.length - 1] || 920;
-      linesG.appendChild(svgEl('line', {
-        x1: busUpX, y1: eaBusY, x2: busUpX, y2: subBoxY + subBoxH + 4,
-        stroke: 'var(--mm-ok)', 'stroke-width': 2.2, 'stroke-dasharray': '5 3', 'marker-end': 'url(#mm-arrow-ok)',
-      }));
+      linesG.appendChild(
+        svgEl('line', {
+          x1: busUpX,
+          y1: eaBusY,
+          x2: busUpX,
+          y2: subBoxY + subBoxH + 4,
+          stroke: 'var(--mm-ok)',
+          'stroke-width': 2.2,
+          'stroke-dasharray': '5 3',
+          'marker-end': 'url(#mm-arrow-ok)',
+        }),
+      );
     }
     colX.forEach((cx) => {
-      linesG.appendChild(svgEl('line', { x1: cx, y1: eaBusY, x2: cx, y2: themeY - 26, stroke: 'var(--mm-line)', 'stroke-width': 2 }));
+      linesG.appendChild(
+        svgEl('line', { x1: cx, y1: eaBusY, x2: cx, y2: themeY - 26, stroke: 'var(--mm-line)', 'stroke-width': 2 }),
+      );
     });
 
     eaCols.forEach((col, ci) => {
       const cx = colX[ci];
       const thG = svgEl('g', { class: 'm-node' });
-      thG.appendChild(svgEl('rect', {
-        class: 'm-box', x: cx - colW / 2, y: themeY - 26, width: colW, height: 52, rx: 11,
-        fill: 'var(--mm-card)', stroke: col.accent, 'stroke-width': 2,
-      }));
-      thG.appendChild(svgEl('text', { class: 'm-title', x: cx, y: themeY - 4, 'text-anchor': 'middle', fill: 'var(--mm-ink)', 'font-size': 13.5, 'font-weight': 700 }, trunc(col.title, 28)));
-      thG.appendChild(svgEl('text', { x: cx, y: themeY + 15, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 11 }, `${col.items.length} goal${col.items.length === 1 ? '' : 's'}`));
+      thG.appendChild(
+        svgEl('rect', {
+          class: 'm-box',
+          x: cx - colW / 2,
+          y: themeY - 26,
+          width: colW,
+          height: 52,
+          rx: 11,
+          fill: 'var(--mm-card)',
+          stroke: col.accent,
+          'stroke-width': 2,
+        }),
+      );
+      thG.appendChild(
+        svgEl(
+          'text',
+          {
+            class: 'm-title',
+            x: cx,
+            y: themeY - 4,
+            'text-anchor': 'middle',
+            fill: 'var(--mm-ink)',
+            'font-size': 13.5,
+            'font-weight': 700,
+          },
+          trunc(col.title, 28),
+        ),
+      );
+      thG.appendChild(
+        svgEl(
+          'text',
+          { x: cx, y: themeY + 15, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 11 },
+          `${col.items.length} goal${col.items.length === 1 ? '' : 's'}`,
+        ),
+      );
       nodesG.appendChild(thG);
 
       if (col.items.length) {
         const lastY = childStartY + (col.items.length - 1) * childGap;
-        linesG.appendChild(svgEl('line', { x1: cx, y1: themeY + 26, x2: cx, y2: lastY, stroke: 'var(--mm-line)', 'stroke-width': 2 }));
+        linesG.appendChild(
+          svgEl('line', { x1: cx, y1: themeY + 26, x2: cx, y2: lastY, stroke: 'var(--mm-line)', 'stroke-width': 2 }),
+        );
       }
       col.items.forEach((gItem, ri) => {
         const gy = childStartY + ri * childGap;
         const dc = dotColor(gItem.status, gItem.open_count);
-        const codeShort = String(gItem.code || gItem.id || '').replace('Thread ', 'T').replace('Goal ', 'G');
+        const codeShort = String(gItem.code || gItem.id || '')
+          .replace('Thread ', 'T')
+          .replace('Goal ', 'G');
         const g = svgEl('g', { class: 'm-node' });
-        g.appendChild(svgEl('rect', {
-          class: 'm-box', x: cx - colW / 2, y: gy - 24, width: colW, height: 48, rx: 9,
-          fill: 'var(--mm-card)', stroke: 'color-mix(in srgb, var(--mm-line) 60%, var(--mm-border))', 'stroke-width': 1.5,
-        }));
+        g.appendChild(
+          svgEl('rect', {
+            class: 'm-box',
+            x: cx - colW / 2,
+            y: gy - 24,
+            width: colW,
+            height: 48,
+            rx: 9,
+            fill: 'var(--mm-card)',
+            stroke: 'color-mix(in srgb, var(--mm-line) 60%, var(--mm-border))',
+            'stroke-width': 1.5,
+          }),
+        );
         g.appendChild(svgEl('circle', { cx: cx - colW / 2 + 16, cy: gy - 4, r: 4.5, fill: dc }));
-        g.appendChild(svgEl('text', { class: 'm-title', x: cx - colW / 2 + 28, y: gy - 1, fill: 'var(--mm-ink)', 'font-size': 12.2, 'font-weight': 600 },
-          trunc(`${codeShort} · ${gItem.title || gItem.name || gItem.id}`, 34)));
-        const freshLbl = (gItem.freshness && gItem.freshness.label) ? ` · ${gItem.freshness.label}` : '';
-        g.appendChild(svgEl('text', { x: cx - colW / 2 + 28, y: gy + 15, fill: 'var(--mm-muted)', 'font-size': 10.5 },
-          trunc(`${gItem.status || 'active'}${freshLbl}`, 38)));
+        g.appendChild(
+          svgEl(
+            'text',
+            {
+              class: 'm-title',
+              x: cx - colW / 2 + 28,
+              y: gy - 1,
+              fill: 'var(--mm-ink)',
+              'font-size': 12.2,
+              'font-weight': 600,
+            },
+            trunc(`${codeShort} · ${gItem.title || gItem.name || gItem.id}`, 34),
+          ),
+        );
+        const freshLbl = gItem.freshness && gItem.freshness.label ? ` · ${gItem.freshness.label}` : '';
+        g.appendChild(
+          svgEl(
+            'text',
+            { x: cx - colW / 2 + 28, y: gy + 15, fill: 'var(--mm-muted)', 'font-size': 10.5 },
+            trunc(`${gItem.status || 'active'}${freshLbl}`, 38),
+          ),
+        );
         g.onclick = () => onSelect && onSelect('goals', gItem);
         nodesG.appendChild(g);
       });
@@ -319,18 +597,64 @@
     const probeStatus = (probes.omlx && probes.omlx.status) || 'local';
     const targetMo = Number(spend.target_monthly || 0);
     const botNodes = [
-      { x: 200, stroke: (openActions + openDecs) ? 'var(--mm-warn-bar)' : 'var(--mm-ok)', title: `Open Actions (${openActions + openDecs})`, sub: `${openActions} actions · ${openDecs} open decisions` },
-      { x: 560, stroke: 'var(--mm-brand)', title: 'Workspaces & Threads', sub: `${hubsN} pinned hubs · ${threadsN} active threads` },
-      { x: 920, stroke: 'var(--tk-sys, var(--mm-brand))', title: 'Local Runtime & Spend', sub: targetMo ? `${targetMo.toFixed(2)}/mo · runtime ${probeStatus}` : `Local encrypted SQLite · ${probeStatus}` },
+      {
+        x: 200,
+        stroke: openActions + openDecs ? 'var(--mm-warn-bar)' : 'var(--mm-ok)',
+        title: `Open Actions (${openActions + openDecs})`,
+        sub: `${openActions} actions · ${openDecs} open decisions`,
+      },
+      {
+        x: 560,
+        stroke: 'var(--mm-brand)',
+        title: 'Workspaces & Threads',
+        sub: `${hubsN} pinned hubs · ${threadsN} active threads`,
+      },
+      {
+        x: 920,
+        stroke: 'var(--tk-sys, var(--mm-brand))',
+        title: 'Local Runtime & Spend',
+        sub: targetMo
+          ? `${targetMo.toFixed(2)}/mo · runtime ${probeStatus}`
+          : `Local encrypted SQLite · ${probeStatus}`,
+      },
     ];
     for (const bn of botNodes) {
       const g = svgEl('g', { class: 'm-node' });
-      g.appendChild(svgEl('rect', {
-        class: 'm-box', x: bn.x - 152, y: baseY - 24, width: 304, height: 52, rx: 11,
-        fill: 'var(--mm-card)', stroke: bn.stroke, 'stroke-width': 1.8,
-      }));
-      g.appendChild(svgEl('text', { class: 'm-title', x: bn.x, y: baseY - 2, 'text-anchor': 'middle', fill: 'var(--mm-ink)', 'font-size': 13, 'font-weight': 700 }, bn.title));
-      g.appendChild(svgEl('text', { x: bn.x, y: baseY + 17, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 11 }, bn.sub));
+      g.appendChild(
+        svgEl('rect', {
+          class: 'm-box',
+          x: bn.x - 152,
+          y: baseY - 24,
+          width: 304,
+          height: 52,
+          rx: 11,
+          fill: 'var(--mm-card)',
+          stroke: bn.stroke,
+          'stroke-width': 1.8,
+        }),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          {
+            class: 'm-title',
+            x: bn.x,
+            y: baseY - 2,
+            'text-anchor': 'middle',
+            fill: 'var(--mm-ink)',
+            'font-size': 13,
+            'font-weight': 700,
+          },
+          bn.title,
+        ),
+      );
+      g.appendChild(
+        svgEl(
+          'text',
+          { x: bn.x, y: baseY + 17, 'text-anchor': 'middle', fill: 'var(--mm-muted)', 'font-size': 11 },
+          bn.sub,
+        ),
+      );
       nodesG.appendChild(g);
     }
 
@@ -362,11 +686,7 @@
       const tbRight = tbRect.right - (rect.left || 0) + gap;
       const tbTop = tbRect.top - (rect.top || 0) - gap;
       const tbBottom = tbRect.bottom - (rect.top || 0) + gap;
-      const overlaps =
-        pixLeft + drawW > tbLeft &&
-        pixLeft < tbRight &&
-        pixTop + drawH > tbTop &&
-        pixTop < tbBottom;
+      const overlaps = pixLeft + drawW > tbLeft && pixLeft < tbRight && pixTop + drawH > tbTop && pixTop < tbBottom;
 
       if (overlaps) {
         // Candidate A: keep full top-to-bottom height in the region left of the vertical toolbar.
@@ -437,40 +757,58 @@
 
     if (typeof ResizeObserver === 'function') {
       const ro = new ResizeObserver(() => {
-        if (!wrap.isConnected) { ro.disconnect(); return; }
+        if (!wrap.isConnected) {
+          ro.disconnect();
+          return;
+        }
         if (!localState.userMoved) fitToSafeArea();
       });
       ro.observe(wrap);
     }
 
     // Ctrl/Cmd + wheel zoom
-    wrap.addEventListener('wheel', (e) => {
-      if (!(e.ctrlKey || e.metaKey)) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const raw = Math.exp(-e.deltaY * 0.0045);
-      zoomBy(Math.max(0.88, Math.min(1.13, raw)), e.clientX, e.clientY);
-    }, { passive: false });
+    wrap.addEventListener(
+      'wheel',
+      (e) => {
+        if (!(e.ctrlKey || e.metaKey)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const raw = Math.exp(-e.deltaY * 0.0045);
+        zoomBy(Math.max(0.88, Math.min(1.13, raw)), e.clientX, e.clientY);
+      },
+      { passive: false },
+    );
 
     // Safari / WKWebView trackpad pinch
     let gPinch = null;
     ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => {
-      wrap.addEventListener(t, (e) => {
-        e.preventDefault();
-        if (navigator.maxTouchPoints > 0) return;
-        if (t === 'gestureend') { gPinch = null; return; }
-        if (t === 'gesturestart' || !gPinch) { gPinch = { lastScale: e.scale || 1 }; return; }
-        const cur = e.scale || 1;
-        const factor = cur / (gPinch.lastScale || 1);
-        gPinch.lastScale = cur;
-        if (Number.isFinite(factor) && factor > 0 && Math.abs(factor - 1) > 0.0005) {
-          zoomBy(factor, e.clientX, e.clientY);
-        }
-      }, { passive: false });
+      wrap.addEventListener(
+        t,
+        (e) => {
+          e.preventDefault();
+          if (navigator.maxTouchPoints > 0) return;
+          if (t === 'gestureend') {
+            gPinch = null;
+            return;
+          }
+          if (t === 'gesturestart' || !gPinch) {
+            gPinch = { lastScale: e.scale || 1 };
+            return;
+          }
+          const cur = e.scale || 1;
+          const factor = cur / (gPinch.lastScale || 1);
+          gPinch.lastScale = cur;
+          if (Number.isFinite(factor) && factor > 0 && Math.abs(factor - 1) > 0.0005) {
+            zoomBy(factor, e.clientX, e.clientY);
+          }
+        },
+        { passive: false },
+      );
     });
 
     wrap.addEventListener('dblclick', (e) => {
-      if (e.target.closest('.m-node') || e.target.closest('.map-toolbar') || e.target.closest('.map-hint-toast')) return;
+      if (e.target.closest('.m-node') || e.target.closest('.map-toolbar') || e.target.closest('.map-hint-toast'))
+        return;
       fitToSafeArea();
     });
 
@@ -501,7 +839,10 @@
           const svgPtY = (my - rect.top - offY) / baseScale;
           const fromK = localState.transform.k;
           pinch = {
-            rect, baseScale, offX, offY,
+            rect,
+            baseScale,
+            offX,
+            offY,
             d0: Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) || 1,
             fromK,
             worldX: (svgPtX - localState.transform.x) / fromK,
@@ -569,8 +910,14 @@
     wrap.addEventListener('pointercancel', endDrag);
 
     return {
-      zoomIn: () => { const r = svg.getBoundingClientRect(); zoomBy(1.15, r.left + r.width / 2, r.top + r.height / 2); },
-      zoomOut: () => { const r = svg.getBoundingClientRect(); zoomBy(1 / 1.15, r.left + r.width / 2, r.top + r.height / 2); },
+      zoomIn: () => {
+        const r = svg.getBoundingClientRect();
+        zoomBy(1.15, r.left + r.width / 2, r.top + r.height / 2);
+      },
+      zoomOut: () => {
+        const r = svg.getBoundingClientRect();
+        zoomBy(1 / 1.15, r.left + r.width / 2, r.top + r.height / 2);
+      },
       fit: fitToSafeArea,
     };
   }
@@ -584,10 +931,16 @@
     tb.setAttribute('role', 'toolbar');
     tb.setAttribute('aria-label', 'Map controls');
     tb.setAttribute('aria-orientation', 'vertical');
-    const bIn = mk('button', 'map-ctrl-btn', '+'); bIn.type = 'button'; bIn.title = 'Zoom in';
+    const bIn = mk('button', 'map-ctrl-btn', '+');
+    bIn.type = 'button';
+    bIn.title = 'Zoom in';
     const ro = mk('span', 'map-zoom-val mm-mono', '100%');
-    const bOut = mk('button', 'map-ctrl-btn', '−'); bOut.type = 'button'; bOut.title = 'Zoom out';
-    const bFit = mk('button', 'map-ctrl-btn', 'Fit'); bFit.type = 'button'; bFit.title = 'Reset pan & zoom (Fit)';
+    const bOut = mk('button', 'map-ctrl-btn', '−');
+    bOut.type = 'button';
+    bOut.title = 'Zoom out';
+    const bFit = mk('button', 'map-ctrl-btn', 'Fit');
+    bFit.type = 'button';
+    bFit.title = 'Reset pan & zoom (Fit)';
     const bFs = mk('button', 'map-ctrl-btn' + (isFs ? ' map-ctrl-btn-active' : ''), isFs ? '✕' : '⤢');
     bFs.type = 'button';
     bFs.title = isFs ? 'Exit full screen' : 'Expand map to full screen';
@@ -597,11 +950,18 @@
     tb.append(bIn, ro, bOut, bFit, bFs, bInfo);
 
     const toast = mk('div', 'map-hint-toast' + (mapState.hintOpen ? '' : ' is-hidden'));
-    toast.appendChild(mk('span', '', 'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit'));
+    toast.appendChild(
+      mk('span', '', 'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit'),
+    );
     const tClose = mk('button', 'map-ctrl-btn', '✕');
     tClose.type = 'button';
     tClose.style.cssText = 'height:20px;min-width:20px;padding:0 5px;font-size:10px;border-radius:999px;';
-    tClose.onclick = (e) => { e.stopPropagation(); mapState.hintOpen = false; toast.classList.add('is-hidden'); bInfo.classList.remove('map-ctrl-btn-active'); };
+    tClose.onclick = (e) => {
+      e.stopPropagation();
+      mapState.hintOpen = false;
+      toast.classList.add('is-hidden');
+      bInfo.classList.remove('map-ctrl-btn-active');
+    };
     toast.appendChild(tClose);
 
     wrap.append(tb, toast, svg);
@@ -609,10 +969,22 @@
 
     const localSt = isFs ? { transform: { x: 0, y: 0, k: 1 }, fitK: 1, userMoved: false } : mapState;
     const ctrl = attachPanZoom(wrap, svg, vp, ro, tb, localSt);
-    bIn.onclick = (e) => { e.stopPropagation(); ctrl.zoomIn(); };
-    bOut.onclick = (e) => { e.stopPropagation(); ctrl.zoomOut(); };
-    bFit.onclick = (e) => { e.stopPropagation(); ctrl.fit(); };
-    bFs.onclick = (e) => { e.stopPropagation(); if (onToggleFs) onToggleFs(); };
+    bIn.onclick = (e) => {
+      e.stopPropagation();
+      ctrl.zoomIn();
+    };
+    bOut.onclick = (e) => {
+      e.stopPropagation();
+      ctrl.zoomOut();
+    };
+    bFit.onclick = (e) => {
+      e.stopPropagation();
+      ctrl.fit();
+    };
+    bFs.onclick = (e) => {
+      e.stopPropagation();
+      if (onToggleFs) onToggleFs();
+    };
     bInfo.onclick = (e) => {
       e.stopPropagation();
       mapState.hintOpen = !mapState.hintOpen;
@@ -652,23 +1024,37 @@
     const lenses = atlas.lenses || {};
     if (order.length) {
       const bar = mk('div', 'mm-icon-group');
-      const bPort = mk('button', 'mm-icon-btn' + (mapState.activeLens === 'portfolio' ? ' active' : ''), '🗺 Portfolio Hierarchy');
+      const bPort = mk(
+        'button',
+        'mm-icon-btn' + (mapState.activeLens === 'portfolio' ? ' active' : ''),
+        '🗺 Portfolio Hierarchy',
+      );
       bPort.type = 'button';
-      bPort.onclick = () => { mapState.activeLens = 'portfolio'; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+      bPort.onclick = () => {
+        mapState.activeLens = 'portfolio';
+        if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+      };
       bar.appendChild(bPort);
 
       for (const lid of order) {
         const L = lenses[lid];
         if (!L) continue;
         const gapN = (L.gaps || []).length;
-        const b = mk('button', 'mm-icon-btn' + (mapState.activeLens === lid ? ' active' : ''), `${L.icon || '🕸'} ${L.short || lid}`);
+        const b = mk(
+          'button',
+          'mm-icon-btn' + (mapState.activeLens === lid ? ' active' : ''),
+          `${L.icon || '🕸'} ${L.short || lid}`,
+        );
         b.type = 'button';
         if (gapN) {
           const pill = mk('span', 'mm-badge warn', String(gapN));
           pill.style.marginLeft = '4px';
           b.appendChild(pill);
         }
-        b.onclick = () => { mapState.activeLens = lid; if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+        b.onclick = () => {
+          mapState.activeLens = lid;
+          if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+        };
         bar.appendChild(b);
       }
       wrap.appendChild(bar);
@@ -676,11 +1062,13 @@
 
     // If user selected one of the 5 Connection Atlas lenses, render the 1:1 Atlas here!
     if (mapState.activeLens !== 'portfolio' && lenses[mapState.activeLens] && window.__TK_ATLAS__) {
-      wrap.appendChild(window.__TK_ATLAS__.renderConnectionAtlasSection({
-        derived,
-        lensId: mapState.activeLens,
-        onOpenProof,
-      }));
+      wrap.appendChild(
+        window.__TK_ATLAS__.renderConnectionAtlasSection({
+          derived,
+          lensId: mapState.activeLens,
+          onOpenProof,
+        }),
+      );
       return wrap;
     }
 
@@ -690,18 +1078,35 @@
     const head = mk('div', 'mm-section-head');
     head.style.marginBottom = '0';
     head.appendChild(mk('h2', '', '🗺 Strategic Mission Map'));
-    head.appendChild(mk('span', 'mm-sub', 'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit'));
+    head.appendChild(
+      mk(
+        'span',
+        'mm-sub',
+        'Drag to pan · Pinch or ⌘/Ctrl+scroll to zoom · Click any box to edit · Double-click to Fit',
+      ),
+    );
     card.appendChild(head);
 
-    card.appendChild(buildPortfolioStage({
-      derived, outcomes, goals, onSelect,
-      isFs: false,
-      onToggleFs: () => openFullscreenMap({ derived, outcomes, goals, onSelect }),
-    }));
+    card.appendChild(
+      buildPortfolioStage({
+        derived,
+        outcomes,
+        goals,
+        onSelect,
+        isFs: false,
+        onToggleFs: () => openFullscreenMap({ derived, outcomes, goals, onSelect }),
+      }),
+    );
 
     const legend = mk('div', 'mm-icon-group');
     legend.style.justifyContent = 'center';
-    for (const txt of ['● Active / Done', '● Waiting / Gated', '● Paused', '━━ Time-Bound Mission', '╌╌ Ongoing Vision']) {
+    for (const txt of [
+      '● Active / Done',
+      '● Waiting / Gated',
+      '● Paused',
+      '━━ Time-Bound Mission',
+      '╌╌ Ongoing Vision',
+    ]) {
       legend.appendChild(mk('span', 'mm-sub', txt));
     }
     card.appendChild(legend);

@@ -14,17 +14,30 @@ test('SqlCipherHttpAdapter enforces Tier 2 boundary, loopback host, mandatory ET
 
   const calls = [];
   const fakeFetch = async (url, init) => {
-    calls.push({ url, method: init.method, auth: init.headers.Authorization, body: init.body ? JSON.parse(init.body) : null });
+    calls.push({
+      url,
+      method: init.method,
+      auth: init.headers.Authorization,
+      body: init.body ? JSON.parse(init.body) : null,
+    });
     if (url.includes('/v1/search')) {
       return { ok: true, status: 200, json: async () => ({ query: 'mission', count: 1, items: [{ itemId: 'g-1' }] }) };
     }
     if (init.method === 'PATCH' && JSON.parse(init.body).expectedEtag === 'stale') {
-      return { ok: false, status: 409, json: async () => ({ message: 'ETag mismatch', currentItem: { etag: 'fresh' } }) };
+      return {
+        ok: false,
+        status: 409,
+        json: async () => ({ message: 'ETag mismatch', currentItem: { etag: 'fresh' } }),
+      };
     }
     if (init.method === 'DELETE') {
       return { ok: true, status: 200, json: async () => ({ deleted: true, versionId: 4 }) };
     }
-    return { ok: true, status: 200, json: async () => ({ items: [{ itemId: 'g-1', etag: 'e1' }], item: { itemId: 'g-1', etag: 'e2' } }) };
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ items: [{ itemId: 'g-1', etag: 'e1' }], item: { itemId: 'g-1', etag: 'e2' } }),
+    };
   };
 
   const dummyTok = ['test', 'token'].join('-');
@@ -93,7 +106,11 @@ test('Studio server proxies /api/sqlcipher/* server-side behind session+CSRF wit
     }
     return { ok: true, status: 200, json: async () => ({ ok: true }) };
   };
-  const sqlcipher = new SqlCipherHttpAdapter({ baseUrl: 'http://127.0.0.1:8788', token: secretToken, fetchImpl: fakeFetch });
+  const sqlcipher = new SqlCipherHttpAdapter({
+    baseUrl: 'http://127.0.0.1:8788',
+    token: secretToken,
+    fetchImpl: fakeFetch,
+  });
   const { server, accessSecret } = createStudioServer({ vaultRoot: dir, sqlcipher });
   const origin = 'http://127.0.0.1:8787';
   try {
@@ -117,11 +134,19 @@ test('Studio server proxies /api/sqlcipher/* server-side behind session+CSRF wit
     assert.equal(stRes.json().sqlcipherConfigured, true);
 
     // 3. Authenticated server-side proxy succeeds.
-    const caps = await dispatchInProcess(server, { method: 'GET', url: '/api/sqlcipher/capabilities', headers: { cookie } });
+    const caps = await dispatchInProcess(server, {
+      method: 'GET',
+      url: '/api/sqlcipher/capabilities',
+      headers: { cookie },
+    });
     assert.equal(caps.status, 200);
     assert.equal(caps.json().adapter, 'sqlcipher');
 
-    const goals = await dispatchInProcess(server, { method: 'GET', url: '/api/sqlcipher/stores/goals/items', headers: { cookie } });
+    const goals = await dispatchInProcess(server, {
+      method: 'GET',
+      url: '/api/sqlcipher/stores/goals/items',
+      headers: { cookie },
+    });
     assert.equal(goals.status, 200);
     assert.equal(goals.json().items[0].itemId, 'goal-1');
 

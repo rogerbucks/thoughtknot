@@ -53,7 +53,12 @@
       ['Liquid Today', fmtMoney(wf.liquid_today_aud, cur), 'var(--mm-brand)', 'kpi-cash-floor'],
       ['Post-Sale Pool', fmtMoney(wf.post_beck_pool_aud, cur), 'var(--mm-ok)', 'kpi-net-equity'],
       ['Post-Setup Reserve', fmtMoney(wf.uk_post_setup_reserve_aud, cur), 'var(--mm-ok)', 'kpi-uk-reserve'],
-      ['Target Reserve (FX)', wf.uk_post_setup_reserve_gbp != null ? fmtMoney(wf.uk_post_setup_reserve_gbp, 'GBP') : '—', 'var(--mm-brand)', 'kpi-uk-reserve'],
+      [
+        'Target Reserve (FX)',
+        wf.uk_post_setup_reserve_gbp != null ? fmtMoney(wf.uk_post_setup_reserve_gbp, 'GBP') : '—',
+        'var(--mm-brand)',
+        'kpi-uk-reserve',
+      ],
     ];
     for (const [lbl, val, col, pid] of topKpis) {
       const w = mk('div', 'mm-well');
@@ -80,8 +85,20 @@
         const tr = document.createElement('tr');
         tr.append(
           mk('td', '', st.label || st.title || st.stage || st.id || '—'),
-          mk('td', 'mm-mono', st.delta != null ? fmtMoney(st.delta, cur) : (st.amount != null ? fmtMoney(st.amount, cur) : '—')),
-          mk('td', 'mm-mono', st.balance != null ? fmtMoney(st.balance, cur) : (st.running_aud != null ? fmtMoney(st.running_aud, cur) : '—')),
+          mk(
+            'td',
+            'mm-mono',
+            st.delta != null ? fmtMoney(st.delta, cur) : st.amount != null ? fmtMoney(st.amount, cur) : '—',
+          ),
+          mk(
+            'td',
+            'mm-mono',
+            st.balance != null
+              ? fmtMoney(st.balance, cur)
+              : st.running_aud != null
+                ? fmtMoney(st.running_aud, cur)
+                : '—',
+          ),
           mk('td', 'mm-sub', st.note || st.detail || ''),
         );
         tbody.appendChild(tr);
@@ -118,7 +135,10 @@
     ]) {
       const b = mk('button', 'mm-icon-btn' + (fdState.planTab === key ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { fdState.planTab = key; onRerender(); };
+      b.onclick = () => {
+        fdState.planTab = key;
+        onRerender();
+      };
       tabs.appendChild(b);
     }
     head.appendChild(tabs);
@@ -129,7 +149,8 @@
       const tbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Line', 'Cadence', 'Budget', 'Forecast', 'Variance', 'Status', 'Note']) hr.appendChild(mk('th', '', h));
+      for (const h of ['Line', 'Cadence', 'Budget', 'Forecast', 'Variance', 'Status', 'Note'])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       tbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -142,7 +163,11 @@
           mk('td', 'mm-sub', ln.cadence || ln.cost_type || '—'),
           mk('td', 'mm-mono', fmtMoney(ln.budget, cur)),
           mk('td', 'mm-mono', fmtMoney(ln.forecast, cur)),
-          mk('td', 'mm-mono', `${fmtMoney(ln.variance, cur)}${ln.variance_pct != null ? ` (${ln.variance_pct}%)` : ''}`),
+          mk(
+            'td',
+            'mm-mono',
+            `${fmtMoney(ln.variance, cur)}${ln.variance_pct != null ? ` (${ln.variance_pct}%)` : ''}`,
+          ),
           cSt,
           mk('td', 'mm-sub', ln.note || ''),
         );
@@ -177,7 +202,11 @@
         const atb = document.createElement('tbody');
         for (const a of assump) {
           const tr = document.createElement('tr');
-          tr.append(mk('td', 'mm-mono', a.key || ''), mk('td', '', String(a.value ?? '')), mk('td', 'mm-sub', a.source || ''));
+          tr.append(
+            mk('td', 'mm-mono', a.key || ''),
+            mk('td', '', String(a.value ?? '')),
+            mk('td', 'mm-sub', a.source || ''),
+          );
           atb.appendChild(tr);
         }
         atbl.appendChild(atb);
@@ -189,7 +218,12 @@
         const ctb = document.createElement('tbody');
         for (const c of chLog) {
           const tr = document.createElement('tr');
-          tr.append(mk('td', 'mm-mono', c.date || ''), mk('td', 'mm-sub', c.scope || ''), mk('td', '', c.change || ''), mk('td', 'mm-sub', c.impact || ''));
+          tr.append(
+            mk('td', 'mm-mono', c.date || ''),
+            mk('td', 'mm-sub', c.scope || ''),
+            mk('td', '', c.change || ''),
+            mk('td', 'mm-sub', c.impact || ''),
+          );
           ctb.appendChild(tr);
         }
         ctbl.appendChild(ctb);
@@ -218,15 +252,31 @@
     // Sources Strip
     if (sources.length) {
       const sBar = mk('div', 'mm-icon-group');
-      const bAll = mk('button', 'mm-icon-btn' + (fdState.txnSource === 'all' ? ' active' : ''), `All Sources (${sources.length})`);
+      const bAll = mk(
+        'button',
+        'mm-icon-btn' + (fdState.txnSource === 'all' ? ' active' : ''),
+        `All Sources (${sources.length})`,
+      );
       bAll.type = 'button';
-      bAll.onclick = () => { fdState.txnSource = 'all'; fdState.txnPage = 0; onRerender(); };
+      bAll.onclick = () => {
+        fdState.txnSource = 'all';
+        fdState.txnPage = 0;
+        onRerender();
+      };
       sBar.appendChild(bAll);
       for (const src of sources) {
-        const b = mk('button', 'mm-icon-btn' + (fdState.txnSource === src.source ? ' active' : ''), `${src.source} (${src.txns})`);
+        const b = mk(
+          'button',
+          'mm-icon-btn' + (fdState.txnSource === src.source ? ' active' : ''),
+          `${src.source} (${src.txns})`,
+        );
         b.type = 'button';
         b.title = `${src.date_min || ''} → ${src.date_max || ''} · Outflow ${fmtMoney(src.outflow, cur)}`;
-        b.onclick = () => { fdState.txnSource = src.source; fdState.txnPage = 0; onRerender(); };
+        b.onclick = () => {
+          fdState.txnSource = src.source;
+          fdState.txnPage = 0;
+          onRerender();
+        };
         sBar.appendChild(b);
       }
       card.appendChild(sBar);
@@ -237,7 +287,8 @@
       const ttbl = mk('table', 'mm-table');
       const thead = document.createElement('thead');
       const hr = document.createElement('tr');
-      for (const h of ['Spend Theme (click to filter)', 'Txns', '12m Observed', 'Monthly Avg', 'Note']) hr.appendChild(mk('th', '', h));
+      for (const h of ['Spend Theme (click to filter)', 'Txns', '12m Observed', 'Monthly Avg', 'Note'])
+        hr.appendChild(mk('th', '', h));
       thead.appendChild(hr);
       ttbl.appendChild(thead);
       const tbody = document.createElement('tbody');
@@ -282,7 +333,11 @@
     inp.placeholder = `Search ${txns.length} transactions (merchant, theme, date)…`;
     inp.value = fdState.txnQuery;
     inp.style.minWidth = '260px';
-    inp.oninput = () => { fdState.txnQuery = inp.value; fdState.txnPage = 0; onRerender(); };
+    inp.oninput = () => {
+      fdState.txnQuery = inp.value;
+      fdState.txnPage = 0;
+      onRerender();
+    };
     searchBar.appendChild(inp);
 
     const pager = mk('div', 'mm-icon-group');
@@ -290,19 +345,36 @@
     if (fdState.txnTheme !== 'all' || fdState.txnSource !== 'all' || fdState.txnQuery) {
       const clr = mk('button', 'mm-icon-btn', 'Clear');
       clr.type = 'button';
-      clr.onclick = () => { fdState.txnTheme = 'all'; fdState.txnSource = 'all'; fdState.txnQuery = ''; fdState.txnPage = 0; onRerender(); };
+      clr.onclick = () => {
+        fdState.txnTheme = 'all';
+        fdState.txnSource = 'all';
+        fdState.txnQuery = '';
+        fdState.txnPage = 0;
+        onRerender();
+      };
       pager.appendChild(clr);
     }
-    const prev = mk('button', 'mm-icon-btn', '◀ Prev'); prev.type = 'button'; prev.disabled = page <= 0;
-    prev.onclick = () => { fdState.txnPage = Math.max(0, page - 1); onRerender(); };
-    const next = mk('button', 'mm-icon-btn', 'Next ▶'); next.type = 'button'; next.disabled = page >= totalPages - 1;
-    next.onclick = () => { fdState.txnPage = Math.min(totalPages - 1, page + 1); onRerender(); };
+    const prev = mk('button', 'mm-icon-btn', '◀ Prev');
+    prev.type = 'button';
+    prev.disabled = page <= 0;
+    prev.onclick = () => {
+      fdState.txnPage = Math.max(0, page - 1);
+      onRerender();
+    };
+    const next = mk('button', 'mm-icon-btn', 'Next ▶');
+    next.type = 'button';
+    next.disabled = page >= totalPages - 1;
+    next.onclick = () => {
+      fdState.txnPage = Math.min(totalPages - 1, page + 1);
+      onRerender();
+    };
     pager.append(prev, next);
     searchBar.appendChild(pager);
     card.appendChild(searchBar);
 
     const wrap = mk('div');
-    wrap.style.cssText = 'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
+    wrap.style.cssText =
+      'overflow-x:auto;max-height:420px;overflow-y:auto;border:1px solid var(--mm-border);border-radius:10px;';
     const tbl = mk('table', 'mm-table');
     const thead = document.createElement('thead');
     const hr = document.createElement('tr');
@@ -333,7 +405,9 @@
   function renderFinanceDeepSection({ derived }) {
     const stack = mk('div');
     stack.style.cssText = 'display:flex;flex-direction:column;gap:14px;';
-    const onRerender = () => { if (window.__TK_RERENDER__) window.__TK_RERENDER__(); };
+    const onRerender = () => {
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
     const wf = renderWaterfallCard({ derived });
     if (wf) stack.appendChild(wf);
     const bl = renderBudgetLinesCard({ derived, onRerender });

@@ -1,7 +1,9 @@
 // Kanban Board Map: Interactive multi-store execution board for Plan & Execute.
+// Supports pivoting columns by curated fields (Status, Owner, Priority, Horizon,
+// Trust Status, Store) OR any auto-detected categorical field on loaded records.
 // Zero innerHTML; uses Mission Map CSS tokens; supports drag-and-drop, keyboard
-// lane moves, owner/store filters, swimlane grouping, WIP limits, and Full Screen.
-// Zero hardcoded personal data: owners and cards are derived strictly from live records.
+// column moves, owner/store filters, swimlane grouping, WIP limits, and Full Screen.
+// Zero hardcoded personal data: owners, columns, and cards come strictly from live records.
 (function () {
   const KANBAN_LANES = [
     { id: 'backlog', label: 'Backlog', saveStatus: 'planned', tone: 'brand', wipLimit: 0 },
@@ -11,6 +13,28 @@
     { id: 'done', label: 'Done', saveStatus: 'done', tone: 'ok', wipLimit: 0 },
   ];
 
+  const CURATED_GROUP_FIELDS = [
+    { id: 'status', label: 'Status (Workflow)' },
+    { id: 'owner', label: 'Owner' },
+    { id: 'priority', label: 'Priority' },
+    { id: 'horizon', label: 'Horizon / Quarter' },
+    { id: 'trust_status', label: 'Trust Status' },
+    { id: 'store', label: 'Store / Type (read-only)' },
+  ];
+
+  const PRIORITY_COLUMNS = [
+    { id: 'high', label: 'High / Critical', tone: 'risk', patch: { priority: 'high' } },
+    { id: 'medium', label: 'Medium', tone: 'warn', patch: { priority: 'medium' } },
+    { id: 'low', label: 'Low', tone: 'ok', patch: { priority: 'low' } },
+    { id: 'unset', label: 'Unset', tone: 'brand', patch: { priority: '' } },
+  ];
+
+  const TRUST_COLUMNS = [
+    { id: 'not checked', label: 'Not Checked', tone: 'warn', patch: { trust_status: 'not checked' }, readOnly: false },
+    { id: 'my link', label: 'My Link', tone: 'brand', patch: { trust_status: 'my link' }, readOnly: false },
+    { id: 'official', label: 'Official (Human Confirm)', tone: 'ok', patch: null, readOnly: true },
+  ];
+
   const STORE_LABELS = {
     now: 'Now',
     goals: 'Goal',
@@ -18,7 +42,60 @@
     outcomes: 'Outcome',
   };
 
+  const IGNORED_DETECT_KEYS = new Set([
+    'id',
+    'rev',
+    'etag',
+    'topic',
+    'store',
+    'title',
+    'name',
+    'summary',
+    'note',
+    'why',
+    'body',
+    'text',
+    'detail',
+    'description',
+    'mitigation',
+    'rationale',
+    'tradeoff',
+    'tradeoffs',
+    'status',
+    'kanban_lane',
+    'lifecycle_status',
+    'owner',
+    'priority',
+    'severity',
+    'horizon',
+    'quarter',
+    'timeframe',
+    'trust_status',
+    'spans',
+    'pts',
+    'x',
+    'y',
+    'due',
+    'date',
+    'target_date',
+    'start_date',
+    'end_date',
+    'created_at',
+    'updated_at',
+    'decided_at',
+    'renewal_date',
+    'expires_at',
+    'url',
+    'href',
+    'hill_pos',
+    'progress',
+    'outcome_id',
+    'outcome_ids',
+    'goal_ids',
+  ]);
+
   const kbState = {
+    groupBy: 'status', // curated id or auto-detected custom field key
     storeFilter: 'all', // 'all' | 'now' | 'goals' | 'issues' | 'outcomes'
     ownerFilter: 'all',
     swimlane: 'none', // 'none' | 'owner' | 'store'
@@ -54,6 +131,190 @@
       return 'backlog';
     }
     return 'ready';
+  }
+
+  function classifyPriority(rec) {
+    const raw = String((rec && (rec.priority || rec.severity)) || '')
+      .trim()
+      .toLowerCase();
+    if (['high', 'critical', 'p0', 'p1', 'urgent'].includes(raw)) return 'high';
+    if (['medium', 'med', 'p2', 'normal'].includes(raw)) return 'medium';
+    if (['low', 'minor', 'p3', 'p4'].includes(raw)) return 'low';
+    return 'unset';
+  }
+
+  function classifyTrust(rec) {
+    const raw = String((rec && rec.trust_status) || '')
+      .trim()
+      .toLowerCase();
+    if (raw === 'official') return 'official';
+    if (raw === 'my link') return 'my link';
+    return 'not checked';
+  }
+
+  function formatFieldLabel(key) {
+    return String(key || '')
+      .replace(/[_-]+/g, ' ')
+      .replace(/\b\w/g, (ch) => ch.toUpperCase());
+  }
+
+  function detectKanbanFields(records) {
+    const valueSets = new Map();
+    for (const item of records || []) {
+      const rec = item && item.rec ? item.rec : item;
+      if (!rec || typeof rec !== 'object') continue;
+      for (const [k, v] of Object.entries(rec)) {
+        if (IGNORED_DETECT_KEYS.has(k) || k.startsWith('_')) continue;
+        if (v === null || v === undefined || typeof v === 'object') continue;
+        const str = String(v).trim();
+        if (!str || str.length > 40) continue;
+        if (/^https?:\/\//i.test(str) || /^\d{4}-\d{2}-\d{2}T/.test(str)) continue;
+        if (!valueSets.has(k)) valueSets.set(k, new Set());
+        valueSets.get(k).add(str);
+      }
+    }
+    const detected = [];
+    for (const [k, set] of valueSets.entries()) {
+      if (set.size >= 1 && set.size <= 12) {
+        detected.push({ id: k, label: formatFieldLabel(k) + ' (' + set.size + ')' });
+      }
+    }
+    detected.sort((a, b) => a.id.localeCompare(b.id));
+    return detected;
+  }
+
+  function buildKanbanColumns(cards, groupBy = 'status') {
+    const field = String(groupBy || 'status');
+
+    if (field === 'status') {
+      return {
+        field,
+        columns: KANBAN_LANES.map((l) => ({
+          id: l.id,
+          label: l.label,
+          tone: l.tone,
+          wipLimit: l.wipLimit,
+          readOnly: false,
+          patch: { status: l.saveStatus, kanban_lane: l.id },
+          cards: cards.filter((c) => c.lane === l.id),
+        })),
+      };
+    }
+
+    if (field === 'priority') {
+      return {
+        field,
+        columns: PRIORITY_COLUMNS.map((p) => ({
+          id: p.id,
+          label: p.label,
+          tone: p.tone,
+          wipLimit: 0,
+          readOnly: false,
+          patch: p.patch,
+          cards: cards.filter((c) => classifyPriority(c.rec) === p.id),
+        })),
+      };
+    }
+
+    if (field === 'trust_status') {
+      return {
+        field,
+        columns: TRUST_COLUMNS.map((t) => ({
+          id: t.id,
+          label: t.label,
+          tone: t.tone,
+          wipLimit: 0,
+          readOnly: t.readOnly,
+          patch: t.patch,
+          cards: cards.filter((c) => classifyTrust(c.rec) === t.id),
+        })),
+      };
+    }
+
+    if (field === 'store') {
+      return {
+        field,
+        columns: ['now', 'goals', 'issues', 'outcomes'].map((st) => ({
+          id: st,
+          label: STORE_LABELS[st] || st,
+          tone: st === 'issues' ? 'risk' : st === 'outcomes' ? 'ok' : 'brand',
+          wipLimit: 0,
+          readOnly: true,
+          patch: null,
+          cards: cards.filter((c) => c.store === st),
+        })),
+      };
+    }
+
+    if (field === 'owner') {
+      const owners = Array.from(new Set(cards.map((c) => c.owner))).sort((a, b) => {
+        if (a === 'Unassigned') return 1;
+        if (b === 'Unassigned') return -1;
+        return a.localeCompare(b);
+      });
+      if (owners.length === 0) owners.push('Unassigned');
+      return {
+        field,
+        columns: owners.map((own) => ({
+          id: own,
+          label: own,
+          tone: own === 'Unassigned' ? 'warn' : 'brand',
+          wipLimit: 0,
+          readOnly: false,
+          patch: { owner: own === 'Unassigned' ? '' : own },
+          cards: cards.filter((c) => c.owner === own),
+        })),
+      };
+    }
+
+    if (field === 'horizon') {
+      const getVal = (rec) =>
+        String((rec && (rec.horizon || rec.quarter || rec.timeframe)) || '').trim() || 'Unscheduled';
+      const vals = Array.from(new Set(cards.map((c) => getVal(c.rec)))).sort((a, b) => {
+        if (a === 'Unscheduled') return 1;
+        if (b === 'Unscheduled') return -1;
+        return a.localeCompare(b);
+      });
+      if (vals.length === 0) vals.push('Unscheduled');
+      return {
+        field,
+        columns: vals.map((v) => ({
+          id: v,
+          label: v,
+          tone: v === 'Unscheduled' ? 'warn' : 'brand',
+          wipLimit: 0,
+          readOnly: false,
+          patch: { horizon: v === 'Unscheduled' ? '' : v },
+          cards: cards.filter((c) => getVal(c.rec) === v),
+        })),
+      };
+    }
+
+    // Auto-detected custom record field
+    const getCustom = (rec) => {
+      const raw = rec && rec[field];
+      if (raw === null || raw === undefined) return 'Unset';
+      const s = String(raw).trim();
+      return s || 'Unset';
+    };
+    const vals = Array.from(new Set(cards.map((c) => getCustom(c.rec)))).sort((a, b) => {
+      if (a === 'Unset') return 1;
+      if (b === 'Unset') return -1;
+      return a.localeCompare(b);
+    });
+    if (vals.length === 0) vals.push('Unset');
+    return {
+      field,
+      columns: vals.map((v) => ({
+        id: v,
+        label: v,
+        tone: v === 'Unset' ? 'warn' : 'brand',
+        wipLimit: 0,
+        readOnly: false,
+        patch: { [field]: v === 'Unset' ? '' : v },
+        cards: cards.filter((c) => getCustom(c.rec) === v),
+      })),
+    };
   }
 
   function countLinks(recId, store, relations) {
@@ -108,30 +369,46 @@
     dlg.showModal();
   }
 
-  function buildCardNode(cardItem, { onSelect, onMoveStatus }) {
-    const laneIdx = KANBAN_LANES.findIndex((l) => l.id === cardItem.lane);
+  function applyMove(targetCol, store, rec, { onMoveField, onMoveStatus }) {
+    if (!targetCol || targetCol.readOnly || !targetCol.patch) return;
+    if (onMoveField) {
+      onMoveField(store, rec, targetCol.patch, targetCol.label);
+    } else if (onMoveStatus && targetCol.patch.status) {
+      onMoveStatus(store, rec, targetCol.patch.status, targetCol.id);
+    }
+  }
+
+  function buildCardNode(cardItem, colIdx, columns, { onSelect, onMoveField, onMoveStatus }) {
+    const col = columns[colIdx];
+    const canDrag = !col.readOnly && Boolean(onMoveField || onMoveStatus);
     const art = mk('article', 'kb-card');
     art.setAttribute('role', 'listitem');
-    art.draggable = true;
+    art.draggable = canDrag;
 
-    art.addEventListener('dragstart', (ev) => {
-      kbState.dragPayload = { store: cardItem.store, rec: cardItem.rec, fromLane: cardItem.lane };
-      art.classList.add('is-dragging');
-      if (ev.dataTransfer) {
-        ev.dataTransfer.effectAllowed = 'move';
-        ev.dataTransfer.setData('text/plain', cardItem.store + '/' + cardItem.rec.id);
-      }
-    });
-    art.addEventListener('dragend', () => {
-      kbState.dragPayload = null;
-      art.classList.remove('is-dragging');
-    });
+    if (canDrag) {
+      art.addEventListener('dragstart', (ev) => {
+        kbState.dragPayload = { store: cardItem.store, rec: cardItem.rec, fromColId: col.id };
+        art.classList.add('is-dragging');
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = 'move';
+          ev.dataTransfer.setData('text/plain', cardItem.store + '/' + cardItem.rec.id);
+        }
+      });
+      art.addEventListener('dragend', () => {
+        kbState.dragPayload = null;
+        art.classList.remove('is-dragging');
+      });
+    }
 
     const top = mk('div', 'kb-card-top');
     top.appendChild(mk('span', 'mm-badge brand', STORE_LABELS[cardItem.store] || cardItem.store));
     if (cardItem.priority) {
       const pLow = cardItem.priority.toLowerCase();
-      const pTone = ['high', 'critical', 'p0', 'p1'].includes(pLow) ? 'risk' : ['medium', 'p2'].includes(pLow) ? 'warn' : '';
+      const pTone = ['high', 'critical', 'p0', 'p1'].includes(pLow)
+        ? 'risk'
+        : ['medium', 'p2'].includes(pLow)
+          ? 'warn'
+          : '';
       top.appendChild(mk('span', 'mm-badge' + (pTone ? ' ' + pTone : ''), cardItem.priority));
     }
     if (cardItem.linkCount > 0) {
@@ -154,29 +431,29 @@
     if (cardItem.due) meta.appendChild(mk('span', 'kb-chip', '📅 ' + cardItem.due));
     foot.appendChild(meta);
 
-    if (onMoveStatus) {
+    if (canDrag) {
       const movers = mk('div', 'kb-card-movers');
-      if (laneIdx > 0) {
-        const prevLane = KANBAN_LANES[laneIdx - 1];
+      const prevCol = colIdx > 0 ? columns[colIdx - 1] : null;
+      const nextCol = colIdx < columns.length - 1 ? columns[colIdx + 1] : null;
+      if (prevCol && !prevCol.readOnly && prevCol.patch) {
         const prevBtn = mk('button', 'kb-move-btn', '◀');
         prevBtn.type = 'button';
-        prevBtn.title = 'Move to ' + prevLane.label;
-        prevBtn.setAttribute('aria-label', 'Move ' + cardItem.title + ' to ' + prevLane.label);
+        prevBtn.title = 'Move to ' + prevCol.label;
+        prevBtn.setAttribute('aria-label', 'Move ' + cardItem.title + ' to ' + prevCol.label);
         prevBtn.onclick = (ev) => {
           ev.stopPropagation();
-          onMoveStatus(cardItem.store, cardItem.rec, prevLane.saveStatus, prevLane.id);
+          applyMove(prevCol, cardItem.store, cardItem.rec, { onMoveField, onMoveStatus });
         };
         movers.appendChild(prevBtn);
       }
-      if (laneIdx < KANBAN_LANES.length - 1) {
-        const nextLane = KANBAN_LANES[laneIdx + 1];
+      if (nextCol && !nextCol.readOnly && nextCol.patch) {
         const nextBtn = mk('button', 'kb-move-btn', '▶');
         nextBtn.type = 'button';
-        nextBtn.title = 'Move to ' + nextLane.label;
-        nextBtn.setAttribute('aria-label', 'Move ' + cardItem.title + ' to ' + nextLane.label);
+        nextBtn.title = 'Move to ' + nextCol.label;
+        nextBtn.setAttribute('aria-label', 'Move ' + cardItem.title + ' to ' + nextCol.label);
         nextBtn.onclick = (ev) => {
           ev.stopPropagation();
-          onMoveStatus(cardItem.store, cardItem.rec, nextLane.saveStatus, nextLane.id);
+          applyMove(nextCol, cardItem.store, cardItem.rec, { onMoveField, onMoveStatus });
         };
         movers.appendChild(nextBtn);
       }
@@ -187,35 +464,39 @@
     return art;
   }
 
-  function buildBoardColumns(cards, { onSelect, onMoveStatus, onAddCard }) {
+  function buildBoardColumns(cards, { onSelect, onMoveField, onMoveStatus, onAddCard }) {
+    const { columns } = buildKanbanColumns(cards, kbState.groupBy);
     const board = mk('div', 'kb-board');
     board.setAttribute('role', 'region');
     board.setAttribute('aria-label', 'Project Kanban Board');
+    board.style.gridTemplateColumns = `repeat(${Math.max(1, Math.min(6, columns.length))}, minmax(185px, 1fr))`;
 
-    for (const lane of KANBAN_LANES) {
-      const laneCards = cards.filter((c) => c.lane === lane.id);
+    columns.forEach((lane, colIdx) => {
+      const laneCards = lane.cards;
       const overWip = lane.wipLimit > 0 && laneCards.length > lane.wipLimit;
 
       const col = mk('section', 'kb-col' + (overWip ? ' is-over-wip' : ''));
       col.dataset.lane = lane.id;
 
-      col.addEventListener('dragover', (ev) => {
-        if (!kbState.dragPayload) return;
-        ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
-        col.classList.add('is-drop');
-      });
-      col.addEventListener('dragleave', (ev) => {
-        if (!col.contains(ev.relatedTarget)) col.classList.remove('is-drop');
-      });
-      col.addEventListener('drop', (ev) => {
-        ev.preventDefault();
-        col.classList.remove('is-drop');
-        const payload = kbState.dragPayload;
-        kbState.dragPayload = null;
-        if (!payload || payload.fromLane === lane.id) return;
-        if (onMoveStatus) onMoveStatus(payload.store, payload.rec, lane.saveStatus, lane.id);
-      });
+      if (!lane.readOnly && lane.patch) {
+        col.addEventListener('dragover', (ev) => {
+          if (!kbState.dragPayload) return;
+          ev.preventDefault();
+          if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+          col.classList.add('is-drop');
+        });
+        col.addEventListener('dragleave', (ev) => {
+          if (!col.contains(ev.relatedTarget)) col.classList.remove('is-drop');
+        });
+        col.addEventListener('drop', (ev) => {
+          ev.preventDefault();
+          col.classList.remove('is-drop');
+          const payload = kbState.dragPayload;
+          kbState.dragPayload = null;
+          if (!payload || payload.fromColId === lane.id) return;
+          applyMove(lane, payload.store, payload.rec, { onMoveField, onMoveStatus });
+        });
+      }
 
       const colHead = mk('div', 'kb-col-head');
       const titleWrap = mk('div', 'kb-col-title-wrap');
@@ -225,14 +506,14 @@
       titleWrap.appendChild(mk('span', 'mm-badge' + (overWip ? ' risk' : ''), countText));
       colHead.appendChild(titleWrap);
 
-      if (onAddCard) {
+      if (onAddCard && !lane.readOnly) {
         const addBtn = mk('button', 'kb-add-btn', '+');
         addBtn.type = 'button';
         addBtn.title = 'Add card in ' + lane.label;
         addBtn.setAttribute('aria-label', 'Add card in ' + lane.label);
         addBtn.onclick = () => {
           const title = window.prompt('New card title for ' + lane.label + ':');
-          if (title && title.trim()) onAddCard(title.trim(), lane.saveStatus, lane.id);
+          if (title && title.trim()) onAddCard(title.trim(), lane.patch || { status: 'open' }, lane.label);
         };
         colHead.appendChild(addBtn);
       }
@@ -241,15 +522,15 @@
       const list = mk('div', 'kb-col-list');
       list.setAttribute('role', 'list');
       if (laneCards.length === 0) {
-        list.appendChild(mk('div', 'kb-empty', 'Drop cards here'));
+        list.appendChild(mk('div', 'kb-empty', lane.readOnly ? 'No cards' : 'Drop cards here'));
       } else {
         for (const item of laneCards) {
-          list.appendChild(buildCardNode(item, { onSelect, onMoveStatus }));
+          list.appendChild(buildCardNode(item, colIdx, columns, { onSelect, onMoveField, onMoveStatus }));
         }
       }
       col.appendChild(list);
       board.appendChild(col);
-    }
+    });
 
     return board;
   }
@@ -261,11 +542,15 @@
     outcomes = [],
     relations = [],
     onSelect,
+    onMoveField,
     onMoveStatus,
     onAddCard,
   }) {
     const card = mk('section', 'mm-card kb-section');
     const allCards = collectCards({ nowItems, goals, issues, outcomes, relations });
+    const detectedFields = detectKanbanFields(allCards);
+    const validFieldIds = new Set([...CURATED_GROUP_FIELDS.map((f) => f.id), ...detectedFields.map((f) => f.id)]);
+    if (!validFieldIds.has(kbState.groupBy)) kbState.groupBy = 'status';
 
     const owners = Array.from(new Set(allCards.map((c) => c.owner))).sort((a, b) => a.localeCompare(b));
     if (kbState.ownerFilter !== 'all' && !owners.includes(kbState.ownerFilter)) {
@@ -285,12 +570,41 @@
       mk(
         'span',
         'mm-sub',
-        'Drag cards across lanes or use ◀/▶ buttons to update status · Click any card to inspect',
+        'Pivot columns by Status, Owner, Priority, Horizon, Trust, or any detected field · Drag or use ◀/▶ to update',
       ),
     );
     head.appendChild(left);
 
     const ctrls = mk('div', 'mm-icon-group');
+
+    // Columns-by field picker (Curated + Auto-detected)
+    const groupSel = mk('select');
+    groupSel.setAttribute('aria-label', 'Kanban columns field');
+    const curatedGrp = document.createElement('optgroup');
+    curatedGrp.label = 'Columns By';
+    for (const f of CURATED_GROUP_FIELDS) {
+      const opt = mk('option', '', 'Columns: ' + f.label);
+      opt.value = f.id;
+      opt.selected = kbState.groupBy === f.id;
+      curatedGrp.appendChild(opt);
+    }
+    groupSel.appendChild(curatedGrp);
+    if (detectedFields.length > 0) {
+      const detGrp = document.createElement('optgroup');
+      detGrp.label = 'Detected Record Fields';
+      for (const f of detectedFields) {
+        const opt = mk('option', '', 'Field: ' + f.label);
+        opt.value = f.id;
+        opt.selected = kbState.groupBy === f.id;
+        detGrp.appendChild(opt);
+      }
+      groupSel.appendChild(detGrp);
+    }
+    groupSel.onchange = () => {
+      kbState.groupBy = groupSel.value;
+      if (window.__TK_RERENDER__) window.__TK_RERENDER__();
+    };
+    ctrls.appendChild(groupSel);
 
     // Store filter buttons
     for (const [key, lbl] of [
@@ -309,7 +623,7 @@
       ctrls.appendChild(b);
     }
 
-    // Owner select
+    // Owner filter select
     if (owners.length > 0) {
       const ownSel = mk('select');
       ownSel.setAttribute('aria-label', 'Filter Kanban by owner');
@@ -351,7 +665,7 @@
     const buildBody = () => {
       const body = mk('div', 'kb-body');
       if (kbState.swimlane === 'none') {
-        body.appendChild(buildBoardColumns(filtered, { onSelect, onMoveStatus, onAddCard }));
+        body.appendChild(buildBoardColumns(filtered, { onSelect, onMoveField, onMoveStatus, onAddCard }));
         return body;
       }
       const groups = new Map();
@@ -361,7 +675,7 @@
         groups.get(key).push(item);
       }
       if (groups.size === 0) {
-        body.appendChild(buildBoardColumns([], { onSelect, onMoveStatus, onAddCard }));
+        body.appendChild(buildBoardColumns([], { onSelect, onMoveField, onMoveStatus, onAddCard }));
         return body;
       }
       for (const [groupName, groupCards] of groups.entries()) {
@@ -370,7 +684,7 @@
         laneHead.appendChild(mk('strong', '', groupName));
         laneHead.appendChild(mk('span', 'mm-badge', groupCards.length + ' cards'));
         laneWrap.appendChild(laneHead);
-        laneWrap.appendChild(buildBoardColumns(groupCards, { onSelect, onMoveStatus, onAddCard }));
+        laneWrap.appendChild(buildBoardColumns(groupCards, { onSelect, onMoveField, onMoveStatus, onAddCard }));
         body.appendChild(laneWrap);
       }
       return body;
@@ -389,7 +703,10 @@
 
   window.__TK_KANBAN_BOARD__ = {
     KANBAN_LANES,
+    CURATED_GROUP_FIELDS,
     classifyKanbanLane,
+    detectKanbanFields,
+    buildKanbanColumns,
     renderKanbanBoardCard,
   };
 })();

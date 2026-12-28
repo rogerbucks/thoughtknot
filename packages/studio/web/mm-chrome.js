@@ -90,10 +90,18 @@
     const secMode = mk('div', 'tp-section');
     secMode.appendChild(mk('div', 'tp-title', 'Appearance Mode (⌥⇧T)'));
     const modeRow = mk('div', 'tp-btn-grid');
-    for (const [m, lbl] of [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']]) {
+    for (const [m, lbl] of [
+      ['auto', 'Auto'],
+      ['light', 'Light'],
+      ['dark', 'Dark'],
+    ]) {
       const b = mk('button', 'tp-chip' + (prefs.themeMode === m ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { prefs.themeMode = m; applyPrefs(); renderThemePopover(); };
+      b.onclick = () => {
+        prefs.themeMode = m;
+        applyPrefs();
+        renderThemePopover();
+      };
       modeRow.appendChild(b);
     }
     secMode.appendChild(modeRow);
@@ -103,10 +111,19 @@
     const secPairs = mk('div', 'tp-section');
     secPairs.appendChild(mk('div', 'tp-title', 'Quick Theme Pairs'));
     const pairRow = mk('div', 'tp-btn-grid');
-    for (const [lbl, l, d] of [['Blue Cockpit', 'blue-white', 'midnight-slate'], ['Reading', 'soft-paper', 'near-black'], ['Warm Focus', 'warm-linen', 'deep-forest']]) {
+    for (const [lbl, l, d] of [
+      ['Blue Cockpit', 'blue-white', 'midnight-slate'],
+      ['Reading', 'soft-paper', 'near-black'],
+      ['Warm Focus', 'warm-linen', 'deep-forest'],
+    ]) {
       const b = mk('button', 'tp-chip' + (prefs.lightTheme === l && prefs.darkTheme === d ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { prefs.lightTheme = l; prefs.darkTheme = d; applyPrefs(); renderThemePopover(); };
+      b.onclick = () => {
+        prefs.lightTheme = l;
+        prefs.darkTheme = d;
+        applyPrefs();
+        renderThemePopover();
+      };
       pairRow.appendChild(b);
     }
     secPairs.appendChild(pairRow);
@@ -116,17 +133,33 @@
     const secSlots = mk('div', 'tp-section');
     secSlots.appendChild(mk('div', 'tp-title', 'Light Slot · Dark Slot'));
     const lRow = mk('div', 'tp-btn-grid');
-    for (const [id, lbl] of [['blue-white', 'Blue & White'], ['soft-paper', 'Soft Paper'], ['warm-linen', 'Warm Linen']]) {
+    for (const [id, lbl] of [
+      ['blue-white', 'Blue & White'],
+      ['soft-paper', 'Soft Paper'],
+      ['warm-linen', 'Warm Linen'],
+    ]) {
       const b = mk('button', 'tp-chip' + (prefs.lightTheme === id ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { prefs.lightTheme = id; applyPrefs(); renderThemePopover(); };
+      b.onclick = () => {
+        prefs.lightTheme = id;
+        applyPrefs();
+        renderThemePopover();
+      };
       lRow.appendChild(b);
     }
     const dRow = mk('div', 'tp-btn-grid');
-    for (const [id, lbl] of [['midnight-slate', 'Midnight Slate'], ['near-black', 'Near Black'], ['deep-forest', 'Deep Forest']]) {
+    for (const [id, lbl] of [
+      ['midnight-slate', 'Midnight Slate'],
+      ['near-black', 'Near Black'],
+      ['deep-forest', 'Deep Forest'],
+    ]) {
       const b = mk('button', 'tp-chip' + (prefs.darkTheme === id ? ' active' : ''), lbl);
       b.type = 'button';
-      b.onclick = () => { prefs.darkTheme = id; applyPrefs(); renderThemePopover(); };
+      b.onclick = () => {
+        prefs.darkTheme = id;
+        applyPrefs();
+        renderThemePopover();
+      };
       dRow.appendChild(b);
     }
     secSlots.appendChild(lRow);
@@ -167,7 +200,11 @@
       for (const v of vals) {
         const b = mk('button', 'tp-chip' + (prefs[key] === v ? ' active' : ''), v + unit);
         b.type = 'button';
-        b.onclick = () => { prefs[key] = v; applyPrefs(); renderThemePopover(); };
+        b.onclick = () => {
+          prefs[key] = v;
+          applyPrefs();
+          renderThemePopover();
+        };
         g.appendChild(b);
       }
       r.appendChild(g);
@@ -175,7 +212,11 @@
     }
     const resetBtn = mk('button', 'tp-chip', '↺ Reset Defaults');
     resetBtn.type = 'button';
-    resetBtn.onclick = () => { Object.assign(prefs, DEFAULTS); applyPrefs(); renderThemePopover(); };
+    resetBtn.onclick = () => {
+      Object.assign(prefs, DEFAULTS);
+      applyPrefs();
+      renderThemePopover();
+    };
     secTypo.appendChild(resetBtn);
     panel.appendChild(secTypo);
   }
@@ -209,7 +250,10 @@
     const nodes = [];
     let n;
     while ((n = walker.nextNode())) {
-      if (n.nodeValue && re.test(n.nodeValue)) { re.lastIndex = 0; nodes.push(n); }
+      if (n.nodeValue && re.test(n.nodeValue)) {
+        re.lastIndex = 0;
+        nodes.push(n);
+      }
     }
     for (const tn of nodes) {
       const text = tn.nodeValue;
@@ -232,12 +276,15 @@
 
   function stepHit(delta) {
     const cnt = document.getElementById('filterCount');
-    if (hits.length === 0) { if (cnt) cnt.textContent = '0'; return; }
+    if (hits.length === 0) {
+      if (cnt) cnt.textContent = '0';
+      return;
+    }
     if (hitIdx >= 0 && hits[hitIdx]) hits[hitIdx].classList.remove('is-active');
     hitIdx = (hitIdx + delta + hits.length) % hits.length;
     hits[hitIdx].classList.add('is-active');
     hits[hitIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-    if (cnt) cnt.textContent = (hitIdx + 1) + '/' + hits.length;
+    if (cnt) cnt.textContent = hitIdx + 1 + '/' + hits.length;
   }
 
   function wireChrome() {
@@ -258,9 +305,21 @@
     const zOut = document.getElementById('zoomOutBtn');
     const zIn = document.getElementById('zoomInBtn');
     const zReset = document.getElementById('zoomResetBtn');
-    if (zOut) zOut.onclick = () => { prefs.uiZoom = Math.max(0.5, prefs.uiZoom - 0.1); applyPrefs(); };
-    if (zIn) zIn.onclick = () => { prefs.uiZoom = Math.min(1.5, prefs.uiZoom + 0.1); applyPrefs(); };
-    if (zReset) zReset.onclick = () => { prefs.uiZoom = 1; applyPrefs(); };
+    if (zOut)
+      zOut.onclick = () => {
+        prefs.uiZoom = Math.max(0.5, prefs.uiZoom - 0.1);
+        applyPrefs();
+      };
+    if (zIn)
+      zIn.onclick = () => {
+        prefs.uiZoom = Math.min(1.5, prefs.uiZoom + 0.1);
+        applyPrefs();
+      };
+    if (zReset)
+      zReset.onclick = () => {
+        prefs.uiZoom = 1;
+        applyPrefs();
+      };
 
     const bar = document.getElementById('floatingFilterBar');
     const trig = document.getElementById('filterTriggerBtn');
@@ -269,24 +328,48 @@
     const next = document.getElementById('filterNextBtn');
     const cls = document.getElementById('filterCloseBtn');
     if (bar && trig && inp) {
-      const openBar = () => { bar.classList.remove('is-collapsed'); inp.focus(); inp.select(); };
-      const closeBar = () => { clearHighlights(); inp.value = ''; bar.classList.add('is-collapsed'); };
+      const openBar = () => {
+        bar.classList.remove('is-collapsed');
+        inp.focus();
+        inp.select();
+      };
+      const closeBar = () => {
+        clearHighlights();
+        inp.value = '';
+        bar.classList.add('is-collapsed');
+      };
       trig.onclick = openBar;
       if (cls) cls.onclick = closeBar;
       if (prev) prev.onclick = () => stepHit(-1);
       if (next) next.onclick = () => stepHit(1);
       inp.oninput = () => runSearch(inp.value);
       inp.onkeydown = (ev) => {
-        if (ev.key === 'Enter') { ev.preventDefault(); stepHit(ev.shiftKey ? -1 : 1); }
-        else if (ev.key === 'Escape') { ev.preventDefault(); closeBar(); }
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          stepHit(ev.shiftKey ? -1 : 1);
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeBar();
+        }
       };
 
       window.addEventListener('keydown', (ev) => {
-        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'f') { ev.preventDefault(); openBar(); }
-        else if ((ev.metaKey || ev.ctrlKey) && (ev.key === '+' || ev.key === '=')) { ev.preventDefault(); prefs.uiZoom = Math.min(1.5, prefs.uiZoom + 0.1); applyPrefs(); }
-        else if ((ev.metaKey || ev.ctrlKey) && ev.key === '-') { ev.preventDefault(); prefs.uiZoom = Math.max(0.5, prefs.uiZoom - 0.1); applyPrefs(); }
-        else if ((ev.metaKey || ev.ctrlKey) && ev.key === '0') { ev.preventDefault(); prefs.uiZoom = 1; applyPrefs(); }
-        else if (ev.altKey && ev.shiftKey && ev.key.toLowerCase() === 't') {
+        if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'f') {
+          ev.preventDefault();
+          openBar();
+        } else if ((ev.metaKey || ev.ctrlKey) && (ev.key === '+' || ev.key === '=')) {
+          ev.preventDefault();
+          prefs.uiZoom = Math.min(1.5, prefs.uiZoom + 0.1);
+          applyPrefs();
+        } else if ((ev.metaKey || ev.ctrlKey) && ev.key === '-') {
+          ev.preventDefault();
+          prefs.uiZoom = Math.max(0.5, prefs.uiZoom - 0.1);
+          applyPrefs();
+        } else if ((ev.metaKey || ev.ctrlKey) && ev.key === '0') {
+          ev.preventDefault();
+          prefs.uiZoom = 1;
+          applyPrefs();
+        } else if (ev.altKey && ev.shiftKey && ev.key.toLowerCase() === 't') {
           ev.preventDefault();
           const order = ['auto', 'light', 'dark'];
           prefs.themeMode = order[(order.indexOf(prefs.themeMode) + 1) % 3];

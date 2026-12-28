@@ -301,7 +301,9 @@ describe('a GPL tool, allowed only where it runs in CI alone and is never shippe
   });
 
   test('the developer-only image installs only what the allowance names for it, and asks for no recommended packages', () => {
-    const images = walk('docker').filter((f) => f.endsWith('.Dockerfile')).sort();
+    const images = walk('docker')
+      .filter((f) => f.endsWith('.Dockerfile'))
+      .sort();
     assert.deepEqual(images, ['docker/benchmarks.Dockerfile', 'docker/studio.Dockerfile']);
     for (const image of images) {
       const found = aptInstalls(image, { image: read(image).split('\n') });

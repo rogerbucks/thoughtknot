@@ -10,8 +10,22 @@ import { VaultStore } from '../src/vault-store.mjs';
 
 test('Ink lasso region selection isolates only circled strokes and emits a valid region_box span', () => {
   const boardels = [
-    { id: 'ink-1', kind: 'ink', pts: [[10, 10], [40, 45]] },
-    { id: 'ink-2', kind: 'ink', pts: [[300, 300], [360, 340]] },
+    {
+      id: 'ink-1',
+      kind: 'ink',
+      pts: [
+        [10, 10],
+        [40, 45],
+      ],
+    },
+    {
+      id: 'ink-2',
+      kind: 'ink',
+      pts: [
+        [300, 300],
+        [360, 340],
+      ],
+    },
     { id: 'note-1', kind: 'note', text: 'Not ink' },
   ];
   const selected = selectStrokesInBox(boardels, { x: 0, y: 0, w: 80, h: 80 });
@@ -60,7 +74,12 @@ test('Studio MCP composes Publisher pages across presets and drafts Mission item
       zone: 'research',
       collection: 'questions',
       id: 'q-backup',
-      record: { id: 'q-backup', topic: 'mission-alpha', question: 'How fast is Arq encrypted backup?', priority: 'high' },
+      record: {
+        id: 'q-backup',
+        topic: 'mission-alpha',
+        question: 'How fast is Arq encrypted backup?',
+        priority: 'high',
+      },
       source: 'ai',
     });
     store.save({
@@ -74,7 +93,13 @@ test('Studio MCP composes Publisher pages across presets and drafts Mission item
       zone: 'research',
       collection: 'placements',
       id: 'pl-1',
-      record: { id: 'pl-1', topic: 'mission-alpha', page: 'page-brief', at: 1, el: { c: 'items', id: 'find-official' } },
+      record: {
+        id: 'pl-1',
+        topic: 'mission-alpha',
+        page: 'page-brief',
+        at: 1,
+        el: { c: 'items', id: 'find-official' },
+      },
       source: 'page',
     });
 

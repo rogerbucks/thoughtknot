@@ -148,7 +148,11 @@ export class OmlxClient {
 
     let parsed = null;
     try {
-      const cleaned = result.text.trim().replace(/^```json\s*/i, '').replace(/```$/, '').trim();
+      const cleaned = result.text
+        .trim()
+        .replace(/^```json\s*/i, '')
+        .replace(/```$/, '')
+        .trim();
       parsed = JSON.parse(cleaned);
     } catch {
       parsed = { text: result.text.trim(), regions: [] };
