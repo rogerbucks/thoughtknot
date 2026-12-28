@@ -133,6 +133,63 @@ async function collectStudioSnapshot(store, sqlcipherAdapter, ensureStarterTopic
   };
 }
 
+async function handleMcpRequest(msg, ctx, loadBridgeJs) {
+  if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
+  const method = msg.method || '';
+  const id = msg.id;
+  const params = isPlainObject(msg.params) ? msg.params : {};
+  if (method === 'notifications/initialized' || id === undefined || id === null) return null;
+  if (method === 'initialize')
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        protocolVersion: params.protocolVersion || '2024-11-05',
+        capabilities: { tools: {}, resources: {} },
+        serverInfo: SERVER_INFO,
+      },
+    };
+  if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
+  if (method === 'resources/list') {
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        resources: [
+          {
+            uri: APP_URI,
+            name: 'ThoughtKnot Studio (Research · Tier 2)',
+            description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.',
+            mimeType: 'text/html;profile=mcp-app',
+          },
+        ],
+      },
+    };
+  }
+  if (method === 'resources/read') {
+    if (params.uri !== APP_URI)
+      return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
+    return {
+      jsonrpc: '2.0',
+      id,
+      result: {
+        contents: [
+          {
+            uri: APP_URI,
+            mimeType: 'text/html;profile=mcp-app',
+            text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }),
+            _meta: { ui: { prefersBorder: false } },
+          },
+        ],
+      },
+    };
+  }
+  if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: STUDIO_TOOLS } };
+  if (method === 'tools/call')
+    return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
+  return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
+}
+
 export function createStudioMcpHandler({
   vaultRoot,
   store: injectedStore = null,
@@ -192,63 +249,5 @@ export function createStudioMcpHandler({
   const loadBridgeJs = () =>
     resolvedBridgeJsPath && fs.existsSync(resolvedBridgeJsPath) ? fs.readFileSync(resolvedBridgeJsPath, 'utf8') : '';
   const ctx = { store, omlx, sqlcipherAdapter, makeId, ensureStarterTopic, recordJournal, collectSnapshot };
-
-  async function handleRequest(msg) {
-    if (!isPlainObject(msg)) return { jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Invalid Request' } };
-    const method = msg.method || '';
-    const id = msg.id;
-    const params = isPlainObject(msg.params) ? msg.params : {};
-    if (method === 'notifications/initialized' || id === undefined || id === null) return null;
-    if (method === 'initialize')
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: params.protocolVersion || '2024-11-05',
-          capabilities: { tools: {}, resources: {} },
-          serverInfo: SERVER_INFO,
-        },
-      };
-    if (method === 'ping') return { jsonrpc: '2.0', id, result: {} };
-    if (method === 'resources/list') {
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          resources: [
-            {
-              uri: APP_URI,
-              name: 'ThoughtKnot Studio (Research · Tier 2)',
-              description: 'Interactive drawing-first ThoughtKnot Studio canvas for Tier 2 research.',
-              mimeType: 'text/html;profile=mcp-app',
-            },
-          ],
-        },
-      };
-    }
-    if (method === 'resources/read') {
-      if (params.uri !== APP_URI)
-        return { jsonrpc: '2.0', id, error: { code: -32602, message: `Unknown resource URI: ${String(params.uri)}` } };
-      return {
-        jsonrpc: '2.0',
-        id,
-        result: {
-          contents: [
-            {
-              uri: APP_URI,
-              mimeType: 'text/html;profile=mcp-app',
-              text: buildMcpAppHtml({ mcpBridgeJs: loadBridgeJs() }),
-              _meta: { ui: { prefersBorder: false } },
-            },
-          ],
-        },
-      };
-    }
-    if (method === 'tools/list') return { jsonrpc: '2.0', id, result: { tools: STUDIO_TOOLS } };
-    if (method === 'tools/call')
-      return dispatchToolCall(id, params.name, isPlainObject(params.arguments) ? params.arguments : {}, ctx);
-    return { jsonrpc: '2.0', id, error: { code: -32601, message: `Method not found: ${method}` } };
-  }
-
-  return { store, handleRequest };
+  return { store, handleRequest: (msg) => handleMcpRequest(msg, ctx, loadBridgeJs) };
 }
