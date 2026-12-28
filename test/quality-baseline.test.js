@@ -252,7 +252,7 @@ describe('a baseline measured on the CI runner', () => {
     assert.ok(runs.includes('npm ci') && runs.includes('npm audit signatures'));
     assert.match(text, /actions\/upload-artifact@[0-9a-f]{40} # v\d+\.\d+\.\d+/);
     assert.match(text, /path: \|\n\s+quality\/metrics\.json\n/);
-    assert.match(text, /node-version: 24/);
+    assert.match(text, /node-version: 26/);
   });
 });
 

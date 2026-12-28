@@ -55,7 +55,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # exact, as in the quality job
-          node-version: 24.20.0
+          node-version: 26.15.1
       - run: npm ci
       # UX-1, first, as in the quality job: a missing record stops the release before the shares spend their time
       - name: The accessibility walk-through of this version is recorded, every check ticked or given its reason
@@ -93,7 +93,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           # exact, as a Node patch can move the instruction counts: changed only on purpose, with a new baseline
-          node-version: 24.20.0
+          node-version: 26.15.1
       - run: npm ci
       - run: npm audit signatures
       # UX-1: a person walked the build by hand, in every host and theme, and recorded it (RELEASING.md)
@@ -128,7 +128,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24.20.0
+          node-version: 26.15.1
       - run: npm ci
       - run: node packages/research/build.mjs
       - name: The research app's function-call counts are within 10% of its baseline
@@ -156,7 +156,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: 0.12.17
@@ -177,7 +177,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: npm ci
       - name: The changelog since the last release, as the release writes it
         run: node scripts/changelog.mjs --out release-notes.md
@@ -200,7 +200,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: No security alert is open, unless the risk register accepts it
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -221,7 +221,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: GitHub's settings are the ones SECURITY.md promises
         env:
           GH_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
@@ -242,7 +242,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: Two clean builds of this commit give the same archive
         run: node scripts/reproducible-build.mjs
 
@@ -261,7 +261,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - run: npm ci
       - run: npm audit signatures
       - run: node scripts/check-classification.mjs --all

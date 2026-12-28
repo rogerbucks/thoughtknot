@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - name: List every open security alert, each marked planned when a known risk names it
         id: scan
         env:
@@ -118,7 +118,7 @@ jobs:
       - if: steps.token.outputs.set == 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 26
       - if: steps.token.outputs.set == 'true'
         name: Every open alert in full, kept on this runner outside the checkout, so no commit can carry it
         env:

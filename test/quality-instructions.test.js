@@ -366,7 +366,7 @@ describe('the workflows that count them', () => {
       ['release-check.yml', 'quality'],
       ['quality-baseline.yml', 'measure'],
     ].map(([file, job]) => /node-version: (\S+)/.exec(jobs(read(`.github/workflows/${file}`))[job].join('\n'))?.[1]);
-    for (const v of versions) assert.match(v ?? '', /^24\.\d+\.\d+$/, 'an exact version, never 24 alone');
+    for (const v of versions) assert.match(v ?? '', /^26\.\d+\.\d+$/, 'an exact version, never 26 alone');
     assert.equal(new Set(versions).size, 1, versions.join(', '));
   });
 

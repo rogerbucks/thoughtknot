@@ -517,7 +517,7 @@ latest stable release. To look at the wiki before a merge:
 ### Counting on your own machine
 
 - **Counting on your own machine:** `npm run bench:local` (Docker running) builds `docker/benchmarks.Dockerfile`. That
-  is a Linux image with Node 24 and Valgrind, its base pinned by digest. It runs `scripts/instruction-counts.mjs` in it
+  is a Linux image with Node 26 and Valgrind, its base pinned by digest. It runs `scripts/instruction-counts.mjs` in it
   with any of its arguments (`-- --only naming`, `-- --runs 3`).
 - **What it is for.** It is for counts before and after a change on one machine, as Valgrind cannot run on
   Apple-silicon macOS. A full count takes about two and a half minutes on a 10-core Mac.
