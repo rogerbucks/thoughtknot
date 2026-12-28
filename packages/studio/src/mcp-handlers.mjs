@@ -30,7 +30,10 @@ async function loadSqlCipherStores(sqlcipherAdapter) {
   const missionStores = {};
   for (const st of LIVE_MISSION_STORES) {
     const rows = await sqlcipherAdapter.list({ zone: ZONE, store: st });
-    missionStores[st] = rows.map((r) => ({ ...(isPlainObject(r.payload) ? r.payload : r), id: r.itemId || r.id, etag: r.etag, store: st }));
+    missionStores[st] = rows.map((r) => {
+      const base = isPlainObject(r.payload) ? r.payload : r;
+      return { ...base, id: r.itemId || r.item_id || r.id || base.id, etag: r.etag, store: st };
+    });
   }
   const backupStatus = await sqlcipherAdapter.backupStatus().catch(() => null);
   const derived = typeof sqlcipherAdapter.derived === 'function' ? await sqlcipherAdapter.derived().catch(() => null) : null;
