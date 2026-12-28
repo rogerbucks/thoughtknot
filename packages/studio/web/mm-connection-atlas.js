@@ -39,7 +39,6 @@
     'var(--atlas-cat-8, #9b4d8a)',
     'var(--atlas-cat-9, #4f7d3a)',
   ];
-  let atlasGradSeq = 0;
 
   function buildAtlasColorMap(nodes, orderedIdsByCol) {
     const map = {};
@@ -56,21 +55,6 @@
       if (!map[n.id]) map[n.id] = ATLAS_PALETTE[idx % ATLAS_PALETTE.length];
     });
     return map;
-  }
-
-  function addFlowGradient(defs, id, x1, x2, fromCol, toCol) {
-    const grad = svgEl('linearGradient', {
-      id,
-      gradientUnits: 'userSpaceOnUse',
-      x1,
-      y1: 0,
-      x2,
-      y2: 0,
-    });
-    grad.appendChild(svgEl('stop', { offset: '0%', 'stop-color': fromCol }));
-    grad.appendChild(svgEl('stop', { offset: '100%', 'stop-color': toCol }));
-    defs.appendChild(grad);
-    return `url(#${id})`;
   }
 
   function toneCol(t) {
@@ -579,11 +563,8 @@
         .map((n) => n.id)
     ));
     const nodeColors = buildAtlasColorMap(nodes, orderedIdsByCol);
-    const defs = svgEl('defs');
-    svg.appendChild(defs);
-    const gradPrefix = `atlas-sk-${++atlasGradSeq}`;
 
-    ribbons.forEach((r, rIdx) => {
+    ribbons.forEach((r) => {
       const e = r.edge;
       const p1 = pos[r.from];
       const p2 = pos[r.to];
@@ -635,15 +616,13 @@
       }
       const isHit = !isFocusMode || hitEdges.has(r.idx);
       const fromCol = nodeColors[e.from] || toneCol(e.tone);
-      const toCol = nodeColors[e.to] || toneCol(e.tone);
-      const fillUrl = addFlowGradient(defs, `${gradPrefix}-${rIdx}`, x1, x2, fromCol, toCol);
       const pathAttrs = {
         class: `atlas-edge ${isHit ? 'atlas-edge-hit' : 'atlas-edge-dim'}`,
         'data-edge-from': e.from,
         'data-edge-to': e.to,
         d,
-        fill: fillUrl,
-        'fill-opacity': isHit ? (isFocusMode ? '0.68' : '0.28') : '0.24',
+        fill: fromCol,
+        'fill-opacity': isHit ? (isFocusMode ? '0.68' : '0.30') : '0.24',
         stroke: e.explicit ? 'var(--mm-warn-bar)' : 'var(--mm-card)',
         'stroke-width': e.explicit ? '1.3' : '0.75',
         'stroke-opacity': e.explicit ? '0.9' : '0.75',
@@ -796,9 +775,6 @@
         .map((n) => n.id)
     ));
     const nodeColors = buildAtlasColorMap(nodes, swimOrderedByCol);
-    const defs = svgEl('defs');
-    svg.appendChild(defs);
-    const gradPrefix = `atlas-sw-${++atlasGradSeq}`;
 
     edges.forEach((e, idx) => {
       const p1 = pos[e.from];
@@ -812,10 +788,6 @@
       const crossBand = p1.band !== p2.band;
       const isHit = !isFocusMode || hitEdges.has(idx);
       const fromCol = nodeColors[e.from] || toneCol(e.tone);
-      const toCol = nodeColors[e.to] || toneCol(e.tone);
-      const strokeVal = x1 !== x2
-        ? addFlowGradient(defs, `${gradPrefix}-${idx}`, x1, x2, fromCol, toCol)
-        : fromCol;
       const sw = isFocusMode && isHit ? 2.6 : ((e.explicit || crossBand) ? 2.1 : 1.6);
       const path = svgEl('path', {
         class: `atlas-edge ${isHit ? 'atlas-edge-hit' : 'atlas-edge-dim'}`,
@@ -823,7 +795,7 @@
         'data-edge-to': e.to,
         d: `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`,
         fill: 'none',
-        stroke: strokeVal,
+        stroke: fromCol,
         'stroke-width': sw,
         'stroke-opacity': isHit ? (isFocusMode ? '0.92' : (crossBand ? '0.78' : '0.52')) : '0.06',
         'stroke-dasharray': (e.explicit || crossBand) ? '6 4' : '',

@@ -159,11 +159,14 @@
     const svg = svgEl('svg', { viewBox: `0 0 960 ${h}` });
     svg.style.width = '100%';
 
+    const catCol = (idx) => `var(--atlas-cat-${idx % 10}, var(--tk-brand))`;
+
     leftList.forEach((l, i) => {
       const y = 24 + i * 44;
+      const srcCol = catCol(i);
       const g = svgEl('g'); g.style.cursor = 'pointer';
-      g.appendChild(svgEl('rect', { x: 20, y, width: 290, height: 34, rx: 8, fill: 'var(--tk-card)', stroke: 'var(--tk-sys)', 'stroke-width': 1.5 }));
-      svgEl('text', { x: 32, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
+      g.appendChild(svgEl('rect', { x: 20, y, width: 290, height: 34, rx: 8, fill: 'var(--tk-card)', stroke: srcCol, 'stroke-width': 1.6 }));
+      g.appendChild(svgEl('rect', { x: 20, y, width: 4, height: 34, rx: 2, fill: srcCol }));
       const t = svgEl('text', { x: 32, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
       t.textContent = String(l.title || l.name || l.vendor || l.id).slice(0, 34);
       g.appendChild(t);
@@ -176,15 +179,17 @@
         const weight = st4.atlasLens === 'money' ? Math.max(2, Math.min(14, Math.round(numVal(l, ['monthly_aud', 'amount', 'monthly']) / 200))) : 2.5;
         svg.appendChild(svgEl('path', {
           d: `M 310 ${y + 17} C 460 ${y + 17}, 490 ${ty}, 640 ${ty}`,
-          fill: 'none', stroke: 'var(--tk-brand)', 'stroke-width': weight, opacity: 0.45,
+          fill: 'none', stroke: srcCol, 'stroke-width': weight, opacity: 0.48,
         }));
       }
     });
 
     rightList.forEach((r, i) => {
       const y = 24 + i * 44;
+      const dstCol = catCol(i + 3);
       const g = svgEl('g'); g.style.cursor = 'pointer';
-      g.appendChild(svgEl('rect', { x: 640, y, width: 290, height: 34, rx: 8, fill: 'var(--tk-card)', stroke: 'var(--tk-brand)', 'stroke-width': 1.5 }));
+      g.appendChild(svgEl('rect', { x: 640, y, width: 290, height: 34, rx: 8, fill: 'var(--tk-card)', stroke: dstCol, 'stroke-width': 1.6 }));
+      g.appendChild(svgEl('rect', { x: 640, y, width: 4, height: 34, rx: 2, fill: dstCol }));
       const t = svgEl('text', { x: 652, y: y + 21, fill: 'var(--tk-ink)', 'font-size': 11.5, 'font-weight': 600 });
       t.textContent = String(r.title || r.name || r.id).slice(0, 34);
       g.appendChild(t);
