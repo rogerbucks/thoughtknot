@@ -878,7 +878,7 @@
       ].join('\n');
       g.appendChild(tip);
 
-      // Hover spotlight (only when no node is locked via click)
+      // Hover spotlight (only when no node is locked through click)
       g.onmouseenter = () => {
         if (hasSel) return;
         const hTrace = traceDepChain(n.id, adjOut, adjIn);
