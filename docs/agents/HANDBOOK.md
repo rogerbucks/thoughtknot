@@ -101,6 +101,7 @@ of tokens for nothing. Change them only by running the command that makes them.
 - `main.js` — the built plugin; CI builds it from a tag.
 - `package-lock.json`, `python/graph_spec/uv.lock` — lock files.
 - `test/tests-first/` — the record of tests seen failing first, a file per commit; `node scripts/tests-first.mjs --update` writes it.
+- `test/seen-failing/` — the reasons for tests excused from failing first; `node scripts/tests-first.mjs --excuse` writes it.
 - `THIRD_PARTY_NOTICES.md` — made by `node scripts/notices.mjs`. `public-api.json` is no longer committed: the code is the declaration (a local copy: `node scripts/public-api.mjs --update`).
 - `licences/texts/` — the licence texts those notices quote.
 - `packages/research/tests/fixtures/pdf-pack.json` — the PDF scenario's small fonts; `node packages/research/pdf-pack.mjs --fixture`.

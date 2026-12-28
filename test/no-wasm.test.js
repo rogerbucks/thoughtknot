@@ -16,7 +16,7 @@ const hostSources = () =>
     encoding: 'utf8',
   })
     .split('\n')
-    .filter((f) => /\.(ts|js|mjs|html)$/.test(f) && !f.startsWith('packages/sync/') && !RUNNER_FLAGS(f));
+    .filter((f) => /\.(ts|js|mjs|html)$/.test(f) && !RUNNER_FLAGS(f));
 
 test('no host page may run WebAssembly: no policy allows it, and no host source compiles any', () => {
   assert.deepEqual(

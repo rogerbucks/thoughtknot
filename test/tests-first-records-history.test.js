@@ -6,7 +6,7 @@
 // Split from tests-first-records.test.js on 11 Oct 2026, so the suite runs them side by side.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { RECORDS, exceptionsIn, readRecords, summary } from '../scripts/tests-first-records.mjs';
 import { reasonsForNoTest } from '../scripts/tests-first-held.mjs';
 import { faultReasonsWithoutFault } from '../scripts/tests-first-faults.mjs';
@@ -34,17 +34,23 @@ describe('this repository’s records', () => {
 
   test('every record is named after a commit in the history since the baseline, and every reason after its test', () => {
     const { baseline, commits } = readRecords(path('.'));
-    const isAncestor = (a, b) =>
-      spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: path('.') }).status === 0;
+    const ancestorsOf = (ref) =>
+      new Set(
+        execFileSync('git', ['rev-list', ref], { cwd: path('.'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split(
+          '\n',
+        ),
+      );
+    const inHead = ancestorsOf('HEAD');
+    const inBaseline = ancestorsOf(baseline.head);
     for (const commit of commits.keys()) {
       // review of #69: a squash or a rebase merge makes new commits, and leaves the records of the old ones behind
       assert.ok(
-        isAncestor(commit, 'HEAD'),
+        inHead.has(commit),
         `${RECORDS}/${commit}.json records a commit not in the history: most likely its branch was merged by squash or ` +
           'rebase, which makes new commits; merge pull requests with a merge commit only, then run ' +
           'node scripts/tests-first.mjs --update to record the commits that are there',
       );
-      assert.ok(!isAncestor(commit, baseline.head), `${commit} is not already in the baseline`);
+      assert.ok(!inBaseline.has(commit), `${commit} is not already in the baseline`);
     }
     assert.doesNotThrow(() => exceptionsIn(path('.')));
   });
@@ -58,9 +64,14 @@ describe('this repository’s records', () => {
       ...walk('.').filter((f) => /(^|\/)(test|tests)\/.*\.test\.(js|mjs)$|(^|\/)tests\/test_\w+\.py$/.test(f)),
     ].filter((f) => !f.startsWith('spikes/'));
     // a file added since the baseline has its entry once a commit that changed it is replayed: CI replays it as it comes
-    const known = (f) =>
-      spawnSync('git', ['cat-file', '-e', `${proved.baseline}:${f}`], { cwd: path('.') }).status === 0;
-    for (const f of files.filter(known)) {
+    const inBaselineTree = new Set(
+      execFileSync('git', ['ls-tree', '-r', '--name-only', proved.baseline], {
+        cwd: path('.'),
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+      }).split('\n'),
+    );
+    for (const f of files.filter((file) => inBaselineTree.has(file))) {
       const e = proved.files[f];
       assert.ok(e, `${f} has an entry`);
       for (const key of ['replayed', 'notReplayed', 'seenFailing', 'excused'])

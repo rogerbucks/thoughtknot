@@ -112,6 +112,10 @@ public final class BridgeHost {
     /// The person's own data. A page may write here and nowhere else, apart from its own presence.
     private var home: String { "data/users/\(personId)/" }
 
+    private func mayRead(_ path: String) -> Bool {
+        path.hasPrefix(home) || path == "presence" || path.hasPrefix("presence/")
+    }
+
     private func mayWrite(_ path: String) -> Bool { path.hasPrefix(home) || path == "presence/\(personId)" }
 
     private func doc(_ path: String) throws -> Value {
@@ -298,14 +302,17 @@ public final class BridgeHost {
         guard let path = m["path"]?.string, !path.isEmpty else { return no("invalid_argument", "A path is missing.") }
         switch op {
         case "watch":
+            guard mayRead(path) else { return no("permission_denied", "That path is not yours to read.") }
             guard case .number(let n)? = m["watch"], let kind = m["kind"]?.string, kind == "doc" || kind == "list"
             else { return [] }
             watches[n] = (kind, path)
-            return [push(n)!]
+            return push(n).map { [$0] } ?? []
         case "get":
+            guard mayRead(path) else { return no("permission_denied", "That path is not yours to read.") }
             guard let found = try? doc(path) else { return no("unavailable", unreadable) }
             return ok(["doc": found])
         case "list":
+            guard mayRead(path) else { return no("permission_denied", "That path is not yours to read.") }
             if case .array(let w)? = m["where"] {
                 guard w.count == 3, let field = w[0].string, w[1] == .string("==") else {
                     return no("invalid_argument", "Only one \"field equals value\" is supported.")

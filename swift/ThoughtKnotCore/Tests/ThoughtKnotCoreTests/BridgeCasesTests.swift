@@ -210,4 +210,19 @@ final class BridgeCasesTests: XCTestCase {
         let collections = Set(file.seed.compactMap { $0.path.split(separator: "/").dropLast().joined(separator: "/") })
         XCTAssertEqual(collections.reduce(0) { $0 + sample.records(in: $1).count }, file.seed.count)
     }
+
+    func testReadsOutsideOwnHomeAreRefused() {
+        let (h, _) = host([
+            Seed(path: "locks/n1", data: ["workspaces": .object([:])]),
+            Seed(path: "data/users/other/rb/items/i1", data: note),
+        ])
+        XCTAssertEqual(code(h.handle(ask("get", "locks/n1"))), "permission_denied")
+        XCTAssertEqual(code(h.handle(ask("get", "data/users/other/rb/items/i1"))), "permission_denied")
+        XCTAssertEqual(code(h.handle(ask("list", "data/users/other/rb/items"))), "permission_denied")
+        let watchOther: Value = .object([
+            "v": .number(1), "id": .number(2), "op": .string("watch"), "watch": .number(9),
+            "kind": .string("doc"), "path": .string("locks/n1"),
+        ])
+        XCTAssertEqual(code(h.handle(watchOther)), "permission_denied")
+    }
 }
