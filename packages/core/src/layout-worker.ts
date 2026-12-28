@@ -15,48 +15,12 @@ import type { LayoutLimits, Refusal } from './layout-limits.ts';
 import type { ExportTheme } from './settings.ts';
 import { nextStep } from './layouts/cheaper.ts';
 import { LayoutFailure } from './layout-port.ts';
+import type { LayoutPort, LayoutReply, LayoutRequest, LayoutScope } from './layout-port.ts';
 export { LayoutFailure, inThreadPort } from './layout-port.ts';
+export type { LayoutPort, LayoutReply, LayoutRequest, LayoutScope } from './layout-port.ts';
 import { needsPlacing, placedFor } from './layouts/offered.ts';
 import { fontIn, keptAs } from './layouts/drawing-font.ts';
 import { KeptSpots } from './layouts/kept-spots.ts';
-
-/**
- * What the page asks the worker: one drawing laid out, and the most drawing instructions it may write for it. With a
- * `theme` it is themed in that fixed palette, as an export is; without, in the host's own.
- */
-export interface LayoutRequest {
-  id: number;
-  drawing: GraphDrawing;
-  sourceBytes: number;
-  theme?: ExportTheme;
-}
-
-/**
- * What the worker says. Once, as it starts, it says that its engine is ready or why it failed. Then, to each request,
- * it sends the drawing, the source limit it was over, or what went wrong. For a live drawing it may first send a
- * quick, early picture (layout_live_loop).
- */
-export type LayoutReply =
-  | { ready: true }
-  | { ready: false; error: string }
-  | { id: number; drawn: Drawn }
-  | { id: number; early: Drawn }
-  | { id: number; refusal: Refusal }
-  | { id: number; error: string };
-
-/** The page's end of a worker, shaped as a browser's Worker is. */
-export interface LayoutPort {
-  postMessage(request: LayoutRequest): void;
-  terminate(): void;
-  onmessage: ((event: { data: LayoutReply }) => void) | null;
-  onerror: ((event: unknown) => void) | null;
-}
-
-/** The worker's own end, shaped as a Web Worker's `self` is. */
-export interface LayoutScope {
-  postMessage(reply: LayoutReply): void;
-  onmessage: ((event: { data: LayoutRequest }) => void) | null;
-}
 
 /** The host's timers: the core has none of its own. */
 export interface Clock {
